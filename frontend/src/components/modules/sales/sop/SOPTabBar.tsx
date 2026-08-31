@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, memo } from "react";
 import { Plus, MoreVertical, Edit2, Trash2, Search, X, FolderPlus, Layers } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { SOPSheet } from "./types";
@@ -21,7 +21,7 @@ interface SOPTabBarProps {
   setSearchTerm: (s: string) => void;
 }
 
-export function SOPTabBar({ 
+export const SOPTabBar = memo(function SOPTabBar({ 
   sheets, activeSheetId, onSelect, onCreate, onUpdate, onDelete,
   onAddProduct, searchTerm, setSearchTerm
 }: SOPTabBarProps) {
@@ -98,17 +98,13 @@ export function SOPTabBar({
                         </button>
                       </DropdownMenuTrigger>
                       <DropdownMenuContent align="end" className="w-36 bg-popover border-border shadow-lg">
-                        <DropdownMenuItem 
-                          onClick={(e) => { e.stopPropagation(); handleStartEdit(sheet); }}
-                          className="text-xs font-medium text-foreground focus:bg-muted cursor-pointer"
-                        >
-                          <Edit2 className="w-3 h-3 mr-2 text-muted-foreground" /> Renomear
+                        <DropdownMenuItem onClick={() => handleStartEdit(sheet)} className="text-xs cursor-pointer gap-2">
+                          <Edit2 className="w-3.5 h-3.5" />
+                          <span>Renomear</span>
                         </DropdownMenuItem>
-                        <DropdownMenuItem 
-                          onClick={(e) => { e.stopPropagation(); onDelete(sheet.id); }}
-                          className="text-xs font-medium text-destructive focus:bg-destructive/10 cursor-pointer focus:text-destructive"
-                        >
-                          <Trash2 className="w-3 h-3 mr-2" /> Excluir Família
+                        <DropdownMenuItem onClick={() => onDelete(sheet.id)} className="text-xs cursor-pointer gap-2 text-destructive focus:text-destructive">
+                          <Trash2 className="w-3.5 h-3.5" />
+                          <span>Excluir Aba</span>
                         </DropdownMenuItem>
                       </DropdownMenuContent>
                     </DropdownMenu>
@@ -117,75 +113,76 @@ export function SOPTabBar({
               );
             })}
           </div>
-          
-          <button
-            type="button"
+
+          <Button
+            variant="ghost"
+            size="sm"
             onClick={() => setIsCreateOpen(true)}
-            className="flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-medium text-muted-foreground hover:text-foreground hover:bg-muted/50 border border-dashed border-border transition-colors cursor-pointer"
-            title="Criar nova família (aba)"
+            className="h-7 px-2 text-xs font-medium text-muted-foreground hover:text-foreground gap-1"
           >
             <Plus className="w-3.5 h-3.5" />
             <span>Nova Família</span>
-          </button>
+          </Button>
         </div>
 
-        {/* Right Side: Search & Add Product */}
-        <div className="flex items-center gap-2.5 shrink-0">
-          <div className="w-60 sm:w-72 relative">
-            <input 
-              placeholder="Filtrar por SKU ou nome..." 
+        {/* Right Side: Search and Product Management */}
+        <div className="flex items-center gap-2.5 flex-1 max-w-sm justify-end">
+          <div className="relative w-full max-w-[200px]">
+            <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-muted-foreground" />
+            <Input
+              type="text"
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
-              className="h-8 pl-3 pr-8 text-xs bg-card border border-border rounded-lg placeholder:text-muted-foreground text-foreground shadow-none w-full outline-none focus:border-primary focus:ring-1 focus:ring-primary/20 transition-all" 
+              placeholder="Buscar SKU ou Produto..."
+              className="h-8 pl-8 pr-7 text-xs bg-muted/20 border-border focus-visible:ring-1"
             />
             {searchTerm && (
-              <button 
-                onClick={() => setSearchTerm('')}
-                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground p-0.5 rounded cursor-pointer"
+              <button
+                onClick={() => setSearchTerm("")}
+                className="absolute right-2 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
               >
-                <X className="w-3.5 h-3.5" />
+                <X className="w-3 h-3" />
               </button>
             )}
           </div>
 
-          <Button
-            size="sm"
-            onClick={onAddProduct}
-            disabled={!activeSheetId}
-            className="h-8 px-3.5 text-xs font-semibold bg-zinc-900 text-white hover:bg-zinc-800 dark:bg-white dark:text-zinc-950 dark:hover:bg-zinc-100 rounded-lg shadow-2xs gap-1.5 cursor-pointer disabled:opacity-50"
-          >
-            <Plus className="w-3.5 h-3.5" /> Adicionar Produto
-          </Button>
+          {activeSheetId && (
+            <Button
+              size="sm"
+              onClick={onAddProduct}
+              className="h-8 px-3 text-xs font-semibold bg-primary hover:bg-primary/90 text-primary-foreground gap-1.5 shadow-2xs shrink-0 cursor-pointer"
+            >
+              <Plus className="w-3.5 h-3.5" />
+              <span>Adicionar Produto</span>
+            </Button>
+          )}
         </div>
       </div>
 
-      {/* Create Dialog */}
+      {/* Create Sheet Modal */}
       <Dialog open={isCreateOpen} onOpenChange={setIsCreateOpen}>
-        <DialogContent className="max-w-md bg-card border-border">
+        <DialogContent className="sm:max-w-[400px]">
           <DialogHeader>
-            <DialogTitle className="text-foreground font-bold flex items-center gap-2 text-base">
-              <FolderPlus className="w-4 h-4 text-primary" />
-              Criar Nova Família de Produtos
-            </DialogTitle>
+            <DialogTitle className="text-base font-semibold font-display">Nova Família de Produtos</DialogTitle>
           </DialogHeader>
-          <div className="py-3">
-            <label className="text-xs font-medium text-muted-foreground mb-1.5 block">Nome da Família / Linha</label>
-            <Input
-              placeholder="Ex: Air Fryers, Liquidificadores, Panelas..."
-              value={newSheetName}
-              onChange={(e) => setNewSheetName(e.target.value)}
-              className="bg-background border-border text-sm h-9"
-              autoFocus
-              onKeyDown={(e) => {
-                if (e.key === "Enter") handleCreate();
-              }}
-            />
+          <div className="space-y-4 py-2">
+            <div className="space-y-1.5">
+              <label className="text-xs font-medium text-foreground">Nome da Família / Categoria</label>
+              <Input
+                autoFocus
+                placeholder="Ex: Fritadeiras, Panelas, Cafeteiras..."
+                value={newSheetName}
+                onChange={(e) => setNewSheetName(e.target.value)}
+                onKeyDown={(e) => e.key === "Enter" && handleCreate()}
+                className="h-9 text-xs"
+              />
+            </div>
           </div>
-          <DialogFooter className="gap-2 sm:gap-0">
-            <Button variant="outline" size="sm" onClick={() => setIsCreateOpen(false)} className="text-xs cursor-pointer">
+          <DialogFooter>
+            <Button variant="ghost" size="sm" onClick={() => setIsCreateOpen(false)} className="text-xs">
               Cancelar
             </Button>
-            <Button size="sm" onClick={handleCreate} className="text-xs bg-primary text-primary-foreground hover:bg-primary/90 cursor-pointer">
+            <Button size="sm" onClick={handleCreate} disabled={!newSheetName.trim()} className="text-xs">
               Criar Família
             </Button>
           </DialogFooter>
@@ -193,4 +190,4 @@ export function SOPTabBar({
       </Dialog>
     </>
   );
-}
+});

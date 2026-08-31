@@ -12,6 +12,7 @@ from app.modules.sales.models import SaleItem, Sale, SOPTarget, SOPSheet, SOPShe
 from app.modules.inventory.models import Inventory, ProductProfile
 from app.modules.config.models import AppConfig
 from app.modules.purchase.models import PurchaseItem
+from app.modules.finance.models import FinancialPosting
 from app.modules.sales.sop_finance import calculate_sop_financials
 from app.modules.sales.schemas import (
     SOPSheetCreate, SOPSheetUpdate, SOPSheetResponse,
@@ -703,12 +704,48 @@ def get_sop_matrix(
             months=months_data
         ))
 
+    # Consulta custos fixos reais dos lançamentos financeiros
+    postings = session.exec(
+        select(FinancialPosting)
+        .where(
+            FinancialPosting.company_id == company_id,
+            FinancialPosting.type == "payable",
+            FinancialPosting.status != "cancelled"
+        )
+    ).all()
+
+    fixed_costs_by_month: dict[Any, float] = {}
+    fixed_subcats = {
+        "salarios", "pagamento_terceiros", "tecnologia_sistemas", 
+        "lisa_fixo", "outras_despesas_admin", "fixed", "aluguel", "software", "motoboy", "contabilidade"
+    }
+
+    recurring_monthly_sum = 0.0
+    for p in postings:
+        amt = float(p.amount or 0.0) + float(p.fines or 0.0) + float(p.interest or 0.0)
+        is_fixed = (
+            (p.dre_subcategory and p.dre_subcategory.lower() in fixed_subcats) or
+            (p.recurrence_period == "monthly") or
+            (p.dre_subcategory is None) # fallback payable
+        )
+        if p.recurrence_period == "monthly" and is_fixed:
+            recurring_monthly_sum += amt
+
+        p_date = p.competence_date or p.due_date
+        if p_date and is_fixed:
+            k = (p_date.year, p_date.month)
+            fixed_costs_by_month[k] = fixed_costs_by_month.get(k, 0.0) + amt
+
+    if recurring_monthly_sum > 0:
+        fixed_costs_by_month["_recurring_baseline"] = recurring_monthly_sum
+
     financials = calculate_sop_financials(
         rows=rows,
         months=months_range,
         catalog_items=purchase_catalog,
         product_profiles=product_profiles,
         configs=configs,
+        fixed_costs_by_month=fixed_costs_by_month,
     )
     return SOPMatrixResponse(rows=rows, financials=financials)
 

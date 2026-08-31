@@ -1,30 +1,50 @@
 "use client";
 
-import React, { useState, useMemo } from "react";
-import { 
-  Trash2, 
-  ArrowRightLeft, 
-  GripVertical, 
-  Plus, 
-  AlertCircle, 
-  Package, 
-  ChevronDown, 
-  ChevronRight, 
-  ChevronsUpDown, 
-  Target, 
-  ShoppingBag, 
-  Boxes, 
-  LayoutGrid, 
-  TrendingUp, 
-  CheckCircle2, 
+import React, { useState, useRef, useCallback, useEffect, useMemo, memo } from "react";
+import Image from "next/image";
+import {
+  Trash2,
+  ArrowRightLeft,
+  GripVertical,
+  Plus,
+  AlertCircle,
+  Package,
+  Target,
+  Boxes,
+  Columns2,
+  TrendingUp,
+  CheckCircle2,
+  AlertTriangle,
   Calendar,
-  Sparkles 
+  Sparkles,
+  Ship,
+  Calculator,
+  MoreVertical,
+  Highlighter,
+  Eraser,
+  ChevronLeft,
+  ChevronRight,
+  Copy
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { SOPMatrixRow, SOPMonthData, SOPSheet, NalaMonthlyAdjustment } from "./types";
 import { Button } from "@/components/ui/button";
-
-type ViewMode = "all" | "sales" | "stock" | "purchases";
+import { Badge } from "@/components/ui/badge";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+  DropdownMenuSeparator,
+  DropdownMenuSub,
+  DropdownMenuSubTrigger,
+  DropdownMenuSubContent
+} from "@/components/ui/dropdown-menu";
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/popover";
 
 interface SOPTableProps {
   rows: SOPMatrixRow[];
@@ -42,12 +62,719 @@ interface SOPTableProps {
   nalaModifiedPeriodsSet?: Set<string>;
 }
 
-export function SOPTable({ 
-  rows, 
-  searchTerm, 
+export type HighlightColor = "yellow" | "purple" | "blue" | "emerald" | "rose";
+
+export const HIGHLIGHT_PALETTE: Record<HighlightColor, { name: string; bg: string; border: string; swatch: string; dot: string }> = {
+  yellow: {
+    name: "Amarelo",
+    bg: "bg-amber-100/90 dark:bg-amber-950/70 border-amber-300 dark:border-amber-700 shadow-xs",
+    border: "border-amber-400 dark:border-amber-600",
+    swatch: "bg-amber-400",
+    dot: "bg-amber-400",
+  },
+  purple: {
+    name: "Roxo",
+    bg: "bg-purple-100/90 dark:bg-purple-950/70 border-purple-300 dark:border-purple-700 shadow-xs",
+    border: "border-purple-400 dark:border-purple-600",
+    swatch: "bg-purple-500",
+    dot: "bg-purple-500",
+  },
+  blue: {
+    name: "Azul",
+    bg: "bg-blue-100/90 dark:bg-blue-950/70 border-blue-300 dark:border-blue-700 shadow-xs",
+    border: "border-blue-400 dark:border-blue-600",
+    swatch: "bg-blue-500",
+    dot: "bg-blue-500",
+  },
+  emerald: {
+    name: "Verde",
+    bg: "bg-emerald-100/90 dark:bg-emerald-950/70 border-emerald-300 dark:border-emerald-700 shadow-xs",
+    border: "border-emerald-400 dark:border-emerald-600",
+    swatch: "bg-emerald-500",
+    dot: "bg-emerald-500",
+  },
+  rose: {
+    name: "Coral",
+    bg: "bg-rose-100/90 dark:bg-rose-950/70 border-rose-300 dark:border-rose-700 shadow-xs",
+    border: "border-rose-400 dark:border-rose-600",
+    swatch: "bg-rose-500",
+    dot: "bg-rose-500",
+  },
+};
+
+const monthShortNames = ["Jan", "Fev", "Mar", "Abr", "Mai", "Jun", "Jul", "Ago", "Set", "Out", "Nov", "Dez"];
+
+const fmtBrl = (v: number) =>
+  new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL", minimumFractionDigits: 2 }).format(v);
+
+/** Helper ultra-rápido de semáforo de estoque */
+function getStockHealth(projectedStock: number, targetSales: number) {
+  if (projectedStock <= 0) {
+    return {
+      status: "rupture",
+      label: "Ruptura Prevista",
+      bgClass: "bg-rose-500/10 border-rose-300 dark:border-rose-800 text-rose-700 dark:text-rose-400 font-extrabold animate-pulse",
+      colorText: "text-rose-700 dark:text-rose-400",
+      coverageDays: 0,
+      coverageMonths: 0,
+    };
+  }
+
+  const coverage = targetSales > 0 ? projectedStock / targetSales : 3.0;
+  const days = Math.round(coverage * 30);
+
+  if (coverage < 0.8) {
+    return {
+      status: "low",
+      label: `Estoque Baixo (${days}d)`,
+      bgClass: "bg-amber-500/10 border-amber-300 dark:border-amber-800/70 text-amber-800 dark:text-amber-300 font-bold",
+      colorText: "text-amber-800 dark:text-amber-300",
+      coverageDays: days,
+      coverageMonths: coverage,
+    };
+  }
+
+  if (coverage <= 2.0) {
+    return {
+      status: "healthy",
+      label: `Estoque Saudável (${days}d)`,
+      bgClass: "bg-emerald-500/10 border-emerald-300 dark:border-emerald-800/70 text-emerald-800 dark:text-emerald-300 font-bold",
+      colorText: "text-emerald-800 dark:text-emerald-300",
+      coverageDays: days,
+      coverageMonths: coverage,
+    };
+  }
+
+  return {
+    status: "abundant",
+    label: `Abundante (${coverage.toFixed(1)}m)`,
+    bgClass: "bg-teal-500/15 border-teal-300 dark:border-teal-800/70 text-teal-900 dark:text-teal-200 font-bold",
+    colorText: "text-teal-900 dark:text-teal-200",
+    coverageDays: days,
+    coverageMonths: coverage,
+  };
+}
+
+// ══════════════════════════════════════════════════════════════════════════
+// MEMOIZED COMMERCIAL ROW COMPONENT (METAS & PREÇOS EDITÁVEIS)
+// ══════════════════════════════════════════════════════════════════════════
+const CommercialRow = memo(function CommercialRow({
+  row,
+  index,
+  isCommercialOnly,
+  isHighlightToolActive,
+  rowHighlight,
+  colHighlights,
+  cellHighlights,
+  currentYear,
+  currentMonth,
+  draggedIndex,
+  dragOverIndex,
+  onDragStart,
+  onDragOver,
+  onDrop,
+  onDragEnd,
+  onToggleRowHighlight,
+  onToggleCellHighlight,
+  onUpdateMonth,
+  onRemoveProduct,
+  onMoveProductToSheet,
+  onExpandSplit,
   sheets,
   activeSheetId,
-  onRemoveProduct, 
+  canReorder,
+}: {
+  row: SOPMatrixRow;
+  index: number;
+  isCommercialOnly: boolean;
+  isHighlightToolActive: boolean;
+  rowHighlight?: HighlightColor;
+  colHighlights: Map<string, HighlightColor>;
+  cellHighlights: Map<string, HighlightColor>;
+  currentYear: number;
+  currentMonth: number;
+  draggedIndex: number | null;
+  dragOverIndex: number | null;
+  onDragStart: (e: React.DragEvent, index: number) => void;
+  onDragOver: (e: React.DragEvent, index: number) => void;
+  onDrop: (e: React.DragEvent, index: number) => void;
+  onDragEnd: () => void;
+  onToggleRowHighlight: (materialId: number, color?: HighlightColor) => void;
+  onToggleCellHighlight: (key: string) => void;
+  onUpdateMonth: (materialId: number, year: number, month: number, updates: Partial<SOPMonthData>) => void;
+  onRemoveProduct: (materialId: number) => void;
+  onMoveProductToSheet?: (materialId: number, targetSheetId: number) => void;
+  onExpandSplit: () => void;
+  sheets?: SOPSheet[];
+  activeSheetId?: number;
+  canReorder: boolean;
+}) {
+  const rupturesCount = row.months.filter((m) => m.projected_stock < 0).length;
+
+  const handleReplicatePrice = (price: number) => {
+    row.months.forEach((m) => {
+      const isPast = m.year < currentYear || (m.year === currentYear && m.month < currentMonth);
+      if (!isPast) {
+        onUpdateMonth(row.material_id, m.year, m.month, { target_price: price });
+      }
+    });
+  };
+
+  return (
+    <tr
+      onDragOver={(e) => onDragOver(e, index)}
+      onDrop={(e) => onDrop(e, index)}
+      onDragEnd={onDragEnd}
+      className={cn(
+        "h-[56px] hover:bg-slate-50/70 dark:hover:bg-zinc-900/40 transition-colors group",
+        rowHighlight && HIGHLIGHT_PALETTE[rowHighlight].bg,
+        draggedIndex === index && "opacity-30 bg-primary/10",
+        dragOverIndex === index && draggedIndex !== index && "border-t-2 border-primary"
+      )}
+    >
+      {/* Sticky SKU Cell */}
+      <td
+        onClick={() => isHighlightToolActive && onToggleRowHighlight(row.material_id)}
+        className={cn(
+          "sticky left-0 bg-white dark:bg-[#09090b] group-hover:bg-slate-50 dark:group-hover:bg-zinc-900 z-10 border-r border-border px-3 py-1.5 min-w-[280px] max-w-[280px] shadow-[2px_0_5px_-2px_rgba(0,0,0,0.06)] transition-colors",
+          isHighlightToolActive && "cursor-pointer hover:ring-2 hover:ring-primary/40",
+          rowHighlight && HIGHLIGHT_PALETTE[rowHighlight].bg
+        )}
+        title={isHighlightToolActive ? "Clique para destacar esta linha inteira" : undefined}
+      >
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2 overflow-hidden min-w-0 flex-1">
+            {canReorder && (
+              <div
+                draggable
+                onDragStart={(e) => onDragStart(e, index)}
+                className="cursor-grab active:cursor-grabbing p-1 text-muted-foreground/40 group-hover:text-muted-foreground hover:bg-muted rounded transition-colors shrink-0"
+                title="Arrastar para reordenar produto"
+              >
+                <GripVertical className="w-3.5 h-3.5" />
+              </div>
+            )}
+
+            <div className="flex flex-col min-w-0 flex-1">
+              <div className="flex items-center gap-1">
+                <span className="text-xs font-semibold text-foreground truncate block" title={row.product_name}>
+                  {row.product_name}
+                </span>
+                {rowHighlight && (
+                  <span className={cn("w-2 h-2 rounded-full shrink-0", HIGHLIGHT_PALETTE[rowHighlight].dot)} />
+                )}
+              </div>
+              <div className="flex items-center gap-1.5 text-[9.5px] font-mono text-muted-foreground">
+                <span className="truncate">{row.product_sku}</span>
+                <span>•</span>
+                <span className="text-foreground font-medium">Est: {row.initial_stock} un</span>
+              </div>
+            </div>
+          </div>
+
+          {/* Smart Alert Pill when in Commercial-Only */}
+          {isCommercialOnly ? (
+            <button
+              type="button"
+              onClick={onExpandSplit}
+              className="shrink-0 cursor-pointer"
+              title="Clique para abrir o painel de estoque lado a lado"
+            >
+              {rupturesCount > 0 ? (
+                <Badge className="bg-rose-50 hover:bg-rose-100 dark:bg-rose-950/50 text-rose-700 dark:text-rose-300 border-rose-200 text-[9px] px-1.5 py-0.5 font-mono gap-1 animate-pulse">
+                  <AlertTriangle className="w-2.5 h-2.5 text-rose-600" />
+                  <span>{rupturesCount} rupturas</span>
+                </Badge>
+              ) : (
+                <Badge className="bg-emerald-50 hover:bg-emerald-100 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 border-emerald-200 text-[9px] px-1.5 py-0.5 font-mono gap-1">
+                  <CheckCircle2 className="w-2.5 h-2.5 text-emerald-600" />
+                  <span>100% coberto</span>
+                </Badge>
+              )}
+            </button>
+          ) : (
+            /* Product Action Menu */
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <button className="opacity-0 group-hover:opacity-100 p-1 text-muted-foreground hover:text-foreground hover:bg-muted rounded transition-opacity cursor-pointer">
+                  <MoreVertical className="w-3.5 h-3.5" />
+                </button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="start" className="w-48 text-xs">
+                <DropdownMenuSub>
+                  <DropdownMenuSubTrigger className="gap-2 text-xs">
+                    <Highlighter className="w-3.5 h-3.5" />
+                    <span>Destacar linha</span>
+                  </DropdownMenuSubTrigger>
+                  <DropdownMenuSubContent className="w-40 text-xs">
+                    {(Object.keys(HIGHLIGHT_PALETTE) as HighlightColor[]).map((colorKey) => {
+                      const pal = HIGHLIGHT_PALETTE[colorKey];
+                      return (
+                        <DropdownMenuItem
+                          key={colorKey}
+                          onClick={() => onToggleRowHighlight(row.material_id, colorKey)}
+                          className="text-xs cursor-pointer gap-2"
+                        >
+                          <span className={cn("w-3 h-3 rounded-full", pal.swatch)} />
+                          <span>{pal.name}</span>
+                        </DropdownMenuItem>
+                      );
+                    })}
+                    {rowHighlight && (
+                      <>
+                        <DropdownMenuSeparator />
+                        <DropdownMenuItem
+                          onClick={() => onToggleRowHighlight(row.material_id)}
+                          className="text-xs cursor-pointer text-muted-foreground gap-2"
+                        >
+                          <Eraser className="w-3 h-3" />
+                          <span>Remover destaque</span>
+                        </DropdownMenuItem>
+                      </>
+                    )}
+                  </DropdownMenuSubContent>
+                </DropdownMenuSub>
+
+                {sheets && sheets.length > 1 && onMoveProductToSheet && (
+                  <DropdownMenuSub>
+                    <DropdownMenuSubTrigger className="gap-2 text-xs">
+                      <ArrowRightLeft className="w-3.5 h-3.5" />
+                      <span>Mover para aba</span>
+                    </DropdownMenuSubTrigger>
+                    <DropdownMenuSubContent className="w-48 text-xs">
+                      {sheets
+                        .filter((s) => s.id !== activeSheetId)
+                        .map((s) => (
+                          <DropdownMenuItem
+                            key={s.id}
+                            onClick={() => onMoveProductToSheet(row.material_id, s.id)}
+                            className="text-xs cursor-pointer"
+                          >
+                            {s.name}
+                          </DropdownMenuItem>
+                        ))}
+                    </DropdownMenuSubContent>
+                  </DropdownMenuSub>
+                )}
+                <DropdownMenuSeparator />
+                <DropdownMenuItem
+                  onClick={() => onRemoveProduct(row.material_id)}
+                  className="text-destructive focus:text-destructive gap-2 text-xs cursor-pointer"
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                  <span>Remover da família</span>
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          )}
+        </div>
+      </td>
+
+      {/* Month Cells on Commercial Side (Meta + Preço Editável) */}
+      {row.months.map((m, mIdx) => {
+        const isPast = m.year < currentYear || (m.year === currentYear && m.month < currentMonth);
+        const salesUnits = isPast ? m.consolidated_qty : m.target_qty || 0;
+        const unitPrice = m.target_price || 0;
+        const revenue = salesUnits * unitPrice;
+        const unitCost = row.unit_cost || (unitPrice > 0 ? unitPrice * 0.37 : 71.82);
+        const cmv = salesUnits * unitCost;
+        const grossMargin = revenue - cmv;
+        const marginPct = revenue > 0 ? (grossMargin / revenue) * 100 : 0;
+        const h = getStockHealth(m.projected_stock, salesUnits);
+        const isRupture = m.projected_stock <= 0;
+
+        const cellKey = `${row.material_id}-${m.year}-${m.month}-sales`;
+        const cellHighlight = cellHighlights.get(cellKey);
+        const colHighlight = colHighlights.get(`${m.year}-${m.month}`);
+        const effectiveHighlight = cellHighlight || colHighlight || rowHighlight;
+
+        return (
+          <td
+            key={mIdx}
+            className={cn(
+              "border-r border-border/60 px-1.5 py-1 text-center align-middle transition-colors",
+              effectiveHighlight && HIGHLIGHT_PALETTE[effectiveHighlight].bg
+            )}
+          >
+            <Popover>
+              <PopoverTrigger asChild>
+                <div
+                  onClick={(e) => {
+                    if (isHighlightToolActive) {
+                      e.preventDefault();
+                      e.stopPropagation();
+                      onToggleCellHighlight(cellKey);
+                    }
+                  }}
+                  className={cn(
+                    "flex flex-col items-center justify-center p-1 rounded-lg border transition-all cursor-pointer",
+                    effectiveHighlight
+                      ? `${HIGHLIGHT_PALETTE[effectiveHighlight].bg} ${HIGHLIGHT_PALETTE[effectiveHighlight].border}`
+                      : "bg-blue-50/30 dark:bg-blue-950/20 border-blue-200/50 dark:border-blue-900/40 hover:border-blue-400 hover:shadow-2xs",
+                    isHighlightToolActive && "hover:scale-105"
+                  )}
+                >
+                  {/* Top Input: Meta de Vendas */}
+                  {isPast ? (
+                    <span className="text-xs font-mono font-bold text-foreground">
+                      {m.consolidated_qty.toLocaleString("pt-BR")}
+                    </span>
+                  ) : (
+                    <input
+                      type="number"
+                      value={m.target_qty !== undefined && m.target_qty !== null ? m.target_qty : ""}
+                      onChange={(e) =>
+                        onUpdateMonth(row.material_id, m.year, m.month, {
+                          target_qty: parseInt(e.target.value) || 0,
+                        })
+                      }
+                      onClick={(e) => isHighlightToolActive && e.stopPropagation()}
+                      className="w-full text-center text-xs font-mono font-bold text-blue-700 dark:text-blue-300 bg-transparent border-0 outline-none tabular-nums p-0"
+                      placeholder="0"
+                      title="Meta de Vendas (unidades)"
+                    />
+                  )}
+
+                  {/* Bottom Input: Preço Unitário Editável */}
+                  {isPast ? (
+                    <span className="text-[9px] font-mono text-muted-foreground mt-0.5">
+                      {fmtBrl(unitPrice)}
+                    </span>
+                  ) : (
+                    <div className="flex items-center justify-center text-[9.5px] font-mono text-muted-foreground mt-0.5 hover:text-foreground">
+                      <span className="text-[8px] text-muted-foreground/60 mr-0.5">R$</span>
+                      <input
+                        type="number"
+                        step="0.01"
+                        value={m.target_price !== undefined && m.target_price !== null && m.target_price > 0 ? m.target_price : ""}
+                        onChange={(e) =>
+                          onUpdateMonth(row.material_id, m.year, m.month, {
+                            target_price: parseFloat(e.target.value) || 0,
+                          })
+                        }
+                        onClick={(e) => e.stopPropagation()}
+                        className="w-14 text-center bg-transparent border-0 outline-none font-mono text-foreground/80 hover:text-foreground focus:text-foreground focus:bg-background/80 focus:ring-1 focus:ring-primary/40 rounded px-0.5 tabular-nums text-[9.5px]"
+                        placeholder="0,00"
+                        title="Preço de Venda Unitário (R$)"
+                      />
+                    </div>
+                  )}
+                </div>
+              </PopoverTrigger>
+
+              {/* Exact White Card Popover */}
+              <PopoverContent
+                side="top"
+                className="w-76 p-4 text-xs shadow-2xl border-border bg-white dark:bg-zinc-900 text-foreground space-y-3 rounded-xl z-50 font-sans"
+              >
+                <div className="flex items-center justify-between border-b border-border/60 pb-2">
+                  <div className="flex items-center gap-1.5 font-bold text-foreground text-xs">
+                    <Calendar className="w-3.5 h-3.5 text-blue-600 shrink-0" />
+                    <span>
+                      {monthShortNames[m.month - 1]} / {m.year}
+                    </span>
+                  </div>
+                  <span
+                    className={cn(
+                      "text-[10.5px] font-mono font-bold px-2 py-0.5 rounded-full border",
+                      isRupture
+                        ? "bg-rose-50 dark:bg-rose-950/60 text-rose-600 dark:text-rose-400 border-rose-200 dark:border-rose-800"
+                        : h.status === "low"
+                        ? "bg-amber-50 dark:bg-amber-950/60 text-amber-600 dark:text-amber-400 border-amber-200 dark:border-amber-800"
+                        : "bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400 border-emerald-200 dark:border-emerald-800"
+                    )}
+                  >
+                    {h.label}
+                  </span>
+                </div>
+
+                <div className="space-y-1.5 text-[11px] font-mono">
+                  <div className="flex justify-between text-muted-foreground">
+                    <span>Meta de Vendas:</span>
+                    <span className="font-bold text-foreground">{salesUnits.toLocaleString("pt-BR")} un</span>
+                  </div>
+                  <div className="flex justify-between text-muted-foreground">
+                    <span>Preço Unitário:</span>
+                    <span className="font-bold text-foreground">{fmtBrl(unitPrice)}</span>
+                  </div>
+                  <div className="flex justify-between text-muted-foreground">
+                    <span>Faturamento Estimado:</span>
+                    <span className="font-bold text-foreground">{fmtBrl(revenue)}</span>
+                  </div>
+                  <div className="flex justify-between text-muted-foreground">
+                    <span>CMV ({salesUnits} un × R${unitCost.toFixed(2)}):</span>
+                    <span className="text-foreground">{fmtBrl(cmv)}</span>
+                  </div>
+                  <div className="flex justify-between border-t border-border/60 pt-1.5 font-bold">
+                    <span className="text-foreground">Margem de Contribuição:</span>
+                    <span className="text-emerald-600 dark:text-emerald-400 text-right">
+                      <div>{fmtBrl(grossMargin)}</div>
+                      <div className="text-[10px] font-normal text-emerald-700 dark:text-emerald-300">
+                        ({marginPct.toFixed(1)}%)
+                      </div>
+                    </span>
+                  </div>
+                </div>
+
+                {/* Quick Action: Replicate Price */}
+                {unitPrice > 0 && !isPast && (
+                  <div className="border-t border-border/60 pt-2">
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => handleReplicatePrice(unitPrice)}
+                      className="w-full h-7 text-[10px] font-medium text-blue-700 dark:text-blue-300 hover:bg-blue-50 dark:hover:bg-blue-950/40 border-blue-200 dark:border-blue-800 gap-1.5 cursor-pointer"
+                      title="Aplica este preço para todos os meses futuros deste produto"
+                    >
+                      <Copy className="w-3 h-3 text-blue-600" />
+                      <span>Replicar R$ {unitPrice.toFixed(2)} p/ todos os meses</span>
+                    </Button>
+                  </div>
+                )}
+              </PopoverContent>
+            </Popover>
+          </td>
+        );
+      })}
+    </tr>
+  );
+});
+
+// ══════════════════════════════════════════════════════════════════════════
+// MEMOIZED SUPPLY ROW COMPONENT
+// ══════════════════════════════════════════════════════════════════════════
+const SupplyRow = memo(function SupplyRow({
+  row,
+  isSupplyOnly,
+  isHighlightToolActive,
+  rowHighlight,
+  colHighlights,
+  cellHighlights,
+  currentYear,
+  currentMonth,
+  isNalaPreviewActive,
+  nalaAdjustmentsMap,
+  onToggleRowHighlight,
+  onToggleCellHighlight,
+  onUpdateMonth,
+}: {
+  row: SOPMatrixRow;
+  isSupplyOnly: boolean;
+  isHighlightToolActive: boolean;
+  rowHighlight?: HighlightColor;
+  colHighlights: Map<string, HighlightColor>;
+  cellHighlights: Map<string, HighlightColor>;
+  currentYear: number;
+  currentMonth: number;
+  isNalaPreviewActive: boolean;
+  nalaAdjustmentsMap?: Map<string, NalaMonthlyAdjustment>;
+  onToggleRowHighlight: (materialId: number, color?: HighlightColor) => void;
+  onToggleCellHighlight: (key: string) => void;
+  onUpdateMonth: (materialId: number, year: number, month: number, updates: Partial<SOPMonthData>) => void;
+}) {
+  let runningStock = row.initial_stock;
+
+  return (
+    <tr
+      className={cn(
+        "h-[56px] hover:bg-slate-50/70 dark:hover:bg-zinc-900/40 transition-colors",
+        rowHighlight && HIGHLIGHT_PALETTE[rowHighlight].bg
+      )}
+    >
+      {isSupplyOnly && (
+        <td
+          onClick={() => isHighlightToolActive && onToggleRowHighlight(row.material_id)}
+          className={cn(
+            "sticky left-0 bg-white dark:bg-[#09090b] z-10 border-r border-border px-3 py-1.5 min-w-[280px] max-w-[280px] shadow-[2px_0_5px_-2px_rgba(0,0,0,0.06)]",
+            isHighlightToolActive && "cursor-pointer hover:ring-2 hover:ring-primary/40",
+            rowHighlight && HIGHLIGHT_PALETTE[rowHighlight].bg
+          )}
+        >
+          <span className="text-xs font-semibold text-foreground truncate block">{row.product_name}</span>
+        </td>
+      )}
+
+      {row.months.map((m, mIdx) => {
+        const isPast = m.year < currentYear || (m.year === currentYear && m.month < currentMonth);
+        const nalaKey = `${row.material_id}-${m.year}-${m.month}`;
+        const nalaAdj = nalaAdjustmentsMap?.get(nalaKey);
+        const isModifiedByNala = Boolean(isNalaPreviewActive && nalaAdj && nalaAdj.suggested_purchase_qty !== m.planned_purchase_qty);
+        const effectivePurchase = isModifiedByNala ? nalaAdj!.suggested_purchase_qty : m.planned_purchase_qty;
+        const targetSales = isPast ? m.consolidated_qty : m.target_qty;
+
+        if (mIdx === 0) {
+          runningStock = row.initial_stock + effectivePurchase;
+        } else {
+          const prevM = row.months[mIdx - 1];
+          const prevSales = prevM.year < currentYear || (prevM.year === currentYear && prevM.month < currentMonth) ? prevM.consolidated_qty : prevM.target_qty;
+          runningStock = runningStock - prevSales + effectivePurchase;
+        }
+
+        const effectiveProjectedStock = isNalaPreviewActive ? runningStock : m.projected_stock;
+        const health = getStockHealth(effectiveProjectedStock, targetSales);
+        const hasPurchase = effectivePurchase > 0;
+        const isRupture = effectiveProjectedStock < 0;
+
+        const cellKey = `${row.material_id}-${m.year}-${m.month}-stock`;
+        const cellHighlight = cellHighlights.get(cellKey);
+        const colHighlight = colHighlights.get(`${m.year}-${m.month}`);
+        const effectiveHighlight = cellHighlight || colHighlight || rowHighlight;
+
+        const unitCost = row.unit_cost || 71.82;
+        const stockUnitsSafe = Math.max(0, effectiveProjectedStock);
+        const stockValue = stockUnitsSafe * unitCost;
+        const storageRateUnit = 2.50; // R$ 2,50/un/mês (taxa média de armazenagem e posse)
+        const storageCost = stockUnitsSafe * storageRateUnit;
+
+        return (
+          <td
+            key={mIdx}
+            className={cn(
+              "border-r border-border/60 px-1.5 py-1 text-center align-middle transition-colors",
+              effectiveHighlight && HIGHLIGHT_PALETTE[effectiveHighlight].bg
+            )}
+          >
+            <Popover>
+              <PopoverTrigger asChild>
+                <div
+                  onClick={(e) => {
+                    if (isHighlightToolActive) {
+                      e.preventDefault();
+                      e.stopPropagation();
+                      onToggleCellHighlight(cellKey);
+                    }
+                  }}
+                  className={cn(
+                    "flex flex-col items-center justify-center p-1 rounded-lg border transition-all cursor-pointer relative overflow-hidden",
+                    effectiveHighlight
+                      ? `${HIGHLIGHT_PALETTE[effectiveHighlight].bg} ${HIGHLIGHT_PALETTE[effectiveHighlight].border}`
+                      : isModifiedByNala
+                      ? "bg-purple-50 dark:bg-purple-950/40 border-purple-300 dark:border-purple-800"
+                      : health.bgClass,
+                    isHighlightToolActive && "hover:scale-105"
+                  )}
+                >
+                  <span className="text-xs font-mono font-bold tabular-nums">
+                    {effectiveProjectedStock.toLocaleString("pt-BR")}
+                  </span>
+
+                  <div className="mt-0.5">
+                    {isModifiedByNala ? (
+                      <span className="inline-flex items-center gap-0.5 px-1 py-0.2 rounded bg-purple-100 dark:bg-purple-900/60 text-purple-800 dark:text-purple-300 text-[9px] font-mono font-bold animate-pulse">
+                        <Sparkles className="w-2.5 h-2.5 text-purple-600" />
+                        <span>+{effectivePurchase}</span>
+                      </span>
+                    ) : hasPurchase ? (
+                      <span className="inline-flex items-center gap-0.5 px-1 py-0.2 rounded bg-emerald-100 dark:bg-emerald-900/60 text-emerald-800 dark:text-emerald-300 text-[9px] font-mono font-bold">
+                        <Ship className="w-2.5 h-2.5 text-emerald-600" />
+                        <span>+{effectivePurchase}</span>
+                      </span>
+                    ) : (
+                      <input
+                        type="number"
+                        value={m.planned_purchase_qty || ""}
+                        onChange={(e) =>
+                          onUpdateMonth(row.material_id, m.year, m.month, {
+                            planned_purchase_qty: parseInt(e.target.value) || 0,
+                          })
+                        }
+                        onClick={(e) => isHighlightToolActive && e.stopPropagation()}
+                        className="w-full text-center text-[9px] font-mono text-muted-foreground/40 hover:text-foreground bg-transparent border-0 outline-none p-0"
+                        placeholder="—"
+                        title="Chegada / Compra Planejada (unidades)"
+                      />
+                    )}
+                  </div>
+
+                  <div className="w-full h-0.5 bg-black/5 dark:bg-white/5 rounded-full overflow-hidden mt-0.5">
+                    <div
+                      className={cn(
+                        "h-full w-full rounded-full",
+                        health.status === "rupture" && "bg-rose-500",
+                        health.status === "low" && "bg-amber-500",
+                        health.status === "healthy" && "bg-emerald-500",
+                        health.status === "abundant" && "bg-teal-500"
+                      )}
+                    />
+                  </div>
+                </div>
+              </PopoverTrigger>
+
+              <PopoverContent
+                side="top"
+                className="w-76 p-4 text-xs shadow-2xl border-border bg-white dark:bg-zinc-900 text-foreground space-y-3 rounded-xl z-50 font-sans"
+              >
+                <div className="flex items-center justify-between border-b border-border/60 pb-2">
+                  <div className="flex items-center gap-1.5 font-bold text-foreground text-xs">
+                    <Calendar className="w-3.5 h-3.5 text-blue-600 shrink-0" />
+                    <span>
+                      {monthShortNames[m.month - 1]} / {m.year}
+                    </span>
+                  </div>
+                  <span
+                    className={cn(
+                      "text-[10.5px] font-mono font-bold px-2 py-0.5 rounded-full border",
+                      isRupture
+                        ? "bg-rose-50 dark:bg-rose-950/60 text-rose-600 dark:text-rose-400 border-rose-200 dark:border-rose-800"
+                        : health.status === "low"
+                        ? "bg-amber-50 dark:bg-amber-950/60 text-amber-600 dark:text-amber-400 border-amber-200 dark:border-amber-800"
+                        : "bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400 border-emerald-200 dark:border-emerald-800"
+                    )}
+                  >
+                    {health.label}
+                  </span>
+                </div>
+
+                <div className="space-y-1.5 text-[11px] font-mono">
+                  <div className="flex justify-between text-muted-foreground">
+                    <span>Estoque Projetado:</span>
+                    <span className={cn("font-bold", health.colorText)}>
+                      {effectiveProjectedStock.toLocaleString("pt-BR")} un
+                    </span>
+                  </div>
+                  <div className="flex justify-between text-muted-foreground">
+                    <span>Meta de Vendas:</span>
+                    <span>{targetSales.toLocaleString("pt-BR")} un</span>
+                  </div>
+                  <div className="flex justify-between text-muted-foreground">
+                    <span>Valor em Estoque:</span>
+                    <span className="text-foreground font-semibold">{fmtBrl(stockValue)}</span>
+                  </div>
+                  <div className="flex justify-between text-muted-foreground">
+                    <span>Custo de Armazenamento:</span>
+                    <span className="text-amber-700 dark:text-amber-300 font-bold">{fmtBrl(storageCost)}/mês</span>
+                  </div>
+                  <div className="flex justify-between border-t border-border/60 pt-1.5 font-bold">
+                    <span>Cobertura Estimada:</span>
+                    <span className={cn(health.colorText)}>
+                      {health.status === "rupture" ? "Ruptura Prevista" : `${health.coverageDays} dias (${health.coverageMonths.toFixed(1)}m)`}
+                    </span>
+                  </div>
+                  {hasPurchase && (
+                    <div className="flex justify-between border-t border-border/40 pt-1 text-emerald-700 dark:text-emerald-400 font-semibold">
+                      <span>Chegada Planejada:</span>
+                      <span>+{effectivePurchase} un (Contêiner)</span>
+                    </div>
+                  )}
+                </div>
+              </PopoverContent>
+            </Popover>
+          </td>
+        );
+      })}
+    </tr>
+  );
+});
+
+// ══════════════════════════════════════════════════════════════════════════
+// MAIN HIGH-PERFORMANCE SOP TABLE COMPONENT
+// ══════════════════════════════════════════════════════════════════════════
+export function SOPTable({
+  rows,
+  searchTerm,
+  sheets,
+  activeSheetId,
+  onRemoveProduct,
   onUpdateMonth,
   onReorderProducts,
   onMoveProductToSheet,
@@ -55,101 +782,186 @@ export function SOPTable({
   onRemoveMonth,
   isNalaPreviewActive = false,
   nalaAdjustmentsMap,
-  nalaModifiedPeriodsSet
+  nalaModifiedPeriodsSet,
 }: SOPTableProps) {
-  const [viewMode, setViewMode] = useState<ViewMode>("all");
-  const [expandedRows, setExpandedRows] = useState<Set<number>>(new Set(rows.map(r => r.material_id)));
-  
+  const [splitPercent, setSplitPercent] = useState<number>(50);
+  const [isDragging, setIsDragging] = useState(false);
+
+  // ── Highlighting System State ──
+  const [isHighlightToolActive, setIsHighlightToolActive] = useState(false);
+  const [selectedHighlightColor, setSelectedHighlightColor] = useState<HighlightColor>("yellow");
+  const [cellHighlights, setCellHighlights] = useState<Map<string, HighlightColor>>(new Map());
+  const [rowHighlights, setRowHighlights] = useState<Map<number, HighlightColor>>(new Map());
+  const [colHighlights, setColHighlights] = useState<Map<string, HighlightColor>>(new Map());
+
+  const toggleCellHighlight = useCallback(
+    (key: string) => {
+      setCellHighlights((prev) => {
+        const next = new Map(prev);
+        if (next.get(key) === selectedHighlightColor) {
+          next.delete(key);
+        } else {
+          next.set(key, selectedHighlightColor);
+        }
+        return next;
+      });
+    },
+    [selectedHighlightColor]
+  );
+
+  const toggleRowHighlight = useCallback(
+    (materialId: number, color?: HighlightColor) => {
+      const c = color || selectedHighlightColor;
+      setRowHighlights((prev) => {
+        const next = new Map(prev);
+        if (next.get(materialId) === c && !color) {
+          next.delete(materialId);
+        } else {
+          next.set(materialId, c);
+        }
+        return next;
+      });
+    },
+    [selectedHighlightColor]
+  );
+
+  const toggleColHighlight = useCallback(
+    (periodKey: string, color?: HighlightColor) => {
+      const c = color || selectedHighlightColor;
+      setColHighlights((prev) => {
+        const next = new Map(prev);
+        if (next.get(periodKey) === c && !color) {
+          next.delete(periodKey);
+        } else {
+          next.set(periodKey, c);
+        }
+        return next;
+      });
+    },
+    [selectedHighlightColor]
+  );
+
+  const clearAllHighlights = useCallback(() => {
+    setCellHighlights(new Map());
+    setRowHighlights(new Map());
+    setColHighlights(new Map());
+  }, []);
+
+  const hasAnyHighlights = cellHighlights.size > 0 || rowHighlights.size > 0 || colHighlights.size > 0;
+
+  // Drag-and-drop state
   const [draggedIndex, setDraggedIndex] = useState<number | null>(null);
   const [dragOverIndex, setDragOverIndex] = useState<number | null>(null);
 
-  const tableContainerRef = React.useRef<HTMLDivElement>(null);
-  const currentMonthRef = React.useRef<HTMLTableCellElement>(null);
+  // References for synchronized linked scrolling (X-axis) using requestAnimationFrame
+  const leftScrollRef = useRef<HTMLDivElement>(null);
+  const rightScrollRef = useRef<HTMLDivElement>(null);
+  const isScrollingSync = useRef<boolean>(false);
+  const containerRef = useRef<HTMLDivElement>(null);
 
-  const scrollToCurrentMonth = React.useCallback((smooth = true) => {
-    if (currentMonthRef.current && tableContainerRef.current) {
-      const container = tableContainerRef.current;
-      const element = currentMonthRef.current;
-      const stickyWidth = 320; // width of sticky product column
-      const elementLeft = element.offsetLeft;
-      
-      container.scrollTo({
-        left: Math.max(0, elementLeft - stickyWidth - 24),
-        behavior: smooth ? "smooth" : "auto"
-      });
-    }
+  const handleScrollLeft = useCallback(() => {
+    if (isScrollingSync.current) return;
+    isScrollingSync.current = true;
+    requestAnimationFrame(() => {
+      if (leftScrollRef.current && rightScrollRef.current) {
+        rightScrollRef.current.scrollLeft = leftScrollRef.current.scrollLeft;
+      }
+      isScrollingSync.current = false;
+    });
   }, []);
 
-  // Auto-scroll on initial load and when activeSheet / rows change
-  React.useEffect(() => {
-    const timer = setTimeout(() => {
-      scrollToCurrentMonth(false);
-    }, 120);
-    return () => clearTimeout(timer);
-  }, [activeSheetId, rows.length, scrollToCurrentMonth]);
+  const handleScrollRight = useCallback(() => {
+    if (isScrollingSync.current) return;
+    isScrollingSync.current = true;
+    requestAnimationFrame(() => {
+      if (leftScrollRef.current && rightScrollRef.current) {
+        leftScrollRef.current.scrollLeft = rightScrollRef.current.scrollLeft;
+      }
+      isScrollingSync.current = false;
+    });
+  }, []);
+
+  // Draggable Divider Handlers
+  const handleMouseDown = useCallback((e: React.MouseEvent) => {
+    e.preventDefault();
+    setIsDragging(true);
+  }, []);
+
+  useEffect(() => {
+    const handleMouseMove = (e: MouseEvent) => {
+      if (!isDragging || !containerRef.current) return;
+      const rect = containerRef.current.getBoundingClientRect();
+      const newPercent = ((e.clientX - rect.left) / rect.width) * 100;
+      if (newPercent >= 20 && newPercent <= 80) {
+        setSplitPercent(Math.round(newPercent));
+      }
+    };
+
+    const handleMouseUp = () => {
+      setIsDragging(false);
+    };
+
+    if (isDragging) {
+      window.addEventListener("mousemove", handleMouseMove, { passive: true });
+      window.addEventListener("mouseup", handleMouseUp);
+    }
+    return () => {
+      window.removeEventListener("mousemove", handleMouseMove);
+      window.removeEventListener("mouseup", handleMouseUp);
+    };
+  }, [isDragging]);
 
   const filteredRows = useMemo(() => {
     if (!searchTerm.trim()) return rows;
     const lower = searchTerm.toLowerCase();
-    return rows.filter(r => 
-      r.product_name.toLowerCase().includes(lower) || 
-      r.product_sku.toLowerCase().includes(lower)
-    );
+    return rows.filter((r) => r.product_name.toLowerCase().includes(lower) || r.product_sku.toLowerCase().includes(lower));
   }, [rows, searchTerm]);
 
-  // Expand / Collapse all
-  const toggleAll = () => {
-    if (expandedRows.size === filteredRows.length) {
-      setExpandedRows(new Set());
-    } else {
-      setExpandedRows(new Set(filteredRows.map(r => r.material_id)));
-    }
-  };
-
-  const toggleRow = (materialId: number) => {
-    const next = new Set(expandedRows);
-    if (next.has(materialId)) {
-      next.delete(materialId);
-    } else {
-      next.add(materialId);
-    }
-    setExpandedRows(next);
-  };
-
-  const handleDragStart = (e: React.DragEvent, index: number) => {
+  // Drag & drop handlers
+  const handleDragStart = useCallback((e: React.DragEvent, index: number) => {
     setDraggedIndex(index);
     e.dataTransfer.effectAllowed = "move";
     e.dataTransfer.setData("text/plain", index.toString());
-  };
+  }, []);
 
-  const handleDragOver = (e: React.DragEvent, index: number) => {
-    e.preventDefault();
-    e.dataTransfer.dropEffect = "move";
-    if (dragOverIndex !== index) {
-      setDragOverIndex(index);
-    }
-  };
+  const handleDragOver = useCallback(
+    (e: React.DragEvent, index: number) => {
+      e.preventDefault();
+      e.dataTransfer.dropEffect = "move";
+      if (dragOverIndex !== index) {
+        setDragOverIndex(index);
+      }
+    },
+    [dragOverIndex]
+  );
 
-  const handleDrop = (e: React.DragEvent, targetIndex: number) => {
-    e.preventDefault();
-    if (draggedIndex === null || draggedIndex === targetIndex || !onReorderProducts) {
+  const handleDrop = useCallback(
+    (e: React.DragEvent, targetIndex: number) => {
+      e.preventDefault();
+      if (draggedIndex === null || draggedIndex === targetIndex || !onReorderProducts) {
+        setDraggedIndex(null);
+        setDragOverIndex(null);
+        return;
+      }
+      const updatedRows = [...rows];
+      const [draggedItem] = updatedRows.splice(draggedIndex, 1);
+      updatedRows.splice(targetIndex, 0, draggedItem);
+
+      onReorderProducts(updatedRows.map((r) => r.material_id));
       setDraggedIndex(null);
       setDragOverIndex(null);
-      return;
-    }
-    const updatedRows = [...rows];
-    const [draggedItem] = updatedRows.splice(draggedIndex, 1);
-    updatedRows.splice(targetIndex, 0, draggedItem);
-    
-    onReorderProducts(updatedRows.map(r => r.material_id));
-    setDraggedIndex(null);
-    setDragOverIndex(null);
-  };
+    },
+    [draggedIndex, onReorderProducts, rows]
+  );
 
-  const handleDragEnd = () => {
+  const handleDragEnd = useCallback(() => {
     setDraggedIndex(null);
     setDragOverIndex(null);
-  };
+  }, []);
+
+  const today = useMemo(() => new Date(), []);
+  const currentYear = today.getFullYear();
+  const currentMonth = today.getMonth() + 1;
 
   if (rows.length === 0) {
     return (
@@ -178,573 +990,454 @@ export function SOPTable({
   }
 
   const months = rows[0].months;
-  const monthNames = ["Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho", "Julho", "Agosto", "Setembro", "Outubro", "Novembro", "Dezembro"];
-  const monthShortNames = ["Jan", "Fev", "Mar", "Abr", "Mai", "Jun", "Jul", "Ago", "Set", "Out", "Nov", "Dez"];
-
-  const handleTargetChange = (materialId: number, year: number, month: number, value: string) => {
-    const val = parseInt(value) || 0;
-    onUpdateMonth(materialId, year, month, { target_qty: val });
-  };
-
-  const handlePriceChange = (materialId: number, year: number, month: number, value: string) => {
-    const normalized = value.replace(",", ".");
-    const val = parseFloat(normalized);
-    onUpdateMonth(materialId, year, month, { target_price: Number.isFinite(val) ? val : 0 });
-  };
-
-  const handlePurchaseChange = (materialId: number, year: number, month: number, value: string) => {
-    const val = parseInt(value) || 0;
-    onUpdateMonth(materialId, year, month, { planned_purchase_qty: val });
-  };
-
-  const today = new Date();
-  const currentYear = today.getFullYear();
-  const currentMonth = today.getMonth() + 1;
+  const isCommercialOnly = splitPercent >= 95;
+  const isSupplyOnly = splitPercent <= 5;
 
   return (
-    <div className="flex flex-col flex-1 bg-card">
-      {/* ── Table Top Toolbar / View Mode Switcher ── */}
-      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between px-4 py-2.5 border-b border-border bg-card gap-3">
-        {/* View Mode Segmented Control (Estilo Pareto) */}
-        <div className="flex items-center rounded-lg border border-border bg-muted/30 p-0.5 text-xs">
-          <button
-            type="button"
-            onClick={() => setViewMode("all")}
-            className={cn(
-              "flex items-center gap-1.5 px-3 py-1 rounded-md text-xs font-semibold transition-all cursor-pointer",
-              viewMode === "all"
-                ? "bg-white dark:bg-zinc-800 text-foreground shadow-2xs"
-                : "text-muted-foreground hover:text-foreground"
+    <div className="flex flex-col flex-1 bg-card select-none">
+      {/* ── Table Top Toolbar / Split View Mode Switcher ── */}
+      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between px-4 py-2.5 border-b border-border bg-slate-50/70 dark:bg-zinc-900/50 gap-3">
+        <div className="flex flex-wrap items-center gap-2">
+          {/* Ratio Selector */}
+          <div className="flex items-center rounded-xl border border-border bg-white dark:bg-zinc-800 p-1 text-xs shadow-2xs gap-1">
+            <button
+              type="button"
+              onClick={() => setSplitPercent(100)}
+              className={cn(
+                "flex items-center gap-1.5 px-3 py-1 rounded-lg text-xs font-semibold transition-all cursor-pointer",
+                isCommercialOnly
+                  ? "bg-blue-600 text-white shadow-2xs font-bold"
+                  : "text-muted-foreground hover:text-foreground hover:bg-muted/40"
+              )}
+            >
+              <Target className="w-3.5 h-3.5" />
+              <span>100% Vendas</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setSplitPercent(70)}
+              className={cn(
+                "px-3 py-1 rounded-lg text-xs font-semibold transition-all cursor-pointer",
+                splitPercent === 70
+                  ? "bg-zinc-900 text-white dark:bg-white dark:text-zinc-950 shadow-2xs font-bold"
+                  : "text-muted-foreground hover:text-foreground hover:bg-muted/40"
+              )}
+            >
+              70 / 30
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setSplitPercent(50)}
+              className={cn(
+                "flex items-center gap-1.5 px-3 py-1 rounded-lg text-xs font-semibold transition-all cursor-pointer",
+                splitPercent === 50
+                  ? "bg-zinc-900 text-white dark:bg-white dark:text-zinc-950 shadow-2xs font-bold"
+                  : "text-muted-foreground hover:text-foreground hover:bg-muted/40"
+              )}
+            >
+              <Columns2 className="w-3.5 h-3.5" />
+              <span>50 / 50</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setSplitPercent(30)}
+              className={cn(
+                "px-3 py-1 rounded-lg text-xs font-semibold transition-all cursor-pointer",
+                splitPercent === 30
+                  ? "bg-zinc-900 text-white dark:bg-white dark:text-zinc-950 shadow-2xs font-bold"
+                  : "text-muted-foreground hover:text-foreground hover:bg-muted/40"
+              )}
+            >
+              30 / 70
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setSplitPercent(0)}
+              className={cn(
+                "flex items-center gap-1.5 px-3 py-1 rounded-lg text-xs font-semibold transition-all cursor-pointer",
+                isSupplyOnly
+                  ? "bg-emerald-600 text-white shadow-2xs font-bold"
+                  : "text-muted-foreground hover:text-foreground hover:bg-muted/40"
+              )}
+            >
+              <Boxes className="w-3.5 h-3.5" />
+              <span>100% Estoque</span>
+            </button>
+          </div>
+
+          {/* Highlighting Toolbar */}
+          <div className="flex items-center rounded-xl border border-border bg-white dark:bg-zinc-800 p-1 text-xs shadow-2xs gap-1.5">
+            <button
+              type="button"
+              onClick={() => setIsHighlightToolActive(!isHighlightToolActive)}
+              className={cn(
+                "flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold transition-all cursor-pointer",
+                isHighlightToolActive ? "bg-amber-500 text-white shadow-2xs font-bold" : "text-muted-foreground hover:text-foreground hover:bg-muted/40"
+              )}
+              title="Ativar ferramenta de marca-texto"
+            >
+              <Highlighter className="w-3.5 h-3.5" />
+              <span>Destacar</span>
+            </button>
+
+            {isHighlightToolActive && (
+              <div className="flex items-center gap-1 pl-1 border-l border-border animate-in fade-in-0 duration-150">
+                {(Object.keys(HIGHLIGHT_PALETTE) as HighlightColor[]).map((colorKey) => {
+                  const pal = HIGHLIGHT_PALETTE[colorKey];
+                  const isSelected = selectedHighlightColor === colorKey;
+
+                  return (
+                    <button
+                      key={colorKey}
+                      type="button"
+                      onClick={() => setSelectedHighlightColor(colorKey)}
+                      className={cn(
+                        "w-5 h-5 rounded-full transition-transform cursor-pointer flex items-center justify-center",
+                        pal.swatch,
+                        isSelected ? "ring-2 ring-foreground scale-110 shadow-xs" : "opacity-80 hover:opacity-100 hover:scale-105"
+                      )}
+                      title={`Cor: ${pal.name}`}
+                    />
+                  );
+                })}
+
+                {hasAnyHighlights && (
+                  <button
+                    type="button"
+                    onClick={clearAllHighlights}
+                    className="flex items-center gap-1 ml-1.5 px-2 py-0.5 rounded text-[10px] text-muted-foreground hover:text-destructive hover:bg-destructive/10 transition-colors cursor-pointer"
+                    title="Limpar todos os destaques"
+                  >
+                    <Eraser className="w-3 h-3" />
+                    <span>Limpar</span>
+                  </button>
+                )}
+              </div>
             )}
-          >
-            <LayoutGrid className="w-3.5 h-3.5 text-muted-foreground" />
-            Visão Completa
-          </button>
-          <button
-            type="button"
-            onClick={() => setViewMode("sales")}
-            className={cn(
-              "flex items-center gap-1.5 px-3 py-1 rounded-md text-xs font-semibold transition-all cursor-pointer",
-              viewMode === "sales"
-                ? "bg-white dark:bg-zinc-800 text-foreground shadow-2xs"
-                : "text-muted-foreground hover:text-foreground"
-            )}
-          >
-            <Target className="w-3.5 h-3.5 text-blue-600" />
-            Apenas Vendas
-          </button>
-          <button
-            type="button"
-            onClick={() => setViewMode("stock")}
-            className={cn(
-              "flex items-center gap-1.5 px-3 py-1 rounded-md text-xs font-semibold transition-all cursor-pointer",
-              viewMode === "stock"
-                ? "bg-white dark:bg-zinc-800 text-foreground shadow-2xs"
-                : "text-muted-foreground hover:text-foreground"
-            )}
-          >
-            <Boxes className="w-3.5 h-3.5 text-indigo-600" />
-            Apenas Estoque
-          </button>
-          <button
-            type="button"
-            onClick={() => setViewMode("purchases")}
-            className={cn(
-              "flex items-center gap-1.5 px-3 py-1 rounded-md text-xs font-semibold transition-all cursor-pointer",
-              viewMode === "purchases"
-                ? "bg-white dark:bg-zinc-800 text-foreground shadow-2xs"
-                : "text-muted-foreground hover:text-foreground"
-            )}
-          >
-            <ShoppingBag className="w-3.5 h-3.5 text-emerald-600" />
-            Apenas Compras
-          </button>
+          </div>
         </div>
 
-        {/* Legend and Expand/Collapse actions */}
-        <div className="flex items-center gap-2.5 text-[11px] text-muted-foreground">
-          <button
-            type="button"
-            onClick={() => scrollToCurrentMonth(true)}
-            className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground hover:text-foreground hover:bg-muted/50 px-2.5 py-1 rounded-md transition-colors cursor-pointer"
-            title="Rolar direto para o mês atual"
-          >
-            <Calendar className="w-3.5 h-3.5 text-muted-foreground" />
-            <span>Mês Atual</span>
-          </button>
-
-          {viewMode === "all" && (
-            <button
-              onClick={toggleAll}
-              className="flex items-center gap-1 text-xs font-medium text-muted-foreground hover:text-foreground hover:bg-muted/50 px-2.5 py-1 rounded-md transition-colors cursor-pointer"
+        {/* Month Actions & Legend */}
+        <div className="flex items-center gap-3 text-[11px] text-muted-foreground">
+          {onAddMonth && (
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={onAddMonth}
+              className="h-7 px-2.5 text-xs font-medium text-primary hover:bg-primary/10 border-border gap-1 cursor-pointer"
+              title="Adicionar próximo mês ao planejamento"
             >
-              <ChevronsUpDown className="w-3.5 h-3.5" />
-              {expandedRows.size === filteredRows.length ? "Recolher Todos" : "Expandir Todos"}
-            </button>
+              <Plus className="w-3.5 h-3.5" />
+              <span>Adicionar Mês</span>
+            </Button>
           )}
 
-          <div className="hidden lg:flex items-center gap-3 border-l border-border pl-3">
+          <div className="hidden xl:flex items-center gap-3 border-l border-border pl-3 text-[10.5px]">
             <span className="flex items-center gap-1.5">
-              <span className="w-2 h-2 rounded-full bg-emerald-500" /> Saudável
+              <span className="w-2.5 h-2.5 rounded-full bg-rose-500" /> Ruptura (≤ 0)
             </span>
             <span className="flex items-center gap-1.5">
-              <span className="w-2 h-2 rounded-full bg-rose-500" /> Ruptura Prevista
+              <span className="w-2.5 h-2.5 rounded-full bg-amber-500" /> Baixo (&lt; 25d)
             </span>
+            <span className="flex items-center gap-1.5">
+              <span className="w-2.5 h-2.5 rounded-full bg-emerald-500" /> Saudável (30-60d)
+            </span>
+            <span className="flex items-center gap-1.5">
+              <span className="w-2.5 h-2.5 rounded-full bg-teal-500" /> Abundante (&gt; 60d)
+            </span>
+            {isNalaPreviewActive && (
+              <span className="flex items-center gap-1.5 text-purple-600 font-bold">
+                <span className="w-2.5 h-2.5 rounded-full bg-purple-600 animate-pulse" /> Sugestão Nala
+              </span>
+            )}
           </div>
         </div>
       </div>
 
-      {/* ── Main High-Density Matrix (1 Column per Month) ── */}
-      <div ref={tableContainerRef} className="flex-1 overflow-x-auto relative w-full scroll-smooth">
-        <table className="w-max min-w-full border-collapse text-xs">
-          <thead className="sticky top-0 bg-card border-b border-border shadow-2xs z-20">
-            <tr>
-              {/* Product Column Header (Opaque Sticky) */}
-              <th className="sticky left-0 bg-white dark:bg-[#09090b] z-30 border-r border-border px-4 py-2.5 text-left font-semibold text-xs text-foreground w-[320px] min-w-[320px] shadow-[2px_0_5px_-2px_rgba(0,0,0,0.08)]">
-                <div className="flex items-center justify-between">
-                  <span>Produto / SKU</span>
-                  <span className="text-[10px] font-mono text-muted-foreground font-normal">
-                    {filteredRows.length} itens
-                  </span>
-                </div>
-              </th>
-
-              {/* One Clean Column per Month */}
-              {months.map((m, i) => {
-                const isLast = i === months.length - 1;
-                const isCurrent = m.year === currentYear && m.month === currentMonth;
-                const isNalaPeriod = Boolean(isNalaPreviewActive && nalaModifiedPeriodsSet?.has(`${m.year}-${m.month}`));
-
-                return (
-                  <th 
-                    key={i} 
-                    ref={isCurrent ? currentMonthRef : undefined}
-                    className={cn(
-                      "border-r border-border px-3 py-2.5 text-center text-xs font-semibold w-28 min-w-[110px] bg-card group/month relative transition-colors",
-                      isNalaPeriod && "bg-purple-50/90 dark:bg-purple-950/40 border-purple-300 dark:border-purple-800"
-                    )}
-                  >
-                    <div className="flex items-center justify-center gap-1">
-                      <span className={cn(
-                        "font-semibold text-xs",
-                        isNalaPeriod ? "text-purple-700 dark:text-purple-300 font-bold" : "text-foreground"
-                      )}>
-                        {monthShortNames[m.month - 1]} / {m.year}
-                      </span>
-
-                      {isNalaPeriod && (
-                        <span className="w-1.5 h-1.5 rounded-full bg-purple-600 animate-pulse" title="Mês com compras sugeridas pela Nala" />
-                      )}
-
-                      {isLast && onRemoveMonth && months.length > 1 && (
-                        <button
-                          onClick={(e) => { e.stopPropagation(); onRemoveMonth(); }}
-                          className="opacity-0 group-hover/month:opacity-100 p-1 text-muted-foreground hover:text-destructive rounded transition-all absolute top-1 right-1 cursor-pointer"
-                          title="Remover este último mês do planejamento"
-                        >
-                          <Trash2 className="w-3 h-3" />
-                        </button>
-                      )}
-                    </div>
-                  </th>
-                );
-              })}
-
-              {/* Add Month Column */}
-              {onAddMonth && (
-                <th 
-                  onClick={onAddMonth}
-                  className="border-b border-border px-3 py-2 text-center text-xs font-semibold text-primary hover:bg-primary/10 cursor-pointer transition-colors whitespace-nowrap align-middle w-20 min-w-[80px]"
-                  title="Adicionar próximo mês ao planejamento"
+      {/* ── Main Split Container with Draggable Separator ── */}
+      <div ref={containerRef} className="flex flex-1 overflow-hidden relative min-h-[460px]">
+        {/* ══════════ LEFT PANEL: COMERCIAL ══════════ */}
+        {!isSupplyOnly && (
+          <div
+            style={{ width: isCommercialOnly ? "100%" : `${splitPercent}%` }}
+            className="flex flex-col border-r border-border overflow-hidden transition-[width] duration-75 ease-out"
+          >
+            <div className="p-2.5 bg-blue-50/50 dark:bg-blue-950/20 border-b border-blue-200/60 dark:border-blue-900/40 flex items-center justify-between shrink-0">
+              <div className="flex items-center gap-1.5 text-xs font-bold text-blue-900 dark:text-blue-200 font-display">
+                <Target className="w-4 h-4 text-blue-600" />
+                <span>PAINEL COMERCIAL (DEMANDA & DRE)</span>
+              </div>
+              {!isCommercialOnly && (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => setSplitPercent(0)}
+                  className="h-6 px-2 text-[10px] text-blue-700 dark:text-blue-300 hover:bg-blue-100 rounded cursor-pointer"
+                  title="Ocultar Comercial"
                 >
-                  <div className="flex items-center justify-center gap-1">
-                    <Plus className="w-3.5 h-3.5" />
-                    <span>Mês</span>
-                  </div>
-                </th>
+                  <span>Ocultar</span>
+                  <ChevronLeft className="w-3 h-3 ml-1" />
+                </Button>
               )}
-            </tr>
-          </thead>
+            </div>
 
-          <tbody className="divide-y divide-border/60">
-            {filteredRows.map((row, index) => {
-              const isExpanded = expandedRows.has(row.material_id);
+            {/* Scrollable Table Area with Linked Scroll */}
+            <div ref={leftScrollRef} onScroll={handleScrollLeft} className="overflow-x-auto overflow-y-auto flex-1 scroll-smooth">
+              <table className="w-max min-w-full border-collapse text-xs">
+                <thead className="sticky top-0 bg-white dark:bg-[#09090b] border-b border-border shadow-2xs z-20">
+                  <tr className="h-[46px]">
+                    <th className="sticky left-0 bg-white dark:bg-[#09090b] z-30 border-r border-border px-3 py-2 text-left font-bold text-xs text-foreground w-[280px] min-w-[280px] shadow-[2px_0_5px_-2px_rgba(0,0,0,0.06)]">
+                      <div className="flex items-center justify-between">
+                        <span>Produto / SKU</span>
+                        <span className="text-[10px] font-mono text-muted-foreground font-normal">{filteredRows.length} itens</span>
+                      </div>
+                    </th>
+                    {months.map((m, idx) => {
+                      const periodKey = `${m.year}-${m.month}`;
+                      const isNalaPeriod = Boolean(isNalaPreviewActive && nalaModifiedPeriodsSet?.has(periodKey));
+                      const colHighlight = colHighlights.get(periodKey);
 
-              // Dynamically compute preview data if Nala preview is active
-              let runningStock = row.initial_stock;
-              const displayMonths = row.months.map((m, mIdx) => {
-                const isPast = (m.year < currentYear) || (m.year === currentYear && m.month < currentMonth);
-                const nalaKey = `${row.material_id}-${m.year}-${m.month}`;
-                const nalaAdj = nalaAdjustmentsMap?.get(nalaKey);
-                const isModifiedByNala = Boolean(isNalaPreviewActive && nalaAdj && nalaAdj.suggested_purchase_qty !== m.planned_purchase_qty);
-                const effectivePurchase = isModifiedByNala ? nalaAdj!.suggested_purchase_qty : m.planned_purchase_qty;
-                const targetSales = isPast ? m.consolidated_qty : m.target_qty;
-
-                if (mIdx === 0) {
-                  runningStock = row.initial_stock + effectivePurchase;
-                } else {
-                  const prevM = row.months[mIdx - 1];
-                  const prevSales = (prevM.year < currentYear || (prevM.year === currentYear && prevM.month < currentMonth))
-                    ? prevM.consolidated_qty
-                    : prevM.target_qty;
-                  runningStock = (runningStock - prevSales) + effectivePurchase;
-                }
-
-                const effectiveProjectedStock = isNalaPreviewActive ? runningStock : m.projected_stock;
-
-                return {
-                  ...m,
-                  isPast,
-                  targetSales,
-                  effectivePurchase,
-                  effectiveProjectedStock,
-                  isModifiedByNala,
-                  nalaAdj,
-                };
-              });
-
-              return (
-                <React.Fragment key={row.material_id}>
-                  {/* ═════════ Product Main Row ═════════ */}
-                  <tr 
-                    onDragOver={(e) => handleDragOver(e, index)}
-                    onDrop={(e) => handleDrop(e, index)}
-                    onDragEnd={handleDragEnd}
-                    className={cn(
-                      "transition-colors group",
-                      viewMode === "all" ? "bg-muted/10 font-semibold" : "hover:bg-muted/30",
-                      draggedIndex === index && "opacity-30 bg-primary/10",
-                      dragOverIndex === index && draggedIndex !== index && "border-t-2 border-primary"
-                    )}
-                  >
-                    {/* Product Identity Column (Opaque Sticky) */}
-                    <td className="sticky left-0 bg-white dark:bg-[#09090b] group-hover:bg-slate-50 dark:group-hover:bg-zinc-900 z-20 border-r border-border px-4 py-2.5 max-w-[320px] min-w-[320px] shadow-[2px_0_5px_-2px_rgba(0,0,0,0.08)] transition-colors">
-                      <div className="flex items-center justify-between gap-2">
-                        <div className="flex items-center gap-2 min-w-0 flex-1">
-                          {/* Reorder Grip */}
-                          {onReorderProducts && !searchTerm.trim() && (
-                            <div 
-                              draggable
-                              onDragStart={(e) => handleDragStart(e, index)}
-                              className="cursor-grab active:cursor-grabbing p-1 text-muted-foreground/40 group-hover:text-muted-foreground hover:bg-muted rounded transition-colors shrink-0"
-                              title="Arrastar para reordenar produto"
-                            >
-                              <GripVertical className="w-3.5 h-3.5" />
-                            </div>
+                      return (
+                        <th
+                          key={idx}
+                          onClick={() => isHighlightToolActive && toggleColHighlight(periodKey)}
+                          className={cn(
+                            "border-r border-border px-2 py-1.5 text-center text-xs font-bold text-foreground w-[120px] min-w-[120px] transition-colors relative group/col",
+                            isHighlightToolActive && "cursor-pointer hover:ring-2 hover:ring-primary/40",
+                            colHighlight
+                              ? HIGHLIGHT_PALETTE[colHighlight].bg
+                              : isNalaPeriod
+                              ? "bg-purple-50/70 dark:bg-purple-950/30 text-purple-700"
+                              : "bg-slate-50/50 dark:bg-zinc-900/30"
                           )}
-
-                          {/* Expand/Collapse Toggle (in 'all' mode) */}
-                          {viewMode === "all" && (
-                            <button
-                              onClick={() => toggleRow(row.material_id)}
-                              className="p-1 text-muted-foreground hover:text-foreground hover:bg-muted/60 rounded transition-colors cursor-pointer shrink-0"
-                            >
-                              {isExpanded ? (
-                                <ChevronDown className="w-4 h-4 text-foreground" />
-                              ) : (
-                                <ChevronRight className="w-4 h-4" />
-                              )}
-                            </button>
-                          )}
-
-                          {/* Product Name & SKU & Initial Stock */}
-                          <div className="flex flex-col overflow-hidden min-w-0 flex-1">
-                            <span className="text-foreground truncate text-xs font-semibold" title={row.product_name}>
-                              {row.product_name}
-                            </span>
-                            <div className="flex items-center gap-2 text-[10px] text-muted-foreground font-mono mt-0.5">
-                              <span className="text-muted-foreground">{row.product_sku}</span>
-                              <span>•</span>
-                              <span className="bg-muted/40 px-1.5 py-0.2 rounded text-[10px] border border-border/50 text-foreground font-medium">
-                                Est. Inicial: {row.initial_stock} un
+                          title={isHighlightToolActive ? "Clique para destacar esta coluna" : undefined}
+                        >
+                          <div className="flex flex-col items-center">
+                            <div className="flex items-center gap-1">
+                              <span className="text-xs font-bold text-foreground">
+                                {monthShortNames[m.month - 1]} / {m.year}
                               </span>
+                              {colHighlight && <span className={cn("w-2 h-2 rounded-full", HIGHLIGHT_PALETTE[colHighlight].dot)} />}
                             </div>
+                            <span className="text-[9px] font-mono font-normal text-muted-foreground">Meta • Preço (R$)</span>
                           </div>
-                        </div>
+                        </th>
+                      );
+                    })}
+                  </tr>
+                </thead>
 
-                        {/* Row Hover Actions */}
-                        <div className="opacity-0 group-hover:opacity-100 flex items-center gap-0.5 shrink-0 transition-opacity">
-                          {onMoveProductToSheet && sheets && sheets.length > 1 && (
-                            <div className="relative cursor-pointer">
-                              <select
-                                onChange={(e) => {
-                                  const targetId = parseInt(e.target.value);
-                                  if (targetId) onMoveProductToSheet(row.material_id, targetId);
-                                }}
-                                value=""
-                                className="opacity-0 absolute inset-0 w-full h-full cursor-pointer z-10 text-xs"
-                                title="Mover para outra família"
-                              >
-                                <option value="" disabled>Mover para família...</option>
-                                {sheets.filter(s => s.id !== activeSheetId).map(s => (
-                                  <option key={s.id} value={s.id}>{s.name}</option>
-                                ))}
-                              </select>
-                              <div className="p-1 text-muted-foreground hover:text-foreground hover:bg-muted rounded transition-all">
-                                <ArrowRightLeft className="w-3.5 h-3.5" />
-                              </div>
-                            </div>
-                          )}
+                <tbody className="divide-y divide-border/60">
+                  {filteredRows.map((row, index) => (
+                    <CommercialRow
+                      key={row.material_id}
+                      row={row}
+                      index={index}
+                      isCommercialOnly={isCommercialOnly}
+                      isHighlightToolActive={isHighlightToolActive}
+                      rowHighlight={rowHighlights.get(row.material_id)}
+                      colHighlights={colHighlights}
+                      cellHighlights={cellHighlights}
+                      currentYear={currentYear}
+                      currentMonth={currentMonth}
+                      draggedIndex={draggedIndex}
+                      dragOverIndex={dragOverIndex}
+                      onDragStart={handleDragStart}
+                      onDragOver={handleDragOver}
+                      onDrop={handleDrop}
+                      onDragEnd={handleDragEnd}
+                      onToggleRowHighlight={toggleRowHighlight}
+                      onToggleCellHighlight={toggleCellHighlight}
+                      onUpdateMonth={onUpdateMonth}
+                      onRemoveProduct={onRemoveProduct}
+                      onMoveProductToSheet={onMoveProductToSheet}
+                      onExpandSplit={() => setSplitPercent(50)}
+                      sheets={sheets}
+                      activeSheetId={activeSheetId}
+                      canReorder={Boolean(onReorderProducts && !searchTerm.trim())}
+                    />
+                  ))}
+                </tbody>
 
-                          <button 
-                            onClick={(e) => { e.stopPropagation(); onRemoveProduct(row.material_id); }}
-                            className="p-1 text-muted-foreground hover:text-destructive hover:bg-destructive/10 rounded transition-all cursor-pointer"
-                            title="Remover produto desta família"
-                          >
-                            <Trash2 className="w-3.5 h-3.5" />
-                          </button>
-                        </div>
+                {/* Sticky Footer with Totals */}
+                <tfoot className="sticky bottom-0 bg-slate-100 dark:bg-zinc-900 border-t-2 border-border font-mono font-bold z-10">
+                  <tr className="h-[44px]">
+                    <td className="sticky left-0 bg-slate-100 dark:bg-zinc-900 border-r border-border px-3 py-1.5 text-xs text-foreground shadow-[2px_0_5px_-2px_rgba(0,0,0,0.06)]">
+                      <div className="flex items-center gap-1.5">
+                        <Calculator className="w-3.5 h-3.5 text-blue-600" />
+                        <span>Totais Comerciais</span>
                       </div>
                     </td>
+                    {months.map((m, mIdx) => {
+                      const monthTotalUnits = filteredRows.reduce((acc, p) => {
+                        const cell = p.months[mIdx];
+                        const isPast = cell.year < currentYear || (cell.year === currentYear && cell.month < currentMonth);
+                        return acc + (isPast ? cell.consolidated_qty : cell.target_qty || 0);
+                      }, 0);
+                      const monthTotalRev = filteredRows.reduce((acc, p) => {
+                        const cell = p.months[mIdx];
+                        const isPast = cell.year < currentYear || (cell.year === currentYear && cell.month < currentMonth);
+                        const qty = isPast ? cell.consolidated_qty : cell.target_qty || 0;
+                        return acc + qty * (cell.target_price || 0);
+                      }, 0);
 
-                    {/* Single-view Mode Columns (Sales / Stock / Purchases) or Summary when in 'all' */}
-                    {displayMonths.map((dm, i) => {
-                      if (viewMode === "sales") {
-                        return (
-                          <td key={i} className="border-r border-border/70 px-2 py-1 text-center font-mono text-xs tabular-nums">
-                            {dm.isPast ? (
-                              <span className="font-semibold text-muted-foreground">{dm.consolidated_qty.toLocaleString('pt-BR')}</span>
-                            ) : (
-                              <input
-                                type="number"
-                                value={dm.target_qty || ''}
-                                onChange={(e) => handleTargetChange(row.material_id, dm.year, dm.month, e.target.value)}
-                                className="w-full text-center bg-transparent border-0 py-1 text-xs font-mono font-medium text-foreground outline-none hover:bg-muted/30 focus:bg-muted/50 rounded transition-colors placeholder:text-muted-foreground/30"
-                                placeholder="0"
-                              />
-                            )}
-                          </td>
-                        );
-                      }
-
-                      if (viewMode === "stock") {
-                        const stock = dm.effectiveProjectedStock;
-                        const isRupture = (dm.targetSales > 0 || stock !== 0) && stock < dm.targetSales;
-                        return (
-                          <td key={i} className="border-r border-border/70 px-2 py-1 text-center font-mono text-xs tabular-nums">
-                            {isRupture ? (
-                              <span className="font-mono text-xs font-bold text-rose-600 dark:text-rose-400">
-                                {stock.toLocaleString('pt-BR')}
-                              </span>
-                            ) : dm.isModifiedByNala ? (
-                              <span className="font-mono text-xs font-bold text-purple-700 dark:text-purple-300">
-                                {stock.toLocaleString('pt-BR')}
-                              </span>
-                            ) : (
-                              <span className="font-mono text-xs font-medium text-foreground">
-                                {stock.toLocaleString('pt-BR')}
-                              </span>
-                            )}
-                          </td>
-                        );
-                      }
-
-                      if (viewMode === "purchases") {
-                        return (
-                          <td 
-                            key={i} 
-                            className={cn(
-                              "border-r border-border/70 px-1.5 py-1 text-center font-mono text-xs tabular-nums relative transition-all",
-                              dm.isModifiedByNala && "bg-purple-100/90 dark:bg-purple-950/60 border-purple-400 dark:border-purple-600 ring-1 ring-purple-400/80"
-                            )}
-                          >
-                            {dm.isPast ? (
-                              <span className="text-muted-foreground">{dm.effectivePurchase > 0 ? dm.effectivePurchase.toLocaleString('pt-BR') : '—'}</span>
-                            ) : (
-                              <div className="relative group/cell flex items-center justify-center">
-                                <input
-                                  type="number"
-                                  value={dm.effectivePurchase || ''}
-                                  onChange={(e) => handlePurchaseChange(row.material_id, dm.year, dm.month, e.target.value)}
-                                  className={cn(
-                                    "w-full text-center bg-transparent border-0 py-1 text-xs font-mono outline-none hover:bg-muted/30 focus:bg-muted/50 rounded transition-colors",
-                                    dm.isModifiedByNala
-                                      ? "text-purple-900 dark:text-purple-100 font-extrabold"
-                                      : dm.effectivePurchase > 0
-                                      ? "text-emerald-600 font-bold"
-                                      : "text-muted-foreground/60 placeholder:text-muted-foreground/30"
-                                  )}
-                                  placeholder="—"
-                                />
-                                {dm.isModifiedByNala && dm.nalaAdj && (
-                                  <div className="absolute -top-7 z-30 hidden group-hover/cell:flex items-center gap-1 bg-purple-900 text-white text-[10px] px-2 py-0.5 rounded shadow-lg whitespace-nowrap pointer-events-none">
-                                    <span>De {dm.planned_purchase_qty} ➔ Nala: {dm.nalaAdj.suggested_purchase_qty} (+{dm.nalaAdj.diff_qty})</span>
-                                  </div>
-                                )}
-                              </div>
-                            )}
-                          </td>
-                        );
-                      }
-
-                      // Mode 'all': Header row shows compact summary
                       return (
-                        <td key={i} className="border-r border-border/70 px-2 py-1.5 text-center font-mono text-xs tabular-nums text-muted-foreground">
-                          <span className="text-xs font-semibold text-foreground">
-                            {dm.targetSales.toLocaleString('pt-BR')}
-                          </span>
+                        <td key={mIdx} className="border-r border-border px-1.5 py-1 text-center">
+                          <div className="flex flex-col text-[10px]">
+                            <span className="text-blue-700 dark:text-blue-300 font-bold">{monthTotalUnits.toLocaleString("pt-BR")} un</span>
+                            <span className="text-[8.5px] text-muted-foreground font-normal">{fmtBrl(monthTotalRev)}</span>
+                          </div>
                         </td>
                       );
                     })}
-
-                    {onAddMonth && <td className="border-border bg-muted/5"></td>}
                   </tr>
+                </tfoot>
+              </table>
+            </div>
+          </div>
+        )}
 
-                  {/* ═════════ Sub-rows in "All" View Mode ═════════ */}
-                  {viewMode === "all" && isExpanded && (
-                    <>
-                      {/* Sub-row 1: Meta de Vendas */}
-                      <tr className="hover:bg-muted/20 transition-colors border-b border-border/40">
-                        <td className="sticky left-0 bg-white dark:bg-[#09090b] group-hover:bg-slate-50 dark:group-hover:bg-zinc-900 z-20 border-r border-border pl-10 pr-4 py-1.5 min-w-[320px] max-w-[320px] shadow-[2px_0_5px_-2px_rgba(0,0,0,0.08)] transition-colors">
-                          <span className="text-xs text-foreground font-medium">
-                            Meta de Vendas
-                          </span>
-                        </td>
-                        {displayMonths.map((dm, i) => {
-                          return (
-                            <td key={i} className="border-r border-border/70 px-2 py-0.5 text-center font-mono text-xs tabular-nums text-foreground">
-                              {dm.isPast ? (
-                                <span className="font-semibold text-muted-foreground">{dm.consolidated_qty.toLocaleString('pt-BR')}</span>
-                              ) : (
-                                <input
-                                  type="number"
-                                  value={dm.target_qty || ''}
-                                  onChange={(e) => handleTargetChange(row.material_id, dm.year, dm.month, e.target.value)}
-                                  className="w-full text-center bg-transparent border-0 py-1 text-xs font-mono font-medium text-foreground outline-none hover:bg-muted/30 focus:bg-muted/50 rounded transition-colors placeholder:text-muted-foreground/30"
-                                  placeholder="0"
-                                />
-                              )}
-                            </td>
-                          );
-                        })}
-                        {onAddMonth && <td className="border-border bg-muted/5"></td>}
-                      </tr>
+        {/* ══════════ DRAGGABLE SPLIT DIVIDER ══════════ */}
+        {!isCommercialOnly && !isSupplyOnly && (
+          <div
+            onMouseDown={handleMouseDown}
+            className={cn(
+              "w-2.5 hover:w-3 bg-slate-200 dark:bg-zinc-800 hover:bg-indigo-500 transition-colors cursor-col-resize z-30 flex items-center justify-center relative group shrink-0",
+              isDragging && "bg-indigo-600 w-3"
+            )}
+            title="Arraste para ajustar a divisão da tela"
+          >
+            <GripVertical className="w-3 h-3 text-muted-foreground group-hover:text-white pointer-events-none" />
+          </div>
+        )}
 
-                      {/* Sub-row 2: Preço de Venda */}
-                      <tr className="hover:bg-muted/20 transition-colors border-b border-border/40">
-                        <td className="sticky left-0 bg-white dark:bg-[#09090b] group-hover:bg-slate-50 dark:group-hover:bg-zinc-900 z-20 border-r border-border pl-10 pr-4 py-1.5 min-w-[320px] max-w-[320px] shadow-[2px_0_5px_-2px_rgba(0,0,0,0.08)] transition-colors">
-                          <div className="flex items-center justify-between gap-2">
-                            <span className="text-xs text-muted-foreground font-medium">Preço de Venda</span>
-                            <span className="text-[9px] text-muted-foreground">{displayMonths.some(dm => dm.price_source === "purchase_catalog") ? "catálogo" : "manual"}</span>
-                          </div>
-                        </td>
-                        {displayMonths.map((dm, i) => (
-                          <td key={i} className="border-r border-border/70 px-1.5 py-0.5 text-center font-mono text-xs tabular-nums">
-                            {dm.isPast ? (
-                              <span className="text-muted-foreground">{dm.target_price > 0 ? `R$ ${dm.target_price.toFixed(2)}` : "—"}</span>
-                            ) : (
-                              <div className="relative flex items-center justify-center">
-                                <span className="pointer-events-none absolute left-1.5 text-[9px] text-muted-foreground">R$</span>
-                                <input
-                                  type="text"
-                                  inputMode="decimal"
-                                  value={dm.target_price > 0 ? dm.target_price : ""}
-                                  onChange={(e) => handlePriceChange(row.material_id, dm.year, dm.month, e.target.value)}
-                                  className="w-full bg-transparent py-1 pl-5 pr-1 text-right text-xs font-mono font-medium text-foreground outline-none transition-colors hover:bg-muted/30 focus:bg-muted/50 rounded"
-                                  placeholder="0,00"
-                                  aria-label={`Preço de venda de ${row.product_name} em ${dm.month}/${dm.year}`}
-                                />
-                              </div>
-                            )}
-                          </td>
-                        ))}
-                        {onAddMonth && <td className="border-border bg-muted/5"></td>}
-                      </tr>
+        {/* ══════════ RIGHT PANEL: SUPRIMENTOS ══════════ */}
+        {!isCommercialOnly && (
+          <div
+            style={{ width: isSupplyOnly ? "100%" : `${100 - splitPercent}%` }}
+            className="flex flex-col overflow-hidden transition-[width] duration-75 ease-out"
+          >
+            <div className="p-2.5 bg-emerald-50/50 dark:bg-emerald-950/20 border-b border-emerald-200/60 dark:border-emerald-900/40 flex items-center justify-between shrink-0">
+              <div className="flex items-center gap-1.5 text-xs font-bold text-emerald-900 dark:text-emerald-200 font-display">
+                <Boxes className="w-4 h-4 text-emerald-600" />
+                <span>PAINEL SUPRIMENTOS (OFERTA & HEATMAP)</span>
+              </div>
+              {!isSupplyOnly && (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => setSplitPercent(100)}
+                  className="h-6 px-2 text-[10px] text-emerald-700 dark:text-emerald-300 hover:bg-emerald-100 rounded cursor-pointer"
+                  title="Ocultar Suprimentos"
+                >
+                  <span>Ocultar</span>
+                  <ChevronRight className="w-3 h-3 ml-1" />
+                </Button>
+              )}
+            </div>
 
-                      {/* Sub-row 3: Estoque Projetado */}
-                      <tr className="hover:bg-muted/20 transition-colors border-b border-border/40">
-                        <td className="sticky left-0 bg-white dark:bg-[#09090b] group-hover:bg-slate-50 dark:group-hover:bg-zinc-900 z-20 border-r border-border pl-10 pr-4 py-1.5 min-w-[320px] max-w-[320px] shadow-[2px_0_5px_-2px_rgba(0,0,0,0.08)] transition-colors">
-                          <span className="text-xs text-muted-foreground font-medium">
-                            Estoque Projetado
-                          </span>
-                        </td>
-                        {displayMonths.map((dm, i) => {
-                          const stock = dm.effectiveProjectedStock;
-                          const isRupture = (dm.targetSales > 0 || stock !== 0) && stock < dm.targetSales;
+            {/* Scrollable Table Area with Linked Scroll */}
+            <div ref={rightScrollRef} onScroll={handleScrollRight} className="overflow-x-auto overflow-y-auto flex-1 scroll-smooth">
+              <table className="w-max min-w-full border-collapse text-xs">
+                <thead className="sticky top-0 bg-white dark:bg-[#09090b] border-b border-border shadow-2xs z-20">
+                  <tr className="h-[46px]">
+                    {isSupplyOnly && (
+                      <th className="sticky left-0 bg-white dark:bg-[#09090b] z-30 border-r border-border px-3 py-2 text-left font-bold text-xs text-foreground w-[280px] min-w-[280px] shadow-[2px_0_5px_-2px_rgba(0,0,0,0.06)]">
+                        Produto / SKU
+                      </th>
+                    )}
+                    {months.map((m, idx) => {
+                      const periodKey = `${m.year}-${m.month}`;
+                      const isNalaPeriod = Boolean(isNalaPreviewActive && nalaModifiedPeriodsSet?.has(periodKey));
+                      const colHighlight = colHighlights.get(periodKey);
 
-                          return (
-                            <td key={i} className="border-r border-border/70 px-2 py-1 text-center font-mono text-xs tabular-nums transition-colors">
-                              {isRupture ? (
-                                <span className="font-mono text-xs font-bold text-rose-600 dark:text-rose-400">
-                                  {stock.toLocaleString('pt-BR')}
-                                </span>
-                              ) : dm.isModifiedByNala ? (
-                                <span className="font-mono text-xs font-bold text-purple-700 dark:text-purple-300">
-                                  {stock.toLocaleString('pt-BR')}
-                                </span>
-                              ) : (
-                                <span className="font-mono text-xs font-medium text-foreground">
-                                  {stock.toLocaleString('pt-BR')}
-                                </span>
-                              )}
-                            </td>
-                          );
-                        })}
-                        {onAddMonth && <td className="border-border bg-muted/5"></td>}
-                      </tr>
-
-                      {/* Sub-row 4: Compras Planejadas */}
-                      <tr className="hover:bg-muted/20 transition-colors border-b border-border/60">
-                        <td className="sticky left-0 bg-white dark:bg-[#09090b] group-hover:bg-slate-50 dark:group-hover:bg-zinc-900 z-20 border-r border-border pl-10 pr-4 py-1.5 min-w-[320px] max-w-[320px] shadow-[2px_0_5px_-2px_rgba(0,0,0,0.08)] transition-colors">
-                          <div className="flex items-center justify-between">
-                            <span className="text-xs text-muted-foreground font-medium">
-                              Compras / Reposição
-                            </span>
-                            {displayMonths.some(dm => dm.isModifiedByNala) && (
-                              <span className="text-[9px] font-bold text-purple-700 bg-purple-100 dark:bg-purple-950/60 dark:text-purple-300 px-1.5 py-0.2 rounded border border-purple-300 dark:border-purple-800">
-                                ✦ Nala
+                      return (
+                        <th
+                          key={idx}
+                          onClick={() => isHighlightToolActive && toggleColHighlight(periodKey)}
+                          className={cn(
+                            "border-r border-border px-2 py-1.5 text-center text-xs font-bold text-foreground w-[120px] min-w-[120px] transition-colors relative group/col",
+                            isHighlightToolActive && "cursor-pointer hover:ring-2 hover:ring-primary/40",
+                            colHighlight
+                              ? HIGHLIGHT_PALETTE[colHighlight].bg
+                              : isNalaPeriod
+                              ? "bg-purple-50/70 dark:bg-purple-950/30 text-purple-700"
+                              : "bg-slate-50/50 dark:bg-zinc-900/30"
+                          )}
+                          title={isHighlightToolActive ? "Clique para destacar esta coluna" : undefined}
+                        >
+                          <div className="flex flex-col items-center">
+                            <div className="flex items-center gap-1">
+                              <span className="text-xs font-bold text-foreground">
+                                {monthShortNames[m.month - 1]} / {m.year}
                               </span>
-                            )}
+                              {colHighlight && <span className={cn("w-2 h-2 rounded-full", HIGHLIGHT_PALETTE[colHighlight].dot)} />}
+                            </div>
+                            <span className="text-[9px] font-mono font-normal text-muted-foreground">Estoque • Compra</span>
+                          </div>
+                        </th>
+                      );
+                    })}
+                  </tr>
+                </thead>
+
+                <tbody className="divide-y divide-border/60">
+                  {filteredRows.map((row) => (
+                    <SupplyRow
+                      key={row.material_id}
+                      row={row}
+                      isSupplyOnly={isSupplyOnly}
+                      isHighlightToolActive={isHighlightToolActive}
+                      rowHighlight={rowHighlights.get(row.material_id)}
+                      colHighlights={colHighlights}
+                      cellHighlights={cellHighlights}
+                      currentYear={currentYear}
+                      currentMonth={currentMonth}
+                      isNalaPreviewActive={isNalaPreviewActive}
+                      nalaAdjustmentsMap={nalaAdjustmentsMap}
+                      onToggleRowHighlight={toggleRowHighlight}
+                      onToggleCellHighlight={toggleCellHighlight}
+                      onUpdateMonth={onUpdateMonth}
+                    />
+                  ))}
+                </tbody>
+
+                {/* Sticky Footer with Supply Totals */}
+                <tfoot className="sticky bottom-0 bg-slate-100 dark:bg-zinc-900 border-t-2 border-border font-mono font-bold z-10">
+                  <tr className="h-[44px]">
+                    {isSupplyOnly && (
+                      <td className="sticky left-0 bg-slate-100 dark:bg-zinc-900 border-r border-border px-3 py-1.5 text-xs text-foreground shadow-[2px_0_5px_-2px_rgba(0,0,0,0.06)]">
+                        Totais de Suprimentos
+                      </td>
+                    )}
+                    {months.map((m, mIdx) => {
+                      const monthPurchases = filteredRows.reduce((acc, p) => acc + (p.months[mIdx]?.planned_purchase_qty || 0), 0);
+                      const monthRuptures = filteredRows.filter((p) => (p.months[mIdx]?.projected_stock || 0) < 0).length;
+
+                      return (
+                        <td key={mIdx} className="border-r border-border px-1.5 py-1 text-center">
+                          <div className="flex flex-col text-[10px]">
+                            <span className="text-emerald-700 dark:text-emerald-300 font-bold">
+                              {monthPurchases > 0 ? `+${monthPurchases.toLocaleString("pt-BR")}` : "0"} un
+                            </span>
+                            <span className={cn("text-[8.5px] font-normal", monthRuptures > 0 ? "text-rose-600 font-bold" : "text-muted-foreground")}>
+                              {monthRuptures > 0 ? `${monthRuptures} rupturas` : "0 rupturas"}
+                            </span>
                           </div>
                         </td>
-                        {displayMonths.map((dm, i) => {
-                          return (
-                            <td 
-                              key={i} 
-                              className={cn(
-                                "border-r border-border/70 px-1.5 py-0.5 text-center font-mono text-xs tabular-nums transition-all relative",
-                                dm.isModifiedByNala && "bg-purple-100/90 dark:bg-purple-950/60 border-purple-400 dark:border-purple-600 ring-1 ring-purple-400/80"
-                              )}
-                            >
-                              {dm.isPast ? (
-                                <span className="text-muted-foreground">{dm.effectivePurchase > 0 ? dm.effectivePurchase.toLocaleString('pt-BR') : '—'}</span>
-                              ) : (
-                                <div className="relative group/cell flex items-center justify-center">
-                                  <input
-                                    type="number"
-                                    value={dm.effectivePurchase || ''}
-                                    onChange={(e) => handlePurchaseChange(row.material_id, dm.year, dm.month, e.target.value)}
-                                    className={cn(
-                                      "w-full text-center bg-transparent border-0 py-1 text-xs font-mono outline-none hover:bg-muted/30 focus:bg-muted/50 rounded transition-colors",
-                                      dm.isModifiedByNala
-                                        ? "text-purple-900 dark:text-purple-100 font-extrabold"
-                                        : dm.effectivePurchase > 0
-                                        ? "text-emerald-600 font-bold"
-                                        : "text-muted-foreground/60 placeholder:text-muted-foreground/30"
-                                    )}
-                                    placeholder="—"
-                                  />
-                                  {dm.isModifiedByNala && dm.nalaAdj && (
-                                    <div className="absolute -top-7 z-30 hidden group-hover/cell:flex items-center gap-1 bg-purple-900 text-white text-[10px] px-2 py-0.5 rounded shadow-lg whitespace-nowrap pointer-events-none">
-                                      <span>De {dm.planned_purchase_qty} ➔ Nala: {dm.nalaAdj.suggested_purchase_qty} (+{dm.nalaAdj.diff_qty})</span>
-                                    </div>
-                                  )}
-                                </div>
-                              )}
-                            </td>
-                          );
-                        })}
-                        {onAddMonth && <td className="border-border bg-muted/5"></td>}
-                      </tr>
-                    </>
-                  )}
-                </React.Fragment>
-              );
-            })}
-          </tbody>
-        </table>
+                      );
+                    })}
+                  </tr>
+                </tfoot>
+              </table>
+            </div>
+          </div>
+        )}
       </div>
     </div>
   );
 }
-

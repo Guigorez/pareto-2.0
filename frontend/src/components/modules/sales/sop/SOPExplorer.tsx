@@ -1,10 +1,12 @@
 "use client";
 
 import React, { useState, useEffect, useCallback } from "react";
+import Link from "next/link";
 import api from "@/services/api";
 import { toast } from "sonner";
-import { Loader2, Calendar, Plus, Download, Save } from "lucide-react";
+import { Loader2, Calendar, Plus, Download, Save, Sparkles, DollarSign, BarChart3 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
 import { 
   SOPSheet, SOPMatrixResponse, SOPMatrixRow, SOPMonthData, NalaSOPAnalysisResponse, NalaMonthlyAdjustment
@@ -12,7 +14,8 @@ import {
 import { SOPTabBar } from "./SOPTabBar";
 import { SOPKPIStrip } from "./SOPKPIStrip";
 import { SOPTable } from "./SOPTable";
-import { SOPFinancialOverview } from "./SOPFinancialOverview";
+import { SOPCashFlowCockpit } from "./SOPCashFlowCockpit";
+import { SOPGeneralOverview } from "./SOPGeneralOverview";
 import { AddProductDialog } from "./AddProductDialog";
 import { 
   NalaPlanningDrawer, 
@@ -21,6 +24,7 @@ import {
 } from "@/components/modules/purchases/NalaPlanningCopilot";
 
 export default function SOPExplorer() {
+  const [mainViewMode, setMainViewMode] = useState<"matrix" | "cashflow" | "overview">("matrix");
   const [sheets, setSheets] = useState<SOPSheet[]>([]);
   const [activeSheetId, setActiveSheetId] = useState<number | null>(null);
   
@@ -29,7 +33,6 @@ export default function SOPExplorer() {
   const [isNalaLoading, setIsNalaLoading] = useState(false);
   const [isNalaPreviewActive, setIsNalaPreviewActive] = useState(false);
   const [isNalaDrawerOpen, setIsNalaDrawerOpen] = useState(false);
-  
   const [matrixData, setMatrixData] = useState<SOPMatrixResponse | null>(null);
   const [loading, setLoading] = useState(true);
   
@@ -455,53 +458,113 @@ export default function SOPExplorer() {
             </p>
           </div>
 
-          {activeSheet && (
-            <div className="flex items-center gap-2.5 flex-wrap">
-              {/* Nala AI Planning Copilot Trigger */}
-              <NalaPlanningTriggerButton 
-                onClick={() => {
-                  if (!nalaAnalysis) {
-                    handleRunNalaAnalysis(false);
-                  }
-                  setIsNalaDrawerOpen(true);
-                }}
-                isLoading={isNalaLoading}
-                hasActiveProposal={isNalaPreviewActive}
-              />
+          <div className="flex items-center gap-2.5 flex-wrap">
+            {activeSheet && (
+              <>
+                {/* Nala AI Planning Copilot Trigger */}
+                <NalaPlanningTriggerButton 
+                  onClick={() => {
+                    if (!nalaAnalysis) {
+                      handleRunNalaAnalysis(false);
+                    }
+                    setIsNalaDrawerOpen(true);
+                  }}
+                  isLoading={isNalaLoading}
+                  hasActiveProposal={isNalaPreviewActive}
+                />
 
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={handleExport}
-                disabled={loading || isExporting}
-                className="h-8 px-3 text-xs font-medium bg-white border border-border hover:bg-muted/40 text-foreground gap-1.5 shadow-2xs rounded-lg cursor-pointer"
-              >
-                {isExporting ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Download className="w-3.5 h-3.5 text-muted-foreground" />}
-                Exportar Compras
-              </Button>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={handleExport}
+                  disabled={loading || isExporting}
+                  className="h-8 px-3 text-xs font-medium bg-white border border-border hover:bg-muted/40 text-foreground gap-1.5 shadow-2xs rounded-lg cursor-pointer"
+                >
+                  {isExporting ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Download className="w-3.5 h-3.5 text-muted-foreground" />}
+                  Exportar Compras
+                </Button>
 
-              <Button
-                size="sm"
-                onClick={handleSave}
-                disabled={pendingUpdates.size === 0 || isSaving}
-                className={cn(
-                  "h-8 px-4 text-xs font-semibold gap-1.5 shadow-2xs rounded-lg cursor-pointer transition-all",
-                  pendingUpdates.size > 0
-                    ? "bg-emerald-600 hover:bg-emerald-700 text-white shadow-md animate-pulse"
-                    : "bg-zinc-900 text-white hover:bg-zinc-800 dark:bg-white dark:text-zinc-950 dark:hover:bg-zinc-100"
-                )}
-              >
-                {isSaving ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Save className="w-3.5 h-3.5" />}
-                <span>{isSaving ? "Salvando..." : pendingUpdates.size > 0 ? `Salvar (${pendingUpdates.size})` : "Salvar"}</span>
-              </Button>
-            </div>
-          )}
+                <Button
+                  size="sm"
+                  onClick={handleSave}
+                  disabled={pendingUpdates.size === 0 || isSaving}
+                  className={cn(
+                    "h-8 px-4 text-xs font-semibold gap-1.5 shadow-2xs rounded-lg cursor-pointer transition-all",
+                    pendingUpdates.size > 0
+                      ? "bg-emerald-600 hover:bg-emerald-700 text-white shadow-md animate-pulse"
+                      : "bg-zinc-900 text-white hover:bg-zinc-800 dark:bg-white dark:text-zinc-950 dark:hover:bg-zinc-100"
+                  )}
+                >
+                  {isSaving ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Save className="w-3.5 h-3.5" />}
+                  <span>{isSaving ? "Salvando..." : pendingUpdates.size > 0 ? `Salvar (${pendingUpdates.size})` : "Salvar"}</span>
+                </Button>
+              </>
+            )}
+          </div>
+        </div>
+
+        {/* ── Top-Level View Switcher (Matriz S&OP vs Fluxo de Caixa) ── */}
+        <div className="flex items-center gap-2 mt-3 pt-3 border-t border-border">
+          <button
+            onClick={() => setMainViewMode("matrix")}
+            className={cn(
+              "flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer",
+              mainViewMode === "matrix"
+                ? "bg-primary text-primary-foreground shadow-xs"
+                : "bg-muted/50 text-muted-foreground hover:bg-muted hover:text-foreground"
+            )}
+          >
+            <Calendar className="w-3.5 h-3.5" />
+            <span>Matriz S&OP (Famílias & SKUs)</span>
+          </button>
+
+          <button
+            onClick={() => setMainViewMode("cashflow")}
+            className={cn(
+              "flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer",
+              mainViewMode === "cashflow"
+                ? "bg-primary text-primary-foreground shadow-xs"
+                : "bg-muted/50 text-muted-foreground hover:bg-muted hover:text-foreground"
+            )}
+          >
+            <DollarSign className="w-3.5 h-3.5 text-amber-400" />
+            <span>Fluxo de Caixa & 22 Contêineres (Comparativo)</span>
+            <span className={cn(
+              "text-[10px] px-1.5 py-0.5 rounded font-mono font-bold",
+              mainViewMode === "cashflow" ? "bg-white/20 text-white" : "bg-emerald-500/20 text-emerald-700 dark:text-emerald-400"
+            )}>
+              2026
+            </span>
+          </button>
+
+          <button
+            onClick={() => setMainViewMode("overview")}
+            className={cn(
+              "flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer",
+              mainViewMode === "overview"
+                ? "bg-primary text-primary-foreground shadow-xs"
+                : "bg-muted/50 text-muted-foreground hover:bg-muted hover:text-foreground"
+            )}
+          >
+            <BarChart3 className="w-3.5 h-3.5 text-indigo-400" />
+            <span>Visão Geral (DRE & Saques Mês a Mês)</span>
+            <Badge variant="outline" className={cn(
+              "text-[9px] px-1 py-0",
+              mainViewMode === "overview" ? "bg-white/20 text-white border-transparent" : "bg-indigo-500/20 text-indigo-700 dark:text-indigo-400 border-indigo-500/30"
+            )}>
+              Oficial
+            </Badge>
+          </button>
         </div>
       </div>
 
       {/* Main Content Area */}
       <div className="space-y-4 w-full">
-        {loading ? (
+        {mainViewMode === "overview" ? (
+          <SOPGeneralOverview />
+        ) : mainViewMode === "cashflow" ? (
+          <SOPCashFlowCockpit />
+        ) : loading ? (
           <div className="flex items-center justify-center h-64 border border-border rounded-lg bg-card border-dashed">
             <div className="text-center space-y-3 text-muted-foreground">
               <div className="rounded-full h-8 w-8 border-2 border-primary border-t-transparent animate-spin mx-auto" />
@@ -526,13 +589,6 @@ export default function SOPExplorer() {
               rows={matrixData.rows}
             />
 
-            {matrixData.financials && (
-              <SOPFinancialOverview
-                financials={matrixData.financials}
-                isStale={pendingUpdates.size > 0 || isNalaPreviewActive}
-              />
-            )}
-            
             <div className="border border-border rounded-lg bg-card shadow-2xs overflow-hidden flex flex-col">
               <SOPTabBar 
                 sheets={sheets}

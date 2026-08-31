@@ -1,6 +1,6 @@
 "use client";
 
-import React from "react";
+import React, { useMemo, memo } from "react";
 import { Target, ShoppingBag, Boxes, Calendar } from "lucide-react";
 import { SOPMatrixRow } from "./types";
 
@@ -10,24 +10,34 @@ interface SOPKPIStripProps {
   rows: SOPMatrixRow[];
 }
 
-export function SOPKPIStrip({ productsCount, monthsCount, rows }: SOPKPIStripProps) {
-  // Calculate totals
-  let totalTargets = 0;
-  let totalPurchases = 0;
-  let totalInitialStock = 0;
-  let totalProjectedFinalStock = 0;
+export const SOPKPIStrip = memo(function SOPKPIStrip({ productsCount, monthsCount, rows }: SOPKPIStripProps) {
+  const { totalTargets, totalPurchases, totalInitialStock, totalProjectedFinalStock } = useMemo(() => {
+    let targets = 0;
+    let purchases = 0;
+    let initial = 0;
+    let finalStock = 0;
 
-  for (const row of rows) {
-    totalInitialStock += row.initial_stock || 0;
-    if (row.months && row.months.length > 0) {
-      const lastMonth = row.months[row.months.length - 1];
-      totalProjectedFinalStock += lastMonth.projected_stock || 0;
-      for (const m of row.months) {
-        totalTargets += m.target_qty || 0;
-        totalPurchases += m.planned_purchase_qty || 0;
+    for (let r = 0; r < rows.length; r++) {
+      const row = rows[r];
+      initial += row.initial_stock || 0;
+      if (row.months && row.months.length > 0) {
+        const lastMonth = row.months[row.months.length - 1];
+        finalStock += lastMonth.projected_stock || 0;
+        for (let m = 0; m < row.months.length; m++) {
+          const month = row.months[m];
+          targets += month.target_qty || 0;
+          purchases += month.planned_purchase_qty || 0;
+        }
       }
     }
-  }
+
+    return {
+      totalTargets: targets,
+      totalPurchases: purchases,
+      totalInitialStock: initial,
+      totalProjectedFinalStock: finalStock,
+    };
+  }, [rows]);
 
   const fmt = (val: number) => val.toLocaleString("pt-BR");
 
@@ -98,10 +108,7 @@ export function SOPKPIStrip({ productsCount, monthsCount, rows }: SOPKPIStripPro
         <div className="px-4 py-2.5 bg-muted/20 border-b border-border flex items-center justify-between shrink-0">
           <span className="text-xs font-medium text-muted-foreground flex items-center gap-1.5">
             <Calendar className="w-3.5 h-3.5 text-purple-600" />
-            Sortimento na Aba
-          </span>
-          <span className="px-2 py-0.5 rounded-full text-[10px] font-medium bg-purple-500/10 text-purple-600 border border-purple-500/20">
-            Ativa
+            Sortimento Ativo
           </span>
         </div>
         <div className="p-4 flex-1 flex flex-col justify-between">
@@ -109,11 +116,11 @@ export function SOPKPIStrip({ productsCount, monthsCount, rows }: SOPKPIStripPro
             {productsCount}{" "}
             <span className="text-xs font-normal text-muted-foreground font-sans">produtos</span>
           </div>
-          <p className="text-[11px] text-muted-foreground mt-1">
-            Horizonte de {monthsCount} meses planejados
+          <p className="text-[11px] text-muted-foreground mt-1 font-mono">
+            Horizonte de {monthsCount} meses
           </p>
         </div>
       </div>
     </div>
   );
-}
+});

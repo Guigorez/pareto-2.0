@@ -29,7 +29,6 @@ import {
   BarChart3,
   SlidersHorizontal,
   CalendarRange,
-  CircleDollarSign,
   Truck,
   CalendarDays,
   AppWindow,
@@ -98,7 +97,6 @@ const baseNavGroups = [
           { label: "Luneta", href: "/vendas/luneta", icon: SlidersHorizontal, permission: PERMISSIONS.PAGE_SALES_GOALS },
           { label: "Viabilidade de Margem", href: "/vendas/viabilidade-margem", icon: Calculator, permission: PERMISSIONS.PAGE_SALES_QUICK_GOAL },
           { label: "Planejamento (S&OP)", href: "/vendas/planejamento", icon: CalendarRange, permission: PERMISSIONS.PAGE_SALES_SOP },
-          { label: "Planejamento 360", href: "/vendas/planejamento-v2", icon: CircleDollarSign, permission: PERMISSIONS.PAGE_SALES_SOP },
           { label: "Expedição", href: "/vendas/lisalog", icon: Truck, permission: PERMISSIONS.PAGE_FINANCE_LISALOG },
         ],
       },
@@ -160,7 +158,7 @@ const BETA_ALLOWED_ROUTES = [
   "/vendas/lisalog", "/tarefas", "/tarefas/meu-dia", "/tarefas/calendario", "/tarefas/historico", "/widget", "/configuracoes",
   "/marketing", "/compras", "/compras/gestao",
   "/compras/catalogo", "/compras/impostos",
-  "/compras/pesquisa-importacao", "/compras/fabricas", "/vendas/planejamento", "/vendas/planejamento-v2",
+  "/compras/pesquisa-importacao", "/compras/fabricas", "/vendas/planejamento",
   "/vendas/assistencia", "/configuracoes?tab=auditoria",
 ];
 
@@ -358,10 +356,8 @@ export function Sidebar() {
     if (href === "/home") return pathname === "/" || pathname === "/home";
 
     if (href === "/vendas/planejamento") return pathname === href;
-    if (href === "/vendas/planejamento-v2") return pathname.startsWith(href);
-
     if (href === "/vendas") {
-      const siblings = ["/vendas/luneta", "/vendas/viabilidade-margem", "/vendas/inventario", "/vendas/planejamento", "/vendas/planejamento-v2", "/vendas/lisalog", "/vendas/assistencia"];
+      const siblings = ["/vendas/luneta", "/vendas/viabilidade-margem", "/vendas/inventario", "/vendas/planejamento", "/vendas/lisalog", "/vendas/assistencia"];
       return pathname === "/vendas" || (pathname.startsWith("/vendas") && !siblings.some(s => pathname.startsWith(s)));
     }
 

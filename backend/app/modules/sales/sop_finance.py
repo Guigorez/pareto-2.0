@@ -154,6 +154,7 @@ def calculate_sop_financials(
     catalog_items: Iterable[Any],
     product_profiles: Iterable[Any],
     configs: Mapping[str, Any],
+    fixed_costs_by_month: Mapping[Any, float] | None = None,
 ) -> dict[str, Any]:
     """Return monthly P&L and cash projections for the current S&OP matrix."""
 
@@ -244,7 +245,15 @@ def calculate_sop_financials(
             _number(configs.get("logistics_fixed_per_order"))
             + _number(configs.get("logistics_fixed_per_item"))
         )
-        fixed_cost = sales_qty * _number(configs.get("fixed_cost_unit"))
+        
+        # Puxa custo fixo real dos lançamentos do financeiro se disponível
+        if fixed_costs_by_month and month_key in fixed_costs_by_month:
+            fixed_cost = fixed_costs_by_month[month_key]
+        elif fixed_costs_by_month and "_recurring_baseline" in fixed_costs_by_month and fixed_costs_by_month["_recurring_baseline"] > 0:
+            fixed_cost = fixed_costs_by_month["_recurring_baseline"]
+        else:
+            fixed_cost = sales_qty * _number(configs.get("fixed_cost_unit"))
+            
         sales_deductions = commission_cost + freight_cost + tax_cost + ads_cost + logistics_cost
         net_revenue = gross_revenue - commission_cost - freight_cost - tax_cost
         operating_profit = (
