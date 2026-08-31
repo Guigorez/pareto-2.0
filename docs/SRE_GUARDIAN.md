@@ -52,8 +52,9 @@ corretivo foram concluídas:
   `origin/main` no commit `9d215a6`, sem incluir alterações locais não
   commitadas.
 - O repositório `Guigorez/pareto-2.0` foi conectado ao Jules e a Scheduled Task
-  corretiva foi criada para todos os dias às `09:00 GMT-3`, usando
-  `codex/jules-sync` e o prompt de `docs/jules/PARETO_SRE_SCHEDULE_PROMPT.md`.
+  corretiva deve ser agendada diariamente para as `09:15 GMT-3` (ou `09:30 GMT-3`),
+  logo após o checkpoint das 09:00, usando `codex/jules-sync` e o prompt de
+  `docs/jules/PARETO_SRE_SCHEDULE_PROMPT.md`.
 - A tarefa do Jules não executa merge nem deploy e não foi disparada
   imediatamente após a criação.
 
@@ -87,16 +88,14 @@ IA para manter a observação funcionando. A validação pós-correção foi
 confirmada pelos workflows #7, #8 e #9; uma execução manual de **Pareto SRE
 Observer > Run workflow** permanece opcional.
 
-O Jules já está configurado como agente corretivo. Ainda é necessário configurar
-no computador principal a ponte local que atualiza a branch `codex/jules-sync`.
-Essa ponte depende do Antigravity, do Git e da autenticação local do GitHub.
+O Jules já está configurado como agente corretivo. A ponte local que atualiza
+a branch `codex/jules-sync` roda no Antigravity às 09:00 GMT-3.
 
 ## Ponte local para o Jules
 
 O Jules trabalha sobre o conteúdo publicado no GitHub; ele não enxerga mudanças
 que permanecem apenas no disco local. Para eliminar esse esquecimento, o
-Antigravity deve executar uma tarefa diária cinco minutos antes do Jules,
-às `08:55 GMT-3`:
+Antigravity executa uma tarefa diária às `09:00 GMT-3` (antes do Jules às `09:15 GMT-3`):
 
 1. Executar `python scripts/jules_checkpoint.py --push --branch codex/jules-sync`.
 2. Criar um checkpoint usando índice Git temporário, sem mudar a branch ativa.
@@ -106,9 +105,8 @@ Antigravity deve executar uma tarefa diária cinco minutos antes do Jules,
 O prompt do checkpoint está em
 `docs/antigravity/PARETO_JULES_CHECKPOINT_PROMPT.md`. A Scheduled Task do Jules
 usa essa branch como origem e o prompt em
-`docs/jules/PARETO_SRE_SCHEDULE_PROMPT.md`. A margem de cinco minutos foi
-escolhida; o Jules deve confirmar que o checkpoint foi publicado antes de
-trabalhar.
+`docs/jules/PARETO_SRE_SCHEDULE_PROMPT.md`. O Jules confirma que o checkpoint foi
+publicado antes de trabalhar.
 
 Essa ponte não publica em `main`, não faz merge e não dispara correção de código.
 Ela existe apenas para backup e para manter o contexto do Jules sincronizado.
@@ -125,9 +123,9 @@ Antes de criar a tarefa:
 4. Use o preset de segurança mais restrito que permita worktrees, `git`, `gh` e
    os comandos de verificação do projeto.
 
-Crie uma tarefa diária às 08:55, cinco minutos antes do Jules. Scheduled Tasks
-usam Flash; por isso esta rotina deve apenas publicar o checkpoint com o script
-de sincronização e parar diante de secrets, divergências ou erros.
+Crie uma tarefa diária às 09:00. Scheduled Tasks usam Flash; por isso esta rotina
+deve apenas publicar o checkpoint com o script de sincronização e parar diante
+de secrets, divergências ou erros.
 
 Copie o conteúdo de `docs/antigravity/PARETO_JULES_CHECKPOINT_PROMPT.md` para o
 campo **Prompt** da tarefa.
