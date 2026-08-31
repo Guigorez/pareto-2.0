@@ -6,6 +6,7 @@ from fastapi.responses import StreamingResponse
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.dependencies import get_tenant_db
+from app.modules.finance.access import require_finance_capability
 
 from .schemas import (
     LisaLogApplyRequest,
@@ -29,6 +30,7 @@ async def upload_lisalog_extract(
     file: UploadFile = File(...),
     session: AsyncSession = Depends(get_tenant_db),
 ):
+    await require_finance_capability(request, session, "finance.lisalog_manage")
     filename = file.filename or "extrato.pdf"
     ext = Path(filename).suffix.lower()
     if ext not in ALLOWED_EXTENSIONS:
@@ -88,6 +90,7 @@ async def apply_lisalog_upload(
     payload: LisaLogApplyRequest,
     session: AsyncSession = Depends(get_tenant_db),
 ):
+    await require_finance_capability(request, session, "finance.lisalog_manage")
     company_id = request.state.company["id"]
     try:
         return await LisaLogService.apply_to_postings(
@@ -123,6 +126,7 @@ async def export_lisalog_upload_xlsx(
     payload: LisaLogExportRequest,
     session: AsyncSession = Depends(get_tenant_db),
 ):
+    await require_finance_capability(request, session, "finance.lisalog_export")
     company_id = request.state.company["id"]
     try:
         file_bytes, filename = await LisaLogService.export_excel(

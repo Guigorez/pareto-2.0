@@ -66,7 +66,7 @@ export default function MarketplacePage() {
 
     if (isLoading) {
         return (
-            <div className="flex items-center justify-center h-[80vh]">
+            <div className="flex min-h-dvh items-center justify-center px-4">
                 <Loader2 className="h-8 w-8 animate-spin text-slate-500" />
             </div>
         )
@@ -76,7 +76,7 @@ export default function MarketplacePage() {
     const sortedChannels = [...channels].sort((a, b) => b.revenue - a.revenue);
 
     return (
-        <div className="flex flex-col gap-8 w-full">
+        <div className="flex w-full flex-col gap-5 pb-[env(safe-area-inset-bottom)] sm:gap-8">
 
             {/* 1. Top Row: Marketplace Cards */}
             <div className="flex overflow-x-auto snap-x snap-mandatory gap-4 pb-4 hidden-scrollbar">
@@ -86,8 +86,8 @@ export default function MarketplacePage() {
                     const isPositive = margin >= 0;
 
                     return (
-                        <div key={channel.channel_name} className="snap-start shrink-0 w-[280px]">
-                            <Card className="p-6">
+                        <div key={channel.channel_name} className="w-[min(280px,calc(100vw-3rem))] shrink-0 snap-start">
+                            <Card className="p-4 sm:p-6">
                                 <div className="flex flex-col gap-4">
                                     <div className="flex flex-row gap-3 items-center">
                                         <div style={{
@@ -126,20 +126,20 @@ export default function MarketplacePage() {
             </div>
 
             {/* 2. Middle Row: Chart & Top Products */}
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <div className="grid grid-cols-1 gap-3 md:grid-cols-3 md:gap-4">
                 
                 {/* Area Chart */}
                 <div className="md:col-span-2">
-                    <Card className="p-6 h-full">
+                    <Card className="h-full p-4 sm:p-6">
                         <div className="flex flex-col gap-6 h-full">
                             <div className="flex flex-row justify-between items-start flex-wrap">
                                 <div className="flex flex-col gap-4">
-                                    <h3 className="text-xl font-bold">CMV vs Faturamento</h3>
+                                    <h3 className="text-lg font-bold sm:text-xl">CMV vs Faturamento</h3>
                                     <div className="flex flex-row gap-6 flex-wrap">
                                         <div className="flex flex-col gap-1">
                                             <p className="text-sm text-muted-foreground">Faturamento Total</p>
                                             <div className="flex flex-row gap-2 items-center">
-                                                <h2 className="text-2xl font-bold">{formatCurrencyWithCents(totais.faturamento)}</h2>
+                                                <h2 className="break-words text-xl font-bold sm:text-2xl">{formatCurrencyWithCents(totais.faturamento)}</h2>
                                                 <div className="flex flex-row gap-1 items-center bg-emerald-50 px-1.5 py-0.5 rounded">
                                                     <p className="text-sm font-bold text-emerald-600">{totais.difFat}%</p>
                                                     <ArrowUpRight size={12} className="text-emerald-600" />
@@ -149,7 +149,7 @@ export default function MarketplacePage() {
                                         <div className="flex flex-col gap-1">
                                             <p className="text-sm text-muted-foreground">Custo Total (CMV)</p>
                                             <div className="flex flex-row gap-2 items-center">
-                                                <h2 className="text-2xl font-bold">{formatCurrencyWithCents(totais.cmv)}</h2>
+                                                <h2 className="break-words text-xl font-bold sm:text-2xl">{formatCurrencyWithCents(totais.cmv)}</h2>
                                                 <div className="flex flex-row gap-1 items-center bg-red-50 px-1.5 py-0.5 rounded">
                                                     <p className="text-sm font-bold text-red-600">{totais.difCmv}%</p>
                                                     <ArrowDownRight size={12} className="text-red-600" />
@@ -160,7 +160,7 @@ export default function MarketplacePage() {
                                 </div>
                             </div>
                             
-                            <div className="h-[300px] w-full mt-auto">
+                            <div className="h-[220px] w-full mt-auto sm:h-[300px]">
                                 <ResponsiveContainer width="100%" height="100%">
                                     <AreaChart data={chartData} margin={{ top: 10, right: 0, left: 0, bottom: 0 }}>
                                         <defs>
@@ -188,10 +188,10 @@ export default function MarketplacePage() {
 
                 {/* Top Products por Canal */}
                 <div className="md:col-span-1">
-                    <Card className="p-6 h-full">
+                    <Card className="h-full p-4 sm:p-6">
                         <div className="flex flex-col gap-6 h-full">
                             <div className="flex flex-row justify-between items-center">
-                                <h3 className="text-xl font-bold">Mais Vendidos por Canal</h3>
+                                <h3 className="text-lg font-bold sm:text-xl">Mais Vendidos por Canal</h3>
                             </div>
                             
                             <div className="flex flex-col gap-4 overflow-y-auto flex-1 pr-1">
@@ -238,22 +238,22 @@ export default function MarketplacePage() {
             </div>
 
             {/* 3. Bottom Row: Table & Produtos em Alta */}
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <div className="grid grid-cols-1 gap-3 md:grid-cols-3 md:gap-4">
                 
                 {/* Table */}
                 <div className="md:col-span-2">
-                    <Card className="p-6">
+                    <Card className="p-4 sm:p-6">
                         <div className="flex flex-col gap-6">
                             <div className="flex flex-row justify-between items-center">
-                                <h3 className="text-xl font-bold">Resumo Financeiro por Canal</h3>
-                                <Button variant="ghost" size="sm">
+                                <h3 className="text-lg font-bold sm:text-xl">Resumo Financeiro por Canal</h3>
+                                <Button variant="ghost" size="touch" className="md:h-8 md:min-h-0 md:px-3 md:py-2">
                                     <MoreHorizontal size={18}/>
                                     Opções
                                 </Button>
                             </div>
                             
                             <div className="overflow-x-auto">
-                                <table className="w-full text-left border-collapse">
+                                <table className="min-w-[680px] w-full text-left border-collapse">
                                     <thead>
                                         <tr className="border-b border-border">
                                             <th className="pb-3 pr-4 font-medium text-sm text-muted-foreground">Marketplace</th>

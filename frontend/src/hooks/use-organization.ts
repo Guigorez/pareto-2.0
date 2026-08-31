@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 
 import api from "@/services/api"
+import { useUserContext } from "@/context/UserContext"
 
 export interface OrganizationFunction {
   id: number
@@ -75,6 +76,7 @@ export interface UserTeamMembership {
   team_id: number
   user_id: string
   membership_role: string
+  authority_level?: "execution" | "supervision" | "management" | "director"
   is_active: boolean
   starts_at?: string | null
   ends_at?: string | null
@@ -129,6 +131,7 @@ const organizationKeys = {
   roles: ["organization", "roles"] as const,
   responsibilities: ["organization", "responsibilities"] as const,
   coverage: ["organization", "coverage"] as const,
+  myAccess: ["organization", "access", "me"] as const,
   access: (userId: string) => ["organization", "access", userId] as const,
   userFunctions: (userId: string) => ["organization", "user-functions", userId] as const,
   userTeams: (userId: string) => ["organization", "user-teams", userId] as const,
@@ -168,6 +171,27 @@ export function useUserEffectiveAccess(userId?: string) {
     queryFn: async () => (await api.get<EffectiveAccess>(`/organization/access/users/${userId}`)).data,
     enabled: Boolean(userId),
   })
+}
+
+/** Resolve the signed-in person's effective capabilities without requiring
+ * access to the administration screen. */
+export function useMyEffectiveAccess(enabled = true) {
+  return useQuery({
+    queryKey: organizationKeys.myAccess,
+    queryFn: async () => (await api.get<EffectiveAccess>("/organization/access/me")).data,
+    enabled,
+    staleTime: 30_000,
+  })
+}
+
+/** Small UI helper for hiding or disabling one protected operation. */
+export function useMyCapability(capability: string, enabled = true) {
+  const { currentUser } = useUserContext()
+  const accessQuery = useMyEffectiveAccess(enabled && Boolean(currentUser))
+  return {
+    ...accessQuery,
+    allowed: Boolean(accessQuery.data?.capabilities.includes(capability)),
+  }
 }
 
 export function useUserFunctionAssignments(userId?: string) {
@@ -269,6 +293,7 @@ export function useAssignUserTeam() {
       userId: string
       team_id: number
       membership_role?: string
+      authority_level?: "execution" | "supervision" | "management" | "director"
       starts_at?: string
       ends_at?: string
       reason?: string

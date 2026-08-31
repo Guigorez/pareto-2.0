@@ -395,7 +395,7 @@ function ProductDetailContent({
     }
 
     return (
-        <div className="w-full space-y-6 animate-in fade-in duration-300 font-sans text-slate-900 dark:text-slate-100">
+        <div className="w-full space-y-4 animate-in fade-in duration-300 font-sans text-slate-900 dark:text-slate-100 md:space-y-6 pb-[env(safe-area-inset-bottom)]">
             
             {/* Top Product Header Row */}
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">

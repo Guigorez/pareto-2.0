@@ -497,7 +497,7 @@ export default function FinanceDashboardPage() {
 
     if (isLoading || !stats) {
         return (
-            <div className="min-h-screen bg-white flex items-center justify-center p-6">
+            <div className="min-h-dvh bg-white flex items-center justify-center p-4 sm:p-6">
                 <div className="animate-pulse flex flex-col items-center gap-3">
                     <div className="w-10 h-10 rounded-xl bg-zinc-900 flex items-center justify-center text-white font-bold text-sm shadow-2xs">
                         <Landmark className="w-5 h-5 animate-spin" />
@@ -688,14 +688,14 @@ export default function FinanceDashboardPage() {
     };
 
     return (
-        <div className="min-h-screen bg-white text-foreground p-4 sm:p-6 lg:p-8 space-y-6">
+        <div className="min-h-dvh bg-white text-foreground p-3 sm:p-6 lg:p-8 space-y-4 sm:space-y-6 pb-[calc(4rem+env(safe-area-inset-bottom))]">
             
             {/* ── 1. Top Header Executivo ── */}
-            <div className="bg-card border border-border rounded-lg p-5 shadow-2xs">
+            <div className="bg-card border border-border rounded-lg p-4 shadow-2xs sm:p-5">
                 <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
                     <div>
                         <div className="flex items-center gap-2.5 flex-wrap">
-                            <h1 className="text-xl font-bold tracking-tight text-foreground font-display">
+                            <h1 className="text-lg font-bold tracking-tight text-foreground font-display sm:text-xl">
                                 Gestão Financeira & Tesouraria
                             </h1>
                             <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border border-emerald-500/20 flex items-center gap-1.5 shadow-2xs">
@@ -709,12 +709,12 @@ export default function FinanceDashboardPage() {
                     </div>
 
                     {/* Top Action Controls */}
-                    <div className="flex items-center gap-2 flex-wrap shrink-0">
+                    <div className="flex w-full items-center justify-end gap-2 flex-wrap sm:w-auto shrink-0">
                         <Button 
                             variant="outline"
-                            size="sm"
+                            size="touch"
                             onClick={openEditMetrics}
-                            className="h-8 px-3 text-xs font-medium bg-background border-border hover:bg-muted text-foreground rounded-lg shadow-2xs gap-1.5 cursor-pointer"
+                            className="h-11 flex-1 px-3 text-xs font-medium bg-background border-border hover:bg-muted text-foreground rounded-lg shadow-2xs gap-1.5 cursor-pointer sm:h-8 sm:flex-none"
                         >
                             <Pencil className="w-3.5 h-3.5 text-muted-foreground" />
                             <span>Indicadores</span>
@@ -722,9 +722,9 @@ export default function FinanceDashboardPage() {
 
                         <Button 
                             variant="outline"
-                            size="sm"
+                            size="touch"
                             onClick={() => setShowBalances(!showBalances)}
-                            className="h-8 px-3 text-xs font-medium bg-background border-border hover:bg-muted text-foreground rounded-lg shadow-2xs gap-1.5 cursor-pointer"
+                            className="h-11 flex-1 px-3 text-xs font-medium bg-background border-border hover:bg-muted text-foreground rounded-lg shadow-2xs gap-1.5 cursor-pointer sm:h-8 sm:flex-none"
                         >
                             {showBalances ? <EyeOff className="w-3.5 h-3.5 text-muted-foreground" /> : <Eye className="w-3.5 h-3.5 text-muted-foreground" />}
                             <span>{showBalances ? 'Ocultar Valores' : 'Exibir Valores'}</span>
@@ -732,7 +732,7 @@ export default function FinanceDashboardPage() {
 
                         <Button 
                             onClick={() => { setFormData({}); setIsAddOpen(true); }}
-                            className="h-8 px-3.5 text-xs font-semibold bg-zinc-900 text-white hover:bg-zinc-800 dark:bg-white dark:text-zinc-950 rounded-lg shadow-2xs gap-1.5 cursor-pointer"
+                            className="h-11 flex-1 px-3.5 text-xs font-semibold bg-zinc-900 text-white hover:bg-zinc-800 dark:bg-white dark:text-zinc-950 rounded-lg shadow-2xs gap-1.5 cursor-pointer sm:h-8 sm:flex-none"
                         >
                             <Plus className="w-3.5 h-3.5" />
                             <span>Adicionar Conta</span>
@@ -742,7 +742,7 @@ export default function FinanceDashboardPage() {
             </div>
 
             {/* ── 2. Main 2-Column Grid Layout (70% Left / 30% Right) ── */}
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+            <div className="grid grid-cols-1 gap-4 lg:grid-cols-12 lg:gap-6 items-start">
                 
                 {/* ═════════════════════════════════════════════════════════════════════
                    LEFT MAIN COLUMN (~70% width: Span 8 on LG/XL)
@@ -750,7 +750,7 @@ export default function FinanceDashboardPage() {
                 <div className="lg:col-span-8 space-y-6">
                     
                     {/* ── A. Top 3 Executive KPI Cards Banner (Pareto Standard Style) ── */}
-                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5 w-full items-stretch">
+                    <div className="grid grid-cols-2 gap-3 w-full items-stretch sm:grid-cols-3 sm:gap-3.5">
                         
                         {/* Card 1: Receitas do Mês */}
                         <div className="flex flex-col justify-between bg-card border border-border rounded-lg overflow-hidden shadow-2xs">
@@ -759,7 +759,7 @@ export default function FinanceDashboardPage() {
                                 <GrowthBadge deltaPct={incomeDeltaPct} />
                             </div>
                             <div className="p-4 flex-1 flex flex-col justify-between">
-                                <div className="text-2xl font-bold tracking-tight text-foreground font-display tabular-nums">
+                                <div className="break-words text-xl font-bold tracking-tight text-foreground font-display tabular-nums sm:text-2xl">
                                     {showBalances ? formatCurrency(currentMonthIncome) : 'R$ ••••••••'}
                                 </div>
                                 <p className="text-[11px] text-muted-foreground mt-1.5 font-mono">
@@ -775,7 +775,7 @@ export default function FinanceDashboardPage() {
                                 <GrowthBadge deltaPct={expenseDeltaPct} inverse />
                             </div>
                             <div className="p-4 flex-1 flex flex-col justify-between">
-                                <div className="text-2xl font-bold tracking-tight text-foreground font-display tabular-nums">
+                                <div className="break-words text-xl font-bold tracking-tight text-foreground font-display tabular-nums sm:text-2xl">
                                     {showBalances ? formatCurrency(currentMonthExpense) : 'R$ ••••••••'}
                                 </div>
                                 <p className="text-[11px] text-muted-foreground mt-1.5 font-mono">
@@ -798,7 +798,7 @@ export default function FinanceDashboardPage() {
                                 </button>
                             </div>
                             <div className="p-4 flex-1 flex flex-col justify-between">
-                                <div className="text-2xl font-bold tracking-tight text-foreground font-display tabular-nums">
+                                <div className="break-words text-xl font-bold tracking-tight text-foreground font-display tabular-nums sm:text-2xl">
                                     {showBalances ? formatCurrency(capitalLiquido) : 'R$ ••••••••'}
                                 </div>
                                 <p className="text-[11px] text-muted-foreground mt-1.5 font-mono">
@@ -855,7 +855,7 @@ export default function FinanceDashboardPage() {
                         </div>
 
                         {/* Recharts Bar Chart */}
-                        <div className="h-[260px] w-full pt-2">
+                        <div className="h-[220px] w-full pt-2 sm:h-[260px]">
                             <ResponsiveContainer width="100%" height="100%">
                                 <BarChart data={cashFlowData} margin={{ top: 10, right: 10, left: -15, bottom: 0 }} barGap={6}>
                                     <CartesianGrid vertical={false} stroke="var(--border)" strokeDasharray="3 3" opacity={0.6} />
@@ -882,7 +882,7 @@ export default function FinanceDashboardPage() {
 
                     {/* ── C. Transaction History (Extrato & Log de Lançamentos) ── */}
                     <div className="bg-card border border-border rounded-lg shadow-2xs overflow-hidden">
-                        <div className="p-4 sm:p-5 border-b border-border flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                        <div className="p-3 sm:p-5 border-b border-border flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                             <div>
                                 <h3 className="font-bold text-sm text-foreground font-display flex items-center gap-2">
                                     <ReceiptText className="w-4 h-4 text-primary" />
@@ -943,7 +943,7 @@ export default function FinanceDashboardPage() {
 
                         {/* Transaction Table */}
                         <div className="overflow-x-auto">
-                            <table className="w-full text-left text-xs whitespace-nowrap">
+                            <table className="min-w-[760px] w-full text-left text-xs whitespace-nowrap">
                                 <thead className="bg-muted/40 text-muted-foreground font-bold uppercase tracking-wider text-[10px] border-b border-border">
                                     <tr>
                                         <th className="px-5 py-3 font-semibold">Tipo</th>

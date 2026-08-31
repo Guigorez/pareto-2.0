@@ -43,6 +43,7 @@ import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 import { format } from "date-fns";
 import { ptBR } from "date-fns/locale";
+import { useMyCapability } from "@/hooks/use-organization";
 
 const fmt = (val: number) => new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(val);
 
@@ -71,6 +72,8 @@ export default function MarketplacePage() {
 
   const { mutate: upload, isPending: isUploading } = useUploadMarketplace();
   const { mutate: confirmConsolidation, isPending: isConfirming } = useConfirmConsolidation();
+  const { allowed: canManageMarketplace } = useMyCapability("finance.marketplace_manage");
+  const { allowed: canConfirmMarketplace } = useMyCapability("finance.marketplace_confirm");
 
   const { data: previewData } = useConsolidationPreview(lastResult?.upload_id ?? 0, !!lastResult?.upload_id);
   
@@ -120,10 +123,11 @@ export default function MarketplacePage() {
   }, [lastResult]);
 
   const handleFile = useCallback((file: File) => {
+    if (!canManageMarketplace) return;
     upload({ marketplace: "auto" as MarketplaceKey, file }, {
       onSuccess: (result) => setLastResult(result)
     });
-  }, [upload, setLastResult]);
+  }, [canManageMarketplace, upload, setLastResult]);
 
   const handleDrop = (e: React.DragEvent<HTMLDivElement>) => {
     e.preventDefault();
@@ -133,7 +137,7 @@ export default function MarketplacePage() {
   };
 
   const handleConsolidate = () => {
-    if (!lastResult?.upload_id) return;
+    if (!canConfirmMarketplace || !lastResult?.upload_id) return;
     confirmConsolidation({ upload_id: lastResult.upload_id, accepted_match_ids: [], cancel_sale_ids: [] });
   };
 
@@ -158,7 +162,7 @@ export default function MarketplacePage() {
   const totalGaps = gapUnmatchedRecords.length + gapUnmatchedSales.length;
 
   return (
-    <div className="min-h-screen bg-white text-foreground p-4 sm:p-6 lg:p-8 space-y-6">
+    <div className="min-h-dvh bg-white text-foreground p-3 sm:p-6 lg:p-8 space-y-4 sm:space-y-6 pb-[calc(4rem+env(safe-area-inset-bottom))]">
       
       {/* ── 1. Top Header Executivo ── */}
       <div className="bg-card border border-border rounded-lg p-5 shadow-2xs">
@@ -386,11 +390,11 @@ export default function MarketplacePage() {
               onDragOver={(e) => { e.preventDefault(); setIsDragOver(true); }}
               onDragLeave={() => setIsDragOver(false)}
               onDrop={handleDrop}
-              onClick={() => !isUploading && inputRef.current?.click()}
+              onClick={() => !isUploading && canManageMarketplace && inputRef.current?.click()}
               className={cn(
                 "md:w-1/3 p-8 flex flex-col items-center justify-center border-b md:border-b-0 md:border-r border-border border-dashed transition-all cursor-pointer",
                 isDragOver ? "bg-muted/70" : "bg-muted/20 hover:bg-muted/40",
-                isUploading && "opacity-50 cursor-not-allowed"
+                (isUploading || !canManageMarketplace) && "opacity-50 cursor-not-allowed"
               )}
             >
               <input 
@@ -410,7 +414,7 @@ export default function MarketplacePage() {
               </div>
               
               <p className="font-bold text-xs text-foreground text-center">
-                {isUploading ? "Processando Extrato..." : (isDragOver ? "Solte o arquivo da planilha" : "Importar Extrato de Vendas")}
+                {!canManageMarketplace ? "Importação sem permissão" : isUploading ? "Processando Extrato..." : (isDragOver ? "Solte o arquivo da planilha" : "Importar Extrato de Vendas")}
               </p>
               <p className="text-muted-foreground text-[11px] text-center mt-1">
                 Arraste o arquivo Excel (.xlsx) ou CSV do marketplace
@@ -462,7 +466,7 @@ export default function MarketplacePage() {
                   </span>
                   <Button
                     size="sm"
-                    disabled={isConfirming}
+                    disabled={isConfirming || !canConfirmMarketplace}
                     onClick={handleConsolidate}
                     className="h-7 px-3 text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg shadow-2xs gap-1.5 cursor-pointer"
                   >

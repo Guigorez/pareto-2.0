@@ -15,7 +15,7 @@ export default function ImportTaxesPage() {
     const router = useRouter();
 
     return (
-        <div className="min-h-screen bg-[#FDFDFD] p-6 font-sans text-slate-800">
+        <div className="min-h-dvh bg-[#FDFDFD] p-3 font-sans text-slate-800 pb-[calc(4rem+env(safe-area-inset-bottom))] sm:p-6">
             {/* Minimal Header */}
             <header className="flex flex-col mb-8 max-w-[1600px] mx-auto">
                 <div

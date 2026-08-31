@@ -9,6 +9,7 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 AccessScope = Literal["own", "team", "company", "global"]
 AssignmentKind = Literal["permanent", "temporary"]
 CoverageMode = Literal["share", "replace", "read_only"]
+AuthorityLevel = Literal["execution", "supervision", "management", "director"]
 
 
 class OrganizationFunctionCreate(BaseModel):
@@ -67,6 +68,7 @@ class FunctionAssignmentResponse(BaseModel):
 class TeamMembershipCreate(BaseModel):
     team_id: int
     membership_role: str = Field(default="member", min_length=2, max_length=32)
+    authority_level: AuthorityLevel = "execution"
     starts_at: Optional[datetime] = None
     ends_at: Optional[datetime] = None
     reason: Optional[str] = Field(default=None, max_length=500)
@@ -84,6 +86,7 @@ class TeamMembershipResponse(BaseModel):
     team_id: int
     user_id: str
     membership_role: str
+    authority_level: AuthorityLevel
     is_active: bool
     starts_at: Optional[datetime] = None
     ends_at: Optional[datetime] = None

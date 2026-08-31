@@ -19,7 +19,7 @@ function CatalogContent() {
     }
 
     return (
-        <div className="min-h-screen bg-[#FDFDFD] p-4 sm:p-6 lg:p-8 space-y-6">
+        <div className="min-h-dvh bg-[#FDFDFD] p-3 sm:p-6 lg:p-8 space-y-4 sm:space-y-6 pb-[calc(4rem+env(safe-area-inset-bottom))]">
             {/* Top Navigation Breadcrumb & Header */}
             <div className="bg-card border border-border rounded-xl p-5 shadow-2xs">
                 <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">

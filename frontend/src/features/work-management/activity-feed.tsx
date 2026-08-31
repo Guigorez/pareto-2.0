@@ -90,7 +90,7 @@ export function ActivityFeed() {
           <h2 className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-foreground"><History className="size-3.5 text-primary" /> Histórico operacional</h2>
           <p className="mt-1 text-[11px] text-muted-foreground">Bloqueios, foco, mudanças de prioridade e decisões recentes nos trabalhos que você pode visualizar.</p>
         </div>
-        <Button type="button" variant="ghost" size="icon-xs" onClick={() => feedQuery.refetch()} disabled={feedQuery.isFetching} aria-label="Atualizar histórico">
+        <Button type="button" variant="ghost" size="icon-xs" onClick={() => feedQuery.refetch()} disabled={feedQuery.isFetching} aria-label="Atualizar histórico" className="size-10 md:size-7">
           <RefreshCw className={cn("size-3.5", feedQuery.isFetching && "animate-spin")} />
         </Button>
       </div>
@@ -101,7 +101,7 @@ export function ActivityFeed() {
             key={option.id}
             type="button"
             onClick={() => setFilter(option.id)}
-            className={cn("rounded-md px-2.5 py-1 text-[11px] font-medium transition-colors", filter === option.id ? "bg-card text-foreground shadow-2xs" : "text-muted-foreground hover:text-foreground")}
+            className={cn("min-h-10 flex-1 rounded-md px-2.5 py-1 text-[11px] font-medium transition-colors md:min-h-7 md:flex-none", filter === option.id ? "bg-card text-foreground shadow-2xs" : "text-muted-foreground hover:text-foreground")}
             aria-pressed={filter === option.id}
           >
             {option.label}
@@ -116,7 +116,7 @@ export function ActivityFeed() {
       ) : activities.length === 0 ? (
         <p className="py-10 text-center text-xs text-muted-foreground">Nenhuma atividade encontrada neste filtro.</p>
       ) : (
-        <div className="mt-4 space-y-3 border-l border-border pl-4">
+        <div className="mt-4 space-y-3 border-l border-border pl-3 md:pl-4">
           {activities.map((activity) => {
             const Icon = activityIcon(activity.event_type)
             const detail = activityDetail(activity)

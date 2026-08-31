@@ -16,7 +16,7 @@ export default function SalesLayout({
     return (
         <div
             className={cn(
-                'min-h-screen overflow-x-hidden',
+                'min-h-dvh overflow-x-hidden pb-[env(safe-area-inset-bottom)]',
                 isFluidPage 
                     ? 'w-full' 
                     : 'w-full px-2 py-4 md:px-4 md:py-6 space-y-8'

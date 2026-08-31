@@ -13,10 +13,13 @@ import {
   fetchWorkItemActivity,
   fetchWorkActivityFeed,
   fetchWorkItems,
+  fetchSupervisionQueue,
   unblockWorkItem,
   updateWorkItem,
   createWorkBoard,
   createWorkTag,
+  decideWorkItemApproval,
+  submitWorkItemReview,
 } from "./api"
 import type { WorkBoard, WorkBoardCreate, WorkItem, WorkItemCreate, WorkItemUpdate, WorkItemAssignee, WorkTag } from "./types"
 
@@ -35,6 +38,10 @@ function invalidateActivityFeed(queryClient: ReturnType<typeof useQueryClient>) 
 
 function invalidateCalendar(queryClient: ReturnType<typeof useQueryClient>) {
   queryClient.invalidateQueries({ queryKey: ["unified-calendar"] })
+}
+
+function invalidateSupervisionQueue(queryClient: ReturnType<typeof useQueryClient>) {
+  queryClient.invalidateQueries({ queryKey: ["work-supervision-queue"] })
 }
 
 export function useWorkItems() {
@@ -90,12 +97,21 @@ export function useMyWorkTeams() {
   })
 }
 
-export function useWorkSupervisors(enabled = true) {
+export function useWorkSupervisors(enabled = true, teamId?: string) {
   return useQuery<WorkItemAssignee[]>({
-    queryKey: ["work-supervisors"],
-    queryFn: fetchWorkSupervisors,
+    queryKey: ["work-supervisors", teamId ?? "all"],
+    queryFn: () => fetchWorkSupervisors(teamId),
     enabled,
     staleTime: 5 * 60_000,
+  })
+}
+
+export function useSupervisionQueue(enabled = true) {
+  return useQuery<WorkItem[]>({
+    queryKey: ["work-supervision-queue"],
+    queryFn: fetchSupervisionQueue,
+    enabled,
+    staleTime: 15_000,
   })
 }
 
@@ -126,6 +142,7 @@ export function useCreateWorkItem() {
       invalidateMyDay(queryClient)
       invalidateActivityFeed(queryClient)
       invalidateCalendar(queryClient)
+      invalidateSupervisionQueue(queryClient)
     },
   })
 }
@@ -155,8 +172,48 @@ export function useUpdateWorkItem() {
       invalidateMyDay(queryClient)
       invalidateActivityFeed(queryClient)
       invalidateCalendar(queryClient)
+      invalidateSupervisionQueue(queryClient)
     },
     onSettled: () => queryClient.invalidateQueries({ queryKey: WORK_ITEMS_QUERY_KEY }),
+  })
+}
+
+function useReplaceWorkItemMutation(mutationFn: (id: number) => Promise<WorkItem>) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn,
+    onSuccess: (updated) => {
+      queryClient.setQueryData<WorkItem[]>(WORK_ITEMS_QUERY_KEY, (current = []) =>
+        current.map((item) => (item.id === updated.id ? updated : item)),
+      )
+      queryClient.invalidateQueries({ queryKey: ["work-item-activity", updated.id] })
+      invalidateMyDay(queryClient)
+      invalidateActivityFeed(queryClient)
+      invalidateCalendar(queryClient)
+      invalidateSupervisionQueue(queryClient)
+    },
+  })
+}
+
+export function useSubmitWorkItemReview() {
+  return useReplaceWorkItemMutation(submitWorkItemReview)
+}
+
+export function useDecideWorkItemApproval() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: ({ id, decision, reason }: { id: number; decision: "approve" | "changes_requested" | "reopen"; reason?: string }) =>
+      decideWorkItemApproval(id, decision, reason),
+    onSuccess: (updated) => {
+      queryClient.setQueryData<WorkItem[]>(WORK_ITEMS_QUERY_KEY, (current = []) =>
+        current.map((item) => (item.id === updated.id ? updated : item)),
+      )
+      queryClient.invalidateQueries({ queryKey: ["work-item-activity", updated.id] })
+      invalidateMyDay(queryClient)
+      invalidateActivityFeed(queryClient)
+      invalidateCalendar(queryClient)
+      invalidateSupervisionQueue(queryClient)
+    },
   })
 }
 
@@ -171,6 +228,7 @@ export function useDeleteWorkItem() {
       )
       invalidateMyDay(queryClient)
       invalidateCalendar(queryClient)
+      invalidateSupervisionQueue(queryClient)
     },
   })
 }
@@ -191,6 +249,7 @@ export function useBlockWorkItem() {
       invalidateMyDay(queryClient)
       invalidateActivityFeed(queryClient)
       invalidateCalendar(queryClient)
+      invalidateSupervisionQueue(queryClient)
     },
   })
 }
@@ -205,6 +264,7 @@ export function useUnblockWorkItem() {
       invalidateMyDay(queryClient)
       invalidateActivityFeed(queryClient)
       invalidateCalendar(queryClient)
+      invalidateSupervisionQueue(queryClient)
     },
   })
 }

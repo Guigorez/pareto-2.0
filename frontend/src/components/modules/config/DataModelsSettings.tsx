@@ -183,7 +183,7 @@ function ConnectionTab() {
 
 function ExplorerTab() {
     return (
-        <div className="rounded-xl border border-slate-100 dark:border-white/[0.08] overflow-hidden bg-white" style={{ height: 'calc(100vh - 280px)' }}>
+        <div className="rounded-xl border border-slate-100 dark:border-white/[0.08] overflow-hidden bg-white h-[calc(100dvh-12rem)] min-h-[420px] md:h-[calc(100vh-280px)]">
             <ExplorerCanvas />
         </div>
     )

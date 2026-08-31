@@ -9,6 +9,7 @@ export type WorkItemStatus =
 export type WorkItemPriority = "low" | "medium" | "high" | "urgent"
 export type WorkItemScope = "general" | "team" | "personal"
 export type WorkspaceView = "board" | "table" | "list"
+export type WorkItemApprovalState = "not_required" | "pending" | "approved" | "changes_requested" | "reopened"
 
 export interface WorkBoard {
   id: number
@@ -51,6 +52,12 @@ export interface WorkItem {
   description?: string
   status: WorkItemStatus
   priority: WorkItemPriority
+  approval_state: WorkItemApprovalState
+  approval_requested_by?: string
+  approval_requested_at?: string
+  approval_decided_by?: string
+  approval_decided_at?: string
+  approval_reason?: string
   start_date?: string
   due_date?: string
   completed_at?: string

@@ -409,14 +409,14 @@ export function PurchasesExplorer({ operations, onRefresh, companySlug, isLoadin
     }, [operations, opCalculations])
 
     return (
-        <div className="w-full min-h-screen bg-white text-foreground pb-16 font-sans">
-            <div className="max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 pt-6 space-y-6 bg-white">
+        <div className="w-full min-h-dvh bg-white text-foreground pb-[calc(4rem+env(safe-area-inset-bottom))] font-sans">
+            <div className="max-w-[1600px] mx-auto px-3 sm:px-6 lg:px-8 pt-4 sm:pt-6 space-y-4 sm:space-y-6 bg-white">
 
                 {/* ── 1. Top Header Bar (Padrão Pareto 2.0) ── */}
                 <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4 border-b border-border pb-5 bg-white">
                     <div>
                         <div className="flex items-center gap-2.5">
-                            <h1 className="text-xl font-bold tracking-tight text-foreground font-display">
+                            <h1 className="text-lg font-bold tracking-tight text-foreground font-display sm:text-xl">
                                 Gestão de Compras & Importação
                             </h1>
                             <span className="inline-flex items-center gap-1 text-xs font-medium px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border border-emerald-500/20 font-mono">
@@ -431,7 +431,7 @@ export function PurchasesExplorer({ operations, onRefresh, companySlug, isLoadin
                 </div>
 
                 {/* ── 2. Top KPI Cards Grid (Macro Stats) ── */}
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                <div className="grid grid-cols-2 gap-3 sm:grid-cols-2 sm:gap-4 lg:grid-cols-4">
                     
                     {/* Card 1: Total CIF */}
                     <div className="flex flex-col justify-between bg-white border border-border rounded-lg overflow-hidden shadow-2xs">
@@ -439,8 +439,8 @@ export function PurchasesExplorer({ operations, onRefresh, companySlug, isLoadin
                             <span className="text-xs font-medium text-muted-foreground">Total em Importação (CIF)</span>
                             <DollarSign className="w-3.5 h-3.5 text-muted-foreground/60" />
                         </div>
-                        <div className="p-4 flex-1 flex flex-col justify-between bg-white">
-                            <div className="text-2xl font-bold tracking-tight text-foreground font-display tabular-nums">
+                        <div className="p-3 flex-1 flex flex-col justify-between bg-white sm:p-4">
+                            <div className="break-words text-xl font-bold tracking-tight text-foreground font-display tabular-nums sm:text-2xl">
                                 R$ {agg.cif.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                             </div>
                             <p className="text-[11px] text-muted-foreground mt-1.5 font-mono">
@@ -455,8 +455,8 @@ export function PurchasesExplorer({ operations, onRefresh, companySlug, isLoadin
                             <span className="text-xs font-medium text-muted-foreground">FOB Produtos (USD)</span>
                             <Ship className="w-3.5 h-3.5 text-muted-foreground/60" />
                         </div>
-                        <div className="p-4 flex-1 flex flex-col justify-between bg-white">
-                            <div className="text-2xl font-bold tracking-tight text-foreground font-display tabular-nums">
+                        <div className="p-3 flex-1 flex flex-col justify-between bg-white sm:p-4">
+                            <div className="break-words text-xl font-bold tracking-tight text-foreground font-display tabular-nums sm:text-2xl">
                                 $ {agg.fob.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                             </div>
                             <p className="text-[11px] text-muted-foreground mt-1.5 font-mono">
@@ -471,8 +471,8 @@ export function PurchasesExplorer({ operations, onRefresh, companySlug, isLoadin
                             <span className="text-xs font-medium text-muted-foreground">Impostos DI Estimados</span>
                             <Receipt className="w-3.5 h-3.5 text-muted-foreground/60" />
                         </div>
-                        <div className="p-4 flex-1 flex flex-col justify-between bg-white">
-                            <div className="text-2xl font-bold tracking-tight text-foreground font-display tabular-nums">
+                        <div className="p-3 flex-1 flex flex-col justify-between bg-white sm:p-4">
+                            <div className="break-words text-xl font-bold tracking-tight text-foreground font-display tabular-nums sm:text-2xl">
                                 R$ {agg.diTaxes.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                             </div>
                             <p className="text-[11px] text-muted-foreground mt-1.5 font-mono">
@@ -487,8 +487,8 @@ export function PurchasesExplorer({ operations, onRefresh, companySlug, isLoadin
                             <span className="text-xs font-medium text-muted-foreground">Carga & Ocupação</span>
                             <Box className="w-3.5 h-3.5 text-muted-foreground/60" />
                         </div>
-                        <div className="p-4 flex-1 flex flex-col justify-between bg-white">
-                            <div className="text-2xl font-bold tracking-tight text-foreground font-display tabular-nums">
+                        <div className="p-3 flex-1 flex flex-col justify-between bg-white sm:p-4">
+                            <div className="break-words text-xl font-bold tracking-tight text-foreground font-display tabular-nums sm:text-2xl">
                                 {agg.containers} {agg.containers === 1 ? 'Contêiner' : 'Contêineres'}
                             </div>
                             <p className="text-[11px] text-muted-foreground mt-1.5 font-mono">
@@ -515,11 +515,11 @@ export function PurchasesExplorer({ operations, onRefresh, companySlug, isLoadin
                 <div className="bg-white border border-border rounded-lg overflow-hidden shadow-2xs">
                     
                     {/* Top Table Toolbar Bar (Exact AdsTableAstryx Toolbar) */}
-                    <div className="px-5 py-4 border-b border-border flex flex-wrap items-center justify-between gap-3.5 bg-white">
+                    <div className="flex flex-col gap-3 border-b border-border bg-white px-3 py-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:gap-3.5 sm:px-5 sm:py-4">
                         
                         {/* Left: Search input, Year Dropdown & Status Filter */}
-                        <div className="flex flex-wrap items-center gap-3">
-                            <div className="relative w-64 sm:w-80">
+                        <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto sm:gap-3">
+                            <div className="relative w-full sm:w-80">
                                 <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
                                 <Input
                                     placeholder="Filtrar operações, SKUs ou portos..."
@@ -528,7 +528,7 @@ export function PurchasesExplorer({ operations, onRefresh, companySlug, isLoadin
                                         setSearchTerm(e.target.value)
                                         setCurrentPage(1)
                                     }}
-                                    className="h-8 pl-8.5 pr-7 text-xs bg-white border border-border rounded-lg placeholder:text-muted-foreground text-foreground shadow-none w-full"
+                                    className="h-11 pl-8.5 pr-7 text-sm bg-white border border-border rounded-lg placeholder:text-muted-foreground text-foreground shadow-none w-full sm:h-8 sm:text-xs"
                                 />
                                 {searchTerm && (
                                     <button
@@ -549,8 +549,8 @@ export function PurchasesExplorer({ operations, onRefresh, companySlug, isLoadin
                                 <DropdownMenuTrigger asChild>
                                     <Button
                                         variant="outline"
-                                        size="sm"
-                                        className="h-8 gap-1.5 px-3 text-xs font-semibold bg-white border border-border shadow-2xs text-foreground hover:bg-muted/40 rounded-lg cursor-pointer"
+                                        size="touch"
+                                        className="h-11 gap-1.5 px-3 text-xs font-semibold bg-white border border-border shadow-2xs text-foreground hover:bg-muted/40 rounded-lg cursor-pointer sm:h-8"
                                     >
                                         <Calendar className="w-3.5 h-3.5 text-muted-foreground" />
                                         <span>{selectedYear === 'all' ? 'Todos os Anos' : selectedYear}</span>
@@ -584,8 +584,8 @@ export function PurchasesExplorer({ operations, onRefresh, companySlug, isLoadin
                                 <DropdownMenuTrigger asChild>
                                     <Button
                                         variant="outline"
-                                        size="sm"
-                                        className="h-8 gap-1.5 px-3 text-xs font-semibold bg-white border border-border shadow-2xs text-foreground hover:bg-muted/40 rounded-lg cursor-pointer"
+                                        size="touch"
+                                        className="h-11 gap-1.5 px-3 text-xs font-semibold bg-white border border-border shadow-2xs text-foreground hover:bg-muted/40 rounded-lg cursor-pointer sm:h-8"
                                     >
                                         <Filter className="w-3.5 h-3.5 text-muted-foreground" />
                                         <span>{statusFilter === 'all' ? 'Todos os Status' : STATUS_CONFIG[statusFilter]?.label || statusFilter}</span>
@@ -619,21 +619,21 @@ export function PurchasesExplorer({ operations, onRefresh, companySlug, isLoadin
                         </div>
 
                         {/* Right: Action Buttons */}
-                        <div className="flex items-center gap-2">
+                        <div className="flex w-full items-center gap-2 sm:w-auto">
                             <Button
-                                size="sm"
+                                size="touch"
                                 variant="outline"
                                 onClick={() => setIsSyncSOPModalOpen(true)}
-                                className="h-8 gap-1.5 px-3 text-xs font-semibold bg-purple-50/80 hover:bg-purple-100/90 text-purple-700 border border-purple-200/80 shadow-2xs rounded-lg cursor-pointer dark:bg-purple-950/40 dark:text-purple-300 dark:border-purple-800"
+                                className="h-11 flex-1 gap-1.5 px-3 text-xs font-semibold bg-purple-50/80 hover:bg-purple-100/90 text-purple-700 border border-purple-200/80 shadow-2xs rounded-lg cursor-pointer dark:bg-purple-950/40 dark:text-purple-300 dark:border-purple-800 sm:h-8 sm:flex-none"
                             >
                                 <Sparkles className="w-3.5 h-3.5 text-purple-600 dark:text-purple-400" />
                                 <span>Sincronizar S&OP</span>
                             </Button>
 
                             <Button
-                                size="sm"
+                                size="touch"
                                 onClick={() => setIsCreateModalOpen(true)}
-                                className="h-8 gap-1.5 px-3 text-xs font-semibold bg-zinc-900 text-white hover:bg-zinc-800 dark:bg-white dark:text-zinc-950 dark:hover:bg-zinc-100 rounded-lg shadow-2xs cursor-pointer"
+                                className="h-11 flex-1 gap-1.5 px-3 text-xs font-semibold bg-zinc-900 text-white hover:bg-zinc-800 dark:bg-white dark:text-zinc-950 dark:hover:bg-zinc-100 rounded-lg shadow-2xs cursor-pointer sm:h-8 sm:flex-none"
                             >
                                 <Plus className="w-3.5 h-3.5" />
                                 <span>Nova Operação</span>
@@ -644,7 +644,7 @@ export function PurchasesExplorer({ operations, onRefresh, companySlug, isLoadin
 
                     {/* Main Table with Interactive Sorting Headers */}
                     <div className="w-full overflow-x-auto bg-white">
-                        <table className="w-full text-left border-collapse text-xs font-sans">
+                        <table className="min-w-[980px] w-full text-left border-collapse text-xs font-sans">
                             <thead>
                                 <tr className="border-b border-border text-slate-600 dark:text-slate-400 font-medium bg-slate-50/60">
                                     

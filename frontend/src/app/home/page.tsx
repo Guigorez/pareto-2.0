@@ -53,7 +53,7 @@ export default function Home() {
 
     if (isLoading) {
         return (
-            <div className="flex h-[80vh] w-full items-center justify-center">
+            <div className="flex min-h-dvh w-full items-center justify-center px-4">
                 <div className="flex flex-col items-center gap-4">
                     <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
                     <p className="text-sm font-medium text-muted-foreground">Carregando centro de inteligência...</p>
@@ -73,12 +73,12 @@ export default function Home() {
     ]
 
     return (
-        <div className="min-h-[85vh] flex flex-col justify-center max-w-5xl mx-auto px-4 py-8 animate-in fade-in duration-700">
+        <div className="min-h-[85dvh] flex flex-col justify-center max-w-5xl mx-auto px-3 py-6 sm:px-4 sm:py-8 animate-in fade-in duration-700">
             <div className="grid grid-cols-1 gap-12 items-center">
-                <div className="space-y-10 max-w-3xl mx-auto w-full">
+                <div className="space-y-7 max-w-3xl mx-auto w-full sm:space-y-10">
                     
                     {/* Header: Date & Status */}
-                    <div className="flex flex-col items-center gap-2 border-b border-border pb-6">
+                    <div className="flex flex-col items-center gap-2 border-b border-border pb-4 sm:pb-6">
                         <div className="flex items-center gap-2 text-xs font-mono text-muted-foreground uppercase tracking-widest">
                             <span>{new Intl.DateTimeFormat('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' }).format(today)}</span>
                             <span>•</span>
@@ -89,7 +89,7 @@ export default function Home() {
                         </div>
                     </div>
 
-                    <div className="space-y-8 text-2xl md:text-3xl text-muted-foreground leading-snug font-light text-center relative z-10">
+                    <div className="relative z-10 space-y-6 text-xl leading-snug text-muted-foreground font-light text-center sm:space-y-8 sm:text-2xl md:text-3xl">
                         
                         <p>
                             O sistema operou nominalmente durante a madrugada. 
@@ -105,7 +105,7 @@ export default function Home() {
 
                         {/* Expanding Lens: Sales */}
                         <div className={`overflow-hidden transition-all duration-500 ease-in-out ${activeLens === 'sales' ? 'max-h-[500px] opacity-100 mt-8 mb-12' : 'max-h-0 opacity-0 m-0'}`}>
-                            <div className="p-6 bg-card border border-border shadow-2xs rounded-xl text-left">
+                            <div className="p-4 bg-card border border-border shadow-2xs rounded-xl text-left sm:p-6">
                                 <div className="flex justify-between items-end mb-6">
                                     <div>
                                         <p className="text-[10px] text-muted-foreground font-mono uppercase tracking-widest">Faturamento MTD</p>

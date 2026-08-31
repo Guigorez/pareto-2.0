@@ -172,7 +172,7 @@ export default function RevenueCalculatorPage() {
   }, [calculatedPrice, volume, cmv, ads, otherCosts, commissionRate, freightRate, taxRate, logisticsPerUnit, effectiveTaxCredit])
 
   return (
-    <div className="min-h-screen bg-white text-foreground p-4 sm:p-6 lg:p-8 space-y-6">
+    <div className="min-h-dvh bg-white text-foreground p-3 sm:p-6 lg:p-8 space-y-4 sm:space-y-6 pb-[calc(4rem+env(safe-area-inset-bottom))]">
       
       {/* ── 1. Top Header Executivo ── */}
       <div className="bg-card border border-border rounded-xl p-5 shadow-2xs">

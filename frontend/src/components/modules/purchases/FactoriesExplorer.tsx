@@ -142,7 +142,7 @@ export function FactoriesExplorer({ initialTab = "products", hideHeader = false 
     }, [factories])
 
     return (
-        <div className={cn("text-foreground space-y-5", !hideHeader && "min-h-screen bg-[#FDFDFD] p-4 sm:p-6 lg:p-8 space-y-6")}>
+        <div className={cn("text-foreground space-y-5", !hideHeader && "min-h-dvh bg-[#FDFDFD] p-3 sm:p-6 lg:p-8 space-y-6 pb-[calc(4rem+env(safe-area-inset-bottom))]")}>
             
             {/* ── 1. Top Summary KPI Cards (Pareto 2.0) ── */}
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">

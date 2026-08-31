@@ -183,17 +183,17 @@ export default function InventoryPage() {
     }
 
     return (
-        <div className="space-y-6 animate-in fade-in duration-500">
+        <div className="space-y-4 animate-in fade-in duration-500 md:space-y-6 pb-[env(safe-area-inset-bottom)]">
             {/* Header */}
             <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
                 <div>
-                    <h1 className="text-2xl md:text-[26px] font-bold tracking-tight text-slate-950 dark:text-white">Inventário & Estratégia</h1>
+                    <h1 className="text-xl font-bold tracking-tight text-slate-950 dark:text-white md:text-[26px]">Inventário & Estratégia</h1>
                     <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">Gerencie produtos, portfólio e avalie a saúde operacional do estoque.</p>
                 </div>
             </div>
 
             {/* 4 Standardized KPI Cards - Matching Vendas standard */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5 w-full items-stretch">
+            <div className="grid grid-cols-2 gap-3 w-full items-stretch sm:grid-cols-2 sm:gap-3.5 lg:grid-cols-4">
                 
                 {/* 1. Catálogo Ativo */}
                 <div className="flex flex-col justify-between bg-card border border-border rounded-lg overflow-hidden shadow-2xs">
@@ -201,7 +201,7 @@ export default function InventoryPage() {
                         <span className="text-xs font-medium text-muted-foreground">Catálogo Ativo</span>
                     </div>
                     <div className="p-4 flex-1 flex flex-col justify-between">
-                        <div className="text-2xl font-bold tracking-tight text-foreground font-display tabular-nums">
+                        <div className="break-words text-xl font-bold tracking-tight text-foreground font-display tabular-nums sm:text-2xl">
                             {fmt(totalSkus)}
                         </div>
                     </div>
@@ -213,7 +213,7 @@ export default function InventoryPage() {
                         <span className="text-xs font-medium text-muted-foreground">Volume Físico</span>
                     </div>
                     <div className="p-4 flex-1 flex flex-col justify-between">
-                        <div className="text-2xl font-bold tracking-tight text-foreground font-display tabular-nums">
+                        <div className="break-words text-xl font-bold tracking-tight text-foreground font-display tabular-nums sm:text-2xl">
                             {fmt(totalStockUnits)}
                         </div>
                     </div>
@@ -225,7 +225,7 @@ export default function InventoryPage() {
                         <span className="text-xs font-medium text-muted-foreground">CMV</span>
                     </div>
                     <div className="p-4 flex-1 flex flex-col justify-between">
-                        <div className="text-2xl font-bold tracking-tight text-foreground font-display tabular-nums">
+                        <div className="break-words text-xl font-bold tracking-tight text-foreground font-display tabular-nums sm:text-2xl">
                             {fmtMoney(totalStockValue)}
                         </div>
                     </div>
@@ -237,7 +237,7 @@ export default function InventoryPage() {
                         <span className="text-xs font-medium text-muted-foreground">Vendas (30 dias)</span>
                     </div>
                     <div className="p-4 flex-1 flex flex-col justify-between">
-                        <div className="text-2xl font-bold tracking-tight text-foreground font-display tabular-nums">
+                        <div className="break-words text-xl font-bold tracking-tight text-foreground font-display tabular-nums sm:text-2xl">
                             {totalSalesRevenue > 0 ? fmtMoney(totalSalesRevenue) : `${fmt(totalSales30d)} un`}
                         </div>
                     </div>
@@ -249,11 +249,11 @@ export default function InventoryPage() {
             <div className="bg-card border border-border rounded-lg overflow-hidden shadow-2xs">
                 
                 {/* Top Toolbar */}
-                <div className="px-5 py-4 border-b border-border flex flex-wrap items-center justify-between gap-3.5">
+                <div className="flex flex-col gap-3 border-b border-border px-3 py-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:gap-3.5 sm:px-5 sm:py-4">
                     
                     {/* Left Actions & Search */}
-                    <div className="flex flex-wrap items-center gap-3">
-                        <div className="w-64 sm:w-80">
+                    <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto sm:gap-3">
+                        <div className="w-full sm:w-80">
                             <Input
                                 placeholder="Filtrar produtos..."
                                 value={searchTerm}
@@ -261,7 +261,7 @@ export default function InventoryPage() {
                                     setSearchTerm(e.target.value)
                                     setCurrentPage(1)
                                 }}
-                                className="h-8 px-3 text-xs bg-card border border-border rounded-lg placeholder:text-muted-foreground text-foreground shadow-none w-full"
+                                className="h-11 px-3 text-sm bg-card border border-border rounded-lg placeholder:text-muted-foreground text-foreground shadow-none w-full sm:h-8 sm:text-xs"
                             />
                         </div>
 
@@ -283,12 +283,12 @@ export default function InventoryPage() {
                     </div>
 
                     {/* Right Actions */}
-                    <div className="flex items-center gap-2.5">
+                    <div className="flex w-full items-center gap-2.5 sm:w-auto">
                         <Button 
-                            size="sm"
+                            size="touch"
                             variant="outline"
                             onClick={() => setIsDrawerOpen(true)}
-                            className="h-8 gap-1.5 px-3 text-xs font-medium bg-card border border-border shadow-2xs text-foreground hover:bg-muted/40 rounded-lg cursor-pointer"
+                            className="h-11 flex-1 gap-1.5 px-3 text-xs font-medium bg-card border border-border shadow-2xs text-foreground hover:bg-muted/40 rounded-lg cursor-pointer sm:h-8 sm:flex-none"
                         >
                             <FolderTree className="w-3.5 h-3.5 text-muted-foreground" />
                             Gerenciar Grupos
@@ -297,11 +297,11 @@ export default function InventoryPage() {
                         {/* COLUNAS SELECTOR DROPDOWN */}
                         <div className="relative">
                             <Button 
-                                size="sm"
+                                size="touch"
                                 variant="outline"
                                 onClick={() => setIsColumnsDropdownOpen(!isColumnsDropdownOpen)}
                                 className={cn(
-                                    "h-8 gap-1.5 px-3 text-xs font-medium bg-card border border-border shadow-2xs text-foreground hover:bg-muted/40 rounded-lg cursor-pointer",
+                                    "h-11 flex-1 gap-1.5 px-3 text-xs font-medium bg-card border border-border shadow-2xs text-foreground hover:bg-muted/40 rounded-lg cursor-pointer sm:h-8 sm:flex-none",
                                     isColumnsDropdownOpen && "bg-muted/60"
                                 )}
                             >
@@ -344,7 +344,7 @@ export default function InventoryPage() {
 
                 {/* Table */}
                 <div className="w-full overflow-x-auto">
-                    <table className="w-full text-left border-collapse text-xs">
+                    <table className="min-w-[760px] w-full text-left border-collapse text-xs">
                         <thead>
                             <tr className="border-b border-slate-100 dark:border-white/5 text-slate-600 dark:text-slate-400 font-medium">
                                 {visibleColumns.product && (

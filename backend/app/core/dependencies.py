@@ -5,6 +5,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlmodel import Session, select
 
 from app.core.database import get_tenant_session
+from app.core.permissions import PERMISSION_ALIASES
 
 
 async def get_tenant_db(request: Request) -> AsyncGenerator[AsyncSession, None]:
@@ -141,10 +142,14 @@ class RequirePermission:
     def __call__(self, user: dict = Depends(get_current_user)):
         if user.get("is_superuser"):
             return user
-            
+
+        accepted_resources = {
+            self.resource,
+            *PERMISSION_ALIASES.get(self.resource, ()),
+        }
         permissions = user.get("permissions", [])
         for perm in permissions:
-            if perm.get("resource") == self.resource and perm.get(self.action):
+            if perm.get("resource") in accepted_resources and perm.get(self.action):
                 return user
                 
         raise HTTPException(

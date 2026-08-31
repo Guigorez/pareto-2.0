@@ -1,6 +1,6 @@
 export const PERMISSIONS = {
   PAGE_HOME: 'Geral / Home',
-  PAGE_TASKS: 'Geral / Trabalho',
+  PAGE_TASKS: 'Geral / Tarefas',
   
   PAGE_SALES_DASHBOARD: 'Vendas / Vendas',
   PAGE_SALES_GOALS: 'Vendas / Luneta',
@@ -8,7 +8,8 @@ export const PERMISSIONS = {
   PAGE_SALES_INVENTORY: 'Vendas / Estoque',
   PAGE_SALES_SOP: 'Vendas / S&OP Mestre',
 
-  PAGE_MARKETING_DASHBOARD: 'Marketing / Dashboard',
+  // The dashboard and ADS screen share the canonical backend resource.
+  PAGE_MARKETING_DASHBOARD: 'Marketing / Anúncios (ADS)',
   PAGE_MARKETING_ADS: 'Marketing / Anúncios (ADS)',
 
   PAGE_PURCHASES_IMPORT: 'Compras / Importação',

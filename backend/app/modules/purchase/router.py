@@ -6,6 +6,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
 from app.core.dependencies import get_tenant_db as get_async_session
+from app.modules.purchase.access import require_procurement_capability
 from app.modules.audit.service import audit_request_context, record_audit_event
 from app.modules.purchase import service
 from app.modules.purchase.schemas import (
@@ -85,6 +86,7 @@ async def list_ncms(db: AsyncSession = Depends(get_async_session)):
 
 @router.post("/ncms", response_model=NcmTaxResponse, status_code=status.HTTP_201_CREATED)
 async def create_ncm(request: Request, ncm: NcmTaxCreate, db: AsyncSession = Depends(get_async_session)):
+    await require_procurement_capability(request, db, "procurement.taxes_manage")
     existing = await service.get_ncm_tax_by_code(db, ncm.ncm_code)
     if existing:
         raise HTTPException(status_code=400, detail="NCM code already exists")
@@ -103,6 +105,7 @@ async def create_ncm(request: Request, ncm: NcmTaxCreate, db: AsyncSession = Dep
 
 @router.put("/ncms/{ncm_code}", response_model=NcmTaxResponse)
 async def update_ncm(request: Request, ncm_code: str, ncm: NcmTaxUpdate, db: AsyncSession = Depends(get_async_session)):
+    await require_procurement_capability(request, db, "procurement.taxes_manage")
     existing = await service.get_ncm_tax_by_code(db, ncm_code)
     if not existing:
         raise HTTPException(status_code=404, detail="NCM not found")
@@ -128,6 +131,7 @@ async def update_ncm(request: Request, ncm_code: str, ncm: NcmTaxUpdate, db: Asy
 
 @router.delete("/ncms/{ncm_code}", status_code=status.HTTP_204_NO_CONTENT)
 async def delete_ncm(request: Request, ncm_code: str, db: AsyncSession = Depends(get_async_session)):
+    await require_procurement_capability(request, db, "procurement.taxes_manage")
     existing = await service.get_ncm_tax_by_code(db, ncm_code)
     if not existing:
         raise HTTPException(status_code=404, detail="NCM not found")
@@ -157,6 +161,7 @@ async def list_costs(db: AsyncSession = Depends(get_async_session)):
 
 @router.put("/costs/{cost_id}", response_model=ImportCostResponse)
 async def update_cost(request: Request, cost_id: int, cost: ImportCostUpdate, db: AsyncSession = Depends(get_async_session)):
+    await require_procurement_capability(request, db, "procurement.taxes_manage")
     from app.modules.purchase.models import ImportCost
     from sqlalchemy import select
 
@@ -213,6 +218,7 @@ async def list_orders(request: Request, db: AsyncSession = Depends(get_async_ses
 
 @router.post("/orders", response_model=PurchaseOrderResponse, status_code=status.HTTP_201_CREATED)
 async def create_order(request: Request, order: PurchaseOrderCreate, db: AsyncSession = Depends(get_async_session)):
+    await require_procurement_capability(request, db, "procurement.orders_manage")
     company = getattr(request.state, "company", None)
     if not company:
         raise HTTPException(status_code=401, detail="Empresa não identificada")
@@ -261,6 +267,7 @@ async def get_order(request: Request, order_id: int, db: AsyncSession = Depends(
 
 @router.put("/orders/{order_id}", response_model=PurchaseOrderResponse)
 async def update_order(request: Request, order_id: int, order: PurchaseOrderUpdate, db: AsyncSession = Depends(get_async_session)):
+    await require_procurement_capability(request, db, "procurement.orders_manage")
     company = getattr(request.state, "company", None)
     if not company: raise HTTPException(status_code=401, detail="Empresa não identificada")
     existing = await _verify_order(db, order_id, company["id"])
@@ -286,6 +293,7 @@ async def update_order(request: Request, order_id: int, order: PurchaseOrderUpda
 
 @router.delete("/orders/{order_id}", status_code=status.HTTP_204_NO_CONTENT)
 async def delete_order(request: Request, order_id: int, db: AsyncSession = Depends(get_async_session)):
+    await require_procurement_capability(request, db, "procurement.orders_manage")
     company = getattr(request.state, "company", None)
     if not company: raise HTTPException(status_code=401, detail="Empresa não identificada")
     order = await _verify_order(db, order_id, company["id"])
@@ -313,6 +321,7 @@ async def delete_order(request: Request, order_id: int, db: AsyncSession = Depen
 
 @router.post("/orders/{order_id}/recalculate", response_model=PurchaseOrderResponse)
 async def recalculate_order(request: Request, order_id: int, db: AsyncSession = Depends(get_async_session)):
+    await require_procurement_capability(request, db, "procurement.orders_manage")
     company = getattr(request.state, "company", None)
     if not company: raise HTTPException(status_code=401, detail="Empresa não identificada")
     await _verify_order(db, order_id, company["id"])
@@ -324,6 +333,7 @@ async def recalculate_order(request: Request, order_id: int, db: AsyncSession = 
 #Item Management
 @router.post("/orders/{order_id}/items", response_model=PurchaseItemResponse)
 async def add_item(request: Request, order_id: int, item: PurchaseItemCreate, db: AsyncSession = Depends(get_async_session)):
+    await require_procurement_capability(request, db, "procurement.orders_manage")
     company = getattr(request.state, "company", None)
     if not company: raise HTTPException(status_code=401, detail="Empresa não identificada")
     await _verify_order(db, order_id, company["id"])
@@ -349,6 +359,7 @@ async def add_item(request: Request, order_id: int, item: PurchaseItemCreate, db
 
 @router.patch("/orders/{order_id}/items/{item_id}", response_model=PurchaseItemResponse)
 async def update_item(request: Request, order_id: int, item_id: int, item: PurchaseItemUpdate, db: AsyncSession = Depends(get_async_session)):
+    await require_procurement_capability(request, db, "procurement.orders_manage")
     company = getattr(request.state, "company", None)
     if not company: raise HTTPException(status_code=401, detail="Empresa não identificada")
     await _verify_order(db, order_id, company["id"])
@@ -388,6 +399,7 @@ async def update_item(request: Request, order_id: int, item_id: int, item: Purch
 
 @router.delete("/orders/{order_id}/items/{item_id}", status_code=status.HTTP_204_NO_CONTENT)
 async def delete_item(request: Request, order_id: int, item_id: int, keep_in_catalog: bool = False, db: AsyncSession = Depends(get_async_session)):
+    await require_procurement_capability(request, db, "procurement.orders_manage")
     company = getattr(request.state, "company", None)
     if not company: raise HTTPException(status_code=401, detail="Empresa não identificada")
     await _verify_order(db, order_id, company["id"])
@@ -449,6 +461,7 @@ async def get_product_catalog(request: Request, db: AsyncSession = Depends(get_a
 
 @router.post("/products/catalog", response_model=PurchaseItemResponse, status_code=status.HTTP_201_CREATED)
 async def add_product_to_catalog(request: Request, item: PurchaseItemCreate, db: AsyncSession = Depends(get_async_session)):
+    await require_procurement_capability(request, db, "procurement.catalog_manage")
     company = getattr(request.state, "company", None)
     if not company:
         raise HTTPException(status_code=401, detail="Empresa não identificada")
@@ -474,6 +487,7 @@ async def add_product_to_catalog(request: Request, item: PurchaseItemCreate, db:
 
 @router.put("/products/catalog/{item_id}", response_model=PurchaseItemResponse)
 async def update_catalog_item(request: Request, item_id: int, item_data: PurchaseItemUpdate, db: AsyncSession = Depends(get_async_session)):
+    await require_procurement_capability(request, db, "procurement.catalog_manage")
     company = getattr(request.state, "company", None)
     if not company:
         raise HTTPException(status_code=401, detail="Empresa não identificada")
@@ -511,6 +525,7 @@ async def update_catalog_item(request: Request, item_id: int, item_data: Purchas
 
 @router.delete("/products/catalog/{item_id}", status_code=status.HTTP_204_NO_CONTENT)
 async def delete_catalog_item(request: Request, item_id: int, db: AsyncSession = Depends(get_async_session)):
+    await require_procurement_capability(request, db, "procurement.catalog_manage")
     company = getattr(request.state, "company", None)
     if not company:
         raise HTTPException(status_code=401, detail="Empresa não identificada")
@@ -557,6 +572,7 @@ async def sync_to_sop(
     payload: SyncToSOPRequest,
     db: AsyncSession = Depends(get_async_session)
 ):
+    await require_procurement_capability(request, db, "procurement.sync_sop")
     company = getattr(request.state, "company", None)
     if not company:
         raise HTTPException(status_code=401, detail="Empresa não identificada")
@@ -573,7 +589,12 @@ async def sync_to_sop(
 from app.modules.purchase.pdf_extractor import extract_import_costs_from_pdf
 
 @router.post("/operations/extract-pdf")
-async def extract_pdf(request: Request, file: UploadFile = File(...)):
+async def extract_pdf(
+    request: Request,
+    file: UploadFile = File(...),
+    db: AsyncSession = Depends(get_async_session),
+):
+    await require_procurement_capability(request, db, "procurement.operations_manage")
     company = getattr(request.state, "company", None)
     if not company: raise HTTPException(status_code=401, detail="Empresa não identificada")
     

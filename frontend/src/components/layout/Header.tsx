@@ -4,20 +4,14 @@ import { useState, useEffect } from "react"
 import { useSidebar } from "@/providers/SidebarProvider"
 import { useCommandPalette } from "@/providers/CommandPaletteProvider"
 import { useUserContext } from "@/context/UserContext"
-import { useTheme } from "next-themes"
 import { cn } from "@/lib/utils"
 import { 
   Search, 
   PanelLeftClose, 
   PanelLeftOpen, 
-  Sun, 
-  Moon, 
-  Palette, 
   User, 
   LogOut, 
   Settings, 
-  Laptop,
-  Check
 } from "lucide-react"
 import { NotificationMenu } from "./NotificationMenu"
 import { SandboxMenu } from "./SandboxMenu"
@@ -52,7 +46,7 @@ export function Header() {
   return (
     <header
       className={cn(
-        "sticky top-0 z-30 h-12 min-h-[48px] w-full px-4 flex items-center justify-between border-b border-border transition-all duration-200 shrink-0",
+        "sticky top-0 z-30 h-14 min-h-14 w-full shrink-0 px-3 sm:px-4 flex items-center justify-between border-b border-border transition-[background-color,box-shadow] duration-200 pt-[env(safe-area-inset-top)]",
         isScrolled
           ? "bg-card/95 backdrop-blur-md rounded-none shadow-xs"
           : "bg-card rounded-t-xl"
@@ -64,7 +58,7 @@ export function Header() {
         <button
           type="button"
           onClick={toggleSidebar}
-          className="hidden md:flex h-8 w-8 items-center justify-center rounded-lg text-muted-foreground hover:text-foreground hover:bg-muted/60 transition-colors cursor-pointer"
+          className="hidden md:flex h-9 w-9 items-center justify-center rounded-lg text-muted-foreground hover:text-foreground hover:bg-muted/60 transition-colors cursor-pointer"
           title={isCollapsed ? "Expandir menu lateral" : "Recolher menu lateral"}
           aria-label="Toggle Sidebar"
         >
@@ -79,21 +73,23 @@ export function Header() {
         <button
           type="button"
           onClick={() => setMobileOpen(true)}
-          className="flex md:hidden h-8 w-8 items-center justify-center rounded-lg text-muted-foreground hover:text-foreground hover:bg-muted/60 transition-colors cursor-pointer"
-          aria-label="Open Mobile Menu"
+          className="flex md:hidden h-11 w-11 items-center justify-center rounded-lg text-muted-foreground hover:text-foreground hover:bg-muted/60 transition-colors cursor-pointer"
+          aria-label="Abrir menu"
         >
           <PanelLeftOpen className="h-4 w-4" />
         </button>
 
-        <div className="h-4 w-px bg-border/60" />
+        <div className="hidden sm:block h-4 w-px bg-border/60" />
 
         {/* Search Bar Trigger */}
         <button
+          type="button"
+          aria-label="Abrir busca"
           onClick={openCommandPalette}
-          className="flex items-center gap-2.5 px-3 py-1.5 rounded-lg border border-border/70 bg-muted/20 hover:bg-muted/40 text-muted-foreground hover:text-foreground text-sm transition-all w-52 sm:w-64 md:w-80 text-left group"
+          className="flex min-w-0 flex-1 sm:flex-none items-center gap-2.5 px-3 py-2.5 rounded-lg border border-border/70 bg-muted/20 hover:bg-muted/40 text-muted-foreground hover:text-foreground text-sm transition-colors w-auto sm:w-64 md:w-80 text-left group"
         >
           <Search className="h-3.5 w-3.5 shrink-0 text-muted-foreground group-hover:text-foreground transition-colors" />
-          <span className="flex-1 text-xs truncate font-normal">Search...</span>
+          <span className="flex-1 text-sm truncate font-normal">Buscar...</span>
           <kbd className="pointer-events-none hidden sm:inline-flex h-4.5 select-none items-center gap-1 rounded border border-border/60 bg-muted/60 px-1.5 font-mono text-[10px] font-medium text-muted-foreground opacity-100">
             <span className="text-[10px]">⌘</span>K
           </kbd>
@@ -103,25 +99,31 @@ export function Header() {
       {/* Right side: Live Market Indicators + Actions + Sandbox + Notifications + Customizer + User */}
       <div className="flex items-center gap-1.5 sm:gap-2">
         {/* Live USD/BRL Quote & China Time Ticker (Opção 3 Fintech Clean) */}
-        <MarketSourcingHeaderTicker />
+        <div className="hidden md:block">
+          <MarketSourcingHeaderTicker />
+        </div>
 
-        <div className="hidden sm:block h-4 w-px bg-border/60 mx-0.5" />
+        <div className="hidden md:block h-4 w-px bg-border/60 mx-0.5" />
 
         {/* Sandbox Test Mode Trigger */}
-        <SandboxMenu />
+        <div className="hidden md:block">
+          <SandboxMenu />
+        </div>
 
         {/* Notifications */}
         <NotificationMenu />
 
         {/* Advanced Theme Customizer */}
-        <ThemeCustomizer />
+        <div className="hidden md:block">
+          <ThemeCustomizer />
+        </div>
 
-        <div className="h-4 w-px bg-border/60 mx-0.5" />
+        <div className="hidden md:block h-4 w-px bg-border/60 mx-0.5" />
 
         {/* User Profile Menu */}
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <button className="flex items-center gap-2 rounded-full p-0.5 hover:ring-2 hover:ring-border/60 transition-all cursor-pointer">
+            <button aria-label="Abrir menu do usuário" className="flex h-11 w-11 items-center justify-center rounded-full p-0.5 hover:ring-2 hover:ring-border/60 transition-colors cursor-pointer">
               <Avatar className="h-7 w-7 border border-border/40">
                 <AvatarImage src={currentUser?.avatar} className="object-cover" />
                 <AvatarFallback className="text-[11px] font-semibold bg-muted text-foreground">

@@ -36,7 +36,7 @@ def test_migrate_bootstraps_empty_sqlite_database(tmp_path: Path) -> None:
 
     with sqlite3.connect(database_file) as connection:
         version = connection.execute("SELECT version_num FROM alembic_version").fetchone()
-        assert version == ("20260829210000",)
+        assert version == ("20260831150000",)
         unique_indexes = {
             row[1]
             for row in connection.execute("PRAGMA index_list('sale_items')").fetchall()
@@ -70,6 +70,21 @@ def test_migrate_bootstraps_empty_sqlite_database(tmp_path: Path) -> None:
             for row in connection.execute("PRAGMA table_info('tasks')").fetchall()
         }
         assert "board_id" in task_columns
+        membership_columns = {
+            row[1]
+            for row in connection.execute(
+                "PRAGMA table_info('organization_team_memberships')"
+            ).fetchall()
+        }
+        assert "authority_level" in membership_columns
+        assert {
+            "approval_state",
+            "approval_requested_by",
+            "approval_requested_at",
+            "approval_decided_by",
+            "approval_decided_at",
+            "approval_reason",
+        } <= task_columns
 
 
 def test_migrate_upgrades_a_database_at_the_previous_head(tmp_path: Path) -> None:
@@ -135,7 +150,7 @@ def test_migrate_upgrades_a_database_at_the_previous_head(tmp_path: Path) -> Non
     assert result.returncode == 0, result.stderr or result.stdout
     with sqlite3.connect(database_file) as connection:
         version = connection.execute("SELECT version_num FROM alembic_version").fetchone()
-        assert version == ("20260829210000",)
+        assert version == ("20260831150000",)
         sales_indexes = {
             row[1]
             for row in connection.execute("PRAGMA index_list('sales')").fetchall()

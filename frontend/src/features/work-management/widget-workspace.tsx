@@ -110,7 +110,7 @@ export default function WidgetWorkspace() {
 
   if (stateQuery.isLoading) {
     return (
-      <main className="flex min-h-screen items-center justify-center bg-[#0b0d11] p-3 text-white">
+      <main className="flex min-h-dvh items-center justify-center bg-[#0b0d11] p-3 text-white">
         <div className="flex items-center gap-2 text-sm text-white/60"><Loader2 className="size-4 animate-spin" /> Carregando seu dia…</div>
       </main>
     )
@@ -118,7 +118,7 @@ export default function WidgetWorkspace() {
 
   if (stateQuery.isError) {
     return (
-      <main className="flex min-h-screen items-center justify-center bg-[#0b0d11] p-3 text-white">
+      <main className="flex min-h-dvh items-center justify-center bg-[#0b0d11] p-3 text-white">
         <section className="w-full max-w-sm rounded-2xl border border-white/10 bg-[#14171d] p-5 text-center shadow-2xl">
           <CircleAlert className="mx-auto size-5 text-amber-400" />
           <h1 className="mt-3 text-sm font-semibold">Não foi possível carregar o widget</h1>
@@ -130,7 +130,7 @@ export default function WidgetWorkspace() {
   }
 
   return (
-    <main className="min-h-screen bg-[#0b0d11] p-3 text-white sm:p-5">
+    <main className="min-h-dvh bg-[#0b0d11] p-3 pb-[calc(1rem+env(safe-area-inset-bottom))] text-white sm:p-5">
       <section className="mx-auto w-full max-w-[420px] overflow-hidden rounded-[22px] border border-white/10 bg-[#14171d] shadow-[0_24px_70px_rgba(0,0,0,0.38)]">
         <header className="flex items-center justify-between border-b border-white/8 px-4 py-3.5">
           <div className="flex min-w-0 items-center gap-2.5">
@@ -155,10 +155,10 @@ export default function WidgetWorkspace() {
               <span className="shrink-0 font-mono text-lg font-semibold tabular-nums text-blue-200">{formatElapsed(activeElapsed)}</span>
             </div>
             <div className="mt-3 flex items-center gap-2">
-              <Button type="button" size="sm" variant="secondary" className="bg-white/10 text-white hover:bg-white/15" onClick={() => pauseMutation.mutate(undefined, { onError: () => toast.error("Não foi possível pausar o foco.") })} disabled={busy}>
+              <Button type="button" size="sm" variant="secondary" className="min-h-11 md:min-h-0 md:h-8 bg-white/10 text-white hover:bg-white/15" onClick={() => pauseMutation.mutate(undefined, { onError: () => toast.error("Não foi possível pausar o foco.") })} disabled={busy}>
                 {pauseMutation.isPending ? <Loader2 className="size-3.5 animate-spin" /> : <Pause className="size-3.5" />} Pausar
               </Button>
-              <Button type="button" size="sm" className="bg-blue-500 text-white hover:bg-blue-400" onClick={() => handleComplete(activeTaskId!)} disabled={busy}>
+              <Button type="button" size="sm" className="min-h-11 md:min-h-0 md:h-8 bg-blue-500 text-white hover:bg-blue-400" onClick={() => handleComplete(activeTaskId!)} disabled={busy}>
                 {completeMutation.isPending ? <Loader2 className="size-3.5 animate-spin" /> : <Check className="size-3.5" />} Concluir
               </Button>
             </div>
@@ -190,7 +190,7 @@ export default function WidgetWorkspace() {
 
               return (
                 <div key={commitment.id} className={cn("flex items-center gap-2.5 rounded-xl border px-2.5 py-2.5 transition-colors", isActive ? "border-blue-400/40 bg-blue-500/10" : "border-white/8 bg-white/[0.025] hover:border-white/15")}>
-                  <button type="button" onClick={() => handleComplete(task.id)} disabled={busy} aria-label={`Concluir ${task.title}`} className={cn("flex size-5 shrink-0 items-center justify-center rounded-full border transition-colors", isActive ? "border-blue-300/80" : "border-white/25 hover:border-blue-300")}>
+                  <button type="button" onClick={() => handleComplete(task.id)} disabled={busy} aria-label={`Concluir ${task.title}`} className={cn("flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-full border transition-colors md:min-h-0 md:min-w-0 md:size-5", isActive ? "border-blue-300/80" : "border-white/25 hover:border-blue-300")}>
                     {isActive ? <span className="size-1.5 rounded-full bg-blue-300" /> : null}
                   </button>
                   <div className="min-w-0 flex-1">
@@ -203,7 +203,7 @@ export default function WidgetWorkspace() {
                       ) : null}
                     </div>
                   </div>
-                  <Button type="button" size="icon-xs" variant="ghost" className="text-white/45 hover:bg-white/8 hover:text-white" onClick={() => handleStart(task.id)} disabled={busy || isActive} aria-label={isActive ? "Foco ativo" : `Iniciar ${task.title}`}>
+                  <Button type="button" size="icon-xs" variant="ghost" className="min-h-11 min-w-11 md:min-h-0 md:min-w-0 md:size-5 text-white/45 hover:bg-white/8 hover:text-white" onClick={() => handleStart(task.id)} disabled={busy || isActive} aria-label={isActive ? "Foco ativo" : `Iniciar ${task.title}`}>
                     {startMutation.isPending && startMutation.variables === task.id ? <Loader2 className="size-3 animate-spin" /> : isActive ? <Clock3 className="size-3" /> : <Play className="size-3" />}
                   </Button>
                 </div>
@@ -213,7 +213,7 @@ export default function WidgetWorkspace() {
 
           <form onSubmit={handleQuickCapture} className="mt-3 flex items-center gap-2">
             <Input value={captureTitle} onChange={(event) => setCaptureTitle(event.target.value)} placeholder="Capturar uma demanda…" className="h-9 border-white/10 bg-white/[0.04] text-xs text-white placeholder:text-white/35 focus-visible:border-blue-400/50 focus-visible:ring-blue-400/20" disabled={quickCaptureMutation.isPending} />
-            <Button type="submit" size="icon" className="size-9 shrink-0 bg-blue-500 text-white hover:bg-blue-400" disabled={!captureTitle.trim() || quickCaptureMutation.isPending} aria-label="Adicionar demanda">
+            <Button type="submit" size="icon" className="size-11 shrink-0 bg-blue-500 text-white hover:bg-blue-400" disabled={!captureTitle.trim() || quickCaptureMutation.isPending} aria-label="Adicionar demanda">
               {quickCaptureMutation.isPending ? <Loader2 className="size-4 animate-spin" /> : <Plus className="size-4" />}
             </Button>
           </form>

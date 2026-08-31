@@ -208,7 +208,7 @@ export function ProductDrawer({ container, allContainers = [], open, onClose, on
     return (
         <>
             <Sheet open={open} onOpenChange={(v) => !v && handleClose()}>
-                <SheetContent className="w-[440px] sm:max-w-[440px] p-0 overflow-hidden flex flex-col">
+                <SheetContent className="w-full sm:w-[440px] sm:max-w-[440px] p-0 overflow-hidden flex flex-col">
                     <SheetHeader className="p-6 pb-4 border-b border-slate-100 bg-slate-50/50">
                         {viewingItem ? (
                             <div className="flex items-center gap-3">

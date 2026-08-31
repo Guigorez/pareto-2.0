@@ -36,7 +36,14 @@ export const metadata: Metadata = {
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
-  maximumScale: 1,
+  // Keep user zoom available for low-vision users and browser accessibility.
+  // `viewport-fit=cover` lets the shell opt into safe-area padding on notched
+  // devices without changing the desktop layout.
+  viewportFit: "cover",
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#f7f6f6" },
+    { media: "(prefers-color-scheme: dark)", color: "#101012" },
+  ],
 };
 
 export default function RootLayout({
@@ -74,7 +81,7 @@ export default function RootLayout({
         </head>
         <body
           className={cn(
-            "min-h-screen font-sans antialiased",
+            "min-h-dvh font-sans antialiased",
             geist.variable,
             geistMono.variable
           )}

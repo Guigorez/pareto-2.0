@@ -13,6 +13,7 @@ interface ProductChannelBreakdownProps {
     imageUrl?: string | null
     startDate?: Date
     endDate?: Date
+    renderMode?: 'table' | 'cards'
 }
 
 interface ChannelV1Props {
@@ -24,9 +25,10 @@ interface ChannelV1Props {
     imageUrl?: string | null
     marketplaceConfigs: Record<string, MarketplaceConfig>
     globalConfigs: { tax_percent: number, commission_percent: number, ads_percent: number, logistics_fixed_per_order: number, logistics_fixed_per_item: number, freight_percent: number, isLoading: boolean }
+    renderMode?: 'table' | 'cards'
 }
 
-function ChannelV1({ channel, grandTotal, isExpanded, toggleExpand, productName, imageUrl, marketplaceConfigs, globalConfigs }: ChannelV1Props) {
+function ChannelV1({ channel, grandTotal, isExpanded, toggleExpand, productName, imageUrl, marketplaceConfigs, globalConfigs, renderMode = 'table' }: ChannelV1Props) {
     const rawNameRaw = channel.channel.split(' ')[0].toUpperCase()
     const nameMap: Record<string, string> = {
         'MERCADO': 'ML',
@@ -78,6 +80,47 @@ function ChannelV1({ channel, grandTotal, isExpanded, toggleExpand, productName,
     
     const formatCurrencyRaw = (value: number) => 
         new Intl.NumberFormat('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(value)
+
+    if (renderMode === 'cards') {
+        return (
+            <article className="rounded-xl border border-border bg-card p-4 shadow-2xs">
+                <div className="flex items-start justify-between gap-3">
+                    <div className="min-w-0">
+                        <p className="text-sm font-bold uppercase tracking-wide text-foreground">{rawName}</p>
+                        {productName && <p className="mt-0.5 truncate text-xs text-muted-foreground">{productName}</p>}
+                    </div>
+                    <span className="shrink-0 rounded-full bg-muted px-2 py-1 text-xs font-medium text-muted-foreground">{share.toFixed(1)}% do produto</span>
+                </div>
+
+                <div className="mt-4 grid grid-cols-2 gap-3 text-xs">
+                    <div>
+                        <span className="block text-muted-foreground">Faturamento</span>
+                        <span className="font-semibold tabular-nums text-foreground">R$ {formatCurrencyRaw(channel.total_revenue)}</span>
+                    </div>
+                    <div>
+                        <span className="block text-muted-foreground">Itens</span>
+                        <span className="font-semibold tabular-nums text-foreground">{channel.items_sold}</span>
+                        <span className="ml-1 text-muted-foreground">({channel.orders_count} ped.)</span>
+                    </div>
+                    <div>
+                        <span className="block text-muted-foreground">ACOS / TACOS</span>
+                        <span className="font-medium tabular-nums text-foreground">{acos.toFixed(1)}% / {tacos.toFixed(1)}%</span>
+                    </div>
+                    <div>
+                        <span className="block text-muted-foreground">Margem líquida</span>
+                        <span className={cn("font-semibold tabular-nums", profit >= 0 ? "text-emerald-600 dark:text-emerald-400" : "text-rose-600 dark:text-rose-400")}>{realMarginPct.toFixed(1)}%</span>
+                    </div>
+                </div>
+
+                <div className="mt-4 space-y-2 border-t border-border pt-3 text-xs">
+                    <div className="flex items-center justify-between gap-3 text-muted-foreground"><span>Custos de marketplace</span><span className="tabular-nums">R$ {formatCurrencyRaw(mktplaceCosts)}</span></div>
+                    <div className="flex items-center justify-between gap-3 text-muted-foreground"><span>Operação e impostos</span><span className="tabular-nums">R$ {formatCurrencyRaw(opTaxesCosts)}</span></div>
+                    <div className="flex items-center justify-between gap-3 text-muted-foreground"><span>Custo do produto</span><span className="tabular-nums">R$ {formatCurrencyRaw(cost)}</span></div>
+                    <div className="flex items-center justify-between gap-3 border-t border-border pt-2 font-semibold text-foreground"><span>Resultado</span><span className="tabular-nums">R$ {formatCurrencyRaw(profit)}</span></div>
+                </div>
+            </article>
+        )
+    }
 
     return (
         <Fragment>
@@ -297,29 +340,28 @@ function ChannelV1({ channel, grandTotal, isExpanded, toggleExpand, productName,
     )
 }
 
-export function ProductChannelBreakdown({ sku, productName, imageUrl, startDate, endDate }: ProductChannelBreakdownProps) {
+export function ProductChannelBreakdown({ sku, productName, imageUrl, startDate, endDate, renderMode = 'table' }: ProductChannelBreakdownProps) {
     const [expandedChannel, setExpandedChannel] = useState<string | null>(null)
 
     const { marketplaceConfigs } = useMarketplaceConfigs()
     const globalConfigs = useFinancialConfigs()
     const { data = [], isLoading, isError } = useProductChannelStats(sku, startDate, endDate)
 
-    if (!sku || sku === "undefined") return <tr><td colSpan={6} className="py-8 text-center text-muted-foreground text-xs font-medium">Nenhum canal encontrado.</td></tr>
+    const renderMessage = (message: string, tone = 'text-muted-foreground') => renderMode === 'cards'
+        ? <div className={`rounded-xl border border-border bg-card px-4 py-8 text-center text-sm font-medium ${tone}`}>{message}</div>
+        : <tr><td colSpan={6} className={`py-8 text-center text-xs font-medium ${tone}`}>{message}</td></tr>
+
+    if (!sku || sku === "undefined") return renderMessage('Nenhum canal encontrado.')
 
     if (isLoading) return (
-        <tr>
-            <td colSpan={6} className="py-10">
-                <div className="flex flex-col items-center justify-center gap-3 py-4">
-                    <Loader2 className="animate-spin h-5 w-5 text-muted-foreground" />
-                    <p className="text-xs text-muted-foreground">Carregando canais...</p>
-                </div>
-            </td>
-        </tr>
+        renderMode === 'cards'
+            ? <div className="flex flex-col items-center justify-center gap-3 rounded-xl border border-border bg-card py-10 text-sm text-muted-foreground"><Loader2 className="size-5 animate-spin" /><p>Carregando canais...</p></div>
+            : <tr><td colSpan={6} className="py-10"><div className="flex flex-col items-center justify-center gap-3 py-4"><Loader2 className="animate-spin h-5 w-5 text-muted-foreground" /><p className="text-xs text-muted-foreground">Carregando canais...</p></div></td></tr>
     )
 
-    if (isError) return <tr><td colSpan={6} className="py-8 text-center text-rose-500 text-xs font-medium">Erro ao carregar dados dos canais.</td></tr>
+    if (isError) return renderMessage('Erro ao carregar dados dos canais.', 'text-rose-500')
 
-    if (!data.length) return <tr><td colSpan={6} className="py-8 text-center text-muted-foreground text-xs font-medium">Nenhum canal com vendas no período.</td></tr>
+    if (!data.length) return renderMessage('Nenhum canal com vendas no período.')
 
     const grandTotal = data.reduce((acc, curr) => acc + curr.total_revenue, 0)
 
@@ -336,6 +378,7 @@ export function ProductChannelBreakdown({ sku, productName, imageUrl, startDate,
                     imageUrl={imageUrl}
                     marketplaceConfigs={marketplaceConfigs}
                     globalConfigs={globalConfigs}
+                    renderMode={renderMode}
                 />
             ))}
         </Fragment>

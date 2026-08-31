@@ -3,11 +3,14 @@
 import { useState, type FormEvent } from "react"
 import {
   CircleAlert,
+  CheckCircle2,
   History,
   ListChecks,
   Loader2,
   LockOpen,
   Plus,
+  RotateCcw,
+  Send,
   ShieldAlert,
   Tag,
   Target,
@@ -26,6 +29,7 @@ import { Switch } from "@/components/ui/switch"
 import { Textarea } from "@/components/ui/textarea"
 import { RichTextEditor } from "@/components/ui/rich-text-editor"
 import { useUserContext } from "@/context/UserContext"
+import { useMyEffectiveAccess } from "@/hooks/use-organization"
 import { cn } from "@/lib/utils"
 import { FocusPlanEditor } from "./focus-plan-editor"
 
@@ -33,6 +37,8 @@ import {
   useBlockWorkItem,
   useCreateWorkItem,
   useDeleteWorkItem,
+  useDecideWorkItemApproval,
+  useSubmitWorkItemReview,
   useUnblockWorkItem,
   useUpdateWorkItem,
   useWorkItemActivity,
@@ -57,7 +63,7 @@ interface WorkItemEditorProps {
 }
 
 type EditorFormProps = Omit<WorkItemEditorProps, "open"> & {
-  supervisors: WorkItemAssignee[]
+  supervisorsEnabled: boolean
 }
 
 const ALL_SCOPE_OPTIONS: readonly WorkItemScope[] = ["general", "team", "personal"]
@@ -75,6 +81,10 @@ function activityLabel(eventType: string): string {
     task_priority_changed: "Prioridade alterada",
     task_ownership_changed: "Escopo ou propriedade alterados",
     task_assignees_changed: "Responsáveis alterados",
+    task_review_requested: "Enviada para revisão",
+    task_approved: "Revisão aprovada",
+    task_changes_requested: "Ajustes solicitados",
+    task_reopened: "Revisão reaberta",
     task_blocked: "Bloqueio registrado",
     task_unblocked: "Bloqueio removido",
     task_completed: "Entrega concluída",
@@ -88,11 +98,14 @@ function activityLabel(eventType: string): string {
   return labels[eventType] ?? "Atividade registrada"
 }
 
-function EditorForm({ item, boardId, initialStatus, initialScope, allowedScopes, teams, tagDefinitions = [], statusCounts, supervisors, onOpenChange }: EditorFormProps) {
+function EditorForm({ item, boardId, initialStatus, initialScope, allowedScopes, teams, tagDefinitions = [], statusCounts, supervisorsEnabled, onOpenChange }: EditorFormProps) {
   const { currentUser } = useUserContext()
+  const accessQuery = useMyEffectiveAccess(Boolean(currentUser))
   const createMutation = useCreateWorkItem()
   const updateMutation = useUpdateWorkItem()
   const deleteMutation = useDeleteWorkItem()
+  const reviewMutation = useSubmitWorkItemReview()
+  const approvalMutation = useDecideWorkItemApproval()
   const blockMutation = useBlockWorkItem()
   const unblockMutation = useUnblockWorkItem()
   const activityQuery = useWorkItemActivity(item?.id ?? null)
@@ -100,6 +113,20 @@ function EditorForm({ item, boardId, initialStatus, initialScope, allowedScopes,
   const actorId = currentUser?.db_id || currentUser?.id || ""
   const actorName = currentUser?.name || "Usuário"
   const actorAvatar = currentUser?.avatar
+  const canEditItem = Boolean(
+    !item
+      ? currentUser?.is_superuser || accessQuery.data?.capabilities.includes("tasks.create")
+      : currentUser?.is_superuser
+        || accessQuery.data?.capabilities.includes("tasks.edit")
+        || (item.visibility_scope === "personal" && item.owner_id === actorId),
+  )
+  const isReadOnly = Boolean(item && !canEditItem)
+  const canAssign = Boolean(
+    canEditItem && (currentUser?.is_superuser || accessQuery.data?.capabilities.includes("tasks.assign")),
+  )
+  const canApprove = Boolean(
+    currentUser?.is_superuser || accessQuery.data?.capabilities.includes("tasks.approve"),
+  )
   const scopeOptions = allowedScopes?.length ? allowedScopes : ALL_SCOPE_OPTIONS
   const requestedScope = item?.visibility_scope ?? initialScope
   const initialEditorScope = scopeOptions.includes(requestedScope)
@@ -123,6 +150,8 @@ function EditorForm({ item, boardId, initialStatus, initialScope, allowedScopes,
   const [supervisorId, setSupervisorId] = useState(
     item?.assignees.find((assignee) => assignee.role === "supervisor")?.id ?? "",
   )
+  const supervisorsQuery = useWorkSupervisors(supervisorsEnabled, teamId || undefined)
+  const supervisors = supervisorsQuery.data ?? []
   const [tags, setTags] = useState(item?.tags ?? [])
   const [tagInput, setTagInput] = useState("")
   const [showBlockForm, setShowBlockForm] = useState(false)
@@ -159,6 +188,10 @@ function EditorForm({ item, boardId, initialStatus, initialScope, allowedScopes,
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
+    if (!canEditItem) {
+      toast.error("Você tem acesso de consulta a este trabalho.")
+      return
+    }
     const cleanTitle = title.trim()
     if (!cleanTitle) {
       toast.error("Informe o título da entrega.")
@@ -257,6 +290,36 @@ function EditorForm({ item, boardId, initialStatus, initialScope, allowedScopes,
     }
   }
 
+  const handleSubmitReview = async () => {
+    if (!item || !canEditItem) return
+    try {
+      await reviewMutation.mutateAsync(item.id)
+      toast.success("Trabalho enviado para revisão.")
+    } catch {
+      toast.error("Não foi possível enviar o trabalho para revisão.")
+    }
+  }
+
+  const handleApprovalDecision = async (decision: "approve" | "changes_requested" | "reopen") => {
+    if (!item) return
+    const reason = decision === "changes_requested"
+      ? window.prompt("Descreva os ajustes necessários:")
+      : undefined
+    if (decision === "changes_requested" && reason === null) return
+    try {
+      await approvalMutation.mutateAsync({ id: item.id, decision, reason: reason ?? undefined })
+      toast.success(
+        decision === "approve"
+          ? "Trabalho aprovado."
+          : decision === "reopen"
+            ? "Trabalho reaberto."
+            : "Ajustes solicitados.",
+      )
+    } catch {
+      toast.error("Não foi possível registrar a decisão.")
+    }
+  }
+
   const latestBlock = activityQuery.data?.find((activity) => activity.event_type === "task_blocked")
 
   return (
@@ -264,14 +327,14 @@ function EditorForm({ item, boardId, initialStatus, initialScope, allowedScopes,
       {/* ── Dialog/Sheet Header: Amarelo suave quando for privada ── */}
       <div
         className={cn(
-          "border-b px-6 py-4.5 transition-colors duration-300",
+          "border-b px-4 py-4 transition-colors duration-300 sm:px-6 sm:py-4.5",
           isPrivate
             ? "border-amber-200/90 bg-amber-100/75 dark:border-amber-900/60 dark:bg-amber-950/40"
             : "border-border bg-slate-50/60 dark:bg-muted/20",
         )}
       >
         <SheetHeader>
-          <div className="flex items-center justify-between gap-4 pr-6">
+          <div className="flex items-start justify-between gap-3 pr-8 sm:items-center sm:gap-4 sm:pr-6">
             <div className="min-w-0">
               <SheetTitle
                 className={cn(
@@ -304,6 +367,7 @@ function EditorForm({ item, boardId, initialStatus, initialScope, allowedScopes,
             >
               <Switch
                 checked={isPrivate}
+                disabled={isReadOnly}
                 onCheckedChange={(checked) => {
                   if (checked) {
                     setScope("personal")
@@ -320,8 +384,14 @@ function EditorForm({ item, boardId, initialStatus, initialScope, allowedScopes,
         </SheetHeader>
       </div>
 
+      {isReadOnly ? (
+        <div className="border-b border-amber-200 bg-amber-50 px-4 py-2.5 text-[11px] text-amber-800 dark:border-amber-900/50 dark:bg-amber-950/30 dark:text-amber-200 sm:px-6">
+          Você tem acesso de consulta a este trabalho. A edição está bloqueada pela sua função.
+        </div>
+      ) : null}
+
       {/* ── Form Body ── */}
-      <div className="flex-1 space-y-4 overflow-y-auto px-6 py-5 bg-card">
+      <div className="flex-1 space-y-4 overflow-y-auto bg-card px-4 py-4 sm:px-6 sm:py-5">
         {/* Título */}
         <div className="space-y-1.5">
           <Label htmlFor="work-title" className="text-xs font-medium text-foreground">
@@ -330,10 +400,11 @@ function EditorForm({ item, boardId, initialStatus, initialScope, allowedScopes,
           <Input
             id="work-title"
             value={title}
+            disabled={isReadOnly}
             onChange={(event) => setTitle(event.target.value)}
             placeholder="Ex.: Aprovar orçamento de fornecedor"
             autoFocus
-            className="h-9 w-full rounded-lg border border-border bg-card px-3 text-xs text-foreground outline-none transition-colors focus:border-ring focus:ring-1 focus:ring-ring/30 placeholder:text-muted-foreground/50"
+            className="h-11 w-full rounded-lg border border-border bg-card px-3 text-sm text-foreground outline-none transition-colors focus:border-ring focus:ring-1 focus:ring-ring/30 placeholder:text-muted-foreground/50 sm:h-9 sm:text-xs"
           />
           <p className="text-[11px] text-muted-foreground">Comece com um verbo e descreva uma entrega observável.</p>
         </div>
@@ -345,6 +416,7 @@ function EditorForm({ item, boardId, initialStatus, initialScope, allowedScopes,
           </Label>
           <RichTextEditor
             value={description}
+            disabled={isReadOnly}
             onChange={(val) => setDescription(val)}
             placeholder="Critérios de aceite, links de apoio e decisões..."
             minHeight="100px"
@@ -391,7 +463,7 @@ function EditorForm({ item, boardId, initialStatus, initialScope, allowedScopes,
         <div className="grid grid-cols-2 gap-3.5">
           <div className="space-y-1.5">
             <Label className="text-xs font-medium text-foreground">Etapa</Label>
-            <Select value={status} onValueChange={(value) => setStatus(value as WorkItemStatus)}>
+            <Select value={status} onValueChange={(value) => setStatus(value as WorkItemStatus)} disabled={isReadOnly}>
               <SelectTrigger className="h-9 w-full rounded-lg border border-border bg-card px-3 text-xs text-foreground outline-none transition-colors focus:border-ring focus:ring-1 focus:ring-ring/30">
                 <SelectValue placeholder="Selecione a etapa">
                   <span className="truncate text-xs text-foreground">{WORKFLOW_COLUMNS.find((c) => c.id === status)?.label ?? (status === "blocked" ? "Bloqueada" : status)}</span>
@@ -409,7 +481,7 @@ function EditorForm({ item, boardId, initialStatus, initialScope, allowedScopes,
           </div>
           <div className="space-y-1.5">
             <Label className="text-xs font-medium text-foreground">Prioridade</Label>
-            <Select value={priority} onValueChange={(value) => setPriority(value as WorkItemPriority)}>
+            <Select value={priority} onValueChange={(value) => setPriority(value as WorkItemPriority)} disabled={isReadOnly}>
               <SelectTrigger className="h-9 w-full rounded-lg border border-border bg-card px-3 text-xs text-foreground outline-none transition-colors focus:border-ring focus:ring-1 focus:ring-ring/30">
                 <SelectValue placeholder="Selecione a prioridade">
                   <div className="flex items-center gap-2">
@@ -438,6 +510,7 @@ function EditorForm({ item, boardId, initialStatus, initialScope, allowedScopes,
             <Label className="text-xs font-medium text-foreground">Equipe Responsável (Opcional)</Label>
             <Select
               value={teamId || (canUseGeneral ? "all" : undefined)}
+              disabled={isReadOnly}
               onValueChange={(val) => {
                 if (val === "all") {
                   setTeamId("")
@@ -470,6 +543,7 @@ function EditorForm({ item, boardId, initialStatus, initialScope, allowedScopes,
             id="work-due-date"
             type="date"
             value={dueDate}
+            disabled={isReadOnly}
             onChange={(event) => setDueDate(event.target.value)}
             className="h-9 w-full rounded-lg border border-border bg-card px-3 text-xs font-mono text-foreground outline-none transition-colors focus:border-ring focus:ring-1 focus:ring-ring/30"
           />
@@ -485,6 +559,7 @@ function EditorForm({ item, boardId, initialStatus, initialScope, allowedScopes,
             <Input
               id="work-tag-input"
               value={tagInput}
+              disabled={isReadOnly}
               onChange={(event) => setTagInput(event.target.value)}
               onKeyDown={(event) => {
                 if (event.key === "Enter" || event.key === ",") {
@@ -495,12 +570,12 @@ function EditorForm({ item, boardId, initialStatus, initialScope, allowedScopes,
               placeholder="Digite uma etiqueta e pressione Enter"
               className="h-9 min-w-0 flex-1 rounded-lg border border-border bg-card px-3 text-xs text-foreground outline-none transition-colors focus:border-ring focus:ring-1 focus:ring-ring/30 placeholder:text-muted-foreground/50"
             />
-            <Button
+        <Button
               type="button"
               variant="outline"
               size="icon"
               onClick={addTag}
-              disabled={!tagInput.trim()}
+              disabled={isReadOnly || !tagInput.trim()}
               className="size-9 shrink-0 rounded-lg border-border"
               aria-label="Adicionar etiqueta"
             >
@@ -522,6 +597,7 @@ function EditorForm({ item, boardId, initialStatus, initialScope, allowedScopes,
                   <button
                     type="button"
                     onClick={() => setTags((current) => current.filter((_, currentIndex) => currentIndex !== index))}
+                    disabled={isReadOnly}
                     className="rounded-sm text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                     aria-label={`Remover etiqueta ${tag}`}
                   >
@@ -542,6 +618,7 @@ function EditorForm({ item, boardId, initialStatus, initialScope, allowedScopes,
                       key={definition.id}
                       type="button"
                       onClick={() => toggleTag(definition.title)}
+                      disabled={isReadOnly}
                       className={cn(
                         "rounded-md border px-2 py-1 text-[11px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                         selected ? "bg-muted/70" : "bg-card hover:bg-muted/30",
@@ -560,8 +637,8 @@ function EditorForm({ item, boardId, initialStatus, initialScope, allowedScopes,
         </div>
 
         {/* Atribuir a mim */}
-        <label className="flex cursor-pointer items-center gap-3 rounded-lg border border-border bg-card p-3 hover:bg-muted/15 transition-colors">
-          <Checkbox checked={assignedToMe} onCheckedChange={(checked) => setAssignedToMe(checked === true)} />
+        <label className={cn("flex items-center gap-3 rounded-lg border border-border bg-card p-3 transition-colors", !isReadOnly && "cursor-pointer hover:bg-muted/15")}>
+          <Checkbox checked={assignedToMe} disabled={isReadOnly} onCheckedChange={(checked) => setAssignedToMe(checked === true)} />
           <div className="min-w-0">
             <span className="block text-xs font-semibold text-foreground">Atribuir a mim</span>
             <span className="block text-[11px] text-muted-foreground">Define você como responsável direto pela entrega desta demanda.</span>
@@ -573,7 +650,11 @@ function EditorForm({ item, boardId, initialStatus, initialScope, allowedScopes,
           <Label className="text-xs font-medium text-foreground">
             Supervisor <span className="font-normal text-muted-foreground">(Opcional)</span>
           </Label>
-          <Select value={supervisorId || "none"} onValueChange={(value) => setSupervisorId(value === "none" ? "" : value)}>
+          <Select
+            value={supervisorId || "none"}
+            onValueChange={(value) => setSupervisorId(value === "none" ? "" : value)}
+            disabled={!canAssign}
+          >
             <SelectTrigger className="h-9 w-full rounded-lg border border-border bg-card px-3 text-xs text-foreground outline-none transition-colors focus:border-ring focus:ring-1 focus:ring-ring/30">
               <SelectValue placeholder="Sem supervisor" />
             </SelectTrigger>
@@ -589,7 +670,9 @@ function EditorForm({ item, boardId, initialStatus, initialScope, allowedScopes,
             </SelectContent>
           </Select>
           <p className="text-[11px] text-muted-foreground">
-            Acompanhará a demanda sem assumir a execução.
+            {canAssign
+              ? "Acompanhará a demanda sem assumir a execução."
+              : "Apenas pessoas com a capacidade de distribuição podem definir um supervisor."}
           </p>
         </div>
 
@@ -618,7 +701,7 @@ function EditorForm({ item, boardId, initialStatus, initialScope, allowedScopes,
                   size="sm"
                   className="w-full h-8 text-xs gap-1.5 cursor-pointer"
                   onClick={handleUnblock}
-                  disabled={unblockMutation.isPending}
+                  disabled={isReadOnly || unblockMutation.isPending}
                 >
                   {unblockMutation.isPending ? <Loader2 className="size-3.5 animate-spin" /> : <LockOpen className="size-3.5" />}
                   Desbloquear e Devolver para A Fazer
@@ -632,6 +715,7 @@ function EditorForm({ item, boardId, initialStatus, initialScope, allowedScopes,
                 </div>
                 <Textarea
                   value={blockReason}
+                  disabled={isReadOnly}
                   onChange={(event) => setBlockReason(event.target.value)}
                   placeholder="Ex.: Aguardando validação do time Fiscal para emissão da nota..."
                   className="min-h-20 w-full resize-y rounded-lg border border-border bg-card p-3 text-xs text-foreground outline-none transition-colors focus:border-ring focus:ring-1 focus:ring-ring/30 placeholder:text-muted-foreground/50"
@@ -645,7 +729,7 @@ function EditorForm({ item, boardId, initialStatus, initialScope, allowedScopes,
                     variant="destructive"
                     size="sm"
                     onClick={handleBlock}
-                    disabled={blockMutation.isPending}
+                    disabled={isReadOnly || blockMutation.isPending}
                     className="h-8 text-xs gap-1.5 cursor-pointer"
                   >
                     {blockMutation.isPending ? <Loader2 className="size-3.5 animate-spin" /> : <ShieldAlert className="size-3.5" />}
@@ -657,7 +741,8 @@ function EditorForm({ item, boardId, initialStatus, initialScope, allowedScopes,
               <button
                 type="button"
                 onClick={() => setShowBlockForm(true)}
-                className="flex w-full items-center gap-3 text-left text-muted-foreground hover:text-foreground cursor-pointer"
+                disabled={isReadOnly}
+                className="flex w-full items-center gap-3 text-left text-muted-foreground hover:text-foreground disabled:cursor-not-allowed disabled:opacity-60 cursor-pointer"
               >
                 <ShieldAlert className="size-4 text-amber-500 shrink-0" />
                 <div>
@@ -666,6 +751,87 @@ function EditorForm({ item, boardId, initialStatus, initialScope, allowedScopes,
                 </div>
               </button>
             )}
+          </div>
+        ) : null}
+
+        {/* Revisão da supervisão: decisão separada da etapa Kanban */}
+        {item ? (
+          <div className="space-y-3 rounded-lg border border-border bg-card p-3.5">
+            <div className="flex items-start justify-between gap-3">
+              <div className="flex items-start gap-2">
+                <CheckCircle2 className="mt-0.5 size-4 text-primary" />
+                <div>
+                  <p className="text-xs font-bold text-foreground">Revisão da supervisão</p>
+                  <p className="mt-0.5 text-[11px] text-muted-foreground">Aprovação é independente da coluna do Kanban.</p>
+                </div>
+              </div>
+              <span className="rounded-full border border-border bg-muted/40 px-2 py-0.5 text-[10px] font-semibold text-muted-foreground">
+                {item.approval_state === "pending"
+                  ? "Aguardando"
+                  : item.approval_state === "approved"
+                    ? "Aprovado"
+                    : item.approval_state === "changes_requested"
+                      ? "Ajustes"
+                      : item.approval_state === "reopened"
+                        ? "Reaberto"
+                        : "Não solicitado"}
+              </span>
+            </div>
+            {item.approval_reason ? <p className="text-[11px] text-muted-foreground">{item.approval_reason}</p> : null}
+            <div className="flex flex-wrap gap-2">
+              {canEditItem && (!item.approval_state || item.approval_state === "not_required" || item.approval_state === "changes_requested" || item.approval_state === "reopened") ? (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={handleSubmitReview}
+                  disabled={reviewMutation.isPending}
+                  className="h-8 gap-1.5 text-xs"
+                >
+                  {reviewMutation.isPending ? <Loader2 className="size-3.5 animate-spin" /> : <Send className="size-3.5" />}
+                  Enviar para revisão
+                </Button>
+              ) : null}
+              {item.approval_state === "pending" && canApprove ? (
+                <>
+                  <Button
+                    type="button"
+                    size="sm"
+                    onClick={() => handleApprovalDecision("approve")}
+                    disabled={approvalMutation.isPending}
+                    className="h-8 gap-1.5 text-xs"
+                  >
+                    {approvalMutation.isPending ? <Loader2 className="size-3.5 animate-spin" /> : <CheckCircle2 className="size-3.5" />}
+                    Aprovar
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => handleApprovalDecision("changes_requested")}
+                    disabled={approvalMutation.isPending}
+                    className="h-8 gap-1.5 text-xs"
+                  >
+                    Solicitar ajustes
+                  </Button>
+                </>
+              ) : null}
+              {item.approval_state === "approved" && canApprove ? (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => handleApprovalDecision("reopen")}
+                  disabled={approvalMutation.isPending}
+                  className="h-8 gap-1.5 text-xs"
+                >
+                  <RotateCcw className="size-3.5" /> Reabrir revisão
+                </Button>
+              ) : null}
+            </div>
+            {item.approval_state === "pending" && !canApprove ? (
+              <p className="text-[11px] text-muted-foreground">A decisão ficará disponível para a supervisão autorizada.</p>
+            ) : null}
           </div>
         ) : null}
 
@@ -704,13 +870,13 @@ function EditorForm({ item, boardId, initialStatus, initialScope, allowedScopes,
       </div>
 
       {/* ── Footer ── */}
-      <SheetFooter className="flex-row items-center justify-between border-t border-border bg-slate-50/60 px-6 py-3.5 dark:bg-muted/20">
-        {item ? (
+      <SheetFooter className="flex-row items-center justify-between border-t border-border bg-slate-50/60 px-4 py-3.5 dark:bg-muted/20 sm:px-6">
+        {item && !isReadOnly ? (
           <Button
             type="button"
             variant="ghost"
-            size="sm"
-            className="text-destructive hover:bg-destructive/10 hover:text-destructive h-8 px-2.5 text-xs gap-1.5 cursor-pointer"
+            size="touch"
+            className="text-destructive hover:bg-destructive/10 hover:text-destructive h-11 px-2.5 text-xs gap-1.5 cursor-pointer sm:h-8"
             onClick={handleDelete}
             disabled={deleteMutation.isPending}
           >
@@ -722,20 +888,20 @@ function EditorForm({ item, boardId, initialStatus, initialScope, allowedScopes,
           <Button
             type="button"
             variant="outline"
-            size="sm"
+            size="touch"
             onClick={() => onOpenChange(false)}
-            className="h-8 px-3 text-xs"
+            className="h-11 px-3 text-xs sm:h-8"
           >
             Cancelar
           </Button>
           <Button
             type="submit"
-            size="sm"
-            disabled={isSaving}
-            className="h-8 px-3.5 gap-1.5 text-xs font-medium cursor-pointer shadow-2xs"
+            size="touch"
+            disabled={isSaving || isReadOnly}
+            className="h-11 px-3.5 gap-1.5 text-xs font-medium cursor-pointer shadow-2xs sm:h-8"
           >
             {isSaving ? <Loader2 className="size-3.5 animate-spin" /> : null}
-            {item ? "Salvar Alterações" : "Criar Tarefa"}
+            {item ? (isReadOnly ? "Somente visualização" : "Salvar Alterações") : "Criar Tarefa"}
           </Button>
         </div>
       </SheetFooter>
@@ -744,12 +910,10 @@ function EditorForm({ item, boardId, initialStatus, initialScope, allowedScopes,
 }
 
 export function WorkItemEditor({ item, boardId, initialStatus, initialScope, allowedScopes, teams, tagDefinitions = [], statusCounts, open, onOpenChange }: WorkItemEditorProps) {
-  const supervisorsQuery = useWorkSupervisors(open)
-
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent className="w-full gap-0 p-0 sm:max-w-xl shadow-2xl border-l border-border bg-card overflow-hidden" showCloseButton>
-        <EditorForm item={item} boardId={boardId} initialStatus={initialStatus} initialScope={initialScope} allowedScopes={allowedScopes} teams={teams} tagDefinitions={tagDefinitions} statusCounts={statusCounts} supervisors={supervisorsQuery.data ?? []} onOpenChange={onOpenChange} />
+        <EditorForm item={item} boardId={boardId} initialStatus={initialStatus} initialScope={initialScope} allowedScopes={allowedScopes} teams={teams} tagDefinitions={tagDefinitions} statusCounts={statusCounts} supervisorsEnabled={open} onOpenChange={onOpenChange} />
       </SheetContent>
     </Sheet>
   )

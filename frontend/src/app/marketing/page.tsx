@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import dynamic from "next/dynamic";
 import {
   Bar,
@@ -67,7 +67,7 @@ const AdsWeeklyPlanner = dynamic(
   () => import("@/components/modules/sales/AdsWeeklyPlanner").then((module) => module.AdsWeeklyPlanner),
   {
     ssr: false,
-    loading: () => <div className="h-96 animate-pulse rounded-lg border border-border bg-muted/20" />,
+    loading: () => <div className="h-56 md:h-96 animate-pulse rounded-lg border border-border bg-muted/20" />,
   },
 );
 
@@ -170,6 +170,16 @@ function formatComparisonDelta(
 }
 
 export default function MarketingPage() {
+  const [isMobileViewport, setIsMobileViewport] = useState(false);
+
+  useEffect(() => {
+    const mediaQuery = window.matchMedia("(max-width: 767px)");
+    const syncViewport = () => setIsMobileViewport(mediaQuery.matches);
+    syncViewport();
+    mediaQuery.addEventListener("change", syncViewport);
+    return () => mediaQuery.removeEventListener("change", syncViewport);
+  }, []);
+
   const [dateFilter, setDateFilter] = useState<string>("mes");
   const [customRange, setCustomRange] = useState<DayPickerDateRange | undefined>(
     undefined,
@@ -613,13 +623,13 @@ export default function MarketingPage() {
   };
 
   return (
-    <div className="w-full min-h-screen bg-white text-foreground pb-12">
+    <div className="w-full min-h-dvh bg-white text-foreground pb-[calc(4rem+env(safe-area-inset-bottom))]">
       {/* Top Action Bar */}
-      <div className="sticky top-0 z-30 bg-white border-b border-border py-3 mb-6">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <div className="sticky top-[calc(3.5rem+env(safe-area-inset-top))] z-30 mb-4 border-b border-border bg-white py-2 sm:mb-6 sm:py-3 md:top-14">
+        <div className="flex flex-col gap-3 px-3 sm:flex-row sm:items-center sm:justify-between sm:gap-4 sm:px-0">
           <div>
             <div className="flex items-center gap-2">
-              <h1 className="text-lg font-semibold tracking-tight text-foreground font-display">
+              <h1 className="text-base font-semibold tracking-tight text-foreground font-display sm:text-lg">
                 Marketing & Ads
               </h1>
               <span className="flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10px] font-medium bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
@@ -633,14 +643,14 @@ export default function MarketingPage() {
           </div>
 
           {/* Top Right Date Filter Popover identical to Vendas */}
-          <div className="flex items-center gap-2.5">
+          <div className="flex w-full items-center gap-2.5 sm:w-auto">
             <Popover open={calendarOpen} onOpenChange={setCalendarOpen}>
               <PopoverTrigger asChild>
                 <Button
-                  size="sm"
+                  size="touch"
                   variant="outline"
                   className={cn(
-                    "h-8 gap-2 px-3 text-xs font-medium bg-card border border-border shadow-2xs text-foreground hover:bg-muted/40 rounded-lg cursor-pointer",
+                    "h-11 w-full justify-center gap-2 px-3 text-xs font-medium bg-card border border-border shadow-2xs text-foreground hover:bg-muted/40 rounded-lg cursor-pointer sm:h-8 sm:w-auto",
                     isComparing && "border-primary/50 ring-1 ring-primary/20 bg-primary/[0.03]",
                   )}
                 >
@@ -649,7 +659,7 @@ export default function MarketingPage() {
                 </Button>
               </PopoverTrigger>
               <PopoverContent
-                className="w-auto p-0 bg-card border border-border rounded-2xl shadow-2xl overflow-hidden"
+                className="w-[calc(100vw-1.5rem)] max-w-xl max-h-[calc(100dvh-1rem)] overflow-y-auto p-0 bg-card border border-border rounded-2xl shadow-2xl"
                 align="end"
               >
                 <div className="flex flex-col sm:flex-row divide-y sm:divide-y-0 sm:divide-x divide-border/80">
@@ -798,7 +808,7 @@ export default function MarketingPage() {
 
                     <Calendar
                       mode="range"
-                      numberOfMonths={2}
+                      numberOfMonths={isMobileViewport ? 1 : 2}
                       selected={
                         isComparing &&
                         comparisonType === "custom" &&
@@ -879,8 +889,8 @@ export default function MarketingPage() {
                       Cancelar
                     </button>
                     <Button
-                      size="sm"
-                      className="h-8 px-4 text-xs font-semibold bg-primary hover:bg-primary/90 text-primary-foreground rounded-lg shadow-sm"
+                      size="touch"
+                      className="h-11 px-4 text-xs font-semibold bg-primary hover:bg-primary/90 text-primary-foreground rounded-lg shadow-sm sm:h-8"
                       onClick={() => setCalendarOpen(false)}
                     >
                       Aplicar
@@ -893,16 +903,16 @@ export default function MarketingPage() {
         </div>
       </div>
 
-      <div className="flex flex-col gap-6 w-full">
+      <div className="flex w-full flex-col gap-4 px-3 sm:gap-6 sm:px-0">
         {/* KPI Cards Grid */}
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-2 sm:gap-4 lg:grid-cols-4">
           {/* Card 1: Investimento em Ads */}
           <div className="flex flex-col justify-between bg-card border border-border rounded-lg overflow-hidden shadow-2xs">
             <div className="px-4 py-2.5 bg-muted/20 border-b border-border flex items-center justify-between shrink-0">
               <span className="text-xs font-medium text-muted-foreground">Investimento em Ads</span>
             </div>
             <div className="p-4 flex-1 flex flex-col justify-between">
-              <div className="text-2xl font-bold tracking-tight text-foreground font-display tabular-nums">
+              <div className="break-words text-xl font-bold tracking-tight text-foreground font-display tabular-nums sm:text-2xl">
                 {valueOrLoading(formatCurrency(kpis.spend))}
               </div>
               {isComparing && (
@@ -922,7 +932,7 @@ export default function MarketingPage() {
               <span className="text-xs font-medium text-muted-foreground">Pedidos com Ads</span>
             </div>
             <div className="p-4 flex-1 flex flex-col justify-between">
-              <div className="text-2xl font-bold tracking-tight text-foreground font-display tabular-nums">
+              <div className="break-words text-xl font-bold tracking-tight text-foreground font-display tabular-nums sm:text-2xl">
                 {valueOrLoading(kpis.orders.toLocaleString("pt-BR"))} <span className="text-sm font-normal text-muted-foreground">ped.</span>
               </div>
               {isComparing && (
@@ -942,7 +952,7 @@ export default function MarketingPage() {
               <span className="text-xs font-medium text-muted-foreground">ACOS Médio</span>
             </div>
             <div className="p-4 flex-1 flex flex-col justify-between">
-              <div className="text-2xl font-bold tracking-tight text-foreground font-display tabular-nums">
+              <div className="break-words text-xl font-bold tracking-tight text-foreground font-display tabular-nums sm:text-2xl">
                 {valueOrLoading(`${kpis.acos.toFixed(1).replace(".", ",")}%`)}
               </div>
               {isComparing && (
@@ -962,7 +972,7 @@ export default function MarketingPage() {
               <span className="text-xs font-medium text-muted-foreground">TACOS Médio</span>
             </div>
             <div className="p-4 flex-1 flex flex-col justify-between">
-              <div className="text-2xl font-bold tracking-tight text-foreground font-display tabular-nums">
+              <div className="break-words text-xl font-bold tracking-tight text-foreground font-display tabular-nums sm:text-2xl">
                 {valueOrLoading(`${kpis.tacos.toFixed(1).replace(".", ",")}%`)}
               </div>
               {isComparing && (

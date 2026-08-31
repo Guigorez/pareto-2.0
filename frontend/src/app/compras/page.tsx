@@ -11,7 +11,7 @@ export default function PurchasesPage() {
     });
 
     return (
-        <div className="bg-white w-full">
+        <div className="min-h-dvh w-full bg-white pb-[env(safe-area-inset-bottom)]">
             <PurchasesExplorer 
                 operations={operations || []} 
                 isLoading={isLoading} 

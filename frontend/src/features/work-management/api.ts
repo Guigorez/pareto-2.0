@@ -37,6 +37,20 @@ export async function updateWorkItem(id: number, payload: WorkItemUpdate): Promi
   return response.data
 }
 
+export async function submitWorkItemReview(id: number): Promise<WorkItem> {
+  const response = await api.post<WorkItem>(`/tasks/tasks/${id}/review`)
+  return response.data
+}
+
+export async function decideWorkItemApproval(
+  id: number,
+  decision: "approve" | "changes_requested" | "reopen",
+  reason?: string,
+): Promise<WorkItem> {
+  const response = await api.post<WorkItem>(`/tasks/tasks/${id}/approval`, { decision, reason })
+  return response.data
+}
+
 export async function deleteWorkItem(id: number): Promise<void> {
   await api.delete(`/tasks/tasks/${id}`)
 }
@@ -66,7 +80,14 @@ export async function fetchMyTeams(): Promise<WorkTeam[]> {
   return response.data
 }
 
-export async function fetchWorkSupervisors(): Promise<WorkItemAssignee[]> {
-  const response = await api.get<WorkItemAssignee[]>("/tasks/supervisors")
+export async function fetchWorkSupervisors(teamId?: string): Promise<WorkItemAssignee[]> {
+  const response = await api.get<WorkItemAssignee[]>("/tasks/supervisors", {
+    params: teamId ? { team_id: teamId } : undefined,
+  })
+  return response.data
+}
+
+export async function fetchSupervisionQueue(): Promise<WorkItem[]> {
+  const response = await api.get<WorkItem[]>("/tasks/supervision-queue")
   return response.data
 }

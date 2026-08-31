@@ -29,6 +29,7 @@ import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
 import { useUpdatePosting, useDeletePosting } from "@/hooks/use-finance";
 import { ConfirmDialog } from "@/components/common/ConfirmDialog";
+import { useMyCapability } from "@/hooks/use-organization";
 
 interface PostingDetailModalProps {
     posting: FinancialPosting | null;
@@ -47,6 +48,7 @@ export function PostingDetailModal({
 }: PostingDetailModalProps) {
     const { mutateAsync: updatePosting } = useUpdatePosting();
     const { mutateAsync: deletePosting } = useDeletePosting();
+    const { allowed: canManageFinance } = useMyCapability("finance.manage");
     const [isConfirmDeleteOpen, setIsConfirmDeleteOpen] = useState(false);
     const [isPaymentConfirmOpen, setIsPaymentConfirmOpen] = useState(false);
 
@@ -80,7 +82,7 @@ export function PostingDetailModal({
     };
 
     const handleToggleStatus = async () => {
-        if (!posting) return;
+        if (!canManageFinance || !posting) return;
 
         if (isPaid) {
             try {
@@ -99,7 +101,7 @@ export function PostingDetailModal({
     };
 
     const handleConfirmPayment = async () => {
-        if (!posting) return;
+        if (!canManageFinance || !posting) return;
         try {
             await updatePosting({
                 id: posting.id,
@@ -117,7 +119,7 @@ export function PostingDetailModal({
     };
 
     const handleDelete = async () => {
-        if (!posting) return;
+        if (!canManageFinance || !posting) return;
         try {
             await deletePosting(posting.id);
             toast.success("Lançamento excluído com sucesso!");
@@ -470,7 +472,7 @@ export function PostingDetailModal({
 
                     {/* ── 5. Fixed Action Bar Footer ── */}
                     <div className="mt-auto pt-4 flex items-center justify-between gap-3 border-t border-border">
-                        <Button 
+                        {canManageFinance && <Button
                             variant="outline" 
                             type="button"
                             onClick={() => setIsConfirmDeleteOpen(true)}
@@ -478,10 +480,10 @@ export function PostingDetailModal({
                         >
                             <Trash2 className="w-3.5 h-3.5" />
                             <span>Excluir</span>
-                        </Button>
+                        </Button>}
 
                         <div className="flex items-center gap-2">
-                            {isPaid ? (
+                            {canManageFinance && (isPaid ? (
                                 <Button
                                     type="button"
                                     variant="outline"
@@ -500,7 +502,7 @@ export function PostingDetailModal({
                                     <Check className="w-3.5 h-3.5 stroke-[2.5]" />
                                     <span>Marcar como Pago</span>
                                 </Button>
-                            )}
+                            ))}
                         </div>
                     </div>
 

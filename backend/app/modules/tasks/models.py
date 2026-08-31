@@ -53,6 +53,15 @@ class Task(SQLModel, table=True):
     description: Optional[str] = Field(default=None)
     status: str = Field(default="todo")  # todo, in_progress, review, done
     priority: str = Field(default="medium")  # low, medium, high, urgent
+
+    # Approval is deliberately separate from the Kanban status. A task may be
+    # done operationally while still waiting for a supervisor decision.
+    approval_state: str = Field(default="not_required", index=True, max_length=32)
+    approval_requested_by: Optional[str] = Field(default=None, index=True, max_length=64)
+    approval_requested_at: Optional[datetime] = Field(default=None, index=True)
+    approval_decided_by: Optional[str] = Field(default=None, index=True, max_length=64)
+    approval_decided_at: Optional[datetime] = Field(default=None, index=True)
+    approval_reason: Optional[str] = Field(default=None, max_length=1000)
     
     # Dates
     start_date: Optional[date] = Field(default=None)

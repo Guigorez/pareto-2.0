@@ -1,18 +1,21 @@
 # Handoff — Pareto SRE Guardian
 
-Atualizado em: 30 de agosto de 2026
+Atualizado em: 31 de agosto de 2026
 
 Status: fundação publicada na `main`; Sentry, GitHub Actions e Render ativados
 e validados em produção. A primeira rodada real do observador foi concluída com
 sucesso. O CI preexistente do frontend já foi corrigido na `main` e as rodadas
-seguintes confirmaram o estado `healthy`; resta configurar a ponte local do
-Antigravity e o Scheduled Task corretivo do Jules.
+seguintes confirmaram o estado `healthy`. O Jules já está conectado ao
+repositório, com Scheduled Task diária às `09:00 GMT-3` e branch
+`codex/jules-sync`; resta configurar a ponte local do Antigravity.
 
-Branch operacional: `main`
+Branch de observação: `main`
+Branch de checkpoint corretivo: `codex/jules-sync`
 
 Commits relevantes: `1da12c4` (merge da fundação), `4111b65` (rollout de
 produção), `f1bf0d9` (logs de aplicação no Sentry), `80038b1` (correção do CI
-do frontend) e `61e366f` (atualização das actions para Node.js 24).
+do frontend), `61e366f` (atualização das actions para Node.js 24), `8596b90`
+(ponte segura de checkpoint) e `9d215a6` (último checkpoint limpo publicado).
 
 ## 1. Objetivo
 
@@ -415,14 +418,13 @@ O Jules é o agente corretivo preferencial porque trabalha em uma VM na nuvem e
 aceita uma branch específica do repositório. A fonte de trabalho será a branch
 `codex/jules-sync`, publicada pelo checkpoint local do Antigravity.
 
-1. Acessar `https://jules.google.com/` com a conta Google AI Pro.
-2. Conectar somente o repositório `Guigorez/pareto-2.0`.
-3. Criar a Scheduled Task diária para `09:00`.
-4. Selecionar `codex/jules-sync` como branch de trabalho, quando o seletor do
-   repositório for exibido.
-5. Usar o prompt de `docs/jules/PARETO_SRE_SCHEDULE_PROMPT.md`.
-6. Publicar correções somente como branch/PR contra `main`; nunca fazer merge ou
-   deploy automaticamente.
+1. **Concluído:** acessar `https://jules.google.com/` com a conta Google AI Pro.
+2. **Concluído:** conectar somente o repositório `Guigorez/pareto-2.0`.
+3. **Concluído:** criar a Scheduled Task diária para `09:00 GMT-3`.
+4. **Concluído:** selecionar `codex/jules-sync` como branch de trabalho.
+5. **Concluído:** usar o prompt de `docs/jules/PARETO_SRE_SCHEDULE_PROMPT.md`.
+6. **Concluído:** publicar correções somente como branch/PR contra `main`; nunca
+   fazer merge ou deploy automaticamente.
 
 O Jules deve trabalhar somente sobre um checkpoint recente. Se a branch não
 existir ou não tiver sido atualizada antes da janela da tarefa, ele deve parar e
@@ -430,6 +432,12 @@ informar que o sincronizador local não executou. Não é necessário usar a API
 Jules nem criar API key para esse fluxo web.
 
 ### Etapa E — Antigravity 2.0 (alternativa local)
+
+Na configuração escolhida, o Antigravity será usado primeiro como ponte de
+checkpoint, não como agente corretivo principal. Configure-o no computador
+principal para rodar às `08:55 GMT-3`, cinco minutos antes do Jules, usando o
+script `scripts/jules_checkpoint.py --push --branch codex/jules-sync` e o prompt
+`docs/antigravity/PARETO_JULES_CHECKPOINT_PROMPT.md`.
 
 1. Confirmar que o projeto `Pareto` aponta para o repositório correto.
 2. Confirmar que a conta ativa possui Google AI Pro.
@@ -502,9 +510,10 @@ Critérios de aceite:
 Para desativar sem remover código:
 
 1. desabilitar o workflow `Pareto SRE Observer` no GitHub;
-2. pausar/excluir o Scheduled Task no Antigravity;
-3. revogar `SENTRY_AUTH_TOKEN`;
-4. fechar manualmente a Issue `[SRE] Pareto incident inbox`, se existir.
+2. pausar/excluir o Scheduled Task no Jules;
+3. pausar/excluir o Scheduled Task no Antigravity;
+4. revogar `SENTRY_AUTH_TOKEN`;
+5. fechar manualmente a Issue `[SRE] Pareto incident inbox`, se existir.
 
 Para remover por código, reverter o commit/PR do Guardian. Não é necessário
 alterar banco, executar migration ou reiniciar a aplicação.

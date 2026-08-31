@@ -15,6 +15,7 @@ import { GlobalFocusBar } from "@/features/work-management/global-focus-bar";
 import { localDateKey } from "@/features/work-management/my-day-api";
 import { useMyDay } from "@/features/work-management/use-my-day";
 import { PERMISSIONS } from "@/config/permissions";
+import { useRBAC } from "@/hooks/useRBAC";
 
 export default function MainLayoutWrapper({
   children,
@@ -26,6 +27,7 @@ export default function MainLayoutWrapper({
   const { isCollapsed: manualCollapsed } = useSidebar();
   const { isSandbox, setScenario, currentScenarioMeta } = useSandbox();
   const { config } = useThemeCustomizer();
+  const { hasPermission } = useRBAC();
   const [mounted, setMounted] = useState(false);
   const focusDate = localDateKey();
 
@@ -35,13 +37,7 @@ export default function MainLayoutWrapper({
   const isAuthRoute = pathname.startsWith("/login");
   const isWidgetRoute = pathname.startsWith("/widget");
   const canUseFocus = Boolean(
-    currentUser && (
-      currentUser.is_superuser ||
-      currentUser.role === "admin" ||
-      currentUser.permissions?.some(
-        (permission) => permission.resource === PERMISSIONS.PAGE_TASKS && permission.can_view,
-      )
-    ),
+    currentUser && (currentUser.is_superuser || hasPermission(PERMISSIONS.PAGE_TASKS)),
   );
   const focusQuery = useMyDay(focusDate, {
     enabled: mounted && !isLoading && Boolean(activeCompanySlug) && canUseFocus && !isAuthRoute && !isWidgetRoute,
@@ -56,7 +52,7 @@ export default function MainLayoutWrapper({
 
   if (!mounted || isLoading) {
     return (
-      <div className="h-screen w-screen flex items-center justify-center bg-background">
+      <div className="min-h-dvh w-screen flex items-center justify-center bg-background">
         <div className="flex flex-col items-center gap-4">
           <div className="w-10 h-10 border-2 border-border border-t-foreground rounded-full animate-spin" />
           <p className="text-sm font-medium text-muted-foreground">
@@ -106,7 +102,7 @@ export default function MainLayoutWrapper({
     <div
       data-focus-active={focusActive ? "true" : "false"}
       className={cn(
-        "pareto-focus-shell flex min-h-screen bg-background w-full max-w-[100vw] transition-all duration-300",
+        "pareto-focus-shell flex min-h-dvh bg-background w-full max-w-[100vw] transition-[background-color] duration-300",
         sidebarVariant === "inset" && "p-0 md:p-3 gap-0 md:gap-2.5",
         sidebarVariant === "sidebar" && "p-0 gap-0",
         sidebarVariant === "floating" && "p-0 md:p-4 gap-0 md:gap-4"
@@ -123,13 +119,13 @@ export default function MainLayoutWrapper({
 
       <div
         className={cn(
-          "flex-1 flex flex-col transition-all duration-300 min-w-0 relative",
+          "flex-1 flex flex-col transition-[background-color,width] duration-300 min-w-0 relative min-h-dvh",
           sidebarVariant === "inset" &&
-            "min-h-[calc(100vh-1.5rem)] bg-card rounded-none md:rounded-xl shadow-xs border-0 md:border md:border-border",
+            "min-h-[calc(100dvh-1.5rem)] bg-card rounded-none md:rounded-xl shadow-xs border-0 md:border md:border-border",
           sidebarVariant === "sidebar" &&
-            "min-h-screen bg-background rounded-none border-none shadow-none",
+            "min-h-dvh bg-background rounded-none border-none shadow-none",
           sidebarVariant === "floating" &&
-            "min-h-[calc(100vh-2rem)] bg-card rounded-none md:rounded-2xl shadow-xl border-0 md:border md:border-border/80"
+            "min-h-[calc(100dvh-2rem)] bg-card rounded-none md:rounded-2xl shadow-xl border-0 md:border md:border-border/80"
         )}
       >
         <Header />
@@ -167,10 +163,10 @@ export default function MainLayoutWrapper({
 
         <main
           className={cn(
-            "flex-1 overflow-x-hidden",
+            "flex-1 overflow-x-clip",
             pathname === "/vendas"
-              ? "p-4 md:pl-1.5 md:pr-1.5 md:pb-8 md:pt-4"
-              : "p-4 md:p-6"
+              ? "p-3 sm:p-4 md:pl-1.5 md:pr-1.5 md:pb-8 md:pt-4"
+              : "p-3 sm:p-4 md:p-6"
           )}
         >
           <div

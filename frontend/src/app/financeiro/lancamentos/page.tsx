@@ -27,12 +27,15 @@ import {
 import { Button } from "@/components/ui/button";
 import { CategoryManagementModal } from "@/components/modules/finance/CategoryManagementModal";
 import { cn } from "@/lib/utils";
+import { useMyCapability } from "@/hooks/use-organization";
 
 const formatCurrency = (value: number) => {
     return new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(value);
 };
 
 export default function FinancePostingsPage() {
+    const { allowed: canManageFinance } = useMyCapability("finance.manage");
+    const { allowed: canManageCategories } = useMyCapability("finance.categories_manage");
     const [selectedPosting, setSelectedPosting] = useState<FinancialPosting | null>(null);
     const [isDetailOpen, setIsDetailOpen] = useState(false);
     const [isCreateOpen, setIsCreateOpen] = useState(false);
@@ -156,7 +159,7 @@ export default function FinancePostingsPage() {
     };
 
     return (
-        <div className="min-h-screen bg-white text-foreground p-4 sm:p-6 lg:p-8 space-y-6">
+        <div className="min-h-dvh bg-white text-foreground p-3 sm:p-6 lg:p-8 space-y-4 sm:space-y-6 pb-[calc(4rem+env(safe-area-inset-bottom))]">
             
             {/* ── 1. Top Header Executivo ── */}
             <div className="bg-card border border-border rounded-lg p-5 shadow-2xs">
@@ -375,20 +378,20 @@ export default function FinancePostingsPage() {
                 <PostingList
                     postings={monthPostings}
                     onSelectPosting={handleSelectPosting}
-                    onEditPosting={handleEditPosting}
+                    onEditPosting={canManageFinance ? handleEditPosting : undefined}
                     isLoading={isLoading}
                     activeTab={activeTab}
                     onTabChange={setActiveTab}
-                    onOpenCreate={() => {
+                    onOpenCreate={canManageFinance ? (() => {
                         setIsCreateOpen(true);
                         const params = new URLSearchParams(searchParams.toString());
                         params.set("create", "true");
                         router.push(`${window.location.pathname}?${params.toString()}`, { scroll: false });
-                    }}
-                    onOpenCategories={() => {
+                    }) : undefined}
+                    onOpenCategories={canManageCategories ? (() => {
                         setCategoryModalMode("list");
                         setIsCategoryModalOpen(true);
-                    }}
+                    }) : undefined}
                 />
             )}
 
@@ -400,12 +403,12 @@ export default function FinancePostingsPage() {
             />
 
             <CreatePostingSheet
-                open={isCreateOpen || isCreateOpenFromUrl}
+                open={canManageFinance && (isCreateOpen || isCreateOpenFromUrl)}
                 onOpenChange={handleCloseCreate}
             />
 
             <CreatePostingSheet
-                open={isEditOpen}
+                open={canManageFinance && isEditOpen}
                 onOpenChange={(open) => {
                     setIsEditOpen(open);
                     if (!open) setEditPosting(null);
@@ -414,7 +417,7 @@ export default function FinancePostingsPage() {
             />
 
             <CategoryManagementModal
-                isOpen={isCategoryModalOpen}
+                isOpen={canManageCategories && isCategoryModalOpen}
                 onOpenChange={setIsCategoryModalOpen}
                 initialMode={categoryModalMode}
             />

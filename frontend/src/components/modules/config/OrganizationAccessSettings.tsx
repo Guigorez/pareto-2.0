@@ -64,6 +64,13 @@ const scopeLabels: Record<string, string> = {
   global: 'Global',
 }
 
+const authorityLevelLabels: Record<string, string> = {
+  execution: 'Execução',
+  supervision: 'Supervisão',
+  management: 'Gerência',
+  director: 'Diretoria',
+}
+
 const capabilityResourceLabels: Record<string, string> = {
   tasks: 'Tarefas',
   teams: 'Equipes',
@@ -158,9 +165,7 @@ function capabilityDisplayName(key: string) {
 
 const guidedSteps = [
   { label: 'Pessoa e equipe', icon: Users },
-  { label: 'Função', icon: BriefcaseBusiness },
   { label: 'Responsabilidades', icon: GitBranch },
-  { label: 'Papel', icon: KeyRound },
   { label: 'Revisão', icon: CheckCircle2 },
 ] as const
 
@@ -200,14 +205,13 @@ type CoverageDraftAssignment = {
   mode: 'share' | 'replace' | 'read_only'
 }
 
+type AuthorityLevel = 'execution' | 'supervision' | 'management' | 'director'
+
 type GuidedSetupDraft = {
   memberId: string
   teamId: string
-  teamRole: string
-  functionId: string
-  functionIsPrimary: boolean
+  teamAuthority: AuthorityLevel
   responsibilityIds: number[]
-  roleId: string
 }
 
 type CapabilityOption = {
@@ -412,7 +416,7 @@ export function OrganizationAccessSettings() {
   const [responsibilityFormOpen, setResponsibilityFormOpen] = useState(false)
   const [selectedMemberId, setSelectedMemberId] = useState<string>()
   const [functionAssignmentDraft, setFunctionAssignmentDraft] = useState({ function_id: '', is_primary: false, reason: '' })
-  const [teamAssignmentDraft, setTeamAssignmentDraft] = useState({ team_id: '', membership_role: 'member', reason: '' })
+  const [teamAssignmentDraft, setTeamAssignmentDraft] = useState<{ team_id: string; authority_level: AuthorityLevel; reason: string }>({ team_id: '', authority_level: 'execution', reason: '' })
   const [roleAssignmentDraft, setRoleAssignmentDraft] = useState({ role_id: '', starts_at: '', ends_at: '', reason: '' })
   const [responsibilityAssignmentDraft, setResponsibilityAssignmentDraft] = useState({ responsibility_id: '', assignment_kind: 'permanent' as 'permanent' | 'temporary', starts_at: '', ends_at: '', reason: '' })
   const [coverageDraft, setCoverageDraft] = useState({ absent_user_id: '', starts_at: '', ends_at: '', reason: '', assignments: [] as CoverageDraftAssignment[] })
@@ -422,11 +426,8 @@ export function OrganizationAccessSettings() {
   const [guidedDraft, setGuidedDraft] = useState<GuidedSetupDraft>({
     memberId: '',
     teamId: '',
-    teamRole: 'member',
-    functionId: '',
-    functionIsPrimary: true,
+    teamAuthority: 'execution',
     responsibilityIds: [],
-    roleId: '',
   })
   const [functionDraft, setFunctionDraft] = useState({ name: '' })
   const [roleDraft, setRoleDraft] = useState({ name: '', capability_ids: [] as number[] })
@@ -457,10 +458,8 @@ export function OrganizationAccessSettings() {
   const capabilityById = useMemo(() => new Map(capabilities.map((capability) => [capability.id, capability])), [capabilities])
   const guidedMember = members.find((member) => member.id === guidedDraft.memberId)
   const guidedTeam = teams.find((team) => String(team.id) === guidedDraft.teamId)
-  const guidedFunction = functions.find((item) => String(item.id) === guidedDraft.functionId)
-  const guidedRole = roles.find((item) => String(item.id) === guidedDraft.roleId)
   const guidedResponsibilities = responsibilities.filter((item) => guidedDraft.responsibilityIds.includes(item.id))
-  const guidedPending = assignUserTeam.isPending || assignUserFunction.isPending || assignResponsibility.isPending || assignAccessRole.isPending
+  const guidedPending = assignUserTeam.isPending || assignResponsibility.isPending
 
   const resetGuidedSetup = () => {
     setGuidedSetupOpen(false)
@@ -468,11 +467,8 @@ export function OrganizationAccessSettings() {
     setGuidedDraft({
       memberId: '',
       teamId: '',
-      teamRole: 'member',
-      functionId: '',
-      functionIsPrimary: true,
+      teamAuthority: 'execution',
       responsibilityIds: [],
-      roleId: '',
     })
   }
 
@@ -481,11 +477,8 @@ export function OrganizationAccessSettings() {
     setGuidedDraft({
       memberId: selectedMemberId || '',
       teamId: '',
-      teamRole: 'member',
-      functionId: '',
-      functionIsPrimary: true,
+      teamAuthority: 'execution',
       responsibilityIds: [],
-      roleId: '',
     })
     setGuidedSetupOpen(true)
   }
@@ -505,15 +498,8 @@ export function OrganizationAccessSettings() {
         await assignUserTeam.mutateAsync({
           userId: guidedDraft.memberId,
           team_id: Number(guidedDraft.teamId),
-          membership_role: guidedDraft.teamRole,
-          reason: 'Configuração guiada',
-        })
-      }
-      if (guidedDraft.functionId) {
-        await assignUserFunction.mutateAsync({
-          userId: guidedDraft.memberId,
-          function_id: Number(guidedDraft.functionId),
-          is_primary: guidedDraft.functionIsPrimary,
+          membership_role: 'member',
+          authority_level: guidedDraft.teamAuthority,
           reason: 'Configuração guiada',
         })
       }
@@ -522,13 +508,6 @@ export function OrganizationAccessSettings() {
           userId: guidedDraft.memberId,
           responsibility_id: responsibilityId,
           assignment_kind: 'permanent',
-          reason: 'Configuração guiada',
-        })
-      }
-      if (guidedDraft.roleId) {
-        await assignAccessRole.mutateAsync({
-          userId: guidedDraft.memberId,
-          role_id: Number(guidedDraft.roleId),
           reason: 'Configuração guiada',
         })
       }
@@ -618,11 +597,12 @@ export function OrganizationAccessSettings() {
       await assignUserTeam.mutateAsync({
         userId: selectedMemberId,
         team_id: Number(teamAssignmentDraft.team_id),
-        membership_role: teamAssignmentDraft.membership_role,
+        membership_role: 'member',
+        authority_level: teamAssignmentDraft.authority_level,
         reason: teamAssignmentDraft.reason || undefined,
       })
       toast.success('Pessoa vinculada à equipe')
-      setTeamAssignmentDraft({ team_id: '', membership_role: 'member', reason: '' })
+      setTeamAssignmentDraft({ team_id: '', authority_level: 'execution', reason: '' })
     } catch {
       toast.error('Não foi possível vincular a equipe')
     }
@@ -816,7 +796,7 @@ export function OrganizationAccessSettings() {
               </div>
               <Button type="button" variant="ghost" size="icon" className="size-8" onClick={resetGuidedSetup} aria-label="Fechar configuração guiada"><X className="size-4" /></Button>
             </div>
-            <div className="grid gap-2 pt-3 sm:grid-cols-5">
+            <div className="grid gap-2 pt-3 sm:grid-cols-3">
               {guidedSteps.map((step, index) => {
                 const Icon = step.icon
                 const active = guidedStep === index
@@ -848,50 +828,31 @@ export function OrganizationAccessSettings() {
                       <option value="">Sem equipe agora</option>
                       {teams.map((team) => <option key={team.id} value={team.id}>{team.name}</option>)}
                     </select>
-                    <select aria-label="Papel na equipe" value={guidedDraft.teamRole} onChange={(event) => setGuidedDraft((draft) => ({ ...draft, teamRole: event.target.value }))} disabled={!guidedDraft.teamId} className="flex h-9 w-full rounded-lg border border-border bg-card px-3 text-xs text-foreground outline-none disabled:cursor-not-allowed disabled:opacity-50 focus-visible:ring-1 focus-visible:ring-ring/30">
-                      <option value="member">Membro</option><option value="lead">Líder</option><option value="backup">Backup</option>
+                    <select aria-label="Função no time" value={guidedDraft.teamAuthority} onChange={(event) => setGuidedDraft((draft) => ({ ...draft, teamAuthority: event.target.value as GuidedSetupDraft['teamAuthority'] }))} disabled={!guidedDraft.teamId} className="flex h-9 w-full rounded-lg border border-border bg-card px-3 text-xs text-foreground outline-none disabled:cursor-not-allowed disabled:opacity-50 focus-visible:ring-1 focus-visible:ring-ring/30">
+                      {Object.entries(authorityLevelLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
                     </select>
                   </div>
-                  <p className="text-[11px] text-muted-foreground">A equipe define o contexto de visibilidade, não concede todas as permissões.</p>
+                  <p className="text-[11px] text-muted-foreground">A função no time define os poderes de fluxo. As responsabilidades definem o que pode ser executado.</p>
                 </div>
               </div>
             )}
 
             {guidedStep === 1 && (
               <div className="space-y-4">
-                <div><p className="text-sm font-semibold">Qual é a função profissional?</p><p className="mt-1 text-xs text-muted-foreground">É uma descrição do trabalho habitual; ela não concede acesso sozinha.</p></div>
-                <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end">
-                  <div className="space-y-2"><Label htmlFor="guided-function">Função <span className="font-normal text-muted-foreground">(opcional)</span></Label><select id="guided-function" value={guidedDraft.functionId} onChange={(event) => setGuidedDraft((draft) => ({ ...draft, functionId: event.target.value }))} className="flex h-9 w-full rounded-lg border border-border bg-card px-3 text-xs text-foreground outline-none focus-visible:ring-1 focus-visible:ring-ring/30"><option value="">Sem função agora</option>{functions.filter((item) => item.is_active).map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></div>
-                  <label className="flex h-9 items-center gap-2 text-xs"><Checkbox checked={guidedDraft.functionIsPrimary} onCheckedChange={(value) => setGuidedDraft((draft) => ({ ...draft, functionIsPrimary: value === true }))} disabled={!guidedDraft.functionId} /> Principal</label>
-                </div>
-                {!functions.length && <p className="rounded-lg border border-dashed border-border p-3 text-xs text-muted-foreground">Nenhuma função foi criada no catálogo. Você pode pular esta etapa e criar a função na aba “Funções”.</p>}
-              </div>
-            )}
-
-            {guidedStep === 2 && (
-              <div className="space-y-4">
                 <div><p className="text-sm font-semibold">Quais atividades essa pessoa executa?</p><p className="mt-1 text-xs text-muted-foreground">Selecione uma ou mais responsabilidades. Elas serão atribuídas como permanentes; coberturas temporárias continuam na aba “Coberturas”.</p></div>
                 {responsibilities.length > 0 ? <div className="grid gap-2 sm:grid-cols-2">{responsibilities.filter((item) => item.is_active).map((item) => <label key={item.id} className="flex cursor-pointer items-start gap-2 rounded-lg border border-border/70 p-3 text-xs transition-colors hover:bg-muted/30"><Checkbox checked={guidedDraft.responsibilityIds.includes(item.id)} onCheckedChange={(value) => setGuidedDraft((draft) => ({ ...draft, responsibilityIds: value === true ? [...new Set([...draft.responsibilityIds, item.id])] : draft.responsibilityIds.filter((id) => id !== item.id) }))} /><span><span className="block font-medium">{item.name}</span><span className="mt-1 block text-[11px] text-muted-foreground">{item.description || 'Sem descrição'}</span></span></label>)}</div> : <p className="rounded-lg border border-dashed border-border p-3 text-xs text-muted-foreground">Nenhuma responsabilidade foi criada no catálogo. Você pode pular esta etapa e criar uma na aba “Responsabilidades”.</p>}
               </div>
             )}
 
-            {guidedStep === 3 && (
-              <div className="space-y-4">
-                <div><p className="text-sm font-semibold">Qual pacote de acesso essa pessoa recebe?</p><p className="mt-1 text-xs text-muted-foreground">O papel reúne capacidades técnicas já implementadas. Ele pode ser reutilizado por outras pessoas.</p></div>
-                <div className="space-y-2"><Label htmlFor="guided-role">Papel <span className="font-normal text-muted-foreground">(opcional)</span></Label><select id="guided-role" value={guidedDraft.roleId} onChange={(event) => setGuidedDraft((draft) => ({ ...draft, roleId: event.target.value }))} className="flex h-9 w-full rounded-lg border border-border bg-card px-3 text-xs text-foreground outline-none focus-visible:ring-1 focus-visible:ring-ring/30"><option value="">Sem papel novo agora</option>{roles.filter((role) => role.is_active).map((role) => <option key={role.id} value={role.id}>{role.name} · {scopeLabels[role.default_scope] || role.default_scope} · {role.capability_ids.length} capacidades</option>)}</select></div>
-                {!roles.length && <p className="rounded-lg border border-dashed border-border p-3 text-xs text-muted-foreground">Nenhum papel foi criado no catálogo. Você pode pular esta etapa e criar um na aba “Papéis”.</p>}
-              </div>
-            )}
-
-            {guidedStep === 4 && (
+            {guidedStep === 2 && (
               <div className="space-y-4">
                 <div><p className="text-sm font-semibold">Confira antes de aplicar</p><p className="mt-1 text-xs text-muted-foreground">Nada será alterado até você clicar em “Aplicar configuração”.</p></div>
                 <div className="grid gap-3 sm:grid-cols-2">
-                  <div className="rounded-lg border border-border/70 bg-muted/15 p-3 text-xs"><p className="font-semibold">Pessoa</p><p className="mt-1 text-muted-foreground">{guidedMember?.full_name || guidedMember?.email || '—'}</p><p className="mt-2 font-semibold">Equipe</p><p className="mt-1 text-muted-foreground">{guidedTeam ? `${guidedTeam.name} · ${guidedDraft.teamRole}` : 'Nenhuma alteração'}</p></div>
-                  <div className="rounded-lg border border-border/70 bg-muted/15 p-3 text-xs"><p className="font-semibold">Função</p><p className="mt-1 text-muted-foreground">{guidedFunction?.name || 'Nenhuma alteração'}</p><p className="mt-2 font-semibold">Papel</p><p className="mt-1 text-muted-foreground">{guidedRole?.name || 'Nenhuma alteração'}</p></div>
+                  <div className="rounded-lg border border-border/70 bg-muted/15 p-3 text-xs"><p className="font-semibold">Pessoa</p><p className="mt-1 text-muted-foreground">{guidedMember?.full_name || guidedMember?.email || '—'}</p><p className="mt-2 font-semibold">Equipe</p><p className="mt-1 text-muted-foreground">{guidedTeam ? `${guidedTeam.name} · ${authorityLevelLabels[guidedDraft.teamAuthority]}` : 'Nenhuma alteração'}</p></div>
+                  <div className="rounded-lg border border-border/70 bg-muted/15 p-3 text-xs"><p className="font-semibold">Função no time</p><p className="mt-1 text-muted-foreground">{guidedTeam ? authorityLevelLabels[guidedDraft.teamAuthority] : 'Nenhuma alteração'}</p><p className="mt-2 font-semibold">Próximo passo</p><p className="mt-1 text-muted-foreground">A pessoa executará somente as responsabilidades selecionadas.</p></div>
                 </div>
                 <div className="rounded-lg border border-border/70 p-3 text-xs"><p className="font-semibold">Responsabilidades ({guidedResponsibilities.length})</p>{guidedResponsibilities.length ? <div className="mt-2 flex flex-wrap gap-1.5">{guidedResponsibilities.map((item) => <Badge key={item.id} variant="secondary">{item.name}</Badge>)}</div> : <p className="mt-1 text-muted-foreground">Nenhuma alteração</p>}</div>
-                <p className="text-[11px] text-muted-foreground">A função é apenas descritiva. O acesso efetivo será recalculado pelo backend após a aplicação.</p>
+                <p className="text-[11px] text-muted-foreground">A função define o nível de autoridade dentro da equipe. As responsabilidades definem o que a pessoa pode executar.</p>
               </div>
             )}
 
@@ -957,12 +918,12 @@ export function OrganizationAccessSettings() {
                   <div className="flex items-center gap-2"><Users className="size-4 text-primary" /><p className="text-sm font-semibold">Equipes da pessoa</p><span className="text-[11px] text-muted-foreground">(contexto de visibilidade)</span></div>
                   <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,160px)_minmax(0,1fr)_auto] sm:items-end">
                     <div className="space-y-2"><Label htmlFor="assignment-team">Equipe</Label><select id="assignment-team" value={teamAssignmentDraft.team_id} onChange={(event) => setTeamAssignmentDraft((draft) => ({ ...draft, team_id: event.target.value }))} className="flex h-9 w-full rounded-lg border border-border bg-card px-3 text-xs text-foreground outline-none focus-visible:ring-1 focus-visible:ring-ring/30"><option value="">Selecione uma equipe</option>{teams.map((team) => <option key={team.id} value={team.id}>{team.name}</option>)}</select></div>
-                    <div className="space-y-2"><Label htmlFor="assignment-team-role">Papel na equipe</Label><select id="assignment-team-role" value={teamAssignmentDraft.membership_role} onChange={(event) => setTeamAssignmentDraft((draft) => ({ ...draft, membership_role: event.target.value }))} className="flex h-9 w-full rounded-lg border border-border bg-card px-3 text-xs text-foreground outline-none focus-visible:ring-1 focus-visible:ring-ring/30"><option value="member">Membro</option><option value="lead">Líder</option><option value="backup">Backup</option></select></div>
+                    <div className="space-y-2"><Label htmlFor="assignment-team-authority">Função no time</Label><select id="assignment-team-authority" value={teamAssignmentDraft.authority_level} onChange={(event) => setTeamAssignmentDraft((draft) => ({ ...draft, authority_level: event.target.value as AuthorityLevel }))} className="flex h-9 w-full rounded-lg border border-border bg-card px-3 py-2 text-xs text-foreground outline-none focus-visible:ring-1 focus-visible:ring-ring/30">{Object.entries(authorityLevelLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></div>
                     <div className="space-y-2"><Label htmlFor="assignment-team-reason">Observação (opcional)</Label><Input id="assignment-team-reason" value={teamAssignmentDraft.reason} onChange={(event) => setTeamAssignmentDraft((draft) => ({ ...draft, reason: event.target.value }))} placeholder="Ex.: cobertura de férias" /></div>
                     <Button type="submit" size="sm" className="gap-1.5" disabled={assignUserTeam.isPending || !teamAssignmentDraft.team_id}><Plus className="size-3.5" /> Vincular</Button>
                   </div>
                   <div className="flex flex-wrap gap-1.5">
-                    {selectedMemberTeamsQuery.data?.map((membership) => <Badge key={membership.id} variant="secondary" className="gap-1.5">{teams.find((team) => team.id === membership.team_id)?.name || `Equipe #${membership.team_id}`} · {membership.membership_role}<button type="button" className="rounded-full text-muted-foreground transition-colors hover:text-destructive" onClick={() => handleRemoveUserTeam(membership.team_id)} disabled={removeUserTeam.isPending} aria-label="Remover vínculo de equipe"><Trash2 className="size-3" /></button></Badge>)}
+                    {selectedMemberTeamsQuery.data?.map((membership) => <Badge key={membership.id} variant="secondary" className="gap-1.5">{teams.find((team) => team.id === membership.team_id)?.name || `Equipe #${membership.team_id}`} · {membership.authority_level ? authorityLevelLabels[membership.authority_level] : 'Execução'}<button type="button" className="rounded-full text-muted-foreground transition-colors hover:text-destructive" onClick={() => handleRemoveUserTeam(membership.team_id)} disabled={removeUserTeam.isPending} aria-label="Remover vínculo de equipe"><Trash2 className="size-3" /></button></Badge>)}
                     {!selectedMemberTeamsQuery.data?.length && <span className="text-[11px] text-muted-foreground">Nenhuma equipe vinculada pelo módulo novo.</span>}
                   </div>
                 </form>

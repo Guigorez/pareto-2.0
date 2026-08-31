@@ -3,6 +3,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.future import select
 
 from app.core.dependencies import get_tenant_db as get_async_session
+from app.modules.purchase.access import require_procurement_capability
 from app.modules.purchase.schemas import SimulationRequest, SimulationResponse, PurchaseItemResponse
 from app.modules.config.models import AppConfig
 from app.modules.purchase.math_logic import calculate_operation_math
@@ -45,6 +46,7 @@ async def simulate_purchase(
     sim_data: SimulationRequest,
     db: AsyncSession = Depends(get_async_session)
 ):
+    await require_procurement_capability(request, db, "procurement.simulate")
     company = getattr(request.state, "company", None)
     if not company:
         raise HTTPException(status_code=401, detail="Empresa não identificada")

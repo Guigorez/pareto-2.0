@@ -8,6 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
 from app.core.dependencies import get_tenant_db as get_async_session
+from app.modules.purchase.access import require_procurement_capability
 from app.core.time import utcnow
 from app.modules.audit.service import audit_request_context, record_audit_event
 from app.modules.notifications.models import Notification
@@ -108,6 +109,7 @@ async def list_operations(request: Request, db: AsyncSession = Depends(get_async
 
 @router.post("/{operation_id}/items", response_model=PurchaseItemResponse)
 async def add_operation_item(request: Request, operation_id: int, item: PurchaseItemCreate, db: AsyncSession = Depends(get_async_session)):
+    await require_procurement_capability(request, db, "procurement.operations_manage")
     company = getattr(request.state, "company", None)
     if not company: raise HTTPException(status_code=401, detail="Empresa não identificada")
     
@@ -139,6 +141,7 @@ async def add_operation_item(request: Request, operation_id: int, item: Purchase
 
 @router.patch("/{operation_id}/items/{item_id}", response_model=PurchaseItemResponse)
 async def update_operation_item(request: Request, operation_id: int, item_id: int, item_update: PurchaseItemUpdate, db: AsyncSession = Depends(get_async_session)):
+    await require_procurement_capability(request, db, "procurement.operations_manage")
     company = getattr(request.state, "company", None)
     if not company: raise HTTPException(status_code=401, detail="Empresa não identificada")
     
@@ -181,6 +184,7 @@ async def update_operation_item(request: Request, operation_id: int, item_id: in
 
 @router.delete("/{operation_id}/items/{item_id}", status_code=status.HTTP_204_NO_CONTENT)
 async def delete_operation_item(request: Request, operation_id: int, item_id: int, keep_in_catalog: bool = False, db: AsyncSession = Depends(get_async_session)):
+    await require_procurement_capability(request, db, "procurement.operations_manage")
     company = getattr(request.state, "company", None)
     if not company: raise HTTPException(status_code=401, detail="Empresa não identificada")
     
@@ -216,6 +220,7 @@ async def delete_operation_item(request: Request, operation_id: int, item_id: in
 
 @router.post("", response_model=ImportOperationResponse)
 async def create_operation(request: Request, operation: ImportOperationBase, db: AsyncSession = Depends(get_async_session)):
+    await require_procurement_capability(request, db, "procurement.operations_manage")
     company_id = request.state.company["id"]
     op_dict = operation.dict()
     op_dict["company_id"] = company_id
@@ -285,6 +290,7 @@ async def get_operation(request: Request, operation_id: int, db: AsyncSession = 
 
 @router.patch("/{operation_id}", response_model=ImportOperationResponse)
 async def update_operation(request: Request, operation_id: int, operation_update: ImportOperationUpdate, db: AsyncSession = Depends(get_async_session)):
+    await require_procurement_capability(request, db, "procurement.operations_manage")
     company = getattr(request.state, "company", None)
     if not company:
         raise HTTPException(status_code=401, detail="Empresa não identificada. Verifique o cabeçalho x-company-slug.")
@@ -357,6 +363,7 @@ async def update_operation(request: Request, operation_id: int, operation_update
 
 @router.delete("/{operation_id}")
 async def delete_operation(request: Request, operation_id: int, db: AsyncSession = Depends(get_async_session)):
+    await require_procurement_capability(request, db, "procurement.operations_manage")
     company_id = request.state.company["id"]
     stmt = select(ImportOperation).where(
         ImportOperation.id == operation_id,
@@ -422,6 +429,7 @@ async def delete_operation(request: Request, operation_id: int, db: AsyncSession
 # Endpoint to Link Container to Operation
 @router.post("/{operation_id}/containers/{container_id}")
 async def link_container(request: Request, operation_id: int, container_id: int, db: AsyncSession = Depends(get_async_session)):
+    await require_procurement_capability(request, db, "procurement.operations_manage")
     company_id = request.state.company["id"]
     stmt = select(ImportOperation).where(
         ImportOperation.id == operation_id,
@@ -498,6 +506,7 @@ async def upsert_definitive_costs(
     request: Request,
     db: AsyncSession = Depends(get_async_session),
 ):
+    await require_procurement_capability(request, db, "procurement.taxes_manage")
     await _require_company_operation(db, operation_id, request.state.company["id"])
     stmt = select(OperationDefinitiveCost).where(OperationDefinitiveCost.operation_id == operation_id)
     result = await db.execute(stmt)
@@ -562,6 +571,7 @@ async def upload_document(
     file: UploadFile = FastAPIFile(...),
     db: AsyncSession = Depends(get_async_session)
 ):
+    await require_procurement_capability(request, db, "procurement.documents_manage")
     await _require_company_operation(db, operation_id, request.state.company["id"])
     timestamp = int(utcnow().timestamp())
     safe_name = f'{timestamp}_{file.filename}'
@@ -623,6 +633,7 @@ async def delete_document(
     request: Request,
     db: AsyncSession = Depends(get_async_session),
 ):
+    await require_procurement_capability(request, db, "procurement.documents_manage")
     result = await db.execute(
         select(OperationDocument)
         .join(ImportOperation, OperationDocument.operation_id == ImportOperation.id)
@@ -698,6 +709,7 @@ async def create_note(
     request: Request,
     db: AsyncSession = Depends(get_async_session)
 ):
+    await require_procurement_capability(request, db, "procurement.notes_manage")
     op_stmt = select(ImportOperation).where(
         ImportOperation.id == operation_id,
         ImportOperation.company_id == request.state.company["id"],
@@ -763,6 +775,7 @@ async def delete_note(
     request: Request,
     db: AsyncSession = Depends(get_async_session)
 ):
+    await require_procurement_capability(request, db, "procurement.notes_manage")
     stmt = (
         select(OperationNote)
         .join(ImportOperation, OperationNote.operation_id == ImportOperation.id)
@@ -807,6 +820,7 @@ async def update_note(
     request: Request,
     db: AsyncSession = Depends(get_async_session)
 ):
+    await require_procurement_capability(request, db, "procurement.notes_manage")
     stmt = (
         select(OperationNote)
         .join(ImportOperation, OperationNote.operation_id == ImportOperation.id)

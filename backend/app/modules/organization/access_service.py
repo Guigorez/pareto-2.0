@@ -174,13 +174,36 @@ async def resolve_effective_access(
             )
         )
 
-    team_stmt = select(OrganizationTeamMembership.team_id).where(
+    team_stmt = select(
+        OrganizationTeamMembership.team_id,
+        OrganizationTeamMembership.authority_level,
+        OrganizationTeamMembership.starts_at,
+        OrganizationTeamMembership.ends_at,
+    ).where(
         OrganizationTeamMembership.company_id == company_id,
         OrganizationTeamMembership.user_id == user_id,
         *_active_window(OrganizationTeamMembership, moment),
     )
     team_result = await db.execute(team_stmt)
-    team_ids = {str(team_id) for team_id in team_result.scalars().all()}
+    team_ids: set[str] = set()
+    authority_grants: list[CapabilityGrant] = []
+    for team_id, authority_level, starts_at, ends_at in team_result.all():
+        team_key = str(team_id)
+        team_ids.add(team_key)
+        if authority_level in {"supervision", "management", "director"}:
+            for capability in ("tasks.assign", "tasks.approve"):
+                authority_grants.append(
+                    CapabilityGrant(
+                        capability,
+                        scope="team",
+                        source_type="team_authority",
+                        source_id=team_key,
+                        source_name=str(authority_level),
+                        team_id=team_key,
+                        starts_at=starts_at,
+                        ends_at=ends_at,
+                    )
+                )
 
     # Keep the new resolver compatible with memberships created by the
     # existing Teams screen until every company is migrated to the richer
@@ -222,7 +245,7 @@ async def resolve_effective_access(
     return EffectiveAccess(
         user_id,
         company_id,
-        combine_grants(role_grants, responsibility_grants, coverage_grants),
+        combine_grants(role_grants, responsibility_grants, coverage_grants, authority_grants),
         team_ids=sorted(team_ids),
         evaluated_at=moment,
     )

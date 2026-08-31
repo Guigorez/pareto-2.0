@@ -205,6 +205,11 @@
 }
 
 @layer base {
+  html {
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+  }
+
   * {
     @apply border-border outline-ring/50;
   }
@@ -213,6 +218,8 @@
     @apply bg-background text-foreground antialiased font-sans;
     font-size: 14px;
     zoom: 1 !important;
+    min-height: 100dvh;
+    overflow-x: hidden;
     font-feature-settings: "cv02", "cv03", "cv04", "cv11", "ss01", "liga" 1;
   }
 
@@ -220,11 +227,39 @@
     font-family: inherit;
   }
 
+  button,
+  [role="button"],
+  a {
+    touch-action: manipulation;
+  }
+
+  :where(button, a, input, textarea, select, [tabindex]):focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
+
   @media (max-width: 768px) {
-    input,
+    input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),
     select,
     textarea {
       font-size: 16px !important;
+      min-height: 44px;
+    }
+
+    [data-slot="select-trigger"],
+    [data-slot="select-item"] {
+      min-height: 44px;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      scroll-behavior: auto !important;
+      transition-duration: 0.01ms !important;
     }
   }
 
@@ -247,6 +282,27 @@
 }
 
 @layer utilities {
+  .safe-area-top {
+    padding-top: env(safe-area-inset-top);
+  }
+
+  .safe-area-bottom {
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+
+  .mobile-scroll-x {
+    max-width: 100%;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scrollbar-width: thin;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .mobile-content-visibility {
+    content-visibility: auto;
+    contain-intrinsic-size: 0 320px;
+  }
+
   .custom-scrollbar::-webkit-scrollbar {
     width: 6px;
     height: 6px;

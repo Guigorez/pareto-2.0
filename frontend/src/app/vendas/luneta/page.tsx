@@ -84,7 +84,7 @@ function MonthPicker({ value, options, onChange }: {
                 <Button
                     variant="outline"
                     size="sm"
-                    className="h-8 gap-2 px-3 text-xs font-semibold bg-white border border-border shadow-2xs text-foreground hover:bg-muted/40 rounded-lg cursor-pointer min-w-[150px] justify-between"
+                    className="min-h-11 md:min-h-0 md:h-8 gap-2 px-3 text-xs font-semibold bg-white border border-border shadow-2xs text-foreground hover:bg-muted/40 rounded-lg cursor-pointer min-w-[150px] justify-between"
                 >
                     <div className="flex items-center gap-1.5 truncate">
                         <Calendar className="w-3.5 h-3.5 text-muted-foreground shrink-0" />
@@ -599,13 +599,13 @@ export default function GoalsPage() {
     const goalStatus = savedGoal?.status || "none"
 
     return (
-        <div className="w-full min-h-screen bg-white text-foreground pb-12">
+        <div className="w-full min-h-dvh bg-white text-foreground pb-[calc(4rem+env(safe-area-inset-bottom))]">
             {/* ── Top Action Bar (Sticky) ── */}
-            <div className="sticky top-0 z-30 bg-white border-b border-border py-3 mb-6">
+            <div className="sticky top-[calc(3.5rem+env(safe-area-inset-top))] md:top-14 z-30 bg-white border-b border-border py-3 mb-6">
                 <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 w-full">
                     <div>
                         <div className="flex items-center gap-2">
-                            <h1 className="text-lg font-semibold tracking-tight text-foreground font-display">
+                            <h1 className="text-base sm:text-lg font-semibold tracking-tight text-foreground font-display">
                                 Metas de Vendas (Luneta)
                             </h1>
                             <span className={cn(
@@ -621,12 +621,12 @@ export default function GoalsPage() {
                                 {goalStatus === "active" ? "Meta Ativa" : goalStatus === "draft" ? "Rascunho" : "Sem Meta"}
                             </span>
                         </div>
-                        <p className="text-xs text-muted-foreground mt-0.5">
+                        <p className="text-xs text-muted-foreground mt-0.5 max-w-2xl">
                             Planejamento mensal de volume, margem e precificação dinâmica por marketplace
                         </p>
                     </div>
 
-                    <div className="flex flex-wrap items-center gap-2.5">
+                    <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2.5 w-full md:w-auto">
                         <MonthPicker
                             value={selectedPeriod}
                             options={monthOptions}
@@ -640,7 +640,7 @@ export default function GoalsPage() {
                                     <Button
                                         size="sm"
                                         variant="outline"
-                                        className="h-8 gap-1.5 px-3 text-xs font-medium bg-white border border-border shadow-2xs text-foreground hover:bg-muted/40 rounded-lg cursor-pointer"
+                                        className="min-h-11 md:min-h-0 md:h-8 w-full sm:w-auto gap-1.5 px-3 text-xs font-medium bg-white border border-border shadow-2xs text-foreground hover:bg-muted/40 rounded-lg cursor-pointer"
                                     >
                                         <History className="w-3.5 h-3.5 text-muted-foreground" />
                                         Histórico
@@ -702,7 +702,7 @@ export default function GoalsPage() {
                                 <Button
                                     size="sm"
                                     variant="outline"
-                                    className="h-8 gap-1.5 px-3 text-xs font-medium bg-white border border-border shadow-2xs text-foreground hover:bg-muted/40 rounded-lg cursor-pointer"
+                                    className="min-h-11 md:min-h-0 md:h-8 w-full sm:w-auto gap-1.5 px-3 text-xs font-medium bg-white border border-border shadow-2xs text-foreground hover:bg-muted/40 rounded-lg cursor-pointer"
                                 >
                                     <Download className="w-3.5 h-3.5 text-muted-foreground" />
                                     Puxar do S&OP
@@ -714,7 +714,7 @@ export default function GoalsPage() {
                             size="sm"
                             onClick={() => setAddDialogOpen(true)}
                             disabled={isLoading || periods.length === 0}
-                            className="h-8 gap-1.5 px-3 text-xs font-semibold bg-zinc-900 text-white hover:bg-zinc-800 rounded-lg shadow-2xs cursor-pointer"
+                            className="min-h-11 md:min-h-0 md:h-8 w-full sm:w-auto gap-1.5 px-3 text-xs font-semibold bg-zinc-900 text-white hover:bg-zinc-800 rounded-lg shadow-2xs cursor-pointer"
                         >
                             <Plus className="w-3.5 h-3.5" />
                             Adicionar Produto
@@ -726,7 +726,7 @@ export default function GoalsPage() {
                                 onClick={() => handleSave("active")}
                                 disabled={!hasChanges || isSaving || products.length === 0}
                                 className={cn(
-                                    "h-8 gap-1.5 px-4 text-xs font-semibold rounded-lg shadow-2xs cursor-pointer transition-all",
+                                    "min-h-11 md:min-h-0 md:h-8 w-full sm:w-auto gap-1.5 px-4 text-xs font-semibold rounded-lg shadow-2xs cursor-pointer transition-all",
                                     hasChanges
                                         ? "bg-emerald-600 hover:bg-emerald-700 text-white shadow-md animate-pulse"
                                         : "bg-zinc-900 text-white hover:bg-zinc-800 disabled:opacity-50"
@@ -847,14 +847,14 @@ export default function GoalsPage() {
                                 <p className="text-xs text-muted-foreground mb-6 max-w-sm mx-auto">
                                     Comece puxando os volumes previstos do S&OP ou adicione produtos manualmente para projetar preços e margens semanais.
                                 </p>
-                                <div className="flex items-center justify-center gap-3">
+                                <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-center gap-3">
                                     <ImportSOPDialog 
                                         selectedPeriod={selectedPeriod} 
                                         onImport={handleImportSOP}
                                         trigger={
                                             <Button
                                                 disabled={periods.length === 0}
-                                                className="h-8 gap-1.5 px-3.5 text-xs font-semibold bg-zinc-900 text-white hover:bg-zinc-800 rounded-lg shadow-2xs cursor-pointer"
+                                                className="min-h-11 sm:min-h-0 sm:h-8 gap-1.5 px-3.5 text-xs font-semibold bg-zinc-900 text-white hover:bg-zinc-800 rounded-lg shadow-2xs cursor-pointer"
                                             >
                                                 <Download className="w-3.5 h-3.5" /> Puxar do S&OP
                                             </Button>
@@ -864,7 +864,7 @@ export default function GoalsPage() {
                                         onClick={() => setAddDialogOpen(true)}
                                         disabled={periods.length === 0}
                                         variant="outline"
-                                        className="h-8 gap-1.5 px-3.5 text-xs font-medium bg-white border border-border shadow-2xs text-foreground hover:bg-muted/40 rounded-lg cursor-pointer"
+                                        className="min-h-11 sm:min-h-0 sm:h-8 gap-1.5 px-3.5 text-xs font-medium bg-white border border-border shadow-2xs text-foreground hover:bg-muted/40 rounded-lg cursor-pointer"
                                     >
                                         <Plus className="w-3.5 h-3.5" /> Adicionar Produto
                                     </Button>
@@ -906,7 +906,7 @@ export default function GoalsPage() {
                                     </div>
 
                                     {/* Right Column: Painel de IA Executiva / Diagnóstico do SKU / Log de Atividades (30%) */}
-                                    <div className="lg:col-span-3 min-w-0 sticky top-20">
+                                    <div className="lg:col-span-3 min-w-0 lg:sticky lg:top-20">
                                         <LunetaSidePanel
                                             selectedPeriod={selectedPeriod}
                                             selectedSku={selectedSku}

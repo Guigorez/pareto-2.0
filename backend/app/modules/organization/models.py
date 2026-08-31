@@ -103,6 +103,9 @@ class OrganizationTeamMembership(SQLModel, table=True):
     team_id: int = Field(foreign_key="teams.id", index=True)
     user_id: str = Field(max_length=64, index=True)
     membership_role: str = Field(default="member", max_length=32, index=True)
+    # Authority is scoped to this team membership. ``membership_role`` remains
+    # as a compatibility field for the old member/lead/backup UI.
+    authority_level: str = Field(default="execution", max_length=24, index=True)
     is_active: bool = Field(default=True, index=True)
     starts_at: Optional[datetime] = Field(default=None, index=True)
     ends_at: Optional[datetime] = Field(default=None, index=True)

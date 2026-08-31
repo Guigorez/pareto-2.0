@@ -16,6 +16,7 @@ interface WorkTableProps {
   tagDefinitions?: WorkTag[]
   onOpen: (item: WorkItem) => void
   onMove: (item: WorkItem, status: WorkItemStatus) => void
+  canMove?: (item: WorkItem) => boolean
 }
 
 function getInitials(name: string): string {
@@ -27,7 +28,7 @@ function getInitials(name: string): string {
     .toUpperCase()
 }
 
-export function WorkTable({ items, tagDefinitions = [], onOpen, onMove }: WorkTableProps) {
+export function WorkTable({ items, tagDefinitions = [], onOpen, onMove, canMove = () => true }: WorkTableProps) {
   return (
     <div className="overflow-hidden rounded-xl border border-border bg-card shadow-2xs">
       <div className="overflow-x-auto">
@@ -66,7 +67,7 @@ export function WorkTable({ items, tagDefinitions = [], onOpen, onMove }: WorkTa
                     </button>
                   </TableCell>
                   <TableCell className="py-3">
-                    <Select value={boardStatus(item.status)} onValueChange={(value) => onMove(item, value as WorkItemStatus)}>
+                    <Select value={boardStatus(item.status)} onValueChange={(value) => onMove(item, value as WorkItemStatus)} disabled={!canMove(item)}>
                       <SelectTrigger className="h-8 w-36 rounded-lg border border-border bg-card px-2.5 text-xs text-foreground outline-none transition-colors focus:border-ring focus:ring-1 focus:ring-ring/30">
                         <SelectValue>
                           <span className="truncate text-xs text-foreground">{WORKFLOW_COLUMNS.find((c) => c.id === boardStatus(item.status))?.label ?? item.status}</span>

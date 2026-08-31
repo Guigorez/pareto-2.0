@@ -4144,6 +4144,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/tasks/supervision-queue": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Supervision Queue
+         * @description List actionable shared work for the authenticated supervisor.
+         */
+        get: operations["list_supervision_queue_api_v1_tasks_supervision_queue_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/tasks/supervisors": {
         parameters: {
             query?: never;
@@ -4240,6 +4260,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/tasks/tasks/{task_id}/approval": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Decide Task Approval
+         * @description Approve, request changes or reopen a task through supervisory authority.
+         */
+        post: operations["decide_task_approval_api_v1_tasks_tasks__task_id__approval_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/tasks/tasks/{task_id}/lock": {
         parameters: {
             query?: never;
@@ -4254,6 +4294,26 @@ export interface paths {
          * @description Lock a task for editing by current user.
          */
         post: operations["lock_task_api_v1_tasks_tasks__task_id__lock_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/tasks/tasks/{task_id}/review": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Submit Task Review
+         * @description Submit a task for supervisory review without changing its Kanban lane.
+         */
+        post: operations["submit_task_review_api_v1_tasks_tasks__task_id__review_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -10732,6 +10792,19 @@ export interface components {
             to_status?: string | null;
         };
         /**
+         * TaskApprovalDecision
+         * @description Supervisor decision kept separate from the Kanban status.
+         */
+        TaskApprovalDecision: {
+            /**
+             * Decision
+             * @enum {string}
+             */
+            decision: "approve" | "changes_requested" | "reopen";
+            /** Reason */
+            reason?: string | null;
+        };
+        /**
          * TaskCreate
          * @description Schema for creating a new task.
          */
@@ -10840,6 +10913,18 @@ export interface components {
          * @description Schema for task response.
          */
         TaskResponse: {
+            /** Approval Decided At */
+            approval_decided_at?: string | null;
+            /** Approval Decided By */
+            approval_decided_by?: string | null;
+            /** Approval Reason */
+            approval_reason?: string | null;
+            /** Approval Requested At */
+            approval_requested_at?: string | null;
+            /** Approval Requested By */
+            approval_requested_by?: string | null;
+            /** Approval State */
+            approval_state: string;
             /**
              * Assignees
              * @default []
@@ -10981,6 +11066,12 @@ export interface components {
         };
         /** TeamMembershipCreate */
         TeamMembershipCreate: {
+            /**
+             * Authority Level
+             * @default execution
+             * @enum {string}
+             */
+            authority_level: "execution" | "supervision" | "management" | "director";
             /** Ends At */
             ends_at?: string | null;
             /**
@@ -10997,6 +11088,11 @@ export interface components {
         };
         /** TeamMembershipResponse */
         TeamMembershipResponse: {
+            /**
+             * Authority Level
+             * @enum {string}
+             */
+            authority_level: "execution" | "supervision" | "management" | "director";
             /** Company Id */
             company_id: number;
             /**
@@ -20008,7 +20104,7 @@ export interface operations {
             };
         };
     };
-    list_supervisors_api_v1_tasks_supervisors_get: {
+    list_supervision_queue_api_v1_tasks_supervision_queue_get: {
         parameters: {
             query?: never;
             header?: never;
@@ -20023,7 +20119,39 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    "application/json": components["schemas"]["TaskResponse"][];
+                };
+            };
+        };
+    };
+    list_supervisors_api_v1_tasks_supervisors_get: {
+        parameters: {
+            query?: {
+                /** @description Filtra a supervisão por time */
+                team_id?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
                     "application/json": components["schemas"]["UserSchema"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
@@ -20249,6 +20377,41 @@ export interface operations {
             };
         };
     };
+    decide_task_approval_api_v1_tasks_tasks__task_id__approval_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                task_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TaskApprovalDecision"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaskResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     lock_task_api_v1_tasks_tasks__task_id__lock_post: {
         parameters: {
             query?: never;
@@ -20267,6 +20430,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    submit_task_review_api_v1_tasks_tasks__task_id__review_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                task_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaskResponse"];
                 };
             };
             /** @description Validation Error */

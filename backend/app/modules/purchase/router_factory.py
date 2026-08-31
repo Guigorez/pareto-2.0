@@ -1,9 +1,10 @@
 from typing import List
-from fastapi import APIRouter, Depends, HTTPException, status, Query
+from fastapi import APIRouter, Depends, HTTPException, status, Query, Request
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select
 
 from app.core.dependencies import get_tenant_db as get_async_session
+from app.modules.purchase.access import require_procurement_capability
 from app.core.time import utcnow
 from app.modules.purchase.models import SupplierFactory, MoldFactory
 from app.modules.purchase.schemas import (
@@ -29,7 +30,8 @@ async def list_factories(
     return result.scalars().all()
 
 @router.post("/factories", response_model=SupplierFactoryResponse, status_code=status.HTTP_201_CREATED)
-async def create_factory(factory_in: SupplierFactoryCreate, db: AsyncSession = Depends(get_async_session)):
+async def create_factory(request: Request, factory_in: SupplierFactoryCreate, db: AsyncSession = Depends(get_async_session)):
+    await require_procurement_capability(request, db, "procurement.factories_manage")
     db_factory = SupplierFactory(**factory_in.model_dump())
     db.add(db_factory)
     await db.commit()
@@ -46,10 +48,12 @@ async def get_factory(factory_id: int, db: AsyncSession = Depends(get_async_sess
 
 @router.put("/factories/{factory_id}", response_model=SupplierFactoryResponse)
 async def update_factory(
+    request: Request,
     factory_id: int, 
     factory_in: SupplierFactoryUpdate, 
     db: AsyncSession = Depends(get_async_session)
 ):
+    await require_procurement_capability(request, db, "procurement.factories_manage")
     result = await db.execute(select(SupplierFactory).where(SupplierFactory.id == factory_id))
     db_factory = result.scalars().first()
     if not db_factory:
@@ -67,7 +71,8 @@ async def update_factory(
     return db_factory
 
 @router.delete("/factories/{factory_id}", status_code=status.HTTP_204_NO_CONTENT)
-async def delete_factory(factory_id: int, db: AsyncSession = Depends(get_async_session)):
+async def delete_factory(request: Request, factory_id: int, db: AsyncSession = Depends(get_async_session)):
+    await require_procurement_capability(request, db, "procurement.factories_manage")
     result = await db.execute(select(SupplierFactory).where(SupplierFactory.id == factory_id))
     factory = result.scalars().first()
     if not factory:
@@ -93,7 +98,8 @@ async def list_mold_factories(
     return result.scalars().all()
 
 @router.post("/mold-factories", response_model=MoldFactoryResponse, status_code=status.HTTP_201_CREATED)
-async def create_mold_factory(factory_in: MoldFactoryCreate, db: AsyncSession = Depends(get_async_session)):
+async def create_mold_factory(request: Request, factory_in: MoldFactoryCreate, db: AsyncSession = Depends(get_async_session)):
+    await require_procurement_capability(request, db, "procurement.factories_manage")
     db_factory = MoldFactory(**factory_in.model_dump())
     db.add(db_factory)
     await db.commit()
@@ -110,10 +116,12 @@ async def get_mold_factory(factory_id: int, db: AsyncSession = Depends(get_async
 
 @router.put("/mold-factories/{factory_id}", response_model=MoldFactoryResponse)
 async def update_mold_factory(
-    factory_id: int, 
+    request: Request,
+    factory_id: int,
     factory_in: MoldFactoryUpdate, 
     db: AsyncSession = Depends(get_async_session)
 ):
+    await require_procurement_capability(request, db, "procurement.factories_manage")
     result = await db.execute(select(MoldFactory).where(MoldFactory.id == factory_id))
     db_factory = result.scalars().first()
     if not db_factory:
@@ -129,7 +137,8 @@ async def update_mold_factory(
     return db_factory
 
 @router.delete("/mold-factories/{factory_id}", status_code=status.HTTP_204_NO_CONTENT)
-async def delete_mold_factory(factory_id: int, db: AsyncSession = Depends(get_async_session)):
+async def delete_mold_factory(request: Request, factory_id: int, db: AsyncSession = Depends(get_async_session)):
+    await require_procurement_capability(request, db, "procurement.factories_manage")
     result = await db.execute(select(MoldFactory).where(MoldFactory.id == factory_id))
     factory = result.scalars().first()
     if not factory:

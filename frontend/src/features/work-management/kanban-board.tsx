@@ -36,6 +36,8 @@ interface KanbanBoardProps {
   items: WorkItem[]
   tagDefinitions?: WorkTag[]
   onCreate: (status: WorkItemStatus) => void
+  canCreate?: boolean
+  canMove?: (item: WorkItem) => boolean
   onOpen: (item: WorkItem) => void
   onMove: (item: WorkItem, status: WorkItemStatus) => void
 }
@@ -45,10 +47,12 @@ interface KanbanColumnProps {
   items: WorkItem[]
   tagDefinitions?: WorkTag[]
   onCreate: (status: WorkItemStatus) => void
+  canCreate: boolean
+  canMove: (item: WorkItem) => boolean
   onOpen: (item: WorkItem) => void
 }
 
-function KanbanColumn({ column, items, tagDefinitions = [], onCreate, onOpen }: KanbanColumnProps) {
+function KanbanColumn({ column, items, tagDefinitions = [], onCreate, canCreate, canMove, onOpen }: KanbanColumnProps) {
   const sortable = useSortable({
     id: column.id,
     data: { type: "column", status: column.id },
@@ -90,26 +94,28 @@ function KanbanColumn({ column, items, tagDefinitions = [], onCreate, onOpen }: 
           </span>
         </div>
 
-        <Button
-          variant="ghost"
-          size="icon-xs"
-          onClick={() => onCreate(column.id)}
-          aria-label={`Adicionar em ${column.label}`}
-          className="text-muted-foreground hover:text-foreground cursor-pointer"
-        >
-          <Plus className="size-3.5" />
-        </Button>
+        {canCreate ? (
+          <Button
+            variant="ghost"
+            size="icon-xs"
+            onClick={() => onCreate(column.id)}
+            aria-label={`Adicionar em ${column.label}`}
+            className="text-muted-foreground hover:text-foreground cursor-pointer"
+          >
+            <Plus className="size-3.5" />
+          </Button>
+        ) : null}
       </div>
 
       {/* ── 2. Lista de Cards Sortable ── */}
       <div className="flex flex-1 flex-col gap-2">
         <SortableContext items={items.map((item) => item.id)} strategy={verticalListSortingStrategy}>
           {items.map((item) => (
-            <WorkItemCard key={item.id} item={item} tagDefinitions={tagDefinitions} onOpen={onOpen} />
+            <WorkItemCard key={item.id} item={item} tagDefinitions={tagDefinitions} onOpen={onOpen} canMove={canMove(item)} />
           ))}
         </SortableContext>
 
-        {items.length === 0 ? (
+        {canCreate && items.length === 0 ? (
           <button
             type="button"
             onClick={() => onCreate(column.id)}
@@ -117,7 +123,7 @@ function KanbanColumn({ column, items, tagDefinitions = [], onCreate, onOpen }: 
           >
             <Plus className="mr-1.5 size-3.5" /> Adicionar trabalho
           </button>
-        ) : (
+        ) : canCreate ? (
           <Button
             variant="ghost"
             size="sm"
@@ -126,13 +132,13 @@ function KanbanColumn({ column, items, tagDefinitions = [], onCreate, onOpen }: 
           >
             <Plus className="size-3.5 mr-1.5" /> Adicionar
           </Button>
-        )}
+        ) : null}
       </div>
     </section>
   )
 }
 
-export function KanbanBoard({ items, tagDefinitions = [], onCreate, onOpen, onMove }: KanbanBoardProps) {
+export function KanbanBoard({ items, tagDefinitions = [], onCreate, canCreate = true, canMove = () => true, onOpen, onMove }: KanbanBoardProps) {
   const [columns, setColumns] = useState<WorkflowColumn[]>(WORKFLOW_COLUMNS)
   const [activeItem, setActiveItem] = useState<WorkItem | null>(null)
   const [activeColumn, setActiveColumn] = useState<WorkflowColumn | null>(null)
@@ -187,6 +193,7 @@ export function KanbanBoard({ items, tagDefinitions = [], onCreate, onOpen, onMo
     const item = items.find((candidate) => candidate.id === active.id)
     const targetStatus = over.data.current?.status as WorkItemStatus | undefined
     if (!item || !targetStatus || boardStatus(item.status) === targetStatus) return
+    if (!canMove(item)) return
     onMove(item, targetStatus)
   }
 
@@ -249,6 +256,8 @@ export function KanbanBoard({ items, tagDefinitions = [], onCreate, onOpen, onMo
                 items={itemsByStatus.get(column.id) ?? []}
                 tagDefinitions={tagDefinitions}
                 onCreate={onCreate}
+                canCreate={canCreate}
+                canMove={canMove}
                 onOpen={onOpen}
               />
             ))}

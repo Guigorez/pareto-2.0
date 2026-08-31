@@ -3,8 +3,11 @@ from datetime import datetime, timedelta, timezone
 import pytest
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 from sqlmodel import SQLModel
+from fastapi import HTTPException
 
 from app.core.company import Company
+from app.core.dependencies import RequirePermission
+from app.core.permissions import PermissionsRegistry
 from app.modules.auth.models import Team, TeamCompany, TeamMember
 from app.modules.organization.authorization import CapabilityGrant, EffectiveAccess, combine_grants
 from app.modules.organization.access_service import resolve_effective_access
@@ -26,6 +29,20 @@ from app.modules.organization.models import (
 
 
 NOW = datetime(2026, 8, 29, 12, tzinfo=timezone.utc)
+
+
+def test_legacy_permission_alias_keeps_canonical_guard_compatible():
+    guard = RequirePermission(PermissionsRegistry.PAGE_TASKS.value, "can_view")
+
+    assert guard({
+        "permissions": [{"resource": "Geral / Trabalho", "can_view": True}],
+    })["permissions"]
+
+    with pytest.raises(HTTPException) as error:
+        guard({
+            "permissions": [{"resource": "Geral / Trabalho", "can_view": False}],
+        })
+    assert error.value.status_code == 403
 
 
 def test_company_grant_covers_team_and_own_resources():
@@ -180,6 +197,12 @@ async def test_database_resolver_combines_role_and_active_coverage_grants():
         db.add_all([
             TeamCompany(team_id=team.id, company_id=company.id),
             TeamMember(team_id=team.id, user_id="user-1"),
+            OrganizationTeamMembership(
+                company_id=company.id,
+                team_id=team.id,
+                user_id="user-1",
+                authority_level="supervision",
+            ),
         ])
 
         view_capability = AccessCapability(
@@ -255,6 +278,10 @@ async def test_database_resolver_combines_role_and_active_coverage_grants():
 
         assert access.allows("tasks.view", target_scope="company")
         assert str(team.id) in access.team_ids
+        assert access.allows("tasks.assign", target_scope="team", target_team_id=str(team.id))
+        assert not access.allows("tasks.assign", target_scope="company")
+        assert access.allows("tasks.approve", target_scope="team", target_team_id=str(team.id))
+        assert not access.allows("tasks.approve", target_scope="company")
         assert access.allows("purchase.approve", target_scope="team", target_team_id=str(team.id))
         assert access.explain("purchase.approve", target_scope="team", target_team_id=str(team.id))["source_type"] == "coverage"
 

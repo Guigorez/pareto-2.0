@@ -197,14 +197,14 @@ export default function EtiquetasPage() {
   }, [lastResult, searchTableQuery]);
 
   return (
-    <div className="min-h-screen bg-white text-foreground p-4 sm:p-6 lg:p-8 space-y-6">
+    <div className="min-h-dvh bg-white text-foreground p-3 sm:p-6 lg:p-8 space-y-4 sm:space-y-6 pb-[calc(4rem+env(safe-area-inset-bottom))]">
       
       {/* ── 1. Top Header Executivo ── */}
-      <div className="bg-card border border-border rounded-xl p-5 shadow-2xs">
+      <div className="bg-card border border-border rounded-xl p-4 shadow-2xs sm:p-5">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
           <div>
             <div className="flex items-center gap-2.5 flex-wrap">
-              <h1 className="text-xl font-bold tracking-tight text-foreground font-display">
+              <h1 className="text-lg font-bold tracking-tight text-foreground font-display sm:text-xl">
                 LisaLog & Auditoria de Etiquetas
               </h1>
               <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-blue-500/10 text-blue-700 dark:text-blue-300 border border-blue-500/20 flex items-center gap-1.5 shadow-2xs">
@@ -218,12 +218,12 @@ export default function EtiquetasPage() {
           </div>
 
           {/* Segmented Control de Abas */}
-          <div className="flex items-center gap-1.5 bg-muted/50 p-1 rounded-xl border border-border shadow-2xs">
+          <div className="flex w-full items-center gap-1.5 bg-muted/50 p-1 rounded-xl border border-border shadow-2xs lg:w-auto">
             <button
               type="button"
               onClick={() => setMainTab("validacao")}
               className={cn(
-                "flex items-center gap-2 px-3.5 py-1.5 text-xs font-semibold rounded-lg transition-all cursor-pointer",
+                "flex min-h-11 flex-1 items-center justify-center gap-2 px-2 text-xs font-semibold rounded-lg transition-all cursor-pointer lg:min-h-8 lg:flex-none lg:px-3.5",
                 mainTab === "validacao"
                   ? "bg-zinc-900 text-white dark:bg-white dark:text-zinc-950 shadow-2xs"
                   : "text-muted-foreground hover:text-foreground"
@@ -237,7 +237,7 @@ export default function EtiquetasPage() {
               type="button"
               onClick={() => setMainTab("logistica")}
               className={cn(
-                "flex items-center gap-2 px-3.5 py-1.5 text-xs font-semibold rounded-lg transition-all cursor-pointer",
+                "flex min-h-11 flex-1 items-center justify-center gap-2 px-2 text-xs font-semibold rounded-lg transition-all cursor-pointer lg:min-h-8 lg:flex-none lg:px-3.5",
                 mainTab === "logistica"
                   ? "bg-zinc-900 text-white dark:bg-white dark:text-zinc-950 shadow-2xs"
                   : "text-muted-foreground hover:text-foreground"
@@ -265,7 +265,7 @@ export default function EtiquetasPage() {
                 onDrop={handleDrop}
                 onClick={() => !isExporting && inputRef.current?.click()}
                 className={cn(
-                  "md:w-1/3 p-8 flex flex-col items-center justify-center border-b md:border-b-0 md:border-r border-border border-dashed transition-all cursor-pointer",
+                  "md:w-1/3 p-5 sm:p-8 flex flex-col items-center justify-center border-b md:border-b-0 md:border-r border-border border-dashed transition-all cursor-pointer",
                   isDragOver ? "bg-muted/70" : "bg-muted/20 hover:bg-muted/40",
                   isExporting && "opacity-50 cursor-not-allowed"
                 )}
@@ -299,7 +299,7 @@ export default function EtiquetasPage() {
 
               {/* Resultado do Upload */}
               <div className="md:w-2/3 flex flex-col justify-between bg-card">
-                <div className="px-6 py-4 border-b border-border flex justify-between items-center bg-muted/20">
+                <div className="px-4 py-3 border-b border-border flex justify-between items-center bg-muted/20 sm:px-6 sm:py-4">
                   <div className="flex items-center gap-2">
                     <div className={cn(
                       "w-2 h-2 rounded-full",
@@ -316,11 +316,11 @@ export default function EtiquetasPage() {
                   )}
                 </div>
 
-                <div className="p-6 grid grid-cols-2 sm:grid-cols-4 gap-4 items-center">
+                <div className="p-4 grid grid-cols-2 gap-3 sm:grid-cols-4 sm:gap-4 sm:p-6 items-center">
                   {/* Total de Pedidos */}
                   <div className="space-y-1">
                     <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">Total Pedidos</p>
-                    <p className="text-2xl font-bold font-display text-foreground tabular-nums">
+                    <p className="text-xl font-bold font-display text-foreground tabular-nums sm:text-2xl">
                       {lastResult?.totalRecords ?? "—"}
                     </p>
                   </div>
@@ -328,7 +328,7 @@ export default function EtiquetasPage() {
                   {/* Pedidos Repetidos */}
                   <div className="space-y-1">
                     <p className="text-[10px] font-bold uppercase tracking-wider text-amber-600 dark:text-amber-400">Repetidos</p>
-                    <p className="text-2xl font-bold font-display text-amber-600 dark:text-amber-400 tabular-nums">
+                    <p className="text-xl font-bold font-display text-amber-600 dark:text-amber-400 tabular-nums sm:text-2xl">
                       {lastResult ? (lastResult.duplicateIds.length + lastResult.recycledIds.length) : "—"}
                     </p>
                   </div>
@@ -336,7 +336,7 @@ export default function EtiquetasPage() {
                   {/* Com Divergências */}
                   <div className="space-y-1">
                     <p className="text-[10px] font-bold uppercase tracking-wider text-orange-600 dark:text-orange-400">Divergentes</p>
-                    <p className="text-2xl font-bold font-display text-orange-600 dark:text-orange-400 tabular-nums">
+                    <p className="text-xl font-bold font-display text-orange-600 dark:text-orange-400 tabular-nums sm:text-2xl">
                       {lastResult ? (() => {
                         const validStatuses = ['READY_TO_SHIP', 'invoice_pending', 'approved', 'APPROVED', 'PRINTED', 'SHIPPED', 'INVOICED'];
                         return lastResult.records.filter(r => {
@@ -350,7 +350,7 @@ export default function EtiquetasPage() {
                   {/* Não Encontrados */}
                   <div className="space-y-1">
                     <p className="text-[10px] font-bold uppercase tracking-wider text-rose-600 dark:text-rose-400">Não no ERP</p>
-                    <p className="text-2xl font-bold font-display text-rose-600 dark:text-rose-400 tabular-nums">
+                    <p className="text-xl font-bold font-display text-rose-600 dark:text-rose-400 tabular-nums sm:text-2xl">
                       {lastResult?.missingIds.length ?? "—"}
                     </p>
                   </div>
@@ -362,10 +362,10 @@ export default function EtiquetasPage() {
                       Conferência finalizada com {lastResult.totalRecords} itens processados.
                     </span>
                     <Button
-                      size="sm"
+                      size="touch"
                       disabled={isDownloading}
                       onClick={handleDownload}
-                      className="h-7 px-3 text-xs font-semibold bg-zinc-900 text-white dark:bg-white dark:text-zinc-950 hover:bg-zinc-800 rounded-lg shadow-2xs gap-1.5 cursor-pointer"
+                      className="h-11 px-3 text-xs font-semibold bg-zinc-900 text-white dark:bg-white dark:text-zinc-950 hover:bg-zinc-800 rounded-lg shadow-2xs gap-1.5 cursor-pointer sm:h-7"
                     >
                       {isDownloading ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Download className="w-3.5 h-3.5" />}
                       <span>Baixar Planilha Formatada (Excel)</span>

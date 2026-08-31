@@ -9,6 +9,7 @@ from fastapi import APIRouter, Depends, File, HTTPException, Query, Request, Upl
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.dependencies import get_tenant_db
+from app.modules.finance.access import require_finance_capability
 
 from .schemas import (
     MARKETPLACE_CHOICES,
@@ -51,6 +52,7 @@ async def upload_marketplace_file(
     Recebe uma planilha de marketplace, processa e persiste os resultados.
     Retorna as metricas calculadas e os registros individuais.
     """
+    await require_finance_capability(request, session, "finance.marketplace_manage")
     _validate_marketplace(marketplace)
 
     filename = file.filename or "upload"
@@ -144,6 +146,7 @@ async def delete_marketplace_upload(
     session: AsyncSession = Depends(get_tenant_db),
 ):
     """Remove um upload e todos os registros associados."""
+    await require_finance_capability(request, session, "finance.marketplace_manage")
     company_id: int = request.state.company["id"]
 
     deleted = await MarketplaceService.delete_upload(
@@ -213,6 +216,7 @@ async def confirm_consolidation(
     O usuario controla quais matches aceitar (accepted_match_ids) e quais vendas
     marcar como canceladas (cancel_sale_ids).
     """
+    await require_finance_capability(request, session, "finance.marketplace_confirm")
     company_id: int = request.state.company["id"]
 
     try:

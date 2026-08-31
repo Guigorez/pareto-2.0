@@ -1,6 +1,11 @@
 import { useUserContext } from '@/context/UserContext'
 import { type PermissionResource } from '@/config/permissions'
 
+const PERMISSION_ALIASES: Partial<Record<PermissionResource, string[]>> = {
+  'Geral / Tarefas': ['Geral / Trabalho'],
+  'Marketing / Anúncios (ADS)': ['Marketing / Dashboard'],
+}
+
 interface UserPermission {
   resource: PermissionResource
   can_view?: boolean
@@ -20,7 +25,8 @@ export function useRBAC() {
 
     // Checagem das permissões específicas cadastradas lá na página de Roles
     const permissions = (currentUser.permissions || []) as UserPermission[]
-    const perm = permissions.find((p) => p.resource === resource)
+    const acceptedResources = new Set([resource, ...(PERMISSION_ALIASES[resource] || [])])
+    const perm = permissions.find((p) => acceptedResources.has(p.resource))
     
     if (!perm) return false
     return !!perm[action]

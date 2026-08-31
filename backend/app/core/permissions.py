@@ -22,3 +22,12 @@ class PermissionsRegistry(str, Enum):
 
     PAGE_SYSTEM_SETTINGS = 'Sistema / Configuração'
     PAGE_SYSTEM_AUDIT = 'Sistema / Auditoria'
+
+
+# Temporary compatibility aliases for resources created before the canonical
+# names were aligned between the frontend and backend. They can be removed
+# after the legacy role-permission rows have been migrated.
+PERMISSION_ALIASES: dict[str, tuple[str, ...]] = {
+    PermissionsRegistry.PAGE_TASKS.value: ('Geral / Trabalho',),
+    PermissionsRegistry.PAGE_MARKETING_ADS.value: ('Marketing / Dashboard',),
+}

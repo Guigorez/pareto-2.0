@@ -19,6 +19,7 @@ interface WorkItemCardProps {
   onOpen?: (item: WorkItem) => void
   isOverlay?: boolean
   tagDefinitions?: WorkTag[]
+  canMove?: boolean
 }
 
 function getInitials(name: string): string {
@@ -38,10 +39,12 @@ export const WorkItemCardView = memo(function WorkItemCardView({
   item,
   isOverlay = false,
   tagDefinitions = [],
+  canMove = true,
 }: {
   item: WorkItem
   isOverlay?: boolean
   tagDefinitions?: WorkTag[]
+  canMove?: boolean
 }) {
   const completedSubtasks = item.subtasks.filter((subtask) => subtask.completed).length
   const overdue = isOverdue(item)
@@ -54,7 +57,9 @@ export const WorkItemCardView = memo(function WorkItemCardView({
         "relative select-none rounded-lg border bg-card p-3 transition-colors",
         isOverlay
           ? "cursor-grabbing border-border shadow-xl bg-card ring-1 ring-border/50"
-          : "border-border shadow-2xs hover:border-primary/40 hover:shadow-sm cursor-grab active:cursor-grabbing",
+          : canMove
+            ? "border-border shadow-2xs hover:border-primary/40 hover:shadow-sm cursor-grab active:cursor-grabbing"
+            : "border-border shadow-2xs",
         item.status === "blocked" && "border-rose-300/80 bg-rose-50/40 dark:border-rose-900/80 dark:bg-rose-950/20",
       )}
     >
@@ -133,10 +138,11 @@ export const WorkItemCardView = memo(function WorkItemCardView({
   )
 })
 
-export const WorkItemCard = memo(function WorkItemCard({ item, onOpen, tagDefinitions = [] }: WorkItemCardProps) {
+export const WorkItemCard = memo(function WorkItemCard({ item, onOpen, tagDefinitions = [], canMove = true }: WorkItemCardProps) {
   const sortable = useSortable({
     id: item.id,
     data: { type: "work-item", status: boardStatus(item.status) },
+    disabled: !canMove,
   })
 
   return (
@@ -154,7 +160,7 @@ export const WorkItemCard = memo(function WorkItemCard({ item, onOpen, tagDefini
       {...sortable.attributes}
       {...sortable.listeners}
     >
-      <WorkItemCardView item={item} tagDefinitions={tagDefinitions} />
+      <WorkItemCardView item={item} tagDefinitions={tagDefinitions} canMove={canMove} />
     </article>
   )
 })

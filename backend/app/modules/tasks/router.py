@@ -27,6 +27,8 @@ from app.modules.tasks.schemas import (
     CalendarEventResponse,
     CalendarEventUpdate,
     TaskCreate,
+    TaskApprovalDecision,
+    TaskResponse,
     TaskTagCreate,
     TaskTagResponse,
     TaskUpdate,
@@ -65,6 +67,23 @@ def _column_audit_snapshot(column) -> dict:
     return {"id": column.id, "title": column.title, "order": column.order, "color": column.color}
 
 
+def _require_task_capability(actor: dict, capability: str) -> None:
+    """Enforce a task-management capability at the API boundary.
+
+    The service repeats this check when an effective-access object is passed,
+    while this small guard keeps FastAPI responses consistent for every route.
+    """
+
+    organization_access = actor.get("organization_access")
+    if organization_access is None or not organization_access.allows(
+        capability, target_scope="company"
+    ):
+        raise HTTPException(
+            status_code=403,
+            detail=f"Permissão necessária: {capability}.",
+        )
+
+
 # =============================================================================
 # BOARD ENDPOINTS
 # =============================================================================
@@ -87,12 +106,14 @@ async def create_board(
 ):
     """Create a new task board."""
     actor = await resolve_task_actor(request, db)
+    _require_task_capability(actor, "tasks.boards_manage")
     try:
         board = await service.create_board(
             db,
             request.state.company["id"],
             board_data,
             actor_role=actor["role"],
+            organization_access=actor.get("organization_access"),
         )
         record_audit_event(
             db,
@@ -125,11 +146,35 @@ def _assert_team_access(actor: dict, team_id: Optional[str]) -> None:
 @router.get("/supervisors", response_model=List[UserSchema])
 async def list_supervisors(
     request: Request,
+    team_id: Optional[str] = Query(None, description="Filtra a supervisão por time"),
     db: AsyncSession = Depends(get_async_session),
 ):
     """List supervisors available for optional task oversight."""
     await resolve_task_actor(request, db)
-    return await service.get_supervisors(db, request.state.company["id"])
+    return await service.get_supervisors(db, request.state.company["id"], team_id=team_id)
+
+
+@router.get("/supervision-queue", response_model=List[TaskResponse])
+async def list_supervision_queue(
+    request: Request,
+    db: AsyncSession = Depends(get_async_session),
+):
+    """List actionable shared work for the authenticated supervisor."""
+    actor = await resolve_task_actor(request, db)
+    access = actor.get("organization_access")
+    if (
+        actor["role"] not in {"admin", "administrator", "administrador"}
+        and (access is None or not {"tasks.assign", "tasks.approve"}.intersection(access.capability_keys))
+    ):
+        raise HTTPException(status_code=403, detail="Permissão de supervisão necessária.")
+    queue = await service.get_supervision_queue(
+        db,
+        request.state.company["id"],
+        actor_id=actor["id"],
+        actor_role=actor["role"],
+        organization_access=actor.get("organization_access"),
+    )
+    return [service.task_to_response(task) for task in queue]
 
 
 @router.get("/tags", response_model=List[TaskTagResponse])
@@ -150,12 +195,14 @@ async def create_task_tag(
 ):
     """Create a colored label for the active company."""
     actor = await resolve_task_actor(request, db)
+    _require_task_capability(actor, "tasks.tags_manage")
     try:
         tag = await service.create_task_tag(
             db,
             request.state.company["id"],
             tag_data,
             actor_role=actor["role"],
+            organization_access=actor.get("organization_access"),
         )
         record_audit_event(
             db,
@@ -226,6 +273,106 @@ async def get_task(
         organization_access=actor.get("organization_access"),
     ):
         raise HTTPException(status_code=404, detail="Task not found")
+    return service.task_to_response(task)
+
+
+@router.post("/tasks/{task_id}/review", response_model=TaskResponse)
+async def submit_task_review(
+    task_id: int,
+    request: Request,
+    db: AsyncSession = Depends(get_async_session),
+):
+    """Submit a task for supervisory review without changing its Kanban lane."""
+    actor = await resolve_task_actor(request, db)
+    existing = await service.get_task_by_id(db, task_id, request.state.company["id"])
+    if not existing or not service.can_view_task(
+        existing,
+        actor_id=actor["id"],
+        actor_role=actor["role"],
+        actor_teams=actor["team_ids"],
+        actor_is_superuser=actor["is_superuser"],
+        organization_access=actor.get("organization_access"),
+    ):
+        raise HTTPException(status_code=404, detail="Task not found")
+    try:
+        task = await service.submit_task_for_review(
+            db,
+            task_id,
+            request.state.company["id"],
+            actor_id=actor["id"],
+            actor_role=actor["role"],
+            actor_teams=actor["team_ids"],
+            organization_access=actor.get("organization_access"),
+        )
+    except PermissionError as exc:
+        raise HTTPException(status_code=403, detail=str(exc))
+    except ValueError as exc:
+        raise HTTPException(status_code=409, detail=str(exc))
+    if not task:
+        raise HTTPException(status_code=404, detail="Task not found")
+    record_audit_event(
+        db,
+        company_id=request.state.company["id"],
+        action="task.review_requested",
+        entity_type="task",
+        entity_id=task.id,
+        entity_label_snapshot=task.title,
+        changes={"approval_state": task.approval_state},
+        **_audit_request_context(request),
+    )
+    return service.task_to_response(task)
+
+
+@router.post("/tasks/{task_id}/approval", response_model=TaskResponse)
+async def decide_task_approval(
+    task_id: int,
+    decision: TaskApprovalDecision,
+    request: Request,
+    db: AsyncSession = Depends(get_async_session),
+):
+    """Approve, request changes or reopen a task through supervisory authority."""
+    actor = await resolve_task_actor(request, db)
+    existing = await service.get_task_by_id(db, task_id, request.state.company["id"])
+    if not existing or not service.can_view_task(
+        existing,
+        actor_id=actor["id"],
+        actor_role=actor["role"],
+        actor_teams=actor["team_ids"],
+        actor_is_superuser=actor["is_superuser"],
+        organization_access=actor.get("organization_access"),
+    ):
+        raise HTTPException(status_code=404, detail="Task not found")
+    try:
+        task = await service.decide_task_approval(
+            db,
+            task_id,
+            request.state.company["id"],
+            decision.decision,
+            decision.reason,
+            actor_id=actor["id"],
+            actor_role=actor["role"],
+            organization_access=actor.get("organization_access"),
+        )
+    except PermissionError as exc:
+        raise HTTPException(status_code=403, detail=str(exc))
+    except ValueError as exc:
+        raise HTTPException(status_code=409, detail=str(exc))
+    if not task:
+        raise HTTPException(status_code=404, detail="Task not found")
+    record_audit_event(
+        db,
+        company_id=request.state.company["id"],
+        action="task.approval_decided",
+        entity_type="task",
+        entity_id=task.id,
+        entity_label_snapshot=task.title,
+        changes={
+            "decision": decision.decision,
+            "approval_state": task.approval_state,
+            "reason": decision.reason,
+        },
+        **_audit_request_context(request),
+    )
     return service.task_to_response(task)
 
 
@@ -437,7 +584,14 @@ async def create_event(
     db: AsyncSession = Depends(get_async_session)
 ):
     """Create a new calendar event."""
-    event = await service.create_event(db, request.state.company["id"], event_data)
+    actor = await resolve_task_actor(request, db)
+    _require_task_capability(actor, "tasks.calendar_manage")
+    event = await service.create_event(
+        db,
+        request.state.company["id"],
+        event_data,
+        organization_access=actor.get("organization_access"),
+    )
     record_audit_event(
         db,
         company_id=request.state.company["id"],
@@ -459,11 +613,19 @@ async def update_event(
     db: AsyncSession = Depends(get_async_session)
 ):
     """Update an existing calendar event."""
+    actor = await resolve_task_actor(request, db)
+    _require_task_capability(actor, "tasks.calendar_manage")
     existing = await service.get_event_by_id(db, event_id, request.state.company["id"])
     if not existing:
         raise HTTPException(status_code=404, detail="Event not found")
     before = _calendar_event_audit_snapshot(existing)
-    event = await service.update_event(db, event_id, request.state.company["id"], event_data)
+    event = await service.update_event(
+        db,
+        event_id,
+        request.state.company["id"],
+        event_data,
+        organization_access=actor.get("organization_access"),
+    )
     if not event:
         raise HTTPException(status_code=404, detail="Event not found")
     record_audit_event(
@@ -490,6 +652,8 @@ async def delete_event(
     db: AsyncSession = Depends(get_async_session)
 ):
     """Delete a calendar event."""
+    actor = await resolve_task_actor(request, db)
+    _require_task_capability(actor, "tasks.calendar_manage")
     event = await service.get_event_by_id(db, event_id, request.state.company["id"])
     if not event:
         raise HTTPException(status_code=404, detail="Event not found")
@@ -504,7 +668,12 @@ async def delete_event(
         changes=snapshot,
         **_audit_request_context(request),
     )
-    deleted = await service.delete_event(db, event_id, request.state.company["id"])
+    deleted = await service.delete_event(
+        db,
+        event_id,
+        request.state.company["id"],
+        organization_access=actor.get("organization_access"),
+    )
     if not deleted:
         raise HTTPException(status_code=404, detail="Event not found")
     return None
@@ -530,7 +699,14 @@ async def create_column(
     db: AsyncSession = Depends(get_async_session)
 ):
     """Create a new column."""
-    column = await service.create_column(db, request.state.company["id"], column_data)
+    actor = await resolve_task_actor(request, db)
+    _require_task_capability(actor, "tasks.columns_manage")
+    column = await service.create_column(
+        db,
+        request.state.company["id"],
+        column_data,
+        organization_access=actor.get("organization_access"),
+    )
     record_audit_event(
         db,
         company_id=request.state.company["id"],
@@ -552,12 +728,20 @@ async def update_column(
     db: AsyncSession = Depends(get_async_session)
 ):
     """Update a column."""
+    actor = await resolve_task_actor(request, db)
+    _require_task_capability(actor, "tasks.columns_manage")
     columns = await service.get_columns(db, request.state.company["id"])
     existing = next((item for item in columns if str(item.id) == str(column_id)), None)
     if not existing:
         raise HTTPException(status_code=404, detail="Column not found")
     before = _column_audit_snapshot(existing)
-    column = await service.update_column(db, column_id, request.state.company["id"], column_data)
+    column = await service.update_column(
+        db,
+        column_id,
+        request.state.company["id"],
+        column_data,
+        organization_access=actor.get("organization_access"),
+    )
     if not column:
         raise HTTPException(status_code=404, detail="Column not found")
     record_audit_event(
@@ -584,6 +768,8 @@ async def delete_column(
     db: AsyncSession = Depends(get_async_session)
 ):
     """Delete a column."""
+    actor = await resolve_task_actor(request, db)
+    _require_task_capability(actor, "tasks.columns_manage")
     columns = await service.get_columns(db, request.state.company["id"])
     column = next((item for item in columns if str(item.id) == str(column_id)), None)
     if not column:
@@ -599,7 +785,12 @@ async def delete_column(
         changes=snapshot,
         **_audit_request_context(request),
     )
-    deleted = await service.delete_column(db, column_id, request.state.company["id"])
+    deleted = await service.delete_column(
+        db,
+        column_id,
+        request.state.company["id"],
+        organization_access=actor.get("organization_access"),
+    )
     if not deleted:
         raise HTTPException(status_code=404, detail="Column not found")
     return None

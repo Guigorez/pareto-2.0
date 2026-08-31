@@ -5,7 +5,7 @@ Pydantic schemas for request/response validation.
 """
 
 from datetime import date, datetime
-from typing import List, Optional
+from typing import List, Literal, Optional
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -75,9 +75,22 @@ class TaskUpdate(BaseModel):
     subtasks: Optional[List[SubtaskSchema]] = None
 
 
+class TaskApprovalDecision(BaseModel):
+    """Supervisor decision kept separate from the Kanban status."""
+
+    decision: Literal["approve", "changes_requested", "reopen"]
+    reason: Optional[str] = Field(default=None, max_length=1000)
+
+
 class TaskResponse(TaskBase):
     """Schema for task response."""
     id: int
+    approval_state: str
+    approval_requested_by: Optional[str] = None
+    approval_requested_at: Optional[datetime] = None
+    approval_decided_by: Optional[str] = None
+    approval_decided_at: Optional[datetime] = None
+    approval_reason: Optional[str] = None
     created_at: datetime
     updated_at: datetime
 

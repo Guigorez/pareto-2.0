@@ -162,7 +162,7 @@ export const SalesProductsTable = memo(function SalesProductsTable({
 
     return (
         <div id="products-table" className="border border-border rounded-lg bg-card overflow-hidden shadow-2xs min-w-0 w-full">
-            <div className="px-6 py-4 flex items-center justify-between gap-4 border-b border-border bg-muted/20">
+            <div className="px-4 py-3 sm:px-6 sm:py-4 flex items-center justify-between gap-3 border-b border-border bg-muted/20">
                 <h3 className="text-sm font-semibold text-foreground tracking-tight">Produtos Vendidos</h3>
                 <LastSyncBadge dataUpdatedAt={dataUpdatedAt} />
             </div>
@@ -176,12 +176,12 @@ export const SalesProductsTable = memo(function SalesProductsTable({
                             setProductSearch(event.target.value)
                             setCurrentPage(1)
                         }}
-                        className="h-8 px-3 text-xs bg-card border border-border rounded-lg placeholder:text-muted-foreground text-foreground shadow-none"
+                        className="h-11 sm:h-8 px-3 text-sm sm:text-xs bg-card border border-border rounded-lg placeholder:text-muted-foreground text-foreground shadow-none"
                     />
                 </div>
             </div>
 
-            <div className="w-full overflow-x-auto">
+            <div className="hidden md:block w-full overflow-x-auto">
                 <table className="w-full text-left border-collapse font-sans">
                     <thead>
                         <tr className="border-b border-border text-xs font-semibold text-foreground bg-card">
@@ -282,14 +282,99 @@ export const SalesProductsTable = memo(function SalesProductsTable({
                 </table>
             </div>
 
-            <div className="border-t border-border px-6 py-3 flex items-center justify-between flex-wrap gap-4 text-xs text-muted-foreground">
+            {/* Mobile summary cards keep the primary sales signals visible without
+                forcing a six-column table into a narrow viewport. */}
+            <div className="md:hidden divide-y divide-border">
+                {filteredAndSortedProducts.length === 0 ? (
+                    <div className="px-4 py-10 text-center text-sm text-muted-foreground">
+                        Nenhum produto encontrado.
+                    </div>
+                ) : (
+                    paginatedProducts.map((product, index) => {
+                        const margin = product.margin_percent || 0
+                        const imageUrl = product.image_url || null
+                        const isExpanded = expandedSku === product.product_sku
+
+                        return (
+                            <div key={product.product_sku || index} className="px-4 py-4">
+                                <button
+                                    type="button"
+                                    aria-expanded={isExpanded}
+                                    aria-label={`${isExpanded ? 'Recolher' : 'Abrir'} detalhes de ${product.product_name}`}
+                                    onClick={() => setExpandedSku(isExpanded ? null : (product.product_sku || null))}
+                                    className="flex w-full items-start gap-3 text-left"
+                                >
+                                    <div className="mt-0.5 flex size-11 shrink-0 items-center justify-center overflow-hidden rounded-full border border-border bg-muted/60 text-muted-foreground">
+                                        {imageUrl ? (
+                                            <Image src={imageUrl} alt="" width={44} height={44} className="h-full w-full object-cover" />
+                                        ) : (
+                                            <Package className="size-5" />
+                                        )}
+                                    </div>
+                                    <div className="min-w-0 flex-1">
+                                        <div className="flex items-start justify-between gap-3">
+                                            <div className="min-w-0">
+                                                <p className="truncate text-sm font-semibold text-foreground">{product.product_name}</p>
+                                                <p className="mt-0.5 truncate text-xs font-mono text-muted-foreground">{product.product_sku || `SKU-${startIndex + index + 1}`}</p>
+                                            </div>
+                                            <span className={cn(
+                                                'shrink-0 rounded-full border px-2 py-1 text-xs font-semibold tabular-nums',
+                                                margin >= 15
+                                                    ? 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-400 dark:border-emerald-800/40'
+                                                    : margin > 0
+                                                        ? 'bg-blue-50 text-blue-700 border-blue-200 dark:bg-blue-950/40 dark:text-blue-400 dark:border-blue-800/40'
+                                                        : 'bg-rose-50 text-rose-700 border-rose-200 dark:bg-rose-950/40 dark:text-rose-400 dark:border-rose-800/40',
+                                            )}>
+                                                {margin.toFixed(1)}%
+                                            </span>
+                                        </div>
+                                    </div>
+                                </button>
+                                <div className="ml-14 mt-3 grid grid-cols-2 gap-x-4 gap-y-2 text-xs">
+                                    <div>
+                                        <span className="block text-muted-foreground">Faturamento</span>
+                                        <span className="font-semibold tabular-nums text-foreground">{formatCurrencyWithCents(product.total_revenue)}</span>
+                                    </div>
+                                    <div>
+                                        <span className="block text-muted-foreground">Itens</span>
+                                        <span className="font-semibold tabular-nums text-foreground">{formatNumber(product.items_sold || product.orders_count)}</span>
+                                        <span className="ml-1 text-muted-foreground">({formatNumber(product.orders_count)} ped.)</span>
+                                    </div>
+                                    <div>
+                                        <span className="block text-muted-foreground">ACOS</span>
+                                        <span className="font-medium tabular-nums text-foreground">{product.acos ? `${product.acos.toFixed(1)}%` : '0.0%'}</span>
+                                    </div>
+                                    <div>
+                                        <span className="block text-muted-foreground">TACOS</span>
+                                        <span className="font-medium tabular-nums text-foreground">{product.tacos ? `${product.tacos.toFixed(1)}%` : '0.0%'}</span>
+                                    </div>
+                                </div>
+                                {isExpanded && (
+                                    <div className="ml-14 mt-3 space-y-2">
+                                        <ProductChannelBreakdown
+                                            sku={product.product_sku || ''}
+                                            productName={product.product_name}
+                                            imageUrl={imageUrl}
+                                            startDate={startDate}
+                                            endDate={endDate}
+                                            renderMode="cards"
+                                        />
+                                    </div>
+                                )}
+                            </div>
+                        )
+                    })
+                )}
+            </div>
+
+            <div className="border-t border-border px-4 py-3 sm:px-6 flex flex-col sm:flex-row items-stretch sm:items-center justify-between flex-wrap gap-3 sm:gap-4 text-xs text-muted-foreground">
                 <div className="flex items-center gap-2">
                     <span className="text-xs text-muted-foreground">Rows per page</span>
                     <DropdownMenu>
                         <DropdownMenuTrigger asChild>
                             <button
                                 type="button"
-                                className="h-[26px] px-2 bg-transparent border border-border rounded-md text-xs text-foreground flex items-center gap-1.5 hover:bg-muted/40 transition-colors cursor-pointer"
+                                className="min-h-11 sm:h-[26px] px-2 bg-transparent border border-border rounded-md text-xs text-foreground flex items-center gap-1.5 hover:bg-muted/40 transition-colors cursor-pointer"
                             >
                                 <span>{pageSize}</span>
                                 <ChevronDown className="w-3 h-3 text-muted-foreground" />
@@ -315,7 +400,7 @@ export const SalesProductsTable = memo(function SalesProductsTable({
                     </DropdownMenu>
                 </div>
 
-                <div className="flex items-center gap-4">
+                <div className="flex items-center justify-between gap-3 sm:gap-4">
                     <span className="text-xs text-muted-foreground tabular-nums">
                         {filteredAndSortedProducts.length === 0 ? '0 of 0' : `${startIndex + 1} - ${endIndex} of ${filteredAndSortedProducts.length}`}
                     </span>
@@ -325,7 +410,7 @@ export const SalesProductsTable = memo(function SalesProductsTable({
                             aria-label="Página anterior"
                             disabled={safeCurrentPage <= 1}
                             onClick={() => setCurrentPage((page) => Math.max(page - 1, 1))}
-                            className="w-[26px] h-[26px] rounded-md border border-border bg-transparent hover:bg-muted/40 disabled:opacity-30 disabled:pointer-events-none flex items-center justify-center text-muted-foreground transition-colors cursor-pointer"
+                            className="size-11 sm:size-[26px] rounded-md border border-border bg-transparent hover:bg-muted/40 disabled:opacity-30 disabled:pointer-events-none flex items-center justify-center text-muted-foreground transition-colors cursor-pointer"
                         >
                             <ChevronLeft className="w-3 h-3" />
                         </button>
@@ -343,7 +428,7 @@ export const SalesProductsTable = memo(function SalesProductsTable({
                                             type="button"
                                             onClick={() => setCurrentPage(page)}
                                             className={cn(
-                                                'w-[26px] h-[26px] text-xs rounded-md flex items-center justify-center transition-colors cursor-pointer',
+                                                'size-11 sm:size-[26px] text-xs rounded-md flex items-center justify-center transition-colors cursor-pointer',
                                                 safeCurrentPage === page
                                                     ? 'border border-border bg-transparent text-foreground font-bold'
                                                     : 'text-muted-foreground hover:text-foreground font-normal',
@@ -360,7 +445,7 @@ export const SalesProductsTable = memo(function SalesProductsTable({
                             aria-label="Próxima página"
                             disabled={safeCurrentPage >= totalPages}
                             onClick={() => setCurrentPage((page) => Math.min(page + 1, totalPages))}
-                            className="w-[26px] h-[26px] rounded-md border border-border bg-transparent hover:bg-muted/40 disabled:opacity-30 disabled:pointer-events-none flex items-center justify-center text-muted-foreground transition-colors cursor-pointer"
+                            className="size-11 sm:size-[26px] rounded-md border border-border bg-transparent hover:bg-muted/40 disabled:opacity-30 disabled:pointer-events-none flex items-center justify-center text-muted-foreground transition-colors cursor-pointer"
                         >
                             <ChevronRight className="w-3 h-3" />
                         </button>

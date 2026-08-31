@@ -443,13 +443,13 @@ export default function SOPExplorer() {
   };
 
   return (
-    <div className="w-full min-h-screen bg-white text-foreground pb-12">
+    <div className="w-full min-h-dvh bg-white text-foreground pb-[calc(4rem+env(safe-area-inset-bottom))]">
       {/* ── Top Action Bar (Sticky) ── */}
-      <div className="sticky top-0 z-30 bg-white border-b border-border py-3 mb-6">
+      <div className="sticky top-[calc(3.5rem+env(safe-area-inset-top))] md:top-14 z-30 bg-white border-b border-border py-3 mb-6">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 w-full">
           <div>
             <div className="flex items-center gap-2">
-              <h1 className="text-lg font-semibold tracking-tight text-foreground font-display">
+              <h1 className="text-base sm:text-lg font-semibold tracking-tight text-foreground font-display">
                 Planejamento S&OP
               </h1>
             </div>
@@ -458,7 +458,7 @@ export default function SOPExplorer() {
             </p>
           </div>
 
-          <div className="flex items-center gap-2.5 flex-wrap">
+          <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2.5 w-full md:w-auto">
             {activeSheet && (
               <>
                 {/* Nala AI Planning Copilot Trigger */}
@@ -478,7 +478,7 @@ export default function SOPExplorer() {
                   size="sm"
                   onClick={handleExport}
                   disabled={loading || isExporting}
-                  className="h-8 px-3 text-xs font-medium bg-white border border-border hover:bg-muted/40 text-foreground gap-1.5 shadow-2xs rounded-lg cursor-pointer"
+                  className="min-h-11 md:min-h-0 md:h-8 w-full sm:w-auto px-3 text-xs font-medium bg-white border border-border hover:bg-muted/40 text-foreground gap-1.5 shadow-2xs rounded-lg cursor-pointer"
                 >
                   {isExporting ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Download className="w-3.5 h-3.5 text-muted-foreground" />}
                   Exportar Compras
@@ -489,7 +489,7 @@ export default function SOPExplorer() {
                   onClick={handleSave}
                   disabled={pendingUpdates.size === 0 || isSaving}
                   className={cn(
-                    "h-8 px-4 text-xs font-semibold gap-1.5 shadow-2xs rounded-lg cursor-pointer transition-all",
+                    "min-h-11 md:min-h-0 md:h-8 w-full sm:w-auto px-4 text-xs font-semibold gap-1.5 shadow-2xs rounded-lg cursor-pointer transition-all",
                     pendingUpdates.size > 0
                       ? "bg-emerald-600 hover:bg-emerald-700 text-white shadow-md animate-pulse"
                       : "bg-zinc-900 text-white hover:bg-zinc-800 dark:bg-white dark:text-zinc-950 dark:hover:bg-zinc-100"
@@ -504,7 +504,7 @@ export default function SOPExplorer() {
         </div>
 
         {/* ── Top-Level View Switcher (Matriz S&OP vs Fluxo de Caixa) ── */}
-        <div className="flex items-center gap-2 mt-3 pt-3 border-t border-border">
+        <div className="flex items-center gap-2 mt-3 pt-3 border-t border-border overflow-x-auto pb-1">
           <button
             onClick={() => setMainViewMode("matrix")}
             className={cn(

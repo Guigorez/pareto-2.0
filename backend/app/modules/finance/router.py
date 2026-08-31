@@ -14,6 +14,7 @@ from app.core.time import utcnow
 from app.modules.audit.service import audit_request_context, record_audit_event
 from app.modules.sales.product_filters import is_animoshop_company
 
+from .access import require_finance_capability
 from .boleto_parser import (
     decodificar_linha_digitavel,
     extrair_dados_boleto_de_pdf,
@@ -57,8 +58,6 @@ _AUDIT_POSTING_FIELDS = (
     "beneficiary",
     "payment_method",
 )
-
-
 def _posting_audit_snapshot(posting: FinancialPosting) -> dict:
     return {
         field: getattr(posting, field)
@@ -104,12 +103,14 @@ def _map_to_schema(posting: FinancialPosting, category_map: Dict[int, str]) -> P
 
     return PostingRead(**data)
 
+
 @router.post("/postings", response_model=PostingRead)
 async def create_posting(
     request: Request,
     posting_in: PostingCreate,
     session: AsyncSession = Depends(get_async_session)
 ):
+    await require_finance_capability(request, session, "finance.manage")
     company_id = request.state.company["id"]
     posting = await FinanceService.create_posting(session, posting_in, company_id)
     record_audit_event(
@@ -174,6 +175,7 @@ async def update_posting(
     posting_in: PostingUpdate,
     session: AsyncSession = Depends(get_async_session)
 ):
+    await require_finance_capability(request, session, "finance.manage")
     company_id = request.state.company["id"]
     posting = await FinanceService.get_posting(session, posting_id, company_id)
     if not posting:
@@ -203,6 +205,7 @@ async def delete_posting(
     posting_id: int,
     session: AsyncSession = Depends(get_async_session)
 ):
+    await require_finance_capability(request, session, "finance.manage")
     company_id = request.state.company["id"]
     posting = await FinanceService.get_posting(session, posting_id, company_id)
     if not posting:
@@ -229,6 +232,7 @@ async def create_category(
     category_in: CategoryCreate,
     session: AsyncSession = Depends(get_async_session)
 ):
+    await require_finance_capability(request, session, "finance.categories_manage")
     company_id = request.state.company["id"]
     category = await CategoryService.create_category(session, category_in, company_id)
     record_audit_event(
@@ -268,6 +272,7 @@ async def create_dre_subcategory(
     payload: DRESubcategoryCreate,
     session: AsyncSession = Depends(get_async_session),
 ):
+    await require_finance_capability(request, session, "finance.dre_manage")
     company_id = request.state.company["id"]
     item = await FinanceService.create_dre_subcategory(session, company_id, payload)
     record_audit_event(
@@ -290,6 +295,7 @@ async def update_dre_subcategory(
     payload: DRESubcategoryUpdate,
     session: AsyncSession = Depends(get_async_session),
 ):
+    await require_finance_capability(request, session, "finance.dre_manage")
     company_id = request.state.company["id"]
     item = await FinanceService.get_dre_subcategory(session, company_id, subcategory_id)
     if not item:
@@ -319,6 +325,7 @@ async def delete_dre_subcategory(
     subcategory_id: int,
     session: AsyncSession = Depends(get_async_session),
 ):
+    await require_finance_capability(request, session, "finance.dre_manage")
     company_id = request.state.company["id"]
     item = await FinanceService.get_dre_subcategory(session, company_id, subcategory_id)
     if not item:
@@ -358,6 +365,7 @@ async def update_category(
     category_in: CategoryUpdate,
     session: AsyncSession = Depends(get_async_session)
 ):
+    await require_finance_capability(request, session, "finance.categories_manage")
     company_id = request.state.company["id"]
     category = await CategoryService.get_category(session, category_id, company_id)
     if not category:
@@ -387,6 +395,7 @@ async def delete_category(
     category_id: int,
     session: AsyncSession = Depends(get_async_session)
 ):
+    await require_finance_capability(request, session, "finance.categories_manage")
     company_id = request.state.company["id"]
     category = await CategoryService.get_category(session, category_id, company_id)
     if not category:
@@ -473,7 +482,9 @@ async def get_dre_comparative(
 async def upload_file(
     request: Request,
     file: UploadFile = File(...),
+    session: AsyncSession = Depends(get_async_session),
 ):
+    await require_finance_capability(request, session, "finance.manage")
     company_id = request.state.company["id"]
     
     # M4: Validation
@@ -514,7 +525,9 @@ async def upload_file(
 async def parse_boleto(
     request: Request,
     file: UploadFile = File(...),
+    session: AsyncSession = Depends(get_async_session),
 ):
+    await require_finance_capability(request, session, "finance.boleto_parse")
     company_id = request.state.company["id"]
 
     MAX_SIZE = 5 * 1024 * 1024  # 5MB

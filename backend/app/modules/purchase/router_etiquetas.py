@@ -5,6 +5,7 @@ import pymssql
 from sqlalchemy import select, delete
 from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.dependencies import get_tenant_db as get_async_session
+from app.modules.purchase.access import require_procurement_capability
 from app.core.time import utcnow
 from app.modules.finance.marketplace.services import MarketplaceService
 from app.modules.purchase.models import GeneratedLabel
@@ -23,6 +24,7 @@ async def exportar_etiquetas(request: Request, file: UploadFile = File(...), db:
     consulta o SQL Server do ERP (AtonERP) e retorna um Excel com:
     Número, Origem, Data, Nome Cliente.
     """
+    await require_procurement_capability(request, db, "procurement.labels_export")
     company = getattr(request.state, "company", None)
     if not company:
         raise HTTPException(status_code=401, detail="Empresa não identificada")

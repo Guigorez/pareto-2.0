@@ -469,7 +469,7 @@ function BoardColumn({
           <StatusDot status={meta.variant} />
           <h4 className="text-xs font-bold text-foreground font-display">{meta.title}</h4>
           <span className="text-xs font-mono font-bold text-muted-foreground">{count}</span>
-          <ShadcnButton variant="ghost" className="mt-auto h-7 w-7 p-0 text-muted-foreground hover:text-foreground" onClick={(e) => { e.stopPropagation(); onToggle(); }}>
+          <ShadcnButton variant="ghost" className="mt-auto min-h-11 min-w-11 md:min-h-0 md:min-w-0 md:h-7 md:w-7 p-0 text-muted-foreground hover:text-foreground" onClick={(e) => { e.stopPropagation(); onToggle(); }}>
             <MaximizeIcon className="h-3.5 w-3.5" />
           </ShadcnButton>
         </div>
@@ -490,10 +490,10 @@ function BoardColumn({
           </span>
         </div>
         <div className="flex items-center gap-1">
-          <ShadcnButton variant="ghost" className="h-6 w-6 p-0 text-muted-foreground hover:text-foreground" onClick={onToggle}>
+          <ShadcnButton variant="ghost" className="min-h-11 min-w-11 md:min-h-0 md:min-w-0 md:h-6 md:w-6 p-0 text-muted-foreground hover:text-foreground" onClick={onToggle}>
             <MinimizeIcon className="h-3.5 w-3.5" />
           </ShadcnButton>
-          <ShadcnButton variant="ghost" className="h-6 w-6 p-0 text-muted-foreground hover:text-foreground" onClick={onAddCard}>
+          <ShadcnButton variant="ghost" className="min-h-11 min-w-11 md:min-h-0 md:min-w-0 md:h-6 md:w-6 p-0 text-muted-foreground hover:text-foreground" onClick={onAddCard}>
             <PlusIcon className="h-3.5 w-3.5" />
           </ShadcnButton>
         </div>
@@ -927,10 +927,10 @@ export default function AssistenciaKanbanPage() {
     }
   }
 
-  if (isLoading) return <div className="flex h-96 items-center justify-center"><Loader2 className="h-7 w-7 animate-spin text-primary" /></div>
+  if (isLoading) return <div className="flex h-48 md:h-96 items-center justify-center"><Loader2 className="h-7 w-7 animate-spin text-primary" /></div>
 
   return (
-    <div className="flex flex-col h-[calc(100vh-14rem)] min-h-[580px] w-full">
+    <div className="flex flex-col min-h-[calc(100dvh-8rem)] md:h-[calc(100vh-14rem)] md:min-h-[580px] w-full pb-[env(safe-area-inset-bottom)]">
       <style dangerouslySetInnerHTML={{__html: `
         .tiptap-container .ProseMirror img {
           max-width: 100%;
@@ -963,6 +963,12 @@ export default function AssistenciaKanbanPage() {
           background-color: #dbeafe !important;
           color: #1d4ed8 !important;
         }
+        @media (max-width: 767px) {
+          .toolbar-btn {
+            min-width: 44px !important;
+            min-height: 44px !important;
+          }
+        }
       `}} />
 
       {/* ── Toolbar do Kanban ── */}
@@ -977,7 +983,7 @@ export default function AssistenciaKanbanPage() {
               placeholder="Buscar por SKU, peça, cliente ou tag..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="pl-9 h-8 text-xs bg-background border-border shadow-2xs"
+              className="pl-9 min-h-11 md:min-h-0 md:h-8 text-xs bg-background border-border shadow-2xs"
             />
           </div>
 
@@ -985,7 +991,7 @@ export default function AssistenciaKanbanPage() {
           <div className="flex items-center gap-2 flex-wrap">
             <div className="w-40">
               <ShadcnSelect value={sortBy} onValueChange={(val) => setSortBy(val as "recentes" | "prazo")}>
-                <SelectTrigger className="h-8 text-xs bg-background border-border shadow-2xs">
+                <SelectTrigger className="min-h-11 md:min-h-0 md:h-8 text-xs bg-background border-border shadow-2xs">
                   <SelectValue placeholder="Ordenar por" />
                 </SelectTrigger>
                 <SelectContent className="text-xs">
@@ -998,7 +1004,7 @@ export default function AssistenciaKanbanPage() {
             <ShadcnButton 
               size="sm"
               onClick={() => setIsCreateOpen(true)}
-              className="h-8 px-3.5 text-xs font-semibold bg-zinc-900 text-white dark:bg-white dark:text-zinc-950 rounded-lg shadow-2xs gap-1.5 cursor-pointer"
+              className="min-h-11 md:min-h-0 md:h-8 px-3.5 text-xs font-semibold bg-zinc-900 text-white dark:bg-white dark:text-zinc-950 rounded-lg shadow-2xs gap-1.5 cursor-pointer"
             >
               <PlusIcon className="h-3.5 w-3.5" />
               <span>Novo Atendimento</span>
@@ -1009,8 +1015,8 @@ export default function AssistenciaKanbanPage() {
       </header>
 
       {/* ── Quadro de Colunas Kanban ── */}
-      <div className="flex-1 overflow-hidden p-4">
-        <div className="flex flex-row gap-4 w-full h-full overflow-x-auto overflow-y-hidden">
+      <div className="flex-1 min-h-0 overflow-hidden p-2 sm:p-4">
+        <div className="flex flex-row gap-3 sm:gap-4 w-full h-full overflow-x-auto overflow-y-hidden pb-1">
           {COLUMNS.map(meta => (
             <BoardColumn
               key={meta.id}
@@ -1040,23 +1046,23 @@ export default function AssistenciaKanbanPage() {
       {/* Sheets/Dialogs using Shadcn */}
       <Sheet open={selectedTicketId !== null} onOpenChange={(open) => { if (!open) setSelectedTicketId(null) }}>
         <SheetContent className="w-full overflow-y-auto sm:max-w-xl">
-          <SheetHeader className="border-b border-slate-100 px-6 py-5 dark:border-white/[0.06]">
+          <SheetHeader className="border-b border-slate-100 px-4 sm:px-6 py-5 dark:border-white/[0.06]">
             <SheetTitle>{selectedTicket?.product_sku ?? "Atendimento"}</SheetTitle>
             <SheetDescription>Dados, responsável, prazo e status do serviço.</SheetDescription>
           </SheetHeader>
-          <div className="flex-1 px-6 py-5">
+          <div className="flex-1 px-4 sm:px-6 py-5">
             <TicketFormFields form={form} onChange={setForm} />
           </div>
-          <SheetFooter className="sticky bottom-0 border-t border-slate-100 bg-background px-6 py-4 dark:border-white/[0.06]">
+          <SheetFooter className="sticky bottom-0 border-t border-slate-100 bg-background px-4 sm:px-6 py-4 dark:border-white/[0.06]">
             <div className="flex w-full items-center justify-between gap-3">
               <AlertDialog>
-                <AlertDialogTrigger asChild><ShadcnButton variant="ghost" className="text-rose-600 hover:bg-rose-50 hover:text-rose-700 dark:hover:bg-rose-500/10"><Trash2 className="mr-2 h-4 w-4" />Excluir</ShadcnButton></AlertDialogTrigger>
+                <AlertDialogTrigger asChild><ShadcnButton variant="ghost" className="min-h-11 md:min-h-0 md:h-8 text-rose-600 hover:bg-rose-50 hover:text-rose-700 dark:hover:bg-rose-500/10"><Trash2 className="mr-2 h-4 w-4" />Excluir</ShadcnButton></AlertDialogTrigger>
                 <AlertDialogContent>
                   <AlertDialogHeader><AlertDialogTitle>Excluir este atendimento?</AlertDialogTitle><AlertDialogDescription>Essa ação não pode ser desfeita.</AlertDialogDescription></AlertDialogHeader>
                   <AlertDialogFooter><AlertDialogCancel>Cancelar</AlertDialogCancel><AlertDialogAction variant="destructive" onClick={removeSelected}>Excluir atendimento</AlertDialogAction></AlertDialogFooter>
                 </AlertDialogContent>
               </AlertDialog>
-              <ShadcnButton onClick={saveSelected} disabled={!form.product_sku.trim() || updateTicket.isPending}>{updateTicket.isPending ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}Salvar</ShadcnButton>
+              <ShadcnButton onClick={saveSelected} disabled={!form.product_sku.trim() || updateTicket.isPending} className="min-h-11 md:min-h-0 md:h-8">{updateTicket.isPending ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}Salvar</ShadcnButton>
             </div>
           </SheetFooter>
         </SheetContent>
@@ -1076,8 +1082,8 @@ export default function AssistenciaKanbanPage() {
             <main style={{padding: '16px 24px', flexGrow: 1, display: 'flex', flexDirection: 'column', gap: '16px'}}>
 
               {/* Row 1: Nome da Cliente + Contato */}
-              <div style={{display: 'flex', gap: '16px'}}>
-                <div style={{flex: 1}}>
+              <div className="flex flex-col sm:flex-row gap-4">
+                <div className="flex-1 min-w-0">
                   <input
                     type="text"
                     placeholder="Nome da Cliente"
@@ -1089,7 +1095,7 @@ export default function AssistenciaKanbanPage() {
                     onBlur={e => { e.currentTarget.style.borderColor = '#e5e7eb'; e.currentTarget.style.boxShadow = 'none'; }}
                   />
                 </div>
-                <div style={{width: '22%'}}>
+                <div className="w-full sm:w-[22%]">
                   <input
                     type="text"
                     placeholder="Contato"
@@ -1101,8 +1107,8 @@ export default function AssistenciaKanbanPage() {
               </div>
 
               {/* Row 2: Produto + Pedido */}
-              <div style={{display: 'flex', gap: '16px'}}>
-                <div style={{flex: 1}}>
+              <div className="flex flex-col sm:flex-row gap-4">
+                <div className="flex-1 min-w-0">
                   <input
                     type="text"
                     placeholder="Produto"
@@ -1113,7 +1119,7 @@ export default function AssistenciaKanbanPage() {
                     onBlur={e => { e.currentTarget.style.borderColor = '#e5e7eb'; e.currentTarget.style.boxShadow = 'none'; }}
                   />
                 </div>
-                <div style={{width: '22%'}}>
+                <div className="w-full sm:w-[22%]">
                   <input
                     type="text"
                     placeholder="Pedido"
@@ -1326,6 +1332,7 @@ export default function AssistenciaKanbanPage() {
                 <div style={{display: 'flex', justifyContent: 'flex-start', gap: '8px', marginTop: '0'}}>
                   <button 
                     onClick={handleCancelNotes} 
+                    className="min-h-11 sm:min-h-0"
                     style={{padding: '4px 8px', fontSize: '12px', color: '#374151', backgroundColor: '#fff', border: '1px solid #e5e7eb', borderRadius: '6px', cursor: 'pointer', boxShadow: '0 1px 2px rgba(0,0,0,0.05)'}}
                     onMouseEnter={e => (e.currentTarget.style.backgroundColor = '#f9fafb')}
                     onMouseLeave={e => (e.currentTarget.style.backgroundColor = '#fff')}
@@ -1334,6 +1341,7 @@ export default function AssistenciaKanbanPage() {
                   </button>
                   <button 
                     onClick={handleSaveNotes} 
+                    className="min-h-11 sm:min-h-0"
                     style={{padding: '4px 8px', fontSize: '12px', fontWeight: 500, color: '#fff', backgroundColor: '#0066b2', border: 'none', borderRadius: '6px', cursor: 'pointer', boxShadow: '0 1px 2px rgba(0,0,0,0.05)'}}
                     onMouseEnter={e => (e.currentTarget.style.backgroundColor = '#1d4ed8')}
                     onMouseLeave={e => (e.currentTarget.style.backgroundColor = '#0066b2')}
@@ -1762,14 +1770,15 @@ export default function AssistenciaKanbanPage() {
             </div>
 
             {/* Footer */}
-            <footer style={{display: 'flex', alignItems: 'center', justifyContent: 'flex-end', padding: '16px 24px', borderTop: '1px solid #f3f4f6', gap: '16px'}}>
+            <footer className="flex flex-col sm:flex-row items-stretch sm:items-center justify-end gap-3" style={{padding: '16px 24px', borderTop: '1px solid #f3f4f6'}}>
               <label style={{display: 'flex', alignItems: 'center', gap: '8px', cursor: 'pointer'}}>
                 <Switch id="create-more" />
                 <span style={{fontSize: '12px', color: '#374151'}}>Criar mais</span>
               </label>
-              <div style={{display: 'flex', alignItems: 'center', gap: '8px'}}>
+              <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
                 <button
                   onClick={() => setIsCreateOpen(false)}
+                  className="min-h-11 sm:min-h-0"
                   style={{padding: '4px 8px', fontSize: '12px', color: '#374151', backgroundColor: '#fff', border: '1px solid #e5e7eb', borderRadius: '6px', cursor: 'pointer', boxShadow: '0 1px 2px rgba(0,0,0,0.05)'}}
                   onMouseEnter={e => (e.currentTarget.style.backgroundColor = '#f9fafb')}
                   onMouseLeave={e => (e.currentTarget.style.backgroundColor = '#fff')}
@@ -1779,6 +1788,7 @@ export default function AssistenciaKanbanPage() {
                 <button
                   onClick={create}
                   disabled={!form.product_sku.trim() || createTicket.isPending}
+                  className="min-h-11 sm:min-h-0"
                   style={{padding: '4px 8px', fontSize: '12px', fontWeight: 500, color: '#fff', backgroundColor: '#0066b2', border: 'none', borderRadius: '6px', cursor: 'pointer', boxShadow: '0 1px 2px rgba(0,0,0,0.05)'}}
                   onMouseEnter={e => (e.currentTarget.style.backgroundColor = '#1d4ed8')}
                   onMouseLeave={e => (e.currentTarget.style.backgroundColor = '#0066b2')}

@@ -111,7 +111,7 @@ export function LunetaSidePanel({
     }
 
     return (
-        <div className="flex flex-col h-full bg-card border border-border rounded-lg shadow-2xs overflow-hidden min-h-[580px]">
+        <div className="flex flex-col h-full bg-card border border-border rounded-lg shadow-2xs overflow-hidden min-h-[420px] md:min-h-[580px]">
             {/* ── Top Header of Side Panel ── */}
             {focusedProduct ? (
                 /* Focused SKU Header */

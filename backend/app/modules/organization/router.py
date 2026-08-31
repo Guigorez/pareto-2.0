@@ -416,6 +416,7 @@ async def assign_user_team(
     membership = result.scalar_one_or_none()
     if membership:
         membership.membership_role = payload.membership_role.strip()
+        membership.authority_level = payload.authority_level
         membership.is_active = True
         membership.starts_at = _naive_utc(payload.starts_at)
         membership.ends_at = _naive_utc(payload.ends_at)
@@ -426,6 +427,7 @@ async def assign_user_team(
             team_id=payload.team_id,
             user_id=user_id,
             membership_role=payload.membership_role.strip(),
+            authority_level=payload.authority_level,
             starts_at=_naive_utc(payload.starts_at),
             ends_at=_naive_utc(payload.ends_at),
         )

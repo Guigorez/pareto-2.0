@@ -23,7 +23,7 @@ export function WorkList({ items, tagDefinitions = [], onOpen }: WorkListProps) 
 
         return (
           <section key={column.id} className="overflow-hidden rounded-xl border border-border bg-card shadow-2xs">
-            <div className="flex items-center justify-between border-b border-border bg-slate-50/60 px-4 py-2.5 dark:bg-muted/20">
+            <div className="flex items-center justify-between border-b border-border bg-slate-50/60 px-3 py-2.5 dark:bg-muted/20 md:px-4">
               <div className="flex items-center gap-2">
                 <h2 className="text-xs font-bold uppercase tracking-wider text-foreground">{column.label}</h2>
               </div>
@@ -40,12 +40,12 @@ export function WorkList({ items, tagDefinitions = [], onOpen }: WorkListProps) 
                     key={item.id}
                     type="button"
                     onClick={() => onOpen(item)}
-                    className="group grid w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-4 px-4 py-3 text-left transition-colors hover:bg-muted/30 cursor-pointer"
+                    className="group grid min-h-16 w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-3 px-3 py-3 text-left transition-colors hover:bg-muted/30 cursor-pointer md:min-h-0 md:gap-4 md:px-4"
                   >
                     <div className="min-w-0">
                       <div className="flex items-center gap-2">
                         {item.status === "blocked" ? <CircleAlert className="size-3.5 shrink-0 text-rose-600" /> : null}
-                        <span className="truncate text-xs font-semibold text-foreground group-hover:text-primary transition-colors">
+                        <span className="line-clamp-2 text-xs font-semibold leading-snug text-foreground group-hover:text-primary transition-colors">
                           {item.title}
                         </span>
                         <span className="inline-flex items-center gap-1.5 shrink-0 rounded-md border border-border bg-card px-2 py-0.5 text-[11px] font-medium text-foreground">

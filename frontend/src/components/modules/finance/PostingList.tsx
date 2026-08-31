@@ -29,6 +29,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { PostingRow } from "./PostingRow";
 import { cn } from "@/lib/utils";
+import { useMyCapability } from "@/hooks/use-organization";
 
 interface PostingListProps {
     postings: FinancialPosting[];
@@ -55,6 +56,8 @@ export function PostingList({
 }: PostingListProps) {
     const { mutateAsync: updatePosting } = useUpdatePosting();
     const { mutateAsync: deletePosting } = useDeletePosting();
+    const { allowed: canManageFinance } = useMyCapability("finance.manage");
+    const { allowed: canManageCategories } = useMyCapability("finance.categories_manage");
 
     // Search & Filter State
     const [searchTerm, setSearchTerm] = useState("");
@@ -212,6 +215,7 @@ export function PostingList({
 
     // Bulk action handlers
     const handleBulkPay = async () => {
+        if (!canManageFinance) return;
         const selectedCount = selectedIds.size;
         try {
             await Promise.all(
@@ -230,6 +234,7 @@ export function PostingList({
     };
 
     const handleBulkRevert = async () => {
+        if (!canManageFinance) return;
         const selectedCount = selectedIds.size;
         try {
             await Promise.all(
@@ -248,6 +253,7 @@ export function PostingList({
     };
 
     const executeBulkDelete = async () => {
+        if (!canManageFinance) return;
         const selectedCount = selectedIds.size;
         try {
             await Promise.all(Array.from(selectedIds).map(id => deletePosting(id)));
@@ -426,7 +432,7 @@ export function PostingList({
 
                 {/* Right: Columns Selector & Action Buttons */}
                 <div className="flex items-center gap-2.5">
-                    {onOpenCategories && (
+                    {onOpenCategories && canManageCategories && (
                         <Button 
                             size="sm"
                             variant="outline"
@@ -483,7 +489,7 @@ export function PostingList({
                         )}
                     </div>
 
-                    {onOpenCreate && (
+                    {onOpenCreate && canManageFinance && (
                         <Button
                             size="sm"
                             onClick={onOpenCreate}
@@ -603,9 +609,9 @@ export function PostingList({
                                     isSelected={selectedIds.has(posting.id)}
                                     onToggleSelect={handleToggleSelectOne}
                                     onSelect={onSelectPosting}
-                                    onEdit={onEditPosting}
-                                    onDelete={(p) => setConfirmDeletePosting(p)}
-                                    onToggleStatus={handleToggleSingleStatus}
+                                    onEdit={canManageFinance ? onEditPosting : undefined}
+                                    onDelete={canManageFinance ? (p) => setConfirmDeletePosting(p) : undefined}
+                                    onToggleStatus={canManageFinance ? handleToggleSingleStatus : undefined}
                                     getStatus={getStatusSemantic}
                                 />
                             ))}
@@ -734,8 +740,8 @@ export function PostingList({
                 onRevert={handleBulkRevert}
                 onDelete={() => setConfirmBulkDelete(true)}
                 onClear={() => setSelectedIds(new Set())}
-                showPay={canPay}
-                showRevert={canRevert}
+                showPay={canManageFinance && canPay}
+                showRevert={canManageFinance && canRevert}
             />
 
             {/* ── 5. Confirm Dialogs ── */}

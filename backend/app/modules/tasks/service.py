@@ -5,7 +5,7 @@ CRUD operations for tasks and calendar events using async SQLAlchemy.
 """
 
 import json
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 from typing import Any, List, Optional, cast
 
 from sqlalchemy import exists, func, or_, text
@@ -120,6 +120,47 @@ def normalize_tags(tags: Optional[list[str]]) -> list[str]:
     return normalized
 
 
+def _can_assign_task_users(
+    assignees: Optional[list[Any]],
+    *,
+    existing_assignees: Optional[list[Any]] = None,
+    actor_id: Optional[str],
+    actor_role: Optional[str],
+    target_team_id: Optional[str] = None,
+    organization_access: Optional[EffectiveAccess],
+) -> bool:
+    """Return whether an actor may assign anyone other than themselves.
+
+    Creating one's own work remains lightweight.  Redistributing work is an
+    explicit supervisory capability so a normal execution grant cannot become
+    an implicit delegation grant.
+    """
+
+    payloads = [
+        item.model_dump() if hasattr(item, "model_dump") else item
+        for item in [*(existing_assignees or []), *(assignees or [])]
+    ]
+    assigned_ids = {
+        str(payload.get("id"))
+        for payload in payloads
+        if isinstance(payload, dict) and payload.get("id")
+    }
+    if not assigned_ids:
+        return True
+    if actor_role in {"admin", "administrator", "administrador"}:
+        return True
+    if organization_access:
+        if organization_access.allows("tasks.assign", target_scope="company"):
+            return True
+        if target_team_id and organization_access.allows(
+            "tasks.assign",
+            target_scope="team",
+            target_team_id=str(target_team_id),
+        ):
+            return True
+    return bool(actor_id and assigned_ids <= {str(actor_id)})
+
+
 async def _sync_normalized_assignees(
     db: AsyncSession,
     task_id: int,
@@ -157,6 +198,7 @@ async def _ensure_supervisor_for_company(
     db: AsyncSession,
     supervisor_id: str,
     company_id: int,
+    team_id: Optional[str] = None,
 ) -> None:
     """Ensure a selected supervisor belongs to the active company.
 
@@ -179,6 +221,38 @@ async def _ensure_supervisor_for_company(
                 OR lower(COALESCE(r.name, '')) LIKE '%gerente%'
                 OR lower(COALESCE(uc.role, '')) LIKE '%supervisor%'
                 OR lower(COALESCE(uc.role, '')) LIKE '%gerente%'
+                OR EXISTS (
+                  SELECT 1
+                  FROM organization_team_memberships AS otm
+                  WHERE otm.user_id = u.id
+                    AND otm.company_id = :company_id
+                    AND (:team_id IS NULL OR CAST(otm.team_id AS TEXT) = :team_id)
+                    AND otm.is_active = TRUE
+                    AND otm.authority_level IN ('supervision', 'management', 'director')
+                    AND (otm.starts_at IS NULL OR otm.starts_at <= CURRENT_TIMESTAMP)
+                    AND (otm.ends_at IS NULL OR otm.ends_at > CURRENT_TIMESTAMP)
+                )
+              )
+              AND (
+                :team_id IS NULL
+                OR EXISTS (
+                  SELECT 1
+                  FROM organization_team_memberships AS otm2
+                  WHERE otm2.user_id = u.id
+                    AND otm2.company_id = :company_id
+                    AND CAST(otm2.team_id AS TEXT) = :team_id
+                    AND otm2.is_active = TRUE
+                    AND (otm2.starts_at IS NULL OR otm2.starts_at <= CURRENT_TIMESTAMP)
+                    AND (otm2.ends_at IS NULL OR otm2.ends_at > CURRENT_TIMESTAMP)
+                )
+                OR EXISTS (
+                  SELECT 1
+                  FROM team_members AS tm2
+                  JOIN team_companies AS tc2 ON tc2.team_id = tm2.team_id
+                  WHERE tm2.user_id = u.id
+                    AND CAST(tm2.team_id AS TEXT) = :team_id
+                    AND tc2.company_id = :company_id
+                )
               )
               AND (
                 uc.user_id IS NOT NULL
@@ -192,7 +266,11 @@ async def _ensure_supervisor_for_company(
             LIMIT 1
             """
         ),
-        {"user_id": str(supervisor_id), "company_id": company_id},
+        {
+            "user_id": str(supervisor_id),
+            "company_id": company_id,
+            "team_id": str(team_id) if team_id else None,
+        },
     )
     if result.scalar_one_or_none() is None:
         raise ValueError("Supervisor não encontrado na empresa atual.")
@@ -202,6 +280,7 @@ async def _validate_supervisor_assignees(
     db: AsyncSession,
     assignees: Optional[list[Any]],
     company_id: int,
+    team_id: Optional[str] = None,
 ) -> None:
     """Validate every assignee explicitly marked with the supervisor role."""
     for assignee in assignees or []:
@@ -210,10 +289,19 @@ async def _validate_supervisor_assignees(
             continue
         supervisor_id = payload.get("id")
         if supervisor_id:
-            await _ensure_supervisor_for_company(db, str(supervisor_id), company_id)
+            await _ensure_supervisor_for_company(
+                db,
+                str(supervisor_id),
+                company_id,
+                team_id=team_id,
+            )
 
 
-async def get_supervisors(db: AsyncSession, company_id: int) -> list[dict[str, Any]]:
+async def get_supervisors(
+    db: AsyncSession,
+    company_id: int,
+    team_id: Optional[str] = None,
+) -> list[dict[str, Any]]:
     """Return safe, role-filtered supervisor options for task assignment."""
     result = await db.execute(
         text(
@@ -232,6 +320,38 @@ async def get_supervisors(db: AsyncSession, company_id: int) -> list[dict[str, A
               OR lower(COALESCE(r.name, '')) LIKE '%gerente%'
               OR lower(COALESCE(uc.role, '')) LIKE '%supervisor%'
               OR lower(COALESCE(uc.role, '')) LIKE '%gerente%'
+              OR EXISTS (
+                SELECT 1
+                FROM organization_team_memberships AS otm
+                WHERE otm.user_id = u.id
+                  AND otm.company_id = :company_id
+                  AND otm.is_active = TRUE
+                  AND otm.authority_level IN ('supervision', 'management', 'director')
+                  AND (otm.starts_at IS NULL OR otm.starts_at <= CURRENT_TIMESTAMP)
+                  AND (otm.ends_at IS NULL OR otm.ends_at > CURRENT_TIMESTAMP)
+              )
+            )
+            AND (
+              :team_id IS NULL
+              OR EXISTS (
+                SELECT 1
+                FROM organization_team_memberships AS otm_team
+                WHERE otm_team.user_id = u.id
+                  AND otm_team.company_id = :company_id
+                  AND CAST(otm_team.team_id AS TEXT) = :team_id
+                  AND otm_team.is_active = TRUE
+                  AND otm_team.authority_level IN ('supervision', 'management', 'director')
+                  AND (otm_team.starts_at IS NULL OR otm_team.starts_at <= CURRENT_TIMESTAMP)
+                  AND (otm_team.ends_at IS NULL OR otm_team.ends_at > CURRENT_TIMESTAMP)
+              )
+              OR EXISTS (
+                SELECT 1
+                FROM team_members AS tm_team
+                JOIN team_companies AS tc_team ON tc_team.team_id = tm_team.team_id
+                WHERE tm_team.user_id = u.id
+                  AND CAST(tm_team.team_id AS TEXT) = :team_id
+                  AND tc_team.company_id = :company_id
+              )
             )
             AND (
               uc.user_id IS NOT NULL
@@ -245,7 +365,7 @@ async def get_supervisors(db: AsyncSession, company_id: int) -> list[dict[str, A
             ORDER BY lower(COALESCE(NULLIF(u.name, ''), 'Supervisor'))
             """
         ),
-        {"company_id": company_id},
+        {"company_id": company_id, "team_id": str(team_id) if team_id else None},
     )
     return [dict(row._mapping) for row in result.fetchall()]
 
@@ -265,9 +385,14 @@ async def create_task_tag(
     company_id: int,
     tag_data: TaskTagCreate,
     actor_role: Optional[str] = None,
+    organization_access: Optional[EffectiveAccess] = None,
 ) -> TaskTag:
     """Create a company label, rejecting case-insensitive duplicates."""
-    if actor_role == "supervisor":
+    if organization_access is not None and not organization_access.allows(
+        "tasks.tags_manage", target_scope="company"
+    ):
+        raise PermissionError("Você não tem permissão para gerenciar etiquetas.")
+    if organization_access is None and actor_role == "supervisor":
         raise PermissionError("Supervisor cannot create tags")
 
     title = " ".join(tag_data.title.strip().split())
@@ -429,13 +554,6 @@ async def create_task(
     organization_access: Optional[EffectiveAccess] = None,
 ) -> Task:
     """Create a new task."""
-    can_create_with_new_access = bool(
-        organization_access
-        and organization_access.allows("tasks.create", target_scope="company")
-    )
-    if actor_role == "supervisor" and not can_create_with_new_access:
-        raise PermissionError("Supervisor cannot create tasks")
-
     owner_id = task_data.owner_id
     if task_data.visibility_scope in {"personal", "private"} and not owner_id and actor_id:
         # The session is authoritative; clients should not need to know the
@@ -443,6 +561,29 @@ async def create_task(
         owner_id = actor_id
 
     _validate_visibility(task_data.visibility_scope, owner_id, task_data.team_id)
+
+    if organization_access is not None:
+        target_scope = "own" if task_data.visibility_scope in {"personal", "private"} else (
+            "team" if task_data.visibility_scope == "team" else "company"
+        )
+        if not organization_access.allows(
+            "tasks.create",
+            target_scope=target_scope,
+            target_team_id=task_data.team_id,
+            target_owner_id=owner_id,
+        ):
+            raise PermissionError("Você não tem permissão para criar esta tarefa.")
+    elif actor_role == "supervisor":
+        raise PermissionError("Supervisor cannot create tasks")
+
+    if not _can_assign_task_users(
+        task_data.assignees,
+        actor_id=actor_id,
+        actor_role=actor_role,
+        target_team_id=task_data.team_id,
+        organization_access=organization_access,
+    ):
+        raise PermissionError("Você não tem permissão para atribuir esta tarefa a outra pessoa.")
 
     if task_data.visibility_scope in {"personal", "private"} and actor_id and owner_id != actor_id:
         raise PermissionError("Cannot create personal task for another user")
@@ -461,7 +602,12 @@ async def create_task(
                 raise PermissionError("Cannot create task outside your teams")
     if task_data.board_id is not None:
         await _get_board_for_company(db, task_data.board_id, company_id)
-    await _validate_supervisor_assignees(db, task_data.assignees, company_id)
+    await _validate_supervisor_assignees(
+        db,
+        task_data.assignees,
+        company_id,
+        team_id=task_data.team_id,
+    )
     # Serialize JSON fields to strings
     task = Task(
         company_id=company_id,
@@ -522,6 +668,17 @@ async def update_task(
     
     update_data = task_data.model_dump(exclude_unset=True)
 
+    old_assignees = deserialize_json_field(task.assignees, [])
+    if "assignees" in update_data and not _can_assign_task_users(
+        update_data.get("assignees"),
+        existing_assignees=old_assignees,
+        actor_id=actor_id,
+        actor_role=actor_role,
+        target_team_id=task.team_id,
+        organization_access=organization_access,
+    ):
+        raise PermissionError("Você não tem permissão para redistribuir esta tarefa.")
+
     if "board_id" in update_data and update_data["board_id"] is not None:
         await _get_board_for_company(db, update_data["board_id"], company_id)
     
@@ -531,7 +688,6 @@ async def update_task(
     old_scope = task.visibility_scope
     old_owner_id = task.owner_id
     old_team_id = task.team_id
-    old_assignees = deserialize_json_field(task.assignees, [])
     new_status = update_data.get('status', old_status)
     
     # Update simple fields
@@ -553,7 +709,12 @@ async def update_task(
         task.tags = serialize_json_field(normalize_tags(update_data['tags']))
     if 'assignees' in update_data and update_data['assignees'] is not None:
         assignees = update_data.get("assignees")
-        await _validate_supervisor_assignees(db, assignees, company_id)
+        await _validate_supervisor_assignees(
+            db,
+            assignees,
+            company_id,
+            team_id=task.team_id,
+        )
         task.assignees = serialize_json_field([
             a.model_dump() if hasattr(a, "model_dump") else a for a in (assignees or [])
         ])
@@ -629,6 +790,233 @@ async def update_task(
     return task
 
 
+def _can_approve_task(
+    task: Task,
+    *,
+    actor_id: Optional[str],
+    actor_role: Optional[str],
+    organization_access: Optional[EffectiveAccess],
+) -> bool:
+    """Check approval power without allowing a private-task escalation."""
+
+    if actor_role in {"admin", "administrator", "administrador"}:
+        return True
+    if organization_access is not None:
+        return _organization_task_allows(
+            organization_access,
+            task,
+            "tasks.approve",
+            actor_id=actor_id,
+        )
+    return actor_role in {"supervisor", "gerente", "manager", "management"}
+
+
+def _can_supervise_task(
+    task: Task,
+    *,
+    actor_id: Optional[str],
+    actor_role: Optional[str],
+    organization_access: Optional[EffectiveAccess],
+) -> bool:
+    """Return whether the actor may see this task in the supervision queue."""
+
+    if actor_role in {"admin", "administrator", "administrador"}:
+        return True
+    if organization_access is not None:
+        return any(
+            _organization_task_allows(
+                organization_access,
+                task,
+                capability,
+                actor_id=actor_id,
+            )
+            for capability in ("tasks.assign", "tasks.approve")
+        )
+    return actor_role in {"supervisor", "gerente", "manager", "management"}
+
+
+async def get_supervision_queue(
+    db: AsyncSession,
+    company_id: int,
+    *,
+    actor_id: Optional[str],
+    actor_role: Optional[str],
+    organization_access: Optional[EffectiveAccess],
+) -> list[Task]:
+    """Return actionable supervision items within the actor's authority.
+
+    The queue is intentionally derived from shared tasks instead of creating a
+    second workflow store. A task is actionable when it is pending approval,
+    blocked, unassigned or past its due date. Private tasks never enter this
+    query, and team-authority grants are checked per task before returning it.
+    """
+
+    result = await db.execute(
+        select(Task)
+        .where(
+            cast(Any, Task.company_id) == company_id,
+            cast(Any, Task.visibility_scope).in_(["general", "team"]),
+        )
+        .order_by(cast(Any, Task.due_date), cast(Any, Task.created_at).desc())
+    )
+    today = utcnow().date()
+    queue: list[Task] = []
+    for task in result.scalars().all():
+        if not _can_supervise_task(
+            task,
+            actor_id=actor_id,
+            actor_role=actor_role,
+            organization_access=organization_access,
+        ):
+            continue
+        assignees = deserialize_json_field(task.assignees, [])
+        has_assignee = any(
+            isinstance(assignee, dict) and assignee.get("id")
+            for assignee in assignees
+        )
+        actionable = (
+            task.approval_state == "pending"
+            or task.status == "blocked"
+            or not has_assignee
+            or bool(task.due_date and task.due_date < today)
+        )
+        if actionable:
+            queue.append(task)
+
+    def queue_sort_key(task: Task) -> tuple[int, date, str]:
+        assignees = deserialize_json_field(task.assignees, [])
+        has_assignee = any(
+            isinstance(assignee, dict) and assignee.get("id")
+            for assignee in assignees
+        )
+        if task.approval_state == "pending":
+            urgency = 0
+        elif task.status == "blocked":
+            urgency = 1
+        elif not has_assignee:
+            urgency = 2
+        elif task.due_date and task.due_date < today:
+            urgency = 3
+        else:
+            urgency = 4
+        return urgency, task.due_date or date.max, task.title.casefold()
+
+    return sorted(queue, key=queue_sort_key)
+
+
+async def submit_task_for_review(
+    db: AsyncSession,
+    task_id: int,
+    company_id: int,
+    *,
+    actor_id: Optional[str],
+    actor_team_id: Optional[str] = None,
+    actor_role: Optional[str] = None,
+    actor_teams: Optional[List[str]] = None,
+    organization_access: Optional[EffectiveAccess] = None,
+) -> Optional[Task]:
+    """Move a task into supervisory review without changing its Kanban lane."""
+
+    task = await get_task_by_id(db, task_id, company_id)
+    if not task:
+        return None
+    if not _can_edit_task(
+        task,
+        actor_id,
+        actor_team_id,
+        actor_role,
+        actor_teams,
+        organization_access,
+    ):
+        raise PermissionError("Você não tem permissão para enviar esta tarefa à revisão.")
+    if task.approval_state in {"pending", "approved"}:
+        raise ValueError("A tarefa já está aguardando ou possui uma aprovação ativa.")
+
+    now = utcnow()
+    task.approval_state = "pending"
+    task.approval_requested_by = actor_id
+    task.approval_requested_at = now
+    task.approval_decided_by = None
+    task.approval_decided_at = None
+    task.approval_reason = None
+    task.updated_at = now
+    if actor_id and task.id is not None:
+        db.add(TaskActivity(
+            company_id=company_id,
+            task_id=task.id,
+            actor_id=actor_id,
+            event_type="task_review_requested",
+            source_client="web",
+        ))
+    await db.flush()
+    await db.refresh(task)
+    return task
+
+
+async def decide_task_approval(
+    db: AsyncSession,
+    task_id: int,
+    company_id: int,
+    decision: str,
+    reason: Optional[str],
+    *,
+    actor_id: Optional[str],
+    actor_role: Optional[str] = None,
+    organization_access: Optional[EffectiveAccess] = None,
+) -> Optional[Task]:
+    """Apply an explicit supervisory decision to a pending task review."""
+
+    task = await get_task_by_id(db, task_id, company_id)
+    if not task:
+        return None
+    if not _can_approve_task(
+        task,
+        actor_id=actor_id,
+        actor_role=actor_role,
+        organization_access=organization_access,
+    ):
+        raise PermissionError("Você não tem permissão para decidir esta revisão.")
+
+    clean_reason = " ".join((reason or "").strip().split()) or None
+    if decision == "reopen":
+        if task.approval_state != "approved":
+            raise ValueError("Somente uma tarefa aprovada pode ser reaberta.")
+        next_state = "reopened"
+        event_type = "task_reopened"
+    elif decision in {"approve", "changes_requested"}:
+        if task.approval_state != "pending":
+            raise ValueError("A tarefa não está aguardando uma decisão.")
+        if decision == "changes_requested" and len(clean_reason or "") < 3:
+            raise ValueError("Informe o motivo dos ajustes solicitados.")
+        next_state = "approved" if decision == "approve" else "changes_requested"
+        event_type = "task_approved" if decision == "approve" else "task_changes_requested"
+    else:
+        raise ValueError("Decisão de aprovação inválida.")
+
+    now = utcnow()
+    task.approval_state = next_state
+    task.approval_decided_by = actor_id
+    task.approval_decided_at = now
+    task.approval_reason = clean_reason
+    task.updated_at = now
+    if actor_id and task.id is not None:
+        # TaskActivity keeps a compact indexed reason while the full text is
+        # retained on the task's approval projection.
+        activity_reason = clean_reason[:255] if clean_reason else None
+        db.add(TaskActivity(
+            company_id=company_id,
+            task_id=task.id,
+            actor_id=actor_id,
+            event_type=event_type,
+            source_client="web",
+            reason=activity_reason,
+            payload=serialize_json_field({"decision": decision, "state": next_state}),
+        ))
+    await db.flush()
+    await db.refresh(task)
+    return task
+
+
 async def delete_task(
     db: AsyncSession,
     task_id: int,
@@ -668,6 +1056,12 @@ def task_to_response(task: Task) -> dict:
         "description": task.description,
         "status": task.status,
         "priority": task.priority,
+        "approval_state": task.approval_state,
+        "approval_requested_by": task.approval_requested_by,
+        "approval_requested_at": task.approval_requested_at,
+        "approval_decided_by": task.approval_decided_by,
+        "approval_decided_at": task.approval_decided_at,
+        "approval_reason": task.approval_reason,
         "start_date": task.start_date,
         "due_date": task.due_date,
         "completed_at": task.completed_at,
@@ -706,13 +1100,17 @@ def _can_edit_task(
     if task.visibility_scope in {"personal", "private"}:
         return actor_id is not None and actor_id == task.owner_id
 
-    if organization_access and _organization_task_allows(
-        organization_access,
-        task,
-        "tasks.edit",
-        actor_id=actor_id,
-    ):
-        return True
+    if organization_access is not None:
+        # Once the effective-access object exists, a shared task is editable
+        # only when the explicit capability covers its company/team scope.
+        # Assignee status and a supervisory title do not silently become edit
+        # rights.
+        return _organization_task_allows(
+            organization_access,
+            task,
+            "tasks.edit",
+            actor_id=actor_id,
+        )
 
     # 2. Assignee Cross-Team Rule: If you are assigned, you can edit
     # Parse assignees JSON string to check if actor is in it
@@ -782,8 +1180,17 @@ async def get_event_by_id(db: AsyncSession, event_id: int, company_id: int) -> O
     return result.scalar_one_or_none()
 
 
-async def create_event(db: AsyncSession, company_id: int, event_data: CalendarEventCreate) -> CalendarEvent:
+async def create_event(
+    db: AsyncSession,
+    company_id: int,
+    event_data: CalendarEventCreate,
+    organization_access: Optional[EffectiveAccess] = None,
+) -> CalendarEvent:
     """Create a new calendar event."""
+    if organization_access is not None and not organization_access.allows(
+        "tasks.calendar_manage", target_scope="company"
+    ):
+        raise PermissionError("Você não tem permissão para gerenciar o calendário.")
     payload = event_data.model_dump()
     start_date = payload.get("start_date")
     end_date = payload.get("end_date")
@@ -800,9 +1207,14 @@ async def update_event(
     db: AsyncSession,
     event_id: int,
     company_id: int,
-    event_data: CalendarEventUpdate
+    event_data: CalendarEventUpdate,
+    organization_access: Optional[EffectiveAccess] = None,
 ) -> Optional[CalendarEvent]:
     """Update an existing calendar event."""
+    if organization_access is not None and not organization_access.allows(
+        "tasks.calendar_manage", target_scope="company"
+    ):
+        raise PermissionError("Você não tem permissão para gerenciar o calendário.")
     event = await get_event_by_id(db, event_id, company_id)
     if not event:
         return None
@@ -821,8 +1233,17 @@ async def update_event(
     return event
 
 
-async def delete_event(db: AsyncSession, event_id: int, company_id: int) -> bool:
+async def delete_event(
+    db: AsyncSession,
+    event_id: int,
+    company_id: int,
+    organization_access: Optional[EffectiveAccess] = None,
+) -> bool:
     """Delete a calendar event by ID."""
+    if organization_access is not None and not organization_access.allows(
+        "tasks.calendar_manage", target_scope="company"
+    ):
+        raise PermissionError("Você não tem permissão para gerenciar o calendário.")
     event = await get_event_by_id(db, event_id, company_id)
     if not event:
         return False
@@ -865,9 +1286,14 @@ async def create_board(
     company_id: int,
     board_data: BoardCreate,
     actor_role: Optional[str] = None,
+    organization_access: Optional[EffectiveAccess] = None,
 ) -> TaskBoard:
     """Create a named board for the current company."""
-    if actor_role == "supervisor":
+    if organization_access is not None and not organization_access.allows(
+        "tasks.boards_manage", target_scope="company"
+    ):
+        raise PermissionError("Você não tem permissão para gerenciar quadros.")
+    if organization_access is None and actor_role == "supervisor":
         raise PermissionError("Supervisor cannot create boards")
 
     name = board_data.name.strip()
@@ -897,8 +1323,17 @@ async def get_columns(db: AsyncSession, company_id: int) -> List[BoardColumn]:
     return list(result.scalars().all())
 
 
-async def create_column(db: AsyncSession, company_id: int, column_data: BoardColumnCreate) -> BoardColumn:
+async def create_column(
+    db: AsyncSession,
+    company_id: int,
+    column_data: BoardColumnCreate,
+    organization_access: Optional[EffectiveAccess] = None,
+) -> BoardColumn:
     """Create a new column."""
+    if organization_access is not None and not organization_access.allows(
+        "tasks.columns_manage", target_scope="company"
+    ):
+        raise PermissionError("Você não tem permissão para gerenciar colunas.")
     column = BoardColumn(company_id=company_id, **column_data.model_dump())
     db.add(column)
     await db.flush()
@@ -910,9 +1345,14 @@ async def update_column(
     db: AsyncSession,
     column_id: str,
     company_id: int,
-    column_data: BoardColumnUpdate
+    column_data: BoardColumnUpdate,
+    organization_access: Optional[EffectiveAccess] = None,
 ) -> Optional[BoardColumn]:
     """Update an existing column."""
+    if organization_access is not None and not organization_access.allows(
+        "tasks.columns_manage", target_scope="company"
+    ):
+        raise PermissionError("Você não tem permissão para gerenciar colunas.")
     result = await db.execute(select(BoardColumn).where(
         cast(Any, BoardColumn.id) == column_id,
         cast(Any, BoardColumn.company_id) == company_id,
@@ -932,8 +1372,17 @@ async def update_column(
     return column
 
 
-async def delete_column(db: AsyncSession, column_id: str, company_id: int) -> bool:
+async def delete_column(
+    db: AsyncSession,
+    column_id: str,
+    company_id: int,
+    organization_access: Optional[EffectiveAccess] = None,
+) -> bool:
     """Delete a column."""
+    if organization_access is not None and not organization_access.allows(
+        "tasks.columns_manage", target_scope="company"
+    ):
+        raise PermissionError("Você não tem permissão para gerenciar colunas.")
     result = await db.execute(select(BoardColumn).where(
         cast(Any, BoardColumn.id) == column_id,
         cast(Any, BoardColumn.company_id) == company_id,

@@ -122,11 +122,23 @@ function getEntryCategory(entry: CalendarEntry): string {
 export default function CalendarWorkspace() {
   const [currentDate, setCurrentDate] = useState(() => new Date())
   const [selectedDate, setSelectedDate] = useState(() => dateKey(new Date()))
-  const [view, setView] = useState<CalendarView>("week")
+  const [view, setView] = useState<CalendarView>(() => (
+    typeof window !== "undefined" && window.matchMedia("(max-width: 767px)").matches ? "day" : "week"
+  ))
   const [categories, setCategories] = useState<CategoryFilter[]>(DEFAULT_CATEGORIES)
   const [activeCardId, setActiveCardId] = useState<string | null>(null)
   const [activeCardTab, setActiveCardTab] = useState<"detail" | "participants">("detail")
   const [now, setNow] = useState(() => new Date())
+
+  useEffect(() => {
+    const mediaQuery = window.matchMedia("(max-width: 767px)")
+    const syncViewport = () => {
+      setView((currentView) => (mediaQuery.matches && currentView === "week" ? "day" : currentView))
+    }
+    syncViewport()
+    mediaQuery.addEventListener("change", syncViewport)
+    return () => mediaQuery.removeEventListener("change", syncViewport)
+  }, [])
 
   // Modals state
   const [createEventOpen, setCreateEventOpen] = useState(false)
@@ -440,7 +452,7 @@ export default function CalendarWorkspace() {
   const currentTopPixels = isTimeInView ? (currentHour - START_HOUR + currentMinute / 60) * HOUR_HEIGHT : null
 
   return (
-    <div className="space-y-6 animate-in fade-in duration-500">
+    <div className="space-y-4 animate-in fade-in duration-500 md:space-y-6">
       {/* ── 1. Top Header Executivo ── */}
       <TasksHeader
         activeTab="calendar"
@@ -448,24 +460,24 @@ export default function CalendarWorkspace() {
         description="Acompanhe prazos, blocos planejados e eventos compartilhados em uma única linha do tempo."
         statusLabel="AGENDA SINCRONIZADA"
         actions={
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex w-full flex-wrap items-center justify-end gap-2 md:w-auto">
             <Button
               variant="outline"
-              size="sm"
+              size="touch"
               onClick={() => setSyncIntegrationsOpen(true)}
-              className="gap-2 text-xs font-medium border-border bg-card shadow-2xs hover:bg-muted/30 cursor-pointer"
+              className="gap-2 border-border bg-card text-xs font-medium shadow-2xs hover:bg-muted/30 cursor-pointer md:h-8 md:min-h-0 md:px-3 md:py-2"
             >
               <RefreshCw className="size-3.5 text-primary" />
               <span>Sincronizar Teams & Google</span>
             </Button>
 
             <Button
-              size="sm"
+              size="touch"
               onClick={() => {
                 setNewEventDate(selectedDate)
                 setCreateEventOpen(true)
               }}
-              className="gap-1.5 text-xs font-semibold shadow-2xs cursor-pointer"
+              className="gap-1.5 text-xs font-semibold shadow-2xs cursor-pointer md:h-8 md:min-h-0 md:px-3 md:py-2"
             >
               <Plus className="size-4" />
               <span>Novo Evento</span>
@@ -479,10 +491,10 @@ export default function CalendarWorkspace() {
         {/* ── COLUNA ESQUERDA: Timeline / Agenda ── */}
         <div className="space-y-4 min-w-0">
           {/* Toolbar de Controle da Linha do Tempo */}
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-card p-3.5 shadow-2xs">
+          <div className="flex flex-col gap-3 rounded-xl border border-border bg-card p-3 shadow-2xs md:flex-row md:flex-wrap md:items-center md:justify-between md:p-3.5">
             {/* Navegação de Datas */}
-            <div className="flex items-center gap-2">
-              <span className="text-xs font-bold capitalize text-foreground min-w-44">
+            <div className="flex min-w-0 items-center gap-2">
+              <span className="min-w-0 flex-1 truncate text-xs font-bold capitalize text-foreground md:min-w-44 md:flex-none">
                 {periodHeaderLabel}
               </span>
               <div className="flex items-center gap-1 rounded-lg border border-border bg-card p-0.5 shadow-2xs">
@@ -491,7 +503,7 @@ export default function CalendarWorkspace() {
                   size="icon-xs"
                   onClick={() => navigatePeriod(-1)}
                   aria-label="Período anterior"
-                  className="cursor-pointer"
+                  className="size-10 cursor-pointer md:size-7"
                 >
                   <ChevronLeft className="size-3.5" />
                 </Button>
@@ -500,23 +512,23 @@ export default function CalendarWorkspace() {
                   size="icon-xs"
                   onClick={() => navigatePeriod(1)}
                   aria-label="Próximo período"
-                  className="cursor-pointer"
+                  className="size-10 cursor-pointer md:size-7"
                 >
                   <ChevronRight className="size-3.5" />
                 </Button>
               </div>
               <Button
                 variant="outline"
-                size="sm"
+                size="touch"
                 onClick={handleGoToday}
-                className="h-8 text-xs font-medium cursor-pointer border-border"
+                className="text-xs font-medium cursor-pointer border-border md:h-8 md:min-h-0 md:px-3 md:py-2"
               >
                 Hoje
               </Button>
             </div>
 
             {/* Alternância de Visão (Dia / Semana / Mês) */}
-            <div className="inline-flex rounded-lg border border-border bg-muted/40 p-1">
+            <div className="inline-flex w-full rounded-lg border border-border bg-muted/40 p-1 md:w-auto">
               {(
                 [
                   ["day", "Dia"],
@@ -529,7 +541,7 @@ export default function CalendarWorkspace() {
                   type="button"
                   onClick={() => setView(val)}
                   className={cn(
-                    "rounded-md px-3 py-1 text-xs font-medium transition-colors cursor-pointer",
+                    "min-h-11 flex-1 rounded-md px-3 py-1 text-xs font-medium transition-colors cursor-pointer md:min-h-8 md:flex-none",
                     view === val
                       ? "bg-card text-foreground shadow-2xs font-semibold"
                       : "text-muted-foreground hover:text-foreground",
@@ -543,9 +555,9 @@ export default function CalendarWorkspace() {
 
           {/* ── VISÃO SEMANAL DE HORÁRIOS (TIMELINE GRID) ── */}
           {view === "week" ? (
-            <div className="overflow-hidden rounded-xl border border-border bg-card shadow-2xs">
+            <div className="overflow-x-auto rounded-xl border border-border bg-card shadow-2xs">
               {/* 1. Cabeçalho dos Dias da Semana */}
-              <div className="grid grid-cols-[64px_repeat(7,minmax(0,1fr))] border-b border-border bg-slate-50/70 dark:bg-muted/25">
+              <div className="grid min-w-[760px] grid-cols-[64px_repeat(7,minmax(0,1fr))] border-b border-border bg-slate-50/70 dark:bg-muted/25">
                 <div className="flex items-center justify-center border-r border-border p-2.5 text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
                   GMT-3
                 </div>
@@ -582,7 +594,7 @@ export default function CalendarWorkspace() {
               </div>
 
               {/* 2. Barra de Tarefas / Eventos "Dia Todo" (All Day) */}
-              <div className="grid grid-cols-[64px_repeat(7,minmax(0,1fr))] border-b border-border/80 bg-muted/15 min-h-10 divide-x divide-border">
+              <div className="grid min-w-[760px] grid-cols-[64px_repeat(7,minmax(0,1fr))] border-b border-border/80 bg-muted/15 min-h-10 divide-x divide-border">
                 <div className="flex items-center justify-end pr-2 text-[9px] font-bold uppercase tracking-wider text-muted-foreground">
                   Dia todo
                 </div>
@@ -612,7 +624,7 @@ export default function CalendarWorkspace() {
               </div>
 
               {/* 3. Corpo da Linha do Tempo com Posicionamento Real por Horário */}
-              <div className="relative grid grid-cols-[64px_repeat(7,minmax(0,1fr))] divide-x divide-border">
+              <div className="relative grid min-w-[760px] grid-cols-[64px_repeat(7,minmax(0,1fr))] divide-x divide-border">
                 {/* Linha do Tempo Atual (Marcador ao vivo horizontal) */}
                 {currentTopPixels !== null && isSameDay(selectedDateObj, now) ? (
                   <div
@@ -901,7 +913,7 @@ export default function CalendarWorkspace() {
                       type="button"
                       onClick={() => setSelectedDate(dateKey(day))}
                       className={cn(
-                        "min-h-28 border-b border-r border-border bg-card p-2 text-left align-top transition-colors hover:bg-muted/20 cursor-pointer",
+                        "min-h-20 border-b border-r border-border bg-card p-1.5 text-left align-top transition-colors hover:bg-muted/20 cursor-pointer md:min-h-28 md:p-2",
                         !isCurrentMonth && "bg-muted/15 text-muted-foreground/60",
                         isSelected && "bg-primary/[0.03] ring-1 ring-inset ring-primary/40",
                       )}
@@ -981,7 +993,7 @@ export default function CalendarWorkspace() {
                           }
                         }}
                         className={cn(
-                          "flex items-start gap-4 rounded-xl border border-border bg-card p-4 shadow-2xs hover:border-primary/40 transition-colors cursor-pointer",
+                          "flex items-start gap-2 rounded-xl border border-border bg-card p-3 shadow-2xs hover:border-primary/40 transition-colors cursor-pointer md:gap-4 md:p-4",
                           entry.kind === "planned_block" && "border-violet-500/40 bg-violet-500/[0.025]",
                           conflictIds.has(entry.id) && "border-rose-500/60 bg-rose-500/[0.04]",
                         )}
@@ -996,9 +1008,9 @@ export default function CalendarWorkspace() {
                           )}
                         </div>
                         <div className="min-w-0 flex-1">
-                          <div className="flex items-center justify-between gap-2">
-                            <h3 className="text-sm font-bold text-foreground">{entry.title}</h3>
-                            <span className="font-mono text-xs font-semibold text-muted-foreground">
+                          <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between sm:gap-2">
+                            <h3 className="min-w-0 text-sm font-bold text-foreground">{entry.title}</h3>
+                            <span className="shrink-0 font-mono text-xs font-semibold text-muted-foreground">
                               {entryTimeRange(entry)}
                             </span>
                           </div>
@@ -1015,10 +1027,10 @@ export default function CalendarWorkspace() {
                           {entry.meet_url ? (
                             <div className="mt-3">
                               <Button
-                                size="sm"
+                                size="touch"
                                 onClick={() => window.open(entry.meet_url, "_blank")}
                                 className={cn(
-                                  "gap-2 text-xs font-semibold cursor-pointer",
+                                  "gap-2 text-xs font-semibold cursor-pointer md:h-8 md:min-h-0 md:px-3 md:py-2",
                                   isTeams ? "bg-indigo-600 hover:bg-indigo-700 text-white" : "",
                                 )}
                               >

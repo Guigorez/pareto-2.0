@@ -293,7 +293,7 @@ export default function WeeklyGoalsPage({ params }: WeeklyGoalsPageProps) {
 
     if (isLoading) {
         return (
-            <div className="flex items-center justify-center h-96">
+            <div className="flex items-center justify-center h-48 md:h-96">
                 <div className="text-center space-y-3">
                     <div className="rounded-full h-8 w-8 border-b-2 border-blue-600 mx-auto" />
                     <p className="text-muted-foreground text-sm">Carregando produtos...</p>
@@ -304,7 +304,7 @@ export default function WeeklyGoalsPage({ params }: WeeklyGoalsPageProps) {
 
     if (inventoryError || goalError) {
         return (
-            <div className="flex items-center justify-center h-96">
+            <div className="flex items-center justify-center h-48 md:h-96">
                 <Card className="border-red-200 bg-red-50 max-w-md">
                     <CardContent className="p-6 text-center space-y-3">
                         <p className="text-red-600 font-medium">Erro ao carregar dados</p>
@@ -338,7 +338,7 @@ export default function WeeklyGoalsPage({ params }: WeeklyGoalsPageProps) {
     }
 
     return (
-        <div className="space-y-6 max-w-[1400px] mx-auto py-6 px-4">
+        <div className="space-y-4 max-w-[1400px] mx-auto py-4 px-3 md:space-y-6 md:py-6 md:px-4 pb-[env(safe-area-inset-bottom)]">
             <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
                 <div className="space-y-1">
                     <div className="flex items-center gap-3">
@@ -346,12 +346,12 @@ export default function WeeklyGoalsPage({ params }: WeeklyGoalsPageProps) {
                             <Target className="h-5 w-5 text-primary" />
                         </div>
                         <div>
-                            <h1 className="text-3xl font-bold tracking-tight text-slate-900">Meta Semanal</h1>
+                            <h1 className="text-2xl md:text-3xl font-bold tracking-tight text-slate-900">Meta Semanal</h1>
                             <p className="text-muted-foreground">Defina apenas o preco da semana atual.</p>
                         </div>
                     </div>
                 </div>
-                <div className="flex items-center gap-3">
+                <div className="flex flex-wrap items-center gap-2">
                     <Badge variant="outline" className="h-7 px-3 text-xs">
                         <Calendar className="h-3.5 w-3.5 mr-1" />
                         {selectedMonth.replace('-', '/')} • {weeks.length} semanas
@@ -359,7 +359,7 @@ export default function WeeklyGoalsPage({ params }: WeeklyGoalsPageProps) {
                     <Badge className="h-7 px-3 text-xs bg-emerald-500/10 text-emerald-700 border border-emerald-200">
                         Semana atual: {currentWeekNumber}
                     </Badge>
-                    <Button variant="outline" size="sm" onClick={() => router.push(`/vendas/luneta/${selectedMonth}`)}>
+                    <Button variant="outline" size="sm" onClick={() => router.push(`/vendas/luneta/${selectedMonth}`)} className="min-h-11 md:min-h-0 md:h-8">
                         Ajustar meta mensal
                     </Button>
                 </div>
@@ -451,7 +451,7 @@ export default function WeeklyGoalsPage({ params }: WeeklyGoalsPageProps) {
                         <p className="text-xs text-muted-foreground">
                             Apenas o período atual (Período {currentWeekNumber}) permite editar preço. Períodos passados ou futuros ficam bloqueados.
                         </p>
-                        <Button size="sm" onClick={handleSaveWeeklyGoals} disabled={isSaving}>
+                        <Button size="sm" onClick={handleSaveWeeklyGoals} disabled={isSaving} className="min-h-11 md:min-h-0 md:h-8">
                             {isSaving ? "Salvando..." : "Finalizar e Ver Resumo"}
                         </Button>
                     </div>

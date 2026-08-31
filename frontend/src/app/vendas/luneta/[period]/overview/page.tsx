@@ -171,7 +171,7 @@ export default function OverviewPage({ params }: OverviewPageProps) {
 
     if (isLoading) {
         return (
-            <div className="flex items-center justify-center h-96">
+            <div className="flex items-center justify-center h-48 md:h-96">
                 <div className="text-center space-y-3">
                     <div className="rounded-full h-8 w-8 border-b-2 border-blue-600 mx-auto" />
                     <p className="text-muted-foreground text-sm">Carregando resumo...</p>
@@ -181,23 +181,23 @@ export default function OverviewPage({ params }: OverviewPageProps) {
     }
 
     return (
-        <div className="space-y-6 max-w-[1400px] mx-auto py-8 px-6">
-            <div className="flex items-center justify-between">
+        <div className="space-y-4 max-w-[1400px] mx-auto py-4 px-3 md:space-y-6 md:py-8 md:px-6 pb-[env(safe-area-inset-bottom)]">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                 <div>
-                    <h1 className="text-3xl font-bold tracking-tight text-slate-900 flex items-center gap-2">
+                    <h1 className="text-2xl md:text-3xl font-bold tracking-tight text-slate-900 flex items-center gap-2">
                         Resumo da Estratégia <CheckCircle className="h-6 w-6 text-emerald-500" />
                     </h1>
                     <p className="text-muted-foreground mt-1">
                         Consolidação das metas para <strong>{selectedMonth}</strong>.
                     </p>
                 </div>
-                <div className="flex gap-2">
-                    <Button variant="outline" disabled={isSaving} onClick={() => router.push(`/vendas/luneta/${period}/weekly`)}>
+                <div className="flex flex-col sm:flex-row gap-2 w-full sm:w-auto">
+                    <Button variant="outline" disabled={isSaving} onClick={() => router.push(`/vendas/luneta/${period}/weekly`)} className="min-h-11 sm:min-h-0 sm:h-8">
                         <ArrowLeft className="h-4 w-4 mr-2" />
                         Voltar e Editar
                     </Button>
                     <Button
-                        className="bg-emerald-600 hover:bg-emerald-700 font-bold shadow-md"
+                        className="min-h-11 sm:min-h-0 sm:h-8 bg-emerald-600 hover:bg-emerald-700 font-bold shadow-md"
                         onClick={handleConfirm}
                         disabled={isSaving}
                     >

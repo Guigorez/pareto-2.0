@@ -88,7 +88,7 @@ export function NotificationMenu() {
   return (
     <Popover open={isOpen} onOpenChange={setIsOpen}>
       <PopoverTrigger asChild>
-        <button className="relative flex h-8 w-8 items-center justify-center rounded-lg text-muted-foreground hover:text-foreground hover:bg-muted/60 transition-colors cursor-pointer" aria-label="Notificações">
+        <button className="relative flex h-11 w-11 items-center justify-center rounded-lg text-muted-foreground hover:text-foreground hover:bg-muted/60 transition-colors cursor-pointer" aria-label="Notificações">
           {isSnoozed ? (
             <BellOff className="h-4 w-4" />
           ) : (
@@ -100,11 +100,11 @@ export function NotificationMenu() {
         </button>
       </PopoverTrigger>
       
-      <PopoverContent align="end" className="w-[340px] p-0 bg-white/70 dark:bg-[#0a0a0a]/70 backdrop-blur-xl border border-slate-200 dark:border-white/[0.08] shadow-2xl rounded-xl">
+      <PopoverContent align="end" className="w-[min(340px,calc(100vw-1.5rem))] max-h-[calc(100dvh-1rem)] overflow-y-auto p-0 bg-card/95 backdrop-blur-xl border border-border shadow-2xl rounded-xl">
         {/* Header */}
         <div className="flex items-center justify-between px-4 py-3 border-b border-slate-100 dark:border-white/[0.04]">
           <span className="font-medium text-sm text-slate-900 dark:text-[#ededed]">Notificações</span>
-          <button className="text-slate-400 hover:text-slate-600 dark:hover:text-white/80 transition-colors">
+          <button type="button" aria-label="Configurar notificações" className="flex h-11 w-11 items-center justify-center rounded-lg text-muted-foreground hover:text-foreground transition-colors">
             <Settings2 className="h-4 w-4" />
           </button>
         </div>
@@ -115,7 +115,7 @@ export function NotificationMenu() {
             <span className="text-xs font-medium text-slate-700 dark:text-white/80">Modo Não Perturbe</span>
             <span className="text-[10px] text-slate-500 dark:text-white/50">Silenciar alertas (Snooze)</span>
           </div>
-          <Switch checked={isSnoozed} onCheckedChange={setIsSnoozed} className="scale-75 origin-right" />
+          <Switch aria-label="Silenciar notificações" checked={isSnoozed} onCheckedChange={setIsSnoozed} />
         </div>
 
         {/* List */}

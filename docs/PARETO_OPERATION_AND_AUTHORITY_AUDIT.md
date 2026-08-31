@@ -1,7 +1,7 @@
 # Pareto — Auditoria de páginas, operações, responsabilidades e autoridade
 
 Status: proposta de arquitetura v1.0  
-Data da análise: 30 de agosto de 2026
+Data da análise: 31 de agosto de 2026
 
 ## 1. Decisão executiva
 
@@ -57,11 +57,27 @@ Hoje existem três sistemas parcialmente sobrepostos:
 - o menu usa o RBAC legado `can_view`, `can_edit` e `can_delete`;
 - Configuração, Organização e Auditoria protegem endpoints com
   `RequirePermission`;
-- Tarefas começou a usar o novo `EffectiveAccess`, mas somente
-  `tasks.create` e `tasks.edit` estão efetivamente conectados;
+- Tarefas começou a usar o novo `EffectiveAccess`, e o piloto já conecta
+  `tasks.create`, `tasks.edit`, `tasks.assign`, `tasks.approve`,
+  `tasks.boards_manage`, `tasks.columns_manage`, `tasks.tags_manage` e
+  `tasks.calendar_manage` a verificações reais;
+- o primeiro lote do Financeiro passou a proteger mutações de lançamentos,
+  categorias, DRE, anexos e leitura de boletos com `finance.manage`,
+  `finance.categories_manage`, `finance.dre_manage` e `finance.boleto_parse`;
+- Marketplace e LisaLog também protegem upload, exclusão, confirmação e
+  exportação com capacidades explícitas; a leitura permanece separada para
+  não bloquear consulta operacional;
+- Suprimentos & Importação iniciou a mesma migração: NCM/custos, pedidos,
+  operações, documentos, notas, fábricas, catálogo, simulação, etiquetas e
+  sincronização S&OP agora exigem capacidades específicas nas mutações;
 - a maioria dos endpoints operacionais de Financeiro, Vendas, ADS, Inventário,
   Compras, Importação e Assistência exige autenticação e empresa válida, mas
   não verifica a permissão operacional específica.
+
+No piloto de Tarefas, a autoridade por time já produz concessões limitadas de
+`tasks.assign` e `tasks.approve` para Supervisão, Gerência e Diretoria. Isso não
+concede edição global nem acesso a outros domínios. A aprovação fica em estado
+próprio, separado da coluna do Kanban, e cada decisão gera histórico e auditoria.
 
 Consequência: esconder um item no menu não protege o dado. Uma pessoa
 autenticada pode, em vários módulos, chamar diretamente uma API que o menu não
@@ -150,12 +166,12 @@ decorativo.
 | `/compras/catalogo` e `/compras/fabricas` | Manter uma única página “Catálogo & Fornecedores”; a rota de fábricas vira redirecionamento ou aba canônica |
 | `/compras/planejamento?operationId=...` | É detalhe de uma operação, não item de menu; migrar para `/suprimentos/importacoes/[id]` |
 | `/vendas/marketplace` | Fundir no Dashboard Comercial; hoje repete análises de canal e não está no menu |
-| `/vendas/planejamento/sandbox` | Não expor em produção; tratar como laboratório interno até utilizar dados reais e autorização |
+| `/vendas/planejamento/sandbox` e `/vendas/planejamento/sandbox-visao-geral` | Não expor em produção; tratar como laboratórios internos até utilizarem dados reais e autorização |
 | `/vendas/lisalog` | Dividir em “Expedição & Etiquetas” e “Custos Logísticos”; a mesma tela mistura operação e aplicação financeira |
 | `/vendas/inventario` | Migrar para Operações & Logística, preservando redirecionamento temporário |
 | `/vendas/assistencia` | Migrar para Operações & Logística |
 | `/vendas/planejamento` | Migrar para Planejamento Integrado |
-| subrotas `/vendas/luneta/[period]/*` | Manter como etapas internas do fluxo da Luneta, sem itens adicionais no menu |
+| `/vendas/luneta/[period]`, `/vendas/luneta/[period]/overview` e `/vendas/luneta/[period]/weekly` | Manter como etapas internas do fluxo da Luneta, sem itens adicionais no menu |
 | `/widget` | Manter fora do layout principal, mas com a mesma sessão e mesmas decisões de acesso do módulo Trabalho |
 
 ## 5. Matriz página por página
@@ -187,7 +203,7 @@ Legenda de preparo técnico:
 | Luneta (`/vendas/luneta` e subrotas) | Comercial | Criar ciclo/meta; editar metas e estratégia; adicionar/remover produto; registrar acompanhamento; manter tags; importar S&OP; salvar/excluir período | Supervisor revisa e devolve; Gerência aprova e congela versão; execução edita rascunho | Sem workflow de submissão/aprovação |
 | Viabilidade de Margem (`/vendas/viabilidade-margem`) | Comercial | Consultar dados e simular preço, tarifa, custo e margem | Normalmente sem aprovação; salvar uma premissa oficial exigirá responsabilidade específica | Leitura/simulação sem autorização granular |
 | S&OP (`/vendas/planejamento`) | Planejamento Integrado | Criar/renomear/excluir aba; alterar período; adicionar, mover, ordenar e remover produto; editar metas mensais; salvar; exportar compras; executar/aceitar/rejeitar sugestão da Nala | Supervisor valida seção da equipe; Gerência aprova cenário; Diretoria congela versão; IA nunca aprova | Sem workflow e sem autorização granular |
-| Sandbox de caixa (`/vendas/planejamento/sandbox`) | Interno | Simular cenários de caixa com dados estáticos | Nenhum até virar produto real | Experimental; retirar da produção |
+| Sandboxes de planejamento (`/vendas/planejamento/sandbox` e `/vendas/planejamento/sandbox-visao-geral`) | Interno | Simular caixa e experimentar a visão geral/DRE com dados de laboratório | Nenhum até virarem produto real | Experimentais; retirar da produção |
 
 ### 5.3 Marketing
 
@@ -443,15 +459,14 @@ Pessoa
        └─ responsabilidades atribuídas
 ```
 
-Opções de implementação:
+Implementação escolhida para o primeiro corte: adicionar `authority_level` ao
+`OrganizationTeamMembership`. É a opção mais simples para a realidade atual e
+mantém a autoridade explicitamente presa ao time. Se futuramente houver mais de
+uma autoridade simultânea no mesmo time, pode-se evoluir para uma tabela
+`TeamFunctionAssignment` sem alterar a experiência do usuário.
 
-- adicionar `authority_level` ao `OrganizationTeamMembership`; ou
-- criar `TeamFunctionAssignment(user_id, team_id, function_id, starts_at,
-  ends_at)`.
-
-A segunda opção é mais flexível e auditável. `UserFunctionAssignment` atual
-precisa ser migrado ou descontinuado, pois não informa em qual time a autoridade
-vale.
+`UserFunctionAssignment` atual continua somente como legado descritivo durante a
+migração e não é fonte de autoridade.
 
 ### 9.2 Motor único de autorização
 

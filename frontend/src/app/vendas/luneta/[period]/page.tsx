@@ -166,7 +166,7 @@ export default function GoalsPage({ params }: GoalsPageProps) {
 
     if (isLoading) {
         return (
-            <div className="flex items-center justify-center h-96">
+            <div className="flex items-center justify-center h-48 md:h-96">
                 <div className="text-center space-y-3">
                     <div className="rounded-full h-8 w-8 border-b-2 border-blue-600 mx-auto" />
                     <p className="text-muted-foreground text-sm">Carregando produtos do estoque...</p>
@@ -177,7 +177,7 @@ export default function GoalsPage({ params }: GoalsPageProps) {
 
     if (inventoryError || goalError) {
         return (
-            <div className="flex items-center justify-center h-96">
+            <div className="flex items-center justify-center h-48 md:h-96">
                 <Card className="border-red-200 bg-red-50 max-w-md">
                     <CardContent className="p-6 text-center space-y-3">
                         <p className="text-red-600 font-medium">Erro ao carregar dados</p>
@@ -192,7 +192,7 @@ export default function GoalsPage({ params }: GoalsPageProps) {
     }
 
     return (
-        <div className="space-y-6 max-w-[1400px] mx-auto py-6 px-4">
+        <div className="space-y-4 max-w-[1400px] mx-auto py-4 px-3 md:space-y-6 md:py-6 md:px-4 pb-[env(safe-area-inset-bottom)]">
             <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
                 <div className="space-y-1">
                     <div className="flex items-center gap-3">
@@ -200,17 +200,17 @@ export default function GoalsPage({ params }: GoalsPageProps) {
                             <Target className="h-5 w-5 text-primary" />
                         </div>
                         <div>
-                            <h1 className="text-3xl font-bold tracking-tight text-slate-900">Meta Mensal</h1>
+                            <h1 className="text-2xl md:text-3xl font-bold tracking-tight text-slate-900">Meta Mensal</h1>
                             <p className="text-muted-foreground">Defina apenas o volume mensal. Depois ajuste o preco por periodo.</p>
                         </div>
                     </div>
                 </div>
-                <div className="flex items-center gap-3">
+                <div className="flex flex-wrap items-center gap-3">
                     <Select value={selectedMonth} onValueChange={(val) => {
                         setSelectedMonth(val)
                         router.push(`/vendas/luneta/${val}`)
                     }}>
-                        <SelectTrigger className="h-8 w-40 bg-white">
+                        <SelectTrigger className="min-h-11 md:min-h-0 md:h-8 w-40 bg-white">
                             <Calendar className="h-3.5 w-3.5 mr-2 text-muted-foreground" />
                             <SelectValue placeholder="Selecione o mês" />
                         </SelectTrigger>
@@ -220,7 +220,7 @@ export default function GoalsPage({ params }: GoalsPageProps) {
                             ))}
                         </SelectContent>
                     </Select>
-                    <Button variant="outline" size="sm" onClick={() => router.push("/vendas/luneta")}>
+                    <Button variant="outline" size="sm" onClick={() => router.push("/vendas/luneta")} className="min-h-11 md:min-h-0 md:h-8">
                         Voltar para Lista
                     </Button>
                 </div>
@@ -321,6 +321,7 @@ export default function GoalsPage({ params }: GoalsPageProps) {
                                 size="sm"
                                 onClick={() => setPage(prev => Math.max(1, prev - 1))}
                                 disabled={page === 1}
+                                className="min-h-11 md:min-h-0 md:h-8"
                             >
                                 Anterior
                             </Button>
@@ -330,11 +331,12 @@ export default function GoalsPage({ params }: GoalsPageProps) {
                                 size="sm"
                                 onClick={() => setPage(prev => Math.min(totalPages, prev + 1))}
                                 disabled={page === totalPages}
+                                className="min-h-11 md:min-h-0 md:h-8"
                             >
                                 Proxima
                             </Button>
                         </div>
-                        <Button size="sm" disabled={selectedCount === 0 || isSaving} onClick={handleContinue}>
+                        <Button size="sm" disabled={selectedCount === 0 || isSaving} onClick={handleContinue} className="min-h-11 md:min-h-0 md:h-8">
                             {isSaving ? "Salvando rascunho..." : "Continuar para Meta Semanal"}
                         </Button>
                     </div>

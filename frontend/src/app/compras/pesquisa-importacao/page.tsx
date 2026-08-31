@@ -298,7 +298,7 @@ function ProductDetailsSheet({ item }: { item: PurchaseItem }) {
                 <Button 
                     variant="outline" 
                     size="sm" 
-                    className="h-6 px-2 text-[10px] font-semibold text-primary hover:text-primary bg-primary/5 hover:bg-primary/10 border-primary/20 rounded-md cursor-pointer"
+                    className="min-h-11 sm:min-h-0 sm:h-6 px-2 text-[10px] font-semibold text-primary hover:text-primary bg-primary/5 hover:bg-primary/10 border-primary/20 rounded-md cursor-pointer"
                 >
                     <FileText className="w-3 h-3 mr-1" />
                     <span>Detalhamento</span>
@@ -320,7 +320,7 @@ function ProductDetailsSheet({ item }: { item: PurchaseItem }) {
                             placeholder="Buscar parâmetro (ex: ICMS, FOB, Margem)..."
                             value={searchTerm}
                             onChange={e => setSearchTerm(e.target.value)}
-                            className="h-8 text-xs pl-8 bg-background border-border shadow-2xs"
+                            className="min-h-11 sm:min-h-0 sm:h-8 text-xs pl-8 bg-background border-border shadow-2xs"
                         />
                     </div>
                 </div>
@@ -411,7 +411,7 @@ function QuickPurchaseInput({ value, onChange, placeholder = "0", className, ...
             onChange={handleChange}
             onBlur={handleBlur}
             className={cn(
-                "h-8 text-xs bg-background border-border shadow-2xs font-mono font-medium focus-visible:ring-1 focus-visible:ring-primary",
+                "min-h-11 sm:min-h-0 sm:h-8 text-xs bg-background border-border shadow-2xs font-mono font-medium focus-visible:ring-1 focus-visible:ring-primary",
                 className
             )}
         />
@@ -834,7 +834,7 @@ export default function QuickPurchasePage() {
     const occupancyPct = ((simData?.total_cbm || 0) / totalCapacity) * 100
 
     return (
-        <div className="min-h-screen bg-white text-foreground p-4 sm:p-6 lg:p-8 space-y-6">
+        <div className="min-h-dvh bg-white text-foreground p-3 sm:p-6 lg:p-8 space-y-4 sm:space-y-6 pb-[calc(4rem+env(safe-area-inset-bottom))]">
             
             {/* ── 1. Top Header Executivo ── */}
             <div className="bg-card border border-border rounded-xl p-5 shadow-2xs">
@@ -855,12 +855,12 @@ export default function QuickPurchasePage() {
                     </div>
 
                     {/* Top Controls Bar */}
-                    <div className="flex items-center gap-2.5 flex-wrap shrink-0">
+                    <div className="flex items-stretch sm:items-center gap-2.5 flex-wrap shrink-0 w-full md:w-auto">
                         {/* Container Type Select */}
                         <div className="flex items-center gap-1.5 bg-muted/40 p-1 rounded-lg border border-border">
                             <span className="text-[11px] font-medium text-muted-foreground px-1.5 hidden sm:inline">Container:</span>
                             <Select value={selectedContainerId} onValueChange={setSelectedContainerId}>
-                                <SelectTrigger className="h-7 text-xs bg-card border-border shadow-2xs font-semibold focus:ring-0 min-w-[130px]">
+                            <SelectTrigger className="min-h-11 md:min-h-0 md:h-7 text-xs bg-card border-border shadow-2xs font-semibold focus:ring-0 min-w-[130px]">
                                     <SelectValue placeholder="Selecione..." />
                                 </SelectTrigger>
                                 <SelectContent align="end">
@@ -882,7 +882,7 @@ export default function QuickPurchasePage() {
                                 <Button 
                                     variant="outline" 
                                     size="sm" 
-                                    className="h-8 px-3 text-xs font-medium bg-card border-border hover:bg-muted text-foreground gap-1.5 shadow-2xs rounded-lg cursor-pointer"
+                                    className="min-h-11 md:min-h-0 md:h-8 px-3 text-xs font-medium bg-card border-border hover:bg-muted text-foreground gap-1.5 shadow-2xs rounded-lg cursor-pointer"
                                 >
                                     <Settings2 className="w-3.5 h-3.5 text-muted-foreground" />
                                     <span>Premissas & Taxas</span>
@@ -892,7 +892,7 @@ export default function QuickPurchasePage() {
                                 </Button>
                             </SheetTrigger>
                             <SheetContent side="right" className="w-[90vw] sm:max-w-xl md:max-w-2xl bg-card text-foreground border-border overflow-y-auto p-0 flex flex-col">
-                                <div className="p-6 border-b border-border bg-muted/20 flex items-center justify-between">
+                                        <div className="p-4 sm:p-6 border-b border-border bg-muted/20 flex items-center justify-between gap-3">
                                     <div>
                                         <SheetTitle className="text-base font-bold tracking-tight text-foreground font-display flex items-center gap-2">
                                             <Settings2 className="w-4 h-4 text-primary" />
@@ -912,7 +912,7 @@ export default function QuickPurchasePage() {
                                     </span>
                                 </div>
 
-                                <div className="p-6 space-y-6 flex-1 overflow-y-auto">
+                                <div className="p-4 sm:p-6 space-y-6 flex-1 overflow-y-auto">
                                     {/* 1. Câmbio & Logística Internacional */}
                                     <div className="space-y-3">
                                         <div className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
@@ -1065,7 +1065,7 @@ export default function QuickPurchasePage() {
                                 </div>
 
                                 {/* Drawer Footer with Save Action */}
-                                <div className="p-6 border-t border-border bg-muted/20 flex items-center justify-between gap-3">
+                                <div className="p-4 sm:p-6 border-t border-border bg-muted/20 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
                                     <div className="text-xs text-muted-foreground">
                                         {isDirty ? 'Há alterações pendentes no formulário.' : 'Premissas salvas no banco.'}
                                     </div>
@@ -1074,7 +1074,7 @@ export default function QuickPurchasePage() {
                                         size="sm"
                                         disabled={savingPremissas}
                                         onClick={handleSavePremissas}
-                                        className="h-8 px-4 text-xs font-semibold bg-zinc-900 text-white hover:bg-zinc-800 dark:bg-white dark:text-zinc-950 rounded-lg shadow-2xs gap-1.5 cursor-pointer"
+                                        className="min-h-11 sm:min-h-0 sm:h-8 px-4 text-xs font-semibold bg-zinc-900 text-white hover:bg-zinc-800 dark:bg-white dark:text-zinc-950 rounded-lg shadow-2xs gap-1.5 cursor-pointer"
                                     >
                                         <Save className="w-3.5 h-3.5" />
                                         <span>{savingPremissas ? 'Salvando...' : 'Salvar no Banco'}</span>
@@ -1087,7 +1087,7 @@ export default function QuickPurchasePage() {
                         <Button
                             size="sm"
                             onClick={handleAddItem}
-                            className="h-8 px-3.5 text-xs font-semibold bg-zinc-900 text-white hover:bg-zinc-800 dark:bg-white dark:text-zinc-950 dark:hover:bg-zinc-100 rounded-lg shadow-2xs gap-1.5 cursor-pointer"
+                            className="min-h-11 md:min-h-0 md:h-8 px-3.5 text-xs font-semibold bg-zinc-900 text-white hover:bg-zinc-800 dark:bg-white dark:text-zinc-950 dark:hover:bg-zinc-100 rounded-lg shadow-2xs gap-1.5 cursor-pointer"
                         >
                             <Plus className="w-3.5 h-3.5" />
                             <span>Adicionar Produto</span>
@@ -1226,7 +1226,7 @@ export default function QuickPurchasePage() {
                                                     e.stopPropagation()
                                                     handleRemoveItem(item.id!)
                                                 }}
-                                                className="p-1 rounded text-muted-foreground hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/30 transition-colors cursor-pointer"
+                                                className="min-h-11 min-w-11 md:min-h-0 md:min-w-0 p-1 rounded text-muted-foreground hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/30 transition-colors cursor-pointer"
                                                 title="Remover produto"
                                             >
                                                 <Trash2 className="w-3.5 h-3.5" />
@@ -1306,7 +1306,7 @@ export default function QuickPurchasePage() {
                                                     ) : null}
                                                 </div>
 
-                                                <div className="grid grid-cols-4 gap-2">
+                                                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
                                                     <div>
                                                         <span className="text-[10px] text-muted-foreground block mb-0.5">Qtd/CTN</span>
                                                         <QuickPurchaseInput 
@@ -1425,7 +1425,7 @@ export default function QuickPurchasePage() {
                                                 onClick={() => handleSaveToCatalog(item)}
                                                 variant="outline"
                                                 size="sm"
-                                                className="w-full text-xs font-medium bg-card border-border hover:bg-muted text-foreground h-8 gap-1.5 shadow-2xs rounded-lg cursor-pointer"
+                                                        className="w-full text-xs font-medium bg-card border-border hover:bg-muted text-foreground min-h-11 sm:min-h-0 sm:h-8 gap-1.5 shadow-2xs rounded-lg cursor-pointer"
                                             >
                                                 <Save className="w-3.5 h-3.5 text-muted-foreground" />
                                                 <span>Salvar SKU no Catálogo</span>
@@ -1442,7 +1442,7 @@ export default function QuickPurchasePage() {
                             <div className="bg-card border-2 border-dashed border-border rounded-xl p-12 text-center text-muted-foreground space-y-3">
                                 <Package className="w-8 h-8 mx-auto text-muted-foreground/40" />
                                 <p className="text-xs font-medium">Nenhum produto cadastrado na simulação.</p>
-                                <Button size="sm" onClick={handleAddItem} className="h-8 text-xs font-semibold bg-zinc-900 text-white rounded-lg cursor-pointer">
+                                <Button size="sm" onClick={handleAddItem} className="min-h-11 sm:min-h-0 sm:h-8 text-xs font-semibold bg-zinc-900 text-white rounded-lg cursor-pointer">
                                     <Plus className="w-3.5 h-3.5 mr-1" />
                                     Adicionar Primeiro Produto
                                 </Button>

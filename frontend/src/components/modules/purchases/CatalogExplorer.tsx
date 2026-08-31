@@ -253,7 +253,7 @@ export function CatalogExplorer() {
                         <div key={i} className="h-20 bg-muted/40 animate-pulse rounded-xl border border-border" />
                     ))}
                 </div>
-                <div className="h-96 bg-muted/30 animate-pulse rounded-xl border border-border" />
+                <div className="h-56 md:h-96 bg-muted/30 animate-pulse rounded-xl border border-border" />
             </div>
         )
     }

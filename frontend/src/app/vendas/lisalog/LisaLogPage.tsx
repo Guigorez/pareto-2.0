@@ -30,6 +30,7 @@ import { SmartSingleDatePicker, SmartMonthPicker } from "@/components/ui/smart-c
 import { Button } from "@/components/ui/button";
 import { format } from "date-fns";
 import { cn } from "@/lib/utils";
+import { useMyCapability } from "@/hooks/use-organization";
 
 const CLASS_LABEL: Record<LisaClass, string> = {
   fixed: "Lisa Fixo",
@@ -68,6 +69,8 @@ export default function LisaLogPage() {
   const [unitRates, setUnitRates] = useState<LisaLogUnitRatesResponse | null>(null);
   const [isLoadingRates, setIsLoadingRates] = useState(false);
   const [isSavingRates, setIsSavingRates] = useState(false);
+  const { allowed: canManageLisaLog } = useMyCapability("finance.lisalog_manage");
+  const { allowed: canExportLisaLog } = useMyCapability("finance.lisalog_export");
 
   const loadUnitRates = async (uploadId: number) => {
     try {
@@ -119,6 +122,7 @@ export default function LisaLogPage() {
   }, [uploadData, lineClassMap]);
 
   const handleUpload = async (file: File | null) => {
+    if (!canManageLisaLog) return;
     if (!file) return;
     if (!file.name.toLowerCase().endsWith(".pdf")) {
       toast.error("Envie um arquivo PDF.");
@@ -155,7 +159,7 @@ export default function LisaLogPage() {
   };
 
   const handleApply = async () => {
-    if (!uploadData) return;
+    if (!canManageLisaLog || !uploadData) return;
     try {
       setIsApplying(true);
       const payload = {
@@ -180,7 +184,7 @@ export default function LisaLogPage() {
   };
 
   const handleExportExcel = async () => {
-    if (!uploadData) return;
+    if (!canExportLisaLog || !uploadData) return;
     try {
       setIsExporting(true);
       const payload = {
@@ -260,13 +264,17 @@ export default function LisaLogPage() {
             <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
               
               {/* Botão de Upload PDF */}
-              <label className="inline-flex items-center gap-2 px-4 py-2 rounded-lg border border-border bg-muted/40 hover:bg-muted/70 text-foreground cursor-pointer text-xs font-semibold shadow-2xs transition-colors shrink-0">
+              <label className={cn(
+                "inline-flex items-center gap-2 px-4 py-2 rounded-lg border border-border bg-muted/40 text-foreground text-xs font-semibold shadow-2xs transition-colors shrink-0",
+                canManageLisaLog ? "hover:bg-muted/70 cursor-pointer" : "opacity-50 cursor-not-allowed"
+              )}>
                 {isUploading ? <Loader2 className="h-4 w-4 animate-spin text-primary" /> : <UploadCloud className="h-4 w-4 text-muted-foreground" />}
-                <span>{isUploading ? "Processando PDF..." : "Importar Extrato PDF (LisaLog)"}</span>
+                <span>{!canManageLisaLog ? "Importação sem permissão" : isUploading ? "Processando PDF..." : "Importar Extrato PDF (LisaLog)"}</span>
                 <input
                   type="file"
                   accept=".pdf,application/pdf"
                   className="hidden"
+                  disabled={!canManageLisaLog || isUploading}
                   onChange={(e) => handleUpload(e.target.files?.[0] ?? null)}
                 />
               </label>
@@ -302,7 +310,7 @@ export default function LisaLogPage() {
                 <div className="flex items-center gap-2">
                   <Button
                     size="sm"
-                    disabled={!uploadData || isApplying}
+                    disabled={!uploadData || isApplying || !canManageLisaLog}
                     onClick={handleApply}
                     className="h-8 px-3.5 text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg shadow-2xs gap-1.5 cursor-pointer"
                   >
@@ -313,7 +321,7 @@ export default function LisaLogPage() {
                   <Button
                     size="sm"
                     variant="outline"
-                    disabled={!uploadData || isExporting}
+                    disabled={!uploadData || isExporting || !canExportLisaLog}
                     onClick={handleExportExcel}
                     className="h-8 px-3 text-xs font-semibold rounded-lg shadow-2xs gap-1.5 cursor-pointer"
                   >

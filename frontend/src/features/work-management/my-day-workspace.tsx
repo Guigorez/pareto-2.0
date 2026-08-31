@@ -356,7 +356,7 @@ export default function MyDayWorkspace() {
   const blocked = state?.blocked_items ?? []
 
   return (
-    <div className="space-y-6 animate-in fade-in duration-500">
+    <div className="space-y-4 animate-in fade-in duration-500 md:space-y-6">
       {/* ── 1. Top Header Executivo & Submodule Navigation ── */}
       <TasksHeader
         activeTab="my-day"
@@ -364,21 +364,21 @@ export default function MyDayWorkspace() {
         description="Foque no que é essencial: proteja até 3 compromissos estratégicos hoje e acompanhe o tempo de execução."
         statusLabel="EXECUÇÃO PESSOAL"
         actions={
-          <div className="flex flex-wrap items-center gap-2">
-            <div className="flex items-center gap-1 rounded-lg border border-border bg-card p-1 shadow-2xs">
-              <Button variant="ghost" size="icon-xs" onClick={() => setDate((value) => shiftDate(value, -1))} aria-label="Dia anterior">
+          <div className="flex w-full flex-wrap items-center justify-end gap-2 md:w-auto">
+            <div className="flex min-w-0 flex-1 items-center gap-1 rounded-lg border border-border bg-card p-1 shadow-2xs md:flex-none">
+              <Button variant="ghost" size="icon-xs" onClick={() => setDate((value) => shiftDate(value, -1))} aria-label="Dia anterior" className="size-10 md:size-7">
                 <ChevronLeft className="size-3.5" />
               </Button>
-              <div className="min-w-40 px-2 text-center">
+              <div className="min-w-0 flex-1 px-1 text-center md:min-w-40 md:flex-none md:px-2">
                 <p className="text-xs font-semibold capitalize text-foreground">{dateIsToday ? "Hoje" : formatLongDate(date)}</p>
                 <p className="font-mono text-[10px] text-muted-foreground">{date}</p>
               </div>
-              <Button variant="ghost" size="icon-xs" onClick={() => setDate((value) => shiftDate(value, 1))} aria-label="Próximo dia">
+              <Button variant="ghost" size="icon-xs" onClick={() => setDate((value) => shiftDate(value, 1))} aria-label="Próximo dia" className="size-10 md:size-7">
                 <ChevronRight className="size-3.5" />
               </Button>
             </div>
             {!dateIsToday ? (
-              <Button variant="outline" size="sm" onClick={() => setDate(localDateKey())} className="h-8 gap-1 text-xs cursor-pointer border-border">
+              <Button variant="outline" size="touch" onClick={() => setDate(localDateKey())} className="gap-1 text-xs cursor-pointer border-border md:h-8 md:min-h-0 md:px-3 md:py-2">
                 <RotateCcw className="size-3" /> Hoje
               </Button>
             ) : null}
@@ -392,7 +392,7 @@ export default function MyDayWorkspace() {
           <span className="inline-flex items-center gap-2">
             <CircleAlert className="size-4" /> Não foi possível carregar seu plano do dia.
           </span>
-          <Button variant="outline" size="sm" onClick={() => stateQuery.refetch()}>
+          <Button variant="outline" size="touch" onClick={() => stateQuery.refetch()} className="md:h-8 md:min-h-0 md:px-3 md:py-2 md:text-xs">
             Tentar novamente
           </Button>
         </div>
@@ -403,10 +403,10 @@ export default function MyDayWorkspace() {
           <Loader2 className="mr-2 size-4 animate-spin" /> Carregando compromissos do dia...
         </div>
       ) : (
-        <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_360px]">
+        <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_360px] md:gap-6">
           <div className="space-y-6">
             {/* Active Focus Session Banner */}
-            {!state?.active_session ? <section className="rounded-xl border border-border bg-card p-5 shadow-2xs transition-colors">
+            {!state?.active_session ? <section className="rounded-xl border border-border bg-card p-4 shadow-2xs transition-colors md:p-5">
               <div className="flex flex-col justify-between gap-5 sm:flex-row sm:items-center">
                 <div className="flex items-start gap-3.5">
                   <div className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-muted text-muted-foreground shadow-2xs">
@@ -475,7 +475,7 @@ export default function MyDayWorkspace() {
                   {completed.map((item) => (
                     <div
                       key={item.task_id}
-                      className="flex items-center gap-3 rounded-xl border border-border bg-card px-4 py-3 shadow-2xs"
+                      className="flex min-h-14 items-center gap-3 rounded-xl border border-border bg-card px-3 py-3 shadow-2xs md:px-4"
                     >
                       <CheckCircle2 className="size-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
                       <span className="min-w-0 flex-1 truncate text-xs text-muted-foreground line-through">
@@ -507,7 +507,7 @@ export default function MyDayWorkspace() {
                       type="button"
                       key={item.id}
                       onClick={() => openEditor(item)}
-                      className="flex w-full items-center gap-3 rounded-xl border border-border bg-card px-4 py-3 text-left shadow-2xs transition-colors hover:border-rose-400 dark:hover:border-rose-800 cursor-pointer"
+                      className="flex min-h-14 w-full items-center gap-3 rounded-xl border border-border bg-card px-3 py-3 text-left shadow-2xs transition-colors hover:border-rose-400 dark:hover:border-rose-800 cursor-pointer md:px-4"
                     >
                       <CircleAlert className="size-4 shrink-0 text-rose-600 dark:text-rose-400" />
                       <span className="min-w-0 flex-1 truncate text-xs font-semibold text-foreground">
@@ -534,17 +534,17 @@ export default function MyDayWorkspace() {
                   onChange={(event) => setCaptureTitle(event.target.value)}
                   placeholder="Ex.: Revisar orçamento de frete"
                   aria-label="Título da nova tarefa"
-                  className="h-9 text-xs border-border bg-card"
+                  className="h-11 text-sm border-border bg-card md:h-9 md:text-xs"
                 />
                 <Textarea
                   value={captureDescription}
                   onChange={(event) => setCaptureDescription(event.target.value)}
                   placeholder="Contexto opcional (links, requisitos)..."
-                  className="min-h-16 resize-none text-xs border-border bg-card"
+                  className="min-h-20 resize-none text-sm border-border bg-card md:min-h-16 md:text-xs"
                 />
                 <Button
                   type="submit"
-                  className="w-full h-9 gap-1.5 text-xs font-medium cursor-pointer shadow-2xs"
+                  className="w-full h-11 gap-1.5 text-sm font-medium cursor-pointer shadow-2xs md:h-9 md:text-xs"
                   disabled={!captureTitle.trim() || quickCaptureMutation.isPending}
                 >
                   <Plus className="size-3.5" />
@@ -594,7 +594,7 @@ export default function MyDayWorkspace() {
                           onClick={() => handleAdd(item.id)}
                           disabled={!canAdd || addMutation.isPending}
                           aria-label={`Adicionar ${item.title}`}
-                          className="cursor-pointer text-muted-foreground hover:text-foreground"
+                          className="size-10 cursor-pointer text-muted-foreground hover:text-foreground md:size-7"
                         >
                           <Plus className="size-3.5" />
                         </Button>

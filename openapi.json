@@ -15940,6 +15940,37 @@
         "title": "TaskActivityResponse",
         "type": "object"
       },
+      "TaskApprovalDecision": {
+        "description": "Supervisor decision kept separate from the Kanban status.",
+        "properties": {
+          "decision": {
+            "enum": [
+              "approve",
+              "changes_requested",
+              "reopen"
+            ],
+            "title": "Decision",
+            "type": "string"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "maxLength": 1000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          }
+        },
+        "required": [
+          "decision"
+        ],
+        "title": "TaskApprovalDecision",
+        "type": "object"
+      },
       "TaskCreate": {
         "description": "Schema for creating a new task.",
         "properties": {
@@ -16267,6 +16298,67 @@
       "TaskResponse": {
         "description": "Schema for task response.",
         "properties": {
+          "approval_decided_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Approval Decided At"
+          },
+          "approval_decided_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Approval Decided By"
+          },
+          "approval_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Approval Reason"
+          },
+          "approval_requested_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Approval Requested At"
+          },
+          "approval_requested_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Approval Requested By"
+          },
+          "approval_state": {
+            "title": "Approval State",
+            "type": "string"
+          },
           "assignees": {
             "default": [],
             "items": {
@@ -16442,6 +16534,7 @@
         "required": [
           "title",
           "id",
+          "approval_state",
           "created_at",
           "updated_at"
         ],
@@ -16725,6 +16818,17 @@
       },
       "TeamMembershipCreate": {
         "properties": {
+          "authority_level": {
+            "default": "execution",
+            "enum": [
+              "execution",
+              "supervision",
+              "management",
+              "director"
+            ],
+            "title": "Authority Level",
+            "type": "string"
+          },
           "ends_at": {
             "anyOf": [
               {
@@ -16781,6 +16885,16 @@
       },
       "TeamMembershipResponse": {
         "properties": {
+          "authority_level": {
+            "enum": [
+              "execution",
+              "supervision",
+              "management",
+              "director"
+            ],
+            "title": "Authority Level",
+            "type": "string"
+          },
           "company_id": {
             "title": "Company Id",
             "type": "integer"
@@ -16846,6 +16960,7 @@
           "team_id",
           "user_id",
           "membership_role",
+          "authority_level",
           "is_active",
           "created_at",
           "updated_at"
@@ -30993,10 +31108,56 @@
         ]
       }
     },
+    "/api/v1/tasks/supervision-queue": {
+      "get": {
+        "description": "List actionable shared work for the authenticated supervisor.",
+        "operationId": "list_supervision_queue_api_v1_tasks_supervision_queue_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/TaskResponse"
+                  },
+                  "title": "Response List Supervision Queue Api V1 Tasks Supervision Queue Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Supervision Queue",
+        "tags": [
+          "Tasks"
+        ]
+      }
+    },
     "/api/v1/tasks/supervisors": {
       "get": {
         "description": "List supervisors available for optional task oversight.",
         "operationId": "list_supervisors_api_v1_tasks_supervisors_get",
+        "parameters": [
+          {
+            "description": "Filtra a supervisão por time",
+            "in": "query",
+            "name": "team_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Filtra a supervisão por time",
+              "title": "Team Id"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {
@@ -31011,6 +31172,16 @@
               }
             },
             "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
           }
         },
         "summary": "List Supervisors",
@@ -31369,6 +31540,59 @@
         ]
       }
     },
+    "/api/v1/tasks/tasks/{task_id}/approval": {
+      "post": {
+        "description": "Approve, request changes or reopen a task through supervisory authority.",
+        "operationId": "decide_task_approval_api_v1_tasks_tasks__task_id__approval_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "task_id",
+            "required": true,
+            "schema": {
+              "title": "Task Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TaskApprovalDecision"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TaskResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Decide Task Approval",
+        "tags": [
+          "Tasks"
+        ]
+      }
+    },
     "/api/v1/tasks/tasks/{task_id}/lock": {
       "post": {
         "description": "Lock a task for editing by current user.",
@@ -31405,6 +31629,49 @@
           }
         },
         "summary": "Lock Task",
+        "tags": [
+          "Tasks"
+        ]
+      }
+    },
+    "/api/v1/tasks/tasks/{task_id}/review": {
+      "post": {
+        "description": "Submit a task for supervisory review without changing its Kanban lane.",
+        "operationId": "submit_task_review_api_v1_tasks_tasks__task_id__review_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "task_id",
+            "required": true,
+            "schema": {
+              "title": "Task Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TaskResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Submit Task Review",
         "tags": [
           "Tasks"
         ]

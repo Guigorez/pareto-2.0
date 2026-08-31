@@ -5,7 +5,7 @@ import { SalesDashboardSkeleton } from "@/components/skeletons/SalesDashboardSke
 import dynamic from "next/dynamic"
 import { AlertCircle, Calendar as CalendarIcon, EyeOff, ChevronDown, Search, FolderUp, Check, Download, Image as ImageIcon } from "lucide-react"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
-import { useState, useMemo } from "react"
+import { useState, useMemo, useEffect } from "react"
 import { formatCurrency, formatCurrencyWithCents, cn } from "@/lib/utils"
 import { subDays, startOfMonth, endOfMonth, startOfWeek, subMonths, startOfYear, endOfYear, subYears, isSameDay, format, differenceInCalendarDays } from "date-fns"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
@@ -34,7 +34,7 @@ const SalesTrendChart = dynamic(
     {
         ssr: false,
         loading: () => (
-            <div className="h-[320px] w-full border border-border rounded-lg bg-card flex items-center justify-center text-xs text-muted-foreground">
+            <div className="h-[240px] sm:h-[320px] w-full border border-border rounded-lg bg-card flex items-center justify-center text-xs text-muted-foreground">
                 Carregando evolução diária...
             </div>
         ),
@@ -148,6 +148,15 @@ export default function SalesPage() {
     const [customCompareRange, setCustomCompareRange] = useState<DateRange | undefined>(undefined)
     const [activeCalendarTab, setActiveCalendarTab] = useState<'primary' | 'compare'>('primary')
     const [presetSearchTerm, setPresetSearchTerm] = useState("")
+    const [isMobileViewport, setIsMobileViewport] = useState(false)
+
+    useEffect(() => {
+        const mediaQuery = window.matchMedia('(max-width: 767px)')
+        const updateViewport = () => setIsMobileViewport(mediaQuery.matches)
+        updateViewport()
+        mediaQuery.addEventListener('change', updateViewport)
+        return () => mediaQuery.removeEventListener('change', updateViewport)
+    }, [])
 
     const filteredPresets = useMemo(() => {
         const rawTerm = presetSearchTerm.trim()
@@ -1026,7 +1035,7 @@ export default function SalesPage() {
             <div id="dashboard-content" className="relative z-10 text-foreground animate-in fade-in duration-700 bg-transparent rounded-xl min-w-0 w-full mx-auto">
             
                 {/* 1. Date Filter Bar & Title */}
-                <div className="flex items-center justify-between gap-4 flex-wrap mb-6">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4 flex-wrap mb-5 sm:mb-6">
                     <div>
                         <h1 className="text-xl font-bold tracking-tight text-foreground">
                             E-Commerce Dashboard
@@ -1038,14 +1047,14 @@ export default function SalesPage() {
                         )}
                     </div>
 
-                    <div className="flex items-center gap-2 flex-wrap">
+                    <div className="grid grid-cols-2 sm:flex sm:items-center gap-2 w-full sm:w-auto">
                         <Popover open={calendarOpen} onOpenChange={setCalendarOpen}>
                             <PopoverTrigger asChild>
                                 <Button
                                     size="sm"
                                     variant="outline"
                                     className={cn(
-                                        "h-8 gap-2 px-3 text-xs font-medium bg-card border border-border shadow-2xs text-foreground hover:bg-muted/40 rounded-lg",
+                                         "col-span-2 sm:col-span-1 min-h-11 sm:h-8 w-full sm:w-auto justify-start gap-2 px-3 text-xs font-medium bg-card border border-border shadow-2xs text-foreground hover:bg-muted/40 rounded-lg",
                                         isComparing && "border-primary/50 ring-1 ring-primary/20 bg-primary/[0.03]"
                                     )}
                                 >
@@ -1053,7 +1062,7 @@ export default function SalesPage() {
                                     {triggerDateDisplay}
                                 </Button>
                             </PopoverTrigger>
-                            <PopoverContent className="w-auto p-0 bg-card border border-border rounded-2xl shadow-2xl overflow-hidden" align="end">
+                            <PopoverContent className="w-[calc(100vw-1.5rem)] sm:w-auto max-w-xl max-h-[calc(100dvh-1rem)] overflow-y-auto p-0 bg-card border border-border rounded-2xl shadow-2xl" align="end">
                                 <div className="flex flex-col sm:flex-row divide-y sm:divide-y-0 sm:divide-x divide-border/80">
                                     {/* Left sidebar: Search Input + Dynamic Presets List + Compare Toggle */}
                                     <div className="w-full sm:w-[195px] flex flex-col justify-between shrink-0 bg-muted/10">
@@ -1082,7 +1091,7 @@ export default function SalesPage() {
                                                             type="button"
                                                             onClick={() => handleSelectPreset(preset)}
                                                             className={cn(
-                                                                "w-full flex items-center justify-between px-3 py-2 text-xs rounded-lg transition-all cursor-pointer select-none text-left",
+                                                                "w-full min-h-11 flex items-center justify-between px-3 py-2 text-xs rounded-lg transition-colors cursor-pointer select-none text-left",
                                                                 isSelected
                                                                     ? "bg-primary/10 text-primary font-semibold"
                                                                     : "text-foreground/80 hover:bg-muted/50 hover:text-foreground font-normal"
@@ -1121,7 +1130,7 @@ export default function SalesPage() {
                                                         type="button"
                                                         onClick={() => setComparisonType('previous_period')}
                                                         className={cn(
-                                                            "w-full text-left px-2 py-1 text-[11px] rounded transition-all cursor-pointer",
+                                                            "w-full min-h-11 text-left px-2 py-2 text-xs rounded transition-colors cursor-pointer",
                                                             comparisonType === 'previous_period'
                                                                 ? "bg-primary text-primary-foreground font-semibold shadow-xs"
                                                                 : "text-muted-foreground hover:text-foreground"
@@ -1133,7 +1142,7 @@ export default function SalesPage() {
                                                         type="button"
                                                         onClick={() => setComparisonType('same_period_last_year')}
                                                         className={cn(
-                                                            "w-full text-left px-2 py-1 text-[11px] rounded transition-all cursor-pointer",
+                                                            "w-full min-h-11 text-left px-2 py-2 text-xs rounded transition-colors cursor-pointer",
                                                             comparisonType === 'same_period_last_year'
                                                                 ? "bg-primary text-primary-foreground font-semibold shadow-xs"
                                                                 : "text-muted-foreground hover:text-foreground"
@@ -1148,7 +1157,7 @@ export default function SalesPage() {
                                                             setActiveCalendarTab('compare')
                                                         }}
                                                         className={cn(
-                                                            "w-full text-left px-2 py-1 text-[11px] rounded transition-all cursor-pointer",
+                                                            "w-full min-h-11 text-left px-2 py-2 text-xs rounded transition-colors cursor-pointer",
                                                             comparisonType === 'custom'
                                                                 ? "bg-primary text-primary-foreground font-semibold shadow-xs"
                                                                 : "text-muted-foreground hover:text-foreground"
@@ -1169,7 +1178,7 @@ export default function SalesPage() {
                                                     type="button"
                                                     onClick={() => setActiveCalendarTab('primary')}
                                                     className={cn(
-                                                        "flex-1 text-center py-1.5 px-2 text-xs font-semibold rounded-md transition-all border cursor-pointer",
+                                                         "flex-1 text-center min-h-11 py-2 px-2 text-xs font-semibold rounded-md transition-colors border cursor-pointer",
                                                         activeCalendarTab === 'primary'
                                                             ? "bg-primary text-primary-foreground border-primary shadow-xs"
                                                             : "bg-muted/40 text-muted-foreground border-border hover:text-foreground"
@@ -1181,7 +1190,7 @@ export default function SalesPage() {
                                                     type="button"
                                                     onClick={() => setActiveCalendarTab('compare')}
                                                     className={cn(
-                                                        "flex-1 text-center py-1.5 px-2 text-xs font-semibold rounded-md transition-all border cursor-pointer",
+                                                         "flex-1 text-center min-h-11 py-2 px-2 text-xs font-semibold rounded-md transition-colors border cursor-pointer",
                                                         activeCalendarTab === 'compare'
                                                             ? "bg-primary text-primary-foreground border-primary shadow-xs"
                                                             : "bg-muted/40 text-muted-foreground border-border hover:text-foreground"
@@ -1194,7 +1203,7 @@ export default function SalesPage() {
 
                                         <Calendar
                                             mode="range"
-                                            numberOfMonths={2}
+                                             numberOfMonths={isMobileViewport ? 1 : 2}
                                             selected={
                                                 isComparing && comparisonType === 'custom' && activeCalendarTab === 'compare'
                                                     ? (customCompareRange || { from: prevStartDate, to: prevEndDate })
@@ -1246,7 +1255,7 @@ export default function SalesPage() {
                                             setCustomRange(undefined)
                                             setCalendarOpen(false)
                                         }}
-                                        className="text-xs font-semibold text-primary hover:underline cursor-pointer"
+                                         className="min-h-11 px-2 text-xs font-semibold text-primary hover:underline cursor-pointer"
                                     >
                                         Hoje
                                     </button>
@@ -1254,13 +1263,13 @@ export default function SalesPage() {
                                         <button
                                             type="button"
                                             onClick={() => setCalendarOpen(false)}
-                                            className="px-3.5 py-1.5 text-xs font-medium text-muted-foreground hover:text-foreground hover:bg-muted/40 rounded-lg transition-colors cursor-pointer"
+                                             className="min-h-11 px-3.5 py-1.5 text-xs font-medium text-muted-foreground hover:text-foreground hover:bg-muted/40 rounded-lg transition-colors cursor-pointer"
                                         >
                                             Cancelar
                                         </button>
                                         <Button 
-                                            size="sm" 
-                                            className="h-8 px-4 text-xs font-semibold bg-primary hover:bg-primary/90 text-primary-foreground rounded-lg shadow-sm"
+                                             size="touch"
+                                             className="h-11 sm:h-8 px-4 text-xs font-semibold bg-primary hover:bg-primary/90 text-primary-foreground rounded-lg shadow-sm"
                                             onClick={() => setCalendarOpen(false)}
                                         >
                                             Aplicar
@@ -1275,7 +1284,7 @@ export default function SalesPage() {
                                 <Button 
                                     variant="outline"
                                     size="sm"
-                                    className="h-8 gap-1.5 px-3 text-xs font-medium text-muted-foreground hover:text-foreground bg-card border border-border"
+                                     className="min-h-11 sm:h-8 w-full sm:w-auto gap-1.5 px-3 text-xs font-medium text-muted-foreground hover:text-foreground bg-card border border-border"
                                 >
                                     <EyeOff className="w-3.5 h-3.5" />
                                     Ocultar Gráficos
@@ -1334,7 +1343,7 @@ export default function SalesPage() {
                                 <Button 
                                     variant="outline"
                                     size="sm"
-                                    className="h-8 gap-1.5 px-3 text-xs font-medium text-foreground bg-card border border-border hover:bg-muted/40 shadow-2xs rounded-lg"
+                                     className="min-h-11 sm:h-8 w-full sm:w-auto gap-1.5 px-3 text-xs font-medium text-foreground bg-card border border-border hover:bg-muted/40 shadow-2xs rounded-lg"
                                 >
                                     <FolderUp className="w-3.5 h-3.5 text-primary" />
                                     Exportar Relatório
@@ -1400,7 +1409,7 @@ export default function SalesPage() {
                 const hasSideCards = visibleCharts.channels || visibleCharts.location
 
                 return (
-                    <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 w-full mb-8 items-start">
+                    <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-6 w-full mb-6 sm:mb-8 items-start">
                         
                         {/* Left: Produtos Vendidos Table */}
                         <div className={cn(
@@ -1417,17 +1426,17 @@ export default function SalesPage() {
 
                         {/* Right: Side Cards (Canais & Localização) */}
                         {hasSideCards && (
-                            <div className="lg:col-span-4 flex flex-col gap-6 min-w-0">
+                            <div className="lg:col-span-4 flex flex-col gap-4 sm:gap-6 min-w-0">
                                 {/* Card 1: Canais (Pipeline Distribution) */}
                                 {visibleCharts.channels && (
                                     <div className="flex flex-col border border-border rounded-lg bg-card overflow-hidden shadow-2xs min-w-0">
                                         {/* Header Bar */}
-                                        <div className="px-6 py-4 flex items-center justify-between border-b border-border bg-muted/20">
+                                        <div className="px-4 py-3 sm:px-6 sm:py-4 flex items-center justify-between border-b border-border bg-muted/20">
                                             <h3 className="text-sm font-semibold text-foreground tracking-tight">Canais</h3>
                                         </div>
 
                                         {/* Content */}
-                                        <div className="p-6 flex-1 flex flex-col justify-center min-w-0">
+                                        <div className="p-4 sm:p-6 flex-1 flex flex-col justify-center min-w-0">
                                             {channelPipelineData.length === 0 ? (
                                                 <div className="text-center py-10 text-xs text-muted-foreground">
                                                     Sem vendas por canal no período.
@@ -1497,12 +1506,12 @@ export default function SalesPage() {
                                 {visibleCharts.location && (
                                     <div className="flex flex-col border border-border rounded-lg bg-card overflow-hidden shadow-2xs min-w-0">
                                         {/* Header Bar */}
-                                        <div className="px-6 py-4 flex items-center justify-between border-b border-border bg-muted/20">
+                                        <div className="px-4 py-3 sm:px-6 sm:py-4 flex items-center justify-between border-b border-border bg-muted/20">
                                             <h3 className="text-sm font-semibold text-foreground tracking-tight">Localização</h3>
                                         </div>
 
                                         {/* Content */}
-                                        <div className="p-6 flex-1 flex flex-col justify-center min-w-0">
+                                        <div className="p-4 sm:p-6 flex-1 flex flex-col justify-center min-w-0">
                                             {locationPipelineData.cityItems.length === 0 ? (
                                                 <div className="text-center py-10 text-xs text-muted-foreground">
                                                     Nenhuma localização registrada no período.

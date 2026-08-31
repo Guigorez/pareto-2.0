@@ -429,7 +429,7 @@ function PlanningContent() {
 
     return (
         <div className={cn(
-            "w-full min-h-screen pb-12 transition-colors",
+            "w-full min-h-dvh pb-[calc(4rem+env(safe-area-inset-bottom))] transition-colors",
             isDefinitiveMode ? "bg-emerald-500/[0.015]" : "bg-white"
         )}>
             
