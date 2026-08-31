@@ -318,6 +318,11 @@ responsabilidade sensível será presumida apenas pela equipe.
 - toda mudança gera auditoria;
 - uma cobertura distribui responsabilidades entre várias pessoas.
 
+Checkpoint executado: a tela de Organização & Acessos deixou o fluxo de
+`Papel` fora da experiência principal. O administrador trabalha com Time,
+Função no time, Responsabilidades e Coberturas; `AccessRole` permanece apenas
+como ponte técnica de migração enquanto existirem registros legados.
+
 ## 7. Fase 3 — Tarefas como piloto
 
 Tarefas será o primeiro domínio porque já possui o novo resolvedor parcialmente

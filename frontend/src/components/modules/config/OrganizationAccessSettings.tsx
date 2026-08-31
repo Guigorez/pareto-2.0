@@ -29,15 +29,12 @@ import { toast } from 'sonner'
 import { useMembers } from '@/hooks/use-members'
 import { useTeams } from '@/hooks/use-teams'
 import {
-  useAccessRoles,
   useActivateCoverage,
-  useAssignAccessRole,
   useAssignUserFunction,
   useAssignResponsibility,
   useAssignUserTeam,
   useCoveragePlans,
   useCreateCoverage,
-  useCreateAccessRole,
   useCreateOrganizationFunction,
   useCreateOperationalResponsibility,
   useOrganizationCapabilities,
@@ -57,13 +54,6 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 
-const scopeLabels: Record<string, string> = {
-  own: 'Próprio',
-  team: 'Equipe',
-  company: 'Empresa',
-  global: 'Global',
-}
-
 const authorityLevelLabels: Record<string, string> = {
   execution: 'Execução',
   supervision: 'Supervisão',
@@ -82,6 +72,7 @@ const capabilityResourceLabels: Record<string, string> = {
   finance: 'Financeiro',
   it: 'TI',
   access: 'Organização e acessos',
+  ai: 'IA',
 }
 
 const capabilityActionLabels: Record<string, string> = {
@@ -161,6 +152,17 @@ function capabilityDisplayName(key: string) {
     return 'Tarefas · Criar/Editar'
   }
   return `${capabilityResourceLabels[resource] || resource} · ${capabilityActionLabels[action] || action || key}`
+}
+
+function grantSourceLabel(sourceType: string | null | undefined, sourceName: string | null | undefined) {
+  if (sourceName) return sourceName
+  const labels: Record<string, string> = {
+    responsibility: 'Responsabilidade',
+    team_authority: 'Autoridade no time',
+    coverage: 'Cobertura temporária',
+    role: 'Configuração legada',
+  }
+  return labels[sourceType || ''] || 'Acesso concedido'
 }
 
 const guidedSteps = [
@@ -292,8 +294,7 @@ function CapabilitySelector({
         rows.push({
           id: `capability-${capability.id}`,
           resource: capability.resource,
-          title: capability.description || capability.key,
-          detail: capability.key,
+          title: capability.description || capabilityActionLabels[actionKey] || capability.resource,
           actionLabel: capabilityActionLabels[actionKey] || actionKey,
           capabilityIds: [capability.id],
           is_sensitive: capability.is_sensitive,
@@ -397,12 +398,9 @@ export function OrganizationAccessSettings() {
   const teamsQuery = useTeams()
   const functionsQuery = useOrganizationFunctions()
   const capabilitiesQuery = useOrganizationCapabilities()
-  const rolesQuery = useAccessRoles()
   const responsibilitiesQuery = useOperationalResponsibilities()
   const createFunction = useCreateOrganizationFunction()
-  const createRole = useCreateAccessRole()
   const createResponsibility = useCreateOperationalResponsibility()
-  const assignAccessRole = useAssignAccessRole()
   const assignUserFunction = useAssignUserFunction()
   const assignResponsibility = useAssignResponsibility()
   const assignUserTeam = useAssignUserTeam()
@@ -412,12 +410,10 @@ export function OrganizationAccessSettings() {
   const activateCoverage = useActivateCoverage()
 
   const [functionFormOpen, setFunctionFormOpen] = useState(false)
-  const [roleFormOpen, setRoleFormOpen] = useState(false)
   const [responsibilityFormOpen, setResponsibilityFormOpen] = useState(false)
   const [selectedMemberId, setSelectedMemberId] = useState<string>()
   const [functionAssignmentDraft, setFunctionAssignmentDraft] = useState({ function_id: '', is_primary: false, reason: '' })
   const [teamAssignmentDraft, setTeamAssignmentDraft] = useState<{ team_id: string; authority_level: AuthorityLevel; reason: string }>({ team_id: '', authority_level: 'execution', reason: '' })
-  const [roleAssignmentDraft, setRoleAssignmentDraft] = useState({ role_id: '', starts_at: '', ends_at: '', reason: '' })
   const [responsibilityAssignmentDraft, setResponsibilityAssignmentDraft] = useState({ responsibility_id: '', assignment_kind: 'permanent' as 'permanent' | 'temporary', starts_at: '', ends_at: '', reason: '' })
   const [coverageDraft, setCoverageDraft] = useState({ absent_user_id: '', starts_at: '', ends_at: '', reason: '', assignments: [] as CoverageDraftAssignment[] })
   const [lastCoverage, setLastCoverage] = useState<Awaited<ReturnType<typeof createCoverage.mutateAsync>>>()
@@ -430,7 +426,6 @@ export function OrganizationAccessSettings() {
     responsibilityIds: [],
   })
   const [functionDraft, setFunctionDraft] = useState({ name: '' })
-  const [roleDraft, setRoleDraft] = useState({ name: '', capability_ids: [] as number[] })
   const [responsibilityDraft, setResponsibilityDraft] = useState({
     name: '',
     function_id: '',
@@ -445,15 +440,14 @@ export function OrganizationAccessSettings() {
     () => capabilities.filter((capability) => capability.implemented),
     [capabilities],
   )
-  const roles = rolesQuery.data || []
   const responsibilities = responsibilitiesQuery.data || []
   const coveragePlans = coveragePlansQuery.data || []
   const selectedMember = members.find((member) => member.id === selectedMemberId)
   const selectedMemberAccessQuery = useUserEffectiveAccess(selectedMemberId)
   const selectedMemberFunctionsQuery = useUserFunctionAssignments(selectedMemberId)
   const selectedMemberTeamsQuery = useUserTeamMemberships(selectedMemberId)
-  const loading = membersQuery.isLoading || teamsQuery.isLoading || functionsQuery.isLoading || capabilitiesQuery.isLoading || rolesQuery.isLoading || responsibilitiesQuery.isLoading || coveragePlansQuery.isLoading
-  const error = membersQuery.isError || teamsQuery.isError || functionsQuery.isError || capabilitiesQuery.isError || rolesQuery.isError || responsibilitiesQuery.isError || coveragePlansQuery.isError
+  const loading = membersQuery.isLoading || teamsQuery.isLoading || functionsQuery.isLoading || capabilitiesQuery.isLoading || responsibilitiesQuery.isLoading || coveragePlansQuery.isLoading
+  const error = membersQuery.isError || teamsQuery.isError || functionsQuery.isError || capabilitiesQuery.isError || responsibilitiesQuery.isError || coveragePlansQuery.isError
 
   const capabilityById = useMemo(() => new Map(capabilities.map((capability) => [capability.id, capability])), [capabilities])
   const guidedMember = members.find((member) => member.id === guidedDraft.memberId)
@@ -535,24 +529,6 @@ export function OrganizationAccessSettings() {
     }
   }
 
-  const handleCreateRole = async (event: React.FormEvent<HTMLFormElement>) => {
-    event.preventDefault()
-    if (!roleDraft.name.trim()) return
-    try {
-      await createRole.mutateAsync({
-        name: roleDraft.name.trim(),
-        slug: slugify(roleDraft.name),
-        default_scope: 'company',
-        capability_ids: roleDraft.capability_ids,
-      })
-      toast.success('Papel criado')
-      setRoleDraft({ name: '', capability_ids: [] })
-      setRoleFormOpen(false)
-    } catch {
-      toast.error('Não foi possível criar o papel')
-    }
-  }
-
   const handleCreateResponsibility = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault()
     if (!responsibilityDraft.name.trim()) return
@@ -615,24 +591,6 @@ export function OrganizationAccessSettings() {
       toast.success('Vínculo de equipe removido')
     } catch {
       toast.error('Não foi possível remover o vínculo')
-    }
-  }
-
-  const handleAssignRole = async (event: React.FormEvent<HTMLFormElement>) => {
-    event.preventDefault()
-    if (!selectedMemberId || !roleAssignmentDraft.role_id) return
-    try {
-      await assignAccessRole.mutateAsync({
-        userId: selectedMemberId,
-        role_id: Number(roleAssignmentDraft.role_id),
-        starts_at: toIsoOrUndefined(roleAssignmentDraft.starts_at),
-        ends_at: toIsoOrUndefined(roleAssignmentDraft.ends_at),
-        reason: roleAssignmentDraft.reason || undefined,
-      })
-      toast.success('Papel atribuído')
-      setRoleAssignmentDraft({ role_id: '', starts_at: '', ends_at: '', reason: '' })
-    } catch {
-      toast.error('Não foi possível atribuir o papel')
     }
   }
 
@@ -869,7 +827,6 @@ export function OrganizationAccessSettings() {
           <TabsTrigger value="people" className="gap-1.5"><Users className="size-3.5" /> Pessoas</TabsTrigger>
           <TabsTrigger value="functions" className="gap-1.5"><BriefcaseBusiness className="size-3.5" /> Funções</TabsTrigger>
           <TabsTrigger value="responsibilities" className="gap-1.5"><UserRoundCog className="size-3.5" /> Responsabilidades</TabsTrigger>
-          <TabsTrigger value="roles" className="gap-1.5"><KeyRound className="size-3.5" /> Papéis</TabsTrigger>
           <TabsTrigger value="coverage" className="gap-1.5"><Clock3 className="size-3.5" /> Coberturas</TabsTrigger>
         </TabsList>
 
@@ -877,7 +834,7 @@ export function OrganizationAccessSettings() {
           <Card>
             <CardHeader>
               <CardTitle className="text-base">Pessoas cadastradas</CardTitle>
-              <CardDescription>Selecione uma pessoa para atribuir papéis e responsabilidades sem transformar a função profissional em permissão automática.</CardDescription>
+              <CardDescription>Selecione uma pessoa para definir equipes, autoridade e responsabilidades. A função profissional continua sendo apenas descritiva.</CardDescription>
             </CardHeader>
             <CardContent className="p-0">
               <div className="divide-y divide-border/70">
@@ -890,7 +847,6 @@ export function OrganizationAccessSettings() {
                         <p className="truncate text-sm font-semibold">{member.full_name || member.email}</p>
                         <p className="truncate text-[11px] text-muted-foreground">{member.nickname || member.email}</p>
                       </div>
-                      <Badge variant="outline" className="hidden text-[10px] sm:inline-flex">{member.role_id ? `Papel legado #${member.role_id}` : 'Sem papel novo'}</Badge>
                       <Button type="button" size="sm" variant={selected ? 'secondary' : 'outline'} className="gap-1.5" onClick={() => setSelectedMemberId(member.id)}>
                         <UserPlus className="size-3.5" /> {selected ? 'Selecionada' : 'Configurar'}
                       </Button>
@@ -939,30 +895,20 @@ export function OrganizationAccessSettings() {
                   <div className="flex flex-wrap gap-1.5">{selectedMemberFunctionsQuery.data?.map((assignment) => <Badge key={assignment.id} variant={assignment.is_primary ? 'secondary' : 'outline'}>{functions.find((item) => item.id === assignment.function_id)?.name || `Função #${assignment.function_id}`}{assignment.is_primary ? ' · principal' : ''}</Badge>)}{!selectedMemberFunctionsQuery.data?.length && <span className="text-[11px] text-muted-foreground">Nenhuma função profissional vinculada.</span>}</div>
                 </form>
 
-                <div className="grid gap-4 lg:grid-cols-2">
-                  <form onSubmit={handleAssignRole} className="space-y-3 rounded-xl border border-border/70 p-4">
-                    <div className="flex items-center gap-2"><KeyRound className="size-4 text-primary" /><p className="text-sm font-semibold">Atribuir papel empresarial</p></div>
-                    <div className="space-y-2"><Label htmlFor="assignment-role">Papel</Label><select id="assignment-role" value={roleAssignmentDraft.role_id} onChange={(event) => setRoleAssignmentDraft((draft) => ({ ...draft, role_id: event.target.value }))} className="flex h-9 w-full rounded-lg border border-border bg-card px-3 text-xs text-foreground outline-none focus-visible:ring-1 focus-visible:ring-ring/30"><option value="">Selecione um papel</option>{roles.filter((role) => role.is_active).map((role) => <option key={role.id} value={role.id}>{role.name} · {scopeLabels[role.default_scope] || role.default_scope}</option>)}</select></div>
-                    <div className="grid gap-3 sm:grid-cols-2"><div className="space-y-2"><Label htmlFor="assignment-role-start">Início (opcional)</Label><Input id="assignment-role-start" type="datetime-local" value={roleAssignmentDraft.starts_at} onChange={(event) => setRoleAssignmentDraft((draft) => ({ ...draft, starts_at: event.target.value }))} /></div><div className="space-y-2"><Label htmlFor="assignment-role-end">Fim (opcional)</Label><Input id="assignment-role-end" type="datetime-local" value={roleAssignmentDraft.ends_at} onChange={(event) => setRoleAssignmentDraft((draft) => ({ ...draft, ends_at: event.target.value }))} /></div></div>
-                    <div className="space-y-2"><Label htmlFor="assignment-role-reason">Motivo (opcional)</Label><Input id="assignment-role-reason" value={roleAssignmentDraft.reason} onChange={(event) => setRoleAssignmentDraft((draft) => ({ ...draft, reason: event.target.value }))} placeholder="Ex.: cobertura de férias" /></div>
-                    <Button type="submit" size="sm" className="w-full gap-1.5" disabled={assignAccessRole.isPending || !roleAssignmentDraft.role_id}><Plus className="size-3.5" /> Atribuir papel</Button>
-                  </form>
-
-                  <form onSubmit={handleAssignResponsibility} className="space-y-3 rounded-xl border border-border/70 p-4">
+                <form onSubmit={handleAssignResponsibility} className="space-y-3 rounded-xl border border-border/70 bg-muted/10 p-4">
                     <div className="flex items-center gap-2"><GitBranch className="size-4 text-primary" /><p className="text-sm font-semibold">Atribuir responsabilidade</p></div>
                     <div className="space-y-2"><Label htmlFor="assignment-responsibility">Responsabilidade</Label><select id="assignment-responsibility" value={responsibilityAssignmentDraft.responsibility_id} onChange={(event) => setResponsibilityAssignmentDraft((draft) => ({ ...draft, responsibility_id: event.target.value }))} className="flex h-9 w-full rounded-lg border border-border bg-card px-3 text-xs text-foreground outline-none focus-visible:ring-1 focus-visible:ring-ring/30"><option value="">Selecione uma responsabilidade</option>{responsibilities.filter((item) => item.is_active).map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></div>
                     <div className="grid gap-3 sm:grid-cols-2"><div className="space-y-2"><Label htmlFor="assignment-kind">Tipo</Label><select id="assignment-kind" value={responsibilityAssignmentDraft.assignment_kind} onChange={(event) => setResponsibilityAssignmentDraft((draft) => ({ ...draft, assignment_kind: event.target.value as 'permanent' | 'temporary' }))} className="flex h-9 w-full rounded-lg border border-border bg-card px-3 text-xs text-foreground outline-none focus-visible:ring-1 focus-visible:ring-ring/30"><option value="permanent">Permanente</option><option value="temporary">Temporária</option></select></div><div className="space-y-2"><Label htmlFor="assignment-responsibility-end">Fim (opcional)</Label><Input id="assignment-responsibility-end" type="datetime-local" value={responsibilityAssignmentDraft.ends_at} onChange={(event) => setResponsibilityAssignmentDraft((draft) => ({ ...draft, ends_at: event.target.value }))} /></div></div>
                     <div className="space-y-2"><Label htmlFor="assignment-responsibility-start">Início (opcional)</Label><Input id="assignment-responsibility-start" type="datetime-local" value={responsibilityAssignmentDraft.starts_at} onChange={(event) => setResponsibilityAssignmentDraft((draft) => ({ ...draft, starts_at: event.target.value }))} /></div>
                     <div className="space-y-2"><Label htmlFor="assignment-responsibility-reason">Motivo (opcional)</Label><Input id="assignment-responsibility-reason" value={responsibilityAssignmentDraft.reason} onChange={(event) => setResponsibilityAssignmentDraft((draft) => ({ ...draft, reason: event.target.value }))} placeholder="Ex.: responsabilidade principal" /></div>
                     <Button type="submit" size="sm" className="w-full gap-1.5" disabled={assignResponsibility.isPending || !responsibilityAssignmentDraft.responsibility_id}><Plus className="size-3.5" /> Atribuir responsabilidade</Button>
-                  </form>
-                </div>
+                </form>
 
                 <div className="rounded-xl border border-border/70 bg-muted/15 p-4">
                   <div className="mb-3 flex items-center justify-between gap-3"><div><p className="text-sm font-semibold">Acesso efetivo agora</p><p className="text-[11px] text-muted-foreground">Calculado pelo backend a partir dos vínculos ativos.</p></div><Button type="button" variant="ghost" size="sm" className="gap-1.5" onClick={() => selectedMemberAccessQuery.refetch()} disabled={selectedMemberAccessQuery.isFetching}><RefreshCcw className={cn('size-3.5', selectedMemberAccessQuery.isFetching && 'animate-spin')} /> Atualizar</Button></div>
                   {selectedMemberAccessQuery.isLoading ? <div className="flex items-center gap-2 text-xs text-muted-foreground"><Loader2 className="size-3.5 animate-spin" /> Calculando...</div> : selectedMemberAccessQuery.isError ? <p className="text-xs text-amber-700">Não foi possível calcular o acesso desta pessoa.</p> : <>
                     <div className="flex flex-wrap gap-1.5">{Array.from(new Set(selectedMemberAccessQuery.data?.capabilities || [])).map((capability) => <Badge key={capability} variant="secondary" className="text-[10px]">{capabilityDisplayName(capability)}</Badge>)}{!selectedMemberAccessQuery.data?.capabilities.length && <span className="text-xs text-muted-foreground">Nenhuma capacidade nova atribuída.</span>}</div>
-                    {!!selectedMemberAccessQuery.data?.grants.length && <div className="mt-4 grid gap-2 sm:grid-cols-2">{selectedMemberAccessQuery.data.grants.map((grant, index) => <div key={`${grant.capability}-${grant.source_type}-${grant.source_id || index}`} className="flex items-start gap-2 rounded-lg border border-border/60 bg-card p-2.5 text-[11px]"><Eye className="mt-0.5 size-3.5 shrink-0 text-muted-foreground" /><span><span className="block font-semibold">{capabilityDisplayName(grant.capability)}</span><span className="text-muted-foreground">{grant.source_name || grant.source_type} · {scopeLabels[grant.scope] || grant.scope}</span></span></div>)}</div>}
+                    {!!selectedMemberAccessQuery.data?.grants.length && <div className="mt-4 grid gap-2 sm:grid-cols-2">{selectedMemberAccessQuery.data.grants.map((grant, index) => <div key={`${grant.capability}-${grant.source_type}-${grant.source_id || index}`} className="flex items-start gap-2 rounded-lg border border-border/60 bg-card p-2.5 text-[11px]"><Eye className="mt-0.5 size-3.5 shrink-0 text-muted-foreground" /><span><span className="block font-semibold">{capabilityDisplayName(grant.capability)}</span><span className="text-muted-foreground">{grantSourceLabel(grant.source_type, grant.source_name)}</span></span></div>)}</div>}
                   </>}
                 </div>
               </CardContent>
@@ -1026,17 +972,11 @@ export function OrganizationAccessSettings() {
           <div className="grid gap-3 md:grid-cols-2">
             {responsibilities.map((item) => (
               <Card key={item.id} className={cn(!item.is_active && 'opacity-60')}>
-                <CardContent className="p-4"><div className="flex items-center justify-between gap-3"><p className="font-semibold">{item.name}</p><Badge variant="secondary">{item.capability_ids.length} permissões</Badge></div><div className="mt-3 flex flex-wrap gap-1.5">{item.capability_ids.map((id) => <Badge key={id} variant="secondary" className="font-mono text-[10px]">{capabilityById.get(id)?.key || `cap:${id}`}</Badge>)}</div></CardContent>
+                <CardContent className="p-4"><div className="flex items-center justify-between gap-3"><p className="font-semibold">{item.name}</p><Badge variant="secondary">{item.capability_ids.length} permissões</Badge></div><div className="mt-3 flex flex-wrap gap-1.5">{item.capability_ids.map((id) => { const capability = capabilityById.get(id); return <Badge key={id} variant="secondary" className="text-[10px]">{capability ? capabilityDisplayName(capability.key) : 'Capacidade indisponível'}</Badge> })}</div></CardContent>
               </Card>
             ))}
             {responsibilities.length === 0 && <Card className="md:col-span-2"><CardContent className="p-8 text-center text-xs text-muted-foreground">Nenhuma responsabilidade criada ainda.</CardContent></Card>}
           </div>
-        </TabsContent>
-
-        <TabsContent value="roles" className="space-y-4">
-          <div className="flex items-center justify-between gap-3"><div><h2 className="text-base font-bold">Papéis empresariais</h2><p className="text-xs text-muted-foreground">Conjuntos reutilizáveis de capacidades, como gerência ou administração.</p></div><Button size="sm" className="gap-1.5" onClick={() => setRoleFormOpen((open) => !open)}><Plus className="size-3.5" /> Novo papel</Button></div>
-          {roleFormOpen && <Card><CardHeader><CardTitle className="text-sm">Criar papel</CardTitle><CardDescription>Escolha um nome e marque as permissões necessárias.</CardDescription></CardHeader><CardContent><form onSubmit={handleCreateRole} className="space-y-5"><div className="space-y-2"><Label htmlFor="role-name">Nome</Label><Input id="role-name" value={roleDraft.name} onChange={(event) => setRoleDraft((draft) => ({ ...draft, name: event.target.value }))} placeholder="Ex.: Gerência" /></div><CapabilitySelector capabilities={capabilities} selected={roleDraft.capability_ids} onChange={(capability_ids) => setRoleDraft((draft) => ({ ...draft, capability_ids }))} /><FormActions onCancel={() => setRoleFormOpen(false)} pending={createRole.isPending} /></form></CardContent></Card>}
-          <div className="grid gap-3 md:grid-cols-2">{roles.map((item) => <Card key={item.id} className={cn(!item.is_active && 'opacity-60')}><CardContent className="flex items-center justify-between gap-3 p-4"><div><p className="font-semibold">{item.name}</p><p className="mt-1 text-[11px] text-muted-foreground">{item.capability_ids.length} permissões configuradas</p></div><Badge variant={item.is_system ? 'secondary' : 'outline'}>{item.is_system ? 'Sistema' : 'Ativo'}</Badge></CardContent></Card>)}{roles.length === 0 && <Card className="md:col-span-2"><CardContent className="p-8 text-center text-xs text-muted-foreground">Nenhum papel novo criado ainda.</CardContent></Card>}</div>
         </TabsContent>
 
         <TabsContent value="coverage" className="space-y-4">

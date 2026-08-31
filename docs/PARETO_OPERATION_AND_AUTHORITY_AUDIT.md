@@ -24,6 +24,11 @@ não geram uma decisão clara para o usuário. A camada de dados pode preservar
 temporariamente `AccessRole` para migração, mas a experiência final deve
 mostrar somente Time, Responsabilidades e Função.
 
+Na interface atual de Organização & Acessos, a aba e o formulário de Papel já
+foram removidos do fluxo operacional. Identificadores técnicos, como slug,
+escopo e chaves de capacidade, também não são apresentados ao administrador;
+eles continuam disponíveis somente para o resolvedor e para auditoria.
+
 Função não deve conceder automaticamente o direito de editar os dados do
 domínio. Um Supervisor Financeiro pode delegar, priorizar, revisar e aprovar o
 trabalho da equipe, mas só altera um lançamento se também possuir a
