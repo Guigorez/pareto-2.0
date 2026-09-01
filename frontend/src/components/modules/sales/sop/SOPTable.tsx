@@ -112,14 +112,17 @@ const monthShortNames = ["Jan", "Fev", "Mar", "Abr", "Mai", "Jun", "Jul", "Ago",
 const fmtBrl = (v: number) =>
   new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL", minimumFractionDigits: 2 }).format(v);
 
-/** Helper ultra-rápido de semáforo de estoque */
+/** Helper ultra-rápido de semáforo de estoque refinado */
 function getStockHealth(projectedStock: number, targetSales: number) {
   if (projectedStock <= 0) {
     return {
       status: "rupture",
       label: "Ruptura Prevista",
-      bgClass: "bg-rose-500/10 border-rose-300 dark:border-rose-800 text-rose-700 dark:text-rose-400 font-extrabold animate-pulse",
-      colorText: "text-rose-700 dark:text-rose-400",
+      bgClass: "bg-rose-50/70 dark:bg-rose-950/30 hover:bg-rose-100/70 dark:hover:bg-rose-900/40",
+      borderClass: "border-rose-200/80 dark:border-rose-900/60",
+      colorText: "text-rose-600 dark:text-rose-400 font-extrabold",
+      badgeClass: "bg-rose-100 dark:bg-rose-900/60 text-rose-700 dark:text-rose-300 border-rose-200 dark:border-rose-800",
+      dotClass: "bg-rose-500",
       coverageDays: 0,
       coverageMonths: 0,
     };
@@ -132,8 +135,11 @@ function getStockHealth(projectedStock: number, targetSales: number) {
     return {
       status: "low",
       label: `Estoque Baixo (${days}d)`,
-      bgClass: "bg-amber-500/10 border-amber-300 dark:border-amber-800/70 text-amber-800 dark:text-amber-300 font-bold",
-      colorText: "text-amber-800 dark:text-amber-300",
+      bgClass: "bg-amber-50/50 dark:bg-amber-950/20 hover:bg-amber-100/60 dark:hover:bg-amber-900/30",
+      borderClass: "border-amber-200/80 dark:border-amber-900/50",
+      colorText: "text-amber-700 dark:text-amber-400 font-semibold",
+      badgeClass: "bg-amber-100 dark:bg-amber-900/60 text-amber-700 dark:text-amber-300 border-amber-200 dark:border-amber-800",
+      dotClass: "bg-amber-500",
       coverageDays: days,
       coverageMonths: coverage,
     };
@@ -143,8 +149,11 @@ function getStockHealth(projectedStock: number, targetSales: number) {
     return {
       status: "healthy",
       label: `Estoque Saudável (${days}d)`,
-      bgClass: "bg-emerald-500/10 border-emerald-300 dark:border-emerald-800/70 text-emerald-800 dark:text-emerald-300 font-bold",
-      colorText: "text-emerald-800 dark:text-emerald-300",
+      bgClass: "bg-emerald-50/30 dark:bg-emerald-950/15 hover:bg-emerald-100/40 dark:hover:bg-emerald-900/20",
+      borderClass: "border-emerald-200/50 dark:border-emerald-900/30",
+      colorText: "text-emerald-800 dark:text-emerald-300 font-semibold",
+      badgeClass: "bg-emerald-100 dark:bg-emerald-900/60 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800",
+      dotClass: "bg-emerald-500",
       coverageDays: days,
       coverageMonths: coverage,
     };
@@ -153,8 +162,11 @@ function getStockHealth(projectedStock: number, targetSales: number) {
   return {
     status: "abundant",
     label: `Abundante (${coverage.toFixed(1)}m)`,
-    bgClass: "bg-teal-500/15 border-teal-300 dark:border-teal-800/70 text-teal-900 dark:text-teal-200 font-bold",
-    colorText: "text-teal-900 dark:text-teal-200",
+    bgClass: "bg-slate-50/60 dark:bg-zinc-900/30 hover:bg-slate-100/70 dark:hover:bg-zinc-800/40",
+    borderClass: "border-border/50",
+    colorText: "text-foreground font-semibold",
+    badgeClass: "bg-muted text-muted-foreground border-border",
+    dotClass: "bg-teal-500",
     coverageDays: days,
     coverageMonths: coverage,
   };
@@ -397,7 +409,7 @@ const CommercialRow = memo(function CommercialRow({
           <td
             key={mIdx}
             className={cn(
-              "border-r border-border/60 px-1.5 py-1 text-center align-middle transition-colors",
+              "border-r border-border/60 px-1 py-1 text-center align-middle transition-colors",
               effectiveHighlight && HIGHLIGHT_PALETTE[effectiveHighlight].bg
             )}
           >
@@ -412,16 +424,16 @@ const CommercialRow = memo(function CommercialRow({
                     }
                   }}
                   className={cn(
-                    "flex flex-col items-center justify-center p-1 rounded-lg border transition-all cursor-pointer",
+                    "group/cell relative flex flex-col items-center justify-center min-h-[44px] py-1 px-1.5 rounded-lg border transition-all cursor-pointer select-none",
                     effectiveHighlight
                       ? `${HIGHLIGHT_PALETTE[effectiveHighlight].bg} ${HIGHLIGHT_PALETTE[effectiveHighlight].border}`
-                      : "bg-blue-50/30 dark:bg-blue-950/20 border-blue-200/50 dark:border-blue-900/40 hover:border-blue-400 hover:shadow-2xs",
+                      : "bg-blue-50/20 dark:bg-blue-950/10 border-blue-200/40 dark:border-blue-900/30 hover:border-blue-300 dark:hover:border-blue-800 hover:bg-blue-50/40 hover:shadow-2xs",
                     isHighlightToolActive && "hover:scale-105"
                   )}
                 >
                   {/* Top Input: Meta de Vendas */}
                   {isPast ? (
-                    <span className="text-xs font-mono font-bold text-foreground">
+                    <span className="text-[11.5px] font-mono font-bold text-foreground leading-none">
                       {m.consolidated_qty.toLocaleString("pt-BR")}
                     </span>
                   ) : (
@@ -434,7 +446,7 @@ const CommercialRow = memo(function CommercialRow({
                         })
                       }
                       onClick={(e) => isHighlightToolActive && e.stopPropagation()}
-                      className="w-full text-center text-xs font-mono font-bold text-blue-700 dark:text-blue-300 bg-transparent border-0 outline-none tabular-nums p-0"
+                      className="w-full text-center text-[11.5px] font-mono font-bold text-blue-700 dark:text-blue-300 bg-transparent border-0 outline-none tabular-nums p-0 leading-none"
                       placeholder="0"
                       title="Meta de Vendas (unidades)"
                     />
@@ -638,7 +650,7 @@ const SupplyRow = memo(function SupplyRow({
           <td
             key={mIdx}
             className={cn(
-              "border-r border-border/60 px-1.5 py-1 text-center align-middle transition-colors",
+              "border-r border-border/60 px-1 py-1 text-center align-middle transition-colors",
               effectiveHighlight && HIGHLIGHT_PALETTE[effectiveHighlight].bg
             )}
           >
@@ -653,31 +665,43 @@ const SupplyRow = memo(function SupplyRow({
                     }
                   }}
                   className={cn(
-                    "flex flex-col items-center justify-center p-1 rounded-lg border transition-all cursor-pointer relative overflow-hidden",
+                    "group/cell relative flex flex-col items-center justify-center min-h-[44px] py-1 px-1.5 rounded-lg border transition-all cursor-pointer select-none",
                     effectiveHighlight
                       ? `${HIGHLIGHT_PALETTE[effectiveHighlight].bg} ${HIGHLIGHT_PALETTE[effectiveHighlight].border}`
                       : isModifiedByNala
-                      ? "bg-purple-50 dark:bg-purple-950/40 border-purple-300 dark:border-purple-800"
-                      : health.bgClass,
+                      ? "bg-purple-50/80 dark:bg-purple-950/40 border-purple-300 dark:border-purple-800 shadow-2xs"
+                      : `${health.bgClass} ${health.borderClass} hover:shadow-2xs`,
                     isHighlightToolActive && "hover:scale-105"
                   )}
                 >
-                  <span className="text-xs font-mono font-bold tabular-nums">
-                    {effectiveProjectedStock.toLocaleString("pt-BR")}
-                  </span>
+                  {/* Top: Estoque Projetado */}
+                  <div className="flex items-center justify-center gap-1 w-full">
+                    <span
+                      className={cn(
+                        "text-[11.5px] font-mono tabular-nums leading-none tracking-tight",
+                        isRupture ? "text-rose-600 dark:text-rose-400 font-extrabold" : health.colorText
+                      )}
+                    >
+                      {effectiveProjectedStock.toLocaleString("pt-BR")}
+                    </span>
+                    {isRupture && (
+                      <span className="w-1.5 h-1.5 rounded-full bg-rose-500 shrink-0" title="Ruptura Prevista" />
+                    )}
+                  </div>
 
-                  <div className="mt-0.5">
+                  {/* Bottom: Chegada Planejada ou Entrada */}
+                  <div className="mt-1 flex items-center justify-center w-full min-h-[16px]">
                     {isModifiedByNala ? (
-                      <span className="inline-flex items-center gap-0.5 px-1 py-0.2 rounded bg-purple-100 dark:bg-purple-900/60 text-purple-800 dark:text-purple-300 text-[9px] font-mono font-bold animate-pulse">
-                        <Sparkles className="w-2.5 h-2.5 text-purple-600" />
+                      <span className="inline-flex items-center gap-0.5 px-1.5 py-0.2 rounded bg-purple-100 dark:bg-purple-900/60 text-purple-800 dark:text-purple-300 text-[9px] font-mono font-bold border border-purple-200 dark:border-purple-700 animate-pulse">
+                        <Sparkles className="w-2.5 h-2.5 text-purple-600 shrink-0" />
                         <span>+{effectivePurchase}</span>
                       </span>
                     ) : hasPurchase ? (
-                      <span 
-                        className="inline-flex items-center gap-0.5 px-1 py-0.2 rounded bg-emerald-100 dark:bg-emerald-900/60 text-emerald-800 dark:text-emerald-300 text-[9px] font-mono font-bold"
+                      <span
+                        className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-emerald-100/90 dark:bg-emerald-950/70 border border-emerald-300/70 dark:border-emerald-800/70 text-emerald-800 dark:text-emerald-300 text-[9.5px] font-mono font-bold shadow-2xs group-hover/cell:bg-emerald-200/80 transition-colors"
                         title={`Volume CBM: ${cbmCalc.totalCbm.toFixed(2)} m³ (${cbmCalc.container40hcPct.toFixed(1)}% 40HC)`}
                       >
-                        <Ship className="w-2.5 h-2.5 text-emerald-600" />
+                        <Ship className="w-2.5 h-2.5 text-emerald-600 shrink-0" />
                         <span>+{effectivePurchase}</span>
                       </span>
                     ) : (
@@ -690,23 +714,11 @@ const SupplyRow = memo(function SupplyRow({
                           })
                         }
                         onClick={(e) => isHighlightToolActive && e.stopPropagation()}
-                        className="w-full text-center text-[9px] font-mono text-muted-foreground/40 hover:text-foreground bg-transparent border-0 outline-none p-0"
-                        placeholder="—"
-                        title="Chegada / Compra Planejada (unidades)"
+                        className="w-full text-center text-[9px] font-mono text-transparent hover:text-muted-foreground focus:text-foreground hover:bg-black/5 dark:hover:bg-white/5 rounded transition-colors border-0 outline-none p-0 cursor-text leading-tight"
+                        placeholder=""
+                        title="Clique para adicionar compra planejada (unidades)"
                       />
                     )}
-                  </div>
-
-                  <div className="w-full h-0.5 bg-black/5 dark:bg-white/5 rounded-full overflow-hidden mt-0.5">
-                    <div
-                      className={cn(
-                        "h-full w-full rounded-full",
-                        health.status === "rupture" && "bg-rose-500",
-                        health.status === "low" && "bg-amber-500",
-                        health.status === "healthy" && "bg-emerald-500",
-                        health.status === "abundant" && "bg-teal-500"
-                      )}
-                    />
                   </div>
                 </div>
               </PopoverTrigger>
