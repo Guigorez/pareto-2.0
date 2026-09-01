@@ -882,6 +882,81 @@ def save_sop_targets(
     return {"status": "ok"}
 
 
+class SOPBatchAdjustTargetsRequest(BaseModel):
+    sheet_id: int
+    percent_adjustment: float
+    start_year: int
+    start_month: int
+    end_year: Optional[int] = None
+    end_month: Optional[int] = None
+    material_ids: Optional[List[int]] = None
+
+@router.post("/batch-adjust-targets")
+def batch_adjust_sop_targets(
+    request: Request,
+    payload: SOPBatchAdjustTargetsRequest,
+    session: Session = Depends(get_tenant_db_sync)
+):
+    require_capability_sync(request, session, "sales.sop_manage", allow_any_active_team=True)
+    company_id = request.state.company["id"]
+    
+    if payload.material_ids and len(payload.material_ids) > 0:
+        target_materials = payload.material_ids
+    else:
+        sheet_prods = session.exec(
+            select(SOPSheetProduct.material_id)
+            .where(SOPSheetProduct.sheet_id == payload.sheet_id)
+        ).all()
+        target_materials = list(sheet_prods)
+        
+    if not target_materials:
+        return {"status": "ok", "updated_count": 0}
+        
+    multiplier = 1.0 + (payload.percent_adjustment / 100.0)
+    
+    query = select(SOPTarget).where(
+        SOPTarget.company_id == company_id,
+        SOPTarget.material_id.in_(target_materials),
+        or_(
+            SOPTarget.year > payload.start_year,
+            and_(SOPTarget.year == payload.start_year, SOPTarget.month >= payload.start_month)
+        )
+    )
+    if payload.end_year is not None and payload.end_month is not None:
+        query = query.where(
+            or_(
+                SOPTarget.year < payload.end_year,
+                and_(SOPTarget.year == payload.end_year, SOPTarget.month <= payload.end_month)
+            )
+        )
+    
+    targets = session.exec(query).all()
+    updated_count = 0
+    
+    for t in targets:
+        old_qty = t.target_qty
+        new_qty = max(0, int(round(old_qty * multiplier)))
+        t.target_qty = new_qty
+        session.add(t)
+        updated_count += 1
+        
+    record_audit_event_sync(
+        session,
+        company_id=company_id,
+        action="sales.sop_targets_batch_adjusted",
+        entity_type="sop_sheet",
+        entity_id=payload.sheet_id,
+        changes={
+            "percent_adjustment": payload.percent_adjustment,
+            "updated_count": updated_count,
+            "start_period": f"{payload.start_year}-{payload.start_month:02d}",
+        },
+        **_audit_sync_context(request),
+    )
+    session.commit()
+    return {"status": "ok", "updated_count": updated_count}
+
+
 class ExportPurchaseRequest(BaseModel):
     year: int
 

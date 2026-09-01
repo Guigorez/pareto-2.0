@@ -27,6 +27,9 @@ import {
   Copy
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { toast } from "sonner";
+import { Save } from "lucide-react";
+import { SOPScenarioSimulator } from "./SOPScenarioSimulator";
 import { SOPMatrixRow, SOPMonthData, SOPSheet, NalaMonthlyAdjustment } from "./types";
 import { 
   getProductCbmMetrics, 
@@ -280,6 +283,7 @@ const CommercialRow = memo(function CommercialRow({
   cellHighlights,
   currentYear,
   currentMonth,
+  simulationPercent = 0,
   draggedIndex,
   dragOverIndex,
   onDragStart,
@@ -305,6 +309,7 @@ const CommercialRow = memo(function CommercialRow({
   cellHighlights: Map<string, HighlightColor>;
   currentYear: number;
   currentMonth: number;
+  simulationPercent?: number;
   draggedIndex: number | null;
   dragOverIndex: number | null;
   onDragStart: (e: React.DragEvent, index: number) => void;
@@ -485,7 +490,12 @@ const CommercialRow = memo(function CommercialRow({
       {/* Month Cells on Commercial Side (Meta + Preço Editável) */}
       {row.months.map((m, mIdx) => {
         const isPast = m.year < currentYear || (m.year === currentYear && m.month < currentMonth);
-        const salesUnits = isPast ? m.consolidated_qty : m.target_qty || 0;
+        const isSimulated = !isPast && simulationPercent !== 0;
+        const rawTarget = m.target_qty || 0;
+        const effectiveTarget = isSimulated
+          ? Math.max(0, Math.round(rawTarget * (1 + simulationPercent / 100)))
+          : rawTarget;
+        const salesUnits = isPast ? m.consolidated_qty : effectiveTarget;
         const unitPrice = m.target_price || 0;
         const revenue = salesUnits * unitPrice;
         const unitCost = row.unit_cost || (unitPrice > 0 ? unitPrice * 0.37 : 71.82);
@@ -663,6 +673,7 @@ const SupplyRow = memo(function SupplyRow({
   currentMonth,
   isNalaPreviewActive,
   nalaAdjustmentsMap,
+  simulationPercent = 0,
   onToggleRowHighlight,
   onToggleCellHighlight,
   onUpdateMonth,
@@ -677,6 +688,7 @@ const SupplyRow = memo(function SupplyRow({
   currentMonth: number;
   isNalaPreviewActive: boolean;
   nalaAdjustmentsMap?: Map<string, NalaMonthlyAdjustment>;
+  simulationPercent?: number;
   onToggleRowHighlight: (materialId: number, color?: HighlightColor) => void;
   onToggleCellHighlight: (key: string) => void;
   onUpdateMonth: (materialId: number, year: number, month: number, updates: Partial<SOPMonthData>) => void;
@@ -709,17 +721,28 @@ const SupplyRow = memo(function SupplyRow({
         const nalaAdj = nalaAdjustmentsMap?.get(nalaKey);
         const isModifiedByNala = Boolean(isNalaPreviewActive && nalaAdj && nalaAdj.suggested_purchase_qty !== m.planned_purchase_qty);
         const effectivePurchase = isModifiedByNala ? nalaAdj!.suggested_purchase_qty : m.planned_purchase_qty;
-        const targetSales = isPast ? m.consolidated_qty : m.target_qty;
+        
+        const isSimulated = !isPast && simulationPercent !== 0;
+        const targetSales = isPast
+          ? m.consolidated_qty
+          : isSimulated
+          ? Math.max(0, Math.round((m.target_qty || 0) * (1 + simulationPercent / 100)))
+          : m.target_qty;
 
         if (mIdx === 0) {
           runningStock = row.initial_stock + effectivePurchase;
         } else {
           const prevM = row.months[mIdx - 1];
-          const prevSales = prevM.year < currentYear || (prevM.year === currentYear && prevM.month < currentMonth) ? prevM.consolidated_qty : prevM.target_qty;
+          const prevIsPast = prevM.year < currentYear || (prevM.year === currentYear && prevM.month < currentMonth);
+          const prevSales = prevIsPast
+            ? prevM.consolidated_qty
+            : simulationPercent !== 0
+            ? Math.max(0, Math.round((prevM.target_qty || 0) * (1 + simulationPercent / 100)))
+            : prevM.target_qty;
           runningStock = Math.max(0, runningStock - prevSales) + effectivePurchase;
         }
 
-        const effectiveProjectedStock = isNalaPreviewActive ? runningStock : m.projected_stock;
+        const effectiveProjectedStock = isNalaPreviewActive || simulationPercent !== 0 ? runningStock : m.projected_stock;
         const health = getStockHealth(effectiveProjectedStock, targetSales);
         const hasPurchase = effectivePurchase > 0;
         const isRupture = effectiveProjectedStock < 0;
@@ -1042,6 +1065,50 @@ export function SOPTable({
   const hasAnyHighlights = cellHighlights.size > 0 || rowHighlights.size > 0 || colHighlights.size > 0;
 
   // Drag-and-drop state
+  // Scenario Simulator State
+  const [simulationPercent, setSimulationPercent] = useState<number>(0);
+  const [isSavingSimulation, setIsSavingSimulation] = useState<boolean>(false);
+
+  const handleApplySimulationToDB = async () => {
+    if (simulationPercent === 0 || !activeSheetId) return;
+    setIsSavingSimulation(true);
+    try {
+      const res = await fetch("/api/sales/sop/batch-adjust-targets", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          sheet_id: activeSheetId,
+          percent_adjustment: simulationPercent,
+          start_year: currentYear,
+          start_month: currentMonth,
+        }),
+      });
+      if (res.ok) {
+        toast.success(
+          `Cenário de ${simulationPercent > 0 ? `+${simulationPercent}%` : `${simulationPercent}%`} aplicado e salvo com sucesso!`
+        );
+        const mult = 1 + simulationPercent / 100;
+        rows.forEach((r) => {
+          r.months.forEach((m) => {
+            const isPast = m.year < currentYear || (m.year === currentYear && m.month < currentMonth);
+            if (!isPast) {
+              onUpdateMonth(r.material_id, m.year, m.month, {
+                target_qty: Math.max(0, Math.round((m.target_qty || 0) * mult)),
+              });
+            }
+          });
+        });
+        setSimulationPercent(0);
+      } else {
+        toast.error("Erro ao salvar cenário nas metas oficiais.");
+      }
+    } catch (err) {
+      toast.error("Erro de comunicação com o servidor.");
+    } finally {
+      setIsSavingSimulation(false);
+    }
+  };
+
   const [draggedIndex, setDraggedIndex] = useState<number | null>(null);
   const [dragOverIndex, setDragOverIndex] = useState<number | null>(null);
 
@@ -1285,6 +1352,13 @@ export function SOPTable({
             </button>
           </div>
 
+          {/* Scenario Simulator */}
+          <SOPScenarioSimulator
+            simulationPercent={simulationPercent}
+            onSimulationChange={setSimulationPercent}
+            onResetSimulation={() => setSimulationPercent(0)}
+          />
+
           {/* Highlighting Toolbar */}
           <div className="flex items-center rounded-xl border border-border bg-white dark:bg-zinc-800 p-1 text-xs shadow-2xs gap-1.5">
             <button
@@ -1360,6 +1434,40 @@ export function SOPTable({
           )}
         </div>
       </div>
+
+      {/* ── Active Simulation Banner ── */}
+      {simulationPercent !== 0 && (
+        <div className="bg-gradient-to-r from-amber-500/15 via-amber-500/10 to-orange-500/15 border-b border-amber-500/30 px-4 py-2 flex items-center justify-between text-xs animate-in slide-in-from-top-1 duration-200">
+          <div className="flex items-center gap-2">
+            <span className="w-2 h-2 rounded-full bg-amber-500 animate-ping" />
+            <span className="font-bold text-amber-900 dark:text-amber-200">
+              Modo Simulação Ativo: {simulationPercent > 0 ? `+${simulationPercent}%` : `${simulationPercent}%`} nas metas futuras
+            </span>
+            <span className="hidden md:inline text-muted-foreground">
+              — Recalculando faturamento, CMV, estoque e rupturas em tempo real sem alterar os dados oficiais
+            </span>
+          </div>
+          <div className="flex items-center gap-2">
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => setSimulationPercent(0)}
+              className="h-7 px-2.5 text-xs text-muted-foreground hover:text-foreground cursor-pointer"
+            >
+              Descartar Simulação
+            </Button>
+            <Button
+              size="sm"
+              disabled={isSavingSimulation}
+              onClick={handleApplySimulationToDB}
+              className="h-7 px-3 text-xs bg-amber-600 hover:bg-amber-700 text-white font-semibold gap-1.5 shadow-xs cursor-pointer"
+            >
+              <Save className="w-3.5 h-3.5" />
+              <span>{isSavingSimulation ? "Salvando..." : "Salvar como Metas Oficiais"}</span>
+            </Button>
+          </div>
+        </div>
+      )}
 
       {/* ── Main Split Container with Draggable Separator ── */}
       <div ref={containerRef} className="flex flex-1 overflow-hidden relative min-h-[460px]">
@@ -1450,6 +1558,7 @@ export function SOPTable({
                       cellHighlights={cellHighlights}
                       currentYear={currentYear}
                       currentMonth={currentMonth}
+                      simulationPercent={simulationPercent}
                       draggedIndex={draggedIndex}
                       dragOverIndex={dragOverIndex}
                       onDragStart={handleDragStart}
@@ -1608,6 +1717,7 @@ export function SOPTable({
                       currentMonth={currentMonth}
                       isNalaPreviewActive={isNalaPreviewActive}
                       nalaAdjustmentsMap={nalaAdjustmentsMap}
+                      simulationPercent={simulationPercent}
                       onToggleRowHighlight={toggleRowHighlight}
                       onToggleCellHighlight={toggleCellHighlight}
                       onUpdateMonth={onUpdateMonth}
