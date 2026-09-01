@@ -15,6 +15,7 @@ from app.modules.config.models import AppConfig
 from app.modules.purchase.models import PurchaseItem
 from app.modules.finance.models import FinancialPosting
 from app.modules.sales.sop_finance import calculate_sop_financials
+from app.modules.sales.analytics_service import _is_valid_sale_status
 from app.modules.sales.schemas import (
     SOPSheetCreate, SOPSheetUpdate, SOPSheetResponse,
     SOPSheetProductCreate, SOPSheetProductResponse
@@ -594,7 +595,8 @@ def get_sop_matrix(
     sales_query = select(SaleItem.code, SaleItem.quantity, SaleItem.name, Sale.issue_date).join(Sale).where(
         Sale.company_id == company_id,
         Sale.issue_date >= start_date,
-        Sale.issue_date <= end_date
+        Sale.issue_date <= end_date,
+        _is_valid_sale_status()
     )
     sales_data = session.exec(sales_query).all()
     
