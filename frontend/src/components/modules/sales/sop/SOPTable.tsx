@@ -112,30 +112,77 @@ const monthShortNames = ["Jan", "Fev", "Mar", "Abr", "Mai", "Jun", "Jul", "Ago",
 const fmtBrl = (v: number) =>
   new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL", minimumFractionDigits: 2 }).format(v);
 
-/** Helper de semáforo de estoque com paleta autêntica Excel */
+/** Helper de semáforo de estoque com escala gradiente multi-tom (Estilo Excel Heatmap S&OP) */
 function getStockHealth(projectedStock: number, targetSales: number) {
-  if (projectedStock <= 0) {
+  // ── Rupturas (Estoque Negativo com gradiente de gravidade) ──
+  if (projectedStock < 0) {
+    if (projectedStock <= -200) {
+      return {
+        status: "rupture-critical",
+        label: `Ruptura Crítica (${projectedStock.toLocaleString("pt-BR")} un)`,
+        bgClass: "bg-[#f87171]/80 dark:bg-rose-900/80 hover:bg-[#ef4444]/90",
+        colorText: "text-rose-950 dark:text-white font-black",
+        badgeClass: "bg-rose-200 text-rose-900 border-rose-400",
+        coverageDays: 0,
+        coverageMonths: 0,
+      };
+    }
+    if (projectedStock <= -100) {
+      return {
+        status: "rupture-severe",
+        label: `Ruptura Severa (${projectedStock.toLocaleString("pt-BR")} un)`,
+        bgClass: "bg-[#fca5a5]/70 dark:bg-rose-950/80 hover:bg-[#f87171]/75",
+        colorText: "text-rose-950 dark:text-rose-100 font-extrabold",
+        badgeClass: "bg-rose-100 text-rose-800 border-rose-300",
+        coverageDays: 0,
+        coverageMonths: 0,
+      };
+    }
+    if (projectedStock <= -50) {
+      return {
+        status: "rupture-moderate",
+        label: `Ruptura Moderada (${projectedStock.toLocaleString("pt-BR")} un)`,
+        bgClass: "bg-[#fecaca]/70 dark:bg-rose-950/60 hover:bg-[#fca5a5]/70",
+        colorText: "text-rose-900 dark:text-rose-200 font-bold",
+        badgeClass: "bg-rose-100 text-rose-800 border-rose-300",
+        coverageDays: 0,
+        coverageMonths: 0,
+      };
+    }
+    // Ruptura leve (-1 a -49)
     return {
-      status: "rupture",
-      label: "Ruptura Prevista",
-      // Vermelho/Salmão clássico do Excel (#f8696b / #ea9999)
-      bgClass: "bg-[#f87171]/40 dark:bg-rose-950/60 hover:bg-[#f87171]/50",
-      colorText: "text-rose-950 dark:text-rose-100 font-extrabold",
-      badgeClass: "bg-rose-100 text-rose-800 border-rose-300",
+      status: "rupture-light",
+      label: `Ruptura Leve (${projectedStock.toLocaleString("pt-BR")} un)`,
+      bgClass: "bg-[#ffe4e6]/75 dark:bg-rose-950/40 hover:bg-[#fecaca]/70",
+      colorText: "text-rose-900 dark:text-rose-200 font-bold",
+      badgeClass: "bg-rose-50 text-rose-800 border-rose-200",
       coverageDays: 0,
       coverageMonths: 0,
     };
   }
 
-  const coverage = targetSales > 0 ? projectedStock / targetSales : 3.0;
+  // ── Estoque Zerado Exato ──
+  if (projectedStock === 0) {
+    return {
+      status: "zero",
+      label: "Estoque Zerado (0 un)",
+      bgClass: "bg-[#fed7aa]/75 dark:bg-amber-950/70 hover:bg-[#fdba74]/80",
+      colorText: "text-amber-950 dark:text-amber-100 font-extrabold",
+      badgeClass: "bg-amber-100 text-amber-900 border-amber-300",
+      coverageDays: 0,
+      coverageMonths: 0,
+    };
+  }
+
+  const coverage = targetSales > 0 ? projectedStock / targetSales : 4.0;
   const days = Math.round(coverage * 30);
 
+  // ── Estoque Crítico (< 0.6 meses / < 18 dias) ──
   if (coverage < 0.6) {
     return {
       status: "critical",
       label: `Estoque Crítico (${days}d)`,
-      // Laranja/Pêssego clássico do Excel (#f8cbad)
-      bgClass: "bg-[#fb923c]/40 dark:bg-orange-950/60 hover:bg-[#fb923c]/50",
+      bgClass: "bg-[#ffedd5]/85 dark:bg-orange-950/60 hover:bg-[#fed7aa]/80",
       colorText: "text-orange-950 dark:text-orange-100 font-bold",
       badgeClass: "bg-orange-100 text-orange-800 border-orange-300",
       coverageDays: days,
@@ -143,26 +190,78 @@ function getStockHealth(projectedStock: number, targetSales: number) {
     };
   }
 
+  // ── Estoque Baixo (0.6 a 1.2 meses / 18 a 35 dias) ──
   if (coverage < 1.2) {
     return {
       status: "low",
       label: `Estoque Baixo (${days}d)`,
-      // Amarelo clássico do Excel (#ffe699 / #ffeb9c)
-      bgClass: "bg-[#facc15]/40 dark:bg-amber-950/60 hover:bg-[#facc15]/50",
-      colorText: "text-amber-950 dark:text-amber-100 font-bold",
-      badgeClass: "bg-amber-100 text-amber-800 border-amber-300",
+      bgClass: "bg-[#fef08a]/80 dark:bg-yellow-950/60 hover:bg-[#fde047]/75",
+      colorText: "text-yellow-950 dark:text-yellow-100 font-bold",
+      badgeClass: "bg-yellow-100 text-yellow-800 border-yellow-300",
       coverageDays: days,
       coverageMonths: coverage,
     };
   }
 
-  // Verde clássico do Excel (#a9d08f / #c6efce)
+  // ── Estoque Moderado (1.2 a 1.8 meses / 36 a 54 dias) ──
+  if (coverage < 1.8) {
+    return {
+      status: "moderate",
+      label: `Estoque Moderado (${days}d)`,
+      bgClass: "bg-[#ecfccb]/80 dark:bg-lime-950/50 hover:bg-[#d9f99d]/75",
+      colorText: "text-lime-950 dark:text-lime-100 font-semibold",
+      badgeClass: "bg-lime-100 text-lime-800 border-lime-300",
+      coverageDays: days,
+      coverageMonths: coverage,
+    };
+  }
+
+  // ── Estoque Saudável Equilibrado (1.8 a 3.2 meses / 55 a 95 dias) ──
+  if (coverage < 3.2) {
+    return {
+      status: "healthy-balanced",
+      label: `Estoque Ideal (${coverage.toFixed(1)}m)`,
+      bgClass: "bg-[#dcfce7]/80 dark:bg-emerald-950/50 hover:bg-[#bbf7d0]/75",
+      colorText: "text-emerald-950 dark:text-emerald-100 font-semibold",
+      badgeClass: "bg-emerald-100 text-emerald-800 border-emerald-300",
+      coverageDays: days,
+      coverageMonths: coverage,
+    };
+  }
+
+  // ── Estoque Saudável Robusto (3.2 a 5.5 meses) ──
+  if (coverage < 5.5) {
+    return {
+      status: "healthy-robust",
+      label: `Estoque Robusto (${coverage.toFixed(1)}m)`,
+      bgClass: "bg-[#bbf7d0]/80 dark:bg-emerald-950/70 hover:bg-[#86efac]/75",
+      colorText: "text-emerald-950 dark:text-emerald-100 font-bold",
+      badgeClass: "bg-emerald-100 text-emerald-800 border-emerald-300",
+      coverageDays: days,
+      coverageMonths: coverage,
+    };
+  }
+
+  // ── Estoque Alto (5.5 a 8.0 meses) ──
+  if (coverage < 8.0) {
+    return {
+      status: "healthy-high",
+      label: `Estoque Alto (${coverage.toFixed(1)}m)`,
+      bgClass: "bg-[#86efac]/80 dark:bg-emerald-900/60 hover:bg-[#4ade80]/75",
+      colorText: "text-emerald-950 dark:text-emerald-50 font-bold",
+      badgeClass: "bg-emerald-200 text-emerald-900 border-emerald-400",
+      coverageDays: days,
+      coverageMonths: coverage,
+    };
+  }
+
+  // ── Superávit / Estoque Muito Alto (>= 8.0 meses) ──
   return {
-    status: "healthy",
-    label: `Estoque Saudável (${coverage.toFixed(1)}m)`,
-    bgClass: "bg-[#86efac]/40 dark:bg-emerald-950/60 hover:bg-[#86efac]/50",
-    colorText: "text-emerald-950 dark:text-emerald-100 font-bold",
-    badgeClass: "bg-emerald-100 text-emerald-800 border-emerald-300",
+    status: "surplus",
+    label: `Superávit (> ${coverage.toFixed(1)}m)`,
+    bgClass: "bg-[#6ee7b7]/80 dark:bg-teal-900/60 hover:bg-[#2dd4bf]/75",
+    colorText: "text-teal-950 dark:text-teal-50 font-bold",
+    badgeClass: "bg-teal-100 text-teal-800 border-teal-300",
     coverageDays: days,
     coverageMonths: coverage,
   };
@@ -1253,24 +1352,33 @@ export function SOPTable({
             </Button>
           )}
 
-          <div className="hidden xl:flex items-center gap-3 border-l border-border pl-3 text-[10.5px]">
-            <span className="flex items-center gap-1.5">
-              <span className="w-2.5 h-2.5 rounded bg-[#f87171]" /> Ruptura (≤ 0)
+          <div className="hidden 2xl:flex items-center gap-2.5 border-l border-border pl-3 text-[10.5px]">
+            <span className="flex items-center gap-1" title="Ruptura prevista de estoque">
+              <span className="w-2.5 h-2.5 rounded bg-[#f87171]" /> Ruptura (&lt; 0)
             </span>
-            <span className="flex items-center gap-1.5">
-              <span className="w-2.5 h-2.5 rounded bg-[#fb923c]" /> Crítico (&lt; 18d)
+            <span className="flex items-center gap-1" title="Estoque crítico menor que 18 dias">
+              <span className="w-2.5 h-2.5 rounded bg-[#ffedd5] border border-[#fed7aa]" /> Crítico (&lt; 18d)
             </span>
-            <span className="flex items-center gap-1.5">
-              <span className="w-2.5 h-2.5 rounded bg-[#facc15]" /> Baixo (&lt; 35d)
+            <span className="flex items-center gap-1" title="Estoque baixo entre 18 e 35 dias">
+              <span className="w-2.5 h-2.5 rounded bg-[#fef08a]" /> Baixo (&lt; 35d)
             </span>
-            <span className="flex items-center gap-1.5">
-              <span className="w-2.5 h-2.5 rounded bg-[#86efac]" /> Saudável (Excel)
+            <span className="flex items-center gap-1" title="Estoque moderado entre 35 e 55 dias">
+              <span className="w-2.5 h-2.5 rounded bg-[#ecfccb]" /> Moderado (&lt; 55d)
             </span>
-            <span className="flex items-center gap-1.5 font-bold">
+            <span className="flex items-center gap-1" title="Estoque ideal entre 1.8 e 3.2 meses">
+              <span className="w-2.5 h-2.5 rounded bg-[#dcfce7]" /> Ideal (2-3m)
+            </span>
+            <span className="flex items-center gap-1" title="Estoque alto confortável entre 3.2 e 8 meses">
+              <span className="w-2.5 h-2.5 rounded bg-[#86efac]" /> Alto (3-8m)
+            </span>
+            <span className="flex items-center gap-1" title="Superávit de estoque acima de 8 meses">
+              <span className="w-2.5 h-2.5 rounded bg-[#6ee7b7]" /> Superávit (&gt; 8m)
+            </span>
+            <span className="flex items-center gap-1 font-bold">
               <span className="w-3.5 h-2.5 rounded bg-[#002060] text-[8px] text-white flex items-center justify-center font-mono">+</span> Compra/Contêiner
             </span>
             {isNalaPreviewActive && (
-              <span className="flex items-center gap-1.5 text-purple-600 font-bold">
+              <span className="flex items-center gap-1 text-purple-600 font-bold">
                 <span className="w-2.5 h-2.5 rounded bg-purple-600 animate-pulse" /> Sugestão Nala
               </span>
             )}
