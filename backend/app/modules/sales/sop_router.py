@@ -529,6 +529,7 @@ def get_sop_matrix(
     ).all()
     
     material_ids = [sp.material_id for sp in sheet_products]
+    sheet_products_map = {sp.material_id: sp for sp in sheet_products}
     
     if not material_ids:
         return SOPMatrixResponse(rows=[])
@@ -627,7 +628,12 @@ def get_sop_matrix(
         clean_sku = (inv_item.sku or "").strip()
         display_name = inv_item.product_name
         
-        initial_stock = inv_item.quantity
+        sheet_prod = sheet_products_map.get(mat_id)
+        initial_stock = (
+            sheet_prod.initial_stock
+            if sheet_prod and sheet_prod.initial_stock > 0
+            else inv_item.quantity
+        )
             
         months_data = []
         temp_months = []

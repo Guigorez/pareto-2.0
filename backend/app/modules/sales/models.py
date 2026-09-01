@@ -398,7 +398,6 @@ class AdsProductGroupItem(SQLModel, table=True):
     updated_at: datetime = Field(default_factory=utcnow)
 
 
-
 class SOPTarget(SQLModel, table=True):
     __tablename__ = "sop_targets"
     __table_args__ = (
@@ -457,5 +456,6 @@ class SOPSheetProduct(SQLModel, table=True):
     id: Optional[int] = Field(default=None, primary_key=True)
     sheet_id: int = Field(foreign_key="sop_sheets.id", index=True)
     material_id: int = Field(index=True)
+    initial_stock: int = Field(default=0)
     display_order: int = Field(default=0)
     created_at: datetime = Field(default_factory=utcnow)
