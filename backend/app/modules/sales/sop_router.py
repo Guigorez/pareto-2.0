@@ -1,10 +1,11 @@
 from fastapi import APIRouter, Depends, Query, Request, HTTPException
 from sqlmodel import Session, select, func, or_, and_
-from typing import List, Optional
+from typing import Any, List, Optional
 from pydantic import BaseModel
 from datetime import date, datetime
 import calendar
 
+from app.core.capability_guard import require_capability_sync
 from app.core.dependencies import get_tenant_db_sync
 from app.core.time import utcnow
 from app.modules.audit.service import audit_request_context, record_audit_event_sync
@@ -62,6 +63,7 @@ def list_sheets(request: Request, session: Session = Depends(get_tenant_db_sync)
 
 @router.post("/sheets", response_model=SOPSheetResponse)
 def create_sheet(request: Request, data: SOPSheetCreate, session: Session = Depends(get_tenant_db_sync)):
+    require_capability_sync(request, session, "sales.sop_manage", allow_any_active_team=True)
     company_id = request.state.company["id"]
     # get max display_order
     max_order = session.exec(
@@ -95,6 +97,7 @@ def create_sheet(request: Request, data: SOPSheetCreate, session: Session = Depe
 
 @router.put("/sheets/{sheet_id}", response_model=SOPSheetResponse)
 def update_sheet(request: Request, sheet_id: int, data: SOPSheetUpdate, session: Session = Depends(get_tenant_db_sync)):
+    require_capability_sync(request, session, "sales.sop_manage", allow_any_active_team=True)
     company_id = request.state.company["id"]
     sheet = session.exec(select(SOPSheet).where(SOPSheet.id == sheet_id, SOPSheet.company_id == company_id)).first()
     if not sheet:
@@ -137,6 +140,7 @@ def update_sheet(request: Request, sheet_id: int, data: SOPSheetUpdate, session:
 
 @router.delete("/sheets/{sheet_id}")
 def delete_sheet(request: Request, sheet_id: int, session: Session = Depends(get_tenant_db_sync)):
+    require_capability_sync(request, session, "sales.sop_manage", allow_any_active_team=True)
     company_id = request.state.company["id"]
     sheet = session.exec(select(SOPSheet).where(SOPSheet.id == sheet_id, SOPSheet.company_id == company_id)).first()
     if not sheet:
@@ -176,6 +180,7 @@ def list_sheet_products(request: Request, sheet_id: int, session: Session = Depe
 
 @router.post("/sheets/{sheet_id}/products", response_model=SOPSheetProductResponse)
 def add_product_to_sheet(request: Request, sheet_id: int, data: SOPSheetProductCreate, session: Session = Depends(get_tenant_db_sync)):
+    require_capability_sync(request, session, "sales.sop_manage", allow_any_active_team=True)
     company_id = request.state.company["id"]
     sheet = session.exec(select(SOPSheet).where(SOPSheet.id == sheet_id, SOPSheet.company_id == company_id)).first()
     if not sheet:
@@ -213,6 +218,7 @@ def add_product_to_sheet(request: Request, sheet_id: int, data: SOPSheetProductC
 
 @router.delete("/sheets/{sheet_id}/products/{material_id}")
 def remove_product_from_sheet(request: Request, sheet_id: int, material_id: int, session: Session = Depends(get_tenant_db_sync)):
+    require_capability_sync(request, session, "sales.sop_manage", allow_any_active_team=True)
     company_id = request.state.company["id"]
     sheet = session.exec(select(SOPSheet).where(SOPSheet.id == sheet_id, SOPSheet.company_id == company_id)).first()
     if not sheet:
@@ -249,6 +255,7 @@ def reorder_products_in_sheet(
     data: SOPReorderProductsRequest, 
     session: Session = Depends(get_tenant_db_sync)
 ):
+    require_capability_sync(request, session, "sales.sop_manage", allow_any_active_team=True)
     company_id = request.state.company["id"]
     sheet = session.exec(select(SOPSheet).where(SOPSheet.id == sheet_id, SOPSheet.company_id == company_id)).first()
     if not sheet:
@@ -283,6 +290,7 @@ def move_product_to_another_sheet(
     data: SOPMoveProductRequest,
     session: Session = Depends(get_tenant_db_sync)
 ):
+    require_capability_sync(request, session, "sales.sop_manage", allow_any_active_team=True)
     company_id = request.state.company["id"]
     source_sheet = session.exec(select(SOPSheet).where(SOPSheet.id == sheet_id, SOPSheet.company_id == company_id)).first()
     target_sheet = session.exec(select(SOPSheet).where(SOPSheet.id == data.target_sheet_id, SOPSheet.company_id == company_id)).first()
@@ -769,6 +777,7 @@ def save_sop_targets(
     payload: TargetUpdateBulk,
     session: Session = Depends(get_tenant_db_sync)
 ):
+    require_capability_sync(request, session, "sales.sop_manage", allow_any_active_team=True)
     company_id = request.state.company["id"]
     created_count = 0
     changed_materials = []
@@ -837,6 +846,7 @@ def export_planned_purchases(
     Exporta as compras planejadas para o módulo de Compras, criando 
     ImportOperations, PurchaseOrders e PurchaseItems agrupados por mês.
     """
+    require_capability_sync(request, session, "sales.sop_export", allow_any_active_team=True)
     company_id = request.state.company["id"]
     
     # 1. Busca todos os targets com compra planejada no ano

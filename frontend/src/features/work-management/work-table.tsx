@@ -1,19 +1,20 @@
 "use client"
 
-import { CalendarDays, CircleAlert, LockKeyhole, Users } from "lucide-react"
+import { BriefcaseBusiness, CalendarDays, CircleAlert, LockKeyhole, Users } from "lucide-react"
 
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { cn } from "@/lib/utils"
 
-import type { WorkItem, WorkItemStatus, WorkTag } from "./types"
-import { boardStatus, formatDueDate, isOverdue, PRIORITY_META, SCOPE_META, WORKFLOW_COLUMNS } from "./work-config"
+import type { TaskResponsibility, WorkItem, WorkItemStatus, WorkTag } from "./types"
+import { boardStatus, formatDueDate, isOverdue, PRIORITY_META, responsibilityName, SCOPE_META, WORKFLOW_COLUMNS } from "./work-config"
 import { WorkTags } from "./work-tags"
 
 interface WorkTableProps {
   items: WorkItem[]
   tagDefinitions?: WorkTag[]
+  responsibilityDefinitions?: TaskResponsibility[]
   onOpen: (item: WorkItem) => void
   onMove: (item: WorkItem, status: WorkItemStatus) => void
   canMove?: (item: WorkItem) => boolean
@@ -28,7 +29,7 @@ function getInitials(name: string): string {
     .toUpperCase()
 }
 
-export function WorkTable({ items, tagDefinitions = [], onOpen, onMove, canMove = () => true }: WorkTableProps) {
+export function WorkTable({ items, tagDefinitions = [], responsibilityDefinitions = [], onOpen, onMove, canMove = () => true }: WorkTableProps) {
   return (
     <div className="overflow-hidden rounded-xl border border-border bg-card shadow-2xs">
       <div className="overflow-x-auto">
@@ -49,6 +50,7 @@ export function WorkTable({ items, tagDefinitions = [], onOpen, onMove, canMove 
               const priority = PRIORITY_META[item.priority]
               const scope = SCOPE_META[item.visibility_scope]
               const overdue = isOverdue(item)
+              const responsibility = responsibilityName(item, responsibilityDefinitions)
               return (
                 <TableRow key={item.id} className="group border-b border-border/70 hover:bg-muted/30 transition-colors">
                   <TableCell className="py-3">
@@ -61,8 +63,9 @@ export function WorkTable({ items, tagDefinitions = [], onOpen, onMove, canMove 
                           {item.title}
                         </span>
                       </div>
-                      <span className="mt-0.5 block max-w-md truncate text-[11px] text-muted-foreground">
-                        {item.project || (item.description ? item.description.replace(/<[^>]*>?/gm, "").trim() : "") || "Sem projeto vinculado"}
+                      <span className="mt-0.5 flex max-w-md items-center gap-2 truncate text-[11px] text-muted-foreground">
+                        <span className="truncate">{item.project || (item.description ? item.description.replace(/<[^>]*>?/gm, "").trim() : "") || "Sem projeto vinculado"}</span>
+                        {responsibility ? <span className="inline-flex shrink-0 items-center gap-1 text-primary/75" title={responsibility}><BriefcaseBusiness className="size-3" /><span className="max-w-36 truncate">{responsibility}</span></span> : null}
                       </span>
                     </button>
                   </TableCell>

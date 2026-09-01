@@ -5,19 +5,12 @@ import { usePathname, useSearchParams } from "next/navigation";
 import { useState, useEffect, useMemo, useCallback } from "react";
 import {
   ChevronDown,
-  ChevronsUpDown,
+  Search,
 } from "lucide-react";
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
 import { cn } from "@/lib/utils";
 
 import { useSidebar } from "@/providers/SidebarProvider";
-import { useUserContext } from "@/context/UserContext";
+import { useCommandPalette } from "@/providers/CommandPaletteProvider";
 import { useRBAC } from "@/hooks/useRBAC";
 import { useThemeCustomizer } from "@/providers/ThemeCustomizerProvider";
 import {
@@ -26,13 +19,6 @@ import {
 } from "@/config/navigation";
 
 const IS_BETA = process.env.NEXT_PUBLIC_BETA_MODE === "true";
-
-const getCompanyLogo = (slugOrName?: string) => {
-  const name = slugOrName?.toLowerCase() || '';
-  if (name.includes('animo')) return '/animoshop-logo.png';
-  if (name.includes('novoon')) return '/novooon-logo.png';
-  return '/novooon-logo.png';
-};
 
 // ---------------------------------------------------------------------------
 // NavItem Component
@@ -145,18 +131,12 @@ export function Sidebar() {
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const { isCollapsed } = useSidebar();
-  const { companies, activeCompany, handleCompanySwitch } = useUserContext();
+  const { open: openCommandPalette } = useCommandPalette();
   const { hasPermission } = useRBAC();
   const { config } = useThemeCustomizer();
 
-  const effectiveCollapsed =
-    config.sidebarCollapse === "icon"
-      ? true
-      : config.sidebarCollapse === "expanded"
-      ? false
-      : isCollapsed;
-
   const isOffcanvas = config.sidebarCollapse === "offcanvas";
+  const effectiveCollapsed = isCollapsed;
 
   const [mounted, setMounted] = useState(false);
   useEffect(() => { setMounted(true); }, []);
@@ -246,47 +226,51 @@ export function Sidebar() {
         isOffcanvas && "-translate-x-full"
       )}
     >
-      {/* Header / Company Selector */}
-      <div className="flex items-center w-full px-3 h-12 min-h-[48px] mb-2">
-        {/* Company Selector */}
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <button
-              className={cn(
-                "flex items-center w-full gap-2.5 rounded-lg hover:bg-muted/60 p-1.5 text-left border border-transparent hover:border-border/50 transition-all cursor-pointer",
-                effectiveCollapsed && "justify-center border-none p-1"
-              )}
-            >
-              <Avatar className={cn("shrink-0", effectiveCollapsed ? "w-7 h-7" : "w-6 h-6")}>
-                <AvatarImage src={getCompanyLogo(activeCompany?.slug || activeCompany?.name)} />
-                <AvatarFallback className="rounded-md">CO</AvatarFallback>
-              </Avatar>
-              {!effectiveCollapsed && (
-                <div className="flex flex-col overflow-hidden flex-1">
-                  <span className="text-[13px] font-semibold truncate text-foreground leading-tight">
-                    {activeCompany ? (activeCompany.trading_name || activeCompany.name) : "Organização"}
-                  </span>
-                </div>
-              )}
-              {!effectiveCollapsed && <ChevronsUpDown className="w-3.5 h-3.5 text-muted-foreground shrink-0" />}
-            </button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align={effectiveCollapsed ? "center" : "start"} className="w-[200px]">
-            {companies?.map((company) => (
-              <DropdownMenuItem
-                key={company.id}
-                onClick={() => handleCompanySwitch(company.slug)}
-                className="flex items-center gap-2 cursor-pointer"
-              >
-                <Avatar className="w-5 h-5 rounded-md">
-                  <AvatarImage src={getCompanyLogo(company.slug || company.name)} />
-                  <AvatarFallback className="rounded-md text-[10px]">CO</AvatarFallback>
-                </Avatar>
-                <span className="truncate text-[13px]">{company.trading_name || company.name}</span>
-              </DropdownMenuItem>
-            ))}
-          </DropdownMenuContent>
-        </DropdownMenu>
+      {/* Logo Header */}
+      <div className={cn("flex items-center w-full px-4 h-14 min-h-14", effectiveCollapsed && "px-2 justify-center")}>
+        <Link href="/home" className="flex items-center focus:outline-hidden transition-opacity hover:opacity-85">
+          {effectiveCollapsed ? (
+            <img
+              src="/logos/pareto-focus.svg"
+              alt="Pareto"
+              className="h-7 w-7 object-contain dark:invert"
+            />
+          ) : (
+            <img
+              src="/logos/pareto-focus-full.svg"
+              alt="Pareto"
+              className="h-8 w-auto object-contain dark:invert"
+            />
+          )}
+        </Link>
+      </div>
+
+      {/* Search Bar */}
+      <div className={cn("mb-3 shrink-0", effectiveCollapsed ? "px-2 flex justify-center" : "px-3")}>
+        <button
+          type="button"
+          aria-label="Abrir busca"
+          onClick={openCommandPalette}
+          className={cn(
+            "flex items-center rounded-md border border-border/80 bg-white dark:bg-card hover:bg-muted/40 text-muted-foreground transition-all cursor-pointer text-left group",
+            effectiveCollapsed
+              ? "h-8.5 w-8.5 justify-center p-0"
+              : "w-full h-8.5 px-2.5 gap-2"
+          )}
+          title={effectiveCollapsed ? "Buscar (⌘K)" : undefined}
+        >
+          <Search className="h-3.5 w-3.5 shrink-0 text-muted-foreground/70 group-hover:text-foreground transition-colors stroke-[1.75]" />
+          {!effectiveCollapsed && (
+            <>
+              <span className="flex-1 text-[13px] font-normal text-muted-foreground group-hover:text-foreground transition-colors truncate">
+                Buscar...
+              </span>
+              <kbd className="pointer-events-none inline-flex h-5 select-none items-center rounded bg-muted/80 px-1.5 font-sans text-[11px] font-medium text-muted-foreground tracking-tight">
+                ⌘K
+              </kbd>
+            </>
+          )}
+        </button>
       </div>
 
       {/* Navigation Body */}

@@ -24,7 +24,7 @@ export default function MainLayoutWrapper({
 }) {
   const { isLoading, currentUser, activeCompanySlug } = useUserContext();
   const pathname = usePathname();
-  const { isCollapsed: manualCollapsed } = useSidebar();
+  const { isCollapsed } = useSidebar();
   const { isSandbox, setScenario, currentScenarioMeta } = useSandbox();
   const { config } = useThemeCustomizer();
   const { hasPermission } = useRBAC();
@@ -81,14 +81,6 @@ export default function MainLayoutWrapper({
     pathname === "/vendas";
 
   const { contentLayout, sidebarVariant, sidebarCollapse } = config;
-
-  const isCollapsed =
-    sidebarCollapse === "icon"
-      ? true
-      : sidebarCollapse === "expanded"
-      ? false
-      : manualCollapsed;
-
   const isOffcanvas = sidebarCollapse === "offcanvas";
 
   // Sidebar spacer width

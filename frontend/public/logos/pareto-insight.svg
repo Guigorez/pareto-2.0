@@ -1,0 +1,30 @@
+<svg
+  xmlns="http://www.w3.org/2000/svg"
+  viewBox="0 0 256 256"
+  role="img"
+  aria-labelledby="pareto-insight-title pareto-insight-description"
+>
+  <title id="pareto-insight-title">Pareto Insight</title>
+  <desc id="pareto-insight-description">
+    Letra P com uma lente de inteligência e foco no centro.
+  </desc>
+
+  <path
+    fill="none"
+    stroke="#18181B"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+    stroke-width="28"
+    d="M58 222V34h84c46 0 76 28 76 70s-30 70-76 70H58"
+  />
+
+  <path
+    fill="none"
+    stroke="#18181B"
+    stroke-linejoin="round"
+    stroke-width="8"
+    d="M96 104c13-19 30-29 52-29s39 10 52 29c-13 19-30 29-52 29s-39-10-52-29Z"
+  />
+
+  <circle cx="148" cy="104" r="14" fill="#0A72EF" />
+</svg>

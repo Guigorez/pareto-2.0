@@ -25,14 +25,14 @@ import { Input } from "@/components/ui/input"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Sheet, SheetClose, SheetContent, SheetFooter, SheetHeader, SheetTitle } from "@/components/ui/sheet"
 import { useUserContext } from "@/context/UserContext"
-import { useMyEffectiveAccess } from "@/hooks/use-organization"
+import { useMyEffectiveAccess, type AccessGrant } from "@/hooks/use-organization"
 import { cn } from "@/lib/utils"
 
 import { KanbanBoard } from "./kanban-board"
 import { BoardCreator } from "./board-creator"
 import { TasksHeader } from "./tasks-header"
 import type { WorkFilters, WorkItem, WorkItemPriority, WorkItemScope, WorkItemStatus, WorkspaceView } from "./types"
-import { useMyWorkTeams, useSupervisionQueue, useUpdateWorkItem, useWorkItems, useWorkTags } from "./use-work-items"
+import { useMyWorkTeams, useSupervisionQueue, useTaskResponsibilities, useUpdateWorkItem, useWorkItems, useWorkTags } from "./use-work-items"
 import { WorkItemEditor } from "./work-item-editor"
 import { WorkList } from "./work-list"
 import { WorkTable } from "./work-table"
@@ -56,6 +56,21 @@ const PRIORITY_ORDER: Record<WorkItemPriority, number> = {
   high: 1,
   medium: 2,
   low: 3,
+}
+
+function hasScopedTaskCapability(
+  item: WorkItem,
+  capability: string,
+  grants: AccessGrant[],
+  actorIds: Set<string>,
+): boolean {
+  if (item.visibility_scope === "personal" && item.owner_id && actorIds.has(item.owner_id)) {
+    return capability === "tasks.edit"
+  }
+  return grants.some((grant) => (
+    grant.capability === capability
+      && (grant.scope === "company" || (grant.scope === "team" && Boolean(item.team_id) && String(grant.team_id) === String(item.team_id)))
+  ))
 }
 
 const VIEW_OPTIONS: Array<{ id: WorkspaceView; label: string; icon: typeof Kanban }> = [
@@ -93,6 +108,7 @@ export default function WorkManagementWorkspace() {
   const accessQuery = useMyEffectiveAccess(Boolean(currentUser))
   const workItemsQuery = useWorkItems()
   const workTagsQuery = useWorkTags()
+  const responsibilitiesQuery = useTaskResponsibilities()
   const teamsQuery = useMyWorkTeams()
   const updateMutation = useUpdateWorkItem()
   const [view, setView] = useState<WorkspaceView>(() => (
@@ -134,11 +150,11 @@ export default function WorkManagementWorkspace() {
   )
   const canEditItem = (item: WorkItem) => Boolean(
     currentUser?.is_superuser
-      || capabilitySet.has("tasks.edit")
-      || (item.visibility_scope === "personal" && item.owner_id && actorIds.has(item.owner_id)),
+      || hasScopedTaskCapability(item, "tasks.edit", accessQuery.data?.grants ?? [], actorIds),
   )
   const items = useMemo(() => workItemsQuery.data ?? [], [workItemsQuery.data])
   const tagDefinitions = workTagsQuery.data ?? []
+  const responsibilityDefinitions = responsibilitiesQuery.data ?? []
   const availableTags = useMemo(() => {
     const tagsByKey = new Map<string, string>()
     items.forEach((item) => {
@@ -202,7 +218,7 @@ export default function WorkManagementWorkspace() {
       return
     }
     updateMutation.mutate(
-      { id: item.id, payload: { status } },
+      { id: item.id, payload: { status, expected_version: item.version } },
       { onError: () => toast.error("Não foi possível mover o trabalho. A alteração foi revertida.") },
     )
   }
@@ -515,9 +531,9 @@ export default function WorkManagementWorkspace() {
         </div>
       ) : (
         <>
-          {view === "board" ? <KanbanBoard items={filteredItems} tagDefinitions={tagDefinitions} onCreate={openCreate} canCreate={canCreateTask} canMove={canEditItem} onOpen={openItem} onMove={moveItem} /> : null}
-          {view === "table" ? <WorkTable items={filteredItems} tagDefinitions={tagDefinitions} onOpen={openItem} onMove={moveItem} canMove={canEditItem} /> : null}
-          {view === "list" ? <WorkList items={filteredItems} tagDefinitions={tagDefinitions} onOpen={openItem} /> : null}
+          {view === "board" ? <KanbanBoard items={filteredItems} tagDefinitions={tagDefinitions} responsibilityDefinitions={responsibilityDefinitions} onCreate={openCreate} canCreate={canCreateTask} canMove={canEditItem} onOpen={openItem} onMove={moveItem} /> : null}
+          {view === "table" ? <WorkTable items={filteredItems} tagDefinitions={tagDefinitions} responsibilityDefinitions={responsibilityDefinitions} onOpen={openItem} onMove={moveItem} canMove={canEditItem} /> : null}
+          {view === "list" ? <WorkList items={filteredItems} tagDefinitions={tagDefinitions} responsibilityDefinitions={responsibilityDefinitions} onOpen={openItem} /> : null}
 
           {filteredItems.length === 0 && items.length > 0 ? (
             <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-border bg-card py-16 text-center shadow-2xs">

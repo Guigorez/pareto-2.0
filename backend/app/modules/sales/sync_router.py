@@ -17,6 +17,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from pydantic import BaseModel
 
+from app.core.capability_guard import require_capability
 from app.core.dependencies import get_tenant_db
 from app.modules.audit.service import audit_request_context, record_audit_event
 
@@ -53,6 +54,7 @@ async def resync_range(
     Re-sync vendas de um intervalo de datas usando o sync engine novo.
     Por padrão inclui pedidos cancelados para atualizar status local.
     """
+    await require_capability(request, db, "sales.sync", allow_any_active_team=True)
     from app.core.sync_engine import sync_sales_range
 
     if start_date > end_date:

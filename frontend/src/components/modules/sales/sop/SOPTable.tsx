@@ -881,33 +881,57 @@ export function SOPTable({
     });
   }, []);
 
-  // Draggable Divider Handlers
+  // Draggable Divider Handlers with High-Performance rAF
   const handleMouseDown = useCallback((e: React.MouseEvent) => {
     e.preventDefault();
     setIsDragging(true);
   }, []);
 
+  const animationFrameRef = useRef<number | null>(null);
+
   useEffect(() => {
     const handleMouseMove = (e: MouseEvent) => {
       if (!isDragging || !containerRef.current) return;
-      const rect = containerRef.current.getBoundingClientRect();
-      const newPercent = ((e.clientX - rect.left) / rect.width) * 100;
-      if (newPercent >= 20 && newPercent <= 80) {
-        setSplitPercent(Math.round(newPercent));
+
+      if (animationFrameRef.current !== null) {
+        cancelAnimationFrame(animationFrameRef.current);
       }
+
+      animationFrameRef.current = requestAnimationFrame(() => {
+        if (!containerRef.current) return;
+        const rect = containerRef.current.getBoundingClientRect();
+        const newPercent = ((e.clientX - rect.left) / rect.width) * 100;
+        if (newPercent >= 15 && newPercent <= 85) {
+          setSplitPercent(Math.round(newPercent));
+        }
+      });
     };
 
     const handleMouseUp = () => {
+      if (animationFrameRef.current !== null) {
+        cancelAnimationFrame(animationFrameRef.current);
+        animationFrameRef.current = null;
+      }
       setIsDragging(false);
+      document.body.style.userSelect = "";
+      document.body.style.cursor = "";
     };
 
     if (isDragging) {
+      document.body.style.userSelect = "none";
+      document.body.style.cursor = "col-resize";
       window.addEventListener("mousemove", handleMouseMove, { passive: true });
       window.addEventListener("mouseup", handleMouseUp);
     }
+
     return () => {
+      if (animationFrameRef.current !== null) {
+        cancelAnimationFrame(animationFrameRef.current);
+      }
       window.removeEventListener("mousemove", handleMouseMove);
       window.removeEventListener("mouseup", handleMouseUp);
+      document.body.style.userSelect = "";
+      document.body.style.cursor = "";
     };
   }, [isDragging]);
 
@@ -1164,7 +1188,10 @@ export function SOPTable({
         {!isSupplyOnly && (
           <div
             style={{ width: isCommercialOnly ? "100%" : `${splitPercent}%` }}
-            className="flex flex-col border-r border-border overflow-hidden transition-[width] duration-75 ease-out"
+            className={cn(
+              "flex flex-col border-r border-border overflow-hidden",
+              !isDragging ? "transition-[width] duration-200 ease-out" : "transition-none"
+            )}
           >
             <div className="p-2.5 bg-blue-50/50 dark:bg-blue-950/20 border-b border-blue-200/60 dark:border-blue-900/40 flex items-center justify-between shrink-0">
               <div className="flex items-center gap-1.5 text-xs font-bold text-blue-900 dark:text-blue-200 font-display">
@@ -1185,8 +1212,8 @@ export function SOPTable({
               )}
             </div>
 
-            {/* Scrollable Table Area with Linked Scroll */}
-            <div ref={leftScrollRef} onScroll={handleScrollLeft} className="overflow-x-auto overflow-y-auto flex-1 scroll-smooth">
+            {/* Scrollable Table Area with Direct Instant Linked Scroll */}
+            <div ref={leftScrollRef} onScroll={handleScrollLeft} className="overflow-x-auto overflow-y-auto flex-1 overscroll-contain">
               <table className="w-max min-w-full border-collapse text-xs">
                 <thead className="sticky top-0 bg-white dark:bg-[#09090b] border-b border-border shadow-2xs z-20">
                   <tr className="h-[46px]">
@@ -1319,7 +1346,10 @@ export function SOPTable({
         {!isCommercialOnly && (
           <div
             style={{ width: isSupplyOnly ? "100%" : `${100 - splitPercent}%` }}
-            className="flex flex-col overflow-hidden transition-[width] duration-75 ease-out"
+            className={cn(
+              "flex flex-col overflow-hidden",
+              !isDragging ? "transition-[width] duration-200 ease-out" : "transition-none"
+            )}
           >
             <div className="p-2.5 bg-emerald-50/50 dark:bg-emerald-950/20 border-b border-emerald-200/60 dark:border-emerald-900/40 flex items-center justify-between shrink-0">
               <div className="flex items-center gap-1.5 text-xs font-bold text-emerald-900 dark:text-emerald-200 font-display">
@@ -1340,8 +1370,8 @@ export function SOPTable({
               )}
             </div>
 
-            {/* Scrollable Table Area with Linked Scroll */}
-            <div ref={rightScrollRef} onScroll={handleScrollRight} className="overflow-x-auto overflow-y-auto flex-1 scroll-smooth">
+            {/* Scrollable Table Area with Direct Instant Linked Scroll */}
+            <div ref={rightScrollRef} onScroll={handleScrollRight} className="overflow-x-auto overflow-y-auto flex-1 overscroll-contain">
               <table className="w-max min-w-full border-collapse text-xs">
                 <thead className="sticky top-0 bg-white dark:bg-[#09090b] border-b border-border shadow-2xs z-20">
                   <tr className="h-[46px]">

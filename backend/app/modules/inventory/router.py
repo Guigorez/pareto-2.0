@@ -7,6 +7,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from sqlmodel import Session, func, select
 
 from app.core.dependencies import get_tenant_db_sync
+from app.core.capability_guard import require_capability_sync
 from app.core.time import utcnow
 from app.modules.audit.service import audit_request_context, record_audit_event_sync
 from app.modules.inventory.hidden_filter import get_hidden_skus
@@ -189,6 +190,7 @@ def create_inventory_entry(
     session: Session = Depends(get_tenant_db_sync),
 ):
     """Registers a manual stock entry and updates the current weighted cost."""
+    require_capability_sync(request, session, "inventory.update", allow_any_active_team=True)
     company_id = request.state.company["id"]
     clean_sku = product_sku.strip()
 
@@ -286,6 +288,7 @@ def upsert_product_profile(
     payload: ProductProfileUpsert,
     session: Session = Depends(get_tenant_db_sync),
 ):
+    require_capability_sync(request, session, "inventory.update", allow_any_active_team=True)
     company_id = request.state.company["id"]
     before = _profile_audit_snapshot(
         ProductProfileService.get_profile(session, company_id, product_sku)
@@ -316,6 +319,7 @@ def bulk_toggle_visibility(
     payload: BulkVisibilityPayload,
     session: Session = Depends(get_tenant_db_sync),
 ):
+    require_capability_sync(request, session, "inventory.manage_visibility", allow_any_active_team=True)
     company_id = request.state.company["id"]
     count = ProductProfileService.bulk_toggle_visibility(
         session, company_id, payload, commit=False
@@ -354,6 +358,7 @@ def create_product_group(
     payload: AdsProductGroupCreate,
     session: Session = Depends(get_tenant_db_sync),
 ):
+    require_capability_sync(request, session, "inventory.groups_manage", allow_any_active_team=True)
     company_id = request.state.company["id"]
     try:
         group = AdsGroupService.create_group(session, company_id, payload, commit=False)
@@ -389,6 +394,7 @@ def add_product_group_item(
     payload: AdsProductGroupItemCreate,
     session: Session = Depends(get_tenant_db_sync),
 ):
+    require_capability_sync(request, session, "inventory.groups_manage", allow_any_active_team=True)
     company_id = request.state.company["id"]
     try:
         item = AdsGroupService.add_group_item(
@@ -416,6 +422,7 @@ def update_product_group_item(
     payload: AdsProductGroupItemUpdate,
     session: Session = Depends(get_tenant_db_sync),
 ):
+    require_capability_sync(request, session, "inventory.groups_manage", allow_any_active_team=True)
     company_id = request.state.company["id"]
     before = session.get(AdsProductGroupItem, item_id)
     try:
@@ -447,6 +454,7 @@ def delete_product_group_item(
     item_id: int,
     session: Session = Depends(get_tenant_db_sync),
 ):
+    require_capability_sync(request, session, "inventory.groups_manage", allow_any_active_team=True)
     company_id = request.state.company["id"]
     before = session.get(AdsProductGroupItem, item_id)
     deleted = AdsGroupService.delete_group_item(
@@ -473,6 +481,7 @@ def delete_product_group(
     group_id: int,
     session: Session = Depends(get_tenant_db_sync),
 ):
+    require_capability_sync(request, session, "inventory.groups_manage", allow_any_active_team=True)
     company_id = request.state.company["id"]
     before = session.get(AdsProductGroup, group_id)
     deleted = AdsGroupService.delete_group(session, company_id, group_id, commit=False)

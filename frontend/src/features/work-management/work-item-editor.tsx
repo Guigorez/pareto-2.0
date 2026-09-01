@@ -32,6 +32,7 @@ import { useUserContext } from "@/context/UserContext"
 import { useMyEffectiveAccess } from "@/hooks/use-organization"
 import { cn } from "@/lib/utils"
 import { FocusPlanEditor } from "./focus-plan-editor"
+import { TaskChecklistPanel } from "./task-checklist-panel"
 
 import {
   useBlockWorkItem,
@@ -39,9 +40,12 @@ import {
   useDeleteWorkItem,
   useDecideWorkItemApproval,
   useSubmitWorkItemReview,
+  useTaskAssignees,
+  useTaskResponsibilities,
   useUnblockWorkItem,
   useUpdateWorkItem,
   useWorkItemActivity,
+  useWorkItemContext,
   useWorkSupervisors,
 } from "./use-work-items"
 import { useFocusPlan } from "./use-my-day"
@@ -85,6 +89,7 @@ function activityLabel(eventType: string): string {
     task_approved: "Revisão aprovada",
     task_changes_requested: "Ajustes solicitados",
     task_reopened: "Revisão reaberta",
+    task_responsibility_changed: "Responsabilidade alterada",
     task_blocked: "Bloqueio registrado",
     task_unblocked: "Bloqueio removido",
     task_completed: "Entrega concluída",
@@ -109,24 +114,20 @@ function EditorForm({ item, boardId, initialStatus, initialScope, allowedScopes,
   const blockMutation = useBlockWorkItem()
   const unblockMutation = useUnblockWorkItem()
   const activityQuery = useWorkItemActivity(item?.id ?? null)
+  const contextQuery = useWorkItemContext(item?.id ?? null)
   const focusPlanQuery = useFocusPlan(item?.id ?? null)
   const actorId = currentUser?.db_id || currentUser?.id || ""
   const actorName = currentUser?.name || "Usuário"
   const actorAvatar = currentUser?.avatar
+  const contextActionAllowed = (key: string) => contextQuery.data?.allowed_actions.find((action) => action.key === key)?.allowed === true
   const canEditItem = Boolean(
     !item
       ? currentUser?.is_superuser || accessQuery.data?.capabilities.includes("tasks.create")
-      : currentUser?.is_superuser
-        || accessQuery.data?.capabilities.includes("tasks.edit")
-        || (item.visibility_scope === "personal" && item.owner_id === actorId),
+      : contextQuery.data
+        ? contextActionAllowed("edit_task")
+        : false,
   )
   const isReadOnly = Boolean(item && !canEditItem)
-  const canAssign = Boolean(
-    canEditItem && (currentUser?.is_superuser || accessQuery.data?.capabilities.includes("tasks.assign")),
-  )
-  const canApprove = Boolean(
-    currentUser?.is_superuser || accessQuery.data?.capabilities.includes("tasks.approve"),
-  )
   const scopeOptions = allowedScopes?.length ? allowedScopes : ALL_SCOPE_OPTIONS
   const requestedScope = item?.visibility_scope ?? initialScope
   const initialEditorScope = scopeOptions.includes(requestedScope)
@@ -143,6 +144,21 @@ function EditorForm({ item, boardId, initialStatus, initialScope, allowedScopes,
   const [priority, setPriority] = useState<WorkItemPriority>(item?.priority ?? "medium")
   const [scope, setScope] = useState<WorkItemScope>(initialEditorScope)
   const [teamId, setTeamId] = useState(item?.team_id ?? "")
+  const [responsibilityId, setResponsibilityId] = useState(item?.responsibility_id ? String(item.responsibility_id) : "")
+  const assignmentGrants = accessQuery.data?.grants?.filter((grant) => grant.capability === "tasks.assign") ?? []
+  const canAssignByScope = assignmentGrants.length === 0 || assignmentGrants.some((grant) =>
+    grant.scope === "company" || (grant.scope === "team" && Boolean(teamId) && String(grant.team_id) === String(teamId)),
+  )
+  const canAssign = Boolean(
+    item
+      ? contextActionAllowed("assign_task")
+      : canEditItem && (currentUser?.is_superuser || (accessQuery.data?.capabilities.includes("tasks.assign") && canAssignByScope)),
+  )
+  const canApprove = Boolean(
+    item
+      ? contextActionAllowed("approve_review") || contextActionAllowed("reopen_review")
+      : currentUser?.is_superuser || accessQuery.data?.capabilities.includes("tasks.approve"),
+  )
   const [dueDate, setDueDate] = useState(item?.due_date ?? "")
   const [assignedToMe, setAssignedToMe] = useState(
     item ? item.assignees.some((assignee) => assignee.id === actorId) : true,
@@ -150,8 +166,27 @@ function EditorForm({ item, boardId, initialStatus, initialScope, allowedScopes,
   const [supervisorId, setSupervisorId] = useState(
     item?.assignees.find((assignee) => assignee.role === "supervisor")?.id ?? "",
   )
+  const [assignedUserIds, setAssignedUserIds] = useState<string[]>(
+    item?.assignees
+      .filter((assignee) => assignee.role !== "supervisor" && assignee.id !== actorId)
+      .map((assignee) => assignee.id) ?? [],
+  )
   const supervisorsQuery = useWorkSupervisors(supervisorsEnabled, teamId || undefined)
   const supervisors = supervisorsQuery.data ?? []
+  const assigneesQuery = useTaskAssignees(canAssign, teamId || undefined)
+  const responsibilitiesQuery = useTaskResponsibilities(Boolean(item || canEditItem), teamId || undefined)
+  const responsibilities = responsibilitiesQuery.data ?? []
+  const assigneeOptions = (() => {
+    const byId = new Map<string, WorkItemAssignee>()
+    for (const assignee of assigneesQuery.data ?? []) byId.set(assignee.id, assignee)
+    for (const assignee of item?.assignees ?? []) {
+      if (assignee.role !== "supervisor" && assignee.id !== actorId && !byId.has(assignee.id)) {
+        byId.set(assignee.id, assignee)
+      }
+    }
+    return [...byId.values()]
+  })()
+  const otherAssigneeOptions = assigneeOptions.filter((assignee) => assignee.id !== actorId)
   const [tags, setTags] = useState(item?.tags ?? [])
   const [tagInput, setTagInput] = useState("")
   const [showBlockForm, setShowBlockForm] = useState(false)
@@ -208,12 +243,11 @@ function EditorForm({ item, boardId, initialStatus, initialScope, allowedScopes,
       return
     }
 
-    const existingOthers = (item?.assignees ?? []).filter(
-      (assignee) => assignee.id !== actorId && assignee.id !== supervisorId && assignee.role !== "supervisor",
-    )
     const self: WorkItemAssignee[] = assignedToMe && actorId
       ? [{ id: actorId, name: actorName, avatar: actorAvatar, role: "primary" }]
       : []
+    const selectedAssignees = assigneeOptions.filter((assignee) => assignedUserIds.includes(assignee.id))
+      .map((assignee) => ({ ...assignee, role: assignee.role === "supervisor" ? "collaborator" : (assignee.role ?? "collaborator") }))
     const selectedSupervisor = supervisorId
       ? supervisors.find((supervisor) => supervisor.id === supervisorId)
         ?? item?.assignees.find((assignee) => assignee.id === supervisorId && assignee.role === "supervisor")
@@ -235,9 +269,11 @@ function EditorForm({ item, boardId, initialStatus, initialScope, allowedScopes,
       visibility_scope: scope,
       owner_id: scope === "personal" ? actorId : undefined,
       team_id: scope === "team" ? teamId : undefined,
+      responsibility_id: responsibilityId ? Number(responsibilityId) : null,
       tags,
-      assignees: [...existingOthers, ...self, ...supervisorAssignee],
+      assignees: [...selectedAssignees, ...self, ...supervisorAssignee],
       subtasks: item?.subtasks ?? [],
+      expected_version: item?.version,
     }
 
     try {
@@ -255,10 +291,10 @@ function EditorForm({ item, boardId, initialStatus, initialScope, allowedScopes,
   }
 
   const handleDelete = async () => {
-    if (!item || !window.confirm(`Excluir “${item.title}”? Esta ação não pode ser desfeita.`)) return
+    if (!item || !window.confirm(`Arquivar “${item.title}”? O histórico será preservado e poderá ser restaurado.`)) return
     try {
       await deleteMutation.mutateAsync(item.id)
-      toast.success("Trabalho excluído.")
+      toast.success("Trabalho arquivado.")
       onOpenChange(false)
     } catch {
       toast.error("Não foi possível excluir este trabalho.")
@@ -283,7 +319,7 @@ function EditorForm({ item, boardId, initialStatus, initialScope, allowedScopes,
     if (!item) return
     try {
       await unblockMutation.mutateAsync(item.id)
-      toast.success("Trabalho desbloqueado e devolvido para A fazer.")
+      toast.success("Trabalho desbloqueado e devolvido ao estado anterior.")
       onOpenChange(false)
     } catch {
       toast.error("Não foi possível remover o bloqueio.")
@@ -459,6 +495,8 @@ function EditorForm({ item, boardId, initialStatus, initialScope, allowedScopes,
           </section>
         ) : null}
 
+        {item ? <TaskChecklistPanel taskId={item.id} expectedVersion={contextQuery.data?.task_version ?? item.version} canEdit={canEditItem} dependencies={contextQuery.data?.dependencies} /> : null}
+
         {/* Etapa & Prioridade */}
         <div className="grid grid-cols-2 gap-3.5">
           <div className="space-y-1.5">
@@ -514,9 +552,11 @@ function EditorForm({ item, boardId, initialStatus, initialScope, allowedScopes,
               onValueChange={(val) => {
                 if (val === "all") {
                   setTeamId("")
+                  setResponsibilityId("")
                   if (canUseGeneral) setScope("general")
                 } else {
                   setTeamId(val)
+                  setResponsibilityId("")
                   setScope("team")
                 }
               }}
@@ -535,6 +575,32 @@ function EditorForm({ item, boardId, initialStatus, initialScope, allowedScopes,
             </Select>
           </div>
         ) : null}
+
+        {/* Responsabilidade operacional */}
+        <div className="space-y-1.5">
+          <Label className="text-xs font-medium text-foreground">Responsabilidade <span className="font-normal text-muted-foreground">(Opcional)</span></Label>
+          <Select
+            value={responsibilityId || "none"}
+            onValueChange={(value) => setResponsibilityId(value === "none" ? "" : value)}
+            disabled={isReadOnly || responsibilitiesQuery.isLoading}
+          >
+            <SelectTrigger className="h-9 w-full rounded-lg border border-border bg-card px-3 text-xs text-foreground outline-none transition-colors focus:border-ring focus:ring-1 focus:ring-ring/30">
+              <SelectValue placeholder="Sem responsabilidade" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="none">Sem responsabilidade</SelectItem>
+              {responsibilities.map((responsibility) => (
+                <SelectItem key={responsibility.id} value={String(responsibility.id)}>
+                  {responsibility.name}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          <p className="text-[11px] text-muted-foreground">
+            Identifica o trabalho executado e ajuda a distribuir ou cobrir a demanda.
+            {teamId ? " A lista combina responsabilidades do time e responsabilidades gerais." : " Selecione uma equipe para filtrar responsabilidades específicas."}
+          </p>
+        </div>
 
         {/* Prazo de Entrega */}
         <div className="space-y-1.5">
@@ -645,6 +711,42 @@ function EditorForm({ item, boardId, initialStatus, initialScope, allowedScopes,
           </div>
         </label>
 
+        {/* Distribuição para outras pessoas: somente supervisão autorizada */}
+        {canAssign ? (
+          <div className="space-y-2 rounded-lg border border-border bg-card p-3">
+            <div>
+              <p className="text-xs font-semibold text-foreground">Distribuir para</p>
+              <p className="mt-0.5 text-[11px] text-muted-foreground">Escolha uma ou mais pessoas do time para executar esta demanda.</p>
+            </div>
+            {assigneesQuery.isLoading ? (
+              <p className="flex items-center gap-2 text-[11px] text-muted-foreground"><Loader2 className="size-3.5 animate-spin" /> Carregando pessoas elegíveis...</p>
+            ) : otherAssigneeOptions.length > 0 ? (
+              <div className="grid gap-2 sm:grid-cols-2">
+                {otherAssigneeOptions.map((assignee) => (
+                  <label key={assignee.id} className="flex cursor-pointer items-center gap-2 rounded-md border border-border/70 px-3 py-2 text-xs transition-colors hover:bg-muted/25">
+                    <Checkbox
+                      checked={assignedUserIds.includes(assignee.id)}
+                      onCheckedChange={(checked) => setAssignedUserIds((current) => checked === true ? [...new Set([...current, assignee.id])] : current.filter((id) => id !== assignee.id))}
+                    />
+                    <span className="min-w-0 truncate">{assignee.name}</span>
+                  </label>
+                ))}
+              </div>
+            ) : (
+              <p className="rounded-md border border-dashed border-border p-3 text-[11px] text-muted-foreground">Nenhuma outra pessoa elegível foi encontrada para este time.</p>
+            )}
+            <p className="text-[11px] text-muted-foreground">A distribuição exige autoridade de supervisão e fica registrada no histórico.</p>
+          </div>
+        ) : item?.assignees.some((assignee) => assignee.id !== actorId && assignee.role !== "supervisor") ? (
+          <div className="space-y-2 rounded-lg border border-border bg-muted/15 p-3">
+            <p className="text-xs font-semibold text-foreground">Responsáveis adicionais</p>
+            <div className="flex flex-wrap gap-1.5">
+              {item.assignees.filter((assignee) => assignee.id !== actorId && assignee.role !== "supervisor").map((assignee) => <span key={assignee.id} className="rounded-md border border-border bg-card px-2 py-1 text-[11px] text-muted-foreground">{assignee.name}</span>)}
+            </div>
+            <p className="text-[11px] text-muted-foreground">Você pode acompanhar a demanda, mas não tem autoridade para redistribuí-la.</p>
+          </div>
+        ) : null}
+
         {/* Supervisor opcional */}
         <div className="space-y-1.5">
           <Label className="text-xs font-medium text-foreground">
@@ -704,7 +806,7 @@ function EditorForm({ item, boardId, initialStatus, initialScope, allowedScopes,
                   disabled={isReadOnly || unblockMutation.isPending}
                 >
                   {unblockMutation.isPending ? <Loader2 className="size-3.5 animate-spin" /> : <LockOpen className="size-3.5" />}
-                  Desbloquear e Devolver para A Fazer
+                  Desbloquear e devolver ao estado anterior
                 </Button>
               </div>
             ) : showBlockForm ? (
@@ -880,7 +982,7 @@ function EditorForm({ item, boardId, initialStatus, initialScope, allowedScopes,
             onClick={handleDelete}
             disabled={deleteMutation.isPending}
           >
-            <Trash2 className="size-3.5" /> Excluir
+            <Trash2 className="size-3.5" /> Arquivar
           </Button>
         ) : <span />}
 

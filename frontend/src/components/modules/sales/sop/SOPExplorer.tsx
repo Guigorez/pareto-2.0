@@ -4,9 +4,8 @@ import React, { useState, useEffect, useCallback } from "react";
 import Link from "next/link";
 import api from "@/services/api";
 import { toast } from "sonner";
-import { Loader2, Calendar, Plus, Download, Save, Sparkles, DollarSign, BarChart3 } from "lucide-react";
+import { Loader2, Calendar, Plus, Download, Save, DollarSign, BarChart3, Sparkles } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
 import { 
   SOPSheet, SOPMatrixResponse, SOPMatrixRow, SOPMonthData, NalaSOPAnalysisResponse, NalaMonthlyAdjustment
@@ -24,7 +23,7 @@ import {
 } from "@/components/modules/purchases/NalaPlanningCopilot";
 
 export default function SOPExplorer() {
-  const [mainViewMode, setMainViewMode] = useState<"matrix" | "cashflow" | "overview">("matrix");
+  const [mainViewMode, setMainViewMode] = useState<"cashflow" | "overview" | "matrix">("cashflow");
   const [sheets, setSheets] = useState<SOPSheet[]>([]);
   const [activeSheetId, setActiveSheetId] = useState<number | null>(null);
   
@@ -443,117 +442,103 @@ export default function SOPExplorer() {
   };
 
   return (
-    <div className="w-full min-h-dvh bg-white text-foreground pb-[calc(4rem+env(safe-area-inset-bottom))]">
-      {/* ── Top Action Bar (Sticky) ── */}
-      <div className="sticky top-[calc(3.5rem+env(safe-area-inset-top))] md:top-14 z-30 bg-white border-b border-border py-3 mb-6">
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 w-full">
-          <div>
-            <div className="flex items-center gap-2">
-              <h1 className="text-base sm:text-lg font-semibold tracking-tight text-foreground font-display">
-                Planejamento S&OP
-              </h1>
-            </div>
-            <p className="text-xs text-muted-foreground mt-0.5">
-              Planejamento Mestre de Vendas, Projeções de Estoque e Compras por Família
-            </p>
-          </div>
-
-          <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2.5 w-full md:w-auto">
-            {activeSheet && (
-              <>
-                {/* Nala AI Planning Copilot Trigger */}
-                <NalaPlanningTriggerButton 
-                  onClick={() => {
-                    if (!nalaAnalysis) {
-                      handleRunNalaAnalysis(false);
-                    }
-                    setIsNalaDrawerOpen(true);
-                  }}
-                  isLoading={isNalaLoading}
-                  hasActiveProposal={isNalaPreviewActive}
-                />
-
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={handleExport}
-                  disabled={loading || isExporting}
-                  className="min-h-11 md:min-h-0 md:h-8 w-full sm:w-auto px-3 text-xs font-medium bg-white border border-border hover:bg-muted/40 text-foreground gap-1.5 shadow-2xs rounded-lg cursor-pointer"
-                >
-                  {isExporting ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Download className="w-3.5 h-3.5 text-muted-foreground" />}
-                  Exportar Compras
-                </Button>
-
-                <Button
-                  size="sm"
-                  onClick={handleSave}
-                  disabled={pendingUpdates.size === 0 || isSaving}
-                  className={cn(
-                    "min-h-11 md:min-h-0 md:h-8 w-full sm:w-auto px-4 text-xs font-semibold gap-1.5 shadow-2xs rounded-lg cursor-pointer transition-all",
-                    pendingUpdates.size > 0
-                      ? "bg-emerald-600 hover:bg-emerald-700 text-white shadow-md animate-pulse"
-                      : "bg-zinc-900 text-white hover:bg-zinc-800 dark:bg-white dark:text-zinc-950 dark:hover:bg-zinc-100"
-                  )}
-                >
-                  {isSaving ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Save className="w-3.5 h-3.5" />}
-                  <span>{isSaving ? "Salvando..." : pendingUpdates.size > 0 ? `Salvar (${pendingUpdates.size})` : "Salvar"}</span>
-                </Button>
-              </>
-            )}
-          </div>
+    <div className="relative text-foreground animate-in fade-in duration-500 bg-transparent min-w-0 w-full mx-auto space-y-6">
+      {/* ── 1. Header & Controls (Padronizado com os outros módulos) ── */}
+      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 flex-wrap">
+        <div>
+          <h1 className="text-xl font-bold tracking-tight text-foreground font-display">
+            Planejamento S&OP
+          </h1>
         </div>
 
-        {/* ── Top-Level View Switcher (Matriz S&OP vs Fluxo de Caixa) ── */}
-        <div className="flex items-center gap-2 mt-3 pt-3 border-t border-border overflow-x-auto pb-1">
-          <button
-            onClick={() => setMainViewMode("matrix")}
-            className={cn(
-              "flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer",
-              mainViewMode === "matrix"
-                ? "bg-primary text-primary-foreground shadow-xs"
-                : "bg-muted/50 text-muted-foreground hover:bg-muted hover:text-foreground"
-            )}
-          >
-            <Calendar className="w-3.5 h-3.5" />
-            <span>Matriz S&OP (Famílias & SKUs)</span>
-          </button>
+        <div className="flex items-center gap-2.5 flex-wrap">
+          {activeSheet && mainViewMode === "matrix" && (
+            <>
+              {/* Nala AI Planning Copilot Trigger */}
+              <NalaPlanningTriggerButton 
+                onClick={() => {
+                  if (!nalaAnalysis) {
+                    handleRunNalaAnalysis(false);
+                  }
+                  setIsNalaDrawerOpen(true);
+                }}
+                isLoading={isNalaLoading}
+                hasActiveProposal={isNalaPreviewActive}
+              />
 
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={handleExport}
+                disabled={loading || isExporting}
+                className="h-8 px-3 text-xs font-semibold bg-white dark:bg-zinc-900 border border-border hover:bg-muted/40 text-foreground gap-1.5 shadow-2xs rounded-lg cursor-pointer"
+              >
+                {isExporting ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Download className="w-3.5 h-3.5 text-muted-foreground" />}
+                <span>Exportar Compras</span>
+              </Button>
+
+              <Button
+                size="sm"
+                onClick={handleSave}
+                disabled={pendingUpdates.size === 0 || isSaving}
+                className={cn(
+                  "h-8 px-4 text-xs font-semibold gap-1.5 shadow-2xs rounded-lg cursor-pointer transition-all",
+                  pendingUpdates.size > 0
+                    ? "bg-emerald-600 hover:bg-emerald-700 text-white shadow-md animate-pulse"
+                    : "bg-zinc-900 text-white hover:bg-zinc-800 dark:bg-white dark:text-zinc-950 dark:hover:bg-zinc-100"
+                )}
+              >
+                {isSaving ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Save className="w-3.5 h-3.5" />}
+                <span>{isSaving ? "Salvando..." : pendingUpdates.size > 0 ? `Salvar (${pendingUpdates.size})` : "Salvar"}</span>
+              </Button>
+            </>
+          )}
+        </div>
+      </div>
+
+      {/* ── 2. Standard Sub-Navigation Tabs (Underline Tab Bar) ── */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-border">
+        <div className="flex items-center gap-6 overflow-x-auto -mb-px">
           <button
+            type="button"
             onClick={() => setMainViewMode("cashflow")}
             className={cn(
-              "flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer",
+              "flex items-center gap-2 py-3 text-xs font-medium transition-all cursor-pointer whitespace-nowrap border-b-2",
               mainViewMode === "cashflow"
-                ? "bg-primary text-primary-foreground shadow-xs"
-                : "bg-muted/50 text-muted-foreground hover:bg-muted hover:text-foreground"
+                ? "border-primary text-primary font-semibold"
+                : "border-transparent text-muted-foreground hover:text-foreground hover:border-border/60"
             )}
           >
-            <DollarSign className="w-3.5 h-3.5 text-amber-400" />
-            <span>Fluxo de Caixa & 22 Contêineres (Comparativo)</span>
-            <span className={cn(
-              "text-[10px] px-1.5 py-0.5 rounded font-mono font-bold",
-              mainViewMode === "cashflow" ? "bg-white/20 text-white" : "bg-emerald-500/20 text-emerald-700 dark:text-emerald-400"
-            )}>
-              2026
-            </span>
+            <DollarSign className={cn("w-4 h-4", mainViewMode === "cashflow" ? "text-amber-500" : "text-muted-foreground")} />
+            <span>Fluxo de Caixa & Contêineres</span>
           </button>
 
           <button
+            type="button"
             onClick={() => setMainViewMode("overview")}
             className={cn(
-              "flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer",
+              "flex items-center gap-2 py-3 text-xs font-medium transition-all cursor-pointer whitespace-nowrap border-b-2",
               mainViewMode === "overview"
-                ? "bg-primary text-primary-foreground shadow-xs"
-                : "bg-muted/50 text-muted-foreground hover:bg-muted hover:text-foreground"
+                ? "border-primary text-primary font-semibold"
+                : "border-transparent text-muted-foreground hover:text-foreground hover:border-border/60"
             )}
           >
-            <BarChart3 className="w-3.5 h-3.5 text-indigo-400" />
-            <span>Visão Geral (DRE & Saques Mês a Mês)</span>
-            <Badge variant="outline" className={cn(
-              "text-[9px] px-1 py-0",
-              mainViewMode === "overview" ? "bg-white/20 text-white border-transparent" : "bg-indigo-500/20 text-indigo-700 dark:text-indigo-400 border-indigo-500/30"
-            )}>
-              Oficial
-            </Badge>
+            <BarChart3 className={cn("w-4 h-4", mainViewMode === "overview" ? "text-indigo-500" : "text-muted-foreground")} />
+            <span>Visão Geral</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setMainViewMode("matrix")}
+            className={cn(
+              "flex items-center gap-2 py-3 text-xs font-medium transition-all cursor-pointer whitespace-nowrap border-b-2",
+              mainViewMode === "matrix"
+                ? "border-primary text-primary font-semibold"
+                : "border-transparent text-muted-foreground hover:text-foreground hover:border-border/60"
+            )}
+          >
+            <Calendar className={cn("w-4 h-4", mainViewMode === "matrix" ? "text-primary" : "text-muted-foreground")} />
+            <span>Matriz S&OP</span>
           </button>
         </div>
       </div>
@@ -589,7 +574,7 @@ export default function SOPExplorer() {
               rows={matrixData.rows}
             />
 
-            <div className="border border-border rounded-lg bg-card shadow-2xs overflow-hidden flex flex-col">
+            <div className="border border-border rounded-xl bg-card shadow-2xs overflow-hidden flex flex-col">
               <SOPTabBar 
                 sheets={sheets}
                 activeSheetId={activeSheetId}

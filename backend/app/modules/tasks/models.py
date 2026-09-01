@@ -7,6 +7,7 @@ SQLModel ORM models for persisting tasks and calendar events.
 from datetime import date, datetime
 from typing import ClassVar, Optional
 
+from sqlalchemy import Column, ForeignKey, Integer
 from sqlmodel import Field, SQLModel, UniqueConstraint
 
 from app.core.time import utcnow
@@ -51,7 +52,7 @@ class Task(SQLModel, table=True):
     # Core fields
     title: str = Field(max_length=255)
     description: Optional[str] = Field(default=None)
-    status: str = Field(default="todo")  # todo, in_progress, review, done
+    status: str = Field(default="todo")  # backlog, inbox, planned, todo, in_progress, review, blocked, done, canceled
     priority: str = Field(default="medium")  # low, medium, high, urgent
 
     # Approval is deliberately separate from the Kanban status. A task may be
@@ -62,6 +63,17 @@ class Task(SQLModel, table=True):
     approval_decided_by: Optional[str] = Field(default=None, index=True, max_length=64)
     approval_decided_at: Optional[datetime] = Field(default=None, index=True)
     approval_reason: Optional[str] = Field(default=None, max_length=1000)
+
+    # Aggregate lifecycle. ``version`` changes on every persisted mutation so
+    # clients can reject stale writes instead of silently overwriting work.
+    version: int = Field(default=1, nullable=False)
+    archived_at: Optional[datetime] = Field(default=None, index=True)
+    archived_by: Optional[str] = Field(default=None, index=True, max_length=64)
+    archive_reason: Optional[str] = Field(default=None, max_length=1000)
+    blocked_from_status: Optional[str] = Field(default=None, max_length=24)
+    blocked_at: Optional[datetime] = Field(default=None, index=True)
+    blocked_by: Optional[str] = Field(default=None, index=True, max_length=64)
+    blocked_reason: Optional[str] = Field(default=None, max_length=1000)
     
     # Dates
     start_date: Optional[date] = Field(default=None)
@@ -77,6 +89,7 @@ class Task(SQLModel, table=True):
     visibility_scope: str = Field(default="general", index=True)  # general, team, personal
     owner_id: Optional[str] = Field(default=None, index=True, max_length=64)
     team_id: Optional[str] = Field(default=None, index=True, max_length=64)
+    responsibility_id: Optional[int] = Field(default=None, foreign_key="operational_responsibilities.id", index=True)
 
     # Edit lock (avoid concurrent edits)
     edit_lock_user_id: Optional[str] = Field(default=None, index=True, max_length=64)
@@ -112,6 +125,99 @@ class TaskAssignee(SQLModel, table=True):
     role: str = Field(default="collaborator", max_length=24)  # primary, collaborator, supervisor
     created_at: datetime = Field(default_factory=utcnow)
     updated_at: datetime = Field(default_factory=utcnow)
+
+
+class TaskChecklistTemplate(SQLModel, table=True):
+    """Reusable starting checklist owned by an operational responsibility."""
+
+    __tablename__: ClassVar[str] = "task_checklist_templates"
+    __table_args__ = (
+        UniqueConstraint(
+            "company_id",
+            "responsibility_id",
+            name="uq_task_checklist_template_company_responsibility",
+        ),
+    )
+
+    id: Optional[int] = Field(default=None, primary_key=True)
+    company_id: int = Field(foreign_key="companies.id", index=True)
+    responsibility_id: int = Field(
+        foreign_key="operational_responsibilities.id", index=True
+    )
+    name: str = Field(max_length=160)
+    description: Optional[str] = Field(default=None, max_length=1000)
+    version: int = Field(default=1, nullable=False)
+    is_active: bool = Field(default=True, index=True)
+    created_by: Optional[str] = Field(default=None, max_length=64, index=True)
+    updated_by: Optional[str] = Field(default=None, max_length=64, index=True)
+    created_at: datetime = Field(default_factory=utcnow)
+    updated_at: datetime = Field(default_factory=utcnow)
+
+
+class TaskChecklistTemplateItem(SQLModel, table=True):
+    """One criterion inside a responsibility checklist template."""
+
+    __tablename__: ClassVar[str] = "task_checklist_template_items"
+
+    id: Optional[int] = Field(default=None, primary_key=True)
+    template_id: int = Field(
+        foreign_key="task_checklist_templates.id", index=True
+    )
+    title: str = Field(max_length=255)
+    position: int = Field(default=0, index=True)
+    required: bool = Field(default=True, index=True)
+    created_at: datetime = Field(default_factory=utcnow)
+    updated_at: datetime = Field(default_factory=utcnow)
+
+
+class TaskChecklistItem(SQLModel, table=True):
+    """A normalized, auditable completion criterion for a task.
+
+    ``Task.subtasks`` remains a compatibility projection for older clients;
+    new workflow gates use this table so completion criteria are queryable and
+    do not depend on client-shaped JSON.
+    """
+
+    __tablename__: ClassVar[str] = "task_checklist_items"
+
+    id: Optional[int] = Field(default=None, primary_key=True)
+    company_id: int = Field(foreign_key="companies.id", index=True)
+    task_id: int = Field(
+        sa_column=Column(Integer, ForeignKey("tasks.id", ondelete="CASCADE"), nullable=False, index=True)
+    )
+    title: str = Field(max_length=255)
+    position: int = Field(default=0, index=True)
+    required: bool = Field(default=True, index=True)
+    completed: bool = Field(default=False, index=True)
+    completed_by: Optional[str] = Field(default=None, max_length=64, index=True)
+    completed_at: Optional[datetime] = Field(default=None, index=True)
+    created_at: datetime = Field(default_factory=utcnow)
+    updated_at: datetime = Field(default_factory=utcnow)
+
+
+class TaskDependency(SQLModel, table=True):
+    """A persisted prerequisite relationship between two tasks."""
+
+    __tablename__: ClassVar[str] = "task_dependencies"
+    __table_args__ = (
+        UniqueConstraint(
+            "task_id",
+            "depends_on_task_id",
+            name="uq_task_dependency_pair",
+        ),
+    )
+
+    id: Optional[int] = Field(default=None, primary_key=True)
+    company_id: int = Field(foreign_key="companies.id", index=True)
+    task_id: int = Field(
+        sa_column=Column(Integer, ForeignKey("tasks.id", ondelete="CASCADE"), nullable=False, index=True)
+    )
+    depends_on_task_id: int = Field(
+        sa_column=Column(Integer, ForeignKey("tasks.id", ondelete="CASCADE"), nullable=False, index=True)
+    )
+    dependency_type: str = Field(default="blocks", max_length=24, index=True)
+    created_by: Optional[str] = Field(default=None, max_length=64, index=True)
+    created_at: datetime = Field(default_factory=utcnow, index=True)
 
 
 class CalendarEvent(SQLModel, table=True):

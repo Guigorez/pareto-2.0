@@ -24,6 +24,11 @@ não geram uma decisão clara para o usuário. A camada de dados pode preservar
 temporariamente `AccessRole` para migração, mas a experiência final deve
 mostrar somente Time, Responsabilidades e Função.
 
+Na interface atual de Organização & Acessos, a aba e o formulário de Papel já
+foram removidos do fluxo operacional. Identificadores técnicos, como slug,
+escopo e chaves de capacidade, também não são apresentados ao administrador;
+eles continuam disponíveis somente para o resolvedor e para auditoria.
+
 Função não deve conceder automaticamente o direito de editar os dados do
 domínio. Um Supervisor Financeiro pode delegar, priorizar, revisar e aprovar o
 trabalho da equipe, mas só altera um lançamento se também possuir a
@@ -70,6 +75,15 @@ Hoje existem três sistemas parcialmente sobrepostos:
 - Suprimentos & Importação iniciou a mesma migração: NCM/custos, pedidos,
   operações, documentos, notas, fábricas, catálogo, simulação, etiquetas e
   sincronização S&OP agora exigem capacidades específicas nas mutações;
+- Operações & Logística iniciou a mesma migração: inventário, sincronização
+  manual com o ERP e assistência técnica agora exigem capacidades específicas
+  nas mutações;
+- Marketing/ADS iniciou a mesma migração: grupos, gastos, importação,
+  reprocessamento e perfil de segurança agora exigem capacidades específicas
+  nas mutações;
+- Comercial e Planejamento Integrado iniciaram a mesma migração: sincronização
+  de vendas, metas, S&OP e exportação de compras agora exigem capacidades
+  específicas; análises continuam separadas das mutações;
 - a maioria dos endpoints operacionais de Financeiro, Vendas, ADS, Inventário,
   Compras, Importação e Assistência exige autenticação e empresa válida, mas
   não verifica a permissão operacional específica.
@@ -88,6 +102,10 @@ Também não há um bloqueio geral de rota no `MainLayoutWrapper`. Se alguém ab
 uma URL conhecida diretamente, a página tenta carregar normalmente. O
 interceptor de API registra o erro no console, mas não traduz `403` em um estado
 de produto compreensível.
+
+O contexto determinístico de uma tarefa passou a ter uma API própria. Ela
+resume apenas estado persistido e autorização efetiva, permitindo que o
+frontend, o widget e a IA usem o mesmo contrato sem duplicar regras.
 
 ### 3.2 Divergências já encontradas
 
@@ -189,7 +207,7 @@ Legenda de preparo técnico:
 | Página | Categoria | Responsabilidades reais | Poderes de função | Preparo |
 |---|---|---|---|---|
 | Home (`/home`) | Início | Consultar resumo comercial, estoque e hub pessoal | Gerência pode ver indicadores ampliados; sem mutações na Home | Legado |
-| Kanban (`/tarefas`) | Trabalho | Criar e editar tarefas; atribuir responsáveis; mover status; alterar prioridade/prazo; gerenciar boards, colunas e etiquetas; excluir tarefa | Supervisor delega, reprioriza, solicita revisão, aprova/rejeita, reabre e acompanha bloqueios | Parcial: criar/editar conectados; aprovação/delegação formal não existem |
+| Kanban (`/tarefas`) | Trabalho | Criar e editar tarefas; vincular responsabilidade; atribuir responsáveis; mover status; alterar prioridade/prazo; gerenciar boards, colunas e etiquetas; excluir tarefa | Supervisor delega, reprioriza, solicita revisão, aprova/rejeita, reabre e acompanha bloqueios | Parcial: criação/edição, distribuição por time, responsabilidade visível nas três visões e aprovação conectadas; falta validar o fluxo completo com usuários |
 | Meu Dia (`/tarefas/meu-dia`) | Trabalho | Capturar tarefa; escolher até três compromissos; ordenar; planejar horário; iniciar, pausar e concluir foco | Supervisor não deve controlar o Meu Dia individual; pode apenas enxergar compromissos compartilhados pelo fluxo normal | Parcial |
 | Calendário (`/tarefas/calendario`) | Trabalho | Consultar agenda; criar, editar e excluir evento; planejar tarefa; sincronizar Microsoft; iniciar reunião | Supervisor pode planejar eventos da equipe somente com responsabilidade de calendário; integração é permissão separada | Sem proteção completa |
 | Histórico (`/tarefas/historico`) | Trabalho | Consultar mudanças, responsáveis, bloqueios e transições | Supervisão consulta histórico da equipe; Gerência consulta histórico ampliado; ações continuam auditadas | Parcial |

@@ -4,6 +4,7 @@ from sqlmodel import Session, select
 from datetime import datetime
 
 from app.core.dependencies import get_tenant_db_sync
+from app.core.capability_guard import require_capability_sync
 from app.core.time import utcnow
 from app.modules.rma.models import RmaTicket
 from app.modules.rma.schemas import RmaTicketCreate, RmaTicketResponse, RmaTicketUpdate
@@ -26,6 +27,7 @@ def create_ticket(
     request: Request, 
     session: Session = Depends(get_tenant_db_sync)
 ):
+    require_capability_sync(request, session, "rma.manage", allow_any_active_team=True)
     company_id = request.state.company["id"]
     
     new_ticket = RmaTicket(
@@ -45,6 +47,7 @@ def update_ticket(
     request: Request, 
     session: Session = Depends(get_tenant_db_sync)
 ):
+    require_capability_sync(request, session, "rma.manage", allow_any_active_team=True)
     company_id = request.state.company["id"]
     
     ticket = session.exec(
@@ -71,6 +74,7 @@ def delete_ticket(
     request: Request, 
     session: Session = Depends(get_tenant_db_sync)
 ):
+    require_capability_sync(request, session, "rma.manage", allow_any_active_team=True)
     company_id = request.state.company["id"]
     
     ticket = session.exec(

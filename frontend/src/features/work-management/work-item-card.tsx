@@ -5,13 +5,13 @@
 import { memo } from "react"
 import { useSortable } from "@dnd-kit/sortable"
 import { CSS } from "@dnd-kit/utilities"
-import { CalendarDays, CheckCircle2, CircleAlert, LockKeyhole } from "lucide-react"
+import { BriefcaseBusiness, CalendarDays, CheckCircle2, CircleAlert, LockKeyhole } from "lucide-react"
 
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { cn } from "@/lib/utils"
 
-import type { WorkItem, WorkTag } from "./types"
-import { boardStatus, formatDueDate, isOverdue, PRIORITY_META, SCOPE_META } from "./work-config"
+import type { TaskResponsibility, WorkItem, WorkTag } from "./types"
+import { boardStatus, formatDueDate, isOverdue, PRIORITY_META, responsibilityName, SCOPE_META } from "./work-config"
 import { WorkTags } from "./work-tags"
 
 interface WorkItemCardProps {
@@ -19,6 +19,7 @@ interface WorkItemCardProps {
   onOpen?: (item: WorkItem) => void
   isOverlay?: boolean
   tagDefinitions?: WorkTag[]
+  responsibilityDefinitions?: TaskResponsibility[]
   canMove?: boolean
 }
 
@@ -39,17 +40,20 @@ export const WorkItemCardView = memo(function WorkItemCardView({
   item,
   isOverlay = false,
   tagDefinitions = [],
+  responsibilityDefinitions = [],
   canMove = true,
 }: {
   item: WorkItem
   isOverlay?: boolean
   tagDefinitions?: WorkTag[]
+  responsibilityDefinitions?: TaskResponsibility[]
   canMove?: boolean
 }) {
   const completedSubtasks = item.subtasks.filter((subtask) => subtask.completed).length
   const overdue = isOverdue(item)
   const priority = PRIORITY_META[item.priority]
   const scope = SCOPE_META[item.visibility_scope]
+  const responsibility = responsibilityName(item, responsibilityDefinitions)
 
   return (
     <div
@@ -83,6 +87,12 @@ export const WorkItemCardView = memo(function WorkItemCardView({
         {item.project ? (
           <p className="truncate text-[10px] text-muted-foreground/80 font-medium">
             {item.project}
+          </p>
+        ) : null}
+        {responsibility ? (
+          <p className="flex min-w-0 items-center gap-1 truncate text-[10px] font-medium text-primary/75" title={responsibility}>
+            <BriefcaseBusiness className="size-3 shrink-0" />
+            <span className="truncate">{responsibility}</span>
           </p>
         ) : null}
         <WorkTags tags={item.tags} definitions={tagDefinitions} className="pt-1" />
@@ -138,7 +148,7 @@ export const WorkItemCardView = memo(function WorkItemCardView({
   )
 })
 
-export const WorkItemCard = memo(function WorkItemCard({ item, onOpen, tagDefinitions = [], canMove = true }: WorkItemCardProps) {
+export const WorkItemCard = memo(function WorkItemCard({ item, onOpen, tagDefinitions = [], responsibilityDefinitions = [], canMove = true }: WorkItemCardProps) {
   const sortable = useSortable({
     id: item.id,
     data: { type: "work-item", status: boardStatus(item.status) },
@@ -160,7 +170,7 @@ export const WorkItemCard = memo(function WorkItemCard({ item, onOpen, tagDefini
       {...sortable.attributes}
       {...sortable.listeners}
     >
-      <WorkItemCardView item={item} tagDefinitions={tagDefinitions} canMove={canMove} />
+      <WorkItemCardView item={item} tagDefinitions={tagDefinitions} responsibilityDefinitions={responsibilityDefinitions} canMove={canMove} />
     </article>
   )
 })

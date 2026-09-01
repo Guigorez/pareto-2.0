@@ -1,0 +1,29 @@
+<svg
+  xmlns="http://www.w3.org/2000/svg"
+  viewBox="0 0 256 256"
+  role="img"
+  aria-labelledby="pareto-focus-title pareto-focus-description"
+>
+  <title id="pareto-focus-title">Pareto Focus</title>
+  <desc id="pareto-focus-description">
+    Monograma P contínuo com um segmento azul representando o foco decisivo.
+  </desc>
+
+  <path
+    fill="none"
+    stroke="#18181B"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+    stroke-width="30"
+    d="M60 224V34h82c47 0 78 28 78 70s-31 70-78 70H60"
+  />
+
+  <path
+    fill="none"
+    stroke="#0A72EF"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+    stroke-width="30"
+    d="M188 160c-10 7-22 11-35 13"
+  />
+</svg>

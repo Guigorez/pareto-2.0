@@ -180,6 +180,8 @@ async def _exercise_task_lifecycle() -> None:
             actor_id="user-1",
             actor_teams=["marketing"],
             owner_id="user-1",
+            scope="team",
+            team_id="marketing",
         )
         hidden = await get_tasks(
             session,
@@ -187,6 +189,8 @@ async def _exercise_task_lifecycle() -> None:
             actor_id="user-2",
             actor_teams=["financeiro"],
             owner_id="user-2",
+            scope="team",
+            team_id="financeiro",
         )
         assert [item.id for item in visible] == [task.id]
         assert hidden == []

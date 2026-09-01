@@ -69,6 +69,6 @@ def test_sop_purchase_cash_is_split_into_first_payment_mold_and_nationalization(
     month = result["monthly"][0]
     assert month["first_payment"] == 150.0
     assert month["mold"] == 350.0
-    assert month["total_import_cash"] == 1214.5
-    assert month["nationalization"] == 714.5
+    assert month["total_import_cash"] == 1377.84
+    assert month["nationalization"] == 877.84
     assert result["summary"]["operating_profit"] == 950.0

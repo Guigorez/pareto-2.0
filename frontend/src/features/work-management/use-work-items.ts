@@ -7,10 +7,13 @@ import {
   createWorkItem,
   deleteWorkItem,
   fetchMyTeams,
+  fetchTaskAssignees,
+  fetchTaskResponsibilities,
   fetchWorkSupervisors,
   fetchWorkTags,
   fetchWorkBoards,
   fetchWorkItemActivity,
+  fetchWorkItemContext,
   fetchWorkActivityFeed,
   fetchWorkItems,
   fetchSupervisionQueue,
@@ -20,8 +23,12 @@ import {
   createWorkTag,
   decideWorkItemApproval,
   submitWorkItemReview,
+  fetchWorkItemChecklist,
+  addWorkItemChecklistItem,
+  updateWorkItemChecklistItem,
+  deleteWorkItemChecklistItem,
 } from "./api"
-import type { WorkBoard, WorkBoardCreate, WorkItem, WorkItemCreate, WorkItemUpdate, WorkItemAssignee, WorkTag } from "./types"
+import type { TaskResponsibility, WorkBoard, WorkBoardCreate, WorkItem, WorkItemChecklistItem, WorkItemContext, WorkItemCreate, WorkItemUpdate, WorkItemAssignee, WorkTag } from "./types"
 
 const WORK_ITEMS_QUERY_KEY = ["work-items"] as const
 const WORK_BOARDS_QUERY_KEY = ["work-boards"] as const
@@ -42,6 +49,10 @@ function invalidateCalendar(queryClient: ReturnType<typeof useQueryClient>) {
 
 function invalidateSupervisionQueue(queryClient: ReturnType<typeof useQueryClient>) {
   queryClient.invalidateQueries({ queryKey: ["work-supervision-queue"] })
+}
+
+function invalidateWorkItemContext(queryClient: ReturnType<typeof useQueryClient>, itemId: number) {
+  queryClient.invalidateQueries({ queryKey: ["work-item-context", itemId] })
 }
 
 export function useWorkItems() {
@@ -106,6 +117,24 @@ export function useWorkSupervisors(enabled = true, teamId?: string) {
   })
 }
 
+export function useTaskAssignees(enabled = true, teamId?: string) {
+  return useQuery<WorkItemAssignee[]>({
+    queryKey: ["work-assignees", teamId ?? "all"],
+    queryFn: () => fetchTaskAssignees(teamId),
+    enabled,
+    staleTime: 5 * 60_000,
+  })
+}
+
+export function useTaskResponsibilities(enabled = true, teamId?: string) {
+  return useQuery<TaskResponsibility[]>({
+    queryKey: ["work-responsibilities", teamId ?? "all"],
+    queryFn: () => fetchTaskResponsibilities(teamId),
+    enabled,
+    staleTime: 5 * 60_000,
+  })
+}
+
 export function useSupervisionQueue(enabled = true) {
   return useQuery<WorkItem[]>({
     queryKey: ["work-supervision-queue"],
@@ -121,6 +150,60 @@ export function useWorkItemActivity(itemId: number | null) {
     queryFn: () => fetchWorkItemActivity(itemId as number),
     enabled: itemId !== null,
     staleTime: 15_000,
+  })
+}
+
+export function useWorkItemContext(itemId: number | null) {
+  return useQuery<WorkItemContext>({
+    queryKey: ["work-item-context", itemId],
+    queryFn: () => fetchWorkItemContext(itemId as number),
+    enabled: itemId !== null,
+    staleTime: 5_000,
+  })
+}
+
+export function useWorkItemChecklist(itemId: number | null) {
+  return useQuery<WorkItemChecklistItem[]>({
+    queryKey: ["work-item-checklist", itemId],
+    queryFn: () => fetchWorkItemChecklist(itemId as number),
+    enabled: itemId !== null,
+    staleTime: 5_000,
+  })
+}
+
+function invalidateChecklistAggregate(queryClient: ReturnType<typeof useQueryClient>, taskId: number) {
+  queryClient.invalidateQueries({ queryKey: ["work-item-checklist", taskId] })
+  invalidateWorkItemContext(queryClient, taskId)
+  queryClient.invalidateQueries({ queryKey: ["work-item-activity", taskId] })
+  queryClient.invalidateQueries({ queryKey: WORK_ITEMS_QUERY_KEY })
+  invalidateMyDay(queryClient)
+  invalidateSupervisionQueue(queryClient)
+}
+
+export function useAddWorkItemChecklistItem() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: ({ id, payload }: { id: number; payload: { title: string; position?: number; required?: boolean; expected_version?: number } }) =>
+      addWorkItemChecklistItem(id, payload),
+    onSuccess: (_item, variables) => invalidateChecklistAggregate(queryClient, variables.id),
+  })
+}
+
+export function useUpdateWorkItemChecklistItem() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: ({ id, itemId, payload }: { id: number; itemId: number; payload: Partial<Pick<WorkItemChecklistItem, "title" | "position" | "required" | "completed">> & { expected_version?: number } }) =>
+      updateWorkItemChecklistItem(id, itemId, payload),
+    onSuccess: (_item, variables) => invalidateChecklistAggregate(queryClient, variables.id),
+  })
+}
+
+export function useDeleteWorkItemChecklistItem() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: ({ id, itemId, expectedVersion }: { id: number; itemId: number; expectedVersion?: number }) =>
+      deleteWorkItemChecklistItem(id, itemId, expectedVersion),
+    onSuccess: (_result, variables) => invalidateChecklistAggregate(queryClient, variables.id),
   })
 }
 
@@ -169,6 +252,7 @@ export function useUpdateWorkItem() {
       queryClient.setQueryData<WorkItem[]>(WORK_ITEMS_QUERY_KEY, (current = []) =>
         current.map((item) => (item.id === updated.id ? updated : item)),
       )
+      invalidateWorkItemContext(queryClient, updated.id)
       invalidateMyDay(queryClient)
       invalidateActivityFeed(queryClient)
       invalidateCalendar(queryClient)
@@ -186,6 +270,7 @@ function useReplaceWorkItemMutation(mutationFn: (id: number) => Promise<WorkItem
       queryClient.setQueryData<WorkItem[]>(WORK_ITEMS_QUERY_KEY, (current = []) =>
         current.map((item) => (item.id === updated.id ? updated : item)),
       )
+      invalidateWorkItemContext(queryClient, updated.id)
       queryClient.invalidateQueries({ queryKey: ["work-item-activity", updated.id] })
       invalidateMyDay(queryClient)
       invalidateActivityFeed(queryClient)
@@ -208,6 +293,7 @@ export function useDecideWorkItemApproval() {
       queryClient.setQueryData<WorkItem[]>(WORK_ITEMS_QUERY_KEY, (current = []) =>
         current.map((item) => (item.id === updated.id ? updated : item)),
       )
+      invalidateWorkItemContext(queryClient, updated.id)
       queryClient.invalidateQueries({ queryKey: ["work-item-activity", updated.id] })
       invalidateMyDay(queryClient)
       invalidateActivityFeed(queryClient)
@@ -226,6 +312,7 @@ export function useDeleteWorkItem() {
       queryClient.setQueryData<WorkItem[]>(WORK_ITEMS_QUERY_KEY, (current = []) =>
         current.filter((item) => item.id !== id),
       )
+      invalidateWorkItemContext(queryClient, id)
       invalidateMyDay(queryClient)
       invalidateCalendar(queryClient)
       invalidateSupervisionQueue(queryClient)
@@ -245,6 +332,7 @@ export function useBlockWorkItem() {
     mutationFn: ({ id, reason }: { id: number; reason: string }) => blockWorkItem(id, reason),
     onSuccess: (updated) => {
       replaceCachedWorkItem(queryClient, updated)
+      invalidateWorkItemContext(queryClient, updated.id)
       queryClient.invalidateQueries({ queryKey: ["work-item-activity", updated.id] })
       invalidateMyDay(queryClient)
       invalidateActivityFeed(queryClient)
@@ -260,6 +348,7 @@ export function useUnblockWorkItem() {
     mutationFn: unblockWorkItem,
     onSuccess: (updated) => {
       replaceCachedWorkItem(queryClient, updated)
+      invalidateWorkItemContext(queryClient, updated.id)
       queryClient.invalidateQueries({ queryKey: ["work-item-activity", updated.id] })
       invalidateMyDay(queryClient)
       invalidateActivityFeed(queryClient)

@@ -1,0 +1,32 @@
+<svg
+  xmlns="http://www.w3.org/2000/svg"
+  viewBox="0 0 256 256"
+  role="img"
+  aria-labelledby="pareto-intelligence-title pareto-intelligence-description"
+>
+  <title id="pareto-intelligence-title">Pareto Intelligence</title>
+  <desc id="pareto-intelligence-description">
+    Letra P formada por um sistema de conexões ao redor de um núcleo de decisão.
+  </desc>
+
+  <path
+    fill="none"
+    stroke="#18181B"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+    stroke-width="28"
+    d="M60 222V34h80c47 0 78 28 78 70s-31 70-78 70H60"
+  />
+
+  <g fill="none" stroke="#18181B" stroke-linecap="round" stroke-width="7">
+    <path d="m106 78 42 26 36-25" />
+    <path d="m106 132 42-28 36 29" />
+  </g>
+
+  <circle cx="106" cy="78" r="9" fill="#18181B" />
+  <circle cx="184" cy="79" r="9" fill="#18181B" />
+  <circle cx="106" cy="132" r="9" fill="#18181B" />
+  <circle cx="184" cy="133" r="9" fill="#18181B" />
+
+  <path fill="#0A72EF" d="m148 85 19 19-19 19-19-19 19-19Z" />
+</svg>

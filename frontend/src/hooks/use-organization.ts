@@ -55,6 +55,27 @@ export interface OperationalResponsibility {
   updated_at: string
 }
 
+export interface ChecklistTemplateItem {
+  title: string
+  position: number
+  required: boolean
+}
+
+export interface ResponsibilityChecklistTemplate {
+  id: number
+  company_id: number
+  responsibility_id: number
+  name: string
+  description?: string | null
+  version: number
+  is_active: boolean
+  created_by?: string | null
+  updated_by?: string | null
+  items: ChecklistTemplateItem[]
+  created_at: string
+  updated_at: string
+}
+
 export interface UserFunctionAssignment {
   id: number
   company_id: number
@@ -130,6 +151,7 @@ const organizationKeys = {
   capabilities: ["organization", "capabilities"] as const,
   roles: ["organization", "roles"] as const,
   responsibilities: ["organization", "responsibilities"] as const,
+  responsibilityTemplate: (responsibilityId: number) => ["organization", "responsibility-template", responsibilityId] as const,
   coverage: ["organization", "coverage"] as const,
   myAccess: ["organization", "access", "me"] as const,
   access: (userId: string) => ["organization", "access", userId] as const,
@@ -162,6 +184,17 @@ export function useOperationalResponsibilities() {
   return useQuery({
     queryKey: organizationKeys.responsibilities,
     queryFn: async () => (await api.get<OperationalResponsibility[]>("/organization/responsibilities")).data,
+  })
+}
+
+export function useResponsibilityChecklistTemplate(responsibilityId?: number) {
+  return useQuery({
+    queryKey: responsibilityId
+      ? organizationKeys.responsibilityTemplate(responsibilityId)
+      : [...organizationKeys.all, "responsibility-template", "empty"],
+    queryFn: async () =>
+      (await api.get<ResponsibilityChecklistTemplate>(`/organization/responsibilities/${responsibilityId}/checklist-template`)).data,
+    enabled: Boolean(responsibilityId),
   })
 }
 
@@ -254,6 +287,29 @@ export function useCreateOperationalResponsibility() {
       capability_ids: number[]
     }) => (await api.post<OperationalResponsibility>("/organization/responsibilities", payload)).data,
     onSuccess: () => queryClient.invalidateQueries({ queryKey: organizationKeys.responsibilities }),
+  })
+}
+
+export function useUpsertResponsibilityChecklistTemplate() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: async ({ responsibilityId, ...payload }: {
+      responsibilityId: number
+      name: string
+      description?: string | null
+      is_active?: boolean
+      items: ChecklistTemplateItem[]
+      expected_version?: number
+    }) =>
+      (await api.put<ResponsibilityChecklistTemplate>(
+        `/organization/responsibilities/${responsibilityId}/checklist-template`,
+        payload,
+      )).data,
+    onSuccess: (_data, variables) => {
+      queryClient.invalidateQueries({
+        queryKey: organizationKeys.responsibilityTemplate(variables.responsibilityId),
+      })
+    },
   })
 }
 

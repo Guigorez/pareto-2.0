@@ -4,6 +4,7 @@ from typing import List, Optional
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, UploadFile, File
 from sqlmodel import Session
 
+from app.core.capability_guard import require_capability_sync
 from app.core.dependencies import get_tenant_db_sync
 from app.modules.audit.service import audit_request_context, record_audit_event_sync
 from app.modules.sales.schemas import (
@@ -83,6 +84,7 @@ async def upload_shopee_csv(
     file: UploadFile = File(...),
     session: Session = Depends(get_tenant_db_sync),
 ):
+    require_capability_sync(request, session, "marketing.ads_import", allow_any_active_team=True)
     company_id = request.state.company["id"]
     if not file.filename.endswith(".csv"):
         raise HTTPException(400, "Arquivo deve ser um CSV.")
@@ -126,6 +128,7 @@ def create_ads_group(
     payload: AdsProductGroupCreate,
     session: Session = Depends(get_tenant_db_sync),
 ):
+    require_capability_sync(request, session, "marketing.ads_groups_manage", allow_any_active_team=True)
     company_id = request.state.company["id"]
     try:
         group = AdsGroupService.create_group(session, company_id, payload, commit=False)
@@ -151,6 +154,7 @@ def update_ads_group(
     payload: AdsProductGroupUpdate,
     session: Session = Depends(get_tenant_db_sync),
 ):
+    require_capability_sync(request, session, "marketing.ads_groups_manage", allow_any_active_team=True)
     company_id = request.state.company["id"]
     before = _group_audit_snapshot(session.get(AdsProductGroup, group_id))
     try:
@@ -183,6 +187,7 @@ def delete_ads_group(
     group_id: int,
     session: Session = Depends(get_tenant_db_sync),
 ):
+    require_capability_sync(request, session, "marketing.ads_groups_manage", allow_any_active_team=True)
     company_id = request.state.company["id"]
     before_obj = session.get(AdsProductGroup, group_id)
     before = _group_audit_snapshot(before_obj)
@@ -218,6 +223,7 @@ def add_ads_group_item(
     payload: AdsProductGroupItemCreate,
     session: Session = Depends(get_tenant_db_sync),
 ):
+    require_capability_sync(request, session, "marketing.ads_groups_manage", allow_any_active_team=True)
     company_id = request.state.company["id"]
     try:
         item = AdsGroupService.add_group_item(
@@ -245,6 +251,7 @@ def update_ads_group_item(
     payload: AdsProductGroupItemUpdate,
     session: Session = Depends(get_tenant_db_sync),
 ):
+    require_capability_sync(request, session, "marketing.ads_groups_manage", allow_any_active_team=True)
     company_id = request.state.company["id"]
     before = _group_item_audit_snapshot(session.get(AdsProductGroupItem, item_id))
     try:
@@ -276,6 +283,7 @@ def delete_ads_group_item(
     item_id: int,
     session: Session = Depends(get_tenant_db_sync),
 ):
+    require_capability_sync(request, session, "marketing.ads_groups_manage", allow_any_active_team=True)
     company_id = request.state.company["id"]
     before = session.get(AdsProductGroupItem, item_id)
     deleted = AdsGroupService.delete_group_item(
@@ -315,6 +323,7 @@ def batch_upsert_ad_spend(
     payload: AdSpendBatchCreate,
     session: Session = Depends(get_tenant_db_sync),
 ):
+    require_capability_sync(request, session, "marketing.ads_spend_manage", allow_any_active_team=True)
     company_id = request.state.company["id"]
     results = AdsService.upsert_batch(
         session, company_id, payload.entries, commit=False
@@ -339,6 +348,7 @@ def batch_upsert_weekly(
     """
     Creates/Updates 7 daily records from a single weekly budget.
     """
+    require_capability_sync(request, session, "marketing.ads_spend_manage", allow_any_active_team=True)
     company_id = request.state.company["id"]
     results = AdsService.upsert_weekly(session, company_id, entry, commit=False)
     record_audit_event_sync(
@@ -374,6 +384,7 @@ def delete_weekly_spend(
     """
     Deletes all 7 daily records for a given SKU, channel and week.
     """
+    require_capability_sync(request, session, "marketing.ads_spend_manage", allow_any_active_team=True)
     company_id = request.state.company["id"]
     try:
         ws_date = date.fromisoformat(week_start_date)
@@ -457,6 +468,7 @@ def delete_ad_spend(
     spend_id: int,
     session: Session = Depends(get_tenant_db_sync),
 ):
+    require_capability_sync(request, session, "marketing.ads_spend_manage", allow_any_active_team=True)
     company_id = request.state.company["id"]
     before = session.get(AdSpend, spend_id)
     success = AdsService.delete_spend(session, company_id, spend_id, commit=False)
@@ -527,6 +539,7 @@ def reprocess_ads_snapshot_range(
     channel: Optional[str] = Query(None),
     session: Session = Depends(get_tenant_db_sync),
 ):
+    require_capability_sync(request, session, "marketing.ads_reprocess", allow_any_active_team=True)
     if start_date > end_date:
         raise HTTPException(status_code=400, detail="start_date deve ser anterior ou igual a end_date")
 
@@ -553,6 +566,7 @@ def get_ads_safety_profiles(
 ):
     company_id = request.state.company["id"]
     if refresh:
+        require_capability_sync(request, session, "marketing.ads_safety_manage", allow_any_active_team=True)
         reference_date = end_date or date.today()
         return AdsSafetyService.rebuild_profiles(
             session=session,
@@ -581,6 +595,7 @@ def rebuild_ads_safety_profiles(
     channel: Optional[str] = Query(None),
     session: Session = Depends(get_tenant_db_sync),
 ):
+    require_capability_sync(request, session, "marketing.ads_safety_manage", allow_any_active_team=True)
     company_id = request.state.company["id"]
     return AdsSafetyService.rebuild_profiles(
         session=session,

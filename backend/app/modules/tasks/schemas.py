@@ -9,6 +9,19 @@ from typing import List, Literal, Optional
 
 from pydantic import BaseModel, ConfigDict, Field
 
+
+TaskStatus = Literal[
+    "backlog",
+    "inbox",
+    "planned",
+    "todo",
+    "in_progress",
+    "review",
+    "blocked",
+    "done",
+    "canceled",
+]
+
 # =============================================================================
 # USER SCHEMAS (embedded in tasks)
 # =============================================================================
@@ -20,10 +33,106 @@ class UserSchema(BaseModel):
     role: Optional[str] = None
 
 
+class TaskResponsibilitySchema(BaseModel):
+    id: int
+    name: str
+    description: Optional[str] = None
+    team_id: Optional[int] = None
+    function_id: Optional[int] = None
+
+
 class SubtaskSchema(BaseModel):
     id: str
     title: str
     completed: bool = False
+
+
+class TaskChecklistItemCreate(BaseModel):
+    """Create one normalized completion criterion."""
+
+    title: str = Field(min_length=1, max_length=255)
+    position: Optional[int] = Field(default=None, ge=0)
+    required: bool = True
+    expected_version: Optional[int] = Field(default=None, ge=1)
+
+
+class TaskChecklistItemUpdate(BaseModel):
+    """Edit or complete one normalized criterion."""
+
+    title: Optional[str] = Field(default=None, min_length=1, max_length=255)
+    position: Optional[int] = Field(default=None, ge=0)
+    required: Optional[bool] = None
+    completed: Optional[bool] = None
+    expected_version: Optional[int] = Field(default=None, ge=1)
+
+
+class TaskChecklistItemResponse(BaseModel):
+    id: int
+    task_id: int
+    title: str
+    position: int
+    required: bool
+    completed: bool
+    completed_by: Optional[str] = None
+    completed_at: Optional[datetime] = None
+    created_at: datetime
+    updated_at: datetime
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+class TaskChecklistTemplateItemInput(BaseModel):
+    """One criterion supplied when managing a responsibility template."""
+
+    title: str = Field(min_length=1, max_length=255)
+    position: int = Field(default=0, ge=0)
+    required: bool = True
+
+
+class TaskChecklistTemplateUpsert(BaseModel):
+    """Replace a responsibility's template atomically."""
+
+    name: str = Field(min_length=1, max_length=160)
+    description: Optional[str] = Field(default=None, max_length=1000)
+    is_active: bool = True
+    items: List[TaskChecklistTemplateItemInput] = Field(default_factory=list, max_length=100)
+    expected_version: Optional[int] = Field(default=None, ge=1)
+
+
+class TaskChecklistTemplateResponse(BaseModel):
+    id: int
+    company_id: int
+    responsibility_id: int
+    name: str
+    description: Optional[str] = None
+    version: int
+    is_active: bool
+    created_by: Optional[str] = None
+    updated_by: Optional[str] = None
+    items: List[TaskChecklistTemplateItemInput] = Field(default_factory=list)
+    created_at: datetime
+    updated_at: datetime
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+class TaskDependencyCreate(BaseModel):
+    """Declare a task prerequisite."""
+
+    depends_on_task_id: int = Field(gt=0)
+    dependency_type: Literal["blocks"] = "blocks"
+    expected_version: Optional[int] = Field(default=None, ge=1)
+
+
+class TaskDependencyResponse(BaseModel):
+    id: int
+    task_id: int
+    depends_on_task_id: int
+    dependency_type: str
+    created_by: Optional[str] = None
+    created_at: datetime
+
+    model_config = ConfigDict(from_attributes=True)
 
 
 # =============================================================================
@@ -34,7 +143,7 @@ class TaskBase(BaseModel):
     title: str
     board_id: Optional[int] = None
     description: Optional[str] = None
-    status: str = "todo"
+    status: TaskStatus = "todo"
     priority: str = "medium"
     start_date: Optional[date] = None
     due_date: Optional[date] = None
@@ -43,11 +152,12 @@ class TaskBase(BaseModel):
     visibility_scope: str = "general"  # general, team, personal
     owner_id: Optional[str] = None
     team_id: Optional[str] = None
+    responsibility_id: Optional[int] = None
     edit_lock_user_id: Optional[str] = None
     edit_lock_at: Optional[datetime] = None
-    tags: List[str] = []
-    assignees: List[UserSchema] = []
-    subtasks: List[SubtaskSchema] = []
+    tags: List[str] = Field(default_factory=list)
+    assignees: List[UserSchema] = Field(default_factory=list)
+    subtasks: List[SubtaskSchema] = Field(default_factory=list)
 
 
 class TaskCreate(TaskBase):
@@ -60,7 +170,7 @@ class TaskUpdate(BaseModel):
     board_id: Optional[int] = None
     title: Optional[str] = None
     description: Optional[str] = None
-    status: Optional[str] = None
+    status: Optional[TaskStatus] = None
     priority: Optional[str] = None
     start_date: Optional[date] = None
     due_date: Optional[date] = None
@@ -68,11 +178,13 @@ class TaskUpdate(BaseModel):
     visibility_scope: Optional[str] = None
     owner_id: Optional[str] = None
     team_id: Optional[str] = None
+    responsibility_id: Optional[int] = None
     edit_lock_user_id: Optional[str] = None
     edit_lock_at: Optional[datetime] = None
     tags: Optional[List[str]] = None
     assignees: Optional[List[UserSchema]] = None
     subtasks: Optional[List[SubtaskSchema]] = None
+    expected_version: Optional[int] = Field(default=None, ge=1, description="Versão lida pelo cliente antes da mutação.")
 
 
 class TaskApprovalDecision(BaseModel):
@@ -91,6 +203,14 @@ class TaskResponse(TaskBase):
     approval_decided_by: Optional[str] = None
     approval_decided_at: Optional[datetime] = None
     approval_reason: Optional[str] = None
+    version: int
+    archived_at: Optional[datetime] = None
+    archived_by: Optional[str] = None
+    archive_reason: Optional[str] = None
+    blocked_from_status: Optional[str] = None
+    blocked_at: Optional[datetime] = None
+    blocked_by: Optional[str] = None
+    blocked_reason: Optional[str] = None
     created_at: datetime
     updated_at: datetime
 

@@ -17,6 +17,7 @@ from app.core.context import company_context
 
 
 from app.core.dependencies import get_tenant_db as get_async_session
+from app.core.capability_guard import require_capability
 from app.modules.audit.service import audit_request_context, record_audit_event
 
 router = APIRouter()
@@ -38,6 +39,7 @@ async def trigger_inventory_sync(
     """
     Manually trigger inventory sync (requires superuser).
     """
+    await require_capability(request, db, "inventory.sync", allow_any_active_team=True)
     from app.core.sync_engine import sync_inventory_from_erp
     
     company = request.state.company

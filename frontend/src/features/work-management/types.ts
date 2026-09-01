@@ -1,10 +1,13 @@
 export type WorkItemStatus =
   | "backlog"
+  | "inbox"
+  | "planned"
   | "todo"
   | "in_progress"
   | "review"
   | "done"
   | "blocked"
+  | "canceled"
 
 export type WorkItemPriority = "low" | "medium" | "high" | "urgent"
 export type WorkItemScope = "general" | "team" | "personal"
@@ -39,14 +42,43 @@ export interface WorkItemAssignee {
   role?: "primary" | "collaborator" | "supervisor"
 }
 
+export interface TaskResponsibility {
+  id: number
+  name: string
+  description?: string | null
+  team_id?: number | null
+  function_id?: number | null
+}
+
 export interface WorkItemSubtask {
   id: string
   title: string
   completed: boolean
 }
 
+export interface WorkItemChecklistItem {
+  id?: number | null
+  title: string
+  position: number
+  required: boolean
+  completed: boolean
+  completed_by?: string | null
+  completed_at?: string | null
+}
+
+export interface WorkItemDependency {
+  id?: number | null
+  task_id: number
+  depends_on_task_id: number
+  dependency_type: string
+  title?: string | null
+  status?: WorkItemStatus | string | null
+  is_satisfied: boolean
+}
+
 export interface WorkItem {
   id: number
+  version: number
   title: string
   board_id?: number
   description?: string
@@ -58,6 +90,13 @@ export interface WorkItem {
   approval_decided_by?: string
   approval_decided_at?: string
   approval_reason?: string
+  archived_at?: string | null
+  archived_by?: string | null
+  archive_reason?: string | null
+  blocked_from_status?: string | null
+  blocked_at?: string | null
+  blocked_by?: string | null
+  blocked_reason?: string | null
   start_date?: string
   due_date?: string
   completed_at?: string
@@ -65,6 +104,7 @@ export interface WorkItem {
   visibility_scope: WorkItemScope
   owner_id?: string
   team_id?: string
+  responsibility_id?: number | null
   edit_lock_user_id?: string
   edit_lock_at?: string
   tags: string[]
@@ -86,12 +126,52 @@ export interface WorkItemCreate {
   visibility_scope: WorkItemScope
   owner_id?: string
   team_id?: string
+  responsibility_id?: number | null
   tags?: string[]
   assignees?: WorkItemAssignee[]
   subtasks?: WorkItemSubtask[]
 }
 
-export type WorkItemUpdate = Partial<WorkItemCreate>
+export type WorkItemUpdate = Partial<WorkItemCreate> & {
+  expected_version?: number
+}
+
+export interface WorkItemContextAction {
+  key: string
+  label: string
+  allowed: boolean
+  reason?: string | null
+}
+
+export interface WorkItemContextApproval {
+  state: WorkItemApprovalState | string
+  request_id?: number | null
+  requested_by?: string | null
+  requested_at?: string | null
+  submitted_task_version?: number | null
+  latest_decision?: Record<string, unknown> | null
+  decisions: Record<string, unknown>[]
+}
+
+export interface WorkItemContext {
+  context_version: string
+  generated_at: string
+  task_version: number
+  task: WorkItem
+  focus_plan?: Record<string, unknown> | null
+  next_action?: string | null
+  subtasks: WorkItemSubtask[]
+  assignees: WorkItemAssignee[]
+  responsibility?: TaskResponsibility | null
+  approval?: WorkItemContextApproval | null
+  checklist: WorkItemChecklistItem[]
+  dependencies: WorkItemDependency[]
+  risks: { code: string; label: string; severity: "info" | "warning" | "critical" }[]
+  missing_context: string[]
+  next_actions: WorkItemContextAction[]
+  allowed_actions: WorkItemContextAction[]
+  recent_activity: WorkItemActivity[]
+}
 
 export interface WorkTeam {
   id: number

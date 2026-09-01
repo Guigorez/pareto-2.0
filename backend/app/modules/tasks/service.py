@@ -9,13 +9,27 @@ from datetime import date, datetime, timedelta
 from typing import Any, List, Optional, cast
 
 from sqlalchemy import exists, func, or_, text
+from sqlalchemy.exc import OperationalError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlmodel import select
 
 from app.core.time import utcnow
 from app.modules.organization.authorization import EffectiveAccess
 from app.modules.tasks.focus_models import TaskActivity
-from app.modules.tasks.models import BoardColumn, CalendarEvent, Task, TaskAssignee, TaskBoard, TaskTag
+from app.modules.organization.models import OperationalResponsibility
+from app.modules.tasks.models import (
+    BoardColumn,
+    CalendarEvent,
+    Task,
+    TaskAssignee,
+    TaskBoard,
+    TaskChecklistItem,
+    TaskChecklistTemplate,
+    TaskChecklistTemplateItem,
+    TaskDependency,
+    TaskTag,
+)
+from app.modules.tasks.workflow_models import ApprovalDecision, ApprovalRequest
 from app.modules.tasks.schemas import (
     BoardCreate,
     BoardColumnCreate,
@@ -23,9 +37,113 @@ from app.modules.tasks.schemas import (
     CalendarEventCreate,
     CalendarEventUpdate,
     TaskCreate,
+    TaskChecklistItemCreate,
+    TaskChecklistItemUpdate,
+    TaskDependencyCreate,
+    TaskChecklistTemplateUpsert,
     TaskTagCreate,
     TaskUpdate,
 )
+
+
+# These values include the legacy intake states still present in production.
+# New callers should use the transition helpers below instead of assigning a
+# raw string directly to ``Task.status``.
+TASK_STATUSES = frozenset({
+    "backlog",
+    "inbox",
+    "planned",
+    "todo",
+    "in_progress",
+    "review",
+    "blocked",
+    "done",
+    "canceled",
+})
+
+
+class TaskVersionConflict(ValueError):
+    """Raised when a client attempts to mutate an outdated task snapshot."""
+
+
+class TaskWorkflowConflict(ValueError):
+    """Raised when a task cannot be changed in its current workflow state."""
+
+
+def validate_task_transition(current_status: str, next_status: str) -> None:
+    """Validate a task state transition while preserving legacy states.
+
+    This is intentionally kept independent from authorization. The access
+    resolver answers *who* may act; this helper answers whether the requested
+    transition is valid for the current lifecycle state.
+    """
+
+    if next_status not in TASK_STATUSES:
+        raise ValueError(f"Estado de tarefa inválido: {next_status}.")
+    if current_status not in TASK_STATUSES:
+        raise ValueError(f"Estado atual de tarefa inválido: {current_status}.")
+    if current_status == next_status:
+        return
+
+    allowed: dict[str, set[str]] = {
+        "backlog": {"inbox", "planned", "todo", "in_progress", "blocked", "canceled"},
+        "inbox": {"backlog", "planned", "todo", "in_progress", "blocked", "canceled"},
+        "planned": {"backlog", "inbox", "todo", "in_progress", "blocked", "canceled"},
+        "todo": {"backlog", "planned", "in_progress", "review", "done", "blocked", "canceled"},
+        "in_progress": {"todo", "review", "done", "blocked", "canceled"},
+        "review": {"todo", "in_progress", "done", "blocked", "canceled"},
+        "blocked": {"todo", "in_progress", "review", "canceled"},
+        "done": {"todo", "in_progress", "review", "canceled"},
+        "canceled": {"backlog", "todo"},
+    }
+    if next_status not in allowed[current_status]:
+        raise ValueError(
+            f"Transição de tarefa inválida: {current_status} → {next_status}."
+        )
+
+
+def _approval_snapshot(task: Task) -> str:
+    """Capture the business fields evaluated by a reviewer."""
+
+    return serialize_json_field({
+        "task_id": task.id,
+        "title": task.title,
+        "description": task.description,
+        "status": task.status,
+        "priority": task.priority,
+        "start_date": task.start_date.isoformat() if task.start_date else None,
+        "due_date": task.due_date.isoformat() if task.due_date else None,
+        "project": task.project,
+        "visibility_scope": task.visibility_scope,
+        "owner_id": task.owner_id,
+        "team_id": task.team_id,
+        "responsibility_id": task.responsibility_id,
+        "tags": deserialize_json_field(task.tags, []),
+        "assignees": deserialize_json_field(task.assignees, []),
+        "subtasks": deserialize_json_field(task.subtasks, []),
+    }) or "{}"
+
+
+async def _get_approval_request(
+    db: AsyncSession,
+    task: Task,
+    *,
+    state: Optional[str] = None,
+) -> Optional[ApprovalRequest]:
+    """Return the newest approval request for a task and company."""
+
+    predicates = [
+        ApprovalRequest.company_id == task.company_id,
+        ApprovalRequest.task_id == task.id,
+    ]
+    if state:
+        predicates.append(ApprovalRequest.state == state)
+    result = await db.execute(
+        select(ApprovalRequest)
+        .where(*predicates)
+        .order_by(ApprovalRequest.created_at.desc(), ApprovalRequest.id.desc())
+    )
+    return result.scalars().first()
 
 # =============================================================================
 # HELPERS FOR JSON SERIALIZATION
@@ -226,7 +344,7 @@ async def _ensure_supervisor_for_company(
                   FROM organization_team_memberships AS otm
                   WHERE otm.user_id = u.id
                     AND otm.company_id = :company_id
-                    AND (:team_id IS NULL OR CAST(otm.team_id AS TEXT) = :team_id)
+                    AND (CAST(:team_id AS TEXT) IS NULL OR CAST(otm.team_id AS TEXT) = CAST(:team_id AS TEXT))
                     AND otm.is_active = TRUE
                     AND otm.authority_level IN ('supervision', 'management', 'director')
                     AND (otm.starts_at IS NULL OR otm.starts_at <= CURRENT_TIMESTAMP)
@@ -234,13 +352,13 @@ async def _ensure_supervisor_for_company(
                 )
               )
               AND (
-                :team_id IS NULL
+                CAST(:team_id AS TEXT) IS NULL
                 OR EXISTS (
                   SELECT 1
                   FROM organization_team_memberships AS otm2
                   WHERE otm2.user_id = u.id
                     AND otm2.company_id = :company_id
-                    AND CAST(otm2.team_id AS TEXT) = :team_id
+                    AND CAST(otm2.team_id AS TEXT) = CAST(:team_id AS TEXT)
                     AND otm2.is_active = TRUE
                     AND (otm2.starts_at IS NULL OR otm2.starts_at <= CURRENT_TIMESTAMP)
                     AND (otm2.ends_at IS NULL OR otm2.ends_at > CURRENT_TIMESTAMP)
@@ -250,7 +368,7 @@ async def _ensure_supervisor_for_company(
                   FROM team_members AS tm2
                   JOIN team_companies AS tc2 ON tc2.team_id = tm2.team_id
                   WHERE tm2.user_id = u.id
-                    AND CAST(tm2.team_id AS TEXT) = :team_id
+                    AND CAST(tm2.team_id AS TEXT) = CAST(:team_id AS TEXT)
                     AND tc2.company_id = :company_id
                 )
               )
@@ -332,13 +450,13 @@ async def get_supervisors(
               )
             )
             AND (
-              :team_id IS NULL
+              CAST(:team_id AS TEXT) IS NULL
               OR EXISTS (
                 SELECT 1
                 FROM organization_team_memberships AS otm_team
                 WHERE otm_team.user_id = u.id
                   AND otm_team.company_id = :company_id
-                  AND CAST(otm_team.team_id AS TEXT) = :team_id
+                  AND CAST(otm_team.team_id AS TEXT) = CAST(:team_id AS TEXT)
                   AND otm_team.is_active = TRUE
                   AND otm_team.authority_level IN ('supervision', 'management', 'director')
                   AND (otm_team.starts_at IS NULL OR otm_team.starts_at <= CURRENT_TIMESTAMP)
@@ -349,7 +467,7 @@ async def get_supervisors(
                 FROM team_members AS tm_team
                 JOIN team_companies AS tc_team ON tc_team.team_id = tm_team.team_id
                 WHERE tm_team.user_id = u.id
-                  AND CAST(tm_team.team_id AS TEXT) = :team_id
+                  AND CAST(tm_team.team_id AS TEXT) = CAST(:team_id AS TEXT)
                   AND tc_team.company_id = :company_id
               )
             )
@@ -368,6 +486,125 @@ async def get_supervisors(
         {"company_id": company_id, "team_id": str(team_id) if team_id else None},
     )
     return [dict(row._mapping) for row in result.fetchall()]
+
+
+async def get_task_assignees(
+    db: AsyncSession,
+    company_id: int,
+    team_id: Optional[str] = None,
+) -> list[dict[str, Any]]:
+    """Return active company users eligible to receive shared work.
+
+    The task editor must not depend on the settings-only members endpoint.
+    Candidates are resolved from the same company/team membership tables used
+    by task authorization, while the final assignment check remains in the
+    create/update service methods.
+    """
+
+    result = await db.execute(
+        text(
+            """
+            SELECT DISTINCT
+              u.id,
+              COALESCE(NULLIF(u.name, ''), NULLIF(u.email, ''), 'Pessoa') AS name,
+              u.image AS avatar,
+              'collaborator' AS role,
+              lower(COALESCE(NULLIF(u.name, ''), NULLIF(u.email, ''), 'Pessoa')) AS sort_key
+            FROM "user" AS u
+            WHERE (
+              EXISTS (
+                SELECT 1
+                FROM user_companies AS uc
+                WHERE uc.user_id = u.id
+                  AND uc.company_id = :company_id
+              )
+              OR EXISTS (
+                SELECT 1
+                FROM organization_team_memberships AS otm_company
+                WHERE otm_company.user_id = u.id
+                  AND otm_company.company_id = :company_id
+                  AND otm_company.is_active = TRUE
+                  AND (otm_company.starts_at IS NULL OR otm_company.starts_at <= CURRENT_TIMESTAMP)
+                  AND (otm_company.ends_at IS NULL OR otm_company.ends_at > CURRENT_TIMESTAMP)
+              )
+              OR EXISTS (
+                SELECT 1
+                FROM team_members AS tm_company
+                JOIN team_companies AS tc ON tc.team_id = tm_company.team_id
+                WHERE tm_company.user_id = u.id
+                  AND tc.company_id = :company_id
+              )
+            )
+            AND (
+              CAST(:team_id AS TEXT) IS NULL
+              OR EXISTS (
+                SELECT 1
+                FROM organization_team_memberships AS otm_team
+                WHERE otm_team.user_id = u.id
+                  AND otm_team.company_id = :company_id
+                  AND CAST(otm_team.team_id AS TEXT) = CAST(:team_id AS TEXT)
+                  AND otm_team.is_active = TRUE
+                  AND (otm_team.starts_at IS NULL OR otm_team.starts_at <= CURRENT_TIMESTAMP)
+                  AND (otm_team.ends_at IS NULL OR otm_team.ends_at > CURRENT_TIMESTAMP)
+              )
+              OR EXISTS (
+                SELECT 1
+                FROM team_members AS tm_team
+                JOIN team_companies AS tc_team ON tc_team.team_id = tm_team.team_id
+                WHERE tm_team.user_id = u.id
+                  AND CAST(tm_team.team_id AS TEXT) = CAST(:team_id AS TEXT)
+                  AND tc_team.company_id = :company_id
+              )
+            )
+            ORDER BY sort_key
+            """
+        ),
+        {"company_id": company_id, "team_id": str(team_id) if team_id else None},
+    )
+    return [
+        {
+            "id": row.id,
+            "name": row.name,
+            "avatar": row.avatar,
+            "role": row.role,
+        }
+        for row in result.fetchall()
+    ]
+
+
+async def get_task_responsibilities(
+    db: AsyncSession,
+    company_id: int,
+    team_id: Optional[str] = None,
+) -> list[dict[str, Any]]:
+    """Return active responsibility definitions usable by the task editor."""
+
+    statement = select(OperationalResponsibility).where(
+        OperationalResponsibility.company_id == company_id,
+        OperationalResponsibility.is_active.is_(True),
+    )
+    if team_id:
+        try:
+            team_number = int(team_id)
+        except (TypeError, ValueError):
+            return []
+        statement = statement.where(
+            or_(
+                OperationalResponsibility.team_id.is_(None),
+                OperationalResponsibility.team_id == team_number,
+            )
+        )
+    result = await db.execute(statement.order_by(OperationalResponsibility.name))
+    return [
+        {
+            "id": item.id,
+            "name": item.name,
+            "description": item.description,
+            "team_id": item.team_id,
+            "function_id": item.function_id,
+        }
+        for item in result.scalars().all()
+    ]
 
 
 async def get_task_tags(db: AsyncSession, company_id: int) -> List[TaskTag]:
@@ -435,7 +672,10 @@ async def get_tasks(
     organization_access: Optional[EffectiveAccess] = None,
 ) -> List[Task]:
     """Get all tasks, optionally filtered by status or due_date."""
-    query = select(Task).where(cast(Any, Task.company_id) == company_id).order_by(cast(Any, Task.created_at).desc())
+    query = select(Task).where(
+        cast(Any, Task.company_id) == company_id,
+        cast(Any, Task.archived_at).is_(None),
+    ).order_by(cast(Any, Task.created_at).desc())
     
     if status:
         query = query.where(cast(Any, Task.status) == status)
@@ -497,11 +737,22 @@ async def get_tasks(
     return tasks
 
 
-async def get_task_by_id(db: AsyncSession, task_id: int, company_id: int) -> Optional[Task]:
-    """Get a single task by ID."""
-    result = await db.execute(select(Task).where(
+async def get_task_by_id(
+    db: AsyncSession,
+    task_id: int,
+    company_id: int,
+    *,
+    include_archived: bool = False,
+) -> Optional[Task]:
+    """Get a task by ID, hiding archived work unless explicitly requested."""
+    predicates = [
         cast(Any, Task.id) == task_id,
         cast(Any, Task.company_id) == company_id,
+    ]
+    if not include_archived:
+        predicates.append(cast(Any, Task.archived_at).is_(None))
+    result = await db.execute(select(Task).where(
+        *predicates,
     ))
     return result.scalar_one_or_none()
 
@@ -554,6 +805,7 @@ async def create_task(
     organization_access: Optional[EffectiveAccess] = None,
 ) -> Task:
     """Create a new task."""
+    validate_task_transition(task_data.status, task_data.status)
     owner_id = task_data.owner_id
     if task_data.visibility_scope in {"personal", "private"} and not owner_id and actor_id:
         # The session is authoritative; clients should not need to know the
@@ -561,6 +813,12 @@ async def create_task(
         owner_id = actor_id
 
     _validate_visibility(task_data.visibility_scope, owner_id, task_data.team_id)
+    await _validate_task_responsibility(
+        db,
+        task_data.responsibility_id,
+        company_id,
+        task_data.team_id,
+    )
 
     if organization_access is not None:
         target_scope = "own" if task_data.visibility_scope in {"personal", "private"} else (
@@ -622,6 +880,7 @@ async def create_task(
         visibility_scope=task_data.visibility_scope,
         owner_id=owner_id,
         team_id=task_data.team_id,
+        responsibility_id=task_data.responsibility_id,
         tags=serialize_json_field(normalize_tags(task_data.tags)),
         assignees=serialize_json_field([a.model_dump() for a in (task_data.assignees or [])]),
         subtasks=serialize_json_field([s.model_dump() for s in (task_data.subtasks or [])]),
@@ -629,6 +888,11 @@ async def create_task(
     db.add(task)
     await db.flush()
     if task.id is not None:
+        checklist_template_id = await _seed_initial_checklist(
+            db,
+            task,
+            task_data.subtasks or [],
+        )
         await _sync_normalized_assignees(db, task.id, task_data.assignees)
         if actor_id:
             db.add(TaskActivity(
@@ -638,6 +902,11 @@ async def create_task(
                 event_type="task_created",
                 source_client="web",
                 to_status=task.status,
+                payload=(
+                    serialize_json_field({"checklist_template_id": checklist_template_id})
+                    if checklist_template_id
+                    else None
+                ),
             ))
     await db.refresh(task)
     return task
@@ -662,11 +931,39 @@ async def update_task(
     if not _can_edit_task(task, actor_id, actor_team_id, actor_role, actor_teams, organization_access):
         raise PermissionError("Not allowed to edit this task")
 
+    update_data = task_data.model_dump(exclude_unset=True)
+    expected_version = update_data.pop("expected_version", None)
+    if expected_version is not None:
+        # Re-read under a row lock when the caller supplies a snapshot. This
+        # closes the check-then-write race on PostgreSQL; SQLite serializes the
+        # surrounding transaction and still receives the same version check.
+        locked_result = await db.execute(
+            select(Task)
+            .where(
+                Task.id == task_id,
+                Task.company_id == company_id,
+                Task.archived_at.is_(None),
+            )
+            .with_for_update()
+        )
+        task = locked_result.scalar_one_or_none()
+        if not task:
+            return None
+        if not _can_edit_task(task, actor_id, actor_team_id, actor_role, actor_teams, organization_access):
+            raise PermissionError("Not allowed to edit this task")
+    if expected_version is not None and task.version != expected_version:
+        raise TaskVersionConflict(
+            f"A tarefa foi alterada por outra pessoa. Versão atual: {task.version}."
+        )
+    business_updates = set(update_data) - {"edit_lock_user_id", "edit_lock_at"}
+    if task.approval_state == "pending" and business_updates:
+        raise TaskWorkflowConflict(
+            "A tarefa está em revisão. Aguarde a decisão ou solicite alterações."
+        )
+
     now = utcnow()
     if _is_lock_active(task, now) and (actor_id is None or task.edit_lock_user_id != actor_id):
         raise RuntimeError("Task is locked by another user")
-    
-    update_data = task_data.model_dump(exclude_unset=True)
 
     old_assignees = deserialize_json_field(task.assignees, [])
     if "assignees" in update_data and not _can_assign_task_users(
@@ -688,12 +985,36 @@ async def update_task(
     old_scope = task.visibility_scope
     old_owner_id = task.owner_id
     old_team_id = task.team_id
+    old_responsibility_id = task.responsibility_id
     new_status = update_data.get('status', old_status)
+    if "status" in update_data:
+        validate_task_transition(old_status, new_status)
+    if new_status == "done" and old_status != "done":
+        await assert_task_completion_ready(db, company_id, task_id)
+    next_team_id = update_data.get("team_id", old_team_id)
+    next_responsibility_id = update_data.get("responsibility_id", old_responsibility_id)
+    await _validate_task_responsibility(
+        db,
+        next_responsibility_id,
+        company_id,
+        next_team_id,
+    )
     
     # Update simple fields
-    for field in ['title', 'board_id', 'description', 'status', 'priority', 'start_date', 'due_date', 'project', 'visibility_scope', 'owner_id', 'team_id']:
+    for field in ['title', 'board_id', 'description', 'status', 'priority', 'start_date', 'due_date', 'project', 'visibility_scope', 'owner_id', 'team_id', 'responsibility_id']:
         if field in update_data:
             setattr(task, field, update_data[field])
+
+    if new_status == "blocked" and old_status != "blocked":
+        task.blocked_from_status = old_status
+        task.blocked_at = now
+        task.blocked_by = actor_id
+        task.blocked_reason = "Bloqueio registrado pela alteração de estado."
+    elif old_status == "blocked" and new_status != "blocked":
+        task.blocked_from_status = None
+        task.blocked_at = None
+        task.blocked_by = None
+        task.blocked_reason = None
 
     if 'visibility_scope' in update_data or 'owner_id' in update_data or 'team_id' in update_data:
         _validate_visibility(task.visibility_scope, task.owner_id, task.team_id)
@@ -767,6 +1088,16 @@ async def update_task(
             }),
         ))
 
+    if actor_id and task.id is not None and "responsibility_id" in update_data and task.responsibility_id != old_responsibility_id:
+        db.add(TaskActivity(
+            company_id=company_id,
+            task_id=task.id,
+            actor_id=actor_id,
+            event_type="task_responsibility_changed",
+            source_client="web",
+            payload=serialize_json_field({"from": old_responsibility_id, "to": task.responsibility_id}),
+        ))
+
     if actor_id and task.id is not None and "assignees" in update_data:
         new_assignees = deserialize_json_field(task.assignees, [])
         old_ids = sorted(str(item.get("id")) for item in old_assignees if isinstance(item, dict) and item.get("id"))
@@ -785,6 +1116,11 @@ async def update_task(
         task.edit_lock_user_id = actor_id
         task.edit_lock_at = now
     task.updated_at = now
+    # Edit-lock metadata is coordination state, not a new business snapshot;
+    # changing it must not invalidate an approval request or another client
+    # editing the same task content.
+    if business_updates:
+        task.version += 1
     await db.flush()
     await db.refresh(task)
     return task
@@ -933,6 +1269,7 @@ async def submit_task_for_review(
         raise ValueError("A tarefa já está aguardando ou possui uma aprovação ativa.")
 
     now = utcnow()
+    submitted_task_version = task.version + 1
     task.approval_state = "pending"
     task.approval_requested_by = actor_id
     task.approval_requested_at = now
@@ -940,6 +1277,20 @@ async def submit_task_for_review(
     task.approval_decided_at = None
     task.approval_reason = None
     task.updated_at = now
+    task.version = submitted_task_version
+    request = ApprovalRequest(
+        company_id=company_id,
+        task_id=task.id,
+        submitted_task_version=submitted_task_version,
+        state="pending",
+        requested_by=actor_id,
+        requested_at=now,
+        snapshot=_approval_snapshot(task),
+        created_at=now,
+        updated_at=now,
+    )
+    db.add(request)
+    await db.flush()
     if actor_id and task.id is not None:
         db.add(TaskActivity(
             company_id=company_id,
@@ -947,6 +1298,10 @@ async def submit_task_for_review(
             actor_id=actor_id,
             event_type="task_review_requested",
             source_client="web",
+            payload=serialize_json_field({
+                "request_id": request.id,
+                "task_version": submitted_task_version,
+            }),
         ))
     await db.flush()
     await db.refresh(task)
@@ -977,6 +1332,31 @@ async def decide_task_approval(
     ):
         raise PermissionError("Você não tem permissão para decidir esta revisão.")
 
+    request_state = "approved" if decision == "reopen" else "pending"
+    approval_request = await _get_approval_request(db, task, state=request_state)
+    if approval_request is None and request_state == "pending" and task.approval_state == "pending":
+        # Preserve compatibility with tasks created before normalized approval
+        # records existed. New submissions always create this row explicitly.
+        approval_request = ApprovalRequest(
+            company_id=company_id,
+            task_id=task.id,
+            submitted_task_version=task.version,
+            state="pending",
+            requested_by=task.approval_requested_by,
+            requested_at=task.approval_requested_at or utcnow(),
+            snapshot=_approval_snapshot(task),
+        )
+        db.add(approval_request)
+        await db.flush()
+    if approval_request is None:
+        raise ValueError("Não foi encontrado um pedido de aprovação compatível.")
+    if actor_id and approval_request.requested_by == actor_id:
+        raise PermissionError("A pessoa que enviou a entrega não pode aprová-la.")
+    if request_state == "pending" and task.version != approval_request.submitted_task_version:
+        raise TaskVersionConflict(
+            "A entrega mudou depois de ser enviada para revisão. Envie uma nova versão."
+        )
+
     clean_reason = " ".join((reason or "").strip().split()) or None
     if decision == "reopen":
         if task.approval_state != "approved":
@@ -999,6 +1379,20 @@ async def decide_task_approval(
     task.approval_decided_at = now
     task.approval_reason = clean_reason
     task.updated_at = now
+    task.version += 1
+    approval_request.state = next_state
+    approval_request.closed_at = now
+    approval_request.updated_at = now
+    db.add(ApprovalDecision(
+        company_id=company_id,
+        task_id=task.id,
+        request_id=approval_request.id,
+        decision=decision,
+        decided_by=actor_id,
+        reason=clean_reason,
+        evaluated_task_version=task.version,
+        snapshot=approval_request.snapshot,
+    ))
     if actor_id and task.id is not None:
         # TaskActivity keeps a compact indexed reason while the full text is
         # retained on the task's approval projection.
@@ -1010,7 +1404,12 @@ async def decide_task_approval(
             event_type=event_type,
             source_client="web",
             reason=activity_reason,
-            payload=serialize_json_field({"decision": decision, "state": next_state}),
+            payload=serialize_json_field({
+                "decision": decision,
+                "state": next_state,
+                "request_id": approval_request.id,
+                "task_version": task.version,
+            }),
         ))
     await db.flush()
     await db.refresh(task)
@@ -1027,7 +1426,12 @@ async def delete_task(
     actor_teams: Optional[List[str]] = None,
     organization_access: Optional[EffectiveAccess] = None,
 ) -> bool:
-    """Delete a task by ID."""
+    """Archive a task while retaining its operational history.
+
+    The route keeps its historical name for API compatibility, but normal
+    deletion is now recoverable. A future administrative purge can be added
+    as a separate, explicitly privileged operation.
+    """
     task = await get_task_by_id(db, task_id, company_id)
     if not task:
         return False
@@ -1038,9 +1442,658 @@ async def delete_task(
     if _is_lock_active(task, now) and (actor_id is None or task.edit_lock_user_id != actor_id):
         raise RuntimeError("Task is locked by another user")
 
-    await db.delete(task)
+    task.archived_at = now
+    task.archived_by = actor_id
+    task.archive_reason = "Tarefa arquivada pelo usuário."
+    task.updated_at = now
+    task.version += 1
     await db.flush()
     return True
+
+
+async def restore_task(
+    db: AsyncSession,
+    task_id: int,
+    company_id: int,
+    actor_id: Optional[str] = None,
+    actor_team_id: Optional[str] = None,
+    actor_role: Optional[str] = None,
+    actor_teams: Optional[List[str]] = None,
+    organization_access: Optional[EffectiveAccess] = None,
+) -> Optional[Task]:
+    """Restore an archived task without losing its archive history."""
+    task = await get_task_by_id(db, task_id, company_id, include_archived=True)
+    if not task or task.archived_at is None:
+        return None
+    if not _can_edit_task(task, actor_id, actor_team_id, actor_role, actor_teams, organization_access):
+        raise PermissionError("Not allowed to restore this task")
+
+    now = utcnow()
+    if _is_lock_active(task, now) and (actor_id is None or task.edit_lock_user_id != actor_id):
+        raise RuntimeError("Task is locked by another user")
+
+    task.archived_at = None
+    task.archived_by = None
+    task.archive_reason = None
+    task.updated_at = now
+    task.version += 1
+    if actor_id and task.id is not None:
+        db.add(TaskActivity(
+            company_id=company_id,
+            task_id=task.id,
+            actor_id=actor_id,
+            event_type="task_restored",
+            source_client="web",
+        ))
+    await db.flush()
+    await db.refresh(task)
+    return task
+
+
+async def _lock_task_for_mutation(
+    db: AsyncSession,
+    task_id: int,
+    company_id: int,
+    *,
+    expected_version: Optional[int] = None,
+) -> Optional[Task]:
+    """Load a live task under a row lock and enforce an optional snapshot."""
+
+    result = await db.execute(
+        select(Task)
+        .where(
+            Task.id == task_id,
+            Task.company_id == company_id,
+            Task.archived_at.is_(None),
+        )
+        .with_for_update()
+    )
+    task = result.scalar_one_or_none()
+    if task is None:
+        return None
+    if expected_version is not None and task.version != expected_version:
+        raise TaskVersionConflict(
+            f"A tarefa foi alterada por outra pessoa. Versão atual: {task.version}."
+        )
+    return task
+
+
+async def get_active_checklist_template(
+    db: AsyncSession,
+    company_id: int,
+    responsibility_id: Optional[int],
+) -> Optional[TaskChecklistTemplate]:
+    """Resolve the active checklist template for a responsibility."""
+
+    if responsibility_id is None:
+        return None
+    try:
+        result = await db.execute(
+            select(TaskChecklistTemplate).where(
+                TaskChecklistTemplate.company_id == company_id,
+                TaskChecklistTemplate.responsibility_id == responsibility_id,
+                TaskChecklistTemplate.is_active.is_(True),
+            )
+        )
+    except OperationalError as exc:
+        # Existing installations can be upgraded independently of the task
+        # workflow migration. Do not make task creation fail in that window.
+        if "task_checklist_templates" not in str(exc).lower():
+            raise
+        return None
+    return result.scalar_one_or_none()
+
+
+async def _seed_initial_checklist(
+    db: AsyncSession,
+    task: Task,
+    explicit_subtasks: list[Any],
+) -> Optional[int]:
+    """Copy a template (or explicit subtasks) into independent task items."""
+
+    if task.id is None:
+        return None
+    try:
+        template = None
+        if not explicit_subtasks:
+            template = await get_active_checklist_template(
+                db,
+                task.company_id,
+                task.responsibility_id,
+            )
+        if template is not None:
+            result = await db.execute(
+                select(TaskChecklistTemplateItem)
+                .where(TaskChecklistTemplateItem.template_id == template.id)
+                .order_by(TaskChecklistTemplateItem.position, TaskChecklistTemplateItem.id)
+            )
+            source_items = list(result.scalars().all())
+        else:
+            source_items = [
+                {
+                    "title": getattr(item, "title", None),
+                    "position": index,
+                    "required": True,
+                    "completed": bool(getattr(item, "completed", False)),
+                }
+                for index, item in enumerate(explicit_subtasks)
+            ]
+        if not source_items:
+            return None
+        now = utcnow()
+        for source in source_items:
+            title = source.title if isinstance(source, TaskChecklistTemplateItem) else source.get("title")
+            title = " ".join(str(title or "").split())
+            if not title:
+                continue
+            position = source.position if isinstance(source, TaskChecklistTemplateItem) else source["position"]
+            required = source.required if isinstance(source, TaskChecklistTemplateItem) else source["required"]
+            completed = False if isinstance(source, TaskChecklistTemplateItem) else bool(source.get("completed", False))
+            db.add(TaskChecklistItem(
+                company_id=task.company_id,
+                task_id=task.id,
+                title=title,
+                position=position,
+                required=bool(required),
+                completed=completed,
+                created_at=now,
+                updated_at=now,
+            ))
+        await db.flush()
+        await _sync_legacy_subtasks_from_checklist(db, task)
+        await db.flush()
+        return template.id if template is not None else 0
+    except OperationalError as exc:
+        if "task_checklist" not in str(exc).lower():
+            raise
+        return None
+
+
+async def get_task_checklist(
+    db: AsyncSession,
+    company_id: int,
+    task_id: int,
+) -> Optional[list[TaskChecklistItem]]:
+    """Return normalized checklist items for a task, or ``None`` if absent."""
+
+    task = await get_task_by_id(db, task_id, company_id)
+    if task is None:
+        return None
+    result = await db.execute(
+        select(TaskChecklistItem)
+        .where(
+            TaskChecklistItem.company_id == company_id,
+            TaskChecklistItem.task_id == task_id,
+        )
+        .order_by(TaskChecklistItem.position, TaskChecklistItem.id)
+    )
+    return list(result.scalars().all())
+
+
+async def _sync_legacy_subtasks_from_checklist(
+    db: AsyncSession,
+    task: Task,
+) -> None:
+    """Keep the JSON projection readable by clients that predate the table."""
+
+    result = await db.execute(
+        select(TaskChecklistItem)
+        .where(
+            TaskChecklistItem.company_id == task.company_id,
+            TaskChecklistItem.task_id == task.id,
+        )
+        .order_by(TaskChecklistItem.position, TaskChecklistItem.id)
+    )
+    task.subtasks = serialize_json_field([
+        {
+            "id": str(item.id),
+            "title": item.title,
+            "completed": item.completed,
+        }
+        for item in result.scalars().all()
+    ])
+
+
+async def create_task_checklist_item(
+    db: AsyncSession,
+    company_id: int,
+    task_id: int,
+    item_data: TaskChecklistItemCreate,
+    *,
+    actor_id: Optional[str],
+    actor_team_id: Optional[str] = None,
+    actor_role: Optional[str] = None,
+    actor_teams: Optional[List[str]] = None,
+    organization_access: Optional[EffectiveAccess] = None,
+) -> Optional[TaskChecklistItem]:
+    """Add a normalized criterion and advance the task aggregate version."""
+
+    task = await _lock_task_for_mutation(
+        db,
+        task_id,
+        company_id,
+        expected_version=item_data.expected_version,
+    )
+    if task is None:
+        return None
+    if not _can_edit_task(task, actor_id, actor_team_id, actor_role, actor_teams, organization_access):
+        raise PermissionError("Você não pode alterar o checklist desta tarefa.")
+    if task.approval_state == "pending":
+        raise TaskWorkflowConflict("A tarefa está em revisão e não pode ser alterada.")
+
+    title = " ".join(item_data.title.split())
+    if not title:
+        raise ValueError("O item do checklist não pode ficar vazio.")
+    position = item_data.position
+    if position is None:
+        max_result = await db.execute(
+            select(func.max(TaskChecklistItem.position)).where(
+                TaskChecklistItem.company_id == company_id,
+                TaskChecklistItem.task_id == task_id,
+            )
+        )
+        current_max = max_result.scalar_one_or_none()
+        position = (int(current_max) + 1) if current_max is not None else 0
+
+    now = utcnow()
+    item = TaskChecklistItem(
+        company_id=company_id,
+        task_id=task_id,
+        title=title,
+        position=position,
+        required=item_data.required,
+        created_at=now,
+        updated_at=now,
+    )
+    db.add(item)
+    task.version += 1
+    task.updated_at = now
+    if actor_id:
+        db.add(TaskActivity(
+            company_id=company_id,
+            task_id=task_id,
+            actor_id=actor_id,
+            event_type="task_checklist_item_added",
+            source_client="web",
+            payload=serialize_json_field({"title": title, "item_position": position}),
+        ))
+    await db.flush()
+    await _sync_legacy_subtasks_from_checklist(db, task)
+    await db.flush()
+    await db.refresh(item)
+    return item
+
+
+async def update_task_checklist_item(
+    db: AsyncSession,
+    company_id: int,
+    task_id: int,
+    item_id: int,
+    item_data: TaskChecklistItemUpdate,
+    *,
+    actor_id: Optional[str],
+    actor_team_id: Optional[str] = None,
+    actor_role: Optional[str] = None,
+    actor_teams: Optional[List[str]] = None,
+    organization_access: Optional[EffectiveAccess] = None,
+) -> Optional[TaskChecklistItem]:
+    """Edit/complete a criterion with the same task-level optimistic lock."""
+
+    expected_version = item_data.expected_version
+    task = await _lock_task_for_mutation(
+        db,
+        task_id,
+        company_id,
+        expected_version=expected_version,
+    )
+    if task is None:
+        return None
+    if not _can_edit_task(task, actor_id, actor_team_id, actor_role, actor_teams, organization_access):
+        raise PermissionError("Você não pode alterar o checklist desta tarefa.")
+    if task.approval_state == "pending":
+        raise TaskWorkflowConflict("A tarefa está em revisão e não pode ser alterada.")
+    result = await db.execute(
+        select(TaskChecklistItem).where(
+            TaskChecklistItem.id == item_id,
+            TaskChecklistItem.company_id == company_id,
+            TaskChecklistItem.task_id == task_id,
+        )
+    )
+    item = result.scalar_one_or_none()
+    if item is None:
+        return None
+
+    changes = item_data.model_dump(exclude_unset=True)
+    changes.pop("expected_version", None)
+    if "title" in changes:
+        title = " ".join(str(changes["title"] or "").split())
+        if not title:
+            raise ValueError("O item do checklist não pode ficar vazio.")
+        item.title = title
+    for field in ("position", "required"):
+        if field in changes:
+            setattr(item, field, changes[field])
+    if "completed" in changes:
+        item.completed = bool(changes["completed"])
+        item.completed_by = actor_id if item.completed else None
+        item.completed_at = utcnow() if item.completed else None
+    now = utcnow()
+    item.updated_at = now
+    task.version += 1
+    task.updated_at = now
+    if actor_id:
+        db.add(TaskActivity(
+            company_id=company_id,
+            task_id=task_id,
+            actor_id=actor_id,
+            event_type="task_checklist_item_updated",
+            source_client="web",
+            payload=serialize_json_field({"item_id": item_id, "changes": changes}),
+        ))
+    await db.flush()
+    await _sync_legacy_subtasks_from_checklist(db, task)
+    await db.flush()
+    await db.refresh(item)
+    return item
+
+
+async def delete_task_checklist_item(
+    db: AsyncSession,
+    company_id: int,
+    task_id: int,
+    item_id: int,
+    *,
+    expected_version: Optional[int] = None,
+    actor_id: Optional[str],
+    actor_team_id: Optional[str] = None,
+    actor_role: Optional[str] = None,
+    actor_teams: Optional[List[str]] = None,
+    organization_access: Optional[EffectiveAccess] = None,
+) -> bool:
+    """Remove a criterion while keeping the task history intact."""
+
+    task = await _lock_task_for_mutation(
+        db,
+        task_id,
+        company_id,
+        expected_version=expected_version,
+    )
+    if task is None:
+        return False
+    if not _can_edit_task(task, actor_id, actor_team_id, actor_role, actor_teams, organization_access):
+        raise PermissionError("Você não pode alterar o checklist desta tarefa.")
+    if task.approval_state == "pending":
+        raise TaskWorkflowConflict("A tarefa está em revisão e não pode ser alterada.")
+    result = await db.execute(
+        select(TaskChecklistItem).where(
+            TaskChecklistItem.id == item_id,
+            TaskChecklistItem.company_id == company_id,
+            TaskChecklistItem.task_id == task_id,
+        )
+    )
+    item = result.scalar_one_or_none()
+    if item is None:
+        return False
+    await db.delete(item)
+    task.version += 1
+    task.updated_at = utcnow()
+    if actor_id:
+        db.add(TaskActivity(
+            company_id=company_id,
+            task_id=task_id,
+            actor_id=actor_id,
+            event_type="task_checklist_item_removed",
+            source_client="web",
+            payload=serialize_json_field({"item_id": item_id}),
+        ))
+    await db.flush()
+    await _sync_legacy_subtasks_from_checklist(db, task)
+    await db.flush()
+    return True
+
+
+async def _dependency_cycle_exists(
+    db: AsyncSession,
+    company_id: int,
+    *,
+    task_id: int,
+    depends_on_task_id: int,
+) -> bool:
+    """Check whether adding ``task -> prerequisite`` would create a cycle."""
+
+    result = await db.execute(
+        select(TaskDependency.task_id, TaskDependency.depends_on_task_id).where(
+            TaskDependency.company_id == company_id,
+        )
+    )
+    graph: dict[int, set[int]] = {}
+    for source, target in result.all():
+        graph.setdefault(int(source), set()).add(int(target))
+    pending = [depends_on_task_id]
+    visited: set[int] = set()
+    while pending:
+        current = pending.pop()
+        if current == task_id:
+            return True
+        if current in visited:
+            continue
+        visited.add(current)
+        pending.extend(graph.get(current, ()))
+    return False
+
+
+async def get_task_dependencies(
+    db: AsyncSession,
+    company_id: int,
+    task_id: int,
+) -> Optional[list[tuple[TaskDependency, Task]]]:
+    """Return prerequisites together with their current task state."""
+
+    task = await get_task_by_id(db, task_id, company_id)
+    if task is None:
+        return None
+    result = await db.execute(
+        select(TaskDependency, Task)
+        .join(Task, Task.id == TaskDependency.depends_on_task_id)
+        .where(
+            TaskDependency.company_id == company_id,
+            TaskDependency.task_id == task_id,
+            Task.company_id == company_id,
+            Task.archived_at.is_(None),
+        )
+        .order_by(TaskDependency.created_at, TaskDependency.id)
+    )
+    return list(result.all())
+
+
+async def create_task_dependency(
+    db: AsyncSession,
+    company_id: int,
+    task_id: int,
+    dependency_data: TaskDependencyCreate,
+    *,
+    actor_id: Optional[str],
+    actor_team_id: Optional[str] = None,
+    actor_role: Optional[str] = None,
+    actor_teams: Optional[List[str]] = None,
+    organization_access: Optional[EffectiveAccess] = None,
+) -> Optional[TaskDependency]:
+    """Add a prerequisite relationship after validating scope and cycles."""
+
+    task = await _lock_task_for_mutation(
+        db,
+        task_id,
+        company_id,
+        expected_version=dependency_data.expected_version,
+    )
+    if task is None:
+        return None
+    if not _can_edit_task(task, actor_id, actor_team_id, actor_role, actor_teams, organization_access):
+        raise PermissionError("Você não pode alterar as dependências desta tarefa.")
+    if task.approval_state == "pending":
+        raise TaskWorkflowConflict("A tarefa está em revisão e não pode ser alterada.")
+    if task_id == dependency_data.depends_on_task_id:
+        raise ValueError("Uma tarefa não pode depender de si mesma.")
+    prerequisite = await get_task_by_id(db, dependency_data.depends_on_task_id, company_id)
+    if prerequisite is None:
+        raise ValueError("A tarefa predecessora não foi encontrada.")
+    if not can_view_task(
+        prerequisite,
+        actor_id=actor_id,
+        actor_role=actor_role,
+        actor_teams=actor_teams,
+        actor_is_superuser=actor_role in {"admin", "administrator", "administrador"},
+        organization_access=organization_access,
+    ):
+        raise ValueError("A tarefa predecessora não foi encontrada.")
+    if await _dependency_cycle_exists(
+        db,
+        company_id,
+        task_id=task_id,
+        depends_on_task_id=dependency_data.depends_on_task_id,
+    ):
+        raise ValueError("A dependência criaria um ciclo entre tarefas.")
+    result = await db.execute(
+        select(TaskDependency).where(
+            TaskDependency.company_id == company_id,
+            TaskDependency.task_id == task_id,
+            TaskDependency.depends_on_task_id == dependency_data.depends_on_task_id,
+        )
+    )
+    existing = result.scalar_one_or_none()
+    if existing is not None:
+        return existing
+    now = utcnow()
+    dependency = TaskDependency(
+        company_id=company_id,
+        task_id=task_id,
+        depends_on_task_id=dependency_data.depends_on_task_id,
+        dependency_type=dependency_data.dependency_type,
+        created_by=actor_id,
+        created_at=now,
+    )
+    db.add(dependency)
+    task.version += 1
+    task.updated_at = now
+    if actor_id:
+        db.add(TaskActivity(
+            company_id=company_id,
+            task_id=task_id,
+            actor_id=actor_id,
+            event_type="task_dependency_added",
+            source_client="web",
+            payload=serialize_json_field({"depends_on_task_id": prerequisite.id}),
+        ))
+    await db.flush()
+    await db.refresh(dependency)
+    return dependency
+
+
+async def delete_task_dependency(
+    db: AsyncSession,
+    company_id: int,
+    task_id: int,
+    dependency_id: int,
+    *,
+    expected_version: Optional[int] = None,
+    actor_id: Optional[str],
+    actor_team_id: Optional[str] = None,
+    actor_role: Optional[str] = None,
+    actor_teams: Optional[List[str]] = None,
+    organization_access: Optional[EffectiveAccess] = None,
+) -> bool:
+    """Remove a prerequisite relationship."""
+
+    task = await _lock_task_for_mutation(
+        db,
+        task_id,
+        company_id,
+        expected_version=expected_version,
+    )
+    if task is None:
+        return False
+    if not _can_edit_task(task, actor_id, actor_team_id, actor_role, actor_teams, organization_access):
+        raise PermissionError("Você não pode alterar as dependências desta tarefa.")
+    if task.approval_state == "pending":
+        raise TaskWorkflowConflict("A tarefa está em revisão e não pode ser alterada.")
+    result = await db.execute(
+        select(TaskDependency).where(
+            TaskDependency.id == dependency_id,
+            TaskDependency.company_id == company_id,
+            TaskDependency.task_id == task_id,
+        )
+    )
+    dependency = result.scalar_one_or_none()
+    if dependency is None:
+        return False
+    await db.delete(dependency)
+    task.version += 1
+    task.updated_at = utcnow()
+    if actor_id:
+        db.add(TaskActivity(
+            company_id=company_id,
+            task_id=task_id,
+            actor_id=actor_id,
+            event_type="task_dependency_removed",
+            source_client="web",
+            payload=serialize_json_field({"dependency_id": dependency_id}),
+        ))
+    await db.flush()
+    return True
+
+
+async def assert_task_completion_ready(
+    db: AsyncSession,
+    company_id: int,
+    task_id: int,
+) -> None:
+    """Enforce persisted checklist and prerequisite gates for completion."""
+
+    pending_checklist: list[str] = []
+    try:
+        checklist_result = await db.execute(
+            select(TaskChecklistItem.title).where(
+                TaskChecklistItem.company_id == company_id,
+                TaskChecklistItem.task_id == task_id,
+                TaskChecklistItem.required.is_(True),
+                TaskChecklistItem.completed.is_(False),
+            )
+        )
+        pending_checklist = [str(title) for title in checklist_result.scalars().all()]
+    except OperationalError as exc:
+        # Keep old test/dev databases usable until the additive migration is
+        # applied. Production databases should always have this table.
+        if "task_checklist_items" not in str(exc).lower():
+            raise
+    if pending_checklist:
+        raise TaskWorkflowConflict(
+            "Verifique todos os itens obrigatórios do checklist antes de concluir."
+        )
+
+    blocked_by: list[str] = []
+    try:
+        dependency_result = await db.execute(
+            select(TaskDependency, Task)
+            .join(Task, Task.id == TaskDependency.depends_on_task_id)
+            .where(
+                TaskDependency.company_id == company_id,
+                TaskDependency.task_id == task_id,
+                Task.company_id == company_id,
+                Task.archived_at.is_(None),
+            )
+        )
+        blocked_by = [
+            prerequisite.title
+            for _, prerequisite in dependency_result.all()
+            if prerequisite.status != "done"
+        ]
+    except OperationalError as exc:
+        if "task_dependencies" not in str(exc).lower():
+            raise
+    if blocked_by:
+        raise TaskWorkflowConflict(
+            "Conclua as tarefas predecessoras antes de concluir esta entrega."
+        )
 
 
 # =============================================================================
@@ -1062,6 +2115,14 @@ def task_to_response(task: Task) -> dict:
         "approval_decided_by": task.approval_decided_by,
         "approval_decided_at": task.approval_decided_at,
         "approval_reason": task.approval_reason,
+        "version": task.version,
+        "archived_at": task.archived_at,
+        "archived_by": task.archived_by,
+        "archive_reason": task.archive_reason,
+        "blocked_from_status": task.blocked_from_status,
+        "blocked_at": task.blocked_at,
+        "blocked_by": task.blocked_by,
+        "blocked_reason": task.blocked_reason,
         "start_date": task.start_date,
         "due_date": task.due_date,
         "completed_at": task.completed_at,
@@ -1069,6 +2130,7 @@ def task_to_response(task: Task) -> dict:
         "visibility_scope": task.visibility_scope,
         "owner_id": task.owner_id,
         "team_id": task.team_id,
+        "responsibility_id": task.responsibility_id,
         "edit_lock_user_id": task.edit_lock_user_id,
         "edit_lock_at": task.edit_lock_at,
         "tags": deserialize_json_field(task.tags, []),
@@ -1082,10 +2144,34 @@ def task_to_response(task: Task) -> dict:
 def _validate_visibility(scope: str, owner_id: Optional[str], team_id: Optional[str]) -> None:
     if scope not in {"general", "team", "personal", "private"}:
         raise ValueError("invalid visibility scope")
-    if scope in {"personal", "private"} and not owner_id:
-        raise ValueError("owner_id is required for personal scope")
     if scope == "team" and not team_id:
         raise ValueError("team_id is required for team scope")
+    if scope in {"personal", "private"} and not owner_id:
+        raise ValueError("owner_id is required for personal scope")
+
+
+async def _validate_task_responsibility(
+    db: AsyncSession,
+    responsibility_id: Optional[int],
+    company_id: int,
+    team_id: Optional[str],
+) -> None:
+    """Ensure a task references an active responsibility in its company."""
+
+    if responsibility_id is None:
+        return
+    result = await db.execute(
+        select(OperationalResponsibility).where(
+            OperationalResponsibility.id == responsibility_id,
+            OperationalResponsibility.company_id == company_id,
+            OperationalResponsibility.is_active.is_(True),
+        )
+    )
+    responsibility = result.scalar_one_or_none()
+    if responsibility is None:
+        raise ValueError("Responsabilidade não encontrada na empresa atual.")
+    if responsibility.team_id is not None and str(responsibility.team_id) != str(team_id or ""):
+        raise ValueError("A responsabilidade selecionada pertence a outro time.")
 
 
 def _can_edit_task(

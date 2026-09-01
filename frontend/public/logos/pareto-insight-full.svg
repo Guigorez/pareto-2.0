@@ -1,0 +1,57 @@
+<svg
+  xmlns="http://www.w3.org/2000/svg"
+  viewBox="0 0 920 256"
+  role="img"
+  aria-labelledby="pareto-insight-full-title pareto-insight-full-description"
+>
+  <title id="pareto-insight-full-title">Pareto</title>
+  <desc id="pareto-insight-full-description">
+    Logo Pareto completa com símbolo de insight e assinatura vetorial.
+  </desc>
+
+  <!-- P solo: visão, foco e inteligência -->
+  <g>
+    <path
+      fill="none"
+      stroke="#18181B"
+      stroke-linecap="round"
+      stroke-linejoin="round"
+      stroke-width="28"
+      d="M58 222V34h84c46 0 76 28 76 70s-30 70-76 70H58"
+    />
+    <path
+      fill="none"
+      stroke="#18181B"
+      stroke-linejoin="round"
+      stroke-width="8"
+      d="M96 104c13-19 30-29 52-29s39 10 52 29c-13 19-30 29-52 29s-39-10-52-29Z"
+    />
+    <circle cx="148" cy="104" r="14" fill="#0A72EF" />
+  </g>
+
+  <!-- ARETO: assinatura geométrica semibold desenhada em vetor -->
+  <g fill="#18181B">
+    <!-- A -->
+    <path
+      fill-rule="evenodd"
+      d="m326 68 55 120h-27l-11-26h-46l-11 26h-27l55-120h12Zm-6 39-14 34h28l-14-34Z"
+      clip-rule="evenodd"
+    />
+
+    <!-- R -->
+    <path d="M405 68h62c35 0 55 16 55 43 0 20-12 34-32 40l37 37h-35l-34-34h-27v34h-26V68Zm26 23v40h35c19 0 29-7 29-20s-10-20-29-20h-35Z" />
+
+    <!-- E -->
+    <path d="M550 68h91v23h-65v25h58v22h-58v27h67v23h-93V68Z" />
+
+    <!-- T -->
+    <path d="M662 68h112v24h-43v96h-26V92h-43V68Z" />
+
+    <!-- O -->
+    <path
+      fill-rule="evenodd"
+      d="M851 65c40 0 69 26 69 63s-29 63-69 63-69-26-69-63 29-63 69-63Zm0 24c-25 0-42 16-42 39s17 39 42 39 42-16 42-39-17-39-42-39Z"
+      clip-rule="evenodd"
+    />
+  </g>
+</svg>

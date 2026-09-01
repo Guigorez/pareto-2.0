@@ -1,20 +1,21 @@
 "use client"
 
-import { CalendarDays, CheckCircle2, ChevronRight, CircleAlert } from "lucide-react"
+import { BriefcaseBusiness, CalendarDays, CheckCircle2, ChevronRight, CircleAlert } from "lucide-react"
 
 import { cn } from "@/lib/utils"
 
-import type { WorkItem, WorkTag } from "./types"
-import { boardStatus, formatDueDate, isOverdue, PRIORITY_META, WORKFLOW_COLUMNS } from "./work-config"
+import type { TaskResponsibility, WorkItem, WorkTag } from "./types"
+import { boardStatus, formatDueDate, isOverdue, PRIORITY_META, responsibilityName, WORKFLOW_COLUMNS } from "./work-config"
 import { WorkTags } from "./work-tags"
 
 interface WorkListProps {
   items: WorkItem[]
   tagDefinitions?: WorkTag[]
+  responsibilityDefinitions?: TaskResponsibility[]
   onOpen: (item: WorkItem) => void
 }
 
-export function WorkList({ items, tagDefinitions = [], onOpen }: WorkListProps) {
+export function WorkList({ items, tagDefinitions = [], responsibilityDefinitions = [], onOpen }: WorkListProps) {
   return (
     <div className="space-y-4">
       {WORKFLOW_COLUMNS.map((column) => {
@@ -35,6 +36,7 @@ export function WorkList({ items, tagDefinitions = [], onOpen }: WorkListProps) 
               {columnItems.map((item) => {
                 const overdue = isOverdue(item)
                 const completed = item.subtasks.filter((subtask) => subtask.completed).length
+                const responsibility = responsibilityName(item, responsibilityDefinitions)
                 return (
                   <button
                     key={item.id}
@@ -55,6 +57,7 @@ export function WorkList({ items, tagDefinitions = [], onOpen }: WorkListProps) 
                       </div>
                       <div className="mt-1 flex flex-wrap items-center gap-3 text-[11px] text-muted-foreground">
                         <span>{item.project || "Sem projeto"}</span>
+                        {responsibility ? <span className="inline-flex min-w-0 items-center gap-1 text-primary/75"><BriefcaseBusiness className="size-3 shrink-0" /><span className="max-w-52 truncate">{responsibility}</span></span> : null}
                         <span className={cn("inline-flex items-center gap-1 font-mono", overdue && "font-semibold text-rose-600 dark:text-rose-400")}>
                           <CalendarDays className="size-3" /> {overdue ? "Atrasada" : formatDueDate(item.due_date)}
                         </span>

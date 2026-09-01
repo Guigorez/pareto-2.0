@@ -6,8 +6,7 @@ Data: 31 de agosto de 2026
 
 ## Estado atual
 
-Já existe uma primeira implementação local, ainda não consolidada nem
-publicada:
+Já existe uma primeira implementação publicada, ainda em validação funcional:
 
 - `authority_level` foi adicionado ao vínculo de pessoa com time;
 - a migration aditiva `20260831120000_add_team_authority_level.py` foi criada;
@@ -30,6 +29,13 @@ publicada:
   visões Quadro, Tabela e Lista;
 - a seleção de supervisor aceita o time da demanda e retorna somente
   autoridades elegíveis naquele time, mantendo a validação final no salvamento;
+- a edição de tarefas oferece distribuição para uma ou mais pessoas elegíveis
+  do time, com consulta própria de candidatos e bloqueio final no backend;
+- tarefas agora podem apontar para uma responsabilidade operacional ativa;
+  o vínculo é validado pela empresa e pelo time, aparece no editor e integra o
+  pacote determinístico usado pelo Meu Dia, widget e IA;
+- a responsabilidade vinculada também aparece de forma compacta nas visões
+  Quadro, Tabela e Lista, mantendo o contexto visível sem abrir o modal;
 - o primeiro lote da Fase 4 começou pelo Financeiro: lançamentos, categorias,
   DRE, anexos e leitura de boletos agora exigem capacidades explícitas no
   backend;
@@ -318,6 +324,11 @@ responsabilidade sensível será presumida apenas pela equipe.
 - toda mudança gera auditoria;
 - uma cobertura distribui responsabilidades entre várias pessoas.
 
+Checkpoint executado: a tela de Organização & Acessos deixou o fluxo de
+`Papel` fora da experiência principal. O administrador trabalha com Time,
+Função no time, Responsabilidades e Coberturas; `AccessRole` permanece apenas
+como ponte técnica de migração enquanto existirem registros legados.
+
 ## 7. Fase 3 — Tarefas como piloto
 
 Tarefas será o primeiro domínio porque já possui o novo resolvedor parcialmente
@@ -512,6 +523,12 @@ Superpoderes:
 Gate: Expedição/Etiquetas e Custos LisaLog já são módulos visuais separados,
 mesmo que compartilhem serviços internos.
 
+Checkpoint executado: movimentos e perfis de inventário, visibilidade e grupos
+de produtos, sincronização manual com o ERP e assistência técnica já exigem
+capacidades explícitas nas mutações. A leitura continua separada da alteração;
+validação de interface e testes com usuários reais permanecem como fechamento
+do lote.
+
 ### Lote 4D — Marketing
 
 Responsabilidades prioritárias:
@@ -532,6 +549,11 @@ Superpoderes:
 - redistribuir campanhas.
 
 Gate: consultar indicadores não concede editar gasto nem reprocessar histórico.
+
+Checkpoint executado: grupos ADS, gastos, importação CSV, reprocessamento de
+histórico e reconstrução do perfil de segurança agora passam por capacidades
+específicas no backend. A consulta permanece liberada separadamente; validação
+de interface e testes com usuários reais continuam pendentes.
 
 ### Lote 4E — Comercial e Planejamento Integrado
 
@@ -555,6 +577,12 @@ Superpoderes:
 - autorizar sincronização/reprocessamento.
 
 Gate: S&OP possui versões e aprovação; a Nala trabalha somente sobre rascunho.
+
+Checkpoint executado: ressincronização de vendas, metas, registros de
+acompanhamento, abas/produtos do S&OP, alvos e exportação de compras agora
+exigem capacidades específicas. As análises continuam de consulta; ações de
+IA que forçam uma nova execução exigem `ai.execute_analysis`. Validação de
+interface e testes com usuários reais permanecem pendentes.
 
 ## 9. Fase 5 — Navegação e inteligência determinística
 
@@ -647,6 +675,12 @@ referências do módulo
 ```
 
 A IA recebe somente esse pacote, não a página inteira nem todo o histórico.
+
+Checkpoint executado: `GET /tasks/{task_id}/context` agora compõe um pacote
+compacto e autorizado com tarefa, plano de foco, subtarefas, responsáveis,
+riscos derivados, campos ausentes, ações permitidas e atividade recente. A
+resposta é determinística e não inventa dependências ainda não persistidas;
+web, widget e IA podem consumir exatamente a mesma fonte.
 
 ### 9.5 Gate de refinamento
 
