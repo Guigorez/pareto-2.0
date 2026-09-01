@@ -33,7 +33,7 @@ def upgrade() -> None:
     for name, column_type, default in additions:
         if name in columns:
             continue
-        kwargs = {"nullable": name == "version"}
+        kwargs = {"nullable": name != "version"}
         if name == "version":
             kwargs["server_default"] = sa.text("1")
         op.add_column("tasks", sa.Column(name, column_type, **kwargs))

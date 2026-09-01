@@ -401,6 +401,8 @@ class SOPMatrixRow(BaseModel):
     product_name: str
     initial_stock: int
     unit_cost: float
+    unit_cbm: float = 0.0
+    units_per_pallet: int = 1
     months: List[SOPMonthData]
 
 
@@ -703,12 +705,56 @@ def get_sop_matrix(
         inv_item = inventory_map.get(mat_id)
         unit_cost = inv_item.cost_price if inv_item else 0.0
         
+        # CBM e Paletes
+        cbm_lookup = {
+            "5008": (0.029484, 61),
+            "5009": (0.029484, 61),
+            "5004": (0.030996, 58),
+            "5005": (0.030996, 58),
+            "5010": (0.055242, 32),
+            "5011": (0.055242, 32),
+            "5006": (0.070587, 25),
+            "5007": (0.070587, 25),
+            "5018": (0.0163724, 109),
+            "5019": (0.0163724, 109),
+            "5012": (0.02132688, 84),
+            "5013": (0.02132688, 84),
+            "5002": (0.03324038, 54),
+            "5003": (0.03324038, 54),
+            "5016": (0.03324038, 54),
+            "5017": (0.03324038, 54),
+            "5014": (0.05229683, 34),
+            "5015": (0.05229683, 34),
+            "5000": (0.06037535, 29),
+            "5001": (0.06037535, 29),
+        }
+        unit_cbm, units_per_pallet = (0.035, 50)
+        if clean_sku in cbm_lookup:
+            unit_cbm, units_per_pallet = cbm_lookup[clean_sku]
+        elif catalog_item and catalog_item.carton_cbm and catalog_item.quantity_per_carton:
+            unit_cbm = catalog_item.carton_cbm / catalog_item.quantity_per_carton
+            units_per_pallet = 50
+        else:
+            name_l = (display_name or "").lower()
+            if "2.5l" in name_l or "2,5l" in name_l:
+                unit_cbm, units_per_pallet = (0.02132688, 84)
+            elif "2l" in name_l:
+                unit_cbm, units_per_pallet = (0.0163724, 109)
+            elif "4.5l" in name_l or "4,5l" in name_l:
+                unit_cbm, units_per_pallet = (0.03324038, 54)
+            elif "8l" in name_l:
+                unit_cbm, units_per_pallet = (0.05229683, 34)
+            elif "12l" in name_l:
+                unit_cbm, units_per_pallet = (0.06037535, 29)
+
         rows.append(SOPMatrixRow(
             material_id=mat_id,
             product_sku=clean_sku or str(mat_id),
             product_name=display_name,
             initial_stock=initial_stock,
             unit_cost=unit_cost,
+            unit_cbm=unit_cbm,
+            units_per_pallet=units_per_pallet,
             months=months_data
         ))
 

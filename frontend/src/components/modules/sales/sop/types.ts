@@ -42,6 +42,8 @@ export interface SOPMatrixRow {
     product_name: string;
     initial_stock: number;
     unit_cost: number;
+    unit_cbm?: number;
+    units_per_pallet?: number;
     months: SOPMonthData[];
 }
 

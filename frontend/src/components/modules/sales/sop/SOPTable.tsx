@@ -28,6 +28,11 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { SOPMatrixRow, SOPMonthData, SOPSheet, NalaMonthlyAdjustment } from "./types";
+import { 
+  getProductCbmMetrics, 
+  calculatePurchaseCbm, 
+  CONTAINER_40HC_CAPACITY_CBM 
+} from "./cbm-constants";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import {
@@ -626,6 +631,9 @@ const SupplyRow = memo(function SupplyRow({
         const storageRateUnit = 2.50; // R$ 2,50/un/mês (taxa média de armazenagem e posse)
         const storageCost = stockUnitsSafe * storageRateUnit;
 
+        const cbmMetrics = getProductCbmMetrics(row.material_id, row.product_sku, row.product_name, row.unit_cbm, row.units_per_pallet);
+        const cbmCalc = calculatePurchaseCbm(effectivePurchase, cbmMetrics, unitCost);
+
         return (
           <td
             key={mIdx}
@@ -665,7 +673,10 @@ const SupplyRow = memo(function SupplyRow({
                         <span>+{effectivePurchase}</span>
                       </span>
                     ) : hasPurchase ? (
-                      <span className="inline-flex items-center gap-0.5 px-1 py-0.2 rounded bg-emerald-100 dark:bg-emerald-900/60 text-emerald-800 dark:text-emerald-300 text-[9px] font-mono font-bold">
+                      <span 
+                        className="inline-flex items-center gap-0.5 px-1 py-0.2 rounded bg-emerald-100 dark:bg-emerald-900/60 text-emerald-800 dark:text-emerald-300 text-[9px] font-mono font-bold"
+                        title={`Volume CBM: ${cbmCalc.totalCbm.toFixed(2)} m³ (${cbmCalc.container40hcPct.toFixed(1)}% 40HC)`}
+                      >
                         <Ship className="w-2.5 h-2.5 text-emerald-600" />
                         <span>+{effectivePurchase}</span>
                       </span>
@@ -702,7 +713,7 @@ const SupplyRow = memo(function SupplyRow({
 
               <PopoverContent
                 side="top"
-                className="w-76 p-4 text-xs shadow-2xl border-border bg-white dark:bg-zinc-900 text-foreground space-y-3 rounded-xl z-50 font-sans"
+                className="w-80 p-4 text-xs shadow-2xl border-border bg-white dark:bg-zinc-900 text-foreground space-y-3 rounded-xl z-50 font-sans"
               >
                 <div className="flex items-center justify-between border-b border-border/60 pb-2">
                   <div className="flex items-center gap-1.5 font-bold text-foreground text-xs">
@@ -750,12 +761,97 @@ const SupplyRow = memo(function SupplyRow({
                       {health.status === "rupture" ? "Ruptura Prevista" : `${health.coverageDays} dias (${health.coverageMonths.toFixed(1)}m)`}
                     </span>
                   </div>
-                  {hasPurchase && (
-                    <div className="flex justify-between border-t border-border/40 pt-1 text-emerald-700 dark:text-emerald-400 font-semibold">
-                      <span>Chegada Planejada:</span>
-                      <span>+{effectivePurchase} un (Contêiner)</span>
+                </div>
+
+                {/* ── CARD INTERATIVO DE COMPRAS & CBM EM TEMPO REAL ── */}
+                <div className="pt-2 border-t border-border/60">
+                  <div className="p-2.5 rounded-lg border border-emerald-200/80 dark:border-emerald-900/60 bg-emerald-50/60 dark:bg-emerald-950/30 space-y-2.5">
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-center gap-1.5 font-bold text-emerald-900 dark:text-emerald-200 text-xs">
+                        <Ship className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+                        <span>Chegada Planejada</span>
+                      </div>
+                      <span className="text-[9.5px] font-mono font-semibold text-emerald-700 dark:text-emerald-400 bg-emerald-100/80 dark:bg-emerald-900/50 px-1.5 py-0.5 rounded border border-emerald-200 dark:border-emerald-800">
+                        40HC (68 m³)
+                      </span>
                     </div>
-                  )}
+
+                    {/* Input de Edição de Compra em Tempo Real */}
+                    <div className="flex items-center justify-between gap-2 bg-white dark:bg-zinc-900 border border-border rounded-md p-1.5 shadow-2xs">
+                      <span className="text-[10.5px] font-sans text-muted-foreground font-medium">Quantidade:</span>
+                      <div className="flex items-center gap-1">
+                        <input
+                          type="number"
+                          min="0"
+                          step="1"
+                          value={m.planned_purchase_qty || ""}
+                          onChange={(e) => {
+                            const val = parseInt(e.target.value) || 0;
+                            onUpdateMonth(row.material_id, m.year, m.month, {
+                              planned_purchase_qty: val,
+                            });
+                          }}
+                          className="w-20 text-right font-mono font-bold text-xs text-foreground bg-transparent border-0 outline-none p-0 focus:ring-1 focus:ring-emerald-500 rounded px-1"
+                          placeholder="0"
+                          title="Digite a quantidade a importar"
+                        />
+                        <span className="text-[10px] text-muted-foreground font-mono">un</span>
+                      </div>
+                    </div>
+
+                    {/* Feedback e Cálculos em Tempo Real */}
+                    {effectivePurchase > 0 ? (
+                      <div className="space-y-1.5 pt-0.5 text-[10.5px] font-mono">
+                        <div className="flex justify-between items-center text-foreground">
+                          <span className="text-muted-foreground font-sans">Volume Total (CBM):</span>
+                          <span className="font-bold text-emerald-700 dark:text-emerald-300">
+                            {cbmCalc.totalCbm.toFixed(2)} m³
+                          </span>
+                        </div>
+
+                        {/* Barra Visual de Ocupação de Contêiner */}
+                        <div className="space-y-1">
+                          <div className="flex justify-between items-center text-[10px]">
+                            <span className="text-muted-foreground font-sans">Ocupação Contêiner 40HC:</span>
+                            <span className={cn("font-bold font-mono", cbmCalc.container40hcPct > 100 ? "text-amber-600 dark:text-amber-400" : "text-emerald-700 dark:text-emerald-300")}>
+                              {cbmCalc.container40hcPct.toFixed(1)}% ({cbmCalc.containersCountExact.toFixed(2)} contêiner)
+                            </span>
+                          </div>
+                          <div className="w-full h-2 bg-zinc-200 dark:bg-zinc-800 rounded-full overflow-hidden">
+                            <div
+                              style={{ width: `${Math.min(100, cbmCalc.container40hcPct)}%` }}
+                              className={cn(
+                                "h-full rounded-full transition-all duration-300",
+                                cbmCalc.container40hcPct > 100 ? "bg-amber-500" : "bg-emerald-500"
+                              )}
+                            />
+                          </div>
+                        </div>
+
+                        <div className="flex justify-between items-center text-foreground">
+                          <span className="text-muted-foreground font-sans">Paletes Padrão:</span>
+                          <span className="font-semibold text-foreground">
+                            {cbmCalc.totalPallets.toFixed(1)} paletes ({cbmMetrics.unitsPerPallet} un/palete)
+                          </span>
+                        </div>
+
+                        <div className="flex justify-between items-center text-foreground">
+                          <span className="text-muted-foreground font-sans">Custo Estimado (FOB):</span>
+                          <span className="font-bold text-emerald-700 dark:text-emerald-300">
+                            {fmtBrl(cbmCalc.totalCost)}
+                          </span>
+                        </div>
+
+                        <div className="text-[9px] text-muted-foreground/80 text-right pt-1 border-t border-emerald-200/50 dark:border-emerald-900/40 font-mono">
+                          Cubagem unitária: {cbmMetrics.unitCbm.toFixed(4)} m³/un
+                        </div>
+                      </div>
+                    ) : (
+                      <div className="text-[10px] text-muted-foreground text-center py-1 font-sans">
+                        Digite uma quantidade para simular CBM, contêiner e paletes.
+                      </div>
+                    )}
+                  </div>
                 </div>
               </PopoverContent>
             </Popover>
@@ -1446,6 +1542,12 @@ export function SOPTable({
                     )}
                     {months.map((m, mIdx) => {
                       const monthPurchases = filteredRows.reduce((acc, p) => acc + (p.months[mIdx]?.planned_purchase_qty || 0), 0);
+                      const monthCbm = filteredRows.reduce((acc, p) => {
+                        const qty = p.months[mIdx]?.planned_purchase_qty || 0;
+                        const metrics = getProductCbmMetrics(p.material_id, p.product_sku, p.product_name, p.unit_cbm, p.units_per_pallet);
+                        return acc + qty * metrics.unitCbm;
+                      }, 0);
+                      const monthContainerPct = (monthCbm / CONTAINER_40HC_CAPACITY_CBM) * 100;
                       const monthRuptures = filteredRows.filter((p) => (p.months[mIdx]?.projected_stock || 0) < 0).length;
 
                       return (
@@ -1454,9 +1556,18 @@ export function SOPTable({
                             <span className="text-emerald-700 dark:text-emerald-300 font-bold">
                               {monthPurchases > 0 ? `+${monthPurchases.toLocaleString("pt-BR")}` : "0"} un
                             </span>
-                            <span className={cn("text-[8.5px] font-normal", monthRuptures > 0 ? "text-rose-600 font-bold" : "text-muted-foreground")}>
-                              {monthRuptures > 0 ? `${monthRuptures} rupturas` : "0 rupturas"}
-                            </span>
+                            {monthCbm > 0 ? (
+                              <span 
+                                className="text-[8.5px] font-mono text-emerald-800 dark:text-emerald-300 font-semibold"
+                                title={`Volume CBM do Mês: ${monthCbm.toFixed(2)} m³ | Ocupação: ${monthContainerPct.toFixed(1)}% do contêiner 40HC (68 m³)`}
+                              >
+                                {monthCbm.toFixed(1)} m³ ({monthContainerPct.toFixed(0)}%)
+                              </span>
+                            ) : (
+                              <span className={cn("text-[8.5px] font-normal", monthRuptures > 0 ? "text-rose-600 font-bold" : "text-muted-foreground")}>
+                                {monthRuptures > 0 ? `${monthRuptures} rupturas` : "0 rupturas"}
+                              </span>
+                            )}
                           </div>
                         </td>
                       );
