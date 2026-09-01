@@ -1352,37 +1352,12 @@ export function SOPTable({
             </Button>
           )}
 
-          <div className="hidden 2xl:flex items-center gap-2.5 border-l border-border pl-3 text-[10.5px]">
-            <span className="flex items-center gap-1" title="Ruptura prevista de estoque">
-              <span className="w-2.5 h-2.5 rounded bg-[#f87171]" /> Ruptura (&lt; 0)
-            </span>
-            <span className="flex items-center gap-1" title="Estoque crítico menor que 18 dias">
-              <span className="w-2.5 h-2.5 rounded bg-[#ffedd5] border border-[#fed7aa]" /> Crítico (&lt; 18d)
-            </span>
-            <span className="flex items-center gap-1" title="Estoque baixo entre 18 e 35 dias">
-              <span className="w-2.5 h-2.5 rounded bg-[#fef08a]" /> Baixo (&lt; 35d)
-            </span>
-            <span className="flex items-center gap-1" title="Estoque moderado entre 35 e 55 dias">
-              <span className="w-2.5 h-2.5 rounded bg-[#ecfccb]" /> Moderado (&lt; 55d)
-            </span>
-            <span className="flex items-center gap-1" title="Estoque ideal entre 1.8 e 3.2 meses">
-              <span className="w-2.5 h-2.5 rounded bg-[#dcfce7]" /> Ideal (2-3m)
-            </span>
-            <span className="flex items-center gap-1" title="Estoque alto confortável entre 3.2 e 8 meses">
-              <span className="w-2.5 h-2.5 rounded bg-[#86efac]" /> Alto (3-8m)
-            </span>
-            <span className="flex items-center gap-1" title="Superávit de estoque acima de 8 meses">
-              <span className="w-2.5 h-2.5 rounded bg-[#6ee7b7]" /> Superávit (&gt; 8m)
-            </span>
-            <span className="flex items-center gap-1 font-bold">
-              <span className="w-3.5 h-2.5 rounded bg-[#002060] text-[8px] text-white flex items-center justify-center font-mono">+</span> Compra/Contêiner
-            </span>
-            {isNalaPreviewActive && (
-              <span className="flex items-center gap-1 text-purple-600 font-bold">
-                <span className="w-2.5 h-2.5 rounded bg-purple-600 animate-pulse" /> Sugestão Nala
-              </span>
-            )}
-          </div>
+          {isNalaPreviewActive && (
+            <div className="flex items-center gap-1.5 border-l border-border pl-3 text-xs text-purple-600 font-semibold">
+              <span className="w-2.5 h-2.5 rounded-full bg-purple-600 animate-pulse" />
+              <span>Sugestão Nala</span>
+            </div>
+          )}
         </div>
       </div>
 
