@@ -679,7 +679,7 @@ def get_sop_matrix(
             else:
                 prev_m = temp_months[idx - 1]
                 prev_venda = prev_m["c_qty"] if prev_m["is_past"] else prev_m["t_qty"]
-                available_stock = (prev_m["available_stock"] - prev_venda) + planned_purchase
+                available_stock = max(0, prev_m["available_stock"] - prev_venda) + planned_purchase
 
             temp_months.append({
                 "y": y, "m": m,

@@ -716,7 +716,7 @@ const SupplyRow = memo(function SupplyRow({
         } else {
           const prevM = row.months[mIdx - 1];
           const prevSales = prevM.year < currentYear || (prevM.year === currentYear && prevM.month < currentMonth) ? prevM.consolidated_qty : prevM.target_qty;
-          runningStock = runningStock - prevSales + effectivePurchase;
+          runningStock = Math.max(0, runningStock - prevSales) + effectivePurchase;
         }
 
         const effectiveProjectedStock = isNalaPreviewActive ? runningStock : m.projected_stock;
