@@ -112,17 +112,16 @@ const monthShortNames = ["Jan", "Fev", "Mar", "Abr", "Mai", "Jun", "Jul", "Ago",
 const fmtBrl = (v: number) =>
   new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL", minimumFractionDigits: 2 }).format(v);
 
-/** Helper ultra-rápido de semáforo de estoque refinado */
+/** Helper de semáforo de estoque com paleta autêntica Excel */
 function getStockHealth(projectedStock: number, targetSales: number) {
   if (projectedStock <= 0) {
     return {
       status: "rupture",
       label: "Ruptura Prevista",
-      bgClass: "bg-rose-50/70 dark:bg-rose-950/30 hover:bg-rose-100/70 dark:hover:bg-rose-900/40",
-      borderClass: "border-rose-200/80 dark:border-rose-900/60",
-      colorText: "text-rose-600 dark:text-rose-400 font-extrabold",
-      badgeClass: "bg-rose-100 dark:bg-rose-900/60 text-rose-700 dark:text-rose-300 border-rose-200 dark:border-rose-800",
-      dotClass: "bg-rose-500",
+      // Vermelho/Salmão clássico do Excel (#f8696b / #ea9999)
+      bgClass: "bg-[#f87171]/40 dark:bg-rose-950/60 hover:bg-[#f87171]/50",
+      colorText: "text-rose-950 dark:text-rose-100 font-extrabold",
+      badgeClass: "bg-rose-100 text-rose-800 border-rose-300",
       coverageDays: 0,
       coverageMonths: 0,
     };
@@ -131,42 +130,39 @@ function getStockHealth(projectedStock: number, targetSales: number) {
   const coverage = targetSales > 0 ? projectedStock / targetSales : 3.0;
   const days = Math.round(coverage * 30);
 
-  if (coverage < 0.8) {
+  if (coverage < 0.6) {
+    return {
+      status: "critical",
+      label: `Estoque Crítico (${days}d)`,
+      // Laranja/Pêssego clássico do Excel (#f8cbad)
+      bgClass: "bg-[#fb923c]/40 dark:bg-orange-950/60 hover:bg-[#fb923c]/50",
+      colorText: "text-orange-950 dark:text-orange-100 font-bold",
+      badgeClass: "bg-orange-100 text-orange-800 border-orange-300",
+      coverageDays: days,
+      coverageMonths: coverage,
+    };
+  }
+
+  if (coverage < 1.2) {
     return {
       status: "low",
       label: `Estoque Baixo (${days}d)`,
-      bgClass: "bg-amber-50/50 dark:bg-amber-950/20 hover:bg-amber-100/60 dark:hover:bg-amber-900/30",
-      borderClass: "border-amber-200/80 dark:border-amber-900/50",
-      colorText: "text-amber-700 dark:text-amber-400 font-semibold",
-      badgeClass: "bg-amber-100 dark:bg-amber-900/60 text-amber-700 dark:text-amber-300 border-amber-200 dark:border-amber-800",
-      dotClass: "bg-amber-500",
+      // Amarelo clássico do Excel (#ffe699 / #ffeb9c)
+      bgClass: "bg-[#facc15]/40 dark:bg-amber-950/60 hover:bg-[#facc15]/50",
+      colorText: "text-amber-950 dark:text-amber-100 font-bold",
+      badgeClass: "bg-amber-100 text-amber-800 border-amber-300",
       coverageDays: days,
       coverageMonths: coverage,
     };
   }
 
-  if (coverage <= 2.0) {
-    return {
-      status: "healthy",
-      label: `Estoque Saudável (${days}d)`,
-      bgClass: "bg-emerald-50/30 dark:bg-emerald-950/15 hover:bg-emerald-100/40 dark:hover:bg-emerald-900/20",
-      borderClass: "border-emerald-200/50 dark:border-emerald-900/30",
-      colorText: "text-emerald-800 dark:text-emerald-300 font-semibold",
-      badgeClass: "bg-emerald-100 dark:bg-emerald-900/60 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800",
-      dotClass: "bg-emerald-500",
-      coverageDays: days,
-      coverageMonths: coverage,
-    };
-  }
-
+  // Verde clássico do Excel (#a9d08f / #c6efce)
   return {
-    status: "abundant",
-    label: `Abundante (${coverage.toFixed(1)}m)`,
-    bgClass: "bg-slate-50/60 dark:bg-zinc-900/30 hover:bg-slate-100/70 dark:hover:bg-zinc-800/40",
-    borderClass: "border-border/50",
-    colorText: "text-foreground font-semibold",
-    badgeClass: "bg-muted text-muted-foreground border-border",
-    dotClass: "bg-teal-500",
+    status: "healthy",
+    label: `Estoque Saudável (${coverage.toFixed(1)}m)`,
+    bgClass: "bg-[#86efac]/40 dark:bg-emerald-950/60 hover:bg-[#86efac]/50",
+    colorText: "text-emerald-950 dark:text-emerald-100 font-bold",
+    badgeClass: "bg-emerald-100 text-emerald-800 border-emerald-300",
     coverageDays: days,
     coverageMonths: coverage,
   };
@@ -409,8 +405,8 @@ const CommercialRow = memo(function CommercialRow({
           <td
             key={mIdx}
             className={cn(
-              "border-r border-border/60 px-1 py-1 text-center align-middle transition-colors",
-              effectiveHighlight && HIGHLIGHT_PALETTE[effectiveHighlight].bg
+              "border-r border-b border-border/70 p-0 text-center align-middle transition-colors",
+              effectiveHighlight ? HIGHLIGHT_PALETTE[effectiveHighlight].bg : "bg-blue-50/15 dark:bg-blue-950/10 hover:bg-blue-50/30"
             )}
           >
             <Popover>
@@ -424,16 +420,13 @@ const CommercialRow = memo(function CommercialRow({
                     }
                   }}
                   className={cn(
-                    "group/cell relative flex flex-col items-center justify-center min-h-[44px] py-1 px-1.5 rounded-lg border transition-all cursor-pointer select-none",
-                    effectiveHighlight
-                      ? `${HIGHLIGHT_PALETTE[effectiveHighlight].bg} ${HIGHLIGHT_PALETTE[effectiveHighlight].border}`
-                      : "bg-blue-50/20 dark:bg-blue-950/10 border-blue-200/40 dark:border-blue-900/30 hover:border-blue-300 dark:hover:border-blue-800 hover:bg-blue-50/40 hover:shadow-2xs",
+                    "w-full h-full min-h-[52px] flex flex-col items-center justify-center py-1 px-1.5 cursor-pointer select-none hover:brightness-95 transition-all",
                     isHighlightToolActive && "hover:scale-105"
                   )}
                 >
                   {/* Top Input: Meta de Vendas */}
                   {isPast ? (
-                    <span className="text-[11.5px] font-mono font-bold text-foreground leading-none">
+                    <span className="text-[12px] font-mono font-bold text-foreground leading-none">
                       {m.consolidated_qty.toLocaleString("pt-BR")}
                     </span>
                   ) : (
@@ -446,7 +439,7 @@ const CommercialRow = memo(function CommercialRow({
                         })
                       }
                       onClick={(e) => isHighlightToolActive && e.stopPropagation()}
-                      className="w-full text-center text-[11.5px] font-mono font-bold text-blue-700 dark:text-blue-300 bg-transparent border-0 outline-none tabular-nums p-0 leading-none"
+                      className="w-full text-center text-[12px] font-mono font-bold text-blue-800 dark:text-blue-300 bg-transparent border-0 outline-none tabular-nums p-0 leading-none"
                       placeholder="0"
                       title="Meta de Vendas (unidades)"
                     />
@@ -454,11 +447,11 @@ const CommercialRow = memo(function CommercialRow({
 
                   {/* Bottom Input: Preço Unitário Editável */}
                   {isPast ? (
-                    <span className="text-[9px] font-mono text-muted-foreground mt-0.5">
+                    <span className="text-[9.5px] font-mono text-muted-foreground mt-1">
                       {fmtBrl(unitPrice)}
                     </span>
                   ) : (
-                    <div className="flex items-center justify-center text-[9.5px] font-mono text-muted-foreground mt-0.5 hover:text-foreground">
+                    <div className="flex items-center justify-center text-[9.5px] font-mono text-muted-foreground mt-1 hover:text-foreground">
                       <span className="text-[8px] text-muted-foreground/60 mr-0.5">R$</span>
                       <input
                         type="number"
@@ -640,7 +633,7 @@ const SupplyRow = memo(function SupplyRow({
         const unitCost = row.unit_cost || 71.82;
         const stockUnitsSafe = Math.max(0, effectiveProjectedStock);
         const stockValue = stockUnitsSafe * unitCost;
-        const storageRateUnit = 2.50; // R$ 2,50/un/mês (taxa média de armazenagem e posse)
+        const storageRateUnit = 2.50; // R$ 2,50/un/mês
         const storageCost = stockUnitsSafe * storageRateUnit;
 
         const cbmMetrics = getProductCbmMetrics(row.material_id, row.product_sku, row.product_name, row.unit_cbm, row.units_per_pallet);
@@ -650,8 +643,8 @@ const SupplyRow = memo(function SupplyRow({
           <td
             key={mIdx}
             className={cn(
-              "border-r border-border/60 px-1 py-1 text-center align-middle transition-colors",
-              effectiveHighlight && HIGHLIGHT_PALETTE[effectiveHighlight].bg
+              "border-r border-b border-border/70 p-0 text-center align-middle transition-colors",
+              effectiveHighlight ? HIGHLIGHT_PALETTE[effectiveHighlight].bg : health.bgClass
             )}
           >
             <Popover>
@@ -665,12 +658,7 @@ const SupplyRow = memo(function SupplyRow({
                     }
                   }}
                   className={cn(
-                    "group/cell relative flex flex-col items-center justify-center min-h-[44px] py-1 px-1.5 rounded-lg border transition-all cursor-pointer select-none",
-                    effectiveHighlight
-                      ? `${HIGHLIGHT_PALETTE[effectiveHighlight].bg} ${HIGHLIGHT_PALETTE[effectiveHighlight].border}`
-                      : isModifiedByNala
-                      ? "bg-purple-50/80 dark:bg-purple-950/40 border-purple-300 dark:border-purple-800 shadow-2xs"
-                      : `${health.bgClass} ${health.borderClass} hover:shadow-2xs`,
+                    "w-full h-full min-h-[52px] flex flex-col items-center justify-center py-1 px-1.5 cursor-pointer select-none hover:brightness-95 transition-all",
                     isHighlightToolActive && "hover:scale-105"
                   )}
                 >
@@ -678,30 +666,27 @@ const SupplyRow = memo(function SupplyRow({
                   <div className="flex items-center justify-center gap-1 w-full">
                     <span
                       className={cn(
-                        "text-[11.5px] font-mono tabular-nums leading-none tracking-tight",
-                        isRupture ? "text-rose-600 dark:text-rose-400 font-extrabold" : health.colorText
+                        "text-[12px] font-mono tabular-nums leading-none tracking-tight font-bold",
+                        health.colorText
                       )}
                     >
                       {effectiveProjectedStock.toLocaleString("pt-BR")}
                     </span>
-                    {isRupture && (
-                      <span className="w-1.5 h-1.5 rounded-full bg-rose-500 shrink-0" title="Ruptura Prevista" />
-                    )}
                   </div>
 
-                  {/* Bottom: Chegada Planejada ou Entrada */}
-                  <div className="mt-1 flex items-center justify-center w-full min-h-[16px]">
+                  {/* Bottom: Chegada Planejada (Estilo Contêiner Excel: azul marinho ou roxo com texto branco em negrito) */}
+                  <div className="mt-1 flex items-center justify-center w-full min-h-[18px]">
                     {isModifiedByNala ? (
-                      <span className="inline-flex items-center gap-0.5 px-1.5 py-0.2 rounded bg-purple-100 dark:bg-purple-900/60 text-purple-800 dark:text-purple-300 text-[9px] font-mono font-bold border border-purple-200 dark:border-purple-700 animate-pulse">
-                        <Sparkles className="w-2.5 h-2.5 text-purple-600 shrink-0" />
+                      <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-purple-700 text-white text-[9.5px] font-mono font-bold shadow-xs animate-pulse">
+                        <Sparkles className="w-2.5 h-2.5 text-purple-200 shrink-0" />
                         <span>+{effectivePurchase}</span>
                       </span>
                     ) : hasPurchase ? (
                       <span
-                        className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-emerald-100/90 dark:bg-emerald-950/70 border border-emerald-300/70 dark:border-emerald-800/70 text-emerald-800 dark:text-emerald-300 text-[9.5px] font-mono font-bold shadow-2xs group-hover/cell:bg-emerald-200/80 transition-colors"
+                        className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-[#002060] dark:bg-blue-950 text-white text-[9.5px] font-mono font-bold shadow-xs"
                         title={`Volume CBM: ${cbmCalc.totalCbm.toFixed(2)} m³ (${cbmCalc.container40hcPct.toFixed(1)}% 40HC)`}
                       >
-                        <Ship className="w-2.5 h-2.5 text-emerald-600 shrink-0" />
+                        <Ship className="w-2.5 h-2.5 text-blue-200 shrink-0" />
                         <span>+{effectivePurchase}</span>
                       </span>
                     ) : (
@@ -714,7 +699,7 @@ const SupplyRow = memo(function SupplyRow({
                           })
                         }
                         onClick={(e) => isHighlightToolActive && e.stopPropagation()}
-                        className="w-full text-center text-[9px] font-mono text-transparent hover:text-muted-foreground focus:text-foreground hover:bg-black/5 dark:hover:bg-white/5 rounded transition-colors border-0 outline-none p-0 cursor-text leading-tight"
+                        className="w-full text-center text-[9px] font-mono text-transparent hover:text-foreground/70 focus:text-foreground hover:bg-black/10 dark:hover:bg-white/10 rounded transition-colors border-0 outline-none p-0 cursor-text leading-tight"
                         placeholder=""
                         title="Clique para adicionar compra planejada (unidades)"
                       />
@@ -1270,20 +1255,23 @@ export function SOPTable({
 
           <div className="hidden xl:flex items-center gap-3 border-l border-border pl-3 text-[10.5px]">
             <span className="flex items-center gap-1.5">
-              <span className="w-2.5 h-2.5 rounded-full bg-rose-500" /> Ruptura (≤ 0)
+              <span className="w-2.5 h-2.5 rounded bg-[#f87171]" /> Ruptura (≤ 0)
             </span>
             <span className="flex items-center gap-1.5">
-              <span className="w-2.5 h-2.5 rounded-full bg-amber-500" /> Baixo (&lt; 25d)
+              <span className="w-2.5 h-2.5 rounded bg-[#fb923c]" /> Crítico (&lt; 18d)
             </span>
             <span className="flex items-center gap-1.5">
-              <span className="w-2.5 h-2.5 rounded-full bg-emerald-500" /> Saudável (30-60d)
+              <span className="w-2.5 h-2.5 rounded bg-[#facc15]" /> Baixo (&lt; 35d)
             </span>
             <span className="flex items-center gap-1.5">
-              <span className="w-2.5 h-2.5 rounded-full bg-teal-500" /> Abundante (&gt; 60d)
+              <span className="w-2.5 h-2.5 rounded bg-[#86efac]" /> Saudável (Excel)
+            </span>
+            <span className="flex items-center gap-1.5 font-bold">
+              <span className="w-3.5 h-2.5 rounded bg-[#002060] text-[8px] text-white flex items-center justify-center font-mono">+</span> Compra/Contêiner
             </span>
             {isNalaPreviewActive && (
               <span className="flex items-center gap-1.5 text-purple-600 font-bold">
-                <span className="w-2.5 h-2.5 rounded-full bg-purple-600 animate-pulse" /> Sugestão Nala
+                <span className="w-2.5 h-2.5 rounded bg-purple-600 animate-pulse" /> Sugestão Nala
               </span>
             )}
           </div>
