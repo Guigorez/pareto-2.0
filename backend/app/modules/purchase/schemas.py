@@ -1,8 +1,8 @@
 
 from datetime import datetime
-from typing import List, Optional
+from typing import List, Literal, Optional
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 
 # --- NCM Tax ---
@@ -496,6 +496,15 @@ class ImportOperationResponse(ImportOperationBase):
 
     class Config:
         from_attributes = True
+
+class OperationSubmitReviewRequest(BaseModel):
+    notes: Optional[str] = Field(default=None, max_length=2000, description="Observações do solicitante para a revisão.")
+
+
+class OperationReviewDecisionRequest(BaseModel):
+    decision: Literal["approve", "changes_requested", "reopen"] = Field(description="Decisão da supervisão.")
+    notes: Optional[str] = Field(default=None, max_length=2000, description="Parecer técnico ou apontamento de ajustes necessários.")
+
 
 # --- Simulation ---
 class SimulationItem(PurchaseItemBase):

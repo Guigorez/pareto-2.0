@@ -112,6 +112,20 @@ export interface ImportOperation {
     // Dynamic Costs & Layout
     custom_costs?: PurchaseCustomCost[];
 
+    // Formal Approval Lifecycle (Procurement Governance)
+    approval_status?: 'draft' | 'in_review' | 'approved' | 'changes_requested';
+    submitted_by?: string | null;
+    submitted_at?: string | null;
+    submission_notes?: string | null;
+    reviewed_by?: string | null;
+    reviewed_at?: string | null;
+    review_decision?: string | null;
+    review_notes?: string | null;
+    approved_total_fob?: number | null;
+    approved_total_cif?: number | null;
+    approved_total_landed_cost?: number | null;
+    approved_exchange_rate?: number | null;
+
     containers?: PurchaseOrder[]; // Relations
     items?: PurchaseItem[];
 }
@@ -687,5 +701,20 @@ export interface SyncToSOPResponse {
 
 export async function syncOperationsToSOP(operationIds: number[], mode: 'overwrite' | 'add', headers?: Record<string, string>): Promise<SyncToSOPResponse> {
     const response = await api.post<SyncToSOPResponse>('/purchase/sync-to-sop', { operation_ids: operationIds, mode }, { headers });
+    return response.data;
+}
+
+
+export async function submitOperationForReview(operationId: number, notes?: string): Promise<ImportOperation> {
+    const response = await api.post(`/operations/${operationId}/submit-review`, { notes });
+    return response.data;
+}
+
+export async function decideOperationReview(
+    operationId: number,
+    decision: 'approve' | 'changes_requested' | 'reopen',
+    notes?: string
+): Promise<ImportOperation> {
+    const response = await api.post(`/operations/${operationId}/decide`, { decision, notes });
     return response.data;
 }

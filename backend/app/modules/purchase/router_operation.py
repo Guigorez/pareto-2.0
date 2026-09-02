@@ -24,6 +24,8 @@ from app.modules.purchase.schemas import (
     ImportOperationBase,
     ImportOperationResponse,
     ImportOperationUpdate,
+    OperationSubmitReviewRequest,
+    OperationReviewDecisionRequest,
     OperationNoteCreate,
     OperationNoteResponse,
     PurchaseItemCreate,
@@ -360,6 +362,118 @@ async def update_operation(request: Request, operation_id: int, operation_update
         raise HTTPException(status_code=500, detail="Unable to update operation") from e
 
     return db_operation
+
+@router.post("/{operation_id}/submit-review", response_model=ImportOperationResponse)
+async def submit_operation_for_review(
+    request: Request,
+    operation_id: int,
+    payload: OperationSubmitReviewRequest = None,
+    db: AsyncSession = Depends(get_async_session),
+):
+    """Submit an import operation / purchase order for supervisory review."""
+    actor = await require_procurement_capability(request, db, "procurement.operations_manage")
+    company = getattr(request.state, "company", None)
+    if not company:
+        raise HTTPException(status_code=401, detail="Empresa não identificada.")
+    company_id = company["id"]
+
+    try:
+        operation = await service.submit_operation_for_review(
+            db,
+            operation_id=operation_id,
+            company_id=company_id,
+            actor_id=actor.get("id", "anonymous"),
+            notes=payload.notes if payload else None,
+        )
+        if not operation:
+            raise HTTPException(status_code=404, detail="Operação não encontrada")
+        record_audit_event(
+            db,
+            company_id=company_id,
+            action="purchase.operation_submitted_for_review",
+            entity_type="import_operation",
+            entity_id=operation_id,
+            entity_label_snapshot=operation.name,
+            changes={
+                "approval_status": operation.approval_status,
+                "submitted_by": operation.submitted_by,
+                "notes": payload.notes if payload else None,
+            },
+            **audit_request_context(request),
+        )
+        await db.commit()
+        return operation
+    except ValueError as exc:
+        raise HTTPException(status_code=409, detail=str(exc))
+    except Exception as exc:
+        await db.rollback()
+        if isinstance(exc, HTTPException):
+            raise
+        logger.exception("Failed to submit purchase operation %s for review", operation_id)
+        raise HTTPException(status_code=500, detail="Erro ao enviar operação para revisão.") from exc
+
+
+@router.post("/{operation_id}/decide", response_model=ImportOperationResponse)
+async def decide_operation_review(
+    request: Request,
+    operation_id: int,
+    payload: OperationReviewDecisionRequest,
+    db: AsyncSession = Depends(get_async_session),
+):
+    """Approve, request changes or reopen an import operation review."""
+    actor = await require_procurement_capability(request, db, "procurement.operations_manage")
+    company = getattr(request.state, "company", None)
+    if not company:
+        raise HTTPException(status_code=401, detail="Empresa não identificada.")
+    company_id = company["id"]
+
+    try:
+        operation = await service.decide_operation_review(
+            db,
+            operation_id=operation_id,
+            company_id=company_id,
+            decision=payload.decision,
+            actor_id=actor.get("id", "anonymous"),
+            actor_role=actor.get("role"),
+            notes=payload.notes,
+            is_superuser=actor.get("is_superuser", False),
+        )
+        if not operation:
+            raise HTTPException(status_code=404, detail="Operação não encontrada")
+        record_audit_event(
+            db,
+            company_id=company_id,
+            action="purchase.operation_review_decided",
+            entity_type="import_operation",
+            entity_id=operation_id,
+            entity_label_snapshot=operation.name,
+            changes={
+                "decision": payload.decision,
+                "approval_status": operation.approval_status,
+                "reviewed_by": operation.reviewed_by,
+                "notes": payload.notes,
+                "snapshot": {
+                    "total_fob": operation.approved_total_fob,
+                    "total_cif": operation.approved_total_cif,
+                    "total_landed_cost": operation.approved_total_landed_cost,
+                    "exchange_rate": operation.approved_exchange_rate,
+                } if payload.decision == "approve" else None,
+            },
+            **audit_request_context(request),
+        )
+        await db.commit()
+        return operation
+    except PermissionError as exc:
+        raise HTTPException(status_code=403, detail=str(exc))
+    except ValueError as exc:
+        raise HTTPException(status_code=409, detail=str(exc))
+    except Exception as exc:
+        await db.rollback()
+        if isinstance(exc, HTTPException):
+            raise
+        logger.exception("Failed to decide review for purchase operation %s", operation_id)
+        raise HTTPException(status_code=500, detail="Erro ao decidir revisão da operação.") from exc
+
 
 @router.delete("/{operation_id}")
 async def delete_operation(request: Request, operation_id: int, db: AsyncSession = Depends(get_async_session)):
