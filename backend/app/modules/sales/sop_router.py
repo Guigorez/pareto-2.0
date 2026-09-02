@@ -964,6 +964,103 @@ from app.modules.purchase.models import ImportOperation, PurchaseOrder, Purchase
 from app.modules.inventory.models import Inventory
 from collections import defaultdict
 import calendar
+import re
+
+CBM_CATALOG_BACKEND = {
+    "5000": 0.06037535,
+    "5001": 0.06037535,
+    "5014": 0.05229683,
+    "5015": 0.05229683,
+    "5002": 0.03324038,
+    "5003": 0.03324038,
+    "5016": 0.03324038,
+    "5017": 0.03324038,
+    "5012": 0.02132688,
+    "5013": 0.02132688,
+    "5018": 0.0163724,
+    "5019": 0.0163724,
+    "5006": 0.070587,
+    "5007": 0.070587,
+    "5010": 0.055242,
+    "5011": 0.055242,
+    "5004": 0.030996,
+    "5005": 0.030996,
+    "5008": 0.029484,
+    "5009": 0.029484,
+}
+
+def get_product_family_backend(product_name: str, sku: str = "") -> str:
+    clean_sku = (sku or "").strip()
+    name = (product_name or "").lower()
+
+    if clean_sku in ["5000", "5001"]:
+        return "Air Fryer 12 Litros"
+    if clean_sku in ["5014", "5015"]:
+        return "Air Fryer 8 Litros"
+    if clean_sku in ["5002", "5003"]:
+        return "Air Fryer 4.5L Digital"
+    if clean_sku in ["5016", "5017"]:
+        return "Air Fryer 4.5L Analógica"
+    if clean_sku in ["5012", "5013"]:
+        return "Air Fryer 2.5 Litros"
+    if clean_sku in ["5018", "5019"]:
+        return "Mini Air Fryer 2 Litros"
+    if clean_sku in ["5006", "5007"]:
+        return "Kit Mixer Inox"
+    if clean_sku in ["5010", "5011"]:
+        return "Kit Mixer"
+    if clean_sku in ["5004", "5005"]:
+        return "Mixer Inox"
+    if clean_sku in ["5008", "5009"]:
+        return "Mixer"
+
+    if "12l" in name or "12 litros" in name or "rc008" in name:
+        return "Air Fryer 12 Litros"
+    if "8l" in name or "8 litros" in name or "ra861d" in name:
+        return "Air Fryer 8 Litros"
+    if "4.5l digital" in name or "4,5l digital" in name or "ra430dv" in name:
+        return "Air Fryer 4.5L Digital"
+    if "4.5l anal" in name or "4,5l anal" in name or "ra430m" in name:
+        return "Air Fryer 4.5L Analógica"
+    if "2.5l" in name or "2,5l" in name or "2.5 litros" in name or "ra311m" in name:
+        return "Air Fryer 2.5 Litros"
+    if "2l" in name or "2 litros" in name or "ra220m" in name or "mini" in name:
+        return "Mini Air Fryer 2 Litros"
+    if "kit mix" in name and ("inox" in name or "801c" in name):
+        return "Kit Mixer Inox"
+    if "kit mix" in name:
+        return "Kit Mixer"
+    if "mix" in name and ("inox" in name or "801c" in name):
+        return "Mixer Inox"
+    if "mix" in name:
+        return "Mixer"
+    if "press" in name and ("5l" in name or "5 litros" in name):
+        return "Panela Pressão 5 Litros"
+    if "arroz" in name:
+        return "Panela Arroz 1.5 Litros"
+
+    cleaned = re.sub(r"\s*-\s*", " ", product_name or "")
+    cleaned = re.sub(r"\s*\b(127v|220v|127\s*v|220\s*v|bivolt|\(127v\)|\(220v\))\b", "", cleaned, flags=re.IGNORECASE)
+    cleaned = re.sub(r"\s*\b\d+\s*w\b", "", cleaned, flags=re.IGNORECASE)
+    cleaned = re.sub(r"\s+", " ", cleaned).strip()
+    return cleaned or "Produto"
+
+
+def get_unit_cbm_backend(sku: str, name: str) -> float:
+    if sku in CBM_CATALOG_BACKEND:
+        return CBM_CATALOG_BACKEND[sku]
+    fam = get_product_family_backend(name, sku)
+    if "12" in fam: return 0.060375
+    if "8" in fam: return 0.052297
+    if "4.5" in fam: return 0.033240
+    if "2.5" in fam: return 0.021327
+    if "2" in fam: return 0.016372
+    if "Kit Mixer Inox" in fam: return 0.070587
+    if "Kit Mixer" in fam: return 0.055242
+    if "Mixer Inox" in fam: return 0.030996
+    if "Mixer" in fam: return 0.029484
+    return 0.035
+
 
 @router.post("/export-purchase")
 def export_planned_purchases(
@@ -973,7 +1070,7 @@ def export_planned_purchases(
 ):
     """
     Exporta as compras planejadas para o módulo de Compras, criando 
-    ImportOperations, PurchaseOrders e PurchaseItems agrupados por mês.
+    ImportOperations, PurchaseOrders e PurchaseItems agrupados com nomes inteligentes de contêineres.
     """
     require_capability_sync(request, session, "sales.sop_export", allow_any_active_team=True)
     company_id = request.state.company["id"]
@@ -997,12 +1094,18 @@ def export_planned_purchases(
         grouped_targets[t.month].append(t)
         
     operations_created = 0
+    orders_created = 0
     items_created = 0
     
+    MONTH_NAMES_PT = {
+        1: "Janeiro", 2: "Fevereiro", 3: "Março", 4: "Abril",
+        5: "Maio", 6: "Junho", 7: "Julho", 8: "Agosto",
+        9: "Setembro", 10: "Outubro", 11: "Novembro", 12: "Dezembro"
+    }
+
     for month, month_targets in grouped_targets.items():
-        # Cria operação para este mês
-        month_name = calendar.month_name[month] or str(month)
-        op_name = f"S&OP Import - {month_name}/{payload.year}"
+        month_name = MONTH_NAMES_PT.get(month, f"Mês {month}")
+        op_name = f"Importação S&OP - {month_name}/{payload.year}"
         
         # Último dia do mês para date_entregue
         last_day = calendar.monthrange(payload.year, month)[1]
@@ -1015,21 +1118,12 @@ def export_planned_purchases(
             date_entregue=date_entregue
         )
         session.add(op)
-        session.flush() # Para pegar o op.id
-        
-        # Cria um container genérico (PurchaseOrder)
-        order = PurchaseOrder(
-            company_id=company_id,
-            operation_id=op.id,
-            name="Container Principal",
-            status="Em elaboração"
-        )
-        session.add(order)
-        session.flush()
-        
-        # Adiciona os itens
+        session.flush() # Pega o op.id
+        operations_created += 1
+
+        # 2. Coletar itens e calcular cubagem e famílias
+        prepared_items = []
         for t in month_targets:
-            # Buscar info no inventário
             inv = session.exec(
                 select(Inventory).where(
                     Inventory.company_id == company_id,
@@ -1039,23 +1133,97 @@ def export_planned_purchases(
             
             p_name = inv.product_name if inv else f"Material {t.material_id}"
             p_sku = inv.sku.strip() if inv and inv.sku else ""
-            
-            item = PurchaseItem(
+            fam = get_product_family_backend(p_name, p_sku)
+            unit_cbm = get_unit_cbm_backend(p_sku, p_name)
+            item_cbm = t.planned_purchase_qty * unit_cbm
+
+            prepared_items.append({
+                "target": t,
+                "inventory": inv,
+                "name": p_name,
+                "sku": p_sku,
+                "family": fam,
+                "qty": t.planned_purchase_qty,
+                "unit_cbm": unit_cbm,
+                "item_cbm": item_cbm,
+            })
+
+        # Agrupar por família de produto
+        family_groups = defaultdict(lambda: {"items": [], "total_cbm": 0.0, "total_qty": 0})
+        for item in prepared_items:
+            family_groups[item["family"]]["items"].append(item)
+            family_groups[item["family"]]["total_cbm"] += item["item_cbm"]
+            family_groups[item["family"]]["total_qty"] += item["qty"]
+
+        # Separar contêineres solos vs compartilhados
+        solo_containers = []
+        shared_items = []
+
+        for fam_name, fam_data in family_groups.items():
+            # Se a família ocupa >= 45 m³ (aprox. 70% da capacidade útil de 65 CBM)
+            if fam_data["total_cbm"] >= 45.0:
+                solo_containers.append((fam_name, fam_data["items"]))
+            else:
+                shared_items.extend(fam_data["items"])
+
+        # 3. Criar PurchaseOrders para os contêineres Solos
+        for fam_name, items_list in solo_containers:
+            container_name = f"{fam_name}"
+            order = PurchaseOrder(
                 company_id=company_id,
-                order_id=order.id,
-                product_name=p_name,
-                product_sku=p_sku,
-                ncm_code="N/A",  # Preenchimento padrão necessário
-                quantity=t.planned_purchase_qty,
-                quantity_per_carton=1,
-                unit_exw=0,
-                unit_fob=0
+                operation_id=op.id,
+                name=container_name,
+                status="Em elaboração"
             )
-            session.add(item)
-            items_created += 1
-            
-        operations_created += 1
-        
+            session.add(order)
+            session.flush()
+            orders_created += 1
+
+            for it in items_list:
+                purchase_item = PurchaseItem(
+                    company_id=company_id,
+                    order_id=order.id,
+                    product_name=it["name"],
+                    product_sku=it["sku"],
+                    ncm_code="N/A",
+                    quantity=it["qty"],
+                    quantity_per_carton=1,
+                    unit_exw=0,
+                    unit_fob=0
+                )
+                session.add(purchase_item)
+                items_created += 1
+
+        # 4. Criar PurchaseOrder para o(s) contêiner(es) Compartilhado(s)
+        if shared_items:
+            shared_families = sorted(list({it["family"] for it in shared_items}))
+            shared_container_name = " + ".join(shared_families)
+
+            order = PurchaseOrder(
+                company_id=company_id,
+                operation_id=op.id,
+                name=shared_container_name,
+                status="Em elaboração"
+            )
+            session.add(order)
+            session.flush()
+            orders_created += 1
+
+            for it in shared_items:
+                purchase_item = PurchaseItem(
+                    company_id=company_id,
+                    order_id=order.id,
+                    product_name=it["name"],
+                    product_sku=it["sku"],
+                    ncm_code="N/A",
+                    quantity=it["qty"],
+                    quantity_per_carton=1,
+                    unit_exw=0,
+                    unit_fob=0
+                )
+                session.add(purchase_item)
+                items_created += 1
+
     record_audit_event_sync(
         session,
         company_id=company_id,
@@ -1064,6 +1232,7 @@ def export_planned_purchases(
         changes={
             "year": payload.year,
             "operations_created": operations_created,
+            "orders_created": orders_created,
             "items_created": items_created,
             "source": "sop",
         },
@@ -1073,6 +1242,6 @@ def export_planned_purchases(
         
     return {
         "status": "ok", 
-        "message": f"Sucesso! {operations_created} operações e {items_created} itens criados no módulo de Compras."
+        "message": f"Sucesso! {operations_created} operações, {orders_created} contêineres e {items_created} itens gerados no módulo de Compras."
     }
 

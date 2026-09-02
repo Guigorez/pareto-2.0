@@ -85,7 +85,7 @@ export const SOPKPIStrip = memo(function SOPKPIStrip({ productsCount, monthsCoun
           </div>
           <p className="text-[11px] text-muted-foreground mt-1.5 font-mono">
             {totalContainers40hc > 0
-              ? `≈ ${totalContainers40hc.toFixed(1)} contêineres 40HC (68 m³)`
+              ? `≈ ${totalContainers40hc.toFixed(1)} contêineres 40HC (65 m³)`
               : "Reposição projetada no período"}
           </p>
         </div>

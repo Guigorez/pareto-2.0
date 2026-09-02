@@ -2,10 +2,10 @@
  * Módulo Central de Constantes e Métricas de Cubagem (CBM) e Paletes
  * =================================================================
  * Fonte Oficial: Planilha 'Fluxo de Caixa Novoon - Análise 2026' (Aba Cálculo de Paletes)
- * Capacidade Padrão Contêiner 40HC: 68.0 m³
+ * Volume Útil de Estufagem Padrão Contêiner 40HC: 65.0 m³ (faixa prática de 64-65 CBM)
  */
 
-export const CONTAINER_40HC_CAPACITY_CBM = 68.0;
+export const CONTAINER_40HC_CAPACITY_CBM = 65.0;
 
 export interface ProductCbmData {
   lengthCm: number;
