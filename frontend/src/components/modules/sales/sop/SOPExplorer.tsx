@@ -375,7 +375,7 @@ export default function SOPExplorer() {
         const prev = row.months[i-1];
         const prevIsPast = (prev.year < currentYear) || (prev.year === currentYear && prev.month < currentMonth);
         const prevVenda = prevIsPast ? prev.consolidated_qty : prev.target_qty;
-        availableStock = (prev.projected_stock - prevVenda) + cur.planned_purchase_qty;
+        availableStock = Math.max(0, prev.projected_stock - prevVenda) + cur.planned_purchase_qty;
       }
       
       cur.physical_stock = availableStock;

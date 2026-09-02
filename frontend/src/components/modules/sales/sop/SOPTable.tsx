@@ -970,7 +970,7 @@ const SupplyRow = memo(function SupplyRow({
                         ) : (
                           <Boxes className="w-2.5 h-2.5 text-indigo-200 shrink-0" />
                         )}
-                        <span>+{effectivePurchase}</span>
+                        <span>+{effectivePurchase.toLocaleString("pt-BR")}</span>
                         <span
                           className={cn(
                             "text-[7.5px] px-1 py-0 rounded font-sans uppercase font-medium tracking-tight",
@@ -981,19 +981,9 @@ const SupplyRow = memo(function SupplyRow({
                         </span>
                       </span>
                     ) : (
-                      <input
-                        type="number"
-                        value={m.planned_purchase_qty || ""}
-                        onChange={(e) =>
-                          onUpdateMonth(row.material_id, m.year, m.month, {
-                            planned_purchase_qty: parseInt(e.target.value) || 0,
-                          })
-                        }
-                        onClick={(e) => isHighlightToolActive && e.stopPropagation()}
-                        className="w-full text-center text-[9px] font-mono text-transparent hover:text-foreground/70 focus:text-foreground hover:bg-black/10 dark:hover:bg-white/10 rounded transition-colors border-0 outline-none p-0 cursor-text leading-tight"
-                        placeholder=""
-                        title="Clique para adicionar compra planejada (unidades)"
-                      />
+                      <span className="text-[9.5px] font-mono text-muted-foreground/50 hover:text-foreground/90 transition-colors cursor-pointer py-0.5 px-1 rounded hover:bg-black/5 dark:hover:bg-white/10">
+                        + Compra
+                      </span>
                     )}
                   </div>
                 </div>
@@ -1001,7 +991,7 @@ const SupplyRow = memo(function SupplyRow({
 
               <PopoverContent
                 side="top"
-                className="w-84 p-4 text-xs shadow-2xl border-border bg-white dark:bg-zinc-900 text-foreground space-y-3 rounded-xl z-50 font-sans"
+                className="w-88 p-4 text-xs shadow-2xl border-border bg-white dark:bg-zinc-900 text-foreground space-y-3 rounded-xl z-50 font-sans"
               >
                 <div className="flex items-center justify-between border-b border-border/60 pb-2">
                   <div className="flex items-center gap-1.5 font-bold text-foreground text-xs">
@@ -1022,6 +1012,63 @@ const SupplyRow = memo(function SupplyRow({
                   >
                     {health.label}
                   </span>
+                </div>
+
+                {/* ── CAMPO DE ENTRADA / EDIÇÃO DIRETA DE COMPRA PLANEJADA ── */}
+                <div className="p-2.5 bg-slate-50 dark:bg-zinc-800/80 rounded-xl border border-border/70 space-y-2">
+                  <div className="flex items-center justify-between">
+                    <label className="text-[11px] font-bold text-foreground flex items-center gap-1.5">
+                      <Package className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
+                      <span>Chegada de Compras (Unidades):</span>
+                    </label>
+                    {effectivePurchase > 0 && (
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        type="button"
+                        onClick={() =>
+                          onUpdateMonth(row.material_id, m.year, m.month, {
+                            planned_purchase_qty: 0,
+                          })
+                        }
+                        className="h-5 px-1.5 text-[10px] text-destructive hover:bg-destructive/10 cursor-pointer"
+                      >
+                        Zerar
+                      </Button>
+                    )}
+                  </div>
+
+                  <div className="flex items-center gap-1.5">
+                    <input
+                      type="number"
+                      min={0}
+                      value={m.planned_purchase_qty !== undefined && m.planned_purchase_qty !== null ? m.planned_purchase_qty : ""}
+                      onChange={(e) =>
+                        onUpdateMonth(row.material_id, m.year, m.month, {
+                          planned_purchase_qty: Math.max(0, parseInt(e.target.value) || 0),
+                        })
+                      }
+                      placeholder="0 unidades"
+                      className="flex-1 h-8 px-2.5 rounded-lg border border-border bg-white dark:bg-zinc-900 font-mono font-bold text-xs text-foreground focus:ring-2 focus:ring-primary focus:outline-none"
+                    />
+                    {cbmMetrics.unitsPerPallet > 0 && (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={() =>
+                          onUpdateMonth(row.material_id, m.year, m.month, {
+                            planned_purchase_qty: (m.planned_purchase_qty || 0) + cbmMetrics.unitsPerPallet,
+                          })
+                        }
+                        className="h-8 px-2 text-[10px] font-mono whitespace-nowrap gap-1 cursor-pointer bg-white dark:bg-zinc-900 shrink-0 border-border"
+                        title={`Adicionar 1 palete (+${cbmMetrics.unitsPerPallet} un)`}
+                      >
+                        <Plus className="w-3 h-3" />
+                        <span>+{cbmMetrics.unitsPerPallet}</span>
+                      </Button>
+                    )}
+                  </div>
                 </div>
 
                 <div className="space-y-1.5 text-[11px] font-mono">
