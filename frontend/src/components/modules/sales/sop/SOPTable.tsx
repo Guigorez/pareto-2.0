@@ -24,13 +24,13 @@ import {
   Eraser,
   ChevronLeft,
   ChevronRight,
-  Copy
+  Copy,
+  Save
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
-import { Save } from "lucide-react";
 import { SOPScenarioSimulator } from "./SOPScenarioSimulator";
-import { SOPMatrixRow, SOPMonthData, SOPSheet, NalaMonthlyAdjustment } from "./types";
+import { SOPMatrixRow, SOPMonthData, SOPSheet, NalaMonthlyAdjustment, SOPConsolidatedMonthTotal } from "./types";
 import { 
   getProductCbmMetrics, 
   calculatePurchaseCbm, 
@@ -68,6 +68,8 @@ interface SOPTableProps {
   isNalaPreviewActive?: boolean;
   nalaAdjustmentsMap?: Map<string, NalaMonthlyAdjustment>;
   nalaModifiedPeriodsSet?: Set<string>;
+  consolidatedTotals?: SOPConsolidatedMonthTotal[];
+  activeSheetName?: string;
 }
 
 export type HighlightColor = "yellow" | "purple" | "blue" | "emerald" | "rose";
@@ -1247,6 +1249,8 @@ export function SOPTable({
   isNalaPreviewActive = false,
   nalaAdjustmentsMap,
   nalaModifiedPeriodsSet,
+  consolidatedTotals = [],
+  activeSheetName,
 }: SOPTableProps) {
   const [splitPercent, setSplitPercent] = useState<number>(50);
   const [isDragging, setIsDragging] = useState(false);
@@ -1975,12 +1979,18 @@ export function SOPTable({
                   ))}
                 </tbody>
 
-                {/* Sticky Footer with Supply Totals */}
-                <tfoot className="sticky bottom-0 bg-slate-100 dark:bg-zinc-900 border-t-2 border-border font-mono font-bold z-10">
+                {/* Sticky Footer with Supply Totals (Aba Atual & Consolidado Geral) */}
+                <tfoot className="sticky bottom-0 bg-slate-100 dark:bg-zinc-900 border-t-2 border-border font-mono font-bold z-10 divide-y divide-border">
+                  {/* Linha 1: Total da Aba */}
                   <tr className="h-[44px]">
                     {isSupplyOnly && (
                       <td className="sticky left-0 bg-slate-100 dark:bg-zinc-900 border-r border-border px-3 py-1.5 text-xs text-foreground shadow-[2px_0_5px_-2px_rgba(0,0,0,0.06)]">
-                        Totais de Suprimentos
+                        <div className="flex flex-col">
+                          <span className="font-bold text-foreground">Total da Aba</span>
+                          <span className="text-[10px] text-muted-foreground font-sans font-normal truncate">
+                            {activeSheetName || "Categoria Atual"}
+                          </span>
+                        </div>
                       </td>
                     )}
                     {months.map((m, mIdx) => {
@@ -2000,7 +2010,7 @@ export function SOPTable({
                         : `${containersCount.toFixed(1)}x 40HC`;
 
                       return (
-                        <td key={mIdx} className="border-r border-border px-1.5 py-1 text-center">
+                        <td key={mIdx} className="border-r border-border px-1.5 py-1 text-center bg-slate-50 dark:bg-zinc-900">
                           <div className="flex flex-col text-[10px] items-center justify-center">
                             <span className="text-emerald-700 dark:text-emerald-300 font-bold">
                               {monthPurchases > 0 ? `+${monthPurchases.toLocaleString("pt-BR")}` : "0"} un
@@ -2008,7 +2018,7 @@ export function SOPTable({
                             {monthCbm > 0 ? (
                               <span 
                                 className="text-[8.5px] font-mono text-emerald-800 dark:text-emerald-300 font-semibold cursor-help tracking-tight"
-                                title={`Volume Total: ${monthCbm.toFixed(2)} m³ | Equivalente a ${containersCount.toFixed(2)} contêineres 40HC (${monthContainerPct.toFixed(0)}% de 65 m³)`}
+                                title={`Volume da Aba: ${monthCbm.toFixed(2)} m³ | Equivalente a ${containersCount.toFixed(2)} contêineres 40HC (${monthContainerPct.toFixed(0)}% de 65 m³)`}
                               >
                                 {containerBadge} <span className="opacity-75 font-normal">({monthCbm.toFixed(1)} m³)</span>
                               </span>
@@ -2022,6 +2032,53 @@ export function SOPTable({
                       );
                     })}
                   </tr>
+
+                  {/* Linha 2: Total Geral Consolidado da Empresa (se disponível) */}
+                  {consolidatedTotals && consolidatedTotals.length > 0 && (
+                    <tr className="h-[40px] bg-slate-200/90 dark:bg-zinc-800/90">
+                      {isSupplyOnly && (
+                        <td className="sticky left-0 bg-slate-200 dark:bg-zinc-800 border-r border-border px-3 py-1 text-xs text-foreground shadow-[2px_0_5px_-2px_rgba(0,0,0,0.06)]">
+                          <div className="flex items-center gap-1.5">
+                            <span className="w-2 h-2 rounded-full bg-blue-500 shrink-0" />
+                            <div className="flex flex-col">
+                              <span className="font-bold text-blue-950 dark:text-blue-200 text-[11px]">Total Geral</span>
+                              <span className="text-[9px] text-muted-foreground font-sans font-normal">Todas as Abas</span>
+                            </div>
+                          </div>
+                        </td>
+                      )}
+                      {months.map((m, mIdx) => {
+                        const cons = consolidatedTotals.find((ct) => ct.year === m.year && ct.month === m.month);
+                        const totalQty = cons?.total_purchase_qty || 0;
+                        const totalCbm = cons?.total_cbm || 0;
+                        const totalC40 = totalCbm / CONTAINER_40HC_CAPACITY_CBM;
+                        const isNearInt = Math.abs(totalC40 - Math.round(totalC40)) <= 0.12;
+                        const badge = isNearInt
+                          ? `${Math.round(totalC40)}x 40HC`
+                          : `${totalC40.toFixed(1)}x 40HC`;
+
+                        return (
+                          <td key={mIdx} className="border-r border-border px-1.5 py-1 text-center bg-slate-200/60 dark:bg-zinc-800/60">
+                            <div className="flex flex-col text-[10px] items-center justify-center">
+                              <span className="text-blue-950 dark:text-blue-200 font-black">
+                                {totalQty > 0 ? `+${totalQty.toLocaleString("pt-BR")}` : "0"} un
+                              </span>
+                              {totalCbm > 0 ? (
+                                <span 
+                                  className="text-[8.5px] font-mono text-blue-900 dark:text-blue-300 font-bold cursor-help tracking-tight"
+                                  title={`Volume Consolidado da Empresa: ${totalCbm.toFixed(2)} m³ | Equivalente a ${totalC40.toFixed(2)} contêineres 40HC (${((totalCbm/65)*100).toFixed(0)}% de 65 m³)`}
+                                >
+                                  🚢 {badge} <span className="opacity-75 font-normal">({totalCbm.toFixed(1)} m³)</span>
+                                </span>
+                              ) : (
+                                <span className="text-[8.5px] font-normal text-muted-foreground">-</span>
+                              )}
+                            </div>
+                          </td>
+                        );
+                      })}
+                    </tr>
+                  )}
                 </tfoot>
               </table>
             </div>
