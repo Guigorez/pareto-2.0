@@ -516,8 +516,14 @@ const CommercialRow = memo(function CommercialRow({
                           target_qty: parseInt(e.target.value) || 0,
                         })
                       }
-                      onClick={(e) => isHighlightToolActive && e.stopPropagation()}
-                      className="w-full text-center text-[12px] font-mono font-bold text-blue-800 dark:text-blue-300 bg-transparent border-0 outline-none tabular-nums p-0 leading-none"
+                      onFocus={(e) => e.stopPropagation()}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        if (isHighlightToolActive) {
+                          onToggleCellHighlight(cellKey);
+                        }
+                      }}
+                      className="w-full text-center text-[12px] font-mono font-bold text-blue-800 dark:text-blue-300 bg-transparent border-0 outline-none tabular-nums p-0 leading-none cursor-text"
                       placeholder="0"
                       title="Meta de Vendas (unidades)"
                     />
@@ -540,8 +546,14 @@ const CommercialRow = memo(function CommercialRow({
                             target_price: parseFloat(e.target.value) || 0,
                           })
                         }
-                        onClick={(e) => e.stopPropagation()}
-                        className="w-14 text-center bg-transparent border-0 outline-none font-mono text-foreground/80 hover:text-foreground focus:text-foreground focus:bg-background/80 focus:ring-1 focus:ring-primary/40 rounded px-0.5 tabular-nums text-[9.5px]"
+                        onFocus={(e) => e.stopPropagation()}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          if (isHighlightToolActive) {
+                            onToggleCellHighlight(cellKey);
+                          }
+                        }}
+                        className="w-14 text-center bg-transparent border-0 outline-none font-mono text-foreground/80 hover:text-foreground focus:text-foreground focus:bg-background/80 focus:ring-1 focus:ring-primary/40 rounded px-0.5 tabular-nums text-[9.5px] cursor-text"
                         placeholder="0,00"
                         title="Preço de Venda Unitário (R$)"
                       />
@@ -553,6 +565,8 @@ const CommercialRow = memo(function CommercialRow({
               {/* Exact White Card Popover */}
               <PopoverContent
                 side="top"
+                onOpenAutoFocus={(e) => e.preventDefault()}
+                onCloseAutoFocus={(e) => e.preventDefault()}
                 className="w-76 p-4 text-xs shadow-2xl border-border bg-white dark:bg-zinc-900 text-foreground space-y-3 rounded-xl z-50 font-sans"
               >
                 <div className="flex items-center justify-between border-b border-border/60 pb-2">
@@ -991,6 +1005,8 @@ const SupplyRow = memo(function SupplyRow({
 
               <PopoverContent
                 side="top"
+                onOpenAutoFocus={(e) => e.preventDefault()}
+                onCloseAutoFocus={(e) => e.preventDefault()}
                 className="w-88 p-4 text-xs shadow-2xl border-border bg-white dark:bg-zinc-900 text-foreground space-y-3 rounded-xl z-50 font-sans"
               >
                 <div className="flex items-center justify-between border-b border-border/60 pb-2">
