@@ -84,7 +84,7 @@ function MonthPicker({ value, options, onChange }: {
                 <Button
                     variant="outline"
                     size="sm"
-                    className="min-h-11 md:min-h-0 md:h-8 gap-2 px-3 text-xs font-semibold bg-white border border-border shadow-2xs text-foreground hover:bg-muted/40 rounded-lg cursor-pointer min-w-[150px] justify-between"
+                    className="min-h-11 md:min-h-0 md:h-8 gap-2 px-3 text-xs font-semibold bg-card border border-border shadow-2xs text-foreground hover:bg-muted/40 rounded-lg cursor-pointer min-w-[150px] justify-between"
                 >
                     <div className="flex items-center gap-1.5 truncate">
                         <Calendar className="w-3.5 h-3.5 text-muted-foreground shrink-0" />
@@ -599,13 +599,13 @@ export default function GoalsPage() {
     const goalStatus = savedGoal?.status || "none"
 
     return (
-        <div className="w-full min-h-dvh bg-white text-foreground pb-[calc(4rem+env(safe-area-inset-bottom))]">
-            {/* ── Top Action Bar (Sticky) ── */}
-            <div className="sticky top-[calc(3.5rem+env(safe-area-inset-top))] md:top-14 z-30 bg-white border-b border-border py-3 mb-6">
-                <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 w-full">
+        <div className="relative overflow-hidden transition-colors">
+            <div id="luneta-content" className="relative z-10 text-foreground animate-in fade-in duration-700 bg-transparent rounded-xl min-w-0 w-full mx-auto">
+                {/* 1. Header & Actions Bar */}
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4 flex-wrap mb-5 sm:mb-6">
                     <div>
                         <div className="flex items-center gap-2">
-                            <h1 className="text-base sm:text-lg font-semibold tracking-tight text-foreground font-display">
+                            <h1 className="text-xl font-bold tracking-tight text-foreground font-display">
                                 Metas de Vendas (Luneta)
                             </h1>
                             <span className={cn(
@@ -621,12 +621,12 @@ export default function GoalsPage() {
                                 {goalStatus === "active" ? "Meta Ativa" : goalStatus === "draft" ? "Rascunho" : "Sem Meta"}
                             </span>
                         </div>
-                        <p className="text-xs text-muted-foreground mt-0.5 max-w-2xl">
+                        <p className="text-xs text-muted-foreground mt-0.5">
                             Planejamento mensal de volume, margem e precificação dinâmica por marketplace
                         </p>
                     </div>
 
-                    <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2.5 w-full md:w-auto">
+                    <div className="grid grid-cols-2 sm:flex sm:items-center gap-2 w-full sm:w-auto">
                         <MonthPicker
                             value={selectedPeriod}
                             options={monthOptions}
@@ -640,7 +640,7 @@ export default function GoalsPage() {
                                     <Button
                                         size="sm"
                                         variant="outline"
-                                        className="min-h-11 md:min-h-0 md:h-8 w-full sm:w-auto gap-1.5 px-3 text-xs font-medium bg-white border border-border shadow-2xs text-foreground hover:bg-muted/40 rounded-lg cursor-pointer"
+                                        className="min-h-11 sm:h-8 w-full sm:w-auto gap-1.5 px-3 text-xs font-medium bg-card border border-border shadow-2xs text-foreground hover:bg-muted/40 rounded-lg cursor-pointer"
                                     >
                                         <History className="w-3.5 h-3.5 text-muted-foreground" />
                                         Histórico
@@ -702,7 +702,7 @@ export default function GoalsPage() {
                                 <Button
                                     size="sm"
                                     variant="outline"
-                                    className="min-h-11 md:min-h-0 md:h-8 w-full sm:w-auto gap-1.5 px-3 text-xs font-medium bg-white border border-border shadow-2xs text-foreground hover:bg-muted/40 rounded-lg cursor-pointer"
+                                    className="min-h-11 sm:h-8 w-full sm:w-auto gap-1.5 px-3 text-xs font-medium bg-card border border-border shadow-2xs text-foreground hover:bg-muted/40 rounded-lg cursor-pointer"
                                 >
                                     <Download className="w-3.5 h-3.5 text-muted-foreground" />
                                     Puxar do S&OP
@@ -714,7 +714,7 @@ export default function GoalsPage() {
                             size="sm"
                             onClick={() => setAddDialogOpen(true)}
                             disabled={isLoading || periods.length === 0}
-                            className="min-h-11 md:min-h-0 md:h-8 w-full sm:w-auto gap-1.5 px-3 text-xs font-semibold bg-zinc-900 text-white hover:bg-zinc-800 rounded-lg shadow-2xs cursor-pointer"
+                            className="min-h-11 sm:h-8 w-full sm:w-auto gap-1.5 px-3 text-xs font-semibold bg-zinc-900 text-white hover:bg-zinc-800 rounded-lg shadow-2xs cursor-pointer"
                         >
                             <Plus className="w-3.5 h-3.5" />
                             Adicionar Produto
@@ -726,7 +726,7 @@ export default function GoalsPage() {
                                 onClick={() => handleSave("active")}
                                 disabled={!hasChanges || isSaving || products.length === 0}
                                 className={cn(
-                                    "min-h-11 md:min-h-0 md:h-8 w-full sm:w-auto gap-1.5 px-4 text-xs font-semibold rounded-lg shadow-2xs cursor-pointer transition-all",
+                                    "min-h-11 sm:h-8 w-full sm:w-auto gap-1.5 px-4 text-xs font-semibold rounded-lg shadow-2xs cursor-pointer transition-all",
                                     hasChanges
                                         ? "bg-emerald-600 hover:bg-emerald-700 text-white shadow-md animate-pulse"
                                         : "bg-zinc-900 text-white hover:bg-zinc-800 disabled:opacity-50"
@@ -738,19 +738,17 @@ export default function GoalsPage() {
                         )}
                     </div>
                 </div>
-            </div>
 
-            <div className="space-y-6 w-full">
-                {/* ── KPI Summary Cards ── */}
+                {/* 2. Standardized 4-Card Hero Row */}
                 {hasGoal && (
-                    <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+                    <div className="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-4 gap-2 sm:gap-3.5 w-full items-stretch mb-5 sm:mb-6">
                         {/* Card 1: Faturamento Projetado */}
                         <div className="flex flex-col justify-between bg-card border border-border rounded-lg overflow-hidden shadow-2xs">
-                            <div className="px-4 py-2.5 bg-muted/20 border-b border-border flex items-center justify-between shrink-0">
-                                <span className="text-xs font-medium text-muted-foreground">Faturamento Projetado</span>
+                            <div className="px-3 py-2 sm:px-4 sm:py-2.5 bg-muted/20 border-b border-border flex items-center justify-between gap-1 shrink-0">
+                                <span className="text-[11px] sm:text-xs leading-tight font-medium text-muted-foreground">Faturamento Projetado</span>
                             </div>
-                            <div className="p-4 flex-1 flex flex-col justify-between">
-                                <div className="text-2xl font-bold tracking-tight text-foreground font-display tabular-nums">
+                            <div className="p-3 sm:p-4 flex-1 flex flex-col justify-between">
+                                <div className="text-lg sm:text-2xl font-bold tracking-tight text-foreground font-display tabular-nums break-words">
                                     {fmt.format(summaryKpis.totalProjectedRevenue)}
                                 </div>
                                 <p className="text-[11px] text-muted-foreground mt-1.5 font-mono">
@@ -761,20 +759,20 @@ export default function GoalsPage() {
 
                         {/* Card 2: Volume de Vendas */}
                         <div className="flex flex-col justify-between bg-card border border-border rounded-lg overflow-hidden shadow-2xs">
-                            <div className="px-4 py-2.5 bg-muted/20 border-b border-border flex items-center justify-between shrink-0">
-                                <span className="text-xs font-medium text-muted-foreground">Volume de Vendas</span>
-                                <span className="text-[10px] font-semibold text-muted-foreground font-mono">
+                            <div className="px-3 py-2 sm:px-4 sm:py-2.5 bg-muted/20 border-b border-border flex items-center justify-between gap-1 shrink-0">
+                                <span className="text-[11px] sm:text-xs leading-tight font-medium text-muted-foreground">Volume de Vendas</span>
+                                <span className="text-[10px] font-bold text-muted-foreground bg-muted/40 px-1.5 py-0.5 rounded-md border border-border font-mono">
                                     {summaryKpis.volumeProgressPct.toFixed(0)}%
                                 </span>
                             </div>
-                            <div className="p-4 flex-1 flex flex-col justify-between">
-                                <div className="text-2xl font-bold tracking-tight text-foreground font-display tabular-nums">
+                            <div className="p-3 sm:p-4 flex-1 flex flex-col justify-between">
+                                <div className="text-lg sm:text-2xl font-bold tracking-tight text-foreground font-display tabular-nums break-words">
                                     {summaryKpis.totalRealVolume.toLocaleString("pt-BR")}{" "}
                                     <span className="text-xs font-normal text-muted-foreground font-sans">
                                         / {summaryKpis.totalTargetVolume.toLocaleString("pt-BR")} un
                                     </span>
                                 </div>
-                                <div className="w-full bg-slate-100 dark:bg-slate-800 h-1.5 rounded-full overflow-hidden mt-3">
+                                <div className="w-full bg-muted/40 h-1.5 rounded-full overflow-hidden mt-3">
                                     <div
                                         className="bg-emerald-500 h-full rounded-full transition-all duration-500"
                                         style={{ width: `${Math.min(summaryKpis.volumeProgressPct, 100)}%` }}
@@ -785,11 +783,11 @@ export default function GoalsPage() {
 
                         {/* Card 3: Margem Média Alvo */}
                         <div className="flex flex-col justify-between bg-card border border-border rounded-lg overflow-hidden shadow-2xs">
-                            <div className="px-4 py-2.5 bg-muted/20 border-b border-border flex items-center justify-between shrink-0">
-                                <span className="text-xs font-medium text-muted-foreground">Margem Média Alvo</span>
+                            <div className="px-3 py-2 sm:px-4 sm:py-2.5 bg-muted/20 border-b border-border flex items-center justify-between gap-1 shrink-0">
+                                <span className="text-[11px] sm:text-xs leading-tight font-medium text-muted-foreground">Margem Média Alvo</span>
                             </div>
-                            <div className="p-4 flex-1 flex flex-col justify-between">
-                                <div className="text-2xl font-bold tracking-tight text-foreground font-display tabular-nums">
+                            <div className="p-3 sm:p-4 flex-1 flex flex-col justify-between">
+                                <div className="text-lg sm:text-2xl font-bold tracking-tight text-foreground font-display tabular-nums break-words">
                                     {summaryKpis.avgMarginPct.toFixed(1).replace(".", ",")}%
                                 </div>
                                 <p className="text-[11px] text-muted-foreground mt-1.5 font-mono">
@@ -800,22 +798,22 @@ export default function GoalsPage() {
 
                         {/* Card 4: SKUs na Meta */}
                         <div className="flex flex-col justify-between bg-card border border-border rounded-lg overflow-hidden shadow-2xs">
-                            <div className="px-4 py-2.5 bg-muted/20 border-b border-border flex items-center justify-between shrink-0">
-                                <span className="text-xs font-medium text-muted-foreground">Produtos na Meta</span>
+                            <div className="px-3 py-2 sm:px-4 sm:py-2.5 bg-muted/20 border-b border-border flex items-center justify-between gap-1 shrink-0">
+                                <span className="text-[11px] sm:text-xs leading-tight font-medium text-muted-foreground">Produtos na Meta</span>
                                 <span className={cn(
-                                    "px-2 py-0.5 rounded-full text-[10px] font-medium border",
+                                    "px-1.5 py-0.5 rounded-md text-[10px] font-bold border",
                                     goalStatus === "active"
-                                        ? "bg-emerald-500/10 text-emerald-600 border-emerald-500/20"
-                                        : "bg-amber-500/10 text-amber-600 border-amber-500/20"
+                                        ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20"
+                                        : "bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/20"
                                 )}>
                                     {goalStatus === "active" ? "Ativa" : "Rascunho"}
                                 </span>
                             </div>
-                            <div className="p-4 flex-1 flex flex-col justify-between">
-                                <div className="text-2xl font-bold tracking-tight text-foreground font-display tabular-nums">
+                            <div className="p-3 sm:p-4 flex-1 flex flex-col justify-between">
+                                <div className="text-lg sm:text-2xl font-bold tracking-tight text-foreground font-display tabular-nums break-words">
                                     {summaryKpis.totalProducts} <span className="text-xs font-normal text-muted-foreground font-sans">SKUs</span>
                                 </div>
-                                <p className="text-[11px] text-muted-foreground mt-1.5">
+                                <p className="text-[11px] text-muted-foreground mt-1.5 font-mono">
                                     {periods.length} períodos semanais
                                 </p>
                             </div>
@@ -825,7 +823,7 @@ export default function GoalsPage() {
 
                 {/* ── Loading ── */}
                 {isLoading && (
-                    <div className="flex items-center justify-center h-48 border border-border rounded-lg bg-card border-dashed">
+                    <div className="flex items-center justify-center h-48 border border-border rounded-lg bg-card border-dashed mb-6">
                         <div className="text-center space-y-3 text-muted-foreground">
                             <div className="rounded-full h-8 w-8 border-2 border-primary border-t-transparent animate-spin mx-auto" />
                             <p className="text-xs font-medium">Carregando metas de vendas...</p>
@@ -837,7 +835,7 @@ export default function GoalsPage() {
                 {!isLoading && (
                     <>
                         {!hasGoal && (
-                            <div className="text-center py-20 border-2 border-border border-dashed rounded-lg bg-card">
+                            <div className="text-center py-20 border-2 border-border border-dashed rounded-lg bg-card mb-6">
                                 <div className="w-12 h-12 rounded-full bg-muted/50 border border-border flex items-center justify-center mx-auto mb-4 text-muted-foreground">
                                     <Target className="w-6 h-6" />
                                 </div>
@@ -864,7 +862,7 @@ export default function GoalsPage() {
                                         onClick={() => setAddDialogOpen(true)}
                                         disabled={periods.length === 0}
                                         variant="outline"
-                                        className="min-h-11 sm:min-h-0 sm:h-8 gap-1.5 px-3.5 text-xs font-medium bg-white border border-border shadow-2xs text-foreground hover:bg-muted/40 rounded-lg cursor-pointer"
+                                        className="min-h-11 sm:min-h-0 sm:h-8 gap-1.5 px-3.5 text-xs font-medium bg-card border border-border shadow-2xs text-foreground hover:bg-muted/40 rounded-lg cursor-pointer"
                                     >
                                         <Plus className="w-3.5 h-3.5" /> Adicionar Produto
                                     </Button>
@@ -873,8 +871,8 @@ export default function GoalsPage() {
                         )}
 
                         {hasGoal && (
-                            <div className="space-y-6">
-                                {/* Weekly Performance Chart with Current Period Highlight */}
+                            <div className="w-full">
+                                {/* 3. Line/Bar Chart on Top: Ritmo de Vendas (Full Width) */}
                                 <LunetaPerformanceChart
                                     periods={periods}
                                     products={products}
@@ -882,10 +880,10 @@ export default function GoalsPage() {
                                     currentPeriodNumber={currentPeriodNumber}
                                 />
 
-                                {/* Master-Detail Grid (Tabela 70% + Painel de Inteligência 30%) */}
-                                <div className="grid grid-cols-1 lg:grid-cols-10 gap-6 items-start">
-                                    {/* Left Column: Tabela de Metas & Canais (70%) */}
-                                    <div className="lg:col-span-7 min-w-0">
+                                {/* 4. Products Table + Side Panel Grid (8 cols / 4 cols) */}
+                                <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-6 w-full mb-6 sm:mb-8 items-start">
+                                    {/* Left Column: Tabela de Metas & Canais (8 cols) */}
+                                    <div className="lg:col-span-8 min-w-0">
                                         <LunetaTable 
                                             products={products}
                                             periods={periods}
@@ -905,8 +903,8 @@ export default function GoalsPage() {
                                         />
                                     </div>
 
-                                    {/* Right Column: Painel de IA Executiva / Diagnóstico do SKU / Log de Atividades (30%) */}
-                                    <div className="lg:col-span-3 min-w-0 lg:sticky lg:top-20">
+                                    {/* Right Column: Painel de IA Executiva / Diagnóstico do SKU / Log de Atividades (4 cols) */}
+                                    <div className="lg:col-span-4 min-w-0 lg:sticky lg:top-20">
                                         <LunetaSidePanel
                                             selectedPeriod={selectedPeriod}
                                             selectedSku={selectedSku}

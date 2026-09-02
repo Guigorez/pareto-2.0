@@ -280,7 +280,7 @@ export function CockpitWeeklyCashFlow() {
                 containerFilter === "all" ? "bg-primary text-primary-foreground shadow-xs" : "text-muted-foreground hover:text-foreground"
               }`}
             >
-              Todos (22 Contêineres)
+              Todos ({containers.length} Contêineres)
             </button>
             <button
               onClick={() => setContainerFilter("active_only")}

@@ -157,7 +157,7 @@ export default function MainLayoutWrapper({
         <main
           className={cn(
             "flex-1 overflow-x-clip",
-            pathname === "/vendas"
+            pathname.startsWith("/vendas")
               ? "p-3 sm:p-4 md:pl-1.5 md:pr-1.5 md:pb-8 md:pt-4"
               : "p-3 sm:p-4 md:p-6"
           )}

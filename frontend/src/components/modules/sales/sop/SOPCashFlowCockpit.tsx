@@ -274,7 +274,7 @@ export function SOPCashFlowCockpit() {
                   containerFilter === "all" ? "bg-primary text-primary-foreground shadow-xs" : "text-muted-foreground hover:text-foreground"
                 }`}
               >
-                Todos (22)
+                Todos ({containers.length})
               </button>
             </div>
 

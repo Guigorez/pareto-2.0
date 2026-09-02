@@ -1037,8 +1037,8 @@ export default function SalesPage() {
                 {/* 1. Date Filter Bar & Title */}
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4 flex-wrap mb-5 sm:mb-6">
                     <div>
-                        <h1 className="text-xl font-bold tracking-tight text-foreground">
-                            E-Commerce Dashboard
+                        <h1 className="text-2xl font-bold tracking-tight text-foreground font-display">
+                            Dashboard Comercial
                         </h1>
                         {(isFetching || isPlaceholderData) && (
                             <span className="text-[11px] text-muted-foreground" role="status">
@@ -1284,11 +1284,11 @@ export default function SalesPage() {
                                 <Button 
                                     variant="outline"
                                     size="sm"
-                                     className="min-h-11 sm:h-8 w-full sm:w-auto gap-1.5 px-3 text-xs font-medium text-muted-foreground hover:text-foreground bg-card border border-border"
+                                    className="min-h-11 sm:h-8 w-full sm:w-auto gap-1.5 px-3 text-xs font-medium text-foreground bg-card border border-border hover:bg-muted/40 shadow-2xs rounded-lg cursor-pointer"
                                 >
-                                    <EyeOff className="w-3.5 h-3.5" />
+                                    <EyeOff className="w-3.5 h-3.5 text-primary" />
                                     Ocultar Gráficos
-                                    <ChevronDown className="w-3.5 h-3.5 text-muted-foreground ml-0.5" />
+                                    <ChevronDown className="w-3.5 h-3.5 opacity-60 ml-0.5" />
                                 </Button>
                             </DropdownMenuTrigger>
                             <DropdownMenuContent align="end" className="w-56 p-1.5 bg-card border border-border rounded-lg shadow-xl">

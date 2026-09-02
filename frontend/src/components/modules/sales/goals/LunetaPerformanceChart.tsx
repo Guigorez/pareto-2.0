@@ -123,39 +123,39 @@ export function LunetaPerformanceChart({
     if (periods.length === 0 || products.length === 0) return null
 
     return (
-        <div className="bg-card border border-border rounded-lg p-5 shadow-2xs space-y-4">
+        <div className="border border-border rounded-lg bg-card overflow-hidden shadow-2xs w-full mb-5 sm:mb-6">
             {/* Header & Controls */}
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-border">
+            <div className="px-4 py-3 sm:px-6 sm:py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-border bg-muted/20">
                 <div className="flex items-center gap-2.5">
-                    <div className="p-2 rounded-lg bg-muted/40 border border-border">
-                        <TrendingUp className="w-4 h-4 text-primary" />
+                    <div className="p-1.5 rounded-md bg-muted/60 border border-border shrink-0">
+                        <TrendingUp className="w-3.5 h-3.5 text-primary" />
                     </div>
                     <div>
                         <div className="flex items-center gap-2">
-                            <h3 className="text-sm font-semibold tracking-tight text-foreground font-display">
-                                Ritmo de Vendas por Período
-                            </h3>
+                            <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
+                                Ritmo de Vendas
+                            </span>
                             {currentPeriodNumber && chartData.some(d => d.isCurrent) && (
                                 <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-blue-500/10 text-blue-600 border border-blue-500/20">
                                     P{currentPeriodNumber} em andamento
                                 </span>
                             )}
                         </div>
-                        <p className="text-xs text-muted-foreground mt-0.5">
-                            Comparativo do volume realizado vs planejado semana a semana
-                        </p>
+                        <h3 className="text-sm font-semibold tracking-tight text-foreground font-display">
+                            Comparativo Semanal por Período
+                        </h3>
                     </div>
                 </div>
 
                 {/* View Mode Toggle */}
-                <div className="flex items-center rounded-lg border border-border bg-muted/30 p-0.5 shrink-0 self-start sm:self-auto">
+                <div className="flex items-center rounded-lg border border-border bg-muted/40 p-0.5 shrink-0 self-start sm:self-auto">
                     <button
                         type="button"
                         onClick={() => setViewMode('volume')}
                         className={cn(
-                            "px-2.5 py-1 text-xs font-semibold rounded-md transition-all cursor-pointer",
+                            "px-2.5 py-1 text-xs font-medium rounded-md transition-all cursor-pointer",
                             viewMode === 'volume'
-                                ? "bg-white text-foreground shadow-2xs"
+                                ? "bg-card text-foreground font-semibold shadow-2xs"
                                 : "text-muted-foreground hover:text-foreground"
                         )}
                     >
@@ -165,9 +165,9 @@ export function LunetaPerformanceChart({
                         type="button"
                         onClick={() => setViewMode('revenue')}
                         className={cn(
-                            "px-2.5 py-1 text-xs font-semibold rounded-md transition-all cursor-pointer",
+                            "px-2.5 py-1 text-xs font-medium rounded-md transition-all cursor-pointer",
                             viewMode === 'revenue'
-                                ? "bg-white text-foreground shadow-2xs"
+                                ? "bg-card text-foreground font-semibold shadow-2xs"
                                 : "text-muted-foreground hover:text-foreground"
                         )}
                     >
@@ -176,8 +176,10 @@ export function LunetaPerformanceChart({
                 </div>
             </div>
 
-            {/* Chart Area */}
-            <div className="h-[210px] w-full pt-1">
+            {/* Content Area */}
+            <div className="p-4 sm:p-6 space-y-4">
+                {/* Chart Area */}
+                <div className="h-[230px] w-full pt-1">
                 <ResponsiveContainer width="100%" height="100%">
                     <ComposedChart
                         data={chartData}
@@ -285,6 +287,7 @@ export function LunetaPerformanceChart({
                 <div className="font-mono text-xs text-foreground font-medium">
                     Total: <strong className="text-foreground">{viewMode === 'volume' ? `${fmtNumber(totals.totalRealVol)} un` : fmtMoney(totals.totalRealRev)}</strong> / {viewMode === 'volume' ? `${fmtNumber(totals.totalTargetVol)} un` : fmtMoney(totals.totalTargetRev)} <span className="text-muted-foreground font-normal">({totals.overallVolPct}%)</span>
                 </div>
+            </div>
             </div>
         </div>
     )
