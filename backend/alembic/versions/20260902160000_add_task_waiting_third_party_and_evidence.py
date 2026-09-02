@@ -24,7 +24,7 @@ def upgrade() -> None:
     if "requires_evidence" not in task_columns:
         op.add_column(
             "tasks",
-            sa.Column("requires_evidence", sa.Boolean(), nullable=False, server_default=sa.text("0")),
+            sa.Column("requires_evidence", sa.Boolean(), nullable=False, server_default=sa.false()),
         )
     if "waiting_third_party_since" not in task_columns:
         op.add_column(
