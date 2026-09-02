@@ -19,15 +19,15 @@ export interface ProductCbmData {
  * Tabela Oficial de Dimensões e Cubagem por SKU / Nome da Novoon
  */
 export const NOVOON_CBM_CATALOG: Record<string, ProductCbmData> = {
-  // --- MIXERS ---
-  "5008": { lengthCm: 31.5, widthCm: 24.0, heightCm: 39.0, unitCbm: 0.029484, unitsPerPallet: 61 }, // Mix 127 P. Uni
-  "5009": { lengthCm: 31.5, widthCm: 24.0, heightCm: 39.0, unitCbm: 0.029484, unitsPerPallet: 61 }, // Mix 220 P. Uni
-  "5004": { lengthCm: 31.5, widthCm: 24.0, heightCm: 41.0, unitCbm: 0.030996, unitsPerPallet: 58 }, // Mix 127 M. Uni
-  "5005": { lengthCm: 31.5, widthCm: 24.0, heightCm: 41.0, unitCbm: 0.030996, unitsPerPallet: 58 }, // Mix 220 M. Uni
-  "5010": { lengthCm: 49.5, widthCm: 31.0, heightCm: 36.0, unitCbm: 0.055242, unitsPerPallet: 32 }, // Kit Mix P. 127v
-  "5011": { lengthCm: 49.5, widthCm: 31.0, heightCm: 36.0, unitCbm: 0.055242, unitsPerPallet: 32 }, // Kit Mix P. 220v
-  "5006": { lengthCm: 49.5, widthCm: 31.0, heightCm: 46.0, unitCbm: 0.070587, unitsPerPallet: 25 }, // Kit Mix M. 127v
-  "5007": { lengthCm: 49.5, widthCm: 31.0, heightCm: 46.0, unitCbm: 0.070587, unitsPerPallet: 25 }, // Kit Mix M. 220v
+  // --- MIXERS (Fonte: RUNCHEN Packing List Oficial) ---
+  "5008": { lengthCm: 32.0, widthCm: 24.0, heightCm: 39.0, unitCbm: 0.002496, unitsPerPallet: 732 }, // Single Mixer Plastic 127V (12 un/caixa)
+  "5009": { lengthCm: 32.0, widthCm: 24.0, heightCm: 39.0, unitCbm: 0.002496, unitsPerPallet: 732 }, // Single Mixer Plastic 220V (12 un/caixa)
+  "5004": { lengthCm: 32.0, widthCm: 24.0, heightCm: 41.0, unitCbm: 0.002624, unitsPerPallet: 696 }, // Single Mixer Metal 127V (12 un/caixa)
+  "5005": { lengthCm: 32.0, widthCm: 24.0, heightCm: 41.0, unitCbm: 0.002624, unitsPerPallet: 696 }, // Single Mixer Metal 220V (12 un/caixa)
+  "5010": { lengthCm: 50.0, widthCm: 31.0, heightCm: 46.0, unitCbm: 0.0089125, unitsPerPallet: 256 }, // Kit Mixer Plastic 127V (8 un/caixa)
+  "5011": { lengthCm: 50.0, widthCm: 31.0, heightCm: 46.0, unitCbm: 0.0089125, unitsPerPallet: 256 }, // Kit Mixer Plastic 220V (8 un/caixa)
+  "5006": { lengthCm: 50.0, widthCm: 31.0, heightCm: 46.0, unitCbm: 0.0089125, unitsPerPallet: 200 }, // Kit Mixer Metal 127V (8 un/caixa)
+  "5007": { lengthCm: 50.0, widthCm: 31.0, heightCm: 46.0, unitCbm: 0.0089125, unitsPerPallet: 200 }, // Kit Mixer Metal 220V (8 un/caixa)
 
   // --- AIR FRYERS ---
   "5018": { lengthCm: 24.4, widthCm: 24.4, heightCm: 27.5, unitCbm: 0.0163724, unitsPerPallet: 109 }, // Mini Air Fryer 2L 127V

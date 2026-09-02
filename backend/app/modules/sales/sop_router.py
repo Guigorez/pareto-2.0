@@ -713,16 +713,16 @@ def get_sop_matrix(
         inv_item = inventory_map.get(mat_id)
         unit_cost = inv_item.cost_price if inv_item else 0.0
         
-        # CBM e Paletes
+        # CBM e Paletes (Fonte: RUNCHEN Packing List Oficial)
         cbm_lookup = {
-            "5008": (0.029484, 61),
-            "5009": (0.029484, 61),
-            "5004": (0.030996, 58),
-            "5005": (0.030996, 58),
-            "5010": (0.055242, 32),
-            "5011": (0.055242, 32),
-            "5006": (0.070587, 25),
-            "5007": (0.070587, 25),
+            "5008": (0.002496, 732),
+            "5009": (0.002496, 732),
+            "5004": (0.002624, 696),
+            "5005": (0.002624, 696),
+            "5010": (0.0089125, 256),
+            "5011": (0.0089125, 256),
+            "5006": (0.0089125, 200),
+            "5007": (0.0089125, 200),
             "5018": (0.0163724, 109),
             "5019": (0.0163724, 109),
             "5012": (0.02132688, 84),
@@ -979,14 +979,14 @@ CBM_CATALOG_BACKEND = {
     "5013": 0.02132688,
     "5018": 0.0163724,
     "5019": 0.0163724,
-    "5006": 0.070587,
-    "5007": 0.070587,
-    "5010": 0.055242,
-    "5011": 0.055242,
-    "5004": 0.030996,
-    "5005": 0.030996,
-    "5008": 0.029484,
-    "5009": 0.029484,
+    "5006": 0.0089125,
+    "5007": 0.0089125,
+    "5010": 0.0089125,
+    "5011": 0.0089125,
+    "5004": 0.002624,
+    "5005": 0.002624,
+    "5008": 0.002496,
+    "5009": 0.002496,
 }
 
 def get_product_family_backend(product_name: str, sku: str = "") -> str:
@@ -1055,10 +1055,10 @@ def get_unit_cbm_backend(sku: str, name: str) -> float:
     if "4.5" in fam: return 0.033240
     if "2.5" in fam: return 0.021327
     if "2" in fam: return 0.016372
-    if "Kit Mixer Inox" in fam: return 0.070587
-    if "Kit Mixer" in fam: return 0.055242
-    if "Mixer Inox" in fam: return 0.030996
-    if "Mixer" in fam: return 0.029484
+    if "Kit Mixer Inox" in fam: return 0.0089125
+    if "Kit Mixer" in fam: return 0.0089125
+    if "Mixer Inox" in fam: return 0.002624
+    if "Mixer" in fam: return 0.002496
     return 0.035
 
 
