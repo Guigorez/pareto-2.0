@@ -4,6 +4,7 @@ import { useState, type FormEvent } from "react"
 import {
   CircleAlert,
   CheckCircle2,
+  FileCheck,
   History,
   ListChecks,
   Loader2,
@@ -188,6 +189,11 @@ function EditorForm({ item, boardId, initialStatus, initialScope, allowedScopes,
   })()
   const otherAssigneeOptions = assigneeOptions.filter((assignee) => assignee.id !== actorId)
   const [tags, setTags] = useState(item?.tags ?? [])
+  const [requiresEvidence, setRequiresEvidence] = useState(item?.requires_evidence ?? false)
+  const [waitingThirdPartyEntity, setWaitingThirdPartyEntity] = useState(item?.waiting_third_party_entity ?? "")
+  const [evidenceText, setEvidenceText] = useState(item?.evidence_text ?? "")
+  const [evidenceUrl, setEvidenceUrl] = useState(item?.evidence_url ?? "")
+  const [evidenceProtocol, setEvidenceProtocol] = useState(item?.evidence_protocol ?? "")
   const [tagInput, setTagInput] = useState("")
   const [showBlockForm, setShowBlockForm] = useState(false)
   const [blockReason, setBlockReason] = useState("")
@@ -273,6 +279,11 @@ function EditorForm({ item, boardId, initialStatus, initialScope, allowedScopes,
       tags,
       assignees: [...selectedAssignees, ...self, ...supervisorAssignee],
       subtasks: item?.subtasks ?? [],
+      requires_evidence: requiresEvidence || status === "waiting_third_party",
+      waiting_third_party_entity: waitingThirdPartyEntity.trim() || undefined,
+      evidence_text: evidenceText.trim() || undefined,
+      evidence_url: evidenceUrl.trim() || undefined,
+      evidence_protocol: evidenceProtocol.trim() || undefined,
       expected_version: item?.version,
     }
 
@@ -600,6 +611,81 @@ function EditorForm({ item, boardId, initialStatus, initialScope, allowedScopes,
             Identifica o trabalho executado e ajuda a distribuir ou cobrir a demanda.
             {teamId ? " A lista combina responsabilidades do time e responsabilidades gerais." : " Selecione uma equipe para filtrar responsabilidades específicas."}
           </p>
+        </div>
+
+        {/* Atividades Externas & Evidências */}
+        <div className="rounded-xl border border-border/80 bg-muted/20 p-3.5 space-y-3">
+          <div className="flex items-center justify-between gap-3">
+            <div className="space-y-0.5">
+              <Label className="text-xs font-semibold text-foreground flex items-center gap-1.5">
+                <FileCheck className="size-3.5 text-amber-500" />
+                Dependência Externa / Registro de Evidência
+              </Label>
+              <p className="text-[11px] text-muted-foreground">
+                Exige comprovante ou protocolo para conclusão (contabilidade, bancos, despachantes).
+              </p>
+            </div>
+            <Switch
+              checked={requiresEvidence || status === "waiting_third_party"}
+              disabled={isReadOnly || status === "waiting_third_party"}
+              onCheckedChange={(checked) => setRequiresEvidence(checked)}
+            />
+          </div>
+
+          {(requiresEvidence || status === "waiting_third_party") && (
+            <div className="space-y-2.5 pt-1">
+              <div className="grid grid-cols-2 gap-2.5">
+                <div className="space-y-1">
+                  <Label className="text-[11px] text-muted-foreground">Entidade / Terceiro</Label>
+                  <Input
+                    placeholder="Ex: Contabilidade, Banco, Despachante"
+                    value={waitingThirdPartyEntity}
+                    disabled={isReadOnly}
+                    onChange={(e) => setWaitingThirdPartyEntity(e.target.value)}
+                    className="h-8 text-xs"
+                  />
+                </div>
+                <div className="space-y-1">
+                  <Label className="text-[11px] text-muted-foreground">Protocolo / Identificador</Label>
+                  <Input
+                    placeholder="Ex: PROTO-2026-08819"
+                    value={evidenceProtocol}
+                    disabled={isReadOnly}
+                    onChange={(e) => setEvidenceProtocol(e.target.value)}
+                    className="h-8 text-xs font-mono"
+                  />
+                </div>
+              </div>
+
+              <div className="space-y-1">
+                <Label className="text-[11px] text-muted-foreground">Link do Comprovante / Anexo (Opcional)</Label>
+                <Input
+                  placeholder="https://..."
+                  value={evidenceUrl}
+                  disabled={isReadOnly}
+                  onChange={(e) => setEvidenceUrl(e.target.value)}
+                  className="h-8 text-xs"
+                />
+              </div>
+
+              <div className="space-y-1">
+                <Label className="text-[11px] text-muted-foreground">Parecer / Comentário da Evidência</Label>
+                <Textarea
+                  placeholder="Descreva o retorno ou comprovação recebida do terceiro..."
+                  value={evidenceText}
+                  disabled={isReadOnly}
+                  onChange={(e) => setEvidenceText(e.target.value)}
+                  className="min-h-[60px] text-xs resize-none"
+                />
+              </div>
+
+              {item?.evidence_registered_by && (
+                <p className="text-[10px] text-emerald-600 dark:text-emerald-400 font-medium">
+                  ✓ Evidência registrada por {item.evidence_registered_by} em {item.evidence_registered_at ? new Date(item.evidence_registered_at).toLocaleString("pt-BR") : "data recente"}.
+                </p>
+              )}
+            </div>
+          )}
         </div>
 
         {/* Prazo de Entrega */}

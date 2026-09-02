@@ -31,6 +31,7 @@ from app.modules.tasks.schemas import (
     TaskChecklistItemResponse,
     TaskChecklistItemUpdate,
     TaskApprovalDecision,
+    TaskEvidenceRegister,
     TaskDependencyCreate,
     TaskDependencyResponse,
     TaskResponse,
@@ -381,6 +382,62 @@ async def submit_task_review(
     )
     return service.task_to_response(task)
 
+
+
+
+@router.post("/tasks/{task_id}/evidence", response_model=TaskResponse)
+async def register_task_evidence(
+    task_id: int,
+    payload: TaskEvidenceRegister,
+    request: Request,
+    db: AsyncSession = Depends(get_async_session),
+):
+    """Register proof/evidence for an external task."""
+    actor = await resolve_task_actor(request, db)
+    existing = await service.get_task_by_id(db, task_id, request.state.company["id"])
+    if not existing or not service.can_view_task(
+        existing,
+        actor_id=actor["id"],
+        actor_role=actor["role"],
+        actor_teams=actor["team_ids"],
+        actor_is_superuser=actor["is_superuser"],
+        organization_access=actor.get("organization_access"),
+    ):
+        raise HTTPException(status_code=404, detail="Task not found")
+    try:
+        task = await service.register_task_evidence(
+            db,
+            task_id,
+            request.state.company["id"],
+            evidence_text=payload.evidence_text,
+            evidence_url=payload.evidence_url,
+            evidence_protocol=payload.evidence_protocol,
+            actor_id=actor["id"],
+            actor_role=actor["role"],
+            actor_teams=actor["team_ids"],
+            organization_access=actor.get("organization_access"),
+        )
+    except PermissionError as exc:
+        raise HTTPException(status_code=403, detail=str(exc))
+    except ValueError as exc:
+        raise HTTPException(status_code=409, detail=str(exc))
+    if not task:
+        raise HTTPException(status_code=404, detail="Task not found")
+    record_audit_event(
+        db,
+        company_id=request.state.company["id"],
+        action="task.evidence_registered",
+        entity_type="task",
+        entity_id=task.id,
+        entity_label_snapshot=task.title,
+        changes={
+            "evidence_text": payload.evidence_text,
+            "evidence_url": payload.evidence_url,
+            "evidence_protocol": payload.evidence_protocol,
+        },
+        **_audit_request_context(request),
+    )
+    return service.task_to_response(task)
 
 @router.post("/tasks/{task_id}/approval", response_model=TaskResponse)
 async def decide_task_approval(

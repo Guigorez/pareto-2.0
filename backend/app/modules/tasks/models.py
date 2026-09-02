@@ -8,7 +8,7 @@ from datetime import date, datetime
 from typing import ClassVar, Optional
 
 from sqlalchemy import Column, ForeignKey, Integer
-from sqlmodel import Field, SQLModel, UniqueConstraint
+from sqlmodel import Field, SQLModel, Text, UniqueConstraint
 
 from app.core.time import utcnow
 
@@ -104,6 +104,16 @@ class Task(SQLModel, table=True):
     # Metadata
     created_at: datetime = Field(default_factory=utcnow)
     updated_at: datetime = Field(default_factory=utcnow)
+
+    # External activities & evidence requirements
+    requires_evidence: bool = Field(default=False, nullable=False)
+    waiting_third_party_since: Optional[datetime] = Field(default=None, index=True)
+    waiting_third_party_entity: Optional[str] = Field(default=None, max_length=120)
+    evidence_text: Optional[str] = Field(default=None, sa_type=Text)
+    evidence_url: Optional[str] = Field(default=None, max_length=500)
+    evidence_protocol: Optional[str] = Field(default=None, max_length=100)
+    evidence_registered_by: Optional[str] = Field(default=None, index=True, max_length=64)
+    evidence_registered_at: Optional[datetime] = Field(default=None, index=True)
 
 
 class TaskAssignee(SQLModel, table=True):

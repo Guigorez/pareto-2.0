@@ -4,6 +4,7 @@ export type WorkItemStatus =
   | "planned"
   | "todo"
   | "in_progress"
+  | "waiting_third_party"
   | "review"
   | "done"
   | "blocked"
@@ -110,6 +111,14 @@ export interface WorkItem {
   tags: string[]
   assignees: WorkItemAssignee[]
   subtasks: WorkItemSubtask[]
+  requires_evidence?: boolean
+  waiting_third_party_since?: string | null
+  waiting_third_party_entity?: string | null
+  evidence_text?: string | null
+  evidence_url?: string | null
+  evidence_protocol?: string | null
+  evidence_registered_by?: string | null
+  evidence_registered_at?: string | null
   created_at: string
   updated_at: string
 }
@@ -130,6 +139,12 @@ export interface WorkItemCreate {
   tags?: string[]
   assignees?: WorkItemAssignee[]
   subtasks?: WorkItemSubtask[]
+  requires_evidence?: boolean
+  waiting_third_party_since?: string | null
+  waiting_third_party_entity?: string | null
+  evidence_text?: string | null
+  evidence_url?: string | null
+  evidence_protocol?: string | null
 }
 
 export type WorkItemUpdate = Partial<WorkItemCreate> & {

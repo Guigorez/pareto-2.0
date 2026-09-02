@@ -55,6 +55,7 @@ TASK_STATUSES = frozenset({
     "planned",
     "todo",
     "in_progress",
+    "waiting_third_party",
     "review",
     "blocked",
     "done",
@@ -86,14 +87,15 @@ def validate_task_transition(current_status: str, next_status: str) -> None:
         return
 
     allowed: dict[str, set[str]] = {
-        "backlog": {"inbox", "planned", "todo", "in_progress", "blocked", "canceled"},
-        "inbox": {"backlog", "planned", "todo", "in_progress", "blocked", "canceled"},
-        "planned": {"backlog", "inbox", "todo", "in_progress", "blocked", "canceled"},
-        "todo": {"backlog", "planned", "in_progress", "review", "done", "blocked", "canceled"},
-        "in_progress": {"todo", "review", "done", "blocked", "canceled"},
-        "review": {"todo", "in_progress", "done", "blocked", "canceled"},
-        "blocked": {"todo", "in_progress", "review", "canceled"},
-        "done": {"todo", "in_progress", "review", "canceled"},
+        "backlog": {"inbox", "planned", "todo", "in_progress", "waiting_third_party", "blocked", "canceled"},
+        "inbox": {"backlog", "planned", "todo", "in_progress", "waiting_third_party", "blocked", "canceled"},
+        "planned": {"backlog", "inbox", "todo", "in_progress", "waiting_third_party", "blocked", "canceled"},
+        "todo": {"backlog", "planned", "in_progress", "waiting_third_party", "review", "done", "blocked", "canceled"},
+        "in_progress": {"todo", "waiting_third_party", "review", "done", "blocked", "canceled"},
+        "waiting_third_party": {"todo", "in_progress", "review", "done", "blocked", "canceled"},
+        "review": {"todo", "in_progress", "waiting_third_party", "done", "blocked", "canceled"},
+        "blocked": {"todo", "in_progress", "waiting_third_party", "review", "canceled"},
+        "done": {"todo", "in_progress", "waiting_third_party", "review", "canceled"},
         "canceled": {"backlog", "todo"},
     }
     if next_status not in allowed[current_status]:
@@ -881,6 +883,12 @@ async def create_task(
         owner_id=owner_id,
         team_id=task_data.team_id,
         responsibility_id=task_data.responsibility_id,
+        requires_evidence=task_data.requires_evidence,
+        waiting_third_party_since=utcnow() if task_data.status == "waiting_third_party" else None,
+        waiting_third_party_entity=task_data.waiting_third_party_entity,
+        evidence_text=task_data.evidence_text,
+        evidence_url=task_data.evidence_url,
+        evidence_protocol=task_data.evidence_protocol,
         tags=serialize_json_field(normalize_tags(task_data.tags)),
         assignees=serialize_json_field([a.model_dump() for a in (task_data.assignees or [])]),
         subtasks=serialize_json_field([s.model_dump() for s in (task_data.subtasks or [])]),
@@ -1001,9 +1009,15 @@ async def update_task(
     )
     
     # Update simple fields
-    for field in ['title', 'board_id', 'description', 'status', 'priority', 'start_date', 'due_date', 'project', 'visibility_scope', 'owner_id', 'team_id', 'responsibility_id']:
+    for field in ['title', 'board_id', 'description', 'status', 'priority', 'start_date', 'due_date', 'project', 'visibility_scope', 'owner_id', 'team_id', 'responsibility_id', 'requires_evidence', 'waiting_third_party_since', 'waiting_third_party_entity', 'evidence_text', 'evidence_url', 'evidence_protocol']:
         if field in update_data:
             setattr(task, field, update_data[field])
+
+    if new_status == "waiting_third_party" and old_status != "waiting_third_party":
+        task.waiting_third_party_since = now
+        task.requires_evidence = True
+    elif old_status == "waiting_third_party" and new_status != "waiting_third_party":
+        task.waiting_third_party_since = None
 
     if new_status == "blocked" and old_status != "blocked":
         task.blocked_from_status = old_status
@@ -2047,7 +2061,18 @@ async def assert_task_completion_ready(
     company_id: int,
     task_id: int,
 ) -> None:
-    """Enforce persisted checklist and prerequisite gates for completion."""
+    """Enforce persisted checklist, evidence and prerequisite gates for completion."""
+    task = await get_task_by_id(db, task_id, company_id)
+    if task and task.requires_evidence:
+        has_evidence = bool(
+            (task.evidence_text and task.evidence_text.strip())
+            or (task.evidence_url and task.evidence_url.strip())
+            or (task.evidence_protocol and task.evidence_protocol.strip())
+        )
+        if not has_evidence:
+            raise TaskWorkflowConflict(
+                "Esta atividade externa requer registro de evidência (comentário, link ou protocolo) antes da conclusão."
+            )
 
     pending_checklist: list[str] = []
     try:
@@ -2519,3 +2544,62 @@ async def cleanup_old_completed_tasks(db: AsyncSession, company_id: int, days: i
         await db.flush()
     
     return deleted_count
+
+
+async def register_task_evidence(
+    db: AsyncSession,
+    task_id: int,
+    company_id: int,
+    *,
+    evidence_text: Optional[str] = None,
+    evidence_url: Optional[str] = None,
+    evidence_protocol: Optional[str] = None,
+    actor_id: Optional[str] = None,
+    actor_role: Optional[str] = None,
+    actor_teams: Optional[List[str]] = None,
+    organization_access: Optional[EffectiveAccess] = None,
+) -> Optional[Task]:
+    """Register proof/evidence for an external task."""
+    task = await get_task_by_id(db, task_id, company_id)
+    if not task:
+        return None
+    if not _can_edit_task(
+        task,
+        actor_id,
+        None,
+        actor_role,
+        actor_teams,
+        organization_access,
+    ):
+        raise PermissionError("Você não tem permissão para editar esta tarefa.")
+
+    now = utcnow()
+    if evidence_text is not None:
+        task.evidence_text = evidence_text.strip() or None
+    if evidence_url is not None:
+        task.evidence_url = evidence_url.strip() or None
+    if evidence_protocol is not None:
+        task.evidence_protocol = evidence_protocol.strip() or None
+
+    task.evidence_registered_by = actor_id
+    task.evidence_registered_at = now
+    task.version += 1
+    task.updated_at = now
+
+    db.add(task)
+    if actor_id:
+        db.add(TaskActivity(
+            company_id=company_id,
+            task_id=task.id,
+            actor_id=actor_id,
+            event_type="evidence_registered",
+            source_client="web",
+            payload=serialize_json_field({
+                "evidence_text": task.evidence_text,
+                "evidence_url": task.evidence_url,
+                "evidence_protocol": task.evidence_protocol,
+            }),
+        ))
+    await db.flush()
+    await db.refresh(task)
+    return task
