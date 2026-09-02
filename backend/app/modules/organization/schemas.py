@@ -275,3 +275,26 @@ class EffectiveAccessResponse(BaseModel):
     capabilities: list[str]
     grants: list[AccessGrantResponse]
     evaluated_at: datetime
+
+
+class ResponsibilityAssignmentResponse(BaseModel):
+    id: int
+    company_id: int
+    user_id: str
+    responsibility_id: int
+    assignment_kind: str
+    is_active: bool
+    starts_at: Optional[datetime] = None
+    ends_at: Optional[datetime] = None
+    granted_by: Optional[str] = None
+    reason: Optional[str] = None
+    created_at: datetime
+    updated_at: datetime
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+class OrganizationOverviewResponse(BaseModel):
+    team_memberships: list[TeamMembershipResponse]
+    function_assignments: list[FunctionAssignmentResponse]
+    responsibility_assignments: list[ResponsibilityAssignmentResponse]

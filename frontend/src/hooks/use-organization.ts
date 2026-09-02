@@ -145,8 +145,30 @@ export interface CoveragePlan {
   updated_at: string
 }
 
+export interface UserResponsibilityAssignment {
+  id: number
+  company_id: number
+  user_id: string
+  responsibility_id: number
+  assignment_kind: string
+  is_active: boolean
+  starts_at?: string | null
+  ends_at?: string | null
+  granted_by?: string | null
+  reason?: string | null
+  created_at: string
+  updated_at: string
+}
+
+export interface OrganizationOverview {
+  team_memberships: UserTeamMembership[]
+  function_assignments: UserFunctionAssignment[]
+  responsibility_assignments: UserResponsibilityAssignment[]
+}
+
 const organizationKeys = {
   all: ["organization"] as const,
+  overview: ["organization", "overview"] as const,
   functions: ["organization", "functions"] as const,
   capabilities: ["organization", "capabilities"] as const,
   roles: ["organization", "roles"] as const,
@@ -157,6 +179,13 @@ const organizationKeys = {
   access: (userId: string) => ["organization", "access", userId] as const,
   userFunctions: (userId: string) => ["organization", "user-functions", userId] as const,
   userTeams: (userId: string) => ["organization", "user-teams", userId] as const,
+}
+
+export function useOrganizationOverview() {
+  return useQuery({
+    queryKey: organizationKeys.overview,
+    queryFn: async () => (await api.get<OrganizationOverview>("/organization/overview")).data,
+  })
 }
 
 export function useOrganizationFunctions() {
@@ -338,7 +367,10 @@ export function useAssignUserFunction() {
       ends_at?: string
       reason?: string
     }) => (await api.post<UserFunctionAssignment>(`/organization/users/${userId}/functions`, payload)).data,
-    onSuccess: (_data, variables) => queryClient.invalidateQueries({ queryKey: organizationKeys.userFunctions(variables.userId) }),
+    onSuccess: (_data, variables) => {
+      queryClient.invalidateQueries({ queryKey: organizationKeys.userFunctions(variables.userId) })
+      queryClient.invalidateQueries({ queryKey: organizationKeys.overview })
+    },
   })
 }
 
@@ -357,6 +389,7 @@ export function useAssignUserTeam() {
     onSuccess: (_data, variables) => {
       queryClient.invalidateQueries({ queryKey: organizationKeys.userTeams(variables.userId) })
       queryClient.invalidateQueries({ queryKey: organizationKeys.access(variables.userId) })
+      queryClient.invalidateQueries({ queryKey: organizationKeys.overview })
       queryClient.invalidateQueries({ queryKey: ["work-teams", "mine"] })
     },
   })
@@ -371,6 +404,7 @@ export function useRemoveUserTeam() {
     onSuccess: (_data, variables) => {
       queryClient.invalidateQueries({ queryKey: organizationKeys.userTeams(variables.userId) })
       queryClient.invalidateQueries({ queryKey: organizationKeys.access(variables.userId) })
+      queryClient.invalidateQueries({ queryKey: organizationKeys.overview })
       queryClient.invalidateQueries({ queryKey: ["work-teams", "mine"] })
     },
   })
@@ -387,7 +421,10 @@ export function useAssignResponsibility() {
       ends_at?: string
       reason?: string
     }) => (await api.post(`/organization/users/${userId}/responsibilities`, payload)).data,
-    onSuccess: (_data, variables) => queryClient.invalidateQueries({ queryKey: organizationKeys.access(variables.userId) }),
+    onSuccess: (_data, variables) => {
+      queryClient.invalidateQueries({ queryKey: organizationKeys.access(variables.userId) })
+      queryClient.invalidateQueries({ queryKey: organizationKeys.overview })
+    },
   })
 }
 
@@ -399,22 +436,39 @@ export function useCreateCoverage() {
       starts_at: string
       ends_at: string
       reason?: string
-      assignments: CoverageAssignment[]
+      assignments: Array<{
+        responsibility_id: number
+        target_user_id: string
+        mode: "share" | "replace" | "read_only"
+      }>
     }) => (await api.post<CoveragePlan>("/organization/coverage", payload)).data,
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: organizationKeys.coverage }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: organizationKeys.coverage })
+      queryClient.invalidateQueries({ queryKey: organizationKeys.overview })
+    },
   })
 }
 
 export function useActivateCoverage() {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: async (coverageId: number) => (await api.post<CoveragePlan>(`/organization/coverage/${coverageId}/activate`)).data,
-    onSuccess: (plan) => {
+    mutationFn: async (coverageId: number) =>
+      (await api.post<CoveragePlan>(`/organization/coverage/${coverageId}/activate`)).data,
+    onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: organizationKeys.coverage })
-      queryClient.invalidateQueries({ queryKey: organizationKeys.access(plan.absent_user_id) })
-      plan.assignments.forEach((assignment) => {
-        queryClient.invalidateQueries({ queryKey: organizationKeys.access(assignment.target_user_id) })
-      })
+      queryClient.invalidateQueries({ queryKey: organizationKeys.overview })
+    },
+  })
+}
+
+export function useCancelCoverage() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: async (coverageId: number) =>
+      (await api.post<CoveragePlan>(`/organization/coverage/${coverageId}/cancel`)).data,
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: organizationKeys.coverage })
+      queryClient.invalidateQueries({ queryKey: organizationKeys.overview })
     },
   })
 }

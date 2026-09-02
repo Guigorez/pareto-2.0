@@ -34,12 +34,12 @@ from app.modules.organization.models import (
     UserResponsibilityAssignment,
 )
 from app.modules.organization.schemas import (
+    AccessGrantResponse,
     AccessRoleCreate,
     AccessRoleResponse,
     AccessRoleUpdate,
-    AccessGrantResponse,
-    CoverageAssignmentInput,
     CapabilityResponse,
+    CoverageAssignmentInput,
     CoverageCreate,
     CoverageResponse,
     EffectiveAccessResponse,
@@ -48,7 +48,9 @@ from app.modules.organization.schemas import (
     OrganizationFunctionCreate,
     OrganizationFunctionResponse,
     OrganizationFunctionUpdate,
+    OrganizationOverviewResponse,
     ResponsibilityAssignmentCreate,
+    ResponsibilityAssignmentResponse,
     ResponsibilityCreate,
     ResponsibilityResponse,
     ResponsibilityUpdate,
@@ -293,6 +295,55 @@ async def list_capabilities(
         )
         for capability in result.scalars().all()
     ]
+
+
+@router.get("/overview", response_model=OrganizationOverviewResponse)
+async def get_organization_overview(
+    request: Request,
+    db: AsyncSession = Depends(get_db),
+    _: dict = Depends(RequirePermission(PermissionsRegistry.PAGE_SYSTEM_SETTINGS, "can_view")),
+):
+    """Return all active team memberships, function assignments, and responsibility assignments for the active company."""
+    company_id = _company_id(request)
+
+    teams_stmt = (
+        select(OrganizationTeamMembership)
+        .where(
+            OrganizationTeamMembership.company_id == company_id,
+            OrganizationTeamMembership.is_active.is_(True),
+        )
+        .order_by(OrganizationTeamMembership.created_at)
+    )
+    teams_result = await db.execute(teams_stmt)
+    team_memberships = teams_result.scalars().all()
+
+    functions_stmt = (
+        select(UserFunctionAssignment)
+        .where(
+            UserFunctionAssignment.company_id == company_id,
+            UserFunctionAssignment.is_active.is_(True),
+        )
+        .order_by(UserFunctionAssignment.created_at)
+    )
+    functions_result = await db.execute(functions_stmt)
+    function_assignments = functions_result.scalars().all()
+
+    resp_stmt = (
+        select(UserResponsibilityAssignment)
+        .where(
+            UserResponsibilityAssignment.company_id == company_id,
+            UserResponsibilityAssignment.is_active.is_(True),
+        )
+        .order_by(UserResponsibilityAssignment.created_at)
+    )
+    resp_result = await db.execute(resp_stmt)
+    responsibility_assignments = resp_result.scalars().all()
+
+    return {
+        "team_memberships": team_memberships,
+        "function_assignments": function_assignments,
+        "responsibility_assignments": responsibility_assignments,
+    }
 
 
 @router.get("/functions", response_model=list[OrganizationFunctionResponse])

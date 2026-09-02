@@ -40,6 +40,7 @@ import {
   useOrganizationCapabilities,
   useOperationalResponsibilities,
   useOrganizationFunctions,
+  useOrganizationOverview,
   useUserEffectiveAccess,
   useUserFunctionAssignments,
   useRemoveUserTeam,
@@ -477,6 +478,7 @@ export function OrganizationAccessSettings() {
   const functionsQuery = useOrganizationFunctions()
   const capabilitiesQuery = useOrganizationCapabilities()
   const responsibilitiesQuery = useOperationalResponsibilities()
+  const overviewQuery = useOrganizationOverview()
   const createFunction = useCreateOrganizationFunction()
   const createResponsibility = useCreateOperationalResponsibility()
   const assignUserFunction = useAssignUserFunction()
@@ -960,14 +962,48 @@ export function OrganizationAccessSettings() {
               <div className="divide-y divide-border/70">
                 {members.map((member) => {
                   const selected = selectedMemberId === member.id
+                  const overview = overviewQuery.data
+                  const memberTeams = overview?.team_memberships.filter((m) => m.user_id === member.id && m.is_active) || []
+                  const memberFunctions = overview?.function_assignments.filter((f) => f.user_id === member.id && f.is_active) || []
+                  const memberPrimaryFunction = memberFunctions.find((f) => f.is_primary) || memberFunctions[0]
+                  const primaryFunctionName = memberPrimaryFunction ? functions.find((fn) => fn.id === memberPrimaryFunction.function_id)?.name : null
+                  const memberResps = overview?.responsibility_assignments.filter((r) => r.user_id === member.id && r.is_active) || []
+
                   return (
-                    <div key={member.id} className={cn('flex items-center gap-3 px-6 py-3.5 transition-colors', selected && 'bg-primary/[0.04]')}>
-                      <div className="flex size-9 shrink-0 items-center justify-center rounded-full bg-primary/10 text-xs font-bold text-primary">{initials(member.full_name)}</div>
-                      <div className="min-w-0 flex-1">
-                        <p className="truncate text-sm font-semibold">{member.full_name || member.email}</p>
-                        <p className="truncate text-[11px] text-muted-foreground">{member.nickname || member.email}</p>
+                    <div key={member.id} className={cn('flex flex-col sm:flex-row sm:items-center gap-3 px-6 py-3.5 transition-colors', selected && 'bg-primary/[0.04]')}>
+                      <div className="flex items-center gap-3 min-w-0 flex-1">
+                        <div className="flex size-9 shrink-0 items-center justify-center rounded-full bg-primary/10 text-xs font-bold text-primary">{initials(member.full_name)}</div>
+                        <div className="min-w-0 flex-1 space-y-1">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <p className="truncate text-sm font-semibold">{member.full_name || member.email}</p>
+                            {primaryFunctionName && (
+                              <Badge variant="outline" className="text-[10px] font-medium border-primary/30 text-primary bg-primary/5 py-0 px-1.5 h-4">
+                                {primaryFunctionName}
+                              </Badge>
+                            )}
+                          </div>
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <span className="truncate text-[11px] text-muted-foreground mr-1">{member.nickname || member.email}</span>
+                            {memberTeams.map((membership) => {
+                              const team = teams.find((t) => t.id === membership.team_id)
+                              const label = authorityLevelLabels[membership.authority_level || 'execution']
+                              return (
+                                <Badge key={membership.id} variant="secondary" className="text-[10px] font-normal py-0 px-1.5 h-4 gap-1">
+                                  <Users className="size-2.5 text-muted-foreground" />
+                                  {team?.name || `Equipe #${membership.team_id}`} · {label}
+                                </Badge>
+                              )
+                            })}
+                            {memberResps.length > 0 && (
+                              <Badge variant="outline" className="text-[10px] font-normal text-muted-foreground py-0 px-1.5 h-4">
+                                <GitBranch className="size-2.5 mr-1" />
+                                {memberResps.length} {memberResps.length === 1 ? 'responsabilidade' : 'responsabilidades'}
+                              </Badge>
+                            )}
+                          </div>
+                        </div>
                       </div>
-                      <Button type="button" size="sm" variant={selected ? 'secondary' : 'outline'} className="gap-1.5" onClick={() => setSelectedMemberId(member.id)}>
+                      <Button type="button" size="sm" variant={selected ? 'secondary' : 'outline'} className="gap-1.5 shrink-0 self-end sm:self-center" onClick={() => setSelectedMemberId(member.id)}>
                         <UserPlus className="size-3.5" /> {selected ? 'Selecionada' : 'Configurar'}
                       </Button>
                     </div>
@@ -1058,11 +1094,34 @@ export function OrganizationAccessSettings() {
           )}
 
           <div className="grid gap-3 md:grid-cols-2">
-            {functions.map((item) => (
-              <Card key={item.id} className={cn(!item.is_active && 'opacity-60')}>
-                <CardContent className="flex items-center justify-between gap-3 p-4"><p className="font-semibold">{item.name}</p><Badge variant={item.is_active ? 'secondary' : 'outline'}>{item.is_active ? 'Ativa' : 'Inativa'}</Badge></CardContent>
-              </Card>
-            ))}
+            {functions.map((item) => {
+              const assignedUserIds = overviewQuery.data?.function_assignments
+                .filter((fa) => fa.function_id === item.id && fa.is_active)
+                .map((fa) => fa.user_id) || []
+              const assignedMembers = members.filter((m) => assignedUserIds.includes(m.id))
+
+              return (
+                <Card key={item.id} className={cn(!item.is_active && 'opacity-60')}>
+                  <CardContent className="p-4 space-y-2.5">
+                    <div className="flex items-center justify-between gap-3">
+                      <p className="font-semibold">{item.name}</p>
+                      <Badge variant={item.is_active ? 'secondary' : 'outline'}>{item.is_active ? 'Ativa' : 'Inativa'}</Badge>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-1.5 pt-2 border-t border-border/50 text-[11px]">
+                      <span className="text-muted-foreground mr-1">Colaboradores ({assignedMembers.length}):</span>
+                      {assignedMembers.map((m) => (
+                        <Badge key={m.id} variant="secondary" className="text-[10px] font-normal py-0 px-1.5 h-4.5">
+                          {m.full_name || m.email}
+                        </Badge>
+                      ))}
+                      {assignedMembers.length === 0 && (
+                        <span className="italic text-muted-foreground">Ninguém vinculado</span>
+                      )}
+                    </div>
+                  </CardContent>
+                </Card>
+              )
+            })}
             {functions.length === 0 && <Card className="md:col-span-2"><CardContent className="p-8 text-center text-xs text-muted-foreground">Nenhuma função criada ainda.</CardContent></Card>}
           </div>
         </TabsContent>
@@ -1138,12 +1197,43 @@ export function OrganizationAccessSettings() {
           )}
 
           <div className="grid gap-3 md:grid-cols-2">
-            {responsibilities.map((item) => (
-              <Card key={item.id} className={cn(!item.is_active && 'opacity-60')}>
-                <CardContent className="p-4"><div className="flex items-center justify-between gap-3"><p className="font-semibold">{item.name}</p><Badge variant="secondary">{item.capability_ids.length} permissões</Badge></div><div className="mt-3 flex flex-wrap gap-1.5">{item.capability_ids.map((id) => { const capability = capabilityById.get(id); return <Badge key={id} variant="secondary" className="text-[10px]">{capability ? capabilityDisplayName(capability.key) : 'Capacidade indisponível'}</Badge> })}</div></CardContent>
-                <CardContent className="px-4 pb-4 pt-0"><ResponsibilityChecklistTemplateEditor responsibilityId={item.id} responsibilityName={item.name} /></CardContent>
-              </Card>
-            ))}
+            {responsibilities.map((item) => {
+              const assignedUserIds = overviewQuery.data?.responsibility_assignments
+                .filter((ra) => ra.responsibility_id === item.id && ra.is_active)
+                .map((ra) => ra.user_id) || []
+              const assignedMembers = members.filter((m) => assignedUserIds.includes(m.id))
+
+              return (
+                <Card key={item.id} className={cn(!item.is_active && 'opacity-60')}>
+                  <CardContent className="p-4 space-y-2.5">
+                    <div className="flex items-center justify-between gap-3">
+                      <p className="font-semibold">{item.name}</p>
+                      <Badge variant="secondary">{item.capability_ids.length} permissões</Badge>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-1.5 pt-2 border-t border-border/50 text-[11px]">
+                      <span className="text-muted-foreground mr-1">Atribuída a ({assignedMembers.length}):</span>
+                      {assignedMembers.map((m) => (
+                        <Badge key={m.id} variant="outline" className="text-[10px] font-normal py-0 px-1.5 h-4.5 bg-muted/30">
+                          {m.full_name || m.email}
+                        </Badge>
+                      ))}
+                      {assignedMembers.length === 0 && (
+                        <span className="italic text-muted-foreground">Ninguém atribuído</span>
+                      )}
+                    </div>
+                    <div className="flex flex-wrap gap-1.5 pt-1">
+                      {item.capability_ids.map((id) => {
+                        const capability = capabilityById.get(id)
+                        return <Badge key={id} variant="secondary" className="text-[10px]">{capability ? capabilityDisplayName(capability.key) : 'Capacidade indisponível'}</Badge>
+                      })}
+                    </div>
+                  </CardContent>
+                  <CardContent className="px-4 pb-4 pt-0">
+                    <ResponsibilityChecklistTemplateEditor responsibilityId={item.id} responsibilityName={item.name} />
+                  </CardContent>
+                </Card>
+              )
+            })}
             {responsibilities.length === 0 && <Card className="md:col-span-2"><CardContent className="p-8 text-center text-xs text-muted-foreground">Nenhuma responsabilidade criada ainda.</CardContent></Card>}
           </div>
         </TabsContent>
