@@ -22,6 +22,7 @@ from app.core.logging import setup_logging
 from app.core.time import utcnow
 from app.core.auth_middleware import CompanyMiddleware
 from app.core.request_context import RequestContextMiddleware
+from app.modules.observability.metrics import http_metrics
 
 if sentry_sdk and settings.SENTRY_DSN:
     sentry_sdk.init(
@@ -117,10 +118,36 @@ async def global_exception_handler(request: Request, exc: Exception):
 # 5. Custom timing header (Outermost - for observability)
 @app.middleware("http")
 async def add_process_time_header(request: Request, call_next):
-    start_time = time.time()
-    response = await call_next(request)
-    process_time = time.time() - start_time
+    start_time = time.perf_counter()
+    response = None
+    try:
+        response = await call_next(request)
+    except Exception:
+        process_time = time.perf_counter() - start_time
+        company = getattr(request.state, "company", None)
+        company_id = company.get("id") if isinstance(company, dict) else None
+        http_metrics.record(
+            company_id=int(company_id) if company_id is not None else None,
+            method=request.method,
+            path=request.url.path,
+            status_code=500,
+            duration_ms=process_time * 1_000,
+            route_template=getattr(request.scope.get("route"), "path", None),
+        )
+        raise
+
+    process_time = time.perf_counter() - start_time
     response.headers["X-Process-Time"] = str(process_time)
+    company = getattr(request.state, "company", None)
+    company_id = company.get("id") if isinstance(company, dict) else None
+    http_metrics.record(
+        company_id=int(company_id) if company_id is not None else None,
+        method=request.method,
+        path=request.url.path,
+        status_code=response.status_code,
+        duration_ms=process_time * 1_000,
+        route_template=getattr(request.scope.get("route"), "path", None),
+    )
     return response
 
 
@@ -149,6 +176,7 @@ from app.modules.search.router import router as search_router
 from app.modules.tasks.router import router as tasks_router
 from app.modules.tasks.focus_router import router as tasks_focus_router
 from app.modules.audit.router import router as audit_router
+from app.modules.observability.router import router as observability_router
 
 from app.modules.cron.router import router as cron_router
 from app.modules.mercado_livre.router import router as mercado_livre_router
@@ -172,6 +200,7 @@ app.include_router(etiquetas_router, prefix=f"{settings.API_V1_STR}/purchase", t
 app.include_router(tasks_router, prefix=f"{settings.API_V1_STR}/tasks", tags=["Tasks"])
 app.include_router(tasks_focus_router, prefix=f"{settings.API_V1_STR}/tasks", tags=["Tasks Focus"])
 app.include_router(audit_router, prefix=f"{settings.API_V1_STR}/audit", tags=["Audit"])
+app.include_router(observability_router, prefix=f"{settings.API_V1_STR}/observability", tags=["Observability"])
 app.include_router(rma_router, prefix=f"{settings.API_V1_STR}/rma", tags=["RMA / Assistência Técnica"])
 from app.modules.auth.router_companies import router as auth_companies_router
 from app.modules.auth.router_members import router as members_router

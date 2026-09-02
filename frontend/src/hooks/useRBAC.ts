@@ -4,6 +4,9 @@ import { type PermissionResource } from '@/config/permissions'
 const PERMISSION_ALIASES: Partial<Record<PermissionResource, string[]>> = {
   'Geral / Tarefas': ['Geral / Trabalho'],
   'Marketing / Anúncios (ADS)': ['Marketing / Dashboard'],
+  // Temporary migration path for users who already had technical access via
+  // the broader audit permission.
+  'Sistema / Observabilidade': ['Sistema / Auditoria'],
 }
 
 interface UserPermission {

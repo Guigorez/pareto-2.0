@@ -27,7 +27,15 @@ import {
   Copy
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { toast } from "sonner";
+import { Save } from "lucide-react";
+import { SOPScenarioSimulator } from "./SOPScenarioSimulator";
 import { SOPMatrixRow, SOPMonthData, SOPSheet, NalaMonthlyAdjustment } from "./types";
+import { 
+  getProductCbmMetrics, 
+  calculatePurchaseCbm, 
+  CONTAINER_40HC_CAPACITY_CBM 
+} from "./cbm-constants";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import {
@@ -107,49 +115,125 @@ const monthShortNames = ["Jan", "Fev", "Mar", "Abr", "Mai", "Jun", "Jul", "Ago",
 const fmtBrl = (v: number) =>
   new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL", minimumFractionDigits: 2 }).format(v);
 
-/** Helper ultra-rápido de semáforo de estoque */
+/** 
+ * Formatação condicional estrita POR VALOR (Estilo Excel 3-Color Scale):
+ * Garante que células com o mesmo número tenham SEMPRE a mesma cor e que 0/negativos sejam sempre VERMELHOS.
+ */
 function getStockHealth(projectedStock: number, targetSales: number) {
-  if (projectedStock <= 0) {
+  const coverage = targetSales > 0 ? projectedStock / targetSales : 0;
+  const days = Math.round(coverage * 30);
+
+  // ── 1. RUPTURAS / NEGATIVO (Vermelho Escarlate) ──
+  if (projectedStock < 0) {
     return {
-      status: "rupture",
-      label: "Ruptura Prevista",
-      bgClass: "bg-rose-500/10 border-rose-300 dark:border-rose-800 text-rose-700 dark:text-rose-400 font-extrabold animate-pulse",
-      colorText: "text-rose-700 dark:text-rose-400",
+      status: "rupture-negative",
+      label: `Ruptura (${projectedStock.toLocaleString("pt-BR")} un)`,
+      bgClass: "bg-[#f87171] dark:bg-rose-900 hover:bg-[#ef4444]",
+      colorText: "text-[#450a0a] dark:text-white font-black",
+      badgeClass: "bg-rose-200 text-rose-900 border-rose-400",
       coverageDays: 0,
       coverageMonths: 0,
     };
   }
 
-  const coverage = targetSales > 0 ? projectedStock / targetSales : 3.0;
-  const days = Math.round(coverage * 30);
-
-  if (coverage < 0.8) {
+  // ── 2. ESTOQUE ZERO (0 unidades -> SEMPRE VERMELHO ALERTA EXCEL) ──
+  if (projectedStock === 0) {
     return {
-      status: "low",
-      label: `Estoque Baixo (${days}d)`,
-      bgClass: "bg-amber-500/10 border-amber-300 dark:border-amber-800/70 text-amber-800 dark:text-amber-300 font-bold",
-      colorText: "text-amber-800 dark:text-amber-300",
+      status: "zero",
+      label: "Estoque Zerado (0 un)",
+      bgClass: "bg-[#fca5a5] dark:bg-rose-950/80 hover:bg-[#f87171]",
+      colorText: "text-[#7f1d1d] dark:text-rose-100 font-black",
+      badgeClass: "bg-rose-100 text-rose-900 border-rose-300",
+      coverageDays: 0,
+      coverageMonths: 0,
+    };
+  }
+
+  // ── 3. VALOR 1 a 150 un -> LARANJA / CORAL ALERTA (ex: 50, 136) ──
+  if (projectedStock <= 150) {
+    return {
+      status: "orange-low",
+      label: `Estoque Baixo (${projectedStock} un)`,
+      bgClass: "bg-[#fed7aa] dark:bg-orange-950/70 hover:bg-[#fdba74]",
+      colorText: "text-[#7c2d12] dark:text-orange-100 font-extrabold",
+      badgeClass: "bg-orange-100 text-orange-900 border-orange-300",
       coverageDays: days,
       coverageMonths: coverage,
     };
   }
 
-  if (coverage <= 2.0) {
+  // ── 4. VALOR 151 a 300 un -> AMARELO PASTEL (ex: 160, 180, 203, 232, 265, 284) ──
+  if (projectedStock <= 300) {
     return {
-      status: "healthy",
-      label: `Estoque Saudável (${days}d)`,
-      bgClass: "bg-emerald-500/10 border-emerald-300 dark:border-emerald-800/70 text-emerald-800 dark:text-emerald-300 font-bold",
-      colorText: "text-emerald-800 dark:text-emerald-300",
+      status: "yellow-amber",
+      label: `Estoque Mínimo (${projectedStock} un)`,
+      bgClass: "bg-[#fef08a] dark:bg-yellow-950/60 hover:bg-[#fde047]",
+      colorText: "text-[#713f12] dark:text-yellow-100 font-extrabold",
+      badgeClass: "bg-yellow-100 text-yellow-900 border-yellow-300",
       coverageDays: days,
       coverageMonths: coverage,
     };
   }
 
+  // ── 5. VALOR 301 a 500 un -> VERDE LIMA / AMARELO-ESVERDEADO (ex: 314, 334, 350, 430, 480) ──
+  if (projectedStock <= 500) {
+    return {
+      status: "lime-moderate",
+      label: `Estoque Moderado (${projectedStock} un)`,
+      bgClass: "bg-[#ecfccb] dark:bg-lime-950/50 hover:bg-[#d9f99d]",
+      colorText: "text-[#365314] dark:text-lime-100 font-bold",
+      badgeClass: "bg-lime-100 text-lime-800 border-lime-300",
+      coverageDays: days,
+      coverageMonths: coverage,
+    };
+  }
+
+  // ── 6. VALOR 501 a 750 un -> MENTA SUAVE / VERDE CLARO (ex: 503, 535, 560, 650, 680, 730) ──
+  if (projectedStock <= 750) {
+    return {
+      status: "mint-light",
+      label: `Estoque Ideal (${projectedStock} un)`,
+      bgClass: "bg-[#dcfce7] dark:bg-emerald-950/50 hover:bg-[#bbf7d0]",
+      colorText: "text-[#14532d] dark:text-emerald-100 font-bold",
+      badgeClass: "bg-emerald-50 text-emerald-800 border-emerald-200",
+      coverageDays: days,
+      coverageMonths: coverage,
+    };
+  }
+
+  // ── 7. VALOR 751 a 1.000 un -> MENTA MÉDIO (ex: 760, 780, 803, 860, 920, 950, 980) ──
+  if (projectedStock <= 1000) {
+    return {
+      status: "mint-medium",
+      label: `Estoque Robusto (${projectedStock} un)`,
+      bgClass: "bg-[#bbf7d0] dark:bg-emerald-950/70 hover:bg-[#86efac]",
+      colorText: "text-[#064e3b] dark:text-emerald-100 font-extrabold",
+      badgeClass: "bg-emerald-100 text-emerald-800 border-emerald-300",
+      coverageDays: days,
+      coverageMonths: coverage,
+    };
+  }
+
+  // ── 8. VALOR 1.001 a 1.250 un -> MENTA VIBRANTE (ex: 1.034, 1.055, 1.066, 1.080, 1.103, 1.240) ──
+  if (projectedStock <= 1250) {
+    return {
+      status: "mint-vibrant",
+      label: `Estoque Alto (${projectedStock} un)`,
+      bgClass: "bg-[#a7f3d0] dark:bg-emerald-900/60 hover:bg-[#6ee7b7]",
+      colorText: "text-[#064e3b] dark:text-emerald-50 font-black",
+      badgeClass: "bg-emerald-200 text-emerald-900 border-emerald-400",
+      coverageDays: days,
+      coverageMonths: coverage,
+    };
+  }
+
+  // ── 9. VALOR > 1.250 un -> VERDE ESMERALDA INTENSO (ex: 1.260, 1.395) ──
   return {
-    status: "abundant",
-    label: `Abundante (${coverage.toFixed(1)}m)`,
-    bgClass: "bg-teal-500/15 border-teal-300 dark:border-teal-800/70 text-teal-900 dark:text-teal-200 font-bold",
-    colorText: "text-teal-900 dark:text-teal-200",
+    status: "emerald-max",
+    label: `Estoque Máximo (${projectedStock} un)`,
+    bgClass: "bg-[#6ee7b7] dark:bg-emerald-900/80 hover:bg-[#34d399]",
+    colorText: "text-[#022c22] dark:text-white font-black",
+    badgeClass: "bg-emerald-300 text-emerald-950 border-emerald-500",
     coverageDays: days,
     coverageMonths: coverage,
   };
@@ -168,6 +252,7 @@ const CommercialRow = memo(function CommercialRow({
   cellHighlights,
   currentYear,
   currentMonth,
+  simulationPercent = 0,
   draggedIndex,
   dragOverIndex,
   onDragStart,
@@ -193,6 +278,7 @@ const CommercialRow = memo(function CommercialRow({
   cellHighlights: Map<string, HighlightColor>;
   currentYear: number;
   currentMonth: number;
+  simulationPercent?: number;
   draggedIndex: number | null;
   dragOverIndex: number | null;
   onDragStart: (e: React.DragEvent, index: number) => void;
@@ -373,7 +459,12 @@ const CommercialRow = memo(function CommercialRow({
       {/* Month Cells on Commercial Side (Meta + Preço Editável) */}
       {row.months.map((m, mIdx) => {
         const isPast = m.year < currentYear || (m.year === currentYear && m.month < currentMonth);
-        const salesUnits = isPast ? m.consolidated_qty : m.target_qty || 0;
+        const isSimulated = !isPast && simulationPercent !== 0;
+        const rawTarget = m.target_qty || 0;
+        const effectiveTarget = isSimulated
+          ? Math.max(0, Math.round(rawTarget * (1 + simulationPercent / 100)))
+          : rawTarget;
+        const salesUnits = isPast ? m.consolidated_qty : effectiveTarget;
         const unitPrice = m.target_price || 0;
         const revenue = salesUnits * unitPrice;
         const unitCost = row.unit_cost || (unitPrice > 0 ? unitPrice * 0.37 : 71.82);
@@ -392,8 +483,8 @@ const CommercialRow = memo(function CommercialRow({
           <td
             key={mIdx}
             className={cn(
-              "border-r border-border/60 px-1.5 py-1 text-center align-middle transition-colors",
-              effectiveHighlight && HIGHLIGHT_PALETTE[effectiveHighlight].bg
+              "border-r border-b border-border/70 p-0 text-center align-middle transition-colors",
+              effectiveHighlight ? HIGHLIGHT_PALETTE[effectiveHighlight].bg : "bg-blue-50/15 dark:bg-blue-950/10 hover:bg-blue-50/30"
             )}
           >
             <Popover>
@@ -407,16 +498,13 @@ const CommercialRow = memo(function CommercialRow({
                     }
                   }}
                   className={cn(
-                    "flex flex-col items-center justify-center p-1 rounded-lg border transition-all cursor-pointer",
-                    effectiveHighlight
-                      ? `${HIGHLIGHT_PALETTE[effectiveHighlight].bg} ${HIGHLIGHT_PALETTE[effectiveHighlight].border}`
-                      : "bg-blue-50/30 dark:bg-blue-950/20 border-blue-200/50 dark:border-blue-900/40 hover:border-blue-400 hover:shadow-2xs",
+                    "w-full h-full min-h-[52px] flex flex-col items-center justify-center py-1 px-1.5 cursor-pointer select-none hover:brightness-95 transition-all",
                     isHighlightToolActive && "hover:scale-105"
                   )}
                 >
                   {/* Top Input: Meta de Vendas */}
                   {isPast ? (
-                    <span className="text-xs font-mono font-bold text-foreground">
+                    <span className="text-[12px] font-mono font-bold text-foreground leading-none">
                       {m.consolidated_qty.toLocaleString("pt-BR")}
                     </span>
                   ) : (
@@ -429,7 +517,7 @@ const CommercialRow = memo(function CommercialRow({
                         })
                       }
                       onClick={(e) => isHighlightToolActive && e.stopPropagation()}
-                      className="w-full text-center text-xs font-mono font-bold text-blue-700 dark:text-blue-300 bg-transparent border-0 outline-none tabular-nums p-0"
+                      className="w-full text-center text-[12px] font-mono font-bold text-blue-800 dark:text-blue-300 bg-transparent border-0 outline-none tabular-nums p-0 leading-none"
                       placeholder="0"
                       title="Meta de Vendas (unidades)"
                     />
@@ -437,11 +525,11 @@ const CommercialRow = memo(function CommercialRow({
 
                   {/* Bottom Input: Preço Unitário Editável */}
                   {isPast ? (
-                    <span className="text-[9px] font-mono text-muted-foreground mt-0.5">
+                    <span className="text-[9.5px] font-mono text-muted-foreground mt-1">
                       {fmtBrl(unitPrice)}
                     </span>
                   ) : (
-                    <div className="flex items-center justify-center text-[9.5px] font-mono text-muted-foreground mt-0.5 hover:text-foreground">
+                    <div className="flex items-center justify-center text-[9.5px] font-mono text-muted-foreground mt-1 hover:text-foreground">
                       <span className="text-[8px] text-muted-foreground/60 mr-0.5">R$</span>
                       <input
                         type="number"
@@ -540,11 +628,186 @@ const CommercialRow = memo(function CommercialRow({
   );
 });
 
+/**
+ * Normaliza o nome do produto para agrupar famílias oficiais do catálogo/inventário
+ * (127v e 220v, códigos de modelo e potências formam o MESMO GRUPO DE PRODUTO)
+ */
+export function getProductFamilyName(productName: string, sku?: string): string {
+  const cleanSku = (sku || "").trim();
+  const name = (productName || "").toLowerCase();
+
+  // 1. Mapeamento Direto por SKU / Código Oficial da Novoon
+  if (cleanSku === "5000" || cleanSku === "5001") return "Air Fryer 12L";
+  if (cleanSku === "5014" || cleanSku === "5015") return "Air Fryer 8L";
+  if (cleanSku === "5002" || cleanSku === "5003") return "Air Fryer 4.5L Digital";
+  if (cleanSku === "5016" || cleanSku === "5017") return "Air Fryer 4.5L Analógica";
+  if (cleanSku === "5012" || cleanSku === "5013") return "Air Fryer 2.5L";
+  if (cleanSku === "5018" || cleanSku === "5019") return "Mini Air Fryer 2L";
+  if (cleanSku === "5006" || cleanSku === "5007") return "Kit Mixer Inox";
+  if (cleanSku === "5010" || cleanSku === "5011") return "Kit Mixer";
+  if (cleanSku === "5004" || cleanSku === "5005") return "Mixer Inox";
+  if (cleanSku === "5008" || cleanSku === "5009") return "Mixer";
+
+  // 2. Mapeamento Semântico dos Grupos do Inventário
+  if (name.includes("12l") || name.includes("12 litros") || name.includes("rc008")) {
+    return "Air Fryer 12L";
+  }
+  if (name.includes("8l") || name.includes("8 litros") || name.includes("ra861d")) {
+    return "Air Fryer 8L";
+  }
+  if (name.includes("4.5l digital") || name.includes("4,5l digital") || name.includes("ra430dv")) {
+    return "Air Fryer 4.5L Digital";
+  }
+  if (name.includes("4.5l anal") || name.includes("4,5l anal") || name.includes("ra430m")) {
+    return "Air Fryer 4.5L Analógica";
+  }
+  if (name.includes("2.5l") || name.includes("2,5l") || name.includes("ra311m")) {
+    return "Air Fryer 2.5L";
+  }
+  if (name.includes("2l") || name.includes("2 litros") || name.includes("ra220m") || name.includes("mini")) {
+    return "Mini Air Fryer 2L";
+  }
+  if (name.includes("kit mix") && (name.includes("inox") || name.includes("801c"))) {
+    return "Kit Mixer Inox";
+  }
+  if (name.includes("kit mix")) {
+    return "Kit Mixer";
+  }
+  if (name.includes("mix") && (name.includes("inox") || name.includes("801c"))) {
+    return "Mixer Inox";
+  }
+  if (name.includes("mix")) {
+    return "Mixer";
+  }
+  if (name.includes("press") && (name.includes("5l") || name.includes("5 litros"))) {
+    return "Panela Pressão 5L";
+  }
+  if (name.includes("arroz")) {
+    return "Panela Arroz 1.5L";
+  }
+
+  // 3. Fallback inteligente: remove voltagens, potências, traços e espaços duplicados
+  return (productName || "")
+    .replace(/\s*-\s*/g, " ")
+    .replace(/\s*\b(127v|220v|127\s*v|220\s*v|bivolt|\(127v\)|\(220v\))\b/gi, "")
+    .replace(/\s*\b\d+\s*w\b/gi, "")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+export interface ContainerShipmentInfo {
+  isSolo: boolean;
+  type: "solo" | "shared";
+  cbmPct: number;
+  itemCbm: number;
+  totalFamilyCbm: number;
+  totalFamilyQty: number;
+  familyName: string;
+  partnerFamilies: { name: string; qty: number; cbmPct: number }[];
+  containerLabel: string;
+}
+
+/**
+ * Analisa matematicamente se as compras programadas no mês formam contêineres Solos (FCL 40HC) ou Compartilhados (Multi-SKU)
+ */
+export function analyzeMonthlyContainerShipments(
+  allRows: SOPMatrixRow[],
+  year: number,
+  month: number,
+  isNalaPreviewActive?: boolean,
+  nalaAdjustmentsMap?: Map<string, NalaMonthlyAdjustment>
+): Map<number, ContainerShipmentInfo> {
+  const result = new Map<number, ContainerShipmentInfo>();
+
+  const monthlyPurchases: {
+    materialId: number;
+    productName: string;
+    productSku: string;
+    familyName: string;
+    qty: number;
+    unitCbm: number;
+    itemCbm: number;
+  }[] = [];
+
+  allRows.forEach((r) => {
+    const m = r.months.find((item) => item.year === year && item.month === month);
+    if (!m) return;
+
+    const nalaKey = `${r.material_id}-${m.year}-${m.month}`;
+    const nalaAdj = nalaAdjustmentsMap?.get(nalaKey);
+    const isModifiedByNala = Boolean(isNalaPreviewActive && nalaAdj && nalaAdj.suggested_purchase_qty !== m.planned_purchase_qty);
+    const effectivePurchase = isModifiedByNala ? nalaAdj!.suggested_purchase_qty : m.planned_purchase_qty;
+
+    if (effectivePurchase > 0) {
+      const cbmMetrics = getProductCbmMetrics(r.material_id, r.product_sku, r.product_name, r.unit_cbm, r.units_per_pallet);
+      const itemCbm = effectivePurchase * cbmMetrics.unitCbm;
+      const familyName = getProductFamilyName(r.product_name, r.product_sku);
+
+      monthlyPurchases.push({
+        materialId: r.material_id,
+        productName: r.product_name,
+        productSku: r.product_sku,
+        familyName,
+        qty: effectivePurchase,
+        unitCbm: cbmMetrics.unitCbm,
+        itemCbm,
+      });
+    }
+  });
+
+  if (monthlyPurchases.length === 0) return result;
+
+  // Agrupamento por família (127v e 220v somam na mesma família)
+  const familyAggregates: Record<string, { totalCbm: number; totalQty: number; rows: typeof monthlyPurchases }> = {};
+  monthlyPurchases.forEach((p) => {
+    if (!familyAggregates[p.familyName]) {
+      familyAggregates[p.familyName] = { totalCbm: 0, totalQty: 0, rows: [] };
+    }
+    familyAggregates[p.familyName].totalCbm += p.itemCbm;
+    familyAggregates[p.familyName].totalQty += p.qty;
+    familyAggregates[p.familyName].rows.push(p);
+  });
+
+  const uniqueFamilies = Object.keys(familyAggregates);
+
+  monthlyPurchases.forEach((p) => {
+    const fam = familyAggregates[p.familyName];
+    const cbmPct = Math.round((p.itemCbm / CONTAINER_40HC_CAPACITY_CBM) * 100);
+    const familyCbmPct = Math.round((fam.totalCbm / CONTAINER_40HC_CAPACITY_CBM) * 100);
+
+    // Se a família somada ocupa >= 45 m³ (aprox. 70% do 40HC útil de 65 m³) OU se a compra individual ocupa >= 45 m³
+    const isSolo = fam.totalCbm >= 45.0 || p.itemCbm >= 45.0;
+
+    const partnerFamilies = uniqueFamilies
+      .filter((fName) => fName !== p.familyName)
+      .map((fName) => ({
+        name: fName,
+        qty: familyAggregates[fName].totalQty,
+        cbmPct: Math.round((familyAggregates[fName].totalCbm / CONTAINER_40HC_CAPACITY_CBM) * 100),
+      }));
+
+    result.set(p.materialId, {
+      isSolo,
+      type: isSolo ? "solo" : "shared",
+      cbmPct,
+      itemCbm: p.itemCbm,
+      totalFamilyCbm: fam.totalCbm,
+      totalFamilyQty: fam.totalQty,
+      familyName: p.familyName,
+      partnerFamilies,
+      containerLabel: isSolo ? "1x 40HC Solo" : `Misto (${cbmPct}% 40HC)`,
+    });
+  });
+
+  return result;
+}
+
 // ══════════════════════════════════════════════════════════════════════════
 // MEMOIZED SUPPLY ROW COMPONENT
 // ══════════════════════════════════════════════════════════════════════════
 const SupplyRow = memo(function SupplyRow({
   row,
+  allRows,
   isSupplyOnly,
   isHighlightToolActive,
   rowHighlight,
@@ -554,11 +817,13 @@ const SupplyRow = memo(function SupplyRow({
   currentMonth,
   isNalaPreviewActive,
   nalaAdjustmentsMap,
+  simulationPercent = 0,
   onToggleRowHighlight,
   onToggleCellHighlight,
   onUpdateMonth,
 }: {
   row: SOPMatrixRow;
+  allRows: SOPMatrixRow[];
   isSupplyOnly: boolean;
   isHighlightToolActive: boolean;
   rowHighlight?: HighlightColor;
@@ -568,6 +833,7 @@ const SupplyRow = memo(function SupplyRow({
   currentMonth: number;
   isNalaPreviewActive: boolean;
   nalaAdjustmentsMap?: Map<string, NalaMonthlyAdjustment>;
+  simulationPercent?: number;
   onToggleRowHighlight: (materialId: number, color?: HighlightColor) => void;
   onToggleCellHighlight: (key: string) => void;
   onUpdateMonth: (materialId: number, year: number, month: number, updates: Partial<SOPMonthData>) => void;
@@ -600,18 +866,36 @@ const SupplyRow = memo(function SupplyRow({
         const nalaAdj = nalaAdjustmentsMap?.get(nalaKey);
         const isModifiedByNala = Boolean(isNalaPreviewActive && nalaAdj && nalaAdj.suggested_purchase_qty !== m.planned_purchase_qty);
         const effectivePurchase = isModifiedByNala ? nalaAdj!.suggested_purchase_qty : m.planned_purchase_qty;
-        const targetSales = isPast ? m.consolidated_qty : m.target_qty;
+        
+        const isSimulated = !isPast && simulationPercent !== 0;
+        const targetSales = isPast
+          ? m.consolidated_qty
+          : isSimulated
+          ? Math.max(0, Math.round((m.target_qty || 0) * (1 + simulationPercent / 100)))
+          : m.target_qty;
 
         if (mIdx === 0) {
           runningStock = row.initial_stock + effectivePurchase;
         } else {
           const prevM = row.months[mIdx - 1];
-          const prevSales = prevM.year < currentYear || (prevM.year === currentYear && prevM.month < currentMonth) ? prevM.consolidated_qty : prevM.target_qty;
-          runningStock = runningStock - prevSales + effectivePurchase;
+          const prevIsPast = prevM.year < currentYear || (prevM.year === currentYear && prevM.month < currentMonth);
+          const prevSales = prevIsPast
+            ? prevM.consolidated_qty
+            : simulationPercent !== 0
+            ? Math.max(0, Math.round((prevM.target_qty || 0) * (1 + simulationPercent / 100)))
+            : prevM.target_qty;
+          runningStock = Math.max(0, runningStock - prevSales) + effectivePurchase;
         }
 
-        const effectiveProjectedStock = isNalaPreviewActive ? runningStock : m.projected_stock;
+        const effectiveProjectedStock = isNalaPreviewActive || simulationPercent !== 0 ? runningStock : m.projected_stock;
         const health = getStockHealth(effectiveProjectedStock, targetSales);
+        const cbmMetrics = getProductCbmMetrics(row.material_id, row.product_sku, row.product_name, row.unit_cbm, row.units_per_pallet);
+        const unitCost = row.unit_cost || 71.82;
+        const cbmCalc = calculatePurchaseCbm(effectivePurchase, cbmMetrics, unitCost);
+
+        const shipmentAnalysis = analyzeMonthlyContainerShipments(allRows, m.year, m.month, isNalaPreviewActive, nalaAdjustmentsMap);
+        const shipmentInfo = shipmentAnalysis.get(row.material_id);
+        
         const hasPurchase = effectivePurchase > 0;
         const isRupture = effectiveProjectedStock < 0;
 
@@ -620,18 +904,17 @@ const SupplyRow = memo(function SupplyRow({
         const colHighlight = colHighlights.get(`${m.year}-${m.month}`);
         const effectiveHighlight = cellHighlight || colHighlight || rowHighlight;
 
-        const unitCost = row.unit_cost || 71.82;
         const stockUnitsSafe = Math.max(0, effectiveProjectedStock);
         const stockValue = stockUnitsSafe * unitCost;
-        const storageRateUnit = 2.50; // R$ 2,50/un/mês (taxa média de armazenagem e posse)
+        const storageRateUnit = 2.50; // R$ 2,50/un/mês
         const storageCost = stockUnitsSafe * storageRateUnit;
 
         return (
           <td
             key={mIdx}
             className={cn(
-              "border-r border-border/60 px-1.5 py-1 text-center align-middle transition-colors",
-              effectiveHighlight && HIGHLIGHT_PALETTE[effectiveHighlight].bg
+              "border-r border-b border-border/70 p-0 text-center align-middle transition-colors",
+              effectiveHighlight ? HIGHLIGHT_PALETTE[effectiveHighlight].bg : health.bgClass
             )}
           >
             <Popover>
@@ -645,29 +928,57 @@ const SupplyRow = memo(function SupplyRow({
                     }
                   }}
                   className={cn(
-                    "flex flex-col items-center justify-center p-1 rounded-lg border transition-all cursor-pointer relative overflow-hidden",
-                    effectiveHighlight
-                      ? `${HIGHLIGHT_PALETTE[effectiveHighlight].bg} ${HIGHLIGHT_PALETTE[effectiveHighlight].border}`
-                      : isModifiedByNala
-                      ? "bg-purple-50 dark:bg-purple-950/40 border-purple-300 dark:border-purple-800"
-                      : health.bgClass,
+                    "w-full h-full min-h-[52px] flex flex-col items-center justify-center py-1 px-1.5 cursor-pointer select-none hover:brightness-95 transition-all",
                     isHighlightToolActive && "hover:scale-105"
                   )}
                 >
-                  <span className="text-xs font-mono font-bold tabular-nums">
-                    {effectiveProjectedStock.toLocaleString("pt-BR")}
-                  </span>
+                  {/* Top: Estoque Projetado */}
+                  <div className="flex items-center justify-center gap-1 w-full">
+                    <span
+                      className={cn(
+                        "text-[12px] font-mono tabular-nums leading-none tracking-tight font-bold",
+                        health.colorText
+                      )}
+                    >
+                      {effectiveProjectedStock.toLocaleString("pt-BR")}
+                    </span>
+                  </div>
 
-                  <div className="mt-0.5">
+                  {/* Bottom: Chegada Planejada (Identificação Solo vs Compartilhado) */}
+                  <div className="mt-1 flex items-center justify-center w-full min-h-[18px]">
                     {isModifiedByNala ? (
-                      <span className="inline-flex items-center gap-0.5 px-1 py-0.2 rounded bg-purple-100 dark:bg-purple-900/60 text-purple-800 dark:text-purple-300 text-[9px] font-mono font-bold animate-pulse">
-                        <Sparkles className="w-2.5 h-2.5 text-purple-600" />
+                      <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-purple-700 text-white text-[9.5px] font-mono font-bold shadow-xs animate-pulse">
+                        <Sparkles className="w-2.5 h-2.5 text-purple-200 shrink-0" />
                         <span>+{effectivePurchase}</span>
                       </span>
                     ) : hasPurchase ? (
-                      <span className="inline-flex items-center gap-0.5 px-1 py-0.2 rounded bg-emerald-100 dark:bg-emerald-900/60 text-emerald-800 dark:text-emerald-300 text-[9px] font-mono font-bold">
-                        <Ship className="w-2.5 h-2.5 text-emerald-600" />
+                      <span
+                        className={cn(
+                          "inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-white text-[9.5px] font-mono font-bold shadow-xs transition-all",
+                          shipmentInfo?.isSolo
+                            ? "bg-[#002060] dark:bg-blue-950 border border-blue-400/40"
+                            : "bg-[#4338ca] dark:bg-indigo-950 border border-indigo-400/50"
+                        )}
+                        title={
+                          shipmentInfo?.isSolo
+                            ? `🚢 1x 40HC Solo (100% Monoproduto) • Volume: ${cbmCalc.totalCbm.toFixed(1)} m³ (${cbmCalc.container40hcPct.toFixed(0)}% 40HC)`
+                            : `📦 Contêiner Compartilhado (Multi-SKU • ${shipmentInfo?.cbmPct || 50}% do 40HC) • Volume: ${cbmCalc.totalCbm.toFixed(1)} m³`
+                        }
+                      >
+                        {shipmentInfo?.isSolo ? (
+                          <Ship className="w-2.5 h-2.5 text-blue-200 shrink-0" />
+                        ) : (
+                          <Boxes className="w-2.5 h-2.5 text-indigo-200 shrink-0" />
+                        )}
                         <span>+{effectivePurchase}</span>
+                        <span
+                          className={cn(
+                            "text-[7.5px] px-1 py-0 rounded font-sans uppercase font-medium tracking-tight",
+                            shipmentInfo?.isSolo ? "bg-blue-400/20 text-blue-100" : "bg-indigo-400/30 text-indigo-100"
+                          )}
+                        >
+                          {shipmentInfo?.isSolo ? "Solo" : "Misto"}
+                        </span>
                       </span>
                     ) : (
                       <input
@@ -679,30 +990,18 @@ const SupplyRow = memo(function SupplyRow({
                           })
                         }
                         onClick={(e) => isHighlightToolActive && e.stopPropagation()}
-                        className="w-full text-center text-[9px] font-mono text-muted-foreground/40 hover:text-foreground bg-transparent border-0 outline-none p-0"
-                        placeholder="—"
-                        title="Chegada / Compra Planejada (unidades)"
+                        className="w-full text-center text-[9px] font-mono text-transparent hover:text-foreground/70 focus:text-foreground hover:bg-black/10 dark:hover:bg-white/10 rounded transition-colors border-0 outline-none p-0 cursor-text leading-tight"
+                        placeholder=""
+                        title="Clique para adicionar compra planejada (unidades)"
                       />
                     )}
-                  </div>
-
-                  <div className="w-full h-0.5 bg-black/5 dark:bg-white/5 rounded-full overflow-hidden mt-0.5">
-                    <div
-                      className={cn(
-                        "h-full w-full rounded-full",
-                        health.status === "rupture" && "bg-rose-500",
-                        health.status === "low" && "bg-amber-500",
-                        health.status === "healthy" && "bg-emerald-500",
-                        health.status === "abundant" && "bg-teal-500"
-                      )}
-                    />
                   </div>
                 </div>
               </PopoverTrigger>
 
               <PopoverContent
                 side="top"
-                className="w-76 p-4 text-xs shadow-2xl border-border bg-white dark:bg-zinc-900 text-foreground space-y-3 rounded-xl z-50 font-sans"
+                className="w-84 p-4 text-xs shadow-2xl border-border bg-white dark:bg-zinc-900 text-foreground space-y-3 rounded-xl z-50 font-sans"
               >
                 <div className="flex items-center justify-between border-b border-border/60 pb-2">
                   <div className="flex items-center gap-1.5 font-bold text-foreground text-xs">
@@ -716,8 +1015,8 @@ const SupplyRow = memo(function SupplyRow({
                       "text-[10.5px] font-mono font-bold px-2 py-0.5 rounded-full border",
                       isRupture
                         ? "bg-rose-50 dark:bg-rose-950/60 text-rose-600 dark:text-rose-400 border-rose-200 dark:border-rose-800"
-                        : health.status === "low"
-                        ? "bg-amber-50 dark:bg-amber-950/60 text-amber-600 dark:text-amber-400 border-amber-200 dark:border-amber-800"
+                        : health.status === "zero"
+                        ? "bg-rose-50 dark:bg-rose-950/60 text-rose-600 dark:text-rose-400 border-rose-200 dark:border-rose-800"
                         : "bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400 border-emerald-200 dark:border-emerald-800"
                     )}
                   >
@@ -747,15 +1046,117 @@ const SupplyRow = memo(function SupplyRow({
                   <div className="flex justify-between border-t border-border/60 pt-1.5 font-bold">
                     <span>Cobertura Estimada:</span>
                     <span className={cn(health.colorText)}>
-                      {health.status === "rupture" ? "Ruptura Prevista" : `${health.coverageDays} dias (${health.coverageMonths.toFixed(1)}m)`}
+                      {health.status.startsWith("rupture") ? "Ruptura Prevista" : `${health.coverageDays} dias (${health.coverageMonths.toFixed(1)}m)`}
                     </span>
                   </div>
-                  {hasPurchase && (
-                    <div className="flex justify-between border-t border-border/40 pt-1 text-emerald-700 dark:text-emerald-400 font-semibold">
-                      <span>Chegada Planejada:</span>
-                      <span>+{effectivePurchase} un (Contêiner)</span>
+                </div>
+
+                {/* ── CARD INTERATIVO DE COMPRAS & CBM (SOLO VS COMPARTILHADO) ── */}
+                <div className="pt-2 border-t border-border/60">
+                  <div
+                    className={cn(
+                      "p-2.5 rounded-lg border space-y-2.5",
+                      shipmentInfo?.isSolo
+                        ? "border-blue-200/80 dark:border-blue-900/60 bg-blue-50/60 dark:bg-blue-950/30"
+                        : "border-indigo-200/80 dark:border-indigo-900/60 bg-indigo-50/60 dark:bg-indigo-950/30"
+                    )}
+                  >
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-center gap-1.5 font-bold text-xs">
+                        {shipmentInfo?.isSolo ? (
+                          <>
+                            <Ship className="w-3.5 h-3.5 text-blue-600 shrink-0" />
+                            <span className="text-blue-950 dark:text-blue-200">1x 40HC Solo (FCL Monoproduto)</span>
+                          </>
+                        ) : (
+                          <>
+                            <Boxes className="w-3.5 h-3.5 text-indigo-600 shrink-0" />
+                            <span className="text-indigo-950 dark:text-indigo-200">Contêiner Compartilhado (Multi-SKU)</span>
+                          </>
+                        )}
+                      </div>
+                      <span
+                        className={cn(
+                          "text-[9.5px] font-mono font-semibold px-1.5 py-0.5 rounded border",
+                          shipmentInfo?.isSolo
+                            ? "text-blue-700 dark:text-blue-400 bg-blue-100/80 dark:bg-blue-900/50 border-blue-200 dark:border-blue-800"
+                            : "text-indigo-700 dark:text-indigo-400 bg-indigo-100/80 dark:bg-indigo-900/50 border-indigo-200 dark:border-indigo-800"
+                        )}
+                      >
+                        {shipmentInfo?.cbmPct || cbmCalc.container40hcPct.toFixed(0)}% do 40HC
+                      </span>
                     </div>
-                  )}
+
+                    {/* Detalhamento de parceiros compartilhando o contêiner no mesmo mês */}
+                    {!shipmentInfo?.isSolo && shipmentInfo?.partnerFamilies && shipmentInfo.partnerFamilies.length > 0 && (
+                      <div className="p-2 bg-white/90 dark:bg-zinc-900/90 border border-indigo-200/60 dark:border-indigo-800/50 rounded-md space-y-1 text-[11px] font-sans">
+                        <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground block">
+                          📦 Dividindo espaço com em {monthShortNames[m.month - 1]}:
+                        </span>
+                        {shipmentInfo.partnerFamilies.map((pf, pIdx) => (
+                          <div key={pIdx} className="flex justify-between items-center text-foreground font-mono text-[10.5px]">
+                            <span className="truncate max-w-[170px]">• {pf.name}</span>
+                            <span className="font-semibold text-indigo-700 dark:text-indigo-300">
+                              +{pf.qty} un ({pf.cbmPct}% 40HC)
+                            </span>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+
+                    {/* Feedback e Cálculos em Tempo Real */}
+                    {effectivePurchase > 0 ? (
+                      <div className="space-y-1.5 pt-0.5 text-[10.5px] font-mono">
+                        <div className="flex justify-between items-center text-foreground">
+                          <span className="text-muted-foreground font-sans">Volume Total (CBM):</span>
+                          <span className="font-bold text-emerald-700 dark:text-emerald-300">
+                            {cbmCalc.totalCbm.toFixed(2)} m³
+                          </span>
+                        </div>
+
+                        {/* Barra Visual de Ocupação de Contêiner */}
+                        <div className="space-y-1">
+                          <div className="flex justify-between items-center text-[10px]">
+                            <span className="text-muted-foreground font-sans">Ocupação Contêiner 40HC:</span>
+                            <span className={cn("font-bold font-mono", cbmCalc.container40hcPct > 100 ? "text-amber-600 dark:text-amber-400" : "text-emerald-700 dark:text-emerald-300")}>
+                              {cbmCalc.container40hcPct.toFixed(1)}% ({cbmCalc.containersCountExact.toFixed(2)} contêiner)
+                            </span>
+                          </div>
+                          <div className="w-full h-2 bg-zinc-200 dark:bg-zinc-800 rounded-full overflow-hidden">
+                            <div
+                              style={{ width: `${Math.min(100, cbmCalc.container40hcPct)}%` }}
+                              className={cn(
+                                "h-full rounded-full transition-all duration-300",
+                                cbmCalc.container40hcPct > 100 ? "bg-amber-500" : "bg-emerald-500"
+                              )}
+                            />
+                          </div>
+                        </div>
+
+                        <div className="flex justify-between items-center text-foreground">
+                          <span className="text-muted-foreground font-sans">Paletes Padrão:</span>
+                          <span className="font-semibold text-foreground">
+                            {cbmCalc.totalPallets.toFixed(1)} paletes ({cbmMetrics.unitsPerPallet} un/palete)
+                          </span>
+                        </div>
+
+                        <div className="flex justify-between items-center text-foreground">
+                          <span className="text-muted-foreground font-sans">Custo Estimado (FOB):</span>
+                          <span className="font-bold text-emerald-700 dark:text-emerald-300">
+                            {fmtBrl(cbmCalc.totalCost)}
+                          </span>
+                        </div>
+
+                        <div className="text-[9px] text-muted-foreground/80 text-right pt-1 border-t border-emerald-200/50 dark:border-emerald-900/40 font-mono">
+                          Cubagem unitária: {cbmMetrics.unitCbm.toFixed(4)} m³/un
+                        </div>
+                      </div>
+                    ) : (
+                      <div className="text-[10px] text-muted-foreground text-center py-1 font-sans">
+                        Digite uma quantidade para simular CBM, contêiner e paletes.
+                      </div>
+                    )}
+                  </div>
                 </div>
               </PopoverContent>
             </Popover>
@@ -850,6 +1251,50 @@ export function SOPTable({
   const hasAnyHighlights = cellHighlights.size > 0 || rowHighlights.size > 0 || colHighlights.size > 0;
 
   // Drag-and-drop state
+  // Scenario Simulator State
+  const [simulationPercent, setSimulationPercent] = useState<number>(0);
+  const [isSavingSimulation, setIsSavingSimulation] = useState<boolean>(false);
+
+  const handleApplySimulationToDB = async () => {
+    if (simulationPercent === 0 || !activeSheetId) return;
+    setIsSavingSimulation(true);
+    try {
+      const res = await fetch("/api/sales/sop/batch-adjust-targets", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          sheet_id: activeSheetId,
+          percent_adjustment: simulationPercent,
+          start_year: currentYear,
+          start_month: currentMonth,
+        }),
+      });
+      if (res.ok) {
+        toast.success(
+          `Cenário de ${simulationPercent > 0 ? `+${simulationPercent}%` : `${simulationPercent}%`} aplicado e salvo com sucesso!`
+        );
+        const mult = 1 + simulationPercent / 100;
+        rows.forEach((r) => {
+          r.months.forEach((m) => {
+            const isPast = m.year < currentYear || (m.year === currentYear && m.month < currentMonth);
+            if (!isPast) {
+              onUpdateMonth(r.material_id, m.year, m.month, {
+                target_qty: Math.max(0, Math.round((m.target_qty || 0) * mult)),
+              });
+            }
+          });
+        });
+        setSimulationPercent(0);
+      } else {
+        toast.error("Erro ao salvar cenário nas metas oficiais.");
+      }
+    } catch (err) {
+      toast.error("Erro de comunicação com o servidor.");
+    } finally {
+      setIsSavingSimulation(false);
+    }
+  };
+
   const [draggedIndex, setDraggedIndex] = useState<number | null>(null);
   const [dragOverIndex, setDragOverIndex] = useState<number | null>(null);
 
@@ -1093,6 +1538,13 @@ export function SOPTable({
             </button>
           </div>
 
+          {/* Scenario Simulator */}
+          <SOPScenarioSimulator
+            simulationPercent={simulationPercent}
+            onSimulationChange={setSimulationPercent}
+            onResetSimulation={() => setSimulationPercent(0)}
+          />
+
           {/* Highlighting Toolbar */}
           <div className="flex items-center rounded-xl border border-border bg-white dark:bg-zinc-800 p-1 text-xs shadow-2xs gap-1.5">
             <button
@@ -1160,27 +1612,48 @@ export function SOPTable({
             </Button>
           )}
 
-          <div className="hidden xl:flex items-center gap-3 border-l border-border pl-3 text-[10.5px]">
-            <span className="flex items-center gap-1.5">
-              <span className="w-2.5 h-2.5 rounded-full bg-rose-500" /> Ruptura (≤ 0)
-            </span>
-            <span className="flex items-center gap-1.5">
-              <span className="w-2.5 h-2.5 rounded-full bg-amber-500" /> Baixo (&lt; 25d)
-            </span>
-            <span className="flex items-center gap-1.5">
-              <span className="w-2.5 h-2.5 rounded-full bg-emerald-500" /> Saudável (30-60d)
-            </span>
-            <span className="flex items-center gap-1.5">
-              <span className="w-2.5 h-2.5 rounded-full bg-teal-500" /> Abundante (&gt; 60d)
-            </span>
-            {isNalaPreviewActive && (
-              <span className="flex items-center gap-1.5 text-purple-600 font-bold">
-                <span className="w-2.5 h-2.5 rounded-full bg-purple-600 animate-pulse" /> Sugestão Nala
-              </span>
-            )}
-          </div>
+          {isNalaPreviewActive && (
+            <div className="flex items-center gap-1.5 border-l border-border pl-3 text-xs text-purple-600 font-semibold">
+              <span className="w-2.5 h-2.5 rounded-full bg-purple-600 animate-pulse" />
+              <span>Sugestão Nala</span>
+            </div>
+          )}
         </div>
       </div>
+
+      {/* ── Active Simulation Banner ── */}
+      {simulationPercent !== 0 && (
+        <div className="bg-gradient-to-r from-amber-500/15 via-amber-500/10 to-orange-500/15 border-b border-amber-500/30 px-4 py-2 flex items-center justify-between text-xs animate-in slide-in-from-top-1 duration-200">
+          <div className="flex items-center gap-2">
+            <span className="w-2 h-2 rounded-full bg-amber-500 animate-ping" />
+            <span className="font-bold text-amber-900 dark:text-amber-200">
+              Modo Simulação Ativo: {simulationPercent > 0 ? `+${simulationPercent}%` : `${simulationPercent}%`} nas metas futuras
+            </span>
+            <span className="hidden md:inline text-muted-foreground">
+              — Recalculando faturamento, CMV, estoque e rupturas em tempo real sem alterar os dados oficiais
+            </span>
+          </div>
+          <div className="flex items-center gap-2">
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => setSimulationPercent(0)}
+              className="h-7 px-2.5 text-xs text-muted-foreground hover:text-foreground cursor-pointer"
+            >
+              Descartar Simulação
+            </Button>
+            <Button
+              size="sm"
+              disabled={isSavingSimulation}
+              onClick={handleApplySimulationToDB}
+              className="h-7 px-3 text-xs bg-amber-600 hover:bg-amber-700 text-white font-semibold gap-1.5 shadow-xs cursor-pointer"
+            >
+              <Save className="w-3.5 h-3.5" />
+              <span>{isSavingSimulation ? "Salvando..." : "Salvar como Metas Oficiais"}</span>
+            </Button>
+          </div>
+        </div>
+      )}
 
       {/* ── Main Split Container with Draggable Separator ── */}
       <div ref={containerRef} className="flex flex-1 overflow-hidden relative min-h-[460px]">
@@ -1271,6 +1744,7 @@ export function SOPTable({
                       cellHighlights={cellHighlights}
                       currentYear={currentYear}
                       currentMonth={currentMonth}
+                      simulationPercent={simulationPercent}
                       draggedIndex={draggedIndex}
                       dragOverIndex={dragOverIndex}
                       onDragStart={handleDragStart}
@@ -1420,6 +1894,7 @@ export function SOPTable({
                     <SupplyRow
                       key={row.material_id}
                       row={row}
+                      allRows={filteredRows}
                       isSupplyOnly={isSupplyOnly}
                       isHighlightToolActive={isHighlightToolActive}
                       rowHighlight={rowHighlights.get(row.material_id)}
@@ -1429,6 +1904,7 @@ export function SOPTable({
                       currentMonth={currentMonth}
                       isNalaPreviewActive={isNalaPreviewActive}
                       nalaAdjustmentsMap={nalaAdjustmentsMap}
+                      simulationPercent={simulationPercent}
                       onToggleRowHighlight={toggleRowHighlight}
                       onToggleCellHighlight={toggleCellHighlight}
                       onUpdateMonth={onUpdateMonth}
@@ -1446,6 +1922,12 @@ export function SOPTable({
                     )}
                     {months.map((m, mIdx) => {
                       const monthPurchases = filteredRows.reduce((acc, p) => acc + (p.months[mIdx]?.planned_purchase_qty || 0), 0);
+                      const monthCbm = filteredRows.reduce((acc, p) => {
+                        const qty = p.months[mIdx]?.planned_purchase_qty || 0;
+                        const metrics = getProductCbmMetrics(p.material_id, p.product_sku, p.product_name, p.unit_cbm, p.units_per_pallet);
+                        return acc + qty * metrics.unitCbm;
+                      }, 0);
+                      const monthContainerPct = (monthCbm / CONTAINER_40HC_CAPACITY_CBM) * 100;
                       const monthRuptures = filteredRows.filter((p) => (p.months[mIdx]?.projected_stock || 0) < 0).length;
 
                       return (
@@ -1454,9 +1936,18 @@ export function SOPTable({
                             <span className="text-emerald-700 dark:text-emerald-300 font-bold">
                               {monthPurchases > 0 ? `+${monthPurchases.toLocaleString("pt-BR")}` : "0"} un
                             </span>
-                            <span className={cn("text-[8.5px] font-normal", monthRuptures > 0 ? "text-rose-600 font-bold" : "text-muted-foreground")}>
-                              {monthRuptures > 0 ? `${monthRuptures} rupturas` : "0 rupturas"}
-                            </span>
+                            {monthCbm > 0 ? (
+                              <span 
+                                className="text-[8.5px] font-mono text-emerald-800 dark:text-emerald-300 font-semibold"
+                                title={`Volume CBM do Mês: ${monthCbm.toFixed(2)} m³ | Ocupação: ${monthContainerPct.toFixed(1)}% do contêiner 40HC (65 m³)`}
+                              >
+                                {monthCbm.toFixed(1)} m³ ({monthContainerPct.toFixed(0)}%)
+                              </span>
+                            ) : (
+                              <span className={cn("text-[8.5px] font-normal", monthRuptures > 0 ? "text-rose-600 font-bold" : "text-muted-foreground")}>
+                                {monthRuptures > 0 ? `${monthRuptures} rupturas` : "0 rupturas"}
+                              </span>
+                            )}
                           </div>
                         </td>
                       );

@@ -36,11 +36,12 @@ export default function MainLayoutWrapper({
   // exact cache entry with Meu Dia and the task widget.
   const isAuthRoute = pathname.startsWith("/login");
   const isWidgetRoute = pathname.startsWith("/widget");
+  const isTechnicalRoute = pathname.startsWith("/technical");
   const canUseFocus = Boolean(
     currentUser && (currentUser.is_superuser || hasPermission(PERMISSIONS.PAGE_TASKS)),
   );
   const focusQuery = useMyDay(focusDate, {
-    enabled: mounted && !isLoading && Boolean(activeCompanySlug) && canUseFocus && !isAuthRoute && !isWidgetRoute,
+    enabled: mounted && !isLoading && Boolean(activeCompanySlug) && canUseFocus && !isAuthRoute && !isWidgetRoute && !isTechnicalRoute,
     refetchInterval: 30_000,
     refetchOnWindowFocus: true,
   });
@@ -63,7 +64,7 @@ export default function MainLayoutWrapper({
     );
   }
 
-  if (isAuthRoute || isWidgetRoute) {
+  if (isAuthRoute || isWidgetRoute || isTechnicalRoute) {
     return <>{children}</>;
   }
 

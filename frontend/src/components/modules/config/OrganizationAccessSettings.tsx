@@ -54,6 +54,11 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { ResponsibilityChecklistTemplateEditor } from './ResponsibilityChecklistTemplateEditor'
+import {
+  RESPONSIBILITY_PRESETS,
+  responsibilityPresetGroupLabels,
+  type ResponsibilityPreset,
+} from './organization-access-presets'
 
 const authorityLevelLabels: Record<string, string> = {
   execution: 'Execução',
@@ -239,6 +244,78 @@ type CapabilityDisplayRow = {
   searchText: string
 }
 
+function capabilityIdsForPreset(preset: ResponsibilityPreset, capabilities: CapabilityOption[]) {
+  const capabilityIdByKey = new Map(
+    capabilities
+      .filter((capability) => capability.implemented)
+      .map((capability) => [capability.key, capability.id]),
+  )
+  return preset.capabilityKeys
+    .map((key) => capabilityIdByKey.get(key))
+    .filter((id): id is number => id !== undefined)
+}
+
+function ResponsibilityPresetPicker({
+  capabilities,
+  selectedPresetId,
+  onSelect,
+}: {
+  capabilities: CapabilityOption[]
+  selectedPresetId?: string
+  onSelect: (preset: ResponsibilityPreset, capabilityIds: number[]) => void
+}) {
+  const availablePresets = useMemo(
+    () => RESPONSIBILITY_PRESETS.map((preset) => ({
+      ...preset,
+      capabilityIds: capabilityIdsForPreset(preset, capabilities),
+    })).filter((preset) => preset.capabilityIds.length > 0),
+    [capabilities],
+  )
+  const groupedPresets = useMemo(
+    () => availablePresets.reduce<Partial<Record<ResponsibilityPreset['group'], typeof availablePresets>>>((groups, preset) => {
+      groups[preset.group] = [...(groups[preset.group] || []), preset]
+      return groups
+    }, {}),
+    [availablePresets],
+  )
+
+  if (!availablePresets.length) return null
+
+  return (
+    <div className="space-y-3 rounded-xl border border-primary/20 bg-primary/[0.025] p-4">
+      <div className="flex items-start gap-2">
+        <WandSparkles className="mt-0.5 size-4 shrink-0 text-primary" />
+        <div>
+          <p className="text-xs font-semibold">Começar por um modelo recomendado</p>
+          <p className="mt-1 text-[11px] text-muted-foreground">Um clique preenche o nome e todas as ações reais desta atividade. Você ainda pode ajustar antes de salvar.</p>
+        </div>
+      </div>
+      <div className="space-y-3">
+        {Object.entries(groupedPresets).map(([group, presets]) => (
+          <div key={group} className="space-y-1.5">
+            <p className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">{responsibilityPresetGroupLabels[group as ResponsibilityPreset['group']]}</p>
+            <div className="flex flex-wrap gap-1.5">
+              {presets?.map((preset) => (
+                <Button
+                  key={preset.id}
+                  type="button"
+                  size="sm"
+                  variant={selectedPresetId === preset.id ? 'default' : 'outline'}
+                  className="h-auto min-h-8 whitespace-normal px-2.5 py-1.5 text-left text-[11px]"
+                  title={preset.description}
+                  onClick={() => onSelect(preset, preset.capabilityIds)}
+                >
+                  {preset.name} · {preset.capabilityIds.length}
+                </Button>
+              ))}
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
+  )
+}
+
 function CapabilitySelector({
   capabilities,
   selected,
@@ -412,6 +489,8 @@ export function OrganizationAccessSettings() {
 
   const [functionFormOpen, setFunctionFormOpen] = useState(false)
   const [responsibilityFormOpen, setResponsibilityFormOpen] = useState(false)
+  const [selectedResponsibilityPresetId, setSelectedResponsibilityPresetId] = useState<string>()
+  const [recommendedCatalogPending, setRecommendedCatalogPending] = useState(false)
   const [selectedMemberId, setSelectedMemberId] = useState<string>()
   const [functionAssignmentDraft, setFunctionAssignmentDraft] = useState({ function_id: '', is_primary: false, reason: '' })
   const [teamAssignmentDraft, setTeamAssignmentDraft] = useState<{ team_id: string; authority_level: AuthorityLevel; reason: string }>({ team_id: '', authority_level: 'execution', reason: '' })
@@ -441,7 +520,10 @@ export function OrganizationAccessSettings() {
     () => capabilities.filter((capability) => capability.implemented),
     [capabilities],
   )
-  const responsibilities = responsibilitiesQuery.data || []
+  const responsibilities = useMemo(
+    () => responsibilitiesQuery.data || [],
+    [responsibilitiesQuery.data],
+  )
   const coveragePlans = coveragePlansQuery.data || []
   const selectedMember = members.find((member) => member.id === selectedMemberId)
   const selectedMemberAccessQuery = useUserEffectiveAccess(selectedMemberId)
@@ -455,6 +537,17 @@ export function OrganizationAccessSettings() {
   const guidedTeam = teams.find((team) => String(team.id) === guidedDraft.teamId)
   const guidedResponsibilities = responsibilities.filter((item) => guidedDraft.responsibilityIds.includes(item.id))
   const guidedPending = assignUserTeam.isPending || assignResponsibility.isPending
+  const availableResponsibilityPresets = useMemo(
+    () => RESPONSIBILITY_PRESETS.map((preset) => ({
+      ...preset,
+      capabilityIds: capabilityIdsForPreset(preset, implementedCapabilities),
+    })).filter((preset) => preset.capabilityIds.length > 0),
+    [implementedCapabilities],
+  )
+  const missingResponsibilityPresets = useMemo(() => {
+    const existingSlugs = new Set(responsibilities.map((responsibility) => responsibility.slug))
+    return availableResponsibilityPresets.filter((preset) => !existingSlugs.has(slugify(preset.name)))
+  }, [availableResponsibilityPresets, responsibilities])
 
   const resetGuidedSetup = () => {
     setGuidedSetupOpen(false)
@@ -539,14 +632,40 @@ export function OrganizationAccessSettings() {
         slug: slugify(responsibilityDraft.name),
         function_id: responsibilityDraft.function_id ? Number(responsibilityDraft.function_id) : undefined,
         default_scope: 'company',
-        is_sensitive: false,
+        is_sensitive: responsibilityDraft.capability_ids.some((id) => capabilityById.get(id)?.is_sensitive),
         capability_ids: responsibilityDraft.capability_ids,
       })
       toast.success('Responsabilidade criada')
       setResponsibilityDraft({ name: '', function_id: '', capability_ids: [] })
+      setSelectedResponsibilityPresetId(undefined)
       setResponsibilityFormOpen(false)
     } catch {
       toast.error('Não foi possível criar a responsabilidade')
+    }
+  }
+
+  const handleCreateRecommendedCatalog = async () => {
+    if (!missingResponsibilityPresets.length) return
+    setRecommendedCatalogPending(true)
+    let created = 0
+    try {
+      for (const preset of missingResponsibilityPresets) {
+        await createResponsibility.mutateAsync({
+          name: preset.name,
+          slug: slugify(preset.name),
+          default_scope: 'company',
+          is_sensitive: preset.capabilityIds.some((id) => capabilityById.get(id)?.is_sensitive),
+          capability_ids: preset.capabilityIds,
+        })
+        created += 1
+      }
+      toast.success(`${created} responsabilidades recomendadas foram criadas`)
+    } catch {
+      toast.error(created > 0
+        ? `${created} responsabilidades foram criadas antes da interrupção. Tente novamente para concluir.`
+        : 'Não foi possível criar o catálogo recomendado')
+    } finally {
+      setRecommendedCatalogPending(false)
     }
   }
 
@@ -954,17 +1073,65 @@ export function OrganizationAccessSettings() {
             <Button size="sm" className="gap-1.5" onClick={() => setResponsibilityFormOpen((open) => !open)}><Plus className="size-3.5" /> Nova responsabilidade</Button>
           </div>
 
+          <Card className="border-primary/25 bg-primary/[0.02]">
+            <CardContent className="flex flex-col gap-4 p-4 sm:flex-row sm:items-center sm:justify-between">
+              <div className="flex min-w-0 items-start gap-3">
+                <div className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary"><WandSparkles className="size-4" /></div>
+                <div>
+                  <p className="text-sm font-semibold">Configuração rápida recomendada</p>
+                  <p className="mt-1 max-w-2xl text-[11px] text-muted-foreground">
+                    Cria o catálogo operacional com as ações que o Pareto já protege hoje. Funções de supervisão, gerência e diretoria continuam concedendo seus poderes automaticamente pelo time.
+                  </p>
+                  <div className="mt-2 flex flex-wrap gap-1.5">
+                    <Badge variant="secondary">{availableResponsibilityPresets.length} modelos reais</Badge>
+                    <Badge variant={missingResponsibilityPresets.length ? 'outline' : 'secondary'}>{missingResponsibilityPresets.length ? `${missingResponsibilityPresets.length} pendentes` : 'Catálogo completo'}</Badge>
+                  </div>
+                  {missingResponsibilityPresets.length > 0 && (
+                    <details className="mt-2 text-[11px]">
+                      <summary className="cursor-pointer font-medium text-primary">Ver o que será criado</summary>
+                      <div className="mt-2 flex flex-wrap gap-1.5">
+                        {missingResponsibilityPresets.map((preset) => <Badge key={preset.id} variant="outline" className="font-normal">{preset.name}</Badge>)}
+                      </div>
+                    </details>
+                  )}
+                </div>
+              </div>
+              <Button
+                type="button"
+                size="sm"
+                className="shrink-0 gap-1.5"
+                onClick={handleCreateRecommendedCatalog}
+                disabled={recommendedCatalogPending || createResponsibility.isPending || missingResponsibilityPresets.length === 0}
+              >
+                {recommendedCatalogPending ? <Loader2 className="size-3.5 animate-spin" /> : missingResponsibilityPresets.length ? <WandSparkles className="size-3.5" /> : <CheckCircle2 className="size-3.5" />}
+                {missingResponsibilityPresets.length ? 'Criar catálogo recomendado' : 'Catálogo pronto'}
+              </Button>
+            </CardContent>
+          </Card>
+
           {responsibilityFormOpen && (
             <Card>
               <CardHeader><CardTitle className="text-sm">Criar responsabilidade</CardTitle><CardDescription>Defina a atividade e associe somente as capacidades necessárias para executá-la. O identificador técnico é gerado automaticamente.</CardDescription></CardHeader>
               <CardContent>
                 <form onSubmit={handleCreateResponsibility} className="space-y-5">
+                  <ResponsibilityPresetPicker
+                    capabilities={capabilities}
+                    selectedPresetId={selectedResponsibilityPresetId}
+                    onSelect={(preset, capabilityIds) => {
+                      setSelectedResponsibilityPresetId(preset.id)
+                      setResponsibilityDraft((draft) => ({
+                        ...draft,
+                        name: preset.name,
+                        capability_ids: capabilityIds,
+                      }))
+                    }}
+                  />
                   <div className="grid gap-4 sm:grid-cols-2">
-                    <div className="space-y-2"><Label htmlFor="responsibility-name">Nome</Label><Input id="responsibility-name" value={responsibilityDraft.name} onChange={(event) => setResponsibilityDraft((draft) => ({ ...draft, name: event.target.value }))} placeholder="Ex.: Gerar etiquetas" /></div>
+                    <div className="space-y-2"><Label htmlFor="responsibility-name">Nome</Label><Input id="responsibility-name" value={responsibilityDraft.name} onChange={(event) => { setSelectedResponsibilityPresetId(undefined); setResponsibilityDraft((draft) => ({ ...draft, name: event.target.value })) }} placeholder="Ex.: Gerar etiquetas" /></div>
                     <div className="space-y-2"><Label htmlFor="responsibility-function">Função relacionada</Label><select id="responsibility-function" value={responsibilityDraft.function_id} onChange={(event) => setResponsibilityDraft((draft) => ({ ...draft, function_id: event.target.value }))} className="flex h-8 w-full rounded-lg border border-border bg-card px-3 text-xs text-foreground outline-none focus-visible:ring-1 focus-visible:ring-ring/30"><option value="">Nenhuma</option>{functions.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></div>
                   </div>
-                  <CapabilitySelector capabilities={capabilities} selected={responsibilityDraft.capability_ids} onChange={(capability_ids) => setResponsibilityDraft((draft) => ({ ...draft, capability_ids }))} />
-                  <FormActions onCancel={() => setResponsibilityFormOpen(false)} pending={createResponsibility.isPending} />
+                  <CapabilitySelector capabilities={capabilities} selected={responsibilityDraft.capability_ids} onChange={(capability_ids) => { setSelectedResponsibilityPresetId(undefined); setResponsibilityDraft((draft) => ({ ...draft, capability_ids })) }} />
+                  <FormActions onCancel={() => { setResponsibilityFormOpen(false); setSelectedResponsibilityPresetId(undefined) }} pending={createResponsibility.isPending} />
                 </form>
               </CardContent>
             </Card>

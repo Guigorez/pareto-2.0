@@ -1,11 +1,11 @@
 "use client";
 
-import React, { useState, useRef, useMemo } from "react";
+import React, { useState, useRef, useMemo, useEffect } from "react";
 import { 
   DollarSign, TrendingUp, AlertTriangle, CheckCircle2, 
   Ship, Calendar, ArrowUpRight, ArrowDownRight, Layers,
-  ChevronDown, ChevronUp, Info, Zap, Sparkles, Filter,
-  ArrowLeft, ArrowRight, RotateCcw, Check, Clock
+  ChevronDown, ChevronUp, ChevronLeft, ChevronRight, Info, Zap, Sparkles, Filter,
+  ArrowLeft, ArrowRight, RotateCcw, Check, Clock, Pin, PinOff
 } from "lucide-react";
 import { 
   SANDBOX_WEEKS, 
@@ -20,9 +20,16 @@ import { Button } from "@/components/ui/button";
 
 export function SOPCashFlowCockpit() {
   const [containers, setContainers] = useState<SandboxContainer[]>(SANDBOX_CONTAINERS);
-  const [containerFilter, setContainerFilter] = useState<"all" | "active_only">("all");
+  const [containerFilter, setContainerFilter] = useState<"visible_month" | "all" | "active_only">("visible_month");
   const [expandedContainers, setExpandedContainers] = useState(true);
+  const [pinSummaryRows, setPinSummaryRows] = useState(true);
   const [selectedWeekId, setSelectedWeekId] = useState<string | null>(null);
+  const [activeVisibleMonth, setActiveVisibleMonth] = useState<string>("2026-06");
+
+  // Semanas atualmente visíveis no viewport da tela do usuário
+  const [visibleWeekIds, setVisibleWeekIds] = useState<Set<string>>(() => {
+    return new Set(SANDBOX_WEEKS.slice(0, 8).map(w => w.id));
+  });
 
   // Ref do container com scroll horizontal
   const tableContainerRef = useRef<HTMLDivElement>(null);
@@ -68,6 +75,86 @@ export function SOPCashFlowCockpit() {
     });
   }, [containers]);
 
+  // Lista única de meses para navegação rápida
+  const uniqueMonths = useMemo(() => {
+    const map = new Map<string, { key: string; name: string; firstWeekId: string; isRealized: boolean }>();
+    dynamicWeeks.forEach(w => {
+      if (!map.has(w.monthKey)) {
+        map.set(w.monthKey, {
+          key: w.monthKey,
+          name: w.monthName,
+          firstWeekId: w.id,
+          isRealized: w.isRealized
+        });
+      }
+    });
+    return Array.from(map.values());
+  }, [dynamicWeeks]);
+
+  // Cálculo das semanas e meses em tempo real conforme o usuário rola horizontalmente
+  const updateVisibleWeeks = () => {
+    if (!tableContainerRef.current) return;
+    const container = tableContainerRef.current;
+    const containerRect = container.getBoundingClientRect();
+    
+    const visible = new Set<string>();
+    const monthCounts: Record<string, number> = {};
+
+    Object.entries(weekColumnRefs.current).forEach(([weekId, el]) => {
+      if (!el) return;
+      const cellRect = el.getBoundingClientRect();
+      // Verifica se a célula de semana está dentro da área visível (com folga para a coluna sticky)
+      const isVisible = cellRect.right > (containerRect.left + 220) && cellRect.left < (containerRect.right + 20);
+      if (isVisible) {
+        visible.add(weekId);
+        const week = dynamicWeeks.find(w => w.id === weekId);
+        if (week) {
+          monthCounts[week.monthKey] = (monthCounts[week.monthKey] || 0) + 1;
+        }
+      }
+    });
+
+    if (visible.size > 0) {
+      setVisibleWeekIds(visible);
+
+      // Descobre qual mês tem mais colunas na tela para atualizar o indicador de mês
+      let dominantMonth = activeVisibleMonth;
+      let maxCount = 0;
+      Object.entries(monthCounts).forEach(([mKey, count]) => {
+        if (count > maxCount) {
+          maxCount = count;
+          dominantMonth = mKey;
+        }
+      });
+      setActiveVisibleMonth(dominantMonth);
+    }
+  };
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      updateVisibleWeeks();
+    }, 100);
+
+    const handleResize = () => updateVisibleWeeks();
+    window.addEventListener("resize", handleResize);
+    return () => {
+      clearTimeout(timer);
+      window.removeEventListener("resize", handleResize);
+    };
+  }, [dynamicWeeks]);
+
+  // Filtragem dinâmica contínua: Aparece e some conforme a rolagem horizontal
+  const displayedContainers = useMemo(() => {
+    if (containerFilter === "all") return containers;
+    if (containerFilter === "active_only") {
+      return containers.filter(c => c.payments.some(p => dynamicWeeks.some(w => w.id === p.weekId)));
+    }
+    // "visible_month": Filtra os contêineres que possuem pagamentos nas semanas VISÍVEIS na tela
+    return containers.filter(c => c.payments.some(p => visibleWeekIds.has(p.weekId)));
+  }, [containers, containerFilter, dynamicWeeks, visibleWeekIds]);
+
+  const activeMonthName = uniqueMonths.find(m => m.key === activeVisibleMonth)?.name || "Mês Selecionado";
+
   // Ação What-If: Mover pagamento de um contêiner para a semana anterior ou seguinte
   const handleMovePayment = (containerId: number, paymentType: string, currentWeekId: string, direction: "prev" | "next") => {
     const weekIndex = SANDBOX_WEEKS.findIndex(w => w.id === currentWeekId);
@@ -111,15 +198,36 @@ export function SOPCashFlowCockpit() {
   const totalExpenses = dynamicWeeks.reduce((acc, w) => acc + w.operatingExpenses, 0);
   const negativeWeeks = dynamicWeeks.filter(w => w.finalBalance < 0);
 
-  // Filtragem de contêineres (Todos vs Apenas Ativos)
-  const displayedContainers = useMemo(() => {
-    if (containerFilter === "all") return containers;
-    return containers.filter(c => c.payments.some(p => dynamicWeeks.some(w => w.id === p.weekId)));
-  }, [containers, containerFilter, dynamicWeeks]);
+  // Scroll suave até o mês selecionado
+  const handleScrollToMonth = (monthKey: string) => {
+    setActiveVisibleMonth(monthKey);
+    const month = uniqueMonths.find(m => m.key === monthKey);
+    if (month) {
+      handleSelectWeek(month.firstWeekId);
+    }
+  };
 
-  // Scroll suave até a semana clicada no gráfico
+  // Scroll suave com botões Anterior / Próximo (sincronizado com os meses)
+  const handleScrollStep = (direction: "left" | "right") => {
+    const currentIdx = uniqueMonths.findIndex(m => m.key === activeVisibleMonth);
+    const targetIdx = direction === "left" 
+      ? Math.max(0, currentIdx - 1)
+      : Math.min(uniqueMonths.length - 1, currentIdx + 1);
+    
+    const targetMonth = uniqueMonths[targetIdx];
+    if (targetMonth) {
+      handleScrollToMonth(targetMonth.key);
+    }
+  };
+
+  // Scroll suave até a semana clicada
   const handleSelectWeek = (weekId: string) => {
     setSelectedWeekId(weekId);
+    const selectedWeek = dynamicWeeks.find(w => w.id === weekId);
+    if (selectedWeek && selectedWeek.monthKey !== activeVisibleMonth) {
+      setActiveVisibleMonth(selectedWeek.monthKey);
+    }
+
     const targetCell = weekColumnRefs.current[weekId];
     if (targetCell && tableContainerRef.current) {
       targetCell.scrollIntoView({ behavior: "smooth", inline: "center", block: "nearest" });
@@ -128,76 +236,122 @@ export function SOPCashFlowCockpit() {
 
   return (
     <div className="space-y-4">
-
-
-
-
-      {/* 3. BARRA DE CONTROLE E FILTROS INTELIGENTES */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3 bg-muted/40 border border-border rounded-xl shadow-2xs">
-        <div className="flex items-center gap-2">
-          <Layers className="w-4 h-4 text-primary" />
-          <span className="text-xs font-bold text-foreground">
-            Matriz Semanal de Tesouraria & Contêineres (Comparativo Real x Previsão)
-          </span>
-        </div>
-
-        <div className="flex items-center gap-2 flex-wrap">
-          {/* FILTRO: TODOS VS APENAS COM PAGAMENTO */}
-          <div className="flex items-center gap-1 bg-background p-1 rounded-lg border border-border">
-            <button
-              onClick={() => setContainerFilter("all")}
-              className={`px-2.5 py-1 rounded text-xs font-bold transition-all cursor-pointer ${
-                containerFilter === "all" ? "bg-primary text-primary-foreground shadow-xs" : "text-muted-foreground hover:text-foreground"
-              }`}
-            >
-              Todos (22 Contêineres)
-            </button>
-            <button
-              onClick={() => setContainerFilter("active_only")}
-              className={`px-2.5 py-1 rounded text-xs font-bold transition-all cursor-pointer ${
-                containerFilter === "active_only" ? "bg-primary text-primary-foreground shadow-xs" : "text-muted-foreground hover:text-foreground"
-              }`}
-            >
-              Apenas Ativos no Período ({displayedContainers.length})
-            </button>
+      {/* TABELA SEMANAL MESTRE COM BARRA DE CONTROLE INTEGRADA & SEM SCROLL TRAP */}
+      <div className="border border-border rounded-xl bg-card shadow-2xs overflow-hidden flex flex-col">
+        {/* BARRA DE CONTROLE INTEGRADA (HEADER DA TABELA LIMPO) */}
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3 bg-muted/40 border-b border-border">
+          <div className="flex items-center gap-2">
+            <Layers className="w-4 h-4 text-primary" />
+            <span className="text-xs font-bold text-foreground">
+              Matriz Semanal de Tesouraria & Contêineres (Comparativo Real x Previsão)
+            </span>
           </div>
 
-          <Button 
-            variant="outline" 
-            size="sm" 
-            onClick={() => setExpandedContainers(!expandedContainers)}
-            className="h-8 text-xs gap-1.5 border-border cursor-pointer bg-background"
-          >
-            <Ship className="w-3.5 h-3.5 text-indigo-500" />
-            {expandedContainers ? "Ocultar Contêineres" : `Expandir Contêineres (${displayedContainers.length})`}
-            {expandedContainers ? <ChevronUp className="w-3 h-3 ml-1" /> : <ChevronDown className="w-3 h-3 ml-1" />}
-          </Button>
+          <div className="flex items-center gap-2 flex-wrap">
+            {/* FILTRO DINÂMICO: VISÍVEIS NA TELA VS ATIVOS VS TODOS */}
+            <div className="flex items-center gap-1 bg-background p-1 rounded-lg border border-border">
+              <button
+                onClick={() => setContainerFilter("visible_month")}
+                className={`px-2.5 py-1 rounded text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 ${
+                  containerFilter === "visible_month" ? "bg-primary text-primary-foreground shadow-xs" : "text-muted-foreground hover:text-foreground"
+                }`}
+                title="Exibir em tempo real apenas os contêineres com desembolsos nas semanas visíveis na tela"
+              >
+                <Zap className="w-3 h-3 text-amber-400" />
+                <span>Dinâmico na Tela ({displayedContainers.length})</span>
+              </button>
+              <button
+                onClick={() => setContainerFilter("active_only")}
+                className={`px-2.5 py-1 rounded text-xs font-bold transition-all cursor-pointer ${
+                  containerFilter === "active_only" ? "bg-primary text-primary-foreground shadow-xs" : "text-muted-foreground hover:text-foreground"
+                }`}
+              >
+                Ativos no Ano ({containers.filter(c => c.payments.some(p => dynamicWeeks.some(w => w.id === p.weekId))).length})
+              </button>
+              <button
+                onClick={() => setContainerFilter("all")}
+                className={`px-2.5 py-1 rounded text-xs font-bold transition-all cursor-pointer ${
+                  containerFilter === "all" ? "bg-primary text-primary-foreground shadow-xs" : "text-muted-foreground hover:text-foreground"
+                }`}
+              >
+                Todos (22)
+              </button>
+            </div>
 
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={handleResetSchedule}
-            className="h-8 text-xs gap-1 text-muted-foreground hover:text-foreground cursor-pointer"
-            title="Resetar para o cronograma oficial da planilha"
-          >
-            <RotateCcw className="w-3 h-3" /> Resetar
-          </Button>
+            <Button 
+              variant="outline" 
+              size="sm" 
+              onClick={() => setExpandedContainers(!expandedContainers)}
+              className="h-8 text-xs gap-1.5 border-border cursor-pointer bg-background"
+            >
+              <Ship className="w-3.5 h-3.5 text-indigo-500" />
+              {expandedContainers ? "Ocultar Contêineres" : `Expandir Contêineres (${displayedContainers.length})`}
+              {expandedContainers ? <ChevronUp className="w-3 h-3 ml-1" /> : <ChevronDown className="w-3 h-3 ml-1" />}
+            </Button>
+
+            {/* BOTÃO DE FIXAR LINHAS DE ENTRADAS & SAÍDAS NO TOPO */}
+            <Button
+              variant={pinSummaryRows ? "secondary" : "outline"}
+              size="sm"
+              onClick={() => setPinSummaryRows(!pinSummaryRows)}
+              className={`h-8 text-xs gap-1.5 cursor-pointer transition-all ${
+                pinSummaryRows 
+                  ? "bg-primary/10 text-primary border-primary/30 hover:bg-primary/15 font-semibold" 
+                  : "border-border text-muted-foreground hover:text-foreground bg-background"
+              }`}
+              title="Fixar cabeçalho com Saques e Despesas no topo enquanto rola os contêineres"
+            >
+              {pinSummaryRows ? <Pin className="w-3.5 h-3.5 text-primary fill-primary/30" /> : <PinOff className="w-3.5 h-3.5" />}
+              <span>{pinSummaryRows ? "Topo Fixado (Saques/Mês)" : "Fixar Linhas no Topo"}</span>
+            </Button>
+
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={handleResetSchedule}
+              className="h-8 text-xs gap-1 text-muted-foreground hover:text-foreground cursor-pointer"
+              title="Resetar para o cronograma oficial da planilha"
+            >
+              <RotateCcw className="w-3 h-3" /> Resetar
+            </Button>
+          </div>
         </div>
-      </div>
 
-      {/* 4. TABELA SEMANAL MESTRE COM TODAS AS MELHORIAS */}
-      <div className="border border-border rounded-xl bg-card shadow-2xs overflow-hidden flex flex-col">
-        {/* CONTAINER COM SCROLL HORIZONTAL E VERTICAL */}
+        {/* CONTAINER DA TABELA COM CONGELAMENTO DE PAINÉIS (EXCEL FREEZE PANES) */}
         <div 
           ref={tableContainerRef}
-          className="overflow-x-auto max-h-[600px] overflow-y-auto select-none relative"
+          onScroll={updateVisibleWeeks}
+          className="overflow-auto select-none relative max-h-[calc(100vh-210px)]"
         >
           <table className="w-full text-left border-collapse text-xs">
-            <thead className="sticky top-0 z-30 shadow-xs">
-              {/* Header Meses com Tag Realizado vs Previsão */}
+            <thead className="sticky top-0 z-30 shadow-xs backdrop-blur-md">
+              {/* Header Meses com Tag Realizado vs Previsão e Setas de Navegação */}
               <tr className="bg-muted/95 border-b border-border/80 text-[11px] font-bold text-muted-foreground backdrop-blur-md">
                 <th className="sticky left-0 z-40 bg-muted/95 px-3 py-2 border-r border-border min-w-[260px] backdrop-blur-md">
-                  Linha / Contêiner
+                  <div className="flex items-center justify-between">
+                    <span>Linha / Contêiner</span>
+                    {/* SETAS DE ROLAGEM HORIZONTAL EMBUTIDAS NO CABEÇALHO */}
+                    <div className="flex items-center gap-0.5 bg-background/90 border border-border/80 p-0.5 rounded-lg shadow-2xs">
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        className="h-5 w-5 text-muted-foreground hover:text-foreground hover:bg-muted cursor-pointer"
+                        onClick={() => handleScrollStep("left")}
+                        title="Rolar semanas para a esquerda"
+                      >
+                        <ChevronLeft className="w-3.5 h-3.5" />
+                      </Button>
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        className="h-5 w-5 text-muted-foreground hover:text-foreground hover:bg-muted cursor-pointer"
+                        onClick={() => handleScrollStep("right")}
+                        title="Rolar semanas para a direita"
+                      >
+                        <ChevronRight className="w-3.5 h-3.5" />
+                      </Button>
+                    </div>
+                  </div>
                 </th>
                 {dynamicWeeks.map((w, idx) => {
                   const isFirstOfMonth = idx === 0 || dynamicWeeks[idx - 1].monthKey !== w.monthKey;
@@ -237,6 +391,71 @@ export function SOPCashFlowCockpit() {
                   );
                 })}
               </tr>
+
+              {/* LINHAS FINANCEIRAS FIXADAS NO TOPO (QUANDO PIN = TRUE) */}
+              {pinSummaryRows && (
+                <>
+                  {/* (+) SAQUES MARKETPLACE FIXADO */}
+                  <tr className="bg-emerald-500/10 border-b border-border/60 text-xs backdrop-blur-md">
+                    <th className="sticky left-0 z-40 bg-card px-3 py-1.5 font-sans font-medium text-emerald-700 dark:text-emerald-400 border-r border-border text-left">
+                      <div className="flex items-center gap-1.5">
+                        <ArrowUpRight className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
+                        <span>(+) Saques Marketplaces (ML / Shopee)</span>
+                      </div>
+                    </th>
+                    {dynamicWeeks.map((w) => (
+                      <th 
+                        key={w.id} 
+                        className={`px-3 py-1.5 text-right border-r border-border/60 text-emerald-600 dark:text-emerald-400 font-mono font-semibold text-xs ${
+                          selectedWeekId === w.id ? "bg-emerald-500/20" : ""
+                        }`}
+                      >
+                        +{formatBrl(w.marketplaceWithdrawals)}
+                      </th>
+                    ))}
+                  </tr>
+
+                  {/* (-) DESPESAS OPERACIONAIS FIXADO */}
+                  <tr className="bg-rose-500/10 border-b border-border/60 text-xs backdrop-blur-md">
+                    <th className="sticky left-0 z-40 bg-card px-3 py-1.5 font-sans font-medium text-rose-700 dark:text-rose-400 border-r border-border text-left">
+                      <div className="flex items-center gap-1.5">
+                        <ArrowDownRight className="w-3.5 h-3.5 text-rose-500 shrink-0" />
+                        <span>(-) Despesas Operacionais (Fixos + Var)</span>
+                      </div>
+                    </th>
+                    {dynamicWeeks.map((w) => (
+                      <th 
+                        key={w.id} 
+                        className={`px-3 py-1.5 text-right border-r border-border/60 text-rose-600 dark:text-rose-400 font-mono font-medium text-xs ${
+                          selectedWeekId === w.id ? "bg-rose-500/20" : ""
+                        }`}
+                      >
+                        -{formatBrl(w.operatingExpenses)}
+                      </th>
+                    ))}
+                  </tr>
+
+                  {/* (=) GERAÇÃO OPERACIONAL LÍQUIDA FIXADA COM DIVISOR FORTE */}
+                  <tr className="bg-muted/90 border-b-2 border-primary/40 text-xs font-bold backdrop-blur-md shadow-xs">
+                    <th className="sticky left-0 z-40 bg-muted/95 px-3 py-1.5 font-sans text-foreground border-r border-border text-left flex items-center justify-between">
+                      <span>(=) Geração Operacional Líquida</span>
+                      <Badge variant="outline" className="text-[9px] px-1 py-0 bg-primary/10 text-primary border-primary/20">
+                        Fixado
+                      </Badge>
+                    </th>
+                    {dynamicWeeks.map((w) => (
+                      <th 
+                        key={w.id} 
+                        className={`px-3 py-1.5 text-right border-r border-border/60 text-foreground font-mono font-bold text-xs ${
+                          selectedWeekId === w.id ? "bg-primary/20" : ""
+                        }`}
+                      >
+                        +{formatBrl(w.operationalCashGeneration)}
+                      </th>
+                    ))}
+                  </tr>
+                </>
+              )}
             </thead>
 
             <tbody className="divide-y divide-border/60 font-mono">
@@ -257,58 +476,63 @@ export function SOPCashFlowCockpit() {
                 ))}
               </tr>
 
-              {/* (+) SAQUES MARKETPLACE */}
-              <tr className="bg-emerald-500/5 hover:bg-emerald-500/10 transition-colors">
-                <td className="sticky left-0 z-20 bg-card px-3 py-2 font-sans font-medium text-emerald-700 dark:text-emerald-400 border-r border-border flex items-center gap-1.5">
-                  <ArrowUpRight className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
-                  (+) Saques Marketplaces (ML / Shopee)
-                </td>
-                {dynamicWeeks.map((w) => (
-                  <td 
-                    key={w.id} 
-                    className={`px-3 py-2 text-right border-r border-border/60 text-emerald-600 dark:text-emerald-400 font-semibold ${
-                      selectedWeekId === w.id ? "bg-emerald-500/15" : ""
-                    }`}
-                  >
-                    +{formatBrl(w.marketplaceWithdrawals)}
-                  </td>
-                ))}
-              </tr>
+              {/* SE PIN FOR FALSO, RENDERIZA NO CORPO DA TABELA */}
+              {!pinSummaryRows && (
+                <>
+                  {/* (+) SAQUES MARKETPLACE */}
+                  <tr className="bg-emerald-500/5 hover:bg-emerald-500/10 transition-colors">
+                    <td className="sticky left-0 z-20 bg-card px-3 py-2 font-sans font-medium text-emerald-700 dark:text-emerald-400 border-r border-border flex items-center gap-1.5">
+                      <ArrowUpRight className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
+                      (+) Saques Marketplaces (ML / Shopee)
+                    </td>
+                    {dynamicWeeks.map((w) => (
+                      <td 
+                        key={w.id} 
+                        className={`px-3 py-2 text-right border-r border-border/60 text-emerald-600 dark:text-emerald-400 font-semibold ${
+                          selectedWeekId === w.id ? "bg-emerald-500/15" : ""
+                        }`}
+                      >
+                        +{formatBrl(w.marketplaceWithdrawals)}
+                      </td>
+                    ))}
+                  </tr>
 
-              {/* (-) DESPESAS OPERACIONAIS */}
-              <tr className="bg-rose-500/5 hover:bg-rose-500/10 transition-colors">
-                <td className="sticky left-0 z-20 bg-card px-3 py-2 font-sans font-medium text-rose-700 dark:text-rose-400 border-r border-border flex items-center gap-1.5">
-                  <ArrowDownRight className="w-3.5 h-3.5 text-rose-500 shrink-0" />
-                  (-) Despesas Operacionais (Fixos + Var)
-                </td>
-                {dynamicWeeks.map((w) => (
-                  <td 
-                    key={w.id} 
-                    className={`px-3 py-2 text-right border-r border-border/60 text-rose-600 dark:text-rose-400 ${
-                      selectedWeekId === w.id ? "bg-rose-500/15" : ""
-                    }`}
-                  >
-                    -{formatBrl(w.operatingExpenses)}
-                  </td>
-                ))}
-              </tr>
+                  {/* (-) DESPESAS OPERACIONAIS */}
+                  <tr className="bg-rose-500/5 hover:bg-rose-500/10 transition-colors">
+                    <td className="sticky left-0 z-20 bg-card px-3 py-2 font-sans font-medium text-rose-700 dark:text-rose-400 border-r border-border flex items-center gap-1.5">
+                      <ArrowDownRight className="w-3.5 h-3.5 text-rose-500 shrink-0" />
+                      (-) Despesas Operacionais (Fixos + Var)
+                    </td>
+                    {dynamicWeeks.map((w) => (
+                      <td 
+                        key={w.id} 
+                        className={`px-3 py-2 text-right border-r border-border/60 text-rose-600 dark:text-rose-400 ${
+                          selectedWeekId === w.id ? "bg-rose-500/15" : ""
+                        }`}
+                      >
+                        -{formatBrl(w.operatingExpenses)}
+                      </td>
+                    ))}
+                  </tr>
 
-              {/* (=) GERAÇÃO OPERACIONAL LÍQUIDA */}
-              <tr className="bg-muted/40 font-bold border-y border-border">
-                <td className="sticky left-0 z-20 bg-muted/90 px-3 py-2 font-sans text-foreground border-r border-border">
-                  (=) Geração Operacional Líquida
-                </td>
-                {dynamicWeeks.map((w) => (
-                  <td 
-                    key={w.id} 
-                    className={`px-3 py-2 text-right border-r border-border/60 text-foreground ${
-                      selectedWeekId === w.id ? "bg-primary/10 font-extrabold" : ""
-                    }`}
-                  >
-                    +{formatBrl(w.operationalCashGeneration)}
-                  </td>
-                ))}
-              </tr>
+                  {/* (=) GERAÇÃO OPERACIONAL LÍQUIDA */}
+                  <tr className="bg-muted/40 font-bold border-y border-border">
+                    <td className="sticky left-0 z-20 bg-muted/90 px-3 py-2 font-sans text-foreground border-r border-border">
+                      (=) Geração Operacional Líquida
+                    </td>
+                    {dynamicWeeks.map((w) => (
+                      <td 
+                        key={w.id} 
+                        className={`px-3 py-2 text-right border-r border-border/60 text-foreground ${
+                          selectedWeekId === w.id ? "bg-primary/10 font-extrabold" : ""
+                        }`}
+                      >
+                        +{formatBrl(w.operationalCashGeneration)}
+                      </td>
+                    ))}
+                  </tr>
+                </>
+              )}
 
               {/* (+) APORTES / ENTRADAS ESPECIAIS */}
               <tr className="bg-background hover:bg-muted/20 transition-colors">
@@ -327,23 +551,30 @@ export function SOPCashFlowCockpit() {
                 ))}
               </tr>
 
-              {/* SEÇÃO EXPANSÍVEL: OS 22 CONTÊINERES COM SIMULAÇÃO WHAT-IF */}
+              {/* SEÇÃO EXPANSÍVEL: OS CONTÊINERES COM FILTRAGEM DINÂMICA */}
               {expandedContainers && (
                 <>
-                  <tr className="bg-indigo-500/10 border-y border-indigo-500/20">
-                    <td colSpan={dynamicWeeks.length + 1} className="px-3 py-1.5 text-xs font-bold text-indigo-700 dark:text-indigo-300 font-sans flex items-center justify-between">
-                      <div className="flex items-center gap-2">
-                        <Ship className="w-3.5 h-3.5" />
-                        <span>CRONOGRAMA DOS CONTÊINERES DE IMPORTAÇÃO ({displayedContainers.length} DE 22 EXIBIDOS)</span>
-                      </div>
-                      <span className="text-[10px] text-muted-foreground font-normal">
-                        Clique em qualquer pill para simular adiantar ou postergar semanas
-                      </span>
-                    </td>
-                  </tr>
-
-                  {displayedContainers.map((c) => (
-                    <tr key={c.id} className="bg-background hover:bg-muted/30 transition-colors">
+                  {displayedContainers.length === 0 ? (
+                    <tr>
+                      <td 
+                        colSpan={dynamicWeeks.length + 1} 
+                        className="px-4 py-8 text-center text-xs text-muted-foreground bg-muted/5 font-sans"
+                      >
+                        <div className="flex flex-col items-center justify-center gap-1.5">
+                          <Ship className="w-5 h-5 text-muted-foreground/50" />
+                          <span>Nenhum desembolso de contêiner programado para as semanas visíveis na tela.</span>
+                          <button 
+                            onClick={() => setContainerFilter("all")}
+                            className="text-primary underline text-[11px] hover:opacity-80 cursor-pointer mt-1"
+                          >
+                            Exibir todos os 22 contêineres do ano
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  ) : (
+                    displayedContainers.map((c) => (
+                      <tr key={c.id} className="bg-background hover:bg-muted/30 transition-colors">
                       <td className="sticky left-0 z-20 bg-background px-3 py-2 font-sans border-r border-border">
                         <div className="flex items-center gap-1.5">
                           <Badge variant="outline" className="text-[10px] px-1 py-0 font-mono bg-muted text-foreground border-border">
@@ -443,9 +674,10 @@ export function SOPCashFlowCockpit() {
                         );
                       })}
                     </tr>
-                  ))}
-                </>
-              )}
+                  ))
+                )}
+              </>
+            )}
 
               {/* 5. LINHA SOMATÓRIA: (-) TOTAL SAÍDAS DE CONTÊINERES NA SEMANA */}
               <tr className="bg-purple-500/10 font-bold border-y-2 border-purple-500/30">

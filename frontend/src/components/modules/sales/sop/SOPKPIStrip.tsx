@@ -1,8 +1,12 @@
 "use client";
 
 import React, { useMemo, memo } from "react";
-import { Target, ShoppingBag, Boxes, Calendar } from "lucide-react";
+import { Target, ShoppingBag, Boxes, Calendar, Ship } from "lucide-react";
 import { SOPMatrixRow } from "./types";
+import { 
+  getProductCbmMetrics, 
+  CONTAINER_40HC_CAPACITY_CBM 
+} from "./cbm-constants";
 
 interface SOPKPIStripProps {
   productsCount: number;
@@ -11,22 +15,26 @@ interface SOPKPIStripProps {
 }
 
 export const SOPKPIStrip = memo(function SOPKPIStrip({ productsCount, monthsCount, rows }: SOPKPIStripProps) {
-  const { totalTargets, totalPurchases, totalInitialStock, totalProjectedFinalStock } = useMemo(() => {
+  const { totalTargets, totalPurchases, totalPurchasesCbm, totalContainers40hc, totalInitialStock, totalProjectedFinalStock } = useMemo(() => {
     let targets = 0;
     let purchases = 0;
+    let purchasesCbm = 0;
     let initial = 0;
     let finalStock = 0;
 
     for (let r = 0; r < rows.length; r++) {
       const row = rows[r];
       initial += row.initial_stock || 0;
+      const cbmMetrics = getProductCbmMetrics(row.material_id, row.product_sku, row.product_name, row.unit_cbm, row.units_per_pallet);
       if (row.months && row.months.length > 0) {
         const lastMonth = row.months[row.months.length - 1];
         finalStock += lastMonth.projected_stock || 0;
         for (let m = 0; m < row.months.length; m++) {
           const month = row.months[m];
           targets += month.target_qty || 0;
-          purchases += month.planned_purchase_qty || 0;
+          const pQty = month.planned_purchase_qty || 0;
+          purchases += pQty;
+          purchasesCbm += pQty * cbmMetrics.unitCbm;
         }
       }
     }
@@ -34,6 +42,8 @@ export const SOPKPIStrip = memo(function SOPKPIStrip({ productsCount, monthsCoun
     return {
       totalTargets: targets,
       totalPurchases: purchases,
+      totalPurchasesCbm: purchasesCbm,
+      totalContainers40hc: purchasesCbm / CONTAINER_40HC_CAPACITY_CBM,
       totalInitialStock: initial,
       totalProjectedFinalStock: finalStock,
     };
@@ -65,8 +75,8 @@ export const SOPKPIStrip = memo(function SOPKPIStrip({ productsCount, monthsCoun
       <div className="flex flex-col justify-between bg-card border border-border rounded-xl p-4 shadow-2xs">
         <div className="flex items-start justify-between gap-1 shrink-0 mb-2">
           <span className="text-[11px] sm:text-xs leading-tight font-medium text-muted-foreground">Compras Planejadas</span>
-          <span className="inline-flex items-center text-[10px] font-bold text-emerald-700 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/40 px-1.5 py-0.5 rounded-md border border-emerald-200/60 dark:border-emerald-800/40">
-            Reposição
+          <span className="inline-flex items-center text-[10px] font-bold text-emerald-700 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/40 px-1.5 py-0.5 rounded-md border border-emerald-200/60 dark:border-emerald-800/40 font-mono">
+            {totalPurchasesCbm > 0 ? `${totalPurchasesCbm.toFixed(1)} m³` : "Reposição"}
           </span>
         </div>
         <div className="flex-1 flex flex-col justify-between">
@@ -74,7 +84,9 @@ export const SOPKPIStrip = memo(function SOPKPIStrip({ productsCount, monthsCoun
             {fmt(totalPurchases)} <span className="text-sm font-normal text-muted-foreground">un</span>
           </div>
           <p className="text-[11px] text-muted-foreground mt-1.5 font-mono">
-            Reposição projetada no período
+            {totalContainers40hc > 0
+              ? `≈ ${totalContainers40hc.toFixed(1)} contêineres 40HC (65 m³)`
+              : "Reposição projetada no período"}
           </p>
         </div>
       </div>

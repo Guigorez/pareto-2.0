@@ -1,4 +1,5 @@
 'use client'
+'use client'
 
 import React from 'react'
 import { usePathname } from 'next/navigation'
@@ -11,7 +12,7 @@ export default function SalesLayout({
     children: React.ReactNode
 }) {
     const pathname = usePathname()
-    const isFluidPage = pathname === '/vendas/assistencia'
+    const isFluidPage = pathname === '/vendas/assistencia' || pathname.startsWith('/vendas/planejamento')
 
     return (
         <div
@@ -22,7 +23,7 @@ export default function SalesLayout({
                     : 'w-full px-2 py-4 md:px-4 md:py-6 space-y-8'
             )}
         >
-            <main>{children}</main>
+            {children}
         </div>
     )
 }
