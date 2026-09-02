@@ -888,28 +888,29 @@ Caio é **Caio Nunes — caio.nunes@animoshop.com.br**. A conta antiga
   mas a execução foi interrompida junto com o servidor de desenvolvimento;
   executar novamente após o restart.
 
-### 17.2 Correção importante ainda não confirmada em produção local
+Em 2 de setembro de 2026, o backend local foi reiniciado com o runtime
+empacotado do workspace e confirmou `GET /health` e `GET /api/v1/health` com
+HTTP 200. O banco Neon respondeu em `20260902170000 (head)`. A consulta de
+`/teams/mine` confirmou que as seis equipes já possuem projeção em
+`team_companies`; não foi necessário recriar nenhuma equipe.
+
+### 17.2 Correção importante confirmada em produção local
 
 O endpoint legado `POST /api/v1/teams/` originalmente criava uma equipe em
-`teams`, mas não criava a projeção `team_companies`. Isso impede que o endpoint
-novo de vínculo de equipe reconheça as equipes para a empresa `novoon`.
+`teams`, mas não criava a projeção `team_companies`. A correção em
+`backend/app/modules/auth/router_teams.py` agora exige o contexto da empresa,
+associa equipes novas e repara equipes existentes de forma idempotente.
 
-Foi preparada uma correção em
-`backend/app/modules/auth/router_teams.py`: o endpoint agora exige o contexto
-da empresa, associa equipes novas a `team_companies` e é idempotente para
-reparar equipes existentes. O servidor foi desligado durante o reload antes de
-confirmar essa correção e antes de reparar os seis registros existentes.
-
-Após reiniciar o backend, executar novamente, via API autenticada/desenvolvimento,
-um `POST /api/v1/teams/` para cada nome já existente com o header
-`X-Company-Slug: novoon`. A operação deve retornar os mesmos IDs e criar apenas
-as linhas ausentes em `team_companies`; não deletar nem recriar equipes.
+Após o restart, `/teams/mine` retornou os seis IDs esperados para `novoon`,
+confirmando que as associações já estavam presentes. Os IDs observados são:
+`1` Financeiro, `2` Procurement e Importação, `3` Operações e Logística, `4`
+Marketing, `5` Vendas e `6` TI.
 
 ### 17.3 Catálogo recomendado
 
-Na empresa `novoon` existem atualmente 13 responsabilidades. O catálogo do
-frontend contém 21 modelos baseados somente em capacidades implementadas; há
-9 pendentes para criação:
+Na empresa `novoon` existiam 13 responsabilidades legadas. O catálogo do
+frontend contém 21 modelos baseados somente em capacidades implementadas. Os
+9 modelos faltantes foram criados pela API em 2 de setembro:
 
 ```text
 Executar tarefas
@@ -923,18 +924,18 @@ Análises assistidas por IA
 Gerência operacional geral
 ```
 
-O próximo agente deve criar essas responsabilidades pela rota
-`POST /api/v1/organization/responsibilities`, com `default_scope: "company"`,
-`team_id: null` e os `capability_ids` derivados dos mesmos `capabilityKeys` em
-`frontend/src/components/modules/config/organization-access-presets.ts`.
-Não criar capacidades que estejam marcadas como `implemented: false`.
+Os novos IDs são `107` Executar tarefas, `108` Operação de marketplaces, `109`
+Revisão de marketplaces, `110` Etiquetas logísticas, `111` Operação de
+inventário, `112` Administração de inventário, `113` Assistência e RMA, `114`
+Análises assistidas por IA e `115` Gerência operacional geral. Todos usam
+`default_scope: "company"`, `team_id: null` e somente capacidades com
+`implemented: true`.
 
 ### 17.4 Matriz aprovada pelo usuário
 
-Depois de reparar `team_companies` e criar o catálogo, aplicar por API os
-vínculos abaixo. As atribuições devem ser permanentes, aditivas e idempotentes;
-as rotas de organização já registram auditoria e a atribuição de
-responsabilidade foi ajustada para não duplicar registros ativos.
+Os vínculos novos abaixo foram aplicados por API como atribuições permanentes,
+aditivas e idempotentes. As rotas de organização registraram auditoria e a
+atribuição de responsabilidade não duplica registros ativos.
 
 | Pessoa | Equipes/autoridade | Responsabilidades |
 |---|---|---|
@@ -958,25 +959,47 @@ Não alterar as contas `Diretoria`, `Rodrigo Dantas`, `Rodrigo Cunha` e
 `Usuário — caionunesf40@gmail.com`; foram identificadas pelo usuário como
 contas indevidas/fora do escopo.
 
+O estado persistido depois da aplicação é de 22 vínculos de equipe, 77
+atribuições ativas de responsabilidade e 7 funções. Os 15 vínculos adicionados
+foram: André/Revisão de marketplaces; Camila/Executar tarefas e Operação de
+marketplaces; Caio/Executar tarefas, Operação de marketplaces, Etiquetas
+logísticas e Operação de inventário; Carlos e Fernando/Gerência operacional
+geral; Guilherme/Executar tarefas e Etiquetas logísticas; Welington/Executar
+tarefas, Etiquetas logísticas, Operação de inventário e Assistência e RMA.
+
+### 17.4.1 Bloqueio de autorização legado descoberto
+
+A consulta de acesso revelou que as oito contas operacionais ainda possuem
+`user_companies.role = "admin"`; cinco também possuem `user.role_id = 1`.
+Consequentemente, a ponte de compatibilidade (`legacy_admin`) ainda devolve as
+86 capacidades para Bruno, Camila e as demais contas, mesmo quando a matriz
+nova não as concede. Isso impede considerar concluídos os critérios “Bruno
+somente leitura”, “Caio sem delegação/aprovação” e “Welington sem poderes de
+administração”.
+
+Não remover esses papéis no bootstrap às cegas: vários endpoints antigos ainda
+usam `RequirePermission` e poderiam perder acesso antes da migração. A próxima
+ação obrigatória é criar uma transição auditada dos papéis legados (incluindo um
+papel de visualização para Bruno), migrar os guards restantes para o resolvedor
+novo e só então retirar a compatibilidade administrativa das contas não
+administradoras.
+
 ### 17.5 Sequência técnica sugerida (sem interface)
 
-1. Reiniciar o backend e confirmar `GET /api/v1/health`.
-2. Repetir os seis `POST /teams/` idempotentes com `X-Company-Slug: novoon`.
-3. Buscar `/organization/capabilities` e `/organization/responsibilities` com
-   o mesmo slug.
-4. Criar somente os nove modelos faltantes, associando apenas capacidades
-   implementadas.
-5. Buscar `/members/`, selecionar por e-mail exato e ignorar as quatro contas
-   fora do escopo.
-6. Criar os vínculos de equipes em
-   `/organization/users/{user_id}/teams`.
-7. Criar as atribuições em
-   `/organization/users/{user_id}/responsibilities`.
-8. Verificar `/organization/access/users/{user_id}` para cada pessoa e
-   conferir especialmente: Bruno sem criação/edição; Camila sem aprovação;
-   Caio sem delegação/aprovação; André com revisão; Carlos/Fernando com
-   gerência; Guilherme ainda admin.
-9. Recarregar o frontend e confirmar que a matriz deixa de mostrar pendências.
+1. Confirmar `GET /api/v1/health` e a revisão Alembic antes de qualquer escrita.
+2. Confirmar `/teams/mine` para os seis times de `novoon`.
+3. Buscar `/organization/capabilities` e `/organization/responsibilities` e
+   criar apenas modelos/capacidades ausentes e implementados.
+4. Buscar `/members/` por e-mail exato, ignorando as quatro contas fora do
+   escopo.
+5. Aplicar vínculos de equipe e responsabilidades de forma idempotente.
+6. Corrigir a ponte de papéis legados, começando por Bruno, Camila e as contas
+   que ainda aparecem como administrador sem autorização explícita, mantendo
+   Guilherme como administrador.
+7. Verificar `/organization/access/users/{user_id}` e testar na prática:
+   Bruno somente leitura; Camila sem aprovação; Caio sem delegação/aprovação;
+   André com revisão; Carlos/Fernando com gerência; Guilherme admin.
+8. Recarregar o frontend e confirmar que a matriz deixa de mostrar pendências.
 
 Não colocar credenciais do `.env` em scripts, commits ou documentação. Se for
 necessário um script de bootstrap, fazê-lo chamar a API local com o contexto
@@ -985,10 +1008,11 @@ administrativo idempotente documentado.
 
 ### 17.6 Estado no momento do encerramento
 
-O backend de desenvolvimento foi interrompido pelo reload após a alteração do
-endpoint de equipes; portanto, o próximo agente deve reiniciá-lo antes de
-qualquer verificação ou execução. Nenhuma responsabilidade recomendada nem
-atribuição da matriz foi aplicada nesta sessão. As seis equipes foram criadas,
-mas a associação `team_companies` precisa ser confirmada/reparada conforme
-17.2.
+O commit funcional foi publicado em `origin/main`. O banco está no head, as
+seis equipes estão associadas, os nove modelos novos foram criados e os 15
+vínculos faltantes da matriz foram aplicados. O backend e o frontend de
+desenvolvimento estão ativos nesta máquina. A parametrização ainda não pode ser
+considerada concluída porque a ponte de administrador legado concede acesso
+excessivo; a migração auditada dessa ponte é a próxima tarefa bloqueante antes
+da validação real com as contas.
 
