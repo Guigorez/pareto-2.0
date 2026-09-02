@@ -1993,18 +1993,24 @@ export function SOPTable({
                       const monthContainerPct = (monthCbm / CONTAINER_40HC_CAPACITY_CBM) * 100;
                       const monthRuptures = filteredRows.filter((p) => (p.months[mIdx]?.projected_stock || 0) < 0).length;
 
+                      const containersCount = monthCbm / CONTAINER_40HC_CAPACITY_CBM;
+                      const isNearInt = Math.abs(containersCount - Math.round(containersCount)) <= 0.12;
+                      const containerBadge = isNearInt
+                        ? `${Math.round(containersCount)}x 40HC`
+                        : `${containersCount.toFixed(1)}x 40HC`;
+
                       return (
                         <td key={mIdx} className="border-r border-border px-1.5 py-1 text-center">
-                          <div className="flex flex-col text-[10px]">
+                          <div className="flex flex-col text-[10px] items-center justify-center">
                             <span className="text-emerald-700 dark:text-emerald-300 font-bold">
                               {monthPurchases > 0 ? `+${monthPurchases.toLocaleString("pt-BR")}` : "0"} un
                             </span>
                             {monthCbm > 0 ? (
                               <span 
-                                className="text-[8.5px] font-mono text-emerald-800 dark:text-emerald-300 font-semibold"
-                                title={`Volume CBM do Mês: ${monthCbm.toFixed(2)} m³ | Ocupação: ${monthContainerPct.toFixed(1)}% do contêiner 40HC (65 m³)`}
+                                className="text-[8.5px] font-mono text-emerald-800 dark:text-emerald-300 font-semibold cursor-help tracking-tight"
+                                title={`Volume Total: ${monthCbm.toFixed(2)} m³ | Equivalente a ${containersCount.toFixed(2)} contêineres 40HC (${monthContainerPct.toFixed(0)}% de 65 m³)`}
                               >
-                                {monthCbm.toFixed(1)} m³ ({monthContainerPct.toFixed(0)}%)
+                                {containerBadge} <span className="opacity-75 font-normal">({monthCbm.toFixed(1)} m³)</span>
                               </span>
                             ) : (
                               <span className={cn("text-[8.5px] font-normal", monthRuptures > 0 ? "text-rose-600 font-bold" : "text-muted-foreground")}>
