@@ -1,4 +1,4 @@
-from datetime import date, datetime
+﻿from datetime import date, datetime
 from enum import Enum
 from typing import Optional
 
@@ -31,7 +31,6 @@ class FinancialCategory(SQLModel, table=True):
     description: Optional[str] = Field(default=None)
     created_at: datetime = Field(default_factory=utcnow)
     updated_at: datetime = Field(default_factory=utcnow)
-
 
 
 class FinancialPosting(SQLModel, table=True):
@@ -129,3 +128,50 @@ class LisaLogUploadLine(SQLModel, table=True):
     suggested_class: str = Field(default="ignore", index=True)  # fixed | variable | ignore
     final_class: str = Field(default="ignore", index=True)      # fixed | variable | ignore
     created_at: datetime = Field(default_factory=utcnow)
+
+
+class DREPeriodClosing(SQLModel, table=True):
+    """Monthly DRE period closing and approval status.
+
+    Tracks whether a given month's financial statement has been prepared,
+    submitted for supervisory review, approved by finance supervisor/management,
+    or formally presented.
+    """
+
+    __tablename__ = "dre_period_closings"
+    __table_args__ = (
+        UniqueConstraint("company_id", "year", "month", name="uq_dre_period_closing_company_year_month"),
+    )
+
+    id: Optional[int] = Field(default=None, primary_key=True)
+    company_id: int = Field(index=True)
+    year: int = Field(index=True)
+    month: int = Field(index=True)
+
+    # Lifecycle status: draft | in_review | changes_requested | approved | presented
+    status: str = Field(default="draft", index=True, max_length=32)
+
+    # Submission info (Camila/Caio)
+    submitted_by: Optional[str] = Field(default=None, max_length=64, index=True)
+    submitted_by_name: Optional[str] = Field(default=None, max_length=120)
+    submitted_at: Optional[datetime] = Field(default=None, index=True)
+
+    # Review info (André / Carlos / Fernando)
+    reviewed_by: Optional[str] = Field(default=None, max_length=64, index=True)
+    reviewed_by_name: Optional[str] = Field(default=None, max_length=120)
+    reviewed_at: Optional[datetime] = Field(default=None, index=True)
+    review_decision: Optional[str] = Field(default=None, max_length=32)
+    review_notes: Optional[str] = Field(default=None, sa_type=Text)
+
+    # Presentation info
+    presented_by: Optional[str] = Field(default=None, max_length=64, index=True)
+    presented_by_name: Optional[str] = Field(default=None, max_length=120)
+    presented_at: Optional[datetime] = Field(default=None, index=True)
+
+    # Financial snapshots at time of submission/approval
+    net_revenue_snapshot: Optional[Decimal] = Field(default=None, sa_column=Column(Numeric(14, 2)))
+    net_profit_snapshot: Optional[Decimal] = Field(default=None, sa_column=Column(Numeric(14, 2)))
+    margin_snapshot: Optional[Decimal] = Field(default=None, sa_column=Column(Numeric(6, 2)))
+
+    created_at: datetime = Field(default_factory=utcnow)
+    updated_at: datetime = Field(default_factory=utcnow)

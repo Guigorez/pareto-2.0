@@ -1,4 +1,4 @@
-"""Regression tests for migration bootstrap and Alembic URL handling."""
+﻿"""Regression tests for migration bootstrap and Alembic URL handling."""
 
 from __future__ import annotations
 
@@ -36,7 +36,7 @@ def test_migrate_bootstraps_empty_sqlite_database(tmp_path: Path) -> None:
 
     with sqlite3.connect(database_file) as connection:
         version = connection.execute("SELECT version_num FROM alembic_version").fetchone()
-        assert version == ("20260831230000",)
+        assert version == ("20260902150000",)
         unique_indexes = {
             row[1]
             for row in connection.execute("PRAGMA index_list('sale_items')").fetchall()
@@ -70,6 +70,7 @@ def test_migrate_bootstraps_empty_sqlite_database(tmp_path: Path) -> None:
             "task_checklist_templates",
             "task_checklist_template_items",
             "microsoft_integrations",
+            "dre_period_closings",
         } <= tables
         task_columns = {
             row[1]
@@ -167,7 +168,7 @@ def test_migrate_upgrades_a_database_at_the_previous_head(tmp_path: Path) -> Non
     assert result.returncode == 0, result.stderr or result.stdout
     with sqlite3.connect(database_file) as connection:
         version = connection.execute("SELECT version_num FROM alembic_version").fetchone()
-        assert version == ("20260831230000",)
+        assert version == ("20260902150000",)
         sales_indexes = {
             row[1]
             for row in connection.execute("PRAGMA index_list('sales')").fetchall()

@@ -10,7 +10,7 @@ async def require_finance_capability(
     request: Request,
     session: AsyncSession,
     capability: str,
-) -> None:
+) -> dict:
     """Require a financial capability at the API boundary.
 
     The helper deliberately receives the request and tenant session so every
@@ -21,7 +21,7 @@ async def require_finance_capability(
     have an explicit capability grant.
     """
 
-    await require_capability(
+    return await require_capability(
         request,
         session,
         capability,

@@ -320,6 +320,16 @@ export const NAVIGATION_GROUPS: NavigationGroup[] = [
             synonyms: ["marketplaces", "conciliação", "extrato", "custos", "taxas"],
             color: "text-emerald-500",
           },
+          {
+            id: "nav_finance_dre",
+            label: "DRE Gerencial",
+            href: "/financeiro/dre",
+            icon: BarChart3,
+            permission: PERMISSIONS.PAGE_FINANCE_DASHBOARD,
+            description: "Demonstrativo de resultado e aprovação formal",
+            synonyms: ["dre", "resultado", "lucro", "demonstrativo", "fechamento"],
+            color: "text-emerald-500",
+          },
         ],
       },
       {

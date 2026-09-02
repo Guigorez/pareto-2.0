@@ -149,3 +149,76 @@ export interface BoletoParseResponse {
     boleto?: BoletoData | null;
 }
 
+export interface DRELineItem {
+    key: string;
+    label: string;
+    value: number;
+    display_mode?: 'currency' | 'percent';
+    is_deduction?: boolean;
+    is_result?: boolean;
+    is_subitem?: boolean;
+    pct_gross?: number | null;
+}
+
+export interface DREBlock {
+    id: string;
+    label: string;
+    items: DRELineItem[];
+    result_value: number;
+    result_label: string;
+    result_key: string;
+    pct_gross?: number | null;
+}
+
+export interface DREResponse {
+    year: number;
+    month: number;
+    period_label: string;
+    gross_revenue: number;
+    net_revenue: number;
+    gross_profit: number;
+    contribution_margin: number;
+    ebitda: number;
+    net_income: number;
+    taxes_mode: string;
+    blocks: DREBlock[];
+}
+
+export type DREClosingStatus = 'draft' | 'in_review' | 'changes_requested' | 'approved' | 'presented';
+
+export interface DREPeriodClosing {
+    id?: number;
+    company_id: number;
+    year: number;
+    month: number;
+    status: DREClosingStatus;
+    submitted_by?: string | null;
+    submitted_by_name?: string | null;
+    submitted_at?: string | null;
+    reviewed_by?: string | null;
+    reviewed_by_name?: string | null;
+    reviewed_at?: string | null;
+    review_decision?: string | null;
+    review_notes?: string | null;
+    presented_by?: string | null;
+    presented_by_name?: string | null;
+    presented_at?: string | null;
+    net_revenue_snapshot?: number | null;
+    net_profit_snapshot?: number | null;
+    margin_snapshot?: number | null;
+    created_at?: string | null;
+    updated_at?: string | null;
+}
+
+export interface DREYearSummaryItem {
+    year: number;
+    month: number;
+    month_name: string;
+    status: DREClosingStatus;
+    net_revenue?: number | null;
+    net_income?: number | null;
+    profit_margin?: number | null;
+    closing?: DREPeriodClosing | null;
+}
+
+
