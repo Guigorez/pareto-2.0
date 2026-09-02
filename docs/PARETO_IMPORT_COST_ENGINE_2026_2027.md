@@ -24,14 +24,14 @@ Documento de alinhamento oficial entre as planilhas financeiras de importação 
 
 ### A. Air Fryers (NCM: `8516.79.20` | II: 18% | IPI: 7,8% | PIS: 2,1% | COFINS: 9,65%)
 
-| Modelo | Capacidade | SKUs (127V / 220V) | FOB Unitário (USD) | Dimensões Cx (L x W x H) | Qtd/Cx | Unit CBM (m³) | Qtd no Contêiner 40HQ |
-| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| **RA220M** | Mini Air Fryer 2L | `5018` / `5019` | **US$ 10,30** | 24,4 x 24,4 x 27,5 cm | 1 | `0,016372 m³` | ~3.970 un |
-| **RA311M** | Air Fryer 2.5L | `5012` / `5013` | **US$ 10,80** | 31,4 x 24,0 x 28,3 cm | 1 | `0,021327 m³` | ~3.048 un |
-| **RA430DV** | Air Fryer 4.5L Digital | `5002` / `5003` | **US$ 15,46** | 31,5 x 31,5 x 33,5 cm | 1 | `0,033240 m³` | ~1.955 un |
-| **RA430M** | Air Fryer 4.5L Analógica | `5016` / `5017` | **US$ 13,30** | 31,5 x 31,5 x 33,5 cm | 1 | `0,033240 m³` | ~1.955 un |
-| **RA861D** | Air Fryer 8L Digital | `5014` / `5015` | **US$ 20,33** | 42,7 x 35,5 x 34,5 cm | 1 | `0,052297 m³` | **1.242 un (99,9%)** |
-| **RC008** | Air Fryer 12L 10 em 1 | `5000` / `5001` | **US$ 30,27** | 39,5 x 35,3 x 43,3 cm | 1 | `0,060375 m³` | **1.070 un (99,4%)** |
+| Modelo | Capacidade | SKUs (127V / 220V) | FOB Unitário (USD) | Dimensões Cx (L x W x H) | Qtd/Cx | Unit CBM (m³) | Qtd no Contêiner 40HQ | Peso Líq / Bruto (kg) |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| **RA220M** | Mini Air Fryer 2L | `5018` / `5019` | **US$ 10,30** | 24,4 x 24,4 x 27,9 cm | 1 | `0,016611 m³` | **3.680 un (61,13 m³)** | 1,93 / 2,44 kg |
+| **RA311M** | Air Fryer 2.5L | `5012` / `5013` | **US$ 10,80** | 31,4 x 24,0 x 28,3 cm | 1 | `0,021327 m³` | **2.914 un (62,15 m³)** | 2,40 / 2,95 kg |
+| **RA430DV** | Air Fryer 4.5L Digital | `5002` / `5003` | **US$ 15,46** | 31,5 x 31,5 x 33,5 cm | 1 | `0,033240 m³` | **1.880 un (62,49 m³)** | 4,3 / 5,2 kg (127V)<br>3,3 / 4,2 kg (220V) |
+| **RA430M** | Air Fryer 4.5L Analógica | `5016` / `5017` | **US$ 13,30** | 31,5 x 31,5 x 33,5 cm | 1 | `0,033240 m³` | **1.880 un (62,49 m³)** | 4,3 / 5,2 kg (127V)<br>3,3 / 4,2 kg (220V) |
+| **RA861D** | Air Fryer 8L Digital | `5014` / `5015` | **US$ 20,33** | 42,7 x 35,5 x 34,5 cm | 1 | `0,052297 m³` | **1.240 un (64,85 m³)** | 5,10 / 6,20 kg |
+| **RC008** | Air Fryer 12L 10 em 1 | `5000` / `5001` | **US$ 30,27** | 39,7 x 35,3 x 43,3 cm | 1 | `0,060681 m³` | **1.128 un (68,45 m³)** | 7,18 / 9,00 kg |
 
 ### B. Mixers (NCM: `8509.40.50` | II: 18% | IPI: 6,5% | PIS: 2,1% | COFINS: 9,65%)
 
