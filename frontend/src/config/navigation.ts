@@ -1,5 +1,6 @@
 import type { LucideIcon } from "lucide-react";
 import {
+  Activity,
   AppWindow,
   BarChart3,
   CalendarDays,
@@ -27,10 +28,15 @@ import {
 import { PERMISSIONS, type PermissionResource } from "@/config/permissions";
 
 export type NavigationItem = {
+  /** Stable identifier used by favorites and the command palette. */
+  id?: string;
   label: string;
   href?: string;
   icon?: LucideIcon;
   permission?: PermissionResource;
+  description?: string;
+  synonyms?: string[];
+  color?: string;
   children?: NavigationItem[];
 };
 
@@ -48,85 +54,319 @@ export const NAVIGATION_GROUPS: NavigationGroup[] = [
   {
     category: "",
     items: [
-      { label: "Home", href: "/home", icon: Home, permission: PERMISSIONS.PAGE_HOME },
+      {
+        id: "nav_home",
+        label: "Início",
+        href: "/home",
+        icon: Home,
+        permission: PERMISSIONS.PAGE_HOME,
+        description: "Visão geral e status da operação",
+        synonyms: ["home", "inicio", "dashboard", "painel"],
+        color: "text-slate-500",
+      },
     ],
   },
   {
-    category: "Menu",
+    // The empty category is intentional: the item labels below are the
+    // process-level sections of the menu. This keeps the sidebar from
+    // displaying a generic "Menu" heading while preserving collapsible
+    // sections on desktop and the same hierarchy on mobile.
+    category: "",
     items: [
       {
-        label: "Tarefas",
+        label: "Trabalho",
         href: "/tarefas",
         icon: Columns3,
-        permission: PERMISSIONS.PAGE_TASKS,
         children: [
-          { label: "Kanban", href: "/tarefas", icon: Columns3, permission: PERMISSIONS.PAGE_TASKS },
-          { label: "To Do / Meu dia", href: "/tarefas/meu-dia", icon: ListTodo, permission: PERMISSIONS.PAGE_TASKS },
-          { label: "Calendário", href: "/tarefas/calendario", icon: CalendarDays, permission: PERMISSIONS.PAGE_TASKS },
-          { label: "Histórico", href: "/tarefas/historico", icon: History, permission: PERMISSIONS.PAGE_TASKS },
-          { label: "Widget", href: "/widget", icon: AppWindow, permission: PERMISSIONS.PAGE_TASKS },
+          {
+            id: "nav_work",
+            label: "Kanban",
+            href: "/tarefas",
+            icon: Columns3,
+            permission: PERMISSIONS.PAGE_TASKS,
+            description: "Quadro, tabela e lista de tarefas",
+            synonyms: ["tarefas", "trabalho", "kanban", "projetos", "to do"],
+            color: "text-blue-500",
+          },
+          {
+            id: "nav_my_day",
+            label: "Meu Dia",
+            href: "/tarefas/meu-dia",
+            icon: ListTodo,
+            permission: PERMISSIONS.PAGE_TASKS,
+            description: "Compromissos e foco do dia",
+            synonyms: ["to do", "foco", "hoje", "tarefas do dia"],
+            color: "text-amber-500",
+          },
+          {
+            id: "nav_calendar",
+            label: "Calendário",
+            href: "/tarefas/calendario",
+            icon: CalendarDays,
+            permission: PERMISSIONS.PAGE_TASKS,
+            description: "Prazos e agenda unificada",
+            synonyms: ["agenda", "calendario", "prazos"],
+            color: "text-violet-500",
+          },
+          {
+            id: "nav_history",
+            label: "Histórico",
+            href: "/tarefas/historico",
+            icon: History,
+            permission: PERMISSIONS.PAGE_TASKS,
+            description: "Linha do tempo das atividades",
+            synonyms: ["historico", "registro", "atividade"],
+            color: "text-slate-500",
+          },
+          {
+            id: "nav_widget",
+            label: "Widget",
+            href: "/widget",
+            icon: AppWindow,
+            permission: PERMISSIONS.PAGE_TASKS,
+            description: "Superfície compacta para desktop",
+            synonyms: ["widget", "desktop", "janela", "foco compacto"],
+            color: "text-blue-500",
+          },
         ],
       },
       {
-        label: "Vendas",
+        label: "Comercial",
+        href: "/vendas",
         icon: TrendingUp,
-        permission: PERMISSIONS.PAGE_SALES_DASHBOARD,
         children: [
-          { label: "Dashboard de Vendas", href: "/vendas", icon: BarChart3, permission: PERMISSIONS.PAGE_SALES_DASHBOARD },
-          { label: "Marketplace", href: "/vendas/marketplace", icon: Store, permission: PERMISSIONS.PAGE_SALES_DASHBOARD },
-          { label: "Estoque Físico", href: "/vendas/inventario", icon: Package, permission: PERMISSIONS.PAGE_SALES_INVENTORY },
-          { label: "Luneta", href: "/vendas/luneta", icon: SlidersHorizontal, permission: PERMISSIONS.PAGE_SALES_GOALS },
-          { label: "Viabilidade de Margem", href: "/vendas/viabilidade-margem", icon: Calculator, permission: PERMISSIONS.PAGE_SALES_QUICK_GOAL },
-          { label: "Planejamento (S&OP)", href: "/vendas/planejamento", icon: CalendarRange, permission: PERMISSIONS.PAGE_SALES_SOP },
-          { label: "Expedição", href: "/vendas/lisalog", icon: Truck, permission: PERMISSIONS.PAGE_FINANCE_LISALOG },
+          {
+            id: "nav_sales",
+            label: "Dashboard Comercial",
+            href: "/vendas",
+            icon: BarChart3,
+            permission: PERMISSIONS.PAGE_SALES_DASHBOARD,
+            description: "Análise e acompanhamento de vendas",
+            synonyms: ["vendas", "comercial", "sales", "pedidos", "receita"],
+            color: "text-purple-500",
+          },
+          {
+            id: "nav_sales_goals",
+            label: "Metas / Luneta",
+            href: "/vendas/luneta",
+            icon: SlidersHorizontal,
+            permission: PERMISSIONS.PAGE_SALES_GOALS,
+            description: "Metas, estratégia e acompanhamento comercial",
+            synonyms: ["luneta", "metas", "objetivos", "estrategia"],
+            color: "text-indigo-500",
+          },
+          {
+            id: "nav_sales_margin",
+            label: "Viabilidade de Margem",
+            href: "/vendas/viabilidade-margem",
+            icon: Calculator,
+            permission: PERMISSIONS.PAGE_SALES_QUICK_GOAL,
+            description: "Simulação de preço e margem por produto",
+            synonyms: ["margem", "viabilidade", "preço", "simulador"],
+            color: "text-cyan-500",
+          },
         ],
       },
       {
-        label: "Pós-Venda",
-        icon: Wrench,
-        permission: PERMISSIONS.PAGE_SALES_INVENTORY,
+        label: "Planejamento Integrado",
+        href: "/vendas/planejamento",
+        icon: CalendarRange,
         children: [
-          { label: "Assistência Técnica", href: "/vendas/assistencia", icon: Wrench, permission: PERMISSIONS.PAGE_SALES_INVENTORY },
+          {
+            id: "nav_sop",
+            label: "S&OP",
+            href: "/vendas/planejamento",
+            icon: CalendarRange,
+            permission: PERMISSIONS.PAGE_SALES_SOP,
+            description: "Planejamento integrado de vendas e estoque",
+            synonyms: ["s&op", "sop", "planejamento", "estoque", "demanda"],
+            color: "text-emerald-500",
+          },
         ],
       },
       {
         label: "Marketing",
+        href: "/marketing",
         icon: Megaphone,
-        permission: PERMISSIONS.PAGE_MARKETING_DASHBOARD,
         children: [
-          { label: "Dashboard (Ads & Promos)", href: "/marketing", icon: CalendarDays, permission: PERMISSIONS.PAGE_MARKETING_DASHBOARD },
+          {
+            id: "nav_marketing",
+            label: "ADS & Promoções",
+            href: "/marketing",
+            icon: Megaphone,
+            permission: PERMISSIONS.PAGE_MARKETING_DASHBOARD,
+            description: "Campanhas, anúncios e calendário comercial",
+            synonyms: ["marketing", "ads", "campanhas", "promoções", "guilhermina", "ia"],
+            color: "text-rose-500",
+          },
         ],
       },
       {
-        label: "Importação",
+        label: "Operações & Logística",
+        href: "/vendas/inventario",
+        icon: Truck,
+        children: [
+          {
+            id: "nav_inventory",
+            label: "Inventário",
+            href: "/vendas/inventario",
+            icon: Package,
+            permission: PERMISSIONS.PAGE_SALES_INVENTORY,
+            description: "Estoque físico, produtos e movimentações",
+            synonyms: ["estoque", "inventario", "sku", "produtos"],
+            color: "text-orange-500",
+          },
+          {
+            id: "nav_shipping",
+            label: "Expedição & Etiquetas",
+            href: "/vendas/lisalog",
+            icon: Truck,
+            permission: PERMISSIONS.PAGE_FINANCE_LISALOG,
+            description: "Validação de pedidos e geração de etiquetas",
+            synonyms: ["expedição", "etiquetas", "lisalog", "logistica"],
+            color: "text-sky-500",
+          },
+          {
+            id: "nav_support",
+            label: "Assistência Técnica",
+            href: "/vendas/assistencia",
+            icon: Wrench,
+            permission: PERMISSIONS.PAGE_SALES_INVENTORY,
+            description: "Atendimentos, chamados e pós-venda",
+            synonyms: ["assistencia", "tecnica", "pos-venda", "chamados"],
+            color: "text-amber-500",
+          },
+        ],
+      },
+      {
+        label: "Suprimentos & Importação",
+        href: "/compras",
         icon: Ship,
-        permission: PERMISSIONS.PAGE_PURCHASES_IMPORT,
         children: [
-          { label: "Gestão de Contêineres", href: "/compras", icon: Container, permission: PERMISSIONS.PAGE_PURCHASES_IMPORT },
-          { label: "Catálogos & Sourcing", href: "/compras/catalogo", icon: Package, permission: PERMISSIONS.PAGE_PURCHASES_IMPORT },
-          { label: "Fábricas", href: "/compras/fabricas", icon: Landmark, permission: PERMISSIONS.PAGE_PURCHASES_IMPORT },
-          { label: "Tributos & NCMs", href: "/compras/impostos", icon: Receipt, permission: PERMISSIONS.PAGE_PURCHASES_IMPORT },
-          { label: "Viabilidade de Importação", href: "/compras/pesquisa-importacao", icon: Scale, permission: PERMISSIONS.PAGE_PURCHASES_QUICK },
-          { label: "Planejamento", href: "/compras/planejamento", icon: CalendarRange, permission: PERMISSIONS.PAGE_PURCHASES_IMPORT },
+          {
+            id: "nav_purchases",
+            label: "Operações de Importação",
+            href: "/compras",
+            icon: Container,
+            permission: PERMISSIONS.PAGE_PURCHASES_IMPORT,
+            description: "Operações de embarque e contêineres",
+            synonyms: ["compras", "importação", "embarques", "contêineres", "containers"],
+            color: "text-blue-500",
+          },
+          {
+            id: "nav_purchases_catalog",
+            label: "Catálogo & Fornecedores",
+            href: "/compras/catalogo",
+            icon: Package,
+            permission: PERMISSIONS.PAGE_PURCHASES_IMPORT,
+            description: "SKUs, dimensões e fornecedores de importação",
+            synonyms: ["catalogo", "produtos", "skus", "fornecedores", "sourcing", "fabricas"],
+            color: "text-blue-500",
+          },
+          {
+            id: "nav_purchases_taxes",
+            label: "Tributos & NCMs",
+            href: "/compras/impostos",
+            icon: Receipt,
+            permission: PERMISSIONS.PAGE_PURCHASES_IMPORT,
+            description: "Alíquotas NCM e taxa Siscomex",
+            synonyms: ["impostos", "tributos", "ncms", "siscomex"],
+            color: "text-blue-500",
+          },
+          {
+            id: "nav_purchases_viability",
+            label: "Viabilidade de Importação",
+            href: "/compras/pesquisa-importacao",
+            icon: Scale,
+            permission: PERMISSIONS.PAGE_PURCHASES_QUICK,
+            description: "Simulador de custo total e impostos",
+            synonyms: ["pesquisa", "viabilidade", "landed cost", "simulador"],
+            color: "text-blue-500",
+          },
         ],
       },
       {
-        label: "Financeiro & Gestão",
+        label: "Financeiro",
+        href: "/financeiro",
         icon: Landmark,
-        permission: PERMISSIONS.PAGE_FINANCE_DASHBOARD,
         children: [
-          { label: "Posição Consolidada", href: "/financeiro", icon: PiggyBank, permission: PERMISSIONS.PAGE_FINANCE_DASHBOARD },
-          { label: "Lançamentos", href: "/financeiro/lancamentos", icon: Receipt, permission: PERMISSIONS.PAGE_FINANCE_POSTINGS },
-          { label: "Conciliação de Marketplaces", href: "/financeiro/marketplaces", icon: Store, permission: PERMISSIONS.PAGE_FINANCE_MARKETPLACE },
+          {
+            id: "nav_finance",
+            label: "Posição Consolidada",
+            href: "/financeiro",
+            icon: PiggyBank,
+            permission: PERMISSIONS.PAGE_FINANCE_DASHBOARD,
+            description: "Visão geral de caixa e tesouraria",
+            synonyms: ["financeiro", "caixa", "tesouraria", "consolidado"],
+            color: "text-emerald-500",
+          },
+          {
+            id: "nav_finance_postings",
+            label: "Lançamentos",
+            href: "/financeiro/lancamentos",
+            icon: Receipt,
+            permission: PERMISSIONS.PAGE_FINANCE_POSTINGS,
+            description: "Movimentações de entrada e saída de caixa",
+            synonyms: ["lançamentos", "movimentações", "despesas", "entradas", "saídas"],
+            color: "text-emerald-500",
+          },
+          {
+            id: "nav_finance_marketplaces",
+            label: "Conciliação de Marketplaces",
+            href: "/financeiro/marketplaces",
+            icon: Store,
+            permission: PERMISSIONS.PAGE_FINANCE_MARKETPLACE,
+            description: "Conciliação de custos por marketplace",
+            synonyms: ["marketplaces", "conciliação", "extrato", "custos", "taxas"],
+            color: "text-emerald-500",
+          },
         ],
       },
       {
-        label: "Sistema",
+        label: "Administração",
+        href: "/configuracoes?tab=geral",
         icon: Settings,
-        permission: PERMISSIONS.PAGE_SYSTEM_SETTINGS,
         children: [
-          { label: "Configuração", href: "/configuracoes", icon: Settings, permission: PERMISSIONS.PAGE_SYSTEM_SETTINGS },
-          { label: "Auditoria", href: "/configuracoes?tab=auditoria", icon: History, permission: PERMISSIONS.PAGE_SYSTEM_AUDIT },
+          {
+            id: "nav_organization_access",
+            label: "Pessoas, Times & Acessos",
+            href: "/configuracoes?tab=organizacao-acessos",
+            icon: Settings,
+            permission: PERMISSIONS.PAGE_SYSTEM_SETTINGS,
+            description: "Pessoas, responsabilidades e coberturas",
+            synonyms: ["pessoas", "times", "equipe", "usuários", "permissões", "responsabilidades"],
+            color: "text-slate-500",
+          },
+          {
+            id: "nav_settings",
+            label: "Configurações gerais",
+            href: "/configuracoes?tab=geral",
+            icon: Settings,
+            permission: PERMISSIONS.PAGE_SYSTEM_SETTINGS,
+            description: "Parâmetros gerais da organização",
+            synonyms: ["configurações", "settings", "ajustes", "empresa"],
+            color: "text-slate-500",
+          },
+          {
+            id: "nav_technical",
+            label: "Central Técnica",
+            href: "/technical",
+            icon: Activity,
+            permission: PERMISSIONS.PAGE_SYSTEM_OBSERVABILITY,
+            description: "Saúde, disponibilidade e desempenho do sistema",
+            synonyms: ["saúde", "observabilidade", "sre", "desempenho", "logs", "monitor"],
+            color: "text-teal-500",
+          },
+          {
+            id: "nav_audit",
+            label: "Auditoria",
+            href: "/configuracoes?tab=auditoria",
+            icon: History,
+            permission: PERMISSIONS.PAGE_SYSTEM_AUDIT,
+            description: "Ações, alterações e rastreabilidade",
+            synonyms: ["auditoria", "logs", "rastreabilidade", "histórico"],
+            color: "text-slate-500",
+          },
         ],
       },
     ],
@@ -138,7 +378,7 @@ export const BETA_ALLOWED_ROUTES = [
   "/vendas/viabilidade-margem", "/vendas/inventario", "/financeiro", "/financeiro/relatorios",
   "/financeiro/lancamentos", "/financeiro/marketplaces", "/vendas/lisalog",
   "/tarefas", "/tarefas/meu-dia", "/tarefas/calendario", "/tarefas/historico", "/widget",
-  "/configuracoes", "/configuracoes?tab=auditoria", "/marketing", "/compras", "/compras/gestao",
+  "/configuracoes", "/configuracoes?tab=geral", "/configuracoes?tab=organizacao-acessos", "/configuracoes?tab=auditoria", "/technical", "/marketing", "/compras", "/compras/gestao",
   "/compras/catalogo", "/compras/fabricas", "/compras/impostos", "/compras/pesquisa-importacao",
   "/compras/planejamento", "/vendas/planejamento", "/vendas/assistencia",
 ] as const;
@@ -160,10 +400,29 @@ export function filterBetaNavigation(groups: NavigationGroup[]): NavigationGroup
 /** Convert the desktop tree into the grouped flat list used by the mobile drawer. */
 export function toMobileNavigation(groups: NavigationGroup[]): NavigationGroup[] {
   return groups.flatMap((group) => {
-    if (group.category !== "Menu") return [group];
-    return group.items.map((item) => ({
-      category: item.children?.length ? item.label : group.category,
-      items: item.children?.length ? item.children : [item],
-    }));
+    const hasNestedItems = group.items.some((item) => item.children?.length);
+    if (!hasNestedItems) return [group];
+
+    return group.items
+      .map((item) => ({
+        category: item.children?.length ? item.label : group.category,
+        items: item.children?.length ? item.children : item.href ? [item] : [],
+      }))
+      .filter((section) => section.items.length > 0);
   });
+}
+
+/** Flatten the canonical tree for search, favorites and other navigation surfaces. */
+export function flattenNavigationItems(groups: NavigationGroup[]): NavigationItem[] {
+  const leaves: NavigationItem[] = [];
+
+  const visit = (items: NavigationItem[]) => {
+    items.forEach((item) => {
+      if (item.children?.length) visit(item.children);
+      else if (item.href) leaves.push(item);
+    });
+  };
+
+  groups.forEach((group) => visit(group.items));
+  return leaves;
 }

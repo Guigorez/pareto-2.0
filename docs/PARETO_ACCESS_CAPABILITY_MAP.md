@@ -2,6 +2,13 @@
 
 Status: mapa funcional v0.1
 
+> **Nota de atualização (01/09/2026):** este inventário continua útil como
+> referência técnica, mas as decisões por pessoa e a separação atual entre
+> função, autoridade e responsabilidade estão em
+> [`PARETO_PEOPLE_ACCESS_MATRIX.md`](./PARETO_PEOPLE_ACCESS_MATRIX.md). Onde
+> este documento mencionar pacotes genéricos de “Papel”, a matriz nova tem
+> precedência.
+
 Este documento é o inventário do que uma pessoa pode fazer no Pareto. Ele foi
 montado a partir das páginas e endpoints existentes no código; não é uma lista
 de ideias futuras apresentada como se já estivesse pronta.

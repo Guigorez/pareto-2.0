@@ -174,19 +174,19 @@ export function Sidebar() {
 
   // ---- Active route detection ----
   const isActive = (href: string) => {
-    if (href === "/configuracoes?tab=auditoria") {
-      return pathname === "/configuracoes" && searchParams.get("tab") === "auditoria";
-    }
-
-    if (href === "/configuracoes") {
-      return pathname === href && searchParams.get("tab") !== "auditoria";
+    if (href.startsWith("/configuracoes?tab=")) {
+      const tab = href.split("?tab=")[1];
+      const activeTab = searchParams.get("tab");
+      return pathname === "/configuracoes" && (activeTab === tab || (tab === "geral" && !activeTab));
     }
 
     if (href === "/home") return pathname === "/" || pathname === "/home";
 
     if (href === "/vendas/planejamento") return pathname === href;
     if (href === "/vendas") {
-      const siblings = ["/vendas/marketplace", "/vendas/luneta", "/vendas/viabilidade-margem", "/vendas/inventario", "/vendas/planejamento", "/vendas/lisalog", "/vendas/assistencia"];
+      // Marketplace is kept as a legacy URL while its analysis is folded into
+      // the Comercial dashboard. It should therefore keep the dashboard active.
+      const siblings = ["/vendas/luneta", "/vendas/viabilidade-margem", "/vendas/inventario", "/vendas/planejamento", "/vendas/lisalog", "/vendas/assistencia"];
       return pathname === "/vendas" || (pathname.startsWith("/vendas") && !siblings.some(s => pathname.startsWith(s)));
     }
 
@@ -197,6 +197,12 @@ export function Sidebar() {
     if (href === "/compras") {
       const siblings = ["/compras/pesquisa-importacao", "/compras/fabricas", "/compras/catalogo", "/compras/impostos", "/compras/planejamento"];
       return pathname === "/compras" || (pathname.startsWith("/compras") && !siblings.some(s => pathname.startsWith(s)));
+    }
+
+    if (href === "/compras/catalogo") {
+      // /compras/fabricas remains a compatibility URL for the unified
+      // Catálogo & Fornecedores destination.
+      return pathname.startsWith("/compras/catalogo") || pathname.startsWith("/compras/fabricas");
     }
 
     if (href === "/financeiro") {

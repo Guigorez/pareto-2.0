@@ -5,6 +5,14 @@
 **Branch:** `main`  
 **Status:** fundação de autoridade e piloto de Tarefas implementados de forma aditiva; ainda em validação funcional e não pronto para produção.
 
+**Atualização em 1º de setembro de 2026:** a navegação do frontend foi
+reorganizada conforme a arquitetura da auditoria. O menu desktop, o menu mobile
+e a paleta de comandos agora usam a mesma árvore canônica, com as seções
+Trabalho, Comercial, Planejamento Integrado, Marketing, Operações & Logística,
+Suprimentos & Importação, Financeiro e Administração. As URLs legadas foram
+preservadas para não quebrar links salvos; a migração física de rotas ainda é
+uma etapa posterior.
+
 Este documento é o contexto operacional para continuar o trabalho em outro
 chat. Ele registra as decisões do usuário, o que já foi implementado, o que é
 apenas proposta e os pontos que não podem ser esquecidos.
@@ -777,4 +785,39 @@ Antes de adicionar mais IA, responder sempre:
 
 Quando uma decisão ainda não foi validada pelo usuário, documentar como
 proposta, sem tratá-la como regra consolidada.
+
+---
+
+## 15. Central Técnica — saúde e desempenho
+
+Em 1º de setembro de 2026 foi criada a primeira versão da Central Técnica em
+`/technical`. A tela tem shell próprio, não monta a navegação operacional do ERP
+e reutiliza temporariamente a permissão `Sistema / Auditoria`. Ela mede o health
+real da API e faz verificações HTTP sintéticas, leves e concorrentes em lotes de
+quatro sobre as páginas da navegação canônica. Os sparklines, p50, p95 e taxas
+de falha contêm apenas amostras reais da sessão atual.
+
+Não existem métricas demonstrativas apresentadas como produção. RUM, Core Web
+Vitals, erros JavaScript por página, traces correlacionados e histórico
+persistente continuam pendentes. Tokens do Sentry permanecem fora do frontend.
+O contrato completo, limites atuais, segurança e próximas etapas estão em
+`docs/PARETO_TECHNICAL_CONSOLE.md`.
+
+Também foi adicionada a primeira fonte de observabilidade do servidor. O
+middleware de tempo em `backend/app/main.py` alimenta o coletor process-local
+em `backend/app/modules/observability/metrics.py`. Ele mantém no máximo 15
+minutos, 60 amostras por rota e 200 chaves, normaliza rotas dinâmicas e filtra
+os resultados por `company_id`. O endpoint somente leitura
+`/api/v1/observability/overview` e a tela usam a permissão própria
+`Sistema / Observabilidade`. Durante a migração, `Sistema / Auditoria` é aceito
+como alias temporário para não quebrar o acesso existente; deve ser removido
+depois que os perfis forem atribuídos explicitamente.
+
+A Central Técnica consulta esse endpoint e exibe a tabela “Servidor — rotas
+agregadas” com amostras retidas, p50, p95, 4xx, 5xx e último status. Como a
+coleta é volátil e por processo, múltiplos workers/instâncias ainda não formam
+uma visão global, os contadores não representam o volume exato e um restart
+perde a janela. Não tratar esses agregados como auditoria, Sentry ou histórico
+definitivo; a próxima evolução é persistir séries agregadas em uma
+infraestrutura apropriada e criar a permissão própria.
 

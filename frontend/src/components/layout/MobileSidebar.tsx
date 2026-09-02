@@ -58,19 +58,19 @@ export function MobileSidebar() {
   }).filter(Boolean) as typeof navGroups;
 
   const isActive = (href: string) => {
-    if (href === "/configuracoes?tab=auditoria") {
-      return pathname === "/configuracoes" && searchParams.get("tab") === "auditoria";
-    }
-
-    if (href === "/configuracoes") {
-      return pathname === href && searchParams.get("tab") !== "auditoria";
+    if (href.startsWith("/configuracoes?tab=")) {
+      const tab = href.split("?tab=")[1];
+      const activeTab = searchParams.get("tab");
+      return pathname === "/configuracoes" && (activeTab === tab || (tab === "geral" && !activeTab));
     }
 
     if (href === "/home") return pathname === "/" || pathname === "/home";
 
     if (href === "/vendas/planejamento") return pathname === href;
     if (href === "/vendas") {
-      const salesSiblings = ["/vendas/marketplace", "/vendas/luneta", "/vendas/viabilidade-margem", "/vendas/inventario", "/vendas/planejamento", "/vendas/lisalog", "/vendas/assistencia"];
+      // Marketplace is a legacy URL whose destination now belongs to the
+      // Comercial dashboard, so keep that dashboard highlighted.
+      const salesSiblings = ["/vendas/luneta", "/vendas/viabilidade-margem", "/vendas/inventario", "/vendas/planejamento", "/vendas/lisalog", "/vendas/assistencia"];
       return pathname === "/vendas" || (pathname.startsWith("/vendas") && !salesSiblings.some(s => pathname.startsWith(s)));
     }
     
@@ -81,6 +81,10 @@ export function MobileSidebar() {
     if (href === "/compras") {
       const purchasesSiblings = ["/compras/pesquisa-importacao", "/compras/fabricas", "/compras/catalogo", "/compras/impostos", "/compras/planejamento"];
       return pathname === "/compras" || (pathname.startsWith("/compras") && !purchasesSiblings.some(s => pathname.startsWith(s)));
+    }
+
+    if (href === "/compras/catalogo") {
+      return pathname.startsWith("/compras/catalogo") || pathname.startsWith("/compras/fabricas");
     }
     
     if (href === "/financeiro") {

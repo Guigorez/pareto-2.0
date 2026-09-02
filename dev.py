@@ -73,16 +73,28 @@ console = Console()
 
 
 def get_python_executable() -> str:
-    """Find the correct Python executable inside the backend venv."""
+    """Find a usable Python executable for backend commands."""
     if platform.system() == "Windows":
         venv_python = VENV_DIR / "Scripts" / "python.exe"
     else:
         venv_python = VENV_DIR / "bin" / "python"
 
     if venv_python.exists():
-        return str(venv_python)
+        try:
+            probe = subprocess.run(
+                [str(venv_python), "-c", "pass"],
+                capture_output=True,
+                timeout=5,
+            )
+            if probe.returncode == 0:
+                return str(venv_python)
+        except (OSError, subprocess.TimeoutExpired):
+            pass
 
-    console.print("[yellow]⚠ Venv not found at expected path. Using system Python.[/yellow]")
+    console.print(
+        "[yellow]⚠ Backend venv unavailable. Using the Python environment "
+        "that launched dev.py.[/yellow]"
+    )
     return sys.executable
 
 
@@ -465,199 +477,6 @@ def mode_restart():
     mode_full_stack()
 
 
-def mode_bios_monitor():
-    """💻 BIOS Monitor: Open the retro system dashboard."""
-    console.print()
-    console.print(Rule("[bold cyan]💻 Starting BIOS Terminal Monitor...[/bold cyan]"))
-    console.print()
-
-    # Check if bios.py exists in the same directory
-    bios_path = ROOT_DIR / "bios.py"
-    if not bios_path.exists():
-        console.print(f"[red]✗ BIOS monitor script not found at {bios_path}[/red]")
-        return
-
-    try:
-        subprocess.run([sys.executable, str(bios_path)])
-    except Exception as e:
-        console.print(f"[red]✗ Error launching BIOS monitor: {e}[/red]")
-
-
-def mode_bios_web():
-    """🌐 BIOS Web Monitor: Start the lightweight browser UI."""
-    console.print()
-    console.print(Rule("[bold green]🌐 Starting BIOS Web Monitor...[/bold green]"))
-    console.print()
-
-    bios_web_path = ROOT_DIR / "bios_web.py"
-    if not bios_web_path.exists():
-        console.print(f"[red]✗ BIOS web script not found at {bios_web_path}[/red]")
-        return
-
-    proc = subprocess.Popen(
-        [sys.executable, str(bios_web_path)],
-        creationflags=subprocess.CREATE_NEW_PROCESS_GROUP if platform.system() == "Windows" else 0,
-    )
-    _active_processes.append(proc)
-
-    console.print("[green]✓ BIOS Web Monitor running in background → http://localhost:9000[/green]")
-    _wait_for_exit(None, None)
-
-
-def mode_bios_bot():
-    """🤖 Start Telegram Watchdog."""
-    console.print()
-    console.print(Rule("[bold magenta]🤖 Starting Telegram Watchdog...[/bold magenta]"))
-    console.print()
-
-    bios_bot_path = ROOT_DIR / "bios_bot.py"
-    if not bios_bot_path.exists():
-        console.print(f"[red]✗ BIOS bot script not found at {bios_bot_path}[/red]")
-        return
-
-    proc = subprocess.Popen(
-        [sys.executable, str(bios_bot_path)],
-        creationflags=subprocess.CREATE_NEW_PROCESS_GROUP if platform.system() == "Windows" else 0,
-    )
-    _active_processes.append(proc)
-
-    console.print("[green]✓ Telegram Watchdog running in background. Monitoring services...[/green]")
-    _wait_for_exit(None, None)
-
-
-def mode_bios_kill_zombies():
-    """🧟 Kill Zombie Processes on ports 8000/3000."""
-    console.print()
-    console.print(Rule("[bold yellow]🧟 Hunting Zombie Processes...[/bold yellow]"))
-    console.print()
-
-    killed = 0
-    for port in [BACKEND_PORT, FRONTEND_PORT]:
-        if is_port_in_use(port):
-            console.print(f"  [cyan]Target found on port {port}. Eradicating...[/cyan]")
-            if kill_process_on_port(port):
-                console.print(f"  [green]✓ Port {port} cleared.[/green]")
-                killed += 1
-            else:
-                console.print(f"  [red]✗ Failed to kill process on port {port}.[/red]")
-        else:
-            console.print(f"  [dim]Port {port} is clear.[/dim]")
-
-    if killed > 0:
-        console.print(f"\n[bold green]Eliminated {killed} zombies.[/bold green]")
-    else:
-        console.print("\n[bold dim]No zombies found.[/bold dim]")
-
-    # Ensure lock is gone
-    next_lock = FRONTEND_DIR / ".next" / "dev" / "lock"
-    if next_lock.exists():
-        try:
-            next_lock.unlink(missing_ok=True)
-            console.print("[green]✓ Next.js dev lock file cleared.[/green]")
-        except Exception:
-            pass
-
-
-
-def mode_bios_breakglass():
-    """🔨 Emergency Break-Glass: Access database directly to clear sessions."""
-    console.print()
-    console.print(Rule("[bold red]🔨 EMERGENCY BREAK-GLASS[/bold red]"))
-    console.print()
-
-    bios_bg_path = ROOT_DIR / "bios_breakglass.py"
-    if not bios_bg_path.exists():
-        console.print(f"[red]✗ Break-glass script not found at {bios_bg_path}[/red]")
-        return
-
-    python_exe = get_python_executable()
-    try:
-        # Run directly in foreground (blocks until user exits)
-        subprocess.run([python_exe, str(bios_bg_path)])
-    except Exception as e:
-        console.print(f"[red]✗ Error launching Break-Glass script: {e}[/red]")
-
-
-def mode_sync():
-    """🔄 Sync Vendas & Estoque manually."""
-    console.print()
-    console.print(Rule("[bold magenta]🔄 Sales & Inventory Synchronizer[/bold magenta]"))
-    console.print()
-
-    table = Table(box=box.ROUNDED, show_header=False, border_style="magenta", padding=(0, 2))
-    table.add_column("Key", style="bold magenta", width=3, justify="center")
-    table.add_column("Mode", style="bold white")
-    table.add_column("Description", style="dim")
-    table.add_row("1", "Delta Sync", "Últimos 7 dias (Rápido)")
-    table.add_row("2", "Full Sync", "Dia atual completo")
-    table.add_row("3", "Deep Re-Sync", "Últimos 2 meses c/ detecção de cancelamentos")
-    table.add_row("0", "Cancel", "Voltar")
-    console.print(table)
-    console.print()
-    
-    choice = Prompt.ask(
-        "[bold magenta]?[/bold magenta] Select sync mode",
-        choices=["0", "1", "2", "3"],
-        default="1"
-    )
-    
-    if choice == "0":
-        return
-        
-    sync_code = ""
-    if choice == "1":
-        sync_code = (
-            "import asyncio\n"
-            "from app.core.scheduler import sync_sales_all_companies, sync_inventory_all_companies\n"
-            "async def main():\n"
-            "    await sync_inventory_all_companies()\n"
-            "    await sync_sales_all_companies('delta')\n"
-            "asyncio.run(main())\n"
-        )
-        mode_name = "Delta Sync"
-    elif choice == "2":
-        sync_code = (
-            "import asyncio\n"
-            "from app.core.scheduler import sync_sales_all_companies, sync_inventory_all_companies\n"
-            "async def main():\n"
-            "    await sync_inventory_all_companies()\n"
-            "    await sync_sales_all_companies('full')\n"
-            "asyncio.run(main())\n"
-        )
-        mode_name = "Full Sync"
-    elif choice == "3":
-        sync_code = (
-            "import asyncio\n"
-            "from app.core.scheduler import resync_recent_all_companies, sync_inventory_all_companies\n"
-            "async def main():\n"
-            "    await sync_inventory_all_companies()\n"
-            "    await resync_recent_all_companies()\n"
-            "asyncio.run(main())\n"
-        )
-        mode_name = "Deep Re-Sync"
-
-    console.print(f"\n[cyan]Starting {mode_name}... (This might take a minute depending on VPN/Database connection)[/cyan]")
-    
-    python_exe = get_python_executable()
-    env = os.environ.copy()
-    if platform.system() == "Windows":
-        venv_scripts = str(VENV_DIR / "Scripts")
-    else:
-        venv_scripts = str(VENV_DIR / "bin")
-    env["PATH"] = venv_scripts + os.pathsep + env.get("PATH", "")
-    env["VIRTUAL_ENV"] = str(VENV_DIR)
-
-    try:
-        subprocess.run(
-            [python_exe, "-c", sync_code],
-            cwd=str(BACKEND_DIR),
-            env=env,
-        )
-        console.print(f"\n[bold green]✓ {mode_name} completed.[/bold green]\n")
-    except Exception as e:
-        console.print(f"\n[red]✗ Sync failed: {e}[/red]\n")
-
-
 # ═══════════════════════════════════════════════════════════════════════════════
 # UI COMPONENTS
 # ═══════════════════════════════════════════════════════════════════════════════
@@ -702,12 +521,6 @@ def _show_menu() -> str:
     table.add_row("3", "⚛️  Frontend Only", "Next.js only (needs API running)")
     table.add_row("4", "🧹 Clean & Kill", "Kill all processes on ports 3000/8000")
     table.add_row("5", "🔄 Restart All", "Clean + Full Stack")
-    table.add_row("6", "💻 BIOS Monitor", "Terminal TUI dashboard")
-    table.add_row("7", "🌐 BIOS Web Monitor", "Lightweight browser UI (Port 9000)")
-    table.add_row("8", "🤖 Start Telegram Watchdog", "Background alerting service")
-    table.add_row("9", "🧟 Kill Zombies", "Free up stuck ports (8000/3000)")
-    table.add_row("S", "🔄 Sync Vendas & Estoque", "Run ERP Sync manually")
-    table.add_row("A", "🔨 Break-Glass", "Emergency direct database access")
     table.add_row("0", "❌ Exit", "Close launcher")
 
     console.print(table)
@@ -715,7 +528,7 @@ def _show_menu() -> str:
 
     choice = Prompt.ask(
         "[bold cyan]?[/bold cyan] Select mode",
-        choices=["0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "s", "S", "a", "A"],
+        choices=["0", "1", "2", "3", "4", "5"],
         default="1"
     ).upper()
     return choice
@@ -877,19 +690,13 @@ def main():
             "frontend": mode_frontend_only,
             "clean": mode_clean_kill,
             "restart": mode_restart,
-            "bios": mode_bios_monitor,
-            "bios-web": mode_bios_web,
-            "bios-bot": mode_bios_bot,
-            "bios-zombies": mode_bios_kill_zombies,
-            "bios-breakglass": mode_bios_breakglass,
-            "sync": mode_sync,
         }
         if arg in dispatch:
             dispatch[arg]()
             return
         else:
             console.print(f"[red]Unknown option: {sys.argv[1]}[/red]")
-            console.print("[dim]Valid: --full, --backend, --frontend, --clean, --restart, --sync[/dim]")
+            console.print("[dim]Valid: --full, --backend, --frontend, --clean, --restart[/dim]")
             return
 
     # Interactive menu mode
@@ -915,12 +722,6 @@ def main():
         "3": mode_frontend_only,
         "4": mode_clean_kill,
         "5": mode_restart,
-        "6": mode_bios_monitor,
-        "7": mode_bios_web,
-        "8": mode_bios_bot,
-        "9": mode_bios_kill_zombies,
-        "S": mode_sync,
-        "A": mode_bios_breakglass,
         "0": lambda: console.print("[dim]Bye! 👋[/dim]"),
     }
 

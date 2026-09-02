@@ -7,28 +7,13 @@ import {
     Settings,
     Container,
     LayoutDashboard,
-    Columns3,
     Loader2,
     Package,
     ShoppingCart,
-    BarChart2,
-    BarChart3,
-    Megaphone,
-    CalendarDays,
-    MousePointerClick,
-    Sparkles,
-    Ship,
-    Scale,
-    Factory,
-    PiggyBank,
-    Receipt,
-    Store,
     FileText,
     Star,
     History,
     Zap,
-    Target,
-    AppWindow
 } from "lucide-react"
 
 import {
@@ -38,13 +23,14 @@ import {
     CommandInput,
     CommandItem,
     CommandList,
-    CommandSeparator,
-    CommandShortcut,
 } from "@/components/ui/command"
 
 import axios from "axios"
 import { useCommandPalette } from "@/providers/CommandPaletteProvider"
 import { useUserContext } from "@/context/UserContext"
+import { useRBAC } from "@/hooks/useRBAC"
+import { flattenNavigationItems, NAVIGATION_GROUPS } from "@/config/navigation"
+import type { PermissionResource } from "@/config/permissions"
 
 type SearchResult = {
     id: string
@@ -54,34 +40,39 @@ type SearchResult = {
     url: string
 }
 
-const STATIC_PAGES = [
-    { id: 'nav_home', title: 'Dashboard (Home)', subtitle: 'Página inicial e visão geral', url: '/home', icon: LayoutDashboard, color: 'text-slate-500', synonyms: ['inicio', 'dashboard', 'painel'] },
-    { id: 'nav_sales', title: 'Dashboard de Vendas', subtitle: 'Análise e acompanhamento de vendas', url: '/vendas', icon: BarChart3, color: 'text-purple-500', synonyms: ['vendas', 'sales', 'pedidos', 'receita', 'dashboard'] },
-    { id: 'nav_mkt_promo', title: 'Marketing (Ads & Campanhas)', subtitle: 'Calendário, Ads e Guilhermina AI', url: '/marketing', icon: CalendarDays, color: 'text-rose-500', synonyms: ['marketing', 'campanhas', 'promoção', 'calendario', 'ads', 'performance', 'mídia', 'acos', 'tacos', 'anúncios', 'guilhermina', 'ai', 'ia'] },
-    { id: 'nav_purchases', title: 'Gestão de Contêineres', subtitle: 'Operações de embarque e contêineres de importação', url: '/compras', icon: Container, color: 'text-blue-500', synonyms: ['compras', 'purchases', 'importação', 'embarques', 'conteineres', 'containers'] },
-    { id: 'nav_purchases_catalog', title: 'Catálogo de Produtos', subtitle: 'SKUs, dimensões, pesos e fornecedores de importação', url: '/compras/catalogo', icon: Package, color: 'text-blue-500', synonyms: ['catálogo', 'catalog', 'produtos', 'skus', 'importação'] },
-    { id: 'nav_purchases_factories', title: 'Catálogo de Fábricas', subtitle: 'Gestão de fábricas e fornecedores de sourcing', url: '/compras/fabricas', icon: Factory, color: 'text-blue-500', synonyms: ['fabricas', 'fornecedores', 'sourcing', 'manufatura'] },
-    { id: 'nav_purchases_taxes', title: 'Tributos & NCMs (Impostos)', subtitle: 'Tabela de alíquotas NCM e taxa Siscomex', url: '/compras/impostos', icon: Receipt, color: 'text-blue-500', synonyms: ['impostos', 'taxes', 'tributos', 'ncms', 'siscomex'] },
-    { id: 'nav_purchases_viability', title: 'Viabilidade de Importação', subtitle: 'Simulador de landed cost e impostos de importação', url: '/compras/pesquisa-importacao', icon: Scale, color: 'text-blue-500', synonyms: ['pesquisa', 'viabilidade', 'landed cost', 'impostos', 'simulador'] },
-    { id: 'nav_finance', title: 'Posição Consolidada', subtitle: 'Visão geral de caixa, tesouraria e capital imobilizado', url: '/financeiro', icon: PiggyBank, color: 'text-emerald-500', synonyms: ['financeiro', 'finance', 'caixa', 'tesouraria', 'consolidado'] },
-    { id: 'nav_finance_postings', title: 'Lançamentos', subtitle: 'Movimentações de entrada e saída de caixa', url: '/financeiro/lancamentos', icon: Receipt, color: 'text-emerald-500', synonyms: ['lançamentos', 'movimentações', 'despesas', 'entradas', 'saídas'] },
-    { id: 'nav_finance_marketplaces', title: 'Conciliação de Marketplaces', subtitle: 'Extrator e conciliação de custos por marketplace', url: '/financeiro/marketplaces', icon: Store, color: 'text-emerald-500', synonyms: ['marketplaces', 'conciliação', 'extrator', 'custos', 'taxas'] },
-    { id: 'nav_work', title: 'Kanban de tarefas', subtitle: 'Quadro, tabela e lista', url: '/tarefas', icon: Columns3, color: 'text-blue-500', synonyms: ['tarefas', 'trabalho', 'kanban', 'projetos', 'to do'] },
-    { id: 'nav_my_day', title: 'Meu dia', subtitle: 'Compromissos e foco', url: '/tarefas/meu-dia', icon: Target, color: 'text-amber-500', synonyms: ['to do', 'foco', 'hoje', 'tarefas do dia'] },
-    { id: 'nav_widget', title: 'Widget do Meu dia', subtitle: 'Superfície compacta para desktop', url: '/widget', icon: AppWindow, color: 'text-blue-500', synonyms: ['widget', 'desktop', 'janela', 'foco compacto'] },
-    { id: 'nav_calendar', title: 'Calendário de trabalho', subtitle: 'Prazos e agenda unificada', url: '/tarefas/calendario', icon: CalendarDays, color: 'text-violet-500', synonyms: ['agenda', 'calendário', 'prazos'] },
-    { id: 'nav_settings', title: 'Configurações', subtitle: 'Preferências e contas do Pareto', url: '/configuracoes', icon: Settings, color: 'text-slate-500', synonyms: ['configurações', 'settings', 'ajustes'] },
-    
+type StaticPage = {
+    id: string
+    title: string
+    subtitle: string
+    url: string
+    icon: React.ComponentType<{ className?: string }>
+    color: string
+    synonyms?: string[]
+    permission?: PermissionResource
+}
+
+const CANONICAL_NAVIGATION_PAGES: StaticPage[] = flattenNavigationItems(NAVIGATION_GROUPS).map((item) => ({
+    id: item.id ?? `nav_${item.href?.replace(/[^a-z0-9]+/gi, '_').replace(/^_|_$/g, '')}`,
+    title: item.label,
+    subtitle: item.description ?? 'Abrir módulo',
+    url: item.href!,
+    icon: item.icon ?? LayoutDashboard,
+    color: item.color ?? 'text-slate-500',
+    synonyms: item.synonyms,
+    permission: item.permission,
+}))
+
+const ADDITIONAL_STATIC_PAGES: StaticPage[] = [
     // Abas Compras
-    { id: 'tab_purchases_ops', title: 'Operações (Aba)', subtitle: 'Exportação e Compras', url: '/compras', icon: Container, color: 'text-blue-400', synonyms: ['operações', 'ops'] },
-    { id: 'tab_purchases_taxes', title: 'Impostos (Aba)', subtitle: 'Exportação e Compras', url: '/compras?tab=taxes', icon: FileText, color: 'text-blue-400', synonyms: ['impostos', 'taxes', 'tributos'] },
-    { id: 'tab_purchases_catalog', title: 'Catálogo (Aba)', subtitle: 'Exportação e Compras', url: '/compras?tab=catalog', icon: Package, color: 'text-blue-400', synonyms: ['catálogo', 'catalog', 'fornecedores'] },
+    { id: 'tab_purchases_ops', title: 'Operações (Aba)', subtitle: 'Suprimentos & Importação', url: '/compras', icon: Container, color: 'text-blue-400', synonyms: ['operações', 'ops'], permission: 'Compras / Importação' },
+    { id: 'tab_purchases_taxes', title: 'Impostos (Aba)', subtitle: 'Suprimentos & Importação', url: '/compras?tab=taxes', icon: FileText, color: 'text-blue-400', synonyms: ['impostos', 'taxes', 'tributos'], permission: 'Compras / Importação' },
+    { id: 'tab_purchases_catalog', title: 'Catálogo (Aba)', subtitle: 'Suprimentos & Importação', url: '/compras?tab=catalog', icon: Package, color: 'text-blue-400', synonyms: ['catálogo', 'catalog', 'fornecedores'], permission: 'Compras / Importação' },
     
     // Abas Configurações
-    { id: 'tab_settings_general', title: 'Informações Gerais (Aba)', subtitle: 'Configurações', url: '/configuracoes?tab=geral', icon: Settings, color: 'text-slate-400', synonyms: ['geral'] },
-    { id: 'tab_settings_profile', title: 'Meu Perfil (Aba)', subtitle: 'Configurações', url: '/configuracoes?tab=perfil', icon: Settings, color: 'text-slate-400', synonyms: ['perfil', 'perfil', 'conta'] },
-    { id: 'tab_settings_team', title: 'Organização & Acessos (Aba)', subtitle: 'Configurações', url: '/configuracoes?tab=organizacao-acessos', icon: Settings, color: 'text-slate-400', synonyms: ['equipe', 'team', 'usuários', 'membros', 'permissões', 'responsabilidades'] },
+    { id: 'tab_settings_profile', title: 'Meu Perfil (Aba)', subtitle: 'Administração', url: '/configuracoes?tab=perfil', icon: Settings, color: 'text-slate-400', synonyms: ['perfil', 'conta'], permission: 'Sistema / Configuração' },
 ]
+
+const STATIC_PAGES: StaticPage[] = [...CANONICAL_NAVIGATION_PAGES, ...ADDITIONAL_STATIC_PAGES]
 
 const QUICK_ACTIONS = [
     { id: 'action_new_sale', title: 'Criar nova venda', subtitle: 'Ação Rápida', icon: Zap, color: 'text-amber-500', action: () => alert('Criar venda em breve!') },
@@ -89,8 +80,9 @@ const QUICK_ACTIONS = [
 ]
 
 export function CommandPalette() {
-    const { isOpen, setOpen, toggle } = useCommandPalette()
+    const { isOpen, setOpen } = useCommandPalette()
     const { currentUser, updateProfile } = useUserContext()
+    const { hasPermission } = useRBAC()
     
     const [mounted, setMounted] = React.useState(false)
     const [query, setQuery] = React.useState("")
@@ -107,7 +99,7 @@ export function CommandPalette() {
         if (savedRecent) {
             try {
                 setRecentPages(JSON.parse(savedRecent))
-            } catch(e) {}
+            } catch { }
         }
     }, [])
 
@@ -165,17 +157,19 @@ export function CommandPalette() {
         return () => clearTimeout(timer)
     }, [query])
 
-    const trackRecentPage = (id: string) => {
-        let updated = [id, ...recentPages.filter(r => r !== id)].slice(0, 5)
-        setRecentPages(updated)
-        localStorage.setItem('pareto_recent_pages', JSON.stringify(updated))
-    }
+    const trackRecentPage = React.useCallback((id: string) => {
+        setRecentPages((current) => {
+            const updated = [id, ...current.filter((recentId) => recentId !== id)].slice(0, 5)
+            localStorage.setItem('pareto_recent_pages', JSON.stringify(updated))
+            return updated
+        })
+    }, [])
 
     const runCommand = React.useCallback((command: () => unknown, pageId?: string) => {
         if (pageId) trackRecentPage(pageId)
         setOpen(false)
         command()
-    }, [setOpen, recentPages])
+    }, [setOpen, trackRecentPage])
 
     const toggleFavorite = async (id: string) => {
         if (!currentUser || !updateProfile) return;
@@ -189,9 +183,16 @@ export function CommandPalette() {
     const products = results.filter(r => r.type === "product")
     const sales = results.filter(r => r.type === "sale")
 
+    // Keep search, favorites and recent pages aligned with the same access
+    // decisions used by the desktop and mobile navigation shells.
+    const permittedPages = React.useMemo(
+        () => STATIC_PAGES.filter((page) => !page.permission || hasPermission(page.permission)),
+        [hasPermission],
+    )
+
     // Filter static pages
     const filteredPages = query 
-        ? STATIC_PAGES.filter(p => {
+        ? permittedPages.filter(p => {
             const searchLower = query.toLowerCase()
             return p.title.toLowerCase().includes(searchLower) || 
                    p.subtitle.toLowerCase().includes(searchLower) ||
@@ -200,8 +201,8 @@ export function CommandPalette() {
         : []
 
     // Zero State logic
-    const favoritePagesList = STATIC_PAGES.filter(p => currentUser?.favoritePages?.includes(p.id))
-    const recentPagesList = STATIC_PAGES.filter(p => recentPages.includes(p.id) && !currentUser?.favoritePages?.includes(p.id))
+    const favoritePagesList = permittedPages.filter(p => currentUser?.favoritePages?.includes(p.id))
+    const recentPagesList = permittedPages.filter(p => recentPages.includes(p.id) && !currentUser?.favoritePages?.includes(p.id))
 
     if (!mounted) {
         return null
@@ -296,7 +297,6 @@ export function CommandPalette() {
                                 {recentPagesList.length > 0 && (
                                     <CommandGroup heading="Histórico Recente" className="mb-4">
                                         {recentPagesList.map(page => {
-                                            const Icon = page.icon
                                             const isFav = currentUser?.favoritePages?.includes(page.id)
                                             return (
                                                 <CommandItem

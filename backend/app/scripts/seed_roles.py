@@ -21,6 +21,7 @@ ALL_PERMISSIONS = [
     "Tarefas / Board",
     "Configurações / Usuários",
     "Sistema / Auditoria",
+    "Sistema / Observabilidade",
 ]
 
 # Define Default Roles and their Access

@@ -191,7 +191,10 @@ async def resolve_effective_access(
         team_key = str(team_id)
         team_ids.add(team_key)
         if authority_level in {"supervision", "management", "director"}:
-            for capability in ("tasks.assign", "tasks.approve"):
+            # Supervisors and managers need to open and maintain the work they
+            # distribute. These grants remain team-scoped; they do not grant
+            # access to other teams or to organization administration.
+            for capability in ("tasks.create", "tasks.edit", "tasks.assign", "tasks.approve"):
                 authority_grants.append(
                     CapabilityGrant(
                         capability,

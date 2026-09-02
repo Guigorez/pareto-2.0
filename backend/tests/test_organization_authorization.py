@@ -45,6 +45,23 @@ def test_legacy_permission_alias_keeps_canonical_guard_compatible():
     assert error.value.status_code == 403
 
 
+def test_observability_permission_accepts_legacy_audit_during_migration():
+    guard = RequirePermission(
+        PermissionsRegistry.PAGE_SYSTEM_OBSERVABILITY.value,
+        "can_view",
+    )
+
+    assert guard({
+        "permissions": [{"resource": "Sistema / Auditoria", "can_view": True}],
+    })["permissions"]
+
+    with pytest.raises(HTTPException) as error:
+        guard({
+            "permissions": [{"resource": "Sistema / Auditoria", "can_view": False}],
+        })
+    assert error.value.status_code == 403
+
+
 def test_company_grant_covers_team_and_own_resources():
     access = EffectiveAccess(
         "user-1",
@@ -280,6 +297,8 @@ async def test_database_resolver_combines_role_and_active_coverage_grants():
         assert str(team.id) in access.team_ids
         assert access.allows("tasks.assign", target_scope="team", target_team_id=str(team.id))
         assert not access.allows("tasks.assign", target_scope="company")
+        assert access.allows("tasks.create", target_scope="team", target_team_id=str(team.id))
+        assert access.allows("tasks.edit", target_scope="team", target_team_id=str(team.id))
         assert access.allows("tasks.approve", target_scope="team", target_team_id=str(team.id))
         assert not access.allows("tasks.approve", target_scope="company")
         assert access.allows("purchase.approve", target_scope="team", target_team_id=str(team.id))
