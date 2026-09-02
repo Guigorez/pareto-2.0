@@ -812,7 +812,7 @@ def get_sop_matrix(
     return SOPMatrixResponse(rows=rows, financials=financials)
 
 
-# --- Consolidated Monthly Totals Across All Sheets ---
+CONTAINER_40HC_CAPACITY_CBM = 65.0
 
 class SOPConsolidatedMonthTotal(BaseModel):
     year: int
