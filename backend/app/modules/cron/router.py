@@ -9,7 +9,7 @@ Authentication: Header `X-Cron-Secret: <CRON_SECRET env var>`
 """
 
 import os
-from fastapi import APIRouter, Header, HTTPException, BackgroundTasks
+from fastapi import APIRouter, Header, HTTPException, BackgroundTasks, Query
 from typing import Optional
 
 router = APIRouter()
@@ -119,21 +119,23 @@ async def trigger_full_sync(
 @router.post("/sync/resync")
 async def trigger_resync(
     background_tasks: BackgroundTasks,
+    months: int = Query(2, ge=1, le=12),
     x_cron_secret: Optional[str] = Header(None)
 ):
     """
-    Triggered by Render Cron Job (bi-weekly) for ghost-sale detection.
-    Re-syncs last 2 months including cancelled orders.
+    Triggered by the daily reconciliation schedule for ghost-sale detection.
+    Re-syncs recent months including cancelled and refunded orders.
     Protected by X-Cron-Secret header.
     """
     _require_cron_secret(x_cron_secret)
 
     from app.core.scheduler import resync_recent_all_companies
-    background_tasks.add_task(resync_recent_all_companies)
+    background_tasks.add_task(resync_recent_all_companies, months)
 
     return {
         "status": "accepted",
         "message": "Ghost-sale re-sync started in background.",
+        "months": months,
     }
 
 

@@ -654,8 +654,8 @@ export interface paths {
         put?: never;
         /**
          * Trigger Resync
-         * @description Triggered by Render Cron Job (bi-weekly) for ghost-sale detection.
-         *     Re-syncs last 2 months including cancelled orders.
+         * @description Triggered by the daily reconciliation schedule for ghost-sale detection.
+         *     Re-syncs recent months including cancelled and refunded orders.
          *     Protected by X-Cron-Secret header.
          */
         post: operations["trigger_resync_api_v1_cron_sync_resync_post"];
@@ -1993,6 +1993,26 @@ export interface paths {
          * @description Mark a single notification as read.
          */
         patch: operations["mark_read_api_v1_notifications__notification_id__read_patch"];
+        trace?: never;
+    };
+    "/api/v1/observability/overview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Observability Overview
+         * @description Return recent route aggregates for the authenticated active company.
+         */
+        get: operations["get_observability_overview_api_v1_observability_overview_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/v1/organization/access/me": {
@@ -3545,6 +3565,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/sales/sop/batch-adjust-targets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Batch Adjust Sop Targets */
+        post: operations["batch_adjust_sop_targets_api_v1_sales_sop_batch_adjust_targets_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/sales/sop/export-purchase": {
         parameters: {
             query?: never;
@@ -3557,7 +3594,7 @@ export interface paths {
         /**
          * Export Planned Purchases
          * @description Exporta as compras planejadas para o módulo de Compras, criando
-         *     ImportOperations, PurchaseOrders e PurchaseItems agrupados por mês.
+         *     ImportOperations, PurchaseOrders e PurchaseItems agrupados com nomes inteligentes de contêineres.
          */
         post: operations["export_planned_purchases_api_v1_sales_sop_export_purchase_post"];
         delete?: never;
@@ -3785,6 +3822,26 @@ export interface paths {
         get: operations["get_next_sync_api_v1_sync_next_get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sync/reconcile-recent": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reconcile Recent Sales
+         * @description Queue a protected reconciliation of recent sales for the active company.
+         */
+        post: operations["reconcile_recent_sales_api_v1_sync_reconcile_recent_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -7858,6 +7915,56 @@ export interface components {
             /** Url */
             url?: string | null;
         };
+        /** ObservabilityOverview */
+        ObservabilityOverview: {
+            /**
+             * Generated At
+             * Format: date-time
+             */
+            generated_at: string;
+            /** Routes */
+            routes: components["schemas"]["ObservabilityRoute"][];
+            /** Sample Limit Per Route */
+            sample_limit_per_route: number;
+            /** Sampled Client Errors */
+            sampled_client_errors: number;
+            /** Sampled Errors */
+            sampled_errors: number;
+            /** Sampled Requests */
+            sampled_requests: number;
+            /** Scope */
+            scope: string;
+            /** Storage */
+            storage: string;
+            /** Window Seconds */
+            window_seconds: number;
+        };
+        /** ObservabilityRoute */
+        ObservabilityRoute: {
+            /** Client Errors */
+            client_errors: number;
+            /** Error Rate */
+            error_rate: number;
+            /** Errors */
+            errors: number;
+            /**
+             * Last Seen
+             * Format: date-time
+             */
+            last_seen: string;
+            /** Last Status */
+            last_status: number;
+            /** Method */
+            method: string;
+            /** P50 Ms */
+            p50_ms: number | null;
+            /** P95 Ms */
+            p95_ms: number | null;
+            /** Path */
+            path: string;
+            /** Samples */
+            samples: number;
+        };
         /** OperationNoteCreate */
         OperationNoteCreate: {
             /** Content */
@@ -9836,6 +9943,23 @@ export interface components {
             /** Name */
             name?: string | null;
         };
+        /** SOPBatchAdjustTargetsRequest */
+        SOPBatchAdjustTargetsRequest: {
+            /** End Month */
+            end_month?: number | null;
+            /** End Year */
+            end_year?: number | null;
+            /** Material Ids */
+            material_ids?: number[] | null;
+            /** Percent Adjustment */
+            percent_adjustment: number;
+            /** Sheet Id */
+            sheet_id: number;
+            /** Start Month */
+            start_month: number;
+            /** Start Year */
+            start_year: number;
+        };
         /** SOPFinancialSummary */
         SOPFinancialSummary: {
             /**
@@ -10051,8 +10175,18 @@ export interface components {
             product_name: string;
             /** Product Sku */
             product_sku: string;
+            /**
+             * Unit Cbm
+             * @default 0
+             */
+            unit_cbm: number;
             /** Unit Cost */
             unit_cost: number;
+            /**
+             * Units Per Pallet
+             * @default 1
+             */
+            units_per_pallet: number;
         };
         /** SOPMonthData */
         SOPMonthData: {
@@ -13045,7 +13179,9 @@ export interface operations {
     };
     trigger_resync_api_v1_cron_sync_resync_post: {
         parameters: {
-            query?: never;
+            query?: {
+                months?: number;
+            };
             header?: {
                 "x-cron-secret"?: string | null;
             };
@@ -15673,6 +15809,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_observability_overview_api_v1_observability_overview_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ObservabilityOverview"];
                 };
             };
         };
@@ -19345,6 +19501,39 @@ export interface operations {
             };
         };
     };
+    batch_adjust_sop_targets_api_v1_sales_sop_batch_adjust_targets_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SOPBatchAdjustTargetsRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     export_planned_purchases_api_v1_sales_sop_export_purchase_post: {
         parameters: {
             query?: never;
@@ -19847,6 +20036,38 @@ export interface operations {
                 };
                 content: {
                     "application/json": unknown;
+                };
+            };
+        };
+    };
+    reconcile_recent_sales_api_v1_sync_reconcile_recent_post: {
+        parameters: {
+            query?: {
+                /** @description Quantidade de dias recentes a reconciliar com o ERP */
+                lookback_days?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

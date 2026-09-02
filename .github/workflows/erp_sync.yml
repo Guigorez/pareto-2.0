@@ -7,14 +7,30 @@ on:
     - cron: '0 17 * * *'    # 14:00 BRT — delta (sales + inventory)
     - cron: '30 20 * * *'   # 17:30 BRT — delta (sales + inventory)
     - cron: '59 2 * * *'    # 23:59 BRT — full  (sales full + inventory)
-    - cron: '0 5 1,16 * *'  # Bi-weekly deep sync (02:00 BRT, sales-only resync)
-  workflow_dispatch:        # Permite rodar manualmente pelo GitHub
+    - cron: '0 5 * * *'     # 02:00 BRT — daily reconciliation (last 2 months)
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: Tipo de sincronização manual
+        required: true
+        default: reconcile
+        type: choice
+        options:
+          - reconcile
+          - delta
+          - full
+
+concurrency:
+  group: pareto-erp-sync-production
+  cancel-in-progress: false
 
 jobs:
   sync:
     runs-on: ubuntu-latest
     steps:
       - name: Trigger ERP Sync
+        env:
+          MANUAL_MODE: ${{ github.event.inputs.mode || '' }}
         run: |
           # Determine the sync type based on the hour
           HOUR=$(date -u +%H)
@@ -25,10 +41,20 @@ jobs:
             PARAMS="sync_type=full"
           fi
           
-          # Bi-weekly resync uses a dedicated endpoint (sales-only ghost detection)
+          # Daily resync uses a dedicated endpoint (sales-only reconciliation)
           if [ "$HOUR" -eq "05" ]; then
             SYNC_URL="https://pareto-backend-3c4k.onrender.com/api/v1/cron/sync/resync"
-            PARAMS=""
+            PARAMS="months=2"
+          fi
+
+          # Manual runs choose their purpose explicitly in the GitHub UI.
+          if [ "$MANUAL_MODE" = "reconcile" ]; then
+            SYNC_URL="https://pareto-backend-3c4k.onrender.com/api/v1/cron/sync/resync"
+            PARAMS="months=2"
+          elif [ "$MANUAL_MODE" = "full" ]; then
+            PARAMS="sync_type=full"
+          elif [ "$MANUAL_MODE" = "delta" ]; then
+            PARAMS="sync_type=delta"
           fi
 
           echo "Triggering $SYNC_URL with $PARAMS..."

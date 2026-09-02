@@ -8,6 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.dependencies import get_tenant_db as get_async_session
 from app.modules.notifications.models import Notification
 from app.modules.purchase.models import ImportOperation, OperationNote
+from app.modules.sales.analytics_service import _is_valid_sale_status
 from app.modules.sales.models import Sale
 from app.modules.tasks.models import Task
 
@@ -112,11 +113,11 @@ async def get_home_hub(
     )
     team_data["active_imports"] = (await db.execute(stmt_imports)).scalar() or 0
 
-    # Vendas de hoje, excluindo pedidos cancelados/estornados.
+    # Vendas de hoje, usando a mesma regra canônica dos demais dashboards.
     stmt_sales_today = select(func.count(Sale.id)).where(
         Sale.company_id == company_id,
         Sale.issue_date == date.today(),
-        Sale.status.not_in(["cancelado", "cancelada", "cancelled", "canceled", "devolvido", "estornado"]),
+        _is_valid_sale_status(),
     )
     team_data["sales_today"] = (await db.execute(stmt_sales_today)).scalar() or 0
     

@@ -69,6 +69,13 @@ export const OPERATIONAL_MANAGEMENT_CAPABILITY_KEYS = [
  */
 export const RESPONSIBILITY_PRESETS: ResponsibilityPreset[] = [
   {
+    id: 'task-execution',
+    name: 'Executar tarefas',
+    group: 'tasks',
+    description: 'Criar e editar as tarefas necessárias para executar o próprio trabalho.',
+    capabilityKeys: ['tasks.create', 'tasks.edit'],
+  },
+  {
     id: 'task-workflow',
     name: 'Organizar tarefas e fluxo',
     group: 'management',

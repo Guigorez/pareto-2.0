@@ -8362,6 +8362,138 @@
         "title": "NotificationCreate",
         "type": "object"
       },
+      "ObservabilityOverview": {
+        "additionalProperties": false,
+        "properties": {
+          "generated_at": {
+            "format": "date-time",
+            "title": "Generated At",
+            "type": "string"
+          },
+          "routes": {
+            "items": {
+              "$ref": "#/components/schemas/ObservabilityRoute"
+            },
+            "title": "Routes",
+            "type": "array"
+          },
+          "sample_limit_per_route": {
+            "title": "Sample Limit Per Route",
+            "type": "integer"
+          },
+          "sampled_client_errors": {
+            "title": "Sampled Client Errors",
+            "type": "integer"
+          },
+          "sampled_errors": {
+            "title": "Sampled Errors",
+            "type": "integer"
+          },
+          "sampled_requests": {
+            "title": "Sampled Requests",
+            "type": "integer"
+          },
+          "scope": {
+            "title": "Scope",
+            "type": "string"
+          },
+          "storage": {
+            "title": "Storage",
+            "type": "string"
+          },
+          "window_seconds": {
+            "title": "Window Seconds",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "generated_at",
+          "window_seconds",
+          "sample_limit_per_route",
+          "scope",
+          "storage",
+          "sampled_requests",
+          "sampled_errors",
+          "sampled_client_errors",
+          "routes"
+        ],
+        "title": "ObservabilityOverview",
+        "type": "object"
+      },
+      "ObservabilityRoute": {
+        "additionalProperties": false,
+        "properties": {
+          "client_errors": {
+            "title": "Client Errors",
+            "type": "integer"
+          },
+          "error_rate": {
+            "title": "Error Rate",
+            "type": "number"
+          },
+          "errors": {
+            "title": "Errors",
+            "type": "integer"
+          },
+          "last_seen": {
+            "format": "date-time",
+            "title": "Last Seen",
+            "type": "string"
+          },
+          "last_status": {
+            "title": "Last Status",
+            "type": "integer"
+          },
+          "method": {
+            "title": "Method",
+            "type": "string"
+          },
+          "p50_ms": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "P50 Ms"
+          },
+          "p95_ms": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "P95 Ms"
+          },
+          "path": {
+            "title": "Path",
+            "type": "string"
+          },
+          "samples": {
+            "title": "Samples",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "method",
+          "path",
+          "samples",
+          "errors",
+          "client_errors",
+          "error_rate",
+          "p50_ms",
+          "p95_ms",
+          "last_status",
+          "last_seen"
+        ],
+        "title": "ObservabilityRoute",
+        "type": "object"
+      },
       "OperationNoteCreate": {
         "properties": {
           "content": {
@@ -13482,6 +13614,70 @@
         "title": "RoleUpdate",
         "type": "object"
       },
+      "SOPBatchAdjustTargetsRequest": {
+        "properties": {
+          "end_month": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "End Month"
+          },
+          "end_year": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "End Year"
+          },
+          "material_ids": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "integer"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Material Ids"
+          },
+          "percent_adjustment": {
+            "title": "Percent Adjustment",
+            "type": "number"
+          },
+          "sheet_id": {
+            "title": "Sheet Id",
+            "type": "integer"
+          },
+          "start_month": {
+            "title": "Start Month",
+            "type": "integer"
+          },
+          "start_year": {
+            "title": "Start Year",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "sheet_id",
+          "percent_adjustment",
+          "start_year",
+          "start_month"
+        ],
+        "title": "SOPBatchAdjustTargetsRequest",
+        "type": "object"
+      },
       "SOPFinancialSummary": {
         "properties": {
           "cash_after_purchases": {
@@ -13730,9 +13926,19 @@
             "title": "Product Sku",
             "type": "string"
           },
+          "unit_cbm": {
+            "default": 0.0,
+            "title": "Unit Cbm",
+            "type": "number"
+          },
           "unit_cost": {
             "title": "Unit Cost",
             "type": "number"
+          },
+          "units_per_pallet": {
+            "default": 1,
+            "title": "Units Per Pallet",
+            "type": "integer"
           }
         },
         "required": [
@@ -20683,9 +20889,21 @@
     },
     "/api/v1/cron/sync/resync": {
       "post": {
-        "description": "Triggered by Render Cron Job (bi-weekly) for ghost-sale detection.\nRe-syncs last 2 months including cancelled orders.\nProtected by X-Cron-Secret header.",
+        "description": "Triggered by the daily reconciliation schedule for ghost-sale detection.\nRe-syncs recent months including cancelled and refunded orders.\nProtected by X-Cron-Secret header.",
         "operationId": "trigger_resync_api_v1_cron_sync_resync_post",
         "parameters": [
+          {
+            "in": "query",
+            "name": "months",
+            "required": false,
+            "schema": {
+              "default": 2,
+              "maximum": 12,
+              "minimum": 1,
+              "title": "Months",
+              "type": "integer"
+            }
+          },
           {
             "in": "header",
             "name": "x-cron-secret",
@@ -24724,6 +24942,28 @@
         "summary": "Mark Read",
         "tags": [
           "Notifications"
+        ]
+      }
+    },
+    "/api/v1/observability/overview": {
+      "get": {
+        "description": "Return recent route aggregates for the authenticated active company.",
+        "operationId": "get_observability_overview_api_v1_observability_overview_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ObservabilityOverview"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Observability Overview",
+        "tags": [
+          "Observability"
         ]
       }
     },
@@ -30177,9 +30417,49 @@
         ]
       }
     },
+    "/api/v1/sales/sop/batch-adjust-targets": {
+      "post": {
+        "operationId": "batch_adjust_sop_targets_api_v1_sales_sop_batch_adjust_targets_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SOPBatchAdjustTargetsRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Batch Adjust Sop Targets",
+        "tags": [
+          "Sales",
+          "S&OP"
+        ]
+      }
+    },
     "/api/v1/sales/sop/export-purchase": {
       "post": {
-        "description": "Exporta as compras planejadas para o módulo de Compras, criando \nImportOperations, PurchaseOrders e PurchaseItems agrupados por mês.",
+        "description": "Exporta as compras planejadas para o módulo de Compras, criando \nImportOperations, PurchaseOrders e PurchaseItems agrupados com nomes inteligentes de contêineres.",
         "operationId": "export_planned_purchases_api_v1_sales_sop_export_purchase_post",
         "requestBody": {
           "content": {
@@ -30907,6 +31187,52 @@
           }
         },
         "summary": "Get Next Sync",
+        "tags": [
+          "Sales Sync"
+        ]
+      }
+    },
+    "/api/v1/sync/reconcile-recent": {
+      "post": {
+        "description": "Queue a protected reconciliation of recent sales for the active company.",
+        "operationId": "reconcile_recent_sales_api_v1_sync_reconcile_recent_post",
+        "parameters": [
+          {
+            "description": "Quantidade de dias recentes a reconciliar com o ERP",
+            "in": "query",
+            "name": "lookback_days",
+            "required": false,
+            "schema": {
+              "default": 60,
+              "description": "Quantidade de dias recentes a reconciliar com o ERP",
+              "maximum": 365,
+              "minimum": 7,
+              "title": "Lookback Days",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Reconcile Recent Sales",
         "tags": [
           "Sales Sync"
         ]

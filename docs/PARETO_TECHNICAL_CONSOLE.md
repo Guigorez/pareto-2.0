@@ -118,6 +118,9 @@ bundle do Next.js.
    ingestão, usando token somente leitura.
 5. Correlacionar página, endpoint, query, `request_id` e `deployment_sha`.
 6. Definir SLOs e alertas somente após formar uma linha de base real.
+7. Integrar a reconciliação de vendas ao console somente depois de existir uma
+   execução persistida (`sync_runs`), exibindo status, duração, registros
+   corrigidos e falhas sem transformar a auditoria em log técnico.
 
 ## Arquivos principais
 

@@ -12,11 +12,12 @@ Schedule (managed by Render Cron Jobs, see render.yaml):
   - 14:00 BRT: Delta sync (sales + inventory)
   - 17:30 BRT: Delta sync (sales + inventory)
   - 23:59 BRT: Full sync  (sales full + inventory)
-  - 1st & 16th at 02:00 BRT: Bi-weekly ghost-sale re-sync (sales only)
+  - 02:00 BRT daily: ghost-sale reconciliation for the recent two months
 """
 
-from datetime import date, datetime
+from datetime import date, datetime, time as datetime_time, timedelta
 from typing import Optional, Literal
+from zoneinfo import ZoneInfo
 
 import structlog
 from sqlalchemy import text
@@ -27,6 +28,43 @@ from app.core.database import get_async_session
 from app.core.context import company_context
 
 log = structlog.get_logger("scheduler")
+
+SYNC_TIMEZONE = ZoneInfo("America/Bahia")
+SYNC_TIMES_BRT = (
+    datetime_time(2, 0),
+    datetime_time(8, 0),
+    datetime_time(14, 0),
+    datetime_time(17, 30),
+    datetime_time(23, 59),
+)
+
+
+def get_next_sync_time(now: Optional[datetime] = None) -> datetime:
+    """Return the next externally scheduled ERP sync in Bahia time."""
+
+    current = now or datetime.now(SYNC_TIMEZONE)
+    if current.tzinfo is None:
+        current = current.replace(tzinfo=SYNC_TIMEZONE)
+    else:
+        current = current.astimezone(SYNC_TIMEZONE)
+
+    for day_offset in (0, 1):
+        target_date = current.date() + timedelta(days=day_offset)
+        for scheduled_time in SYNC_TIMES_BRT:
+            candidate = datetime.combine(
+                target_date,
+                scheduled_time,
+                tzinfo=SYNC_TIMEZONE,
+            )
+            if candidate > current:
+                return candidate
+
+    # The two-day loop always returns, but keep a defensive fallback.
+    return datetime.combine(
+        current.date() + timedelta(days=1),
+        SYNC_TIMES_BRT[0],
+        tzinfo=SYNC_TIMEZONE,
+    )
 
 
 
@@ -66,14 +104,14 @@ async def sync_sales_all_companies(
         break
 
 
-async def resync_recent_all_companies():
+async def resync_recent_all_companies(months: int = 2):
     """
-    Re-sync the last 2 months for all active companies, including cancelled orders.
-    Called by the bi-weekly APScheduler job for ghost-sale detection.
+    Re-sync recent months for all active companies, including cancelled orders.
+    Called by the daily external reconciliation schedule.
     """
     from app.core.sync_engine import resync_recent_sales
 
-    log.info("resync_recent_all_companies_started")
+    log.info("resync_recent_all_companies_started", months=months)
 
     async for db in get_async_session():
         try:
@@ -86,7 +124,7 @@ async def resync_recent_all_companies():
                 token = company_context.set(company)
                 try:
                     log.info("resync_recent_company_started", company_slug=company["slug"])
-                    await resync_recent_sales(company["id"], months=2)
+                    await resync_recent_sales(company["id"], months=months)
                 except Exception as e:
                     log.error(
                         "resync_recent_company_error",

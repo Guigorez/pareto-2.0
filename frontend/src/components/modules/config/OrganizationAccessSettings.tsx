@@ -27,7 +27,7 @@ import {
 import { toast } from 'sonner'
 
 import { useMembers } from '@/hooks/use-members'
-import { useTeams } from '@/hooks/use-teams'
+import { useCreateTeam, useTeams } from '@/hooks/use-teams'
 import {
   useActivateCoverage,
   useAssignUserFunction,
@@ -60,6 +60,11 @@ import {
   responsibilityPresetGroupLabels,
   type ResponsibilityPreset,
 } from './organization-access-presets'
+import {
+  PERSON_ACCESS_RECOMMENDATIONS,
+  matchesPersonRecommendation,
+  normalizePersonMatch,
+} from './people-access-recommendations'
 
 const authorityLevelLabels: Record<string, string> = {
   execution: 'Execução',
@@ -178,6 +183,15 @@ const guidedSteps = [
   { label: 'Revisão', icon: CheckCircle2 },
 ] as const
 
+const STANDARD_TEAM_RECOMMENDATIONS = [
+  { name: 'Financeiro', description: 'Lançamentos, pagamentos, DRE e rotinas financeiras.' },
+  { name: 'Procurement e Importação', description: 'Compras, fornecedores e operações de importação.' },
+  { name: 'Operações e Logística', description: 'Estoque, inventário, etiquetas, despacho e RMA.' },
+  { name: 'Marketing', description: 'Mídia, anúncios e ações de marketing.' },
+  { name: 'Vendas', description: 'Metas, acompanhamento e operação comercial.' },
+  { name: 'TI', description: 'Demandas e responsabilidades de tecnologia.' },
+] as const
+
 function slugify(value: string) {
   return value
     .normalize('NFD')
@@ -243,6 +257,20 @@ type CapabilityDisplayRow = {
   is_sensitive: boolean
   fixed?: boolean
   searchText: string
+}
+
+function matchesTeamName(teamName: string, aliases: string[]) {
+  const normalizedTeam = normalizePersonMatch(teamName)
+  const compactTeam = normalizedTeam.replace(/[^a-z0-9]/g, '')
+  return aliases.some((alias) => {
+    const normalizedAlias = normalizePersonMatch(alias)
+    const compactAlias = normalizedAlias.replace(/[^a-z0-9]/g, '')
+    return normalizedTeam === normalizedAlias
+      || normalizedTeam.includes(normalizedAlias)
+      || normalizedAlias.includes(normalizedTeam)
+      || compactTeam.includes(compactAlias)
+      || compactAlias.includes(compactTeam)
+  })
 }
 
 function capabilityIdsForPreset(preset: ResponsibilityPreset, capabilities: CapabilityOption[]) {
@@ -475,6 +503,7 @@ function FormActions({ onCancel, pending }: { onCancel: () => void; pending: boo
 export function OrganizationAccessSettings() {
   const membersQuery = useMembers()
   const teamsQuery = useTeams()
+  const createTeam = useCreateTeam()
   const functionsQuery = useOrganizationFunctions()
   const capabilitiesQuery = useOrganizationCapabilities()
   const responsibilitiesQuery = useOperationalResponsibilities()
@@ -493,6 +522,7 @@ export function OrganizationAccessSettings() {
   const [responsibilityFormOpen, setResponsibilityFormOpen] = useState(false)
   const [selectedResponsibilityPresetId, setSelectedResponsibilityPresetId] = useState<string>()
   const [recommendedCatalogPending, setRecommendedCatalogPending] = useState(false)
+  const [matrixApplyPending, setMatrixApplyPending] = useState(false)
   const [selectedMemberId, setSelectedMemberId] = useState<string>()
   const [functionAssignmentDraft, setFunctionAssignmentDraft] = useState({ function_id: '', is_primary: false, reason: '' })
   const [teamAssignmentDraft, setTeamAssignmentDraft] = useState<{ team_id: string; authority_level: AuthorityLevel; reason: string }>({ team_id: '', authority_level: 'execution', reason: '' })
@@ -514,9 +544,9 @@ export function OrganizationAccessSettings() {
     capability_ids: [] as number[],
   })
 
-  const members = membersQuery.data || []
+  const members = useMemo(() => membersQuery.data || [], [membersQuery.data])
   const functions = functionsQuery.data || []
-  const teams = teamsQuery.data || []
+  const teams = useMemo(() => teamsQuery.data || [], [teamsQuery.data])
   const capabilities = useMemo(() => capabilitiesQuery.data || [], [capabilitiesQuery.data])
   const implementedCapabilities = useMemo(
     () => capabilities.filter((capability) => capability.implemented),
@@ -550,6 +580,40 @@ export function OrganizationAccessSettings() {
     const existingSlugs = new Set(responsibilities.map((responsibility) => responsibility.slug))
     return availableResponsibilityPresets.filter((preset) => !existingSlugs.has(slugify(preset.name)))
   }, [availableResponsibilityPresets, responsibilities])
+  const missingStandardTeams = useMemo(() => {
+    const existingNames = new Set(teams.map((team) => normalizePersonMatch(team.name)))
+    return STANDARD_TEAM_RECOMMENDATIONS.filter((team) => !existingNames.has(normalizePersonMatch(team.name)))
+  }, [teams])
+  const personMatrixRows = useMemo(() => PERSON_ACCESS_RECOMMENDATIONS.map((recommendation) => {
+    const memberMatches = members.filter((member) => member.is_active && matchesPersonRecommendation(
+      recommendation,
+      [member.full_name, member.email, member.nickname],
+    ))
+    const teamMatches = Object.entries(recommendation.teams).map(([teamKey, teamRecommendation]) => ({
+      teamKey,
+      recommendation: teamRecommendation,
+      candidates: teams.filter((team) => matchesTeamName(team.name, teamRecommendation.aliases)),
+    }))
+    const responsibilityMatches = recommendation.responsibilityPresetIds.map((presetId) => {
+      const preset = RESPONSIBILITY_PRESETS.find((item) => item.id === presetId)
+      return {
+        presetId,
+        name: preset?.name || presetId,
+        responsibility: preset ? responsibilities.find((item) => item.slug === slugify(preset.name)) : undefined,
+      }
+    })
+    return { recommendation, memberMatches, teamMatches, responsibilityMatches }
+  }), [members, responsibilities, teams])
+  const matrixReady = personMatrixRows.every((row) => (
+    row.memberMatches.length === 1
+    && row.teamMatches.every((team) => team.candidates.length === 1)
+    && row.responsibilityMatches.every((responsibility) => Boolean(responsibility.responsibility))
+  ))
+  const matrixMissingItems = personMatrixRows.flatMap((row) => [
+    ...(row.memberMatches.length !== 1 ? [`Pessoa ${row.recommendation.label} (${row.memberMatches.length ? 'nome ambíguo' : 'não encontrada'})`] : []),
+    ...row.teamMatches.filter((team) => team.candidates.length !== 1).map((team) => `Equipe ${team.teamKey} para ${row.recommendation.label}`),
+    ...row.responsibilityMatches.filter((responsibility) => !responsibility.responsibility).map((responsibility) => responsibility.name),
+  ])
 
   const resetGuidedSetup = () => {
     setGuidedSetupOpen(false)
@@ -668,6 +732,63 @@ export function OrganizationAccessSettings() {
         : 'Não foi possível criar o catálogo recomendado')
     } finally {
       setRecommendedCatalogPending(false)
+    }
+  }
+
+  const handleCreateStandardTeams = async () => {
+    if (!missingStandardTeams.length || createTeam.isPending) return
+    let created = 0
+    try {
+      for (const team of missingStandardTeams) {
+        await createTeam.mutateAsync({ name: team.name, description: team.description })
+        created += 1
+      }
+      toast.success(`${created} equipes padrão foram criadas`)
+    } catch {
+      toast.error(created > 0
+        ? `${created} equipes foram criadas antes da interrupção. Tente novamente para concluir.`
+        : 'Não foi possível criar as equipes padrão')
+    }
+  }
+
+  const handleApplyPeopleMatrix = async () => {
+    if (!matrixReady || matrixApplyPending) return
+    setMatrixApplyPending(true)
+    let applied = 0
+    try {
+      for (const row of personMatrixRows) {
+        const member = row.memberMatches[0]
+        if (!member) continue
+        for (const team of row.teamMatches) {
+          const targetTeam = team.candidates[0]
+          if (!targetTeam) continue
+          await assignUserTeam.mutateAsync({
+            userId: member.id,
+            team_id: targetTeam.id,
+            membership_role: 'member',
+            authority_level: team.recommendation.authority,
+            reason: 'Matriz operacional validada',
+          })
+          applied += 1
+        }
+        for (const responsibility of row.responsibilityMatches) {
+          if (!responsibility.responsibility) continue
+          await assignResponsibility.mutateAsync({
+            userId: member.id,
+            responsibility_id: responsibility.responsibility.id,
+            assignment_kind: 'permanent',
+            reason: 'Matriz operacional validada',
+          })
+          applied += 1
+        }
+      }
+      toast.success(`${applied} atribuições da matriz foram aplicadas`)
+    } catch {
+      toast.error(applied > 0
+        ? `${applied} atribuições foram aplicadas antes da interrupção. Revise a matriz e tente novamente.`
+        : 'Não foi possível aplicar a matriz operacional')
+    } finally {
+      setMatrixApplyPending(false)
     }
   }
 
@@ -1011,6 +1132,59 @@ export function OrganizationAccessSettings() {
                 })}
                 {members.length === 0 && <div className="p-8 text-center text-xs text-muted-foreground">Nenhuma pessoa cadastrada.</div>}
               </div>
+            </CardContent>
+          </Card>
+
+          <Card className="border-primary/25 bg-primary/[0.02]">
+            <CardHeader className="pb-3">
+              <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-start">
+                <div>
+                  <CardTitle className="flex items-center gap-2 text-base"><WandSparkles className="size-4 text-primary" /> Matriz operacional sugerida</CardTitle>
+                  <CardDescription className="mt-1">Confere os nomes retornados pelo sistema e aplica equipes, autoridade e responsabilidades em lote. A ação é aditiva e auditada: nada existente será removido.</CardDescription>
+                </div>
+                <Button type="button" size="sm" className="shrink-0 gap-1.5" onClick={handleApplyPeopleMatrix} disabled={!matrixReady || matrixApplyPending}>
+                  {matrixApplyPending ? <Loader2 className="size-3.5 animate-spin" /> : matrixReady ? <CheckCircle2 className="size-3.5" /> : <ShieldCheck className="size-3.5" />}
+                  {matrixApplyPending ? 'Aplicando...' : 'Aplicar matriz'}
+                </Button>
+              </div>
+            </CardHeader>
+            <CardContent className="space-y-2">
+              {missingStandardTeams.length > 0 && (
+                <div className="mb-3 flex flex-col justify-between gap-3 rounded-lg border border-dashed border-primary/35 bg-primary/[0.04] p-3 sm:flex-row sm:items-center">
+                  <div>
+                    <p className="text-xs font-semibold">Equipes padrão ainda não cadastradas</p>
+                    <p className="mt-1 text-[11px] text-muted-foreground">A matriz precisa destas equipes para associar cada pessoa ao contexto correto: {missingStandardTeams.map((team) => team.name).join(' · ')}.</p>
+                  </div>
+                  <Button type="button" size="sm" variant="outline" className="shrink-0 gap-1.5" onClick={handleCreateStandardTeams} disabled={createTeam.isPending}>
+                    {createTeam.isPending ? <Loader2 className="size-3.5 animate-spin" /> : <Plus className="size-3.5" />}
+                    {createTeam.isPending ? 'Criando equipes...' : 'Criar equipes padrão'}
+                  </Button>
+                </div>
+              )}
+              {personMatrixRows.map((row) => {
+                const member = row.memberMatches.length === 1 ? row.memberMatches[0] : undefined
+                const rowReady = Boolean(member) && row.teamMatches.every((team) => team.candidates.length === 1) && row.responsibilityMatches.every((responsibility) => Boolean(responsibility.responsibility))
+                const teamSummary = row.teamMatches.length
+                  ? row.teamMatches.map((team) => team.candidates.length === 1 ? `${team.candidates[0].name} · ${authorityLevelLabels[team.recommendation.authority]}` : `Equipe ${team.teamKey} pendente`).join(' · ')
+                  : 'Somente leitura / sem equipe'
+                return (
+                  <div key={row.recommendation.id} className="flex flex-col gap-2 rounded-lg border border-border/70 bg-card p-3 text-xs sm:flex-row sm:items-center sm:justify-between">
+                    <div className="min-w-0">
+                      <div className="flex flex-wrap items-center gap-2"><p className="font-semibold">{row.recommendation.label}</p><Badge variant={rowReady ? 'secondary' : 'outline'} className="text-[10px]">{member ? 'Pessoa encontrada' : 'Revisar correspondência'}</Badge></div>
+                      <p className="mt-1 truncate text-[11px] text-muted-foreground">{member ? `${member.full_name || member.email} · ` : ''}{teamSummary}</p>
+                      <p className="mt-1 text-[11px] text-muted-foreground">{row.recommendation.note}</p>
+                    </div>
+                    <div className="shrink-0 text-left text-[11px] text-muted-foreground sm:text-right">
+                      <p>{row.responsibilityMatches.length} responsabilidade(s)</p>
+                      <p className={cn('mt-1 font-medium', rowReady ? 'text-emerald-700' : 'text-amber-700')}>{rowReady ? 'Pronto para aplicar' : 'Pendente'}</p>
+                    </div>
+                  </div>
+                )
+              })}
+              {!matrixReady && matrixMissingItems.length > 0 && (
+                <p className="pt-1 text-[11px] text-amber-700">Para liberar a aplicação, resolva: {matrixMissingItems.slice(0, 4).join(' · ')}{matrixMissingItems.length > 4 ? ` · +${matrixMissingItems.length - 4}` : ''}</p>
+              )}
+              <p className="pt-1 text-[11px] text-muted-foreground">Bruno, Diretoria e os dois Rodrigos não aparecem como atribuições: continuam sem acesso operacional e não serão alterados por este botão.</p>
             </CardContent>
           </Card>
 

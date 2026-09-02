@@ -74,13 +74,42 @@ async def list_teams(db: AsyncSession = Depends(get_db), _: dict = Depends(Requi
     return response
 
 @router.post("/", response_model=TeamResponse)
-async def create_team(payload: TeamCreate, db: AsyncSession = Depends(get_db), _: dict = Depends(RequirePermission(PermissionsRegistry.PAGE_SYSTEM_SETTINGS, "can_edit"))):
+async def create_team(
+    payload: TeamCreate,
+    request: Request,
+    db: AsyncSession = Depends(get_db),
+    _: dict = Depends(RequirePermission(PermissionsRegistry.PAGE_SYSTEM_SETTINGS, "can_edit")),
+):
+    company = getattr(request.state, "company", None)
+    company_id = company.get("id") if company else None
+    if not company_id:
+        raise HTTPException(400, "Contexto de empresa não fornecido.")
+
     existing = await db.execute(select(Team).where(Team.name == payload.name))
-    if existing.scalars().first():
-        raise HTTPException(400, "Team already exists")
+    team = existing.scalars().first()
+    if team is not None:
+        # Idempotent repair for teams created by the legacy endpoint, which
+        # previously omitted their company projection.
+        mapping = await db.execute(
+            select(TeamCompany).where(
+                TeamCompany.team_id == team.id,
+                TeamCompany.company_id == int(company_id),
+            )
+        )
+        if mapping.scalar_one_or_none() is None:
+            db.add(TeamCompany(team_id=team.id, company_id=int(company_id)))
+            await db.commit()
+        return {
+            "id": team.id,
+            "name": team.name,
+            "description": team.description,
+            "member_count": 0,
+        }
         
     team = Team(name=payload.name, description=payload.description)
     db.add(team)
+    await db.flush()
+    db.add(TeamCompany(team_id=team.id, company_id=int(company_id)))
     await db.commit()
     await db.refresh(team)
     

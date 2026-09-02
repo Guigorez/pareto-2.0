@@ -13,6 +13,12 @@ Suprimentos & Importação, Financeiro e Administração. As URLs legadas foram
 preservadas para não quebrar links salvos; a migração física de rotas ainda é
 uma etapa posterior.
 
+**Atualização em 2 de setembro de 2026:** a reconciliação automática de vendas
+foi concluída no código. O sync recente agora busca também estados terminais,
+normaliza descrições compostas de cancelamento, reembolso, devolução e estorno,
+e a Home/métricas de estoque usam a mesma regra de exclusão. A publicação e a
+primeira execução manual em produção continuam pendentes.
+
 Este documento é o contexto operacional para continuar o trabalho em outro
 chat. Ele registra as decisões do usuário, o que já foi implementado, o que é
 apenas proposta e os pontos que não podem ser esquecidos.
@@ -820,4 +826,169 @@ uma visão global, os contadores não representam o volume exato e um restart
 perde a janela. Não tratar esses agregados como auditoria, Sentry ou histórico
 definitivo; a próxima evolução é persistir séries agregadas em uma
 infraestrutura apropriada e criar a permissão própria.
+
+---
+
+## 16. Reconciliação automática de vendas
+
+Em 2 de setembro de 2026, a detecção de vendas fantasmas deixou de depender do
+menu do `dev.py`. A lógica já existente foi fortalecida em
+`backend/app/core/sync_engine.py`: toda sincronização recente passa a incluir e
+normalizar cancelamentos, reembolsos, devoluções e estornos. O intervalo de
+`daily_summary` agora é apagado e reconstruído antes do upsert, eliminando o
+caso em que um dia totalmente cancelado mantinha faturamento antigo.
+
+O workflow `.github/workflows/erp_sync.yml` foi alterado de reconciliação
+quinzenal para diária às 02:00 BRT, além dos syncs normais. O dispatch manual
+possui os modos `reconcile`, `delta` e `full`. Para o futuro console técnico
+isolado, o endpoint protegido
+`POST /api/v1/sync/reconcile-recent?lookback_days=60` permite uma varredura da
+empresa ativa, exige `sales.sync` e registra auditoria.
+
+O contrato e os limites estão em `docs/PARETO_SALES_RECONCILIATION.md`. A
+validação final desta etapa passou com 13 testes direcionados, além de Ruff,
+compilação Python, TypeScript, OpenAPI e YAML do workflow. Não houve alteração
+de schema, portanto não existe Alembic pendente.
+
+### Checklist de handoff da reconciliação
+
+- [x] lógica de reconciliação no backend;
+- [x] filtros canônicos nos dashboards e métricas de estoque;
+- [x] workflow diário e disparo manual;
+- [x] documentação, auditoria e testes;
+- [ ] merge da branch atual;
+- [ ] deploy do backend/workflow;
+- [ ] primeira execução `reconcile` em produção;
+- [ ] conferir logs e volume corrigido após a execução;
+- [ ] criar `sync_runs` e lock distribuído em uma fase posterior, antes de
+  exibir histórico persistente no console técnico.
+
+---
+
+## 17. Configuração de pessoas/equipes — sessão de 2 de setembro de 2026
+
+Esta seção registra o estado exato da última tentativa de parametrização de
+acessos. O usuário confirmou que prefere a execução automatizada pela API, sem
+cliques, e autorizou a aplicação da matriz operacional. A conta correta do
+Caio é **Caio Nunes — caio.nunes@animoshop.com.br**. A conta antiga
+`caionunesf40@gmail.com` aparece como `Usuário` e não deve receber vínculos.
+
+### 17.1 O que já foi feito
+
+- A interface de `OrganizationAccessSettings` recebeu uma prévia de matriz
+  operacional, com correspondência de pessoas, equipes, autoridade e
+  responsabilidades.
+- Foi adicionado o botão **Criar equipes padrão** para não exigir terminal.
+- Foram criadas seis equipes na tabela legada `teams` (IDs observados no
+  ambiente: 1 a 6): Financeiro, Procurement e Importação, Operações e
+  Logística, Marketing, Vendas e TI.
+- Foi corrigida a correspondência de Caio para preferir o e-mail exato de
+  `Caio Nunes`, evitando a conta antiga `Usuário`.
+- O frontend passou em `npm run typecheck`. O lint direcionado foi iniciado,
+  mas a execução foi interrompida junto com o servidor de desenvolvimento;
+  executar novamente após o restart.
+
+### 17.2 Correção importante ainda não confirmada em produção local
+
+O endpoint legado `POST /api/v1/teams/` originalmente criava uma equipe em
+`teams`, mas não criava a projeção `team_companies`. Isso impede que o endpoint
+novo de vínculo de equipe reconheça as equipes para a empresa `novoon`.
+
+Foi preparada uma correção em
+`backend/app/modules/auth/router_teams.py`: o endpoint agora exige o contexto
+da empresa, associa equipes novas a `team_companies` e é idempotente para
+reparar equipes existentes. O servidor foi desligado durante o reload antes de
+confirmar essa correção e antes de reparar os seis registros existentes.
+
+Após reiniciar o backend, executar novamente, via API autenticada/desenvolvimento,
+um `POST /api/v1/teams/` para cada nome já existente com o header
+`X-Company-Slug: novoon`. A operação deve retornar os mesmos IDs e criar apenas
+as linhas ausentes em `team_companies`; não deletar nem recriar equipes.
+
+### 17.3 Catálogo recomendado
+
+Na empresa `novoon` existem atualmente 13 responsabilidades. O catálogo do
+frontend contém 21 modelos baseados somente em capacidades implementadas; há
+9 pendentes para criação:
+
+```text
+Executar tarefas
+Operação de marketplaces
+Revisão de marketplaces
+Etiquetas logísticas
+Operação de inventário
+Administração de inventário
+Assistência e RMA
+Análises assistidas por IA
+Gerência operacional geral
+```
+
+O próximo agente deve criar essas responsabilidades pela rota
+`POST /api/v1/organization/responsibilities`, com `default_scope: "company"`,
+`team_id: null` e os `capability_ids` derivados dos mesmos `capabilityKeys` em
+`frontend/src/components/modules/config/organization-access-presets.ts`.
+Não criar capacidades que estejam marcadas como `implemented: false`.
+
+### 17.4 Matriz aprovada pelo usuário
+
+Depois de reparar `team_companies` e criar o catálogo, aplicar por API os
+vínculos abaixo. As atribuições devem ser permanentes, aditivas e idempotentes;
+as rotas de organização já registram auditoria e a atribuição de
+responsabilidade foi ajustada para não duplicar registros ativos.
+
+| Pessoa | Equipes/autoridade | Responsabilidades |
+|---|---|---|
+| André Jorge | Financeiro — Supervisão | Revisão de marketplaces |
+| Bruno Pena | Nenhuma equipe | Nenhuma; somente leitura |
+| Camila Oliveira | Financeiro — Execução | Executar tarefas; Operação financeira; Gestão de DRE; Operação de marketplaces; Gestão LisaLog |
+| Caio Nunes | Financeiro — Execução; Procurement e Importação — Execução; Operações e Logística — Execução | Executar tarefas; Operação financeira; Gestão de DRE; Operação de marketplaces; Gestão LisaLog; Operações de importação; Cadastros de importação; Simulação de importação; Etiquetas logísticas; Operação de inventário |
+| Carlos Rolong | Todas as seis equipes — Gerência | Gerência operacional geral |
+| Fernando Nery | Todas as seis equipes — Gerência | Gerência operacional geral |
+| Guilherme | Procurement e Importação — Execução; TI — Supervisão | Executar tarefas; Operações de importação; Cadastros de importação; Simulação de importação; Etiquetas logísticas |
+| Welington Feitosa | Operações e Logística — Execução; Marketing — Execução; Vendas — Execução | Executar tarefas; Etiquetas logísticas; Operação de inventário; Assistência e RMA; Operação de mídia ADS; Metas de vendas; Sincronização de vendas |
+
+Carlos e Fernando foram definidos pelo usuário como o mesmo nível de gerência,
+sem poderes administrativos. A interpretação operacional usada nesta tabela é
+vinculá-los aos seis times com `management`, para que o backend conceda
+autoridade em todos os contextos. Guilherme continua administrador de
+contingência pelo e-mail `guilherme.andrade@animoshop.com.br`, mas não se deve
+criar uma responsabilidade de admin para ele.
+
+Não alterar as contas `Diretoria`, `Rodrigo Dantas`, `Rodrigo Cunha` e
+`Usuário — caionunesf40@gmail.com`; foram identificadas pelo usuário como
+contas indevidas/fora do escopo.
+
+### 17.5 Sequência técnica sugerida (sem interface)
+
+1. Reiniciar o backend e confirmar `GET /api/v1/health`.
+2. Repetir os seis `POST /teams/` idempotentes com `X-Company-Slug: novoon`.
+3. Buscar `/organization/capabilities` e `/organization/responsibilities` com
+   o mesmo slug.
+4. Criar somente os nove modelos faltantes, associando apenas capacidades
+   implementadas.
+5. Buscar `/members/`, selecionar por e-mail exato e ignorar as quatro contas
+   fora do escopo.
+6. Criar os vínculos de equipes em
+   `/organization/users/{user_id}/teams`.
+7. Criar as atribuições em
+   `/organization/users/{user_id}/responsibilities`.
+8. Verificar `/organization/access/users/{user_id}` para cada pessoa e
+   conferir especialmente: Bruno sem criação/edição; Camila sem aprovação;
+   Caio sem delegação/aprovação; André com revisão; Carlos/Fernando com
+   gerência; Guilherme ainda admin.
+9. Recarregar o frontend e confirmar que a matriz deixa de mostrar pendências.
+
+Não colocar credenciais do `.env` em scripts, commits ou documentação. Se for
+necessário um script de bootstrap, fazê-lo chamar a API local com o contexto
+`novoon`, registrar um resumo sem tokens e removê-lo ou mantê-lo como comando
+administrativo idempotente documentado.
+
+### 17.6 Estado no momento do encerramento
+
+O backend de desenvolvimento foi interrompido pelo reload após a alteração do
+endpoint de equipes; portanto, o próximo agente deve reiniciá-lo antes de
+qualquer verificação ou execução. Nenhuma responsabilidade recomendada nem
+atribuição da matriz foi aplicada nesta sessão. As seis equipes foram criadas,
+mas a associação `team_companies` precisa ser confirmada/reparada conforme
+17.2.
 

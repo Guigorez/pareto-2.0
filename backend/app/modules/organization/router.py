@@ -1080,6 +1080,25 @@ async def assign_responsibility(
     )
     if not responsibility_result.scalar_one_or_none():
         raise HTTPException(status_code=404, detail="Responsabilidade não encontrada nesta empresa.")
+    existing_result = await db.execute(
+        select(UserResponsibilityAssignment).where(
+            UserResponsibilityAssignment.company_id == company_id,
+            UserResponsibilityAssignment.user_id == user_id,
+            UserResponsibilityAssignment.responsibility_id == payload.responsibility_id,
+            UserResponsibilityAssignment.assignment_kind == payload.assignment_kind,
+            UserResponsibilityAssignment.is_active.is_(True),
+        )
+    )
+    existing = existing_result.scalar_one_or_none()
+    if existing:
+        # Bulk configuration is intentionally safe to retry. Returning the
+        # active assignment avoids duplicate rows while preserving its audit
+        # history and original grant date.
+        return {
+            "id": existing.id,
+            "user_id": user_id,
+            "responsibility_id": payload.responsibility_id,
+        }
     assignment = UserResponsibilityAssignment(
         company_id=company_id,
         user_id=user_id,

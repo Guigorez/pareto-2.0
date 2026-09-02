@@ -137,6 +137,7 @@ sales.sop_sheet_product_moved
 sales.sop_targets_updated
 sales.sop_purchase_exported
 sales.sync_queued
+sales.reconciliation_queued
 integration.microsoft_connected
 integration.microsoft_calendar_synced
 integration.microsoft_teams_meeting_created
@@ -144,6 +145,12 @@ agent.daily_analysis_run
 agent.daily_analysis_dispatched
 security.access_denied
 ```
+
+`sales.reconciliation_queued` registra somente que uma reconciliação foi
+solicitada e colocada em background. A conclusão, a duração, a quantidade de
+registros atualizados e eventuais falhas continuam nos logs técnicos; só devem
+entrar na auditoria como evento próprio quando houver uma execução persistida
+com identidade e resultado confiáveis.
 
 Essa lista é inicial. Um módulo só deve ser instrumentado quando conseguir
 definir claramente a entidade, o diff permitido e o motivo da ação.

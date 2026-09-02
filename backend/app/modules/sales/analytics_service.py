@@ -6,7 +6,7 @@ from datetime import date, timedelta
 from threading import Lock
 from typing import Any, Dict, List, Tuple, Optional
 
-from sqlalchemy import func, text
+from sqlalchemy import and_, func, text
 from sqlmodel import Session, select
 
 from app.modules.config.models import AppConfig
@@ -34,16 +34,33 @@ CHANNEL_CONFIG_MAP: Dict[str, str] = {
 
 EXCLUDED_SALE_STATUSES = (
     "REFUNDED",
+    "REEMBOLSADO",
+    "REEMBOLSADA",
     "CANCELED",
     "CANCELLED",
+    "CANCELADO",
+    "CANCELADA",
     "RETURNED",
+    "DEVOLVIDO",
+    "DEVOLVIDA",
+    "ESTORNADO",
+    "ESTORNADA",
     "NOTFOUND",
     "TO_CONFIRM",
 )
 
 
 def _is_valid_sale_status():
-    return func.upper(func.coalesce(Sale.status, "")).notin_(EXCLUDED_SALE_STATUSES)
+    normalized_status = func.upper(func.trim(func.coalesce(Sale.status, "")))
+    return and_(
+        normalized_status.notin_(EXCLUDED_SALE_STATUSES),
+        normalized_status.not_like("%CANCEL%"),
+        normalized_status.not_like("%REFUND%"),
+        normalized_status.not_like("%REEMBOLS%"),
+        normalized_status.not_like("%RETURN%"),
+        normalized_status.not_like("%DEVOLV%"),
+        normalized_status.not_like("%ESTORN%"),
+    )
 
 def _normalize_channel_for_config(raw_channel: str) -> str:
     """Return the config-key version of a channel name.
@@ -396,10 +413,27 @@ class AnalyticsService:
 
         """
         High-performance fetch for large datasets.
-        Returns tuples (issue_date, items_json) instead of Pydantic models.
-        Bypasses ORM overhead.
+        Returns tuples (issue_date, items_json) instead of Pydantic models,
+        excluding terminal sales statuses just like the ORM analytics queries.
+        Bypasses ORM overhead while keeping inventory velocity metrics free of
+        cancelled, refunded, returned, and pending orders.
         """
-        statement = text("SELECT issue_date, items FROM sales WHERE company_id = :company_id AND issue_date >= :start_date AND issue_date <= :end_date")
+        statement = text(
+            """
+            SELECT issue_date, items
+            FROM sales
+            WHERE company_id = :company_id
+              AND issue_date >= :start_date
+              AND issue_date <= :end_date
+              AND UPPER(TRIM(COALESCE(status, ''))) NOT LIKE '%CANCEL%'
+              AND UPPER(TRIM(COALESCE(status, ''))) NOT LIKE '%REFUND%'
+              AND UPPER(TRIM(COALESCE(status, ''))) NOT LIKE '%REEMBOLS%'
+              AND UPPER(TRIM(COALESCE(status, ''))) NOT LIKE '%RETURN%'
+              AND UPPER(TRIM(COALESCE(status, ''))) NOT LIKE '%DEVOLV%'
+              AND UPPER(TRIM(COALESCE(status, ''))) NOT LIKE '%ESTORN%'
+              AND UPPER(TRIM(COALESCE(status, ''))) NOT IN ('NOTFOUND', 'TO_CONFIRM')
+            """
+        )
         result = session.execute(statement, {"company_id": company_id, "start_date": start_date, "end_date": end_date})
         return result.fetchall()
 

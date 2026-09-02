@@ -8,7 +8,7 @@ Provides API endpoints for:
 """
 
 import time
-from datetime import date
+from datetime import date, timedelta
 from typing import Optional
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, Request
@@ -19,6 +19,7 @@ from pydantic import BaseModel
 
 from app.core.capability_guard import require_capability
 from app.core.dependencies import get_tenant_db
+from app.core.time import utcnow
 from app.modules.audit.service import audit_request_context, record_audit_event
 
 router = APIRouter()
@@ -102,6 +103,69 @@ async def resync_range(
         "start_date": start_date.isoformat(),
         "end_date": end_date.isoformat(),
         "include_cancellations": include_cancellations,
+    }
+
+
+@router.post("/reconcile-recent")
+async def reconcile_recent_sales(
+    request: Request,
+    background_tasks: BackgroundTasks,
+    db: AsyncSession = Depends(get_tenant_db),
+    lookback_days: int = Query(
+        60,
+        ge=7,
+        le=365,
+        description="Quantidade de dias recentes a reconciliar com o ERP",
+    ),
+):
+    """Queue a protected reconciliation of recent sales for the active company."""
+
+    await require_capability(request, db, "sales.sync", allow_any_active_team=True)
+
+    company = request.state.company
+    company_id = company["id"]
+    end_date = utcnow().date()
+    start_date = end_date - timedelta(days=lookback_days)
+
+    async def reconciliation_wrapper():
+        from app.core.sync_engine import sync_sales_range
+
+        token = company_context.set(company)
+        try:
+            await sync_sales_range(
+                company_id,
+                start_date,
+                end_date,
+                include_cancellations=True,
+            )
+        finally:
+            company_context.reset(token)
+
+    background_tasks.add_task(reconciliation_wrapper)
+
+    record_audit_event(
+        db,
+        company_id=company_id,
+        action="sales.reconciliation_queued",
+        entity_type="sales_sync",
+        entity_label_snapshot=f"{start_date.isoformat()} to {end_date.isoformat()}",
+        changes={
+            "start_date": start_date,
+            "end_date": end_date,
+            "lookback_days": lookback_days,
+            "include_cancellations": True,
+        },
+        metadata={"trigger": "manual", "status": "queued"},
+        **audit_request_context(request),
+    )
+
+    return {
+        "message": "Reconciliação de vendas colocada na fila.",
+        "status": "queued",
+        "start_date": start_date.isoformat(),
+        "end_date": end_date.isoformat(),
+        "lookback_days": lookback_days,
+        "include_cancellations": True,
     }
 
 
