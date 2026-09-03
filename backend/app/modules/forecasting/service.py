@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import dataclasses
+import hashlib
+import json
 from collections.abc import Mapping
 from datetime import date, datetime
 from typing import Any
@@ -154,6 +156,19 @@ class ForecastService:
             "stockout_periods": series.stockout_periods,
             "unknown_stock_periods": series.unknown_stock_periods,
             "uncensored_stockouts": is_uncensored,
+            "input_snapshot_sha256": hashlib.sha256(
+                json.dumps(
+                    {
+                        "series_id": series.series_id,
+                        "dates": [item.isoformat() for item in series.dates],
+                        "values": series.values.tolist(),
+                        "observed": list(series.observed),
+                        "stockout": list(series.stockout),
+                    },
+                    sort_keys=True,
+                    separators=(",", ":"),
+                ).encode("utf-8")
+            ).hexdigest(),
         }
 
         if run_backtest:
@@ -405,7 +420,6 @@ class ForecastService:
         commit: bool = True,
     ):
         """Persist a forecast run and its points/metrics to the database."""
-        import json
         from .models import (
             ForecastMetricRecord,
             ForecastPointRecord,
