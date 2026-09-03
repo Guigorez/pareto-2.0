@@ -42,19 +42,30 @@ if sentry_sdk and settings.SENTRY_DSN:
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     # Startup
-    await init_db()
-    from app.core.database import async_session_factory
-    from app.modules.organization.access_service import ensure_system_administration
+    try:
+        await init_db()
+    except Exception as e:
+        import traceback
+        print(f"[STARTUP ERROR] init_db failed: {e}")
+        traceback.print_exc()
 
-    async with async_session_factory() as session:
-        try:
-            await ensure_system_administration(session)
-            await session.commit()
-        except Exception as e:
-            await session.rollback()
-            print(f"[STARTUP] Could not ensure system administration: {e}")
+    try:
+        from app.core.database import async_session_factory
+        from app.modules.organization.access_service import ensure_system_administration
 
-    print("[STARTUP] Application started. Sync jobs are managed by Render Cron Jobs.")
+        async with async_session_factory() as session:
+            try:
+                await ensure_system_administration(session)
+                await session.commit()
+            except Exception as e:
+                await session.rollback()
+                print(f"[STARTUP ERROR] Could not ensure system administration: {e}")
+    except Exception as e:
+        import traceback
+        print(f"[STARTUP ERROR] org administration setup failed: {e}")
+        traceback.print_exc()
+
+    print("[STARTUP] Application started. Ready to accept connections.")
     yield
     # Shutdown
     print("[SHUTDOWN] Application stopped.")
