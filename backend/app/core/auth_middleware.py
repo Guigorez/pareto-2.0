@@ -77,6 +77,7 @@ class CompanyMiddleware(BaseHTTPMiddleware):
                 user_id = payload.get("sub")
                 email = payload.get("email") or request.headers.get("X-User-Email")
                 name = payload.get("name") or "Usuário"
+                explicit_admin = is_explicit_superuser_email(email)
 
                 # Buscar o ID real do usuário no banco pelo e-mail
                 # Verifica se o usuário está no Cache
@@ -105,7 +106,11 @@ class CompanyMiddleware(BaseHTTPMiddleware):
                                 await db.execute(update_stmt, {"name": name, "id": real_user_id})
                                 await db.commit()
                             
-                            if role_id:
+                            # Keep the old role rows readable for ordinary
+                            # custom roles, but do not project the unrestricted
+                            # legacy Administrator permissions into a user who
+                            # is not on the explicit emergency-admin list.
+                            if role_id and (role_id != 1 or explicit_admin):
                                 perm_stmt = text("SELECT resource, can_view, can_edit, can_delete FROM role_permissions WHERE role_id = :role_id")
                                 perm_result = await db.execute(perm_stmt, {"role_id": role_id})
                                 for p in perm_result.fetchall():
@@ -147,7 +152,7 @@ class CompanyMiddleware(BaseHTTPMiddleware):
                 # current administrative authority.  During the migration,
                 # only the explicit emergency administrator identities retain
                 # the unrestricted middleware bypass.
-                is_superuser = is_explicit_superuser_email(email)
+                is_superuser = explicit_admin
 
                 request.state.user = {
                     "id": real_user_id,

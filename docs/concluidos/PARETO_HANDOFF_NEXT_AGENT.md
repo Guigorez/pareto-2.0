@@ -271,7 +271,10 @@ poder ser atribuída enquanto não houver verificação real no backend.
 O bridge legado continua disponível somente para identidades explicitamente
 listadas em `backend/app/core/superuser.py`. O middleware não transforma mais
 `role_id=1` ou `user_companies.role="admin"` em superusuário; o e-mail de
-contingência `guilherme.andrade@animoshop.com.br` permanece autorizado.
+contingência `guilherme.andrade@animoshop.com.br` permanece autorizado. Além
+disso, o middleware deixou de projetar as permissões irrestritas do papel
+legado `Administrador` para contas não explícitas, mantendo frontend e API
+alinhados.
 
 ### 5.3 Interface de Administração
 
