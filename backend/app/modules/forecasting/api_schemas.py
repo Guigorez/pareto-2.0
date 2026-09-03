@@ -201,7 +201,10 @@ class ForecastProviderResponse(BaseModel):
 
     provider: str
     version: str
-    status: str = Field(default="ready", description="ready, unavailable or degraded")
+    status: str = Field(
+        default="ready",
+        description="ready, unavailable, degraded or experimental",
+    )
 
 
 class ForecastComparisonResponse(BaseModel):
@@ -317,13 +320,30 @@ class GeneratePurchaseOperationItemPayload(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    sku: str
-    product_name: str
+    sku: str = Field(min_length=1)
+    product_name: str = Field(min_length=1)
     quantity: int = Field(gt=0)
     unit_cost_fob_usd: float = Field(default=0.0, ge=0.0)
     unit_cost_brl: float = Field(default=0.0, ge=0.0)
     ncm_code: str = Field(min_length=1)
     supplier: str | None = None
+
+    @field_validator("sku", "product_name", "supplier")
+    @classmethod
+    def _strip_text(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        normalized = value.strip()
+        return normalized or None
+
+    @field_validator("ncm_code")
+    @classmethod
+    def _validate_ncm(cls, value: str) -> str:
+        normalized = value.strip()
+        digits = "".join(char for char in normalized if char.isdigit())
+        if len(digits) != 8:
+            raise ValueError("ncm_code must contain exactly 8 digits")
+        return normalized
 
 
 class GeneratePurchaseOperationRequest(BaseModel):
@@ -336,11 +356,26 @@ class GeneratePurchaseOperationRequest(BaseModel):
     idempotency_key: str = Field(min_length=16, max_length=128)
     operation_name: str = Field(min_length=1)
     supplier_name: str = Field(min_length=1)
-    container_type: str = "40_hc"
-    dispatch_port: str = "Ningbo"
-    dispatch_destination: str = "Navegantes"
+    container_type: str = Field(min_length=1)
+    dispatch_port: str = Field(min_length=1)
+    dispatch_destination: str = Field(min_length=1)
     exchange_rate: float = Field(gt=0.0)
     items: list[GeneratePurchaseOperationItemPayload] = Field(min_length=1)
+
+    @field_validator(
+        "idempotency_key",
+        "operation_name",
+        "supplier_name",
+        "container_type",
+        "dispatch_port",
+        "dispatch_destination",
+    )
+    @classmethod
+    def _strip_required_text(cls, value: str) -> str:
+        normalized = value.strip()
+        if not normalized:
+            raise ValueError("value cannot be empty")
+        return normalized
 
 
 class GeneratePurchaseOperationResponse(BaseModel):

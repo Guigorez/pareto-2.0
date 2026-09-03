@@ -357,6 +357,11 @@ async def review_purchase_decision(
             status_code=409,
             detail="Esta decisão já foi revisada e não pode ser revisada novamente.",
         )
+    if payload.decision == "modified" and payload.modified_quantity is None:
+        raise HTTPException(
+            status_code=400,
+            detail="modified_quantity é obrigatório quando a decisão é 'modified'.",
+        )
 
     now = utcnow()
     reviewer_id = str(actor.get("id") or "").strip()
@@ -369,11 +374,7 @@ async def review_purchase_decision(
     decision.requires_approval = False
 
     if payload.decision == "modified":
-        if payload.modified_quantity is None:
-            raise HTTPException(
-                status_code=400,
-                detail="modified_quantity é obrigatório quando a decisão é 'modified'.",
-            )
+        assert payload.modified_quantity is not None
         decision.modified_quantity = payload.modified_quantity
     elif payload.decision == "approved":
         decision.modified_quantity = decision.suggested_quantity
@@ -621,6 +622,36 @@ async def create_purchase_order_from_recommendation(
         raise HTTPException(
             status_code=409,
             detail="A quantidade do item não corresponde à decisão aprovada.",
+        )
+    if decision.cost_price is None or decision.cost_price <= 0.0:
+        raise HTTPException(
+            status_code=409,
+            detail="A decisão não possui custo unitário validado.",
+        )
+    effective_brl = (
+        float(item.unit_cost_fob_usd) * float(payload.exchange_rate)
+        if item.unit_cost_fob_usd > 0.0
+        else float(item.unit_cost_brl)
+    )
+    if effective_brl <= 0.0 or not math.isclose(
+        effective_brl,
+        float(decision.cost_price),
+        rel_tol=0.0,
+        abs_tol=0.01,
+    ):
+        raise HTTPException(
+            status_code=409,
+            detail="O custo do item não corresponde ao custo validado na decisão.",
+        )
+    if item.unit_cost_brl > 0.0 and not math.isclose(
+        float(item.unit_cost_brl),
+        float(decision.cost_price),
+        rel_tol=0.0,
+        abs_tol=0.01,
+    ):
+        raise HTTPException(
+            status_code=409,
+            detail="unit_cost_brl não corresponde ao custo validado na decisão.",
         )
 
     try:

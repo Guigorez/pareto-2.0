@@ -25,7 +25,7 @@ Submetemos o **Pareto Adaptive Engine** e o **Google TimesFM 3.0** a duas bateri
 
 | Métrica | Curto Prazo (4 Semanas) | Longo Prazo (12 Semanas - Ciclo China) |
 | :--- | :---: | :---: |
-| **Vencedor Geral** | **Pareto Adaptive** | **Pareto Adaptive** |
+| **Resultado do snapshot** | **Pareto Adaptive** | **Pareto Adaptive** |
 | **Placar de Vitórias por SKU** | **Pareto 13 x 7 TimesFM (65% das vitórias)** | **Pareto 10 x 10 TimesFM (50% cada)** |
 | **WAPE Médio Global** | **35.89% (Pareto)** vs 39.02% (TimesFM) | **70.68% (Pareto)** vs 75.25% (TimesFM) |
 | **Tempo de Inferência** | **90.98 ms** vs 34.64 s (**381x mais rápido**) | **5.49 ms** vs 20.11 s (**3.662x mais rápido**) |

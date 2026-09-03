@@ -57,6 +57,7 @@ from app.modules.forecasting.router import (
 )
 from app.modules.purchase.models import ImportOperation, PurchaseItem, PurchaseOrder
 from app.modules.forecasting.series import DemandSeries
+from app.modules.forecasting.providers.base import ForecastProviderUnavailable
 
 
 def _request_context(company: object | None) -> SimpleNamespace:
@@ -209,6 +210,29 @@ async def test_create_forecast_maps_provider_errors_to_bad_request(
 
     assert getattr(error.value, "status_code", None) == 400
     assert "Unknown forecast provider" in str(getattr(error.value, "detail", ""))
+
+
+@pytest.mark.asyncio
+async def test_create_forecast_maps_unavailable_provider_to_service_unavailable(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    payload = ForecastRunRequest(
+        sku="SKU-1",
+        start_date="2026-01-01",
+        end_date="2026-01-31",
+        horizon=1,
+        provider="timesfm_3_research",
+    )
+    fake = AsyncMock(
+        side_effect=ForecastProviderUnavailable("TimesFM checkpoint unavailable")
+    )
+    monkeypatch.setattr(forecast_service, "forecast_from_repository", fake)
+
+    with pytest.raises(HTTPException) as error:
+        await create_forecast(payload, _request_context({"id": 42}), object())
+
+    assert error.value.status_code == 503
+    assert "checkpoint unavailable" in str(error.value.detail)
 
 
 @pytest.mark.asyncio
@@ -570,6 +594,7 @@ async def test_purchase_operation_requires_approved_decision_and_is_idempotent(
             modified_quantity=12.0,
             stockout_probability=0.8,
             supplier_name="Fornecedor Validado",
+            cost_price=55.0,
             requires_approval=False,
             review_decision="approved",
             reviewed_by="authenticated-user",

@@ -5420,7 +5420,7 @@
           },
           "status": {
             "default": "ready",
-            "description": "ready, unavailable or degraded",
+            "description": "ready, unavailable, degraded or experimental",
             "title": "Status",
             "type": "string"
           },
@@ -5440,6 +5440,12 @@
         "additionalProperties": false,
         "description": "Forecast request with read-only replenishment policy inputs.",
         "properties": {
+          "cbm_per_unit": {
+            "default": 0.0,
+            "minimum": 0.0,
+            "title": "Cbm Per Unit",
+            "type": "number"
+          },
           "channel": {
             "anyOf": [
               {
@@ -5644,6 +5650,12 @@
               }
             ],
             "title": "Supplier Name"
+          },
+          "weight_kg_per_unit": {
+            "default": 0.0,
+            "minimum": 0.0,
+            "title": "Weight Kg Per Unit",
+            "type": "number"
           }
         },
         "required": [
@@ -6248,6 +6260,7 @@
             "type": "string"
           },
           "product_name": {
+            "minLength": 1,
             "title": "Product Name",
             "type": "string"
           },
@@ -6257,6 +6270,7 @@
             "type": "integer"
           },
           "sku": {
+            "minLength": 1,
             "title": "Sku",
             "type": "string"
           },
@@ -7748,6 +7762,11 @@
             "title": "Alert Type",
             "type": "string"
           },
+          "capital_at_risk": {
+            "default": 0.0,
+            "title": "Capital At Risk",
+            "type": "number"
+          },
           "company_id": {
             "title": "Company Id",
             "type": "integer"
@@ -7763,6 +7782,17 @@
           "current_stock": {
             "title": "Current Stock",
             "type": "number"
+          },
+          "data_confidence": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Data Confidence"
           },
           "financial_impact": {
             "title": "Financial Impact",
@@ -7780,12 +7810,39 @@
             "title": "Lead Time Days",
             "type": "integer"
           },
+          "margin_at_risk": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Margin At Risk"
+          },
+          "price_source": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Price Source"
+          },
           "product_name": {
             "title": "Product Name",
             "type": "string"
           },
           "projected_weekly_demand": {
             "title": "Projected Weekly Demand",
+            "type": "number"
+          },
+          "revenue_at_risk": {
+            "default": 0.0,
+            "title": "Revenue At Risk",
             "type": "number"
           },
           "severity": {
@@ -17972,6 +18029,36 @@
         "additionalProperties": false,
         "description": "Input payload to consolidate recommendations for multiple SKUs from a supplier.",
         "properties": {
+          "container_cbm_capacity": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Container Cbm Capacity"
+          },
+          "container_type": {
+            "default": "40_hc",
+            "minLength": 1,
+            "title": "Container Type",
+            "type": "string"
+          },
+          "container_weight_capacity_kg": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Container Weight Capacity Kg"
+          },
           "items": {
             "items": {
               "$ref": "#/components/schemas/ForecastRecommendationRequest"
@@ -18018,6 +18105,11 @@
         "additionalProperties": false,
         "description": "Consolidated supplier order evaluation with smart top-up suggestions.",
         "properties": {
+          "containers_required": {
+            "default": 0,
+            "title": "Containers Required",
+            "type": "integer"
+          },
           "items": {
             "items": {
               "$ref": "#/components/schemas/ForecastRecommendationResponse"
@@ -18054,12 +18146,22 @@
             "title": "Top Up Suggestions",
             "type": "array"
           },
+          "total_cbm": {
+            "default": 0.0,
+            "title": "Total Cbm",
+            "type": "number"
+          },
           "total_quantity": {
             "title": "Total Quantity",
             "type": "number"
           },
           "total_value": {
             "title": "Total Value",
+            "type": "number"
+          },
+          "total_weight_kg": {
+            "default": 0.0,
+            "title": "Total Weight Kg",
             "type": "number"
           },
           "value_deficit": {

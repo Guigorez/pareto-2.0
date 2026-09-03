@@ -7401,7 +7401,7 @@ export interface components {
             provider: string;
             /**
              * Status
-             * @description ready, unavailable or degraded
+             * @description ready, unavailable, degraded or experimental
              * @default ready
              */
             status: string;
@@ -7413,6 +7413,11 @@ export interface components {
          * @description Forecast request with read-only replenishment policy inputs.
          */
         ForecastRecommendationRequest: {
+            /**
+             * Cbm Per Unit
+             * @default 0
+             */
+            cbm_per_unit: number;
             /** Channel */
             channel?: string | null;
             /**
@@ -7546,6 +7551,11 @@ export interface components {
             supplier_id?: string | null;
             /** Supplier Name */
             supplier_name?: string | null;
+            /**
+             * Weight Kg Per Unit
+             * @default 0
+             */
+            weight_kg_per_unit: number;
         };
         /**
          * ForecastRecommendationResponse
@@ -8429,6 +8439,11 @@ export interface components {
             acknowledged_by?: string | null;
             /** Alert Type */
             alert_type: string;
+            /**
+             * Capital At Risk
+             * @default 0
+             */
+            capital_at_risk: number;
             /** Company Id */
             company_id: number;
             /** Coverage Days */
@@ -8437,6 +8452,8 @@ export interface components {
             created_at: string;
             /** Current Stock */
             current_stock: number;
+            /** Data Confidence */
+            data_confidence?: string | null;
             /** Financial Impact */
             financial_impact: number;
             /** Id */
@@ -8445,10 +8462,19 @@ export interface components {
             inbound_stock: number;
             /** Lead Time Days */
             lead_time_days: number;
+            /** Margin At Risk */
+            margin_at_risk?: number | null;
+            /** Price Source */
+            price_source?: string | null;
             /** Product Name */
             product_name: string;
             /** Projected Weekly Demand */
             projected_weekly_demand: number;
+            /**
+             * Revenue At Risk
+             * @default 0
+             */
+            revenue_at_risk: number;
             /** Severity */
             severity: string;
             /** Sku */
@@ -12505,6 +12531,15 @@ export interface components {
          * @description Input payload to consolidate recommendations for multiple SKUs from a supplier.
          */
         SupplierOrderConsolidationRequest: {
+            /** Container Cbm Capacity */
+            container_cbm_capacity?: number | null;
+            /**
+             * Container Type
+             * @default 40_hc
+             */
+            container_type: string;
+            /** Container Weight Capacity Kg */
+            container_weight_capacity_kg?: number | null;
             /** Items */
             items: components["schemas"]["ForecastRecommendationRequest"][];
             /**
@@ -12522,6 +12557,11 @@ export interface components {
          * @description Consolidated supplier order evaluation with smart top-up suggestions.
          */
         SupplierOrderConsolidationResponse: {
+            /**
+             * Containers Required
+             * @default 0
+             */
+            containers_required: number;
             /** Items */
             items: components["schemas"]["ForecastRecommendationResponse"][];
             /** Meets Minimum Value */
@@ -12540,10 +12580,20 @@ export interface components {
             top_up_suggestions: {
                 [key: string]: unknown;
             }[];
+            /**
+             * Total Cbm
+             * @default 0
+             */
+            total_cbm: number;
             /** Total Quantity */
             total_quantity: number;
             /** Total Value */
             total_value: number;
+            /**
+             * Total Weight Kg
+             * @default 0
+             */
+            total_weight_kg: number;
             /** Value Deficit */
             value_deficit: number;
         };

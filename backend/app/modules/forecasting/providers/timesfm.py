@@ -65,7 +65,13 @@ class TimesFMProvider(ForecastProvider):
         return {
             "provider": self.name,
             "version": self.version,
-            "status": "ready" if self._model is not None else "unavailable",
+            "status": (
+                "unavailable"
+                if self._model is None
+                else "experimental"
+                if self.name == "timesfm_3_research"
+                else "ready"
+            ),
         }
 
     def forecast(self, request: ForecastRequest) -> ForecastResult:

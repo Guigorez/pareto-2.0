@@ -17,11 +17,37 @@ from .intermittent import CrostonSBAProvider
 from .statistical import _clean_history, _result_from_base
 
 
+def _apply_planned_promotions(
+    point_forecast: np.ndarray,
+    request: ForecastRequest,
+) -> tuple[np.ndarray, list[dict[str, object]]]:
+    """Apply only explicitly supplied scenario lifts, preserving provenance."""
+
+    adjusted = np.asarray(point_forecast, dtype=np.float64).copy()
+    applied: list[dict[str, object]] = []
+    for promo in request.planned_promotions:
+        p_start = promo.period_start
+        p_end = min(p_start + promo.duration_periods, request.horizon)
+        if 0 <= p_start < request.horizon:
+            adjusted[p_start:p_end] *= promo.expected_lift
+            applied.append(
+                {
+                    "name": promo.name,
+                    "period_start": p_start,
+                    "duration_periods": promo.duration_periods,
+                    "expected_lift": promo.expected_lift,
+                    "discount_percentage": promo.discount_percentage,
+                    "effect_source": "user_supplied_scenario_assumption",
+                }
+            )
+    return adjusted, applied
+
+
 class AdaptiveMeanReversionProvider(ForecastProvider):
     """Adaptive model with median anchor, exponential shock decay and intermittent fallback.
 
-    Outperforms deep foundation models on retail sales by accurately predicting
-    the post-promotional mean-reversion curve rather than extrapolating temporary spikes.
+    Uses a transparent post-promotional mean-reversion hypothesis. It must be
+    benchmarked against baselines for each tenant and segment before selection.
     """
 
     name: ClassVar[str] = "adaptive_mean_reversion"
@@ -55,17 +81,37 @@ class AdaptiveMeanReversionProvider(ForecastProvider):
         # Regime 1: Intermittent or sparse demand -> Route to Croston SBA
         if zero_fraction >= self.intermittency_threshold:
             croston_res = self._croston.forecast(request)
+            point_forecast, applied_promotions = _apply_planned_promotions(
+                croston_res.point_forecast, request
+            )
+            quantile_forecast = np.asarray(croston_res.quantile_forecast).copy()
+            if applied_promotions:
+                for promotion in applied_promotions:
+                    start = int(promotion["period_start"])
+                    end = min(
+                        start + int(promotion["duration_periods"]),
+                        request.horizon,
+                    )
+                    quantile_forecast[start:end] *= float(
+                        promotion["expected_lift"]
+                    )
             return ForecastResult(
                 provider=self.name,
                 model_version=self.version,
                 series_id=request.series_id,
                 horizon=request.horizon,
-                point_forecast=croston_res.point_forecast,
+                point_forecast=point_forecast,
                 quantile_levels=request.quantiles,
-                quantile_forecast=croston_res.quantile_forecast,
+                quantile_forecast=quantile_forecast,
                 metadata={
                     "regime": "intermittent_croston_sba",
                     "zero_fraction": zero_fraction,
+                    "promotion_assumption_mode": (
+                        "user_supplied_expected_lift"
+                        if applied_promotions
+                        else "none"
+                    ),
+                    "planned_promotions": applied_promotions,
                     **croston_res.metadata,
                 },
             )
@@ -93,16 +139,11 @@ class AdaptiveMeanReversionProvider(ForecastProvider):
                 # Modulate peak demand proportional to baseline anchor
                 point_forecast += anchor * future_events
 
-        # Incorporate planned promotional campaigns if provided
-        if getattr(request, "planned_promotions", None):
-            for promo in request.planned_promotions:
-                p_start = promo.period_start
-                p_end = min(p_start + promo.duration_periods, request.horizon)
-                if 0 <= p_start < request.horizon:
-                    # Discount price elasticity multiplier (~ -1.5 typical retail elasticity)
-                    elasticity_boost = 1.0 + (1.5 * promo.discount_percentage)
-                    lift_factor = promo.expected_lift * elasticity_boost
-                    point_forecast[p_start:p_end] *= lift_factor
+        applied_promotions: list[dict[str, object]] = []
+        if request.planned_promotions:
+            point_forecast, applied_promotions = _apply_planned_promotions(
+                point_forecast, request
+            )
 
         point_forecast = np.maximum(point_forecast, 0.0)
 
@@ -123,6 +164,12 @@ class AdaptiveMeanReversionProvider(ForecastProvider):
                 "decay_rate": self.decay_rate,
                 "anchor_window": eff_window,
                 "zero_fraction": zero_fraction,
+                "promotion_assumption_mode": (
+                    "user_supplied_expected_lift"
+                    if applied_promotions
+                    else "none"
+                ),
+                "planned_promotions": applied_promotions,
             },
         )
 
