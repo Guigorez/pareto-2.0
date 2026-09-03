@@ -807,6 +807,106 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/finance/dre/periods": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Dre Periods
+         * @description List DRE closing and approval summary for each month of the given year.
+         */
+        get: operations["list_dre_periods_api_v1_finance_dre_periods_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/finance/dre/periods/{year}/{month}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Dre Period Closing
+         * @description Get the current closing status, review history and snapshots for a month.
+         */
+        get: operations["get_dre_period_closing_api_v1_finance_dre_periods__year___month__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/finance/dre/periods/{year}/{month}/decide": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Decide Dre Review
+         * @description Approve, request adjustments or reopen a monthly DRE through supervisory authority.
+         */
+        post: operations["decide_dre_review_api_v1_finance_dre_periods__year___month__decide_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/finance/dre/periods/{year}/{month}/present": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Present Dre
+         * @description Mark an approved monthly DRE as officially presented.
+         */
+        post: operations["present_dre_api_v1_finance_dre_periods__year___month__present_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/finance/dre/periods/{year}/{month}/submit-review": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Submit Dre For Review
+         * @description Submit a prepared monthly DRE for supervisory review.
+         */
+        post: operations["submit_dre_for_review_api_v1_finance_dre_periods__year___month__submit_review_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/finance/dre/subcategories": {
         parameters: {
             query?: never;
@@ -1219,6 +1319,86 @@ export interface paths {
         get: operations["get_uploaded_file_api_v1_finance_uploads__company_id___filename__get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/forecasting/compare": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Comparar providers de forecast
+         * @description Backtest candidates on the active tenant's SKU without persisting changes.
+         */
+        post: operations["compare_forecast_api_v1_forecasting_compare_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/forecasting/forecast": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Forecast consultivo de demanda
+         * @description Forecast one SKU using local tenant data, without persisting decisions.
+         */
+        post: operations["create_forecast_api_v1_forecasting_forecast_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/forecasting/providers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Providers de forecast disponíveis
+         * @description List providers enabled for this deployment after tenant resolution.
+         */
+        get: operations["list_forecast_providers_api_v1_forecasting_providers_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/forecasting/recommendation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Simular recomendação de reposição
+         * @description Combine forecast and stock policy without creating a purchase order.
+         */
+        post: operations["create_purchase_recommendation_api_v1_forecasting_recommendation_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2139,6 +2319,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/organization/overview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Organization Overview
+         * @description Return all active team memberships, function assignments, and responsibility assignments for the active company.
+         */
+        get: operations["get_organization_overview_api_v1_organization_overview_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/organization/responsibilities": {
         parameters: {
             query?: never;
@@ -2631,6 +2831,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/purchase/operations/{operation_id}/decide": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Decide Operation Review
+         * @description Approve, request changes or reopen an import operation review.
+         */
+        post: operations["decide_operation_review_api_v1_purchase_operations__operation_id__decide_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/purchase/operations/{operation_id}/definitive-costs": {
         parameters: {
             query?: never;
@@ -2749,6 +2969,26 @@ export interface paths {
         post?: never;
         /** Delete Note */
         delete: operations["delete_note_api_v1_purchase_operations__operation_id__notes__note_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/purchase/operations/{operation_id}/submit-review": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Submit Operation For Review
+         * @description Submit an import operation / purchase order for supervisory review.
+         */
+        post: operations["submit_operation_for_review_api_v1_purchase_operations__operation_id__submit_review_post"];
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -3582,6 +3822,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/sales/sop/consolidated-monthly-totals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Sop Consolidated Monthly Totals */
+        get: operations["get_sop_consolidated_monthly_totals_api_v1_sales_sop_consolidated_monthly_totals_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/sales/sop/export-purchase": {
         parameters: {
             query?: never;
@@ -4245,6 +4502,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/tasks/redistribution-suggestions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Redistribution Suggestions
+         * @description Return workload-ranked candidates without changing any assignment.
+         */
+        get: operations["list_redistribution_suggestions_api_v1_tasks_redistribution_suggestions_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/tasks/responsibilities": {
         parameters: {
             query?: never;
@@ -4488,6 +4765,26 @@ export interface paths {
          * @description Remove a prerequisite relationship.
          */
         delete: operations["remove_task_dependency_api_v1_tasks_tasks__task_id__dependencies__dependency_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/tasks/tasks/{task_id}/evidence": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Register Task Evidence
+         * @description Register proof/evidence for an external task.
+         */
+        post: operations["register_task_evidence_api_v1_tasks_tasks__task_id__evidence_post"];
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -6308,6 +6605,63 @@ export interface components {
             year: number;
         };
         /**
+         * DREPeriodClosingResponse
+         * @description Monthly DRE closing and supervisory review status.
+         */
+        DREPeriodClosingResponse: {
+            /** Company Id */
+            company_id: number;
+            /** Created At */
+            created_at?: string | null;
+            /** Id */
+            id?: number | null;
+            /** Margin Snapshot */
+            margin_snapshot?: string | null;
+            /** Month */
+            month: number;
+            /** Net Profit Snapshot */
+            net_profit_snapshot?: string | null;
+            /** Net Revenue Snapshot */
+            net_revenue_snapshot?: string | null;
+            /** Presented At */
+            presented_at?: string | null;
+            /** Presented By */
+            presented_by?: string | null;
+            /** Presented By Name */
+            presented_by_name?: string | null;
+            /** Review Decision */
+            review_decision?: string | null;
+            /** Review Notes */
+            review_notes?: string | null;
+            /** Reviewed At */
+            reviewed_at?: string | null;
+            /** Reviewed By */
+            reviewed_by?: string | null;
+            /** Reviewed By Name */
+            reviewed_by_name?: string | null;
+            /**
+             * Status
+             * @default draft
+             * @enum {string}
+             */
+            status: "draft" | "in_review" | "changes_requested" | "approved" | "presented";
+            /** Submitted At */
+            submitted_at?: string | null;
+            /** Submitted By */
+            submitted_by?: string | null;
+            /** Submitted By Name */
+            submitted_by_name?: string | null;
+            /** Updated At */
+            updated_at?: string | null;
+            /** Year */
+            year: number;
+        };
+        /** DREPresentRequest */
+        DREPresentRequest: {
+            /** Notes */
+            notes?: string | null;
+        };
+        /**
          * DREResponse
          * @description Single-month DRE response.
          */
@@ -6334,6 +6688,16 @@ export interface components {
             taxes_mode: string;
             /** Year */
             year: number;
+        };
+        /** DREReviewDecisionRequest */
+        DREReviewDecisionRequest: {
+            /**
+             * Decision
+             * @enum {string}
+             */
+            decision: "approve" | "changes_requested" | "reopen";
+            /** Notes */
+            notes?: string | null;
         };
         /** DRESubcategoryCreate */
         DRESubcategoryCreate: {
@@ -6379,6 +6743,32 @@ export interface components {
             label?: string | null;
             /** Sort Order */
             sort_order?: number | null;
+        };
+        /** DRESubmitReviewRequest */
+        DRESubmitReviewRequest: {
+            /** Notes */
+            notes?: string | null;
+        };
+        /** DREYearSummaryItem */
+        DREYearSummaryItem: {
+            closing?: components["schemas"]["DREPeriodClosingResponse"] | null;
+            /** Month */
+            month: number;
+            /** Month Name */
+            month_name: string;
+            /** Net Income */
+            net_income?: number | null;
+            /** Net Revenue */
+            net_revenue?: number | null;
+            /** Profit Margin */
+            profit_margin?: number | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "draft" | "in_review" | "changes_requested" | "approved" | "presented";
+            /** Year */
+            year: number;
         };
         /** DailyMetricPoint */
         DailyMetricPoint: {
@@ -6636,6 +7026,352 @@ export interface components {
             server_time: string;
             /** Timezone */
             timezone: string;
+        };
+        /**
+         * ForecastComparisonRequest
+         * @description Input for comparing several providers on the same historical window.
+         */
+        ForecastComparisonRequest: {
+            /** Channel */
+            channel?: string | null;
+            /**
+             * End Date
+             * Format: date
+             */
+            end_date: string;
+            /**
+             * Frequency
+             * @default W
+             */
+            frequency: string;
+            /**
+             * Horizon
+             * @description Number of future periods
+             */
+            horizon: number;
+            /**
+             * Include Empty
+             * @default true
+             */
+            include_empty: boolean;
+            /**
+             * Include Terminal Statuses
+             * @default false
+             */
+            include_terminal_statuses: boolean;
+            /** Min Train Size */
+            min_train_size?: number | null;
+            /**
+             * Providers
+             * @default [
+             *       "seasonal_naive",
+             *       "moving_average",
+             *       "ets",
+             *       "croston_sba"
+             *     ]
+             */
+            providers: string[];
+            /**
+             * Quantiles
+             * @default [
+             *       0.1,
+             *       0.2,
+             *       0.3,
+             *       0.4,
+             *       0.5,
+             *       0.6,
+             *       0.7,
+             *       0.8,
+             *       0.9
+             *     ]
+             */
+            quantiles: number[];
+            /**
+             * Seasonal Period
+             * @description Optional seasonal period override
+             */
+            seasonal_period?: number | null;
+            /**
+             * Sku
+             * @description SKU or material code to compare
+             */
+            sku: string;
+            /**
+             * Start Date
+             * Format: date
+             */
+            start_date: string;
+            /**
+             * Step
+             * @default 1
+             */
+            step: number;
+            /**
+             * Target Coverage
+             * @default 0.8
+             */
+            target_coverage: number;
+        };
+        /**
+         * ForecastComparisonResponse
+         * @description JSON response containing the source series and provider ranking.
+         */
+        ForecastComparisonResponse: {
+            /** Comparison */
+            comparison: {
+                [key: string]: unknown;
+            };
+            /** Metadata */
+            metadata?: {
+                [key: string]: unknown;
+            };
+            /** Series */
+            series: {
+                [key: string]: unknown;
+            };
+        };
+        /**
+         * ForecastProviderResponse
+         * @description Public provider capability advertised to the UI and agents.
+         */
+        ForecastProviderResponse: {
+            /** Provider */
+            provider: string;
+            /** Version */
+            version: string;
+        };
+        /**
+         * ForecastRecommendationRequest
+         * @description Forecast request with read-only replenishment policy inputs.
+         */
+        ForecastRecommendationRequest: {
+            /** Channel */
+            channel?: string | null;
+            /** Current Stock */
+            current_stock: number;
+            /**
+             * End Date
+             * Format: date
+             */
+            end_date: string;
+            /**
+             * Frequency
+             * @default W
+             */
+            frequency: string;
+            /**
+             * Horizon
+             * @description Number of future periods
+             */
+            horizon: number;
+            /**
+             * Inbound By Period
+             * @default []
+             */
+            inbound_by_period: number[];
+            /**
+             * Include Empty
+             * @default true
+             */
+            include_empty: boolean;
+            /**
+             * Include Terminal Statuses
+             * @default false
+             */
+            include_terminal_statuses: boolean;
+            /** Lead Time Periods */
+            lead_time_periods: number;
+            /**
+             * Min Order Quantity
+             * @default 0
+             */
+            min_order_quantity: number;
+            /** Min Train Size */
+            min_train_size?: number | null;
+            /**
+             * Order Multiple
+             * @default 1
+             */
+            order_multiple: number;
+            /**
+             * Provider
+             * @default seasonal_naive
+             */
+            provider: string;
+            /**
+             * Quantiles
+             * @default [
+             *       0.1,
+             *       0.2,
+             *       0.3,
+             *       0.4,
+             *       0.5,
+             *       0.6,
+             *       0.7,
+             *       0.8,
+             *       0.9
+             *     ]
+             */
+            quantiles: number[];
+            /**
+             * Review Periods
+             * @default 1
+             */
+            review_periods: number;
+            /**
+             * Run Backtest
+             * @default true
+             */
+            run_backtest: boolean;
+            /**
+             * Seasonal Period
+             * @description Optional seasonal period override
+             */
+            seasonal_period?: number | null;
+            /**
+             * Service Level
+             * @default 0.9
+             */
+            service_level: number;
+            /**
+             * Sku
+             * @description SKU or material code to forecast
+             */
+            sku: string;
+            /**
+             * Start Date
+             * Format: date
+             */
+            start_date: string;
+            /**
+             * Step
+             * @default 1
+             */
+            step: number;
+        };
+        /**
+         * ForecastRecommendationResponse
+         * @description JSON response combining forecast evidence and replenishment signal.
+         */
+        ForecastRecommendationResponse: {
+            /** Forecast */
+            forecast: {
+                [key: string]: unknown;
+            };
+            /** Metadata */
+            metadata?: {
+                [key: string]: unknown;
+            };
+            /** Recommendation */
+            recommendation: {
+                [key: string]: unknown;
+            };
+            /** Series */
+            series: {
+                [key: string]: unknown;
+            };
+        };
+        /**
+         * ForecastRunRequest
+         * @description Input for one tenant-scoped, read-only forecast run.
+         */
+        ForecastRunRequest: {
+            /** Channel */
+            channel?: string | null;
+            /**
+             * End Date
+             * Format: date
+             */
+            end_date: string;
+            /**
+             * Frequency
+             * @default W
+             */
+            frequency: string;
+            /**
+             * Horizon
+             * @description Number of future periods
+             */
+            horizon: number;
+            /**
+             * Include Empty
+             * @default true
+             */
+            include_empty: boolean;
+            /**
+             * Include Terminal Statuses
+             * @default false
+             */
+            include_terminal_statuses: boolean;
+            /** Min Train Size */
+            min_train_size?: number | null;
+            /**
+             * Provider
+             * @default seasonal_naive
+             */
+            provider: string;
+            /**
+             * Quantiles
+             * @default [
+             *       0.1,
+             *       0.2,
+             *       0.3,
+             *       0.4,
+             *       0.5,
+             *       0.6,
+             *       0.7,
+             *       0.8,
+             *       0.9
+             *     ]
+             */
+            quantiles: number[];
+            /**
+             * Run Backtest
+             * @default true
+             */
+            run_backtest: boolean;
+            /**
+             * Seasonal Period
+             * @description Optional seasonal period override
+             */
+            seasonal_period?: number | null;
+            /**
+             * Sku
+             * @description SKU or material code to forecast
+             */
+            sku: string;
+            /**
+             * Start Date
+             * Format: date
+             */
+            start_date: string;
+            /**
+             * Step
+             * @default 1
+             */
+            step: number;
+        };
+        /**
+         * ForecastRunResponse
+         * @description JSON response shared by the UI, agents and future integrations.
+         */
+        ForecastRunResponse: {
+            /** Backtest */
+            backtest?: {
+                [key: string]: unknown;
+            } | null;
+            /** Forecast */
+            forecast: {
+                [key: string]: unknown;
+            };
+            /** Metadata */
+            metadata?: {
+                [key: string]: unknown;
+            };
+            /** Series */
+            series: {
+                [key: string]: unknown;
+            };
         };
         /** FunctionAssignmentCreate */
         FunctionAssignmentCreate: {
@@ -7995,6 +8731,28 @@ export interface components {
             /** Operation Id */
             operation_id: number;
         };
+        /** OperationReviewDecisionRequest */
+        OperationReviewDecisionRequest: {
+            /**
+             * Decision
+             * @description Decisão da supervisão.
+             * @enum {string}
+             */
+            decision: "approve" | "changes_requested" | "reopen";
+            /**
+             * Notes
+             * @description Parecer técnico ou apontamento de ajustes necessários.
+             */
+            notes?: string | null;
+        };
+        /** OperationSubmitReviewRequest */
+        OperationSubmitReviewRequest: {
+            /**
+             * Notes
+             * @description Observações do solicitante para a revisão.
+             */
+            notes?: string | null;
+        };
         /** OrganizationFunctionCreate */
         OrganizationFunctionCreate: {
             /** Description */
@@ -8037,6 +8795,15 @@ export interface components {
             is_active?: boolean | null;
             /** Name */
             name?: string | null;
+        };
+        /** OrganizationOverviewResponse */
+        OrganizationOverviewResponse: {
+            /** Function Assignments */
+            function_assignments: components["schemas"]["FunctionAssignmentResponse"][];
+            /** Responsibility Assignments */
+            responsibility_assignments: components["schemas"]["ResponsibilityAssignmentResponse"][];
+            /** Team Memberships */
+            team_memberships: components["schemas"]["TeamMembershipResponse"][];
         };
         /** PermissionResponse */
         PermissionResponse: {
@@ -9722,6 +10489,39 @@ export interface components {
             /** Starts At */
             starts_at?: string | null;
         };
+        /** ResponsibilityAssignmentResponse */
+        ResponsibilityAssignmentResponse: {
+            /** Assignment Kind */
+            assignment_kind: string;
+            /** Company Id */
+            company_id: number;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Ends At */
+            ends_at?: string | null;
+            /** Granted By */
+            granted_by?: string | null;
+            /** Id */
+            id: number;
+            /** Is Active */
+            is_active: boolean;
+            /** Reason */
+            reason?: string | null;
+            /** Responsibility Id */
+            responsibility_id: number;
+            /** Starts At */
+            starts_at?: string | null;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+            /** User Id */
+            user_id: string;
+        };
         /** ResponsibilityCreate */
         ResponsibilityCreate: {
             /** Capability Ids */
@@ -9959,6 +10759,19 @@ export interface components {
             start_month: number;
             /** Start Year */
             start_year: number;
+        };
+        /** SOPConsolidatedMonthTotal */
+        SOPConsolidatedMonthTotal: {
+            /** Container 40Hc Count */
+            container_40hc_count: number;
+            /** Month */
+            month: number;
+            /** Total Cbm */
+            total_cbm: number;
+            /** Total Purchase Qty */
+            total_purchase_qty: number;
+            /** Year */
+            year: number;
         };
         /** SOPFinancialSummary */
         SOPFinancialSummary: {
@@ -11442,6 +12255,16 @@ export interface components {
             edit_lock_at?: string | null;
             /** Edit Lock User Id */
             edit_lock_user_id?: string | null;
+            /** Evidence Protocol */
+            evidence_protocol?: string | null;
+            /** Evidence Registered At */
+            evidence_registered_at?: string | null;
+            /** Evidence Registered By */
+            evidence_registered_by?: string | null;
+            /** Evidence Text */
+            evidence_text?: string | null;
+            /** Evidence Url */
+            evidence_url?: string | null;
             /** Owner Id */
             owner_id?: string | null;
             /**
@@ -11451,6 +12274,11 @@ export interface components {
             priority: string;
             /** Project */
             project?: string | null;
+            /**
+             * Requires Evidence
+             * @default false
+             */
+            requires_evidence: boolean;
             /** Responsibility Id */
             responsibility_id?: number | null;
             /** Start Date */
@@ -11460,7 +12288,7 @@ export interface components {
              * @default todo
              * @enum {string}
              */
-            status: "backlog" | "inbox" | "planned" | "todo" | "in_progress" | "review" | "blocked" | "done" | "canceled";
+            status: "backlog" | "inbox" | "planned" | "todo" | "in_progress" | "waiting_third_party" | "review" | "blocked" | "done" | "canceled";
             /** Subtasks */
             subtasks?: components["schemas"]["SubtaskSchema"][];
             /** Tags */
@@ -11474,6 +12302,10 @@ export interface components {
              * @default general
              */
             visibility_scope: string;
+            /** Waiting Third Party Entity */
+            waiting_third_party_entity?: string | null;
+            /** Waiting Third Party Since */
+            waiting_third_party_since?: string | null;
         };
         /**
          * TaskDependencyCreate
@@ -11508,6 +12340,18 @@ export interface components {
             id: number;
             /** Task Id */
             task_id: number;
+        };
+        /**
+         * TaskEvidenceRegister
+         * @description Payload for registering evidence on an external task.
+         */
+        TaskEvidenceRegister: {
+            /** Evidence Protocol */
+            evidence_protocol?: string | null;
+            /** Evidence Text */
+            evidence_text?: string | null;
+            /** Evidence Url */
+            evidence_url?: string | null;
         };
         /** TaskFocusPlanResponse */
         TaskFocusPlanResponse: {
@@ -11554,6 +12398,27 @@ export interface components {
             objective?: string | null;
             /** Source */
             source?: ("manual" | "ai" | "imported") | null;
+        };
+        /**
+         * TaskRedistributionSuggestionResponse
+         * @description A non-mutating recommendation for an actionable shared task.
+         */
+        TaskRedistributionSuggestionResponse: {
+            /** Candidates */
+            candidates?: components["schemas"]["TaskWorkloadResponse"][];
+            /**
+             * Generated At
+             * Format: date-time
+             */
+            generated_at: string;
+            /** Reason */
+            reason: string;
+            /** Task Id */
+            task_id: number;
+            /** Task Title */
+            task_title: string;
+            /** Team Id */
+            team_id?: string | null;
         };
         /**
          * TaskResponse
@@ -11605,6 +12470,16 @@ export interface components {
             edit_lock_at?: string | null;
             /** Edit Lock User Id */
             edit_lock_user_id?: string | null;
+            /** Evidence Protocol */
+            evidence_protocol?: string | null;
+            /** Evidence Registered At */
+            evidence_registered_at?: string | null;
+            /** Evidence Registered By */
+            evidence_registered_by?: string | null;
+            /** Evidence Text */
+            evidence_text?: string | null;
+            /** Evidence Url */
+            evidence_url?: string | null;
             /** Id */
             id: number;
             /** Owner Id */
@@ -11616,6 +12491,11 @@ export interface components {
             priority: string;
             /** Project */
             project?: string | null;
+            /**
+             * Requires Evidence
+             * @default false
+             */
+            requires_evidence: boolean;
             /** Responsibility Id */
             responsibility_id?: number | null;
             /** Start Date */
@@ -11625,7 +12505,7 @@ export interface components {
              * @default todo
              * @enum {string}
              */
-            status: "backlog" | "inbox" | "planned" | "todo" | "in_progress" | "review" | "blocked" | "done" | "canceled";
+            status: "backlog" | "inbox" | "planned" | "todo" | "in_progress" | "waiting_third_party" | "review" | "blocked" | "done" | "canceled";
             /** Subtasks */
             subtasks?: components["schemas"]["SubtaskSchema"][];
             /** Tags */
@@ -11646,6 +12526,10 @@ export interface components {
              * @default general
              */
             visibility_scope: string;
+            /** Waiting Third Party Entity */
+            waiting_third_party_entity?: string | null;
+            /** Waiting Third Party Since */
+            waiting_third_party_since?: string | null;
         };
         /** TaskResponsibilitySchema */
         TaskResponsibilitySchema: {
@@ -11706,6 +12590,12 @@ export interface components {
             edit_lock_at?: string | null;
             /** Edit Lock User Id */
             edit_lock_user_id?: string | null;
+            /** Evidence Protocol */
+            evidence_protocol?: string | null;
+            /** Evidence Text */
+            evidence_text?: string | null;
+            /** Evidence Url */
+            evidence_url?: string | null;
             /**
              * Expected Version
              * @description Versão lida pelo cliente antes da mutação.
@@ -11717,12 +12607,14 @@ export interface components {
             priority?: string | null;
             /** Project */
             project?: string | null;
+            /** Requires Evidence */
+            requires_evidence?: boolean | null;
             /** Responsibility Id */
             responsibility_id?: number | null;
             /** Start Date */
             start_date?: string | null;
             /** Status */
-            status?: ("backlog" | "inbox" | "planned" | "todo" | "in_progress" | "review" | "blocked" | "done" | "canceled") | null;
+            status?: ("backlog" | "inbox" | "planned" | "todo" | "in_progress" | "waiting_third_party" | "review" | "blocked" | "done" | "canceled") | null;
             /** Subtasks */
             subtasks?: components["schemas"]["SubtaskSchema"][] | null;
             /** Tags */
@@ -11733,6 +12625,42 @@ export interface components {
             title?: string | null;
             /** Visibility Scope */
             visibility_scope?: string | null;
+            /** Waiting Third Party Entity */
+            waiting_third_party_entity?: string | null;
+            /** Waiting Third Party Since */
+            waiting_third_party_since?: string | null;
+        };
+        /**
+         * TaskWorkloadResponse
+         * @description Deterministic workload projection used by supervisory suggestions.
+         */
+        TaskWorkloadResponse: {
+            /**
+             * Active Tasks
+             * @default 0
+             */
+            active_tasks: number;
+            /** Avatar */
+            avatar?: string | null;
+            /**
+             * Due Soon Tasks
+             * @default 0
+             */
+            due_soon_tasks: number;
+            /** Name */
+            name: string;
+            /**
+             * Overdue Tasks
+             * @default 0
+             */
+            overdue_tasks: number;
+            /** User Id */
+            user_id: string;
+            /**
+             * Workload Score
+             * @default 0
+             */
+            workload_score: number;
         };
         /** TeamCreate */
         TeamCreate: {
@@ -13528,6 +14456,179 @@ export interface operations {
             };
         };
     };
+    list_dre_periods_api_v1_finance_dre_periods_get: {
+        parameters: {
+            query?: {
+                year?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DREYearSummaryItem"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_dre_period_closing_api_v1_finance_dre_periods__year___month__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                year: number;
+                month: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DREPeriodClosingResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    decide_dre_review_api_v1_finance_dre_periods__year___month__decide_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                year: number;
+                month: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DREReviewDecisionRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DREPeriodClosingResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    present_dre_api_v1_finance_dre_periods__year___month__present_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                year: number;
+                month: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["DREPresentRequest"] | null;
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DREPeriodClosingResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    submit_dre_for_review_api_v1_finance_dre_periods__year___month__submit_review_post: {
+        parameters: {
+            query?: {
+                exclude_air_fryer?: boolean;
+            };
+            header?: never;
+            path: {
+                year: number;
+                month: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["DRESubmitReviewRequest"] | null;
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DREPeriodClosingResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     list_dre_subcategories_api_v1_finance_dre_subcategories_get: {
         parameters: {
             query?: never;
@@ -14424,6 +15525,125 @@ export interface operations {
                 };
                 content: {
                     "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    compare_forecast_api_v1_forecasting_compare_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ForecastComparisonRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ForecastComparisonResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_forecast_api_v1_forecasting_forecast_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ForecastRunRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ForecastRunResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_forecast_providers_api_v1_forecasting_providers_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ForecastProviderResponse"][];
+                };
+            };
+        };
+    };
+    create_purchase_recommendation_api_v1_forecasting_recommendation_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ForecastRecommendationRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ForecastRecommendationResponse"];
                 };
             };
             /** @description Validation Error */
@@ -16076,6 +17296,26 @@ export interface operations {
             };
         };
     };
+    get_organization_overview_api_v1_organization_overview_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrganizationOverviewResponse"];
+                };
+            };
+        };
+    };
     list_responsibilities_api_v1_organization_responsibilities_get: {
         parameters: {
             query?: never;
@@ -17407,6 +18647,41 @@ export interface operations {
             };
         };
     };
+    decide_operation_review_api_v1_purchase_operations__operation_id__decide_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                operation_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OperationReviewDecisionRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportOperationResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     get_definitive_costs_api_v1_purchase_operations__operation_id__definitive_costs_get: {
         parameters: {
             query?: never;
@@ -17767,6 +19042,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    submit_operation_for_review_api_v1_purchase_operations__operation_id__submit_review_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                operation_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["OperationSubmitReviewRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportOperationResponse"];
                 };
             };
             /** @description Validation Error */
@@ -19534,6 +20844,40 @@ export interface operations {
             };
         };
     };
+    get_sop_consolidated_monthly_totals_api_v1_sales_sop_consolidated_monthly_totals_get: {
+        parameters: {
+            query: {
+                start_year: number;
+                start_month: number;
+                end_year: number;
+                end_month: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SOPConsolidatedMonthTotal"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     export_planned_purchases_api_v1_sales_sop_export_purchase_post: {
         parameters: {
             query?: never;
@@ -20966,6 +22310,39 @@ export interface operations {
             };
         };
     };
+    list_redistribution_suggestions_api_v1_tasks_redistribution_suggestions_get: {
+        parameters: {
+            query?: {
+                task_id?: number | null;
+                team_id?: string | null;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaskRedistributionSuggestionResponse"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     list_task_responsibilities_api_v1_tasks_responsibilities_get: {
         parameters: {
             query?: {
@@ -21526,6 +22903,41 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    register_task_evidence_api_v1_tasks_tasks__task_id__evidence_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                task_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TaskEvidenceRegister"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaskResponse"];
+                };
             };
             /** @description Validation Error */
             422: {

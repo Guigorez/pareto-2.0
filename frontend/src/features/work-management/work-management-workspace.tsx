@@ -32,7 +32,7 @@ import { KanbanBoard } from "./kanban-board"
 import { BoardCreator } from "./board-creator"
 import { TasksHeader } from "./tasks-header"
 import type { WorkFilters, WorkItem, WorkItemPriority, WorkItemScope, WorkItemStatus, WorkspaceView } from "./types"
-import { useMyWorkTeams, useSupervisionQueue, useTaskResponsibilities, useUpdateWorkItem, useWorkItems, useWorkTags } from "./use-work-items"
+import { useMyWorkTeams, useRedistributionSuggestions, useSupervisionQueue, useTaskResponsibilities, useUpdateWorkItem, useWorkItems, useWorkTags } from "./use-work-items"
 import { WorkItemEditor } from "./work-item-editor"
 import { WorkList } from "./work-list"
 import { WorkTable } from "./work-table"
@@ -84,7 +84,10 @@ function filterWorkItems(items: WorkItem[], filters: WorkFilters, actorIds: Set<
   const selectedTag = filters.tag === "all" ? null : filters.tag.toLocaleLowerCase("pt-BR")
   return items
     .filter((item) => {
-      if ((item.board_id ?? null) !== boardId) return false
+      // No board selected means the consolidated workspace: include both
+      // legacy unassigned work and tasks already attached to a board. A board
+      // created in this session can still be selected to narrow the view.
+      if (boardId !== null && (item.board_id ?? null) !== boardId) return false
       if (filters.scope !== "all" && item.visibility_scope !== filters.scope) return false
       if (filters.priority !== "all" && item.priority !== filters.priority) return false
       if (selectedTag && !item.tags.some((tag) => tag.toLocaleLowerCase("pt-BR") === selectedTag)) return false
@@ -143,6 +146,7 @@ export default function WorkManagementWorkspace() {
   const canManageTags = currentUser?.is_superuser || capabilitySet.has("tasks.tags_manage")
   const canSupervise = Boolean(currentUser?.is_superuser || capabilitySet.has("tasks.assign") || capabilitySet.has("tasks.approve"))
   const supervisionQueueQuery = useSupervisionQueue(canSupervise)
+  const redistributionSuggestionsQuery = useRedistributionSuggestions(canSupervise)
 
   const actorIds = useMemo(
     () => new Set([currentUser?.id, currentUser?.db_id].filter((id): id is string => Boolean(id))),
@@ -158,7 +162,7 @@ export default function WorkManagementWorkspace() {
   const availableTags = useMemo(() => {
     const tagsByKey = new Map<string, string>()
     items.forEach((item) => {
-      if ((item.board_id ?? null) !== selectedBoardId) return
+      if (selectedBoardId !== null && (item.board_id ?? null) !== selectedBoardId) return
       item.tags.forEach((tag) => {
         const cleanedTag = tag.trim()
         const key = cleanedTag.toLocaleLowerCase("pt-BR")
@@ -168,7 +172,10 @@ export default function WorkManagementWorkspace() {
     return [...tagsByKey.values()].toSorted((a, b) => a.localeCompare(b, "pt-BR"))
   }, [items, selectedBoardId])
   const filteredItems = useMemo(() => filterWorkItems(items, filters, actorIds, selectedBoardId), [actorIds, filters, items, selectedBoardId])
-  const boardItems = useMemo(() => items.filter((item) => (item.board_id ?? null) === selectedBoardId), [items, selectedBoardId])
+  const boardItems = useMemo(
+    () => selectedBoardId === null ? items : items.filter((item) => item.board_id === selectedBoardId),
+    [items, selectedBoardId],
+  )
 
   const statusCounts = useMemo(() => {
     const counts: Partial<Record<WorkItemStatus, number>> = {}
@@ -510,7 +517,11 @@ export default function WorkManagementWorkspace() {
       </Sheet>
 
       {canSupervise && !supervisionQueueQuery.isError ? (
-        <SupervisionQueue items={supervisionQueueQuery.data ?? []} onOpen={openItem} />
+        <SupervisionQueue
+          items={supervisionQueueQuery.data ?? []}
+          suggestions={redistributionSuggestionsQuery.data ?? []}
+          onOpen={openItem}
+        />
       ) : null}
 
       {/* ── 3. Tratamento de Erro e Loading ── */}

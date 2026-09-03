@@ -239,6 +239,29 @@ class TaskResponse(TaskBase):
     model_config = ConfigDict(from_attributes=True)
 
 
+class TaskWorkloadResponse(BaseModel):
+    """Deterministic workload projection used by supervisory suggestions."""
+
+    user_id: str
+    name: str
+    avatar: Optional[str] = None
+    active_tasks: int = 0
+    overdue_tasks: int = 0
+    due_soon_tasks: int = 0
+    workload_score: int = 0
+
+
+class TaskRedistributionSuggestionResponse(BaseModel):
+    """A non-mutating recommendation for an actionable shared task."""
+
+    task_id: int
+    task_title: str
+    team_id: Optional[str] = None
+    reason: str
+    candidates: List[TaskWorkloadResponse] = Field(default_factory=list)
+    generated_at: datetime
+
+
 # =============================================================================
 # BOARD SCHEMAS
 # =============================================================================

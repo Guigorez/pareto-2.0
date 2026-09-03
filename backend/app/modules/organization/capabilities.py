@@ -111,6 +111,7 @@ IMPLEMENTED_CAPABILITY_KEYS = frozenset(
         "tasks.columns_manage",
         "tasks.tags_manage",
         "tasks.calendar_manage",
+        "tasks.focus_ai_suggest",
         "procurement.taxes_manage",
         "procurement.orders_manage",
         "procurement.operations_manage",

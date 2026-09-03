@@ -1,8 +1,24 @@
 from datetime import date, timedelta
+from unittest.mock import AsyncMock
 
+import pytest
+
+from app.modules.organization.authorization import CapabilityGrant, EffectiveAccess
+from app.modules.tasks import focus_copilot
 from app.modules.tasks.focus_copilot import _normalize_suggestion
 from app.modules.tasks.focus_service import _context_next_action, _context_risks, _context_subtasks
 from app.modules.tasks.models import Task
+
+
+class _ActivitySession:
+    def __init__(self) -> None:
+        self.added = []
+
+    def add(self, value) -> None:
+        self.added.append(value)
+
+    async def flush(self) -> None:
+        return None
 
 
 def test_copilot_normalizes_output_without_accepting_fabricated_evidence() -> None:
@@ -49,3 +65,49 @@ def test_deterministic_task_context_flags_blocked_overdue_and_missing_owner() ->
     assert subtasks == [{"id": "step-1", "title": "Validar lote", "completed": False}]
     assert {risk["code"] for risk in risks} == {"unassigned", "blocked", "overdue"}
     assert _context_next_action(task, None) == "Validar lote"
+
+
+@pytest.mark.asyncio
+async def test_copilot_requires_explicit_capability_and_audits_success(monkeypatch: pytest.MonkeyPatch) -> None:
+    task = Task(company_id=1, title="Conferir etiquetas", visibility_scope="general")
+    actor = {
+        "id": "operator-1",
+        "role": "user",
+        "team_ids": [],
+        "is_superuser": False,
+        "organization_access": EffectiveAccess(
+            "operator-1",
+            1,
+            [
+                CapabilityGrant("tasks.edit"),
+                CapabilityGrant("tasks.focus_ai_suggest"),
+            ],
+        ),
+    }
+    session = _ActivitySession()
+    monkeypatch.setattr(focus_copilot, "_get_visible_task", AsyncMock(return_value=task))
+    monkeypatch.setattr(
+        focus_copilot,
+        "get_task_context",
+        AsyncMock(return_value={"context_version": "3"}),
+    )
+    monkeypatch.setattr(
+        focus_copilot.GuilherminaLLMClient,
+        "call_llm",
+        AsyncMock(return_value={"objective": "Etiquetas conferidas"}),
+    )
+
+    suggestion = await focus_copilot.suggest_focus_plan(session, 1, actor, 10)
+
+    assert suggestion.objective == "Etiquetas conferidas"
+    assert len(session.added) == 1
+    assert session.added[0].event_type == "focus_copilot_suggested"
+    assert session.added[0].source_client == "ai"
+
+    actor["organization_access"] = EffectiveAccess(
+        "operator-1",
+        1,
+        [CapabilityGrant("tasks.edit")],
+    )
+    with pytest.raises(PermissionError, match="sugestões de IA"):
+        await focus_copilot.suggest_focus_plan(session, 1, actor, 10)

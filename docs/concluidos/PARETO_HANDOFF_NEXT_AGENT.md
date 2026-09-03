@@ -1053,3 +1053,53 @@ visualização e a normalização física dos papéis legados foi executada e
 auditada. A parametrização ainda requer validação autenticada ponta a ponta e
 revisão dos guards legados restantes.
 
+## 18. Fechamento da primeira camada determinística (03/09/2026)
+
+Além do estado descrito acima, a camada de tarefas recebeu os seguintes
+reforços:
+
+- `GET /api/v1/tasks/redistribution-suggestions` calcula sugestões de
+  redistribuição sem alterar atribuições. A seleção é limitada à empresa,
+  respeita a autoridade por equipe/tarefa, exclui tarefas pessoais, considera
+  tarefas sem responsável ou atrasadas e ranqueia candidatos por carga ativa,
+  atrasos e vencimentos nos próximos três dias.
+- A fila de supervisão do Kanban consome essa projeção e mostra até dois
+  candidatos como orientação. A atribuição continua sendo uma ação explícita
+  no editor; não existe redistribuição automática.
+- O copiloto do Modo Foco agora exige a capacidade explícita
+  `tasks.focus_ai_suggest`, além de edição autorizada da tarefa. Cada chamada
+  bem-sucedida gera apenas um evento `focus_copilot_suggested` com provedor,
+  modelo, quantidade de critérios/riscos e versão do contexto. Prompt, texto
+  da tarefa e resposta da IA não são persistidos como auditoria.
+- A capacidade `tasks.focus_ai_suggest` foi marcada como implementada no
+  catálogo; ela pode ser atribuída pela tela de responsabilidades/papéis.
+- O Kanban mantém a visualização consolidada quando nenhum quadro está
+  selecionado, incluindo tarefas legadas sem `board_id`; ao criar um quadro,
+  o novo quadro continua sendo selecionado para o próximo trabalho.
+- Todas as escritas de configuração (`/config`, lote e recálculo de impostos)
+  agora exigem `config.manage` ou o superusuário explícito e geram auditoria
+  sem valores sensíveis. O guard comum de quadros/etiquetas/calendário também
+  reconhece somente o bypass explícito de superusuário.
+- O OpenAPI e os tipos gerados do frontend foram regenerados. Validações finais:
+  `118 passed`, `ruff` direcionado sem erros, `npm run typecheck` sem erros e
+  `generate_openapi.py --check` aprovado. O build Next.js continua dependente
+  de acesso de rede para baixar as fontes Geist; a falha observada foi apenas
+  essa indisponibilidade externa.
+
+### 18.1 Pendências reais antes de produção
+
+1. Executar E2E autenticado com tokens reais de Guilherme, Bruno, André,
+   Camila, Caio, Carlos, Fernando e Welington, conferindo 403/404/409/423 e
+   os estados somente-leitura no navegador.
+2. Atribuir `tasks.focus_ai_suggest` às responsabilidades/papéis desejados
+   (por exemplo, somente pessoas que podem executar e revisar tarefas) e
+   validar uma chamada com a chave do provedor configurada.
+3. Revisar/migrar os últimos routers legados que ainda usam
+   `RequirePermission`, especialmente quando uma página passar a depender da
+   matriz operacional nova.
+4. Fazer deploy/manual reconcile dos fluxos de auditoria, Guardian e vendas;
+   esses passos dependem do ambiente cloud e não podem ser validados apenas
+   pela suíte local.
+5. Só depois dos testes acima construir o widget Windows consumindo as mesmas
+   rotas e o mesmo contexto autorizado do frontend.
+

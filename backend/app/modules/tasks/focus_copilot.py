@@ -9,7 +9,9 @@ import json
 from typing import Any
 
 from app.modules.guilhermina.core.llm_client import GuilherminaLLMClient
+from app.modules.tasks import service as task_service
 from app.modules.tasks.focus_schemas import FocusCopilotSuggestionResponse
+from app.modules.tasks.focus_models import TaskActivity
 from app.modules.tasks.focus_service import (
     _actor_can_edit,
     _get_visible_task,
@@ -114,6 +116,13 @@ async def suggest_focus_plan(
     task = await _get_visible_task(db, company_id, task_id, actor)
     if not task:
         raise LookupError("Task not found")
+    if not actor.get("is_superuser") and not task_service._organization_task_allows(  # noqa: SLF001 - shared task policy
+        actor.get("organization_access"),
+        task,
+        "tasks.focus_ai_suggest",
+        actor_id=actor["id"],
+    ):
+        raise PermissionError("Você não tem permissão para solicitar sugestões de IA.")
     if not _actor_can_edit(task, actor):
         raise PermissionError("Você não pode solicitar um plano para esta tarefa.")
 
@@ -140,4 +149,22 @@ async def suggest_focus_plan(
     )
     if not isinstance(raw, dict) or raw.get("error"):
         raise RuntimeError("O copiloto não retornou uma sugestão válida.")
-    return _normalize_suggestion(task_id, raw)
+    suggestion = _normalize_suggestion(task_id, raw)
+    # Keep observability without persisting the prompt, task text or model
+    # output. This is an audit trail of the assisted action, not a second plan.
+    db.add(TaskActivity(
+        company_id=company_id,
+        task_id=task_id,
+        actor_id=str(actor["id"]),
+        event_type="focus_copilot_suggested",
+        source_client="ai",
+        payload=task_service.serialize_json_field({
+            "provider": suggestion.provider,
+            "model": suggestion.model,
+            "criteria_count": len(suggestion.completion_criteria),
+            "risk_count": len(suggestion.risks),
+            "context_version": context.get("context_version"),
+        }),
+    ))
+    await db.flush()
+    return suggestion

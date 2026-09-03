@@ -3915,6 +3915,255 @@
         "title": "DREMonthColumn",
         "type": "object"
       },
+      "DREPeriodClosingResponse": {
+        "description": "Monthly DRE closing and supervisory review status.",
+        "properties": {
+          "company_id": {
+            "title": "Company Id",
+            "type": "integer"
+          },
+          "created_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created At"
+          },
+          "id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Id"
+          },
+          "margin_snapshot": {
+            "anyOf": [
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Margin Snapshot"
+          },
+          "month": {
+            "title": "Month",
+            "type": "integer"
+          },
+          "net_profit_snapshot": {
+            "anyOf": [
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Net Profit Snapshot"
+          },
+          "net_revenue_snapshot": {
+            "anyOf": [
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Net Revenue Snapshot"
+          },
+          "presented_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Presented At"
+          },
+          "presented_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Presented By"
+          },
+          "presented_by_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Presented By Name"
+          },
+          "review_decision": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Review Decision"
+          },
+          "review_notes": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Review Notes"
+          },
+          "reviewed_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reviewed At"
+          },
+          "reviewed_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reviewed By"
+          },
+          "reviewed_by_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reviewed By Name"
+          },
+          "status": {
+            "default": "draft",
+            "enum": [
+              "draft",
+              "in_review",
+              "changes_requested",
+              "approved",
+              "presented"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "submitted_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Submitted At"
+          },
+          "submitted_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Submitted By"
+          },
+          "submitted_by_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Submitted By Name"
+          },
+          "updated_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Updated At"
+          },
+          "year": {
+            "title": "Year",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "company_id",
+          "year",
+          "month"
+        ],
+        "title": "DREPeriodClosingResponse",
+        "type": "object"
+      },
+      "DREPresentRequest": {
+        "properties": {
+          "notes": {
+            "anyOf": [
+              {
+                "maxLength": 1000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes"
+          }
+        },
+        "title": "DREPresentRequest",
+        "type": "object"
+      },
       "DREResponse": {
         "description": "Single-month DRE response.",
         "properties": {
@@ -3980,6 +4229,36 @@
           "blocks"
         ],
         "title": "DREResponse",
+        "type": "object"
+      },
+      "DREReviewDecisionRequest": {
+        "properties": {
+          "decision": {
+            "enum": [
+              "approve",
+              "changes_requested",
+              "reopen"
+            ],
+            "title": "Decision",
+            "type": "string"
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes"
+          }
+        },
+        "required": [
+          "decision"
+        ],
+        "title": "DREReviewDecisionRequest",
         "type": "object"
       },
       "DRESubcategoryCreate": {
@@ -4101,6 +4380,102 @@
           }
         },
         "title": "DRESubcategoryUpdate",
+        "type": "object"
+      },
+      "DRESubmitReviewRequest": {
+        "properties": {
+          "notes": {
+            "anyOf": [
+              {
+                "maxLength": 1000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes"
+          }
+        },
+        "title": "DRESubmitReviewRequest",
+        "type": "object"
+      },
+      "DREYearSummaryItem": {
+        "properties": {
+          "closing": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DREPeriodClosingResponse"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "month": {
+            "title": "Month",
+            "type": "integer"
+          },
+          "month_name": {
+            "title": "Month Name",
+            "type": "string"
+          },
+          "net_income": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Net Income"
+          },
+          "net_revenue": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Net Revenue"
+          },
+          "profit_margin": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Profit Margin"
+          },
+          "status": {
+            "enum": [
+              "draft",
+              "in_review",
+              "changes_requested",
+              "approved",
+              "presented"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "year": {
+            "title": "Year",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "year",
+          "month",
+          "month_name",
+          "status"
+        ],
+        "title": "DREYearSummaryItem",
         "type": "object"
       },
       "DailyMetricPoint": {
@@ -4734,6 +5109,551 @@
           "server_time"
         ],
         "title": "FocusStateResponse",
+        "type": "object"
+      },
+      "ForecastComparisonRequest": {
+        "additionalProperties": false,
+        "description": "Input for comparing several providers on the same historical window.",
+        "properties": {
+          "channel": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Channel"
+          },
+          "end_date": {
+            "format": "date",
+            "title": "End Date",
+            "type": "string"
+          },
+          "frequency": {
+            "default": "W",
+            "minLength": 1,
+            "title": "Frequency",
+            "type": "string"
+          },
+          "horizon": {
+            "description": "Number of future periods",
+            "exclusiveMinimum": 0.0,
+            "maximum": 104.0,
+            "title": "Horizon",
+            "type": "integer"
+          },
+          "include_empty": {
+            "default": true,
+            "title": "Include Empty",
+            "type": "boolean"
+          },
+          "include_terminal_statuses": {
+            "default": false,
+            "title": "Include Terminal Statuses",
+            "type": "boolean"
+          },
+          "min_train_size": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Min Train Size"
+          },
+          "providers": {
+            "default": [
+              "seasonal_naive",
+              "moving_average",
+              "ets",
+              "croston_sba"
+            ],
+            "items": {
+              "type": "string"
+            },
+            "title": "Providers",
+            "type": "array"
+          },
+          "quantiles": {
+            "default": [
+              0.1,
+              0.2,
+              0.3,
+              0.4,
+              0.5,
+              0.6,
+              0.7,
+              0.8,
+              0.9
+            ],
+            "items": {
+              "type": "number"
+            },
+            "title": "Quantiles",
+            "type": "array"
+          },
+          "seasonal_period": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Optional seasonal period override",
+            "title": "Seasonal Period"
+          },
+          "sku": {
+            "description": "SKU or material code to compare",
+            "minLength": 1,
+            "title": "Sku",
+            "type": "string"
+          },
+          "start_date": {
+            "format": "date",
+            "title": "Start Date",
+            "type": "string"
+          },
+          "step": {
+            "default": 1,
+            "exclusiveMinimum": 0.0,
+            "title": "Step",
+            "type": "integer"
+          },
+          "target_coverage": {
+            "default": 0.8,
+            "exclusiveMaximum": 1.0,
+            "exclusiveMinimum": 0.0,
+            "title": "Target Coverage",
+            "type": "number"
+          }
+        },
+        "required": [
+          "sku",
+          "start_date",
+          "end_date",
+          "horizon"
+        ],
+        "title": "ForecastComparisonRequest",
+        "type": "object"
+      },
+      "ForecastComparisonResponse": {
+        "additionalProperties": false,
+        "description": "JSON response containing the source series and provider ranking.",
+        "properties": {
+          "comparison": {
+            "additionalProperties": true,
+            "title": "Comparison",
+            "type": "object"
+          },
+          "metadata": {
+            "additionalProperties": true,
+            "title": "Metadata",
+            "type": "object"
+          },
+          "series": {
+            "additionalProperties": true,
+            "title": "Series",
+            "type": "object"
+          }
+        },
+        "required": [
+          "series",
+          "comparison"
+        ],
+        "title": "ForecastComparisonResponse",
+        "type": "object"
+      },
+      "ForecastProviderResponse": {
+        "additionalProperties": false,
+        "description": "Public provider capability advertised to the UI and agents.",
+        "properties": {
+          "provider": {
+            "title": "Provider",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "string"
+          }
+        },
+        "required": [
+          "provider",
+          "version"
+        ],
+        "title": "ForecastProviderResponse",
+        "type": "object"
+      },
+      "ForecastRecommendationRequest": {
+        "additionalProperties": false,
+        "description": "Forecast request with read-only replenishment policy inputs.",
+        "properties": {
+          "channel": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Channel"
+          },
+          "current_stock": {
+            "minimum": 0.0,
+            "title": "Current Stock",
+            "type": "number"
+          },
+          "end_date": {
+            "format": "date",
+            "title": "End Date",
+            "type": "string"
+          },
+          "frequency": {
+            "default": "W",
+            "minLength": 1,
+            "title": "Frequency",
+            "type": "string"
+          },
+          "horizon": {
+            "description": "Number of future periods",
+            "exclusiveMinimum": 0.0,
+            "maximum": 104.0,
+            "title": "Horizon",
+            "type": "integer"
+          },
+          "inbound_by_period": {
+            "default": [],
+            "items": {
+              "type": "number"
+            },
+            "title": "Inbound By Period",
+            "type": "array"
+          },
+          "include_empty": {
+            "default": true,
+            "title": "Include Empty",
+            "type": "boolean"
+          },
+          "include_terminal_statuses": {
+            "default": false,
+            "title": "Include Terminal Statuses",
+            "type": "boolean"
+          },
+          "lead_time_periods": {
+            "minimum": 0.0,
+            "title": "Lead Time Periods",
+            "type": "integer"
+          },
+          "min_order_quantity": {
+            "default": 0.0,
+            "minimum": 0.0,
+            "title": "Min Order Quantity",
+            "type": "number"
+          },
+          "min_train_size": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Min Train Size"
+          },
+          "order_multiple": {
+            "default": 1.0,
+            "exclusiveMinimum": 0.0,
+            "title": "Order Multiple",
+            "type": "number"
+          },
+          "provider": {
+            "default": "seasonal_naive",
+            "minLength": 1,
+            "title": "Provider",
+            "type": "string"
+          },
+          "quantiles": {
+            "default": [
+              0.1,
+              0.2,
+              0.3,
+              0.4,
+              0.5,
+              0.6,
+              0.7,
+              0.8,
+              0.9
+            ],
+            "items": {
+              "type": "number"
+            },
+            "title": "Quantiles",
+            "type": "array"
+          },
+          "review_periods": {
+            "default": 1,
+            "exclusiveMinimum": 0.0,
+            "title": "Review Periods",
+            "type": "integer"
+          },
+          "run_backtest": {
+            "default": true,
+            "title": "Run Backtest",
+            "type": "boolean"
+          },
+          "seasonal_period": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Optional seasonal period override",
+            "title": "Seasonal Period"
+          },
+          "service_level": {
+            "default": 0.9,
+            "exclusiveMaximum": 1.0,
+            "exclusiveMinimum": 0.0,
+            "title": "Service Level",
+            "type": "number"
+          },
+          "sku": {
+            "description": "SKU or material code to forecast",
+            "minLength": 1,
+            "title": "Sku",
+            "type": "string"
+          },
+          "start_date": {
+            "format": "date",
+            "title": "Start Date",
+            "type": "string"
+          },
+          "step": {
+            "default": 1,
+            "exclusiveMinimum": 0.0,
+            "title": "Step",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "sku",
+          "start_date",
+          "end_date",
+          "horizon",
+          "current_stock",
+          "lead_time_periods"
+        ],
+        "title": "ForecastRecommendationRequest",
+        "type": "object"
+      },
+      "ForecastRecommendationResponse": {
+        "additionalProperties": false,
+        "description": "JSON response combining forecast evidence and replenishment signal.",
+        "properties": {
+          "forecast": {
+            "additionalProperties": true,
+            "title": "Forecast",
+            "type": "object"
+          },
+          "metadata": {
+            "additionalProperties": true,
+            "title": "Metadata",
+            "type": "object"
+          },
+          "recommendation": {
+            "additionalProperties": true,
+            "title": "Recommendation",
+            "type": "object"
+          },
+          "series": {
+            "additionalProperties": true,
+            "title": "Series",
+            "type": "object"
+          }
+        },
+        "required": [
+          "series",
+          "forecast",
+          "recommendation"
+        ],
+        "title": "ForecastRecommendationResponse",
+        "type": "object"
+      },
+      "ForecastRunRequest": {
+        "additionalProperties": false,
+        "description": "Input for one tenant-scoped, read-only forecast run.",
+        "properties": {
+          "channel": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Channel"
+          },
+          "end_date": {
+            "format": "date",
+            "title": "End Date",
+            "type": "string"
+          },
+          "frequency": {
+            "default": "W",
+            "minLength": 1,
+            "title": "Frequency",
+            "type": "string"
+          },
+          "horizon": {
+            "description": "Number of future periods",
+            "exclusiveMinimum": 0.0,
+            "maximum": 104.0,
+            "title": "Horizon",
+            "type": "integer"
+          },
+          "include_empty": {
+            "default": true,
+            "title": "Include Empty",
+            "type": "boolean"
+          },
+          "include_terminal_statuses": {
+            "default": false,
+            "title": "Include Terminal Statuses",
+            "type": "boolean"
+          },
+          "min_train_size": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Min Train Size"
+          },
+          "provider": {
+            "default": "seasonal_naive",
+            "minLength": 1,
+            "title": "Provider",
+            "type": "string"
+          },
+          "quantiles": {
+            "default": [
+              0.1,
+              0.2,
+              0.3,
+              0.4,
+              0.5,
+              0.6,
+              0.7,
+              0.8,
+              0.9
+            ],
+            "items": {
+              "type": "number"
+            },
+            "title": "Quantiles",
+            "type": "array"
+          },
+          "run_backtest": {
+            "default": true,
+            "title": "Run Backtest",
+            "type": "boolean"
+          },
+          "seasonal_period": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Optional seasonal period override",
+            "title": "Seasonal Period"
+          },
+          "sku": {
+            "description": "SKU or material code to forecast",
+            "minLength": 1,
+            "title": "Sku",
+            "type": "string"
+          },
+          "start_date": {
+            "format": "date",
+            "title": "Start Date",
+            "type": "string"
+          },
+          "step": {
+            "default": 1,
+            "exclusiveMinimum": 0.0,
+            "title": "Step",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "sku",
+          "start_date",
+          "end_date",
+          "horizon"
+        ],
+        "title": "ForecastRunRequest",
+        "type": "object"
+      },
+      "ForecastRunResponse": {
+        "additionalProperties": false,
+        "description": "JSON response shared by the UI, agents and future integrations.",
+        "properties": {
+          "backtest": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Backtest"
+          },
+          "forecast": {
+            "additionalProperties": true,
+            "title": "Forecast",
+            "type": "object"
+          },
+          "metadata": {
+            "additionalProperties": true,
+            "title": "Metadata",
+            "type": "object"
+          },
+          "series": {
+            "additionalProperties": true,
+            "title": "Series",
+            "type": "object"
+          }
+        },
+        "required": [
+          "series",
+          "forecast"
+        ],
+        "title": "ForecastRunResponse",
         "type": "object"
       },
       "FunctionAssignmentCreate": {
@@ -8556,6 +9476,57 @@
         "title": "OperationNoteResponse",
         "type": "object"
       },
+      "OperationReviewDecisionRequest": {
+        "properties": {
+          "decision": {
+            "description": "Decisão da supervisão.",
+            "enum": [
+              "approve",
+              "changes_requested",
+              "reopen"
+            ],
+            "title": "Decision",
+            "type": "string"
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Parecer técnico ou apontamento de ajustes necessários.",
+            "title": "Notes"
+          }
+        },
+        "required": [
+          "decision"
+        ],
+        "title": "OperationReviewDecisionRequest",
+        "type": "object"
+      },
+      "OperationSubmitReviewRequest": {
+        "properties": {
+          "notes": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Observações do solicitante para a revisão.",
+            "title": "Notes"
+          }
+        },
+        "title": "OperationSubmitReviewRequest",
+        "type": "object"
+      },
       "OrganizationFunctionCreate": {
         "properties": {
           "description": {
@@ -8693,6 +9664,38 @@
           }
         },
         "title": "OrganizationFunctionUpdate",
+        "type": "object"
+      },
+      "OrganizationOverviewResponse": {
+        "properties": {
+          "function_assignments": {
+            "items": {
+              "$ref": "#/components/schemas/FunctionAssignmentResponse"
+            },
+            "title": "Function Assignments",
+            "type": "array"
+          },
+          "responsibility_assignments": {
+            "items": {
+              "$ref": "#/components/schemas/ResponsibilityAssignmentResponse"
+            },
+            "title": "Responsibility Assignments",
+            "type": "array"
+          },
+          "team_memberships": {
+            "items": {
+              "$ref": "#/components/schemas/TeamMembershipResponse"
+            },
+            "title": "Team Memberships",
+            "type": "array"
+          }
+        },
+        "required": [
+          "team_memberships",
+          "function_assignments",
+          "responsibility_assignments"
+        ],
+        "title": "OrganizationOverviewResponse",
         "type": "object"
       },
       "PermissionResponse": {
@@ -12822,6 +13825,102 @@
         "title": "ResponsibilityAssignmentCreate",
         "type": "object"
       },
+      "ResponsibilityAssignmentResponse": {
+        "properties": {
+          "assignment_kind": {
+            "title": "Assignment Kind",
+            "type": "string"
+          },
+          "company_id": {
+            "title": "Company Id",
+            "type": "integer"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "ends_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ends At"
+          },
+          "granted_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Granted By"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "is_active": {
+            "title": "Is Active",
+            "type": "boolean"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "responsibility_id": {
+            "title": "Responsibility Id",
+            "type": "integer"
+          },
+          "starts_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Starts At"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          },
+          "user_id": {
+            "title": "User Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "company_id",
+          "user_id",
+          "responsibility_id",
+          "assignment_kind",
+          "is_active",
+          "created_at",
+          "updated_at"
+        ],
+        "title": "ResponsibilityAssignmentResponse",
+        "type": "object"
+      },
       "ResponsibilityCreate": {
         "properties": {
           "capability_ids": {
@@ -13676,6 +14775,39 @@
           "start_month"
         ],
         "title": "SOPBatchAdjustTargetsRequest",
+        "type": "object"
+      },
+      "SOPConsolidatedMonthTotal": {
+        "properties": {
+          "container_40hc_count": {
+            "title": "Container 40Hc Count",
+            "type": "number"
+          },
+          "month": {
+            "title": "Month",
+            "type": "integer"
+          },
+          "total_cbm": {
+            "title": "Total Cbm",
+            "type": "number"
+          },
+          "total_purchase_qty": {
+            "title": "Total Purchase Qty",
+            "type": "integer"
+          },
+          "year": {
+            "title": "Year",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "year",
+          "month",
+          "total_purchase_qty",
+          "total_cbm",
+          "container_40hc_count"
+        ],
+        "title": "SOPConsolidatedMonthTotal",
         "type": "object"
       },
       "SOPFinancialSummary": {
@@ -17015,6 +18147,62 @@
             ],
             "title": "Edit Lock User Id"
           },
+          "evidence_protocol": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Evidence Protocol"
+          },
+          "evidence_registered_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Evidence Registered At"
+          },
+          "evidence_registered_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Evidence Registered By"
+          },
+          "evidence_text": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Evidence Text"
+          },
+          "evidence_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Evidence Url"
+          },
           "owner_id": {
             "anyOf": [
               {
@@ -17041,6 +18229,11 @@
               }
             ],
             "title": "Project"
+          },
+          "requires_evidence": {
+            "default": false,
+            "title": "Requires Evidence",
+            "type": "boolean"
           },
           "responsibility_id": {
             "anyOf": [
@@ -17073,6 +18266,7 @@
               "planned",
               "todo",
               "in_progress",
+              "waiting_third_party",
               "review",
               "blocked",
               "done",
@@ -17114,6 +18308,29 @@
             "default": "general",
             "title": "Visibility Scope",
             "type": "string"
+          },
+          "waiting_third_party_entity": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Waiting Third Party Entity"
+          },
+          "waiting_third_party_since": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Waiting Third Party Since"
           }
         },
         "required": [
@@ -17198,6 +18415,49 @@
           "created_at"
         ],
         "title": "TaskDependencyResponse",
+        "type": "object"
+      },
+      "TaskEvidenceRegister": {
+        "description": "Payload for registering evidence on an external task.",
+        "properties": {
+          "evidence_protocol": {
+            "anyOf": [
+              {
+                "maxLength": 100,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Evidence Protocol"
+          },
+          "evidence_text": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Evidence Text"
+          },
+          "evidence_url": {
+            "anyOf": [
+              {
+                "maxLength": 500,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Evidence Url"
+          }
+        },
+        "title": "TaskEvidenceRegister",
         "type": "object"
       },
       "TaskFocusPlanResponse": {
@@ -17355,6 +18615,54 @@
           }
         },
         "title": "TaskFocusPlanUpdate",
+        "type": "object"
+      },
+      "TaskRedistributionSuggestionResponse": {
+        "description": "A non-mutating recommendation for an actionable shared task.",
+        "properties": {
+          "candidates": {
+            "items": {
+              "$ref": "#/components/schemas/TaskWorkloadResponse"
+            },
+            "title": "Candidates",
+            "type": "array"
+          },
+          "generated_at": {
+            "format": "date-time",
+            "title": "Generated At",
+            "type": "string"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          },
+          "task_id": {
+            "title": "Task Id",
+            "type": "integer"
+          },
+          "task_title": {
+            "title": "Task Title",
+            "type": "string"
+          },
+          "team_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Team Id"
+          }
+        },
+        "required": [
+          "task_id",
+          "task_title",
+          "reason",
+          "generated_at"
+        ],
+        "title": "TaskRedistributionSuggestionResponse",
         "type": "object"
       },
       "TaskResponse": {
@@ -17581,6 +18889,62 @@
             ],
             "title": "Edit Lock User Id"
           },
+          "evidence_protocol": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Evidence Protocol"
+          },
+          "evidence_registered_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Evidence Registered At"
+          },
+          "evidence_registered_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Evidence Registered By"
+          },
+          "evidence_text": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Evidence Text"
+          },
+          "evidence_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Evidence Url"
+          },
           "id": {
             "title": "Id",
             "type": "integer"
@@ -17611,6 +18975,11 @@
               }
             ],
             "title": "Project"
+          },
+          "requires_evidence": {
+            "default": false,
+            "title": "Requires Evidence",
+            "type": "boolean"
           },
           "responsibility_id": {
             "anyOf": [
@@ -17643,6 +19012,7 @@
               "planned",
               "todo",
               "in_progress",
+              "waiting_third_party",
               "review",
               "blocked",
               "done",
@@ -17693,6 +19063,29 @@
             "default": "general",
             "title": "Visibility Scope",
             "type": "string"
+          },
+          "waiting_third_party_entity": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Waiting Third Party Entity"
+          },
+          "waiting_third_party_since": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Waiting Third Party Since"
           }
         },
         "required": [
@@ -17887,6 +19280,39 @@
             ],
             "title": "Edit Lock User Id"
           },
+          "evidence_protocol": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Evidence Protocol"
+          },
+          "evidence_text": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Evidence Text"
+          },
+          "evidence_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Evidence Url"
+          },
           "expected_version": {
             "anyOf": [
               {
@@ -17933,6 +19359,17 @@
             ],
             "title": "Project"
           },
+          "requires_evidence": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Requires Evidence"
+          },
           "responsibility_id": {
             "anyOf": [
               {
@@ -17965,6 +19402,7 @@
                   "planned",
                   "todo",
                   "in_progress",
+                  "waiting_third_party",
                   "review",
                   "blocked",
                   "done",
@@ -18038,9 +19476,82 @@
               }
             ],
             "title": "Visibility Scope"
+          },
+          "waiting_third_party_entity": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Waiting Third Party Entity"
+          },
+          "waiting_third_party_since": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Waiting Third Party Since"
           }
         },
         "title": "TaskUpdate",
+        "type": "object"
+      },
+      "TaskWorkloadResponse": {
+        "description": "Deterministic workload projection used by supervisory suggestions.",
+        "properties": {
+          "active_tasks": {
+            "default": 0,
+            "title": "Active Tasks",
+            "type": "integer"
+          },
+          "avatar": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Avatar"
+          },
+          "due_soon_tasks": {
+            "default": 0,
+            "title": "Due Soon Tasks",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "overdue_tasks": {
+            "default": 0,
+            "title": "Overdue Tasks",
+            "type": "integer"
+          },
+          "user_id": {
+            "title": "User Id",
+            "type": "string"
+          },
+          "workload_score": {
+            "default": 0,
+            "title": "Workload Score",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "user_id",
+          "name"
+        ],
+        "title": "TaskWorkloadResponse",
         "type": "object"
       },
       "TeamCreate": {
@@ -21491,6 +23002,316 @@
         ]
       }
     },
+    "/api/v1/finance/dre/periods": {
+      "get": {
+        "description": "List DRE closing and approval summary for each month of the given year.",
+        "operationId": "list_dre_periods_api_v1_finance_dre_periods_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "year",
+            "required": false,
+            "schema": {
+              "default": 2026,
+              "title": "Year",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/DREYearSummaryItem"
+                  },
+                  "title": "Response List Dre Periods Api V1 Finance Dre Periods Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Dre Periods",
+        "tags": [
+          "Finance"
+        ]
+      }
+    },
+    "/api/v1/finance/dre/periods/{year}/{month}": {
+      "get": {
+        "description": "Get the current closing status, review history and snapshots for a month.",
+        "operationId": "get_dre_period_closing_api_v1_finance_dre_periods__year___month__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "year",
+            "required": true,
+            "schema": {
+              "title": "Year",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "month",
+            "required": true,
+            "schema": {
+              "title": "Month",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DREPeriodClosingResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Dre Period Closing",
+        "tags": [
+          "Finance"
+        ]
+      }
+    },
+    "/api/v1/finance/dre/periods/{year}/{month}/decide": {
+      "post": {
+        "description": "Approve, request adjustments or reopen a monthly DRE through supervisory authority.",
+        "operationId": "decide_dre_review_api_v1_finance_dre_periods__year___month__decide_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "year",
+            "required": true,
+            "schema": {
+              "title": "Year",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "month",
+            "required": true,
+            "schema": {
+              "title": "Month",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DREReviewDecisionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DREPeriodClosingResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Decide Dre Review",
+        "tags": [
+          "Finance"
+        ]
+      }
+    },
+    "/api/v1/finance/dre/periods/{year}/{month}/present": {
+      "post": {
+        "description": "Mark an approved monthly DRE as officially presented.",
+        "operationId": "present_dre_api_v1_finance_dre_periods__year___month__present_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "year",
+            "required": true,
+            "schema": {
+              "title": "Year",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "month",
+            "required": true,
+            "schema": {
+              "title": "Month",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/DREPresentRequest"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Payload"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DREPeriodClosingResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Present Dre",
+        "tags": [
+          "Finance"
+        ]
+      }
+    },
+    "/api/v1/finance/dre/periods/{year}/{month}/submit-review": {
+      "post": {
+        "description": "Submit a prepared monthly DRE for supervisory review.",
+        "operationId": "submit_dre_for_review_api_v1_finance_dre_periods__year___month__submit_review_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "year",
+            "required": true,
+            "schema": {
+              "title": "Year",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "month",
+            "required": true,
+            "schema": {
+              "title": "Month",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "exclude_air_fryer",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Exclude Air Fryer",
+              "type": "boolean"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/DRESubmitReviewRequest"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Payload"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DREPeriodClosingResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Submit Dre For Review",
+        "tags": [
+          "Finance"
+        ]
+      }
+    },
     "/api/v1/finance/dre/subcategories": {
       "get": {
         "operationId": "list_dre_subcategories_api_v1_finance_dre_subcategories_get",
@@ -22904,6 +24725,158 @@
         "summary": "Get Uploaded File",
         "tags": [
           "Finance"
+        ]
+      }
+    },
+    "/api/v1/forecasting/compare": {
+      "post": {
+        "description": "Backtest candidates on the active tenant's SKU without persisting changes.",
+        "operationId": "compare_forecast_api_v1_forecasting_compare_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ForecastComparisonRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ForecastComparisonResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Comparar providers de forecast",
+        "tags": [
+          "Forecasting"
+        ]
+      }
+    },
+    "/api/v1/forecasting/forecast": {
+      "post": {
+        "description": "Forecast one SKU using local tenant data, without persisting decisions.",
+        "operationId": "create_forecast_api_v1_forecasting_forecast_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ForecastRunRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ForecastRunResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Forecast consultivo de demanda",
+        "tags": [
+          "Forecasting"
+        ]
+      }
+    },
+    "/api/v1/forecasting/providers": {
+      "get": {
+        "description": "List providers enabled for this deployment after tenant resolution.",
+        "operationId": "list_forecast_providers_api_v1_forecasting_providers_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ForecastProviderResponse"
+                  },
+                  "title": "Response List Forecast Providers Api V1 Forecasting Providers Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Providers de forecast disponíveis",
+        "tags": [
+          "Forecasting"
+        ]
+      }
+    },
+    "/api/v1/forecasting/recommendation": {
+      "post": {
+        "description": "Combine forecast and stock policy without creating a purchase order.",
+        "operationId": "create_purchase_recommendation_api_v1_forecasting_recommendation_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ForecastRecommendationRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ForecastRecommendationResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Simular recomendação de reposição",
+        "tags": [
+          "Forecasting"
         ]
       }
     },
@@ -25278,6 +27251,28 @@
         ]
       }
     },
+    "/api/v1/organization/overview": {
+      "get": {
+        "description": "Return all active team memberships, function assignments, and responsibility assignments for the active company.",
+        "operationId": "get_organization_overview_api_v1_organization_overview_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrganizationOverviewResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Organization Overview",
+        "tags": [
+          "Organization & Access"
+        ]
+      }
+    },
     "/api/v1/organization/responsibilities": {
       "get": {
         "operationId": "list_responsibilities_api_v1_organization_responsibilities_get",
@@ -27102,6 +29097,60 @@
         ]
       }
     },
+    "/api/v1/purchase/operations/{operation_id}/decide": {
+      "post": {
+        "description": "Approve, request changes or reopen an import operation review.",
+        "operationId": "decide_operation_review_api_v1_purchase_operations__operation_id__decide_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "operation_id",
+            "required": true,
+            "schema": {
+              "title": "Operation Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OperationReviewDecisionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportOperationResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Decide Operation Review",
+        "tags": [
+          "Purchase Operations",
+          "Purchase Operations"
+        ]
+      }
+    },
     "/api/v1/purchase/operations/{operation_id}/definitive-costs": {
       "get": {
         "operationId": "get_definitive_costs_api_v1_purchase_operations__operation_id__definitive_costs_get",
@@ -27665,6 +29714,59 @@
           }
         },
         "summary": "Update Note",
+        "tags": [
+          "Purchase Operations",
+          "Purchase Operations"
+        ]
+      }
+    },
+    "/api/v1/purchase/operations/{operation_id}/submit-review": {
+      "post": {
+        "description": "Submit an import operation / purchase order for supervisory review.",
+        "operationId": "submit_operation_for_review_api_v1_purchase_operations__operation_id__submit_review_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "operation_id",
+            "required": true,
+            "schema": {
+              "title": "Operation Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OperationSubmitReviewRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportOperationResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Submit Operation For Review",
         "tags": [
           "Purchase Operations",
           "Purchase Operations"
@@ -30457,6 +32559,80 @@
         ]
       }
     },
+    "/api/v1/sales/sop/consolidated-monthly-totals": {
+      "get": {
+        "operationId": "get_sop_consolidated_monthly_totals_api_v1_sales_sop_consolidated_monthly_totals_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "start_year",
+            "required": true,
+            "schema": {
+              "title": "Start Year",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "start_month",
+            "required": true,
+            "schema": {
+              "title": "Start Month",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "end_year",
+            "required": true,
+            "schema": {
+              "title": "End Year",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "end_month",
+            "required": true,
+            "schema": {
+              "title": "End Month",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/SOPConsolidatedMonthTotal"
+                  },
+                  "title": "Response Get Sop Consolidated Monthly Totals Api V1 Sales Sop Consolidated Monthly Totals Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Sop Consolidated Monthly Totals",
+        "tags": [
+          "Sales",
+          "S&OP"
+        ]
+      }
+    },
     "/api/v1/sales/sop/export-purchase": {
       "post": {
         "description": "Exporta as compras planejadas para o módulo de Compras, criando \nImportOperations, PurchaseOrders e PurchaseItems agrupados com nomes inteligentes de contêineres.",
@@ -32629,6 +34805,89 @@
         ]
       }
     },
+    "/api/v1/tasks/redistribution-suggestions": {
+      "get": {
+        "description": "Return workload-ranked candidates without changing any assignment.",
+        "operationId": "list_redistribution_suggestions_api_v1_tasks_redistribution_suggestions_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "task_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "exclusiveMinimum": 0,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Task Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "team_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Team Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/TaskRedistributionSuggestionResponse"
+                  },
+                  "title": "Response List Redistribution Suggestions Api V1 Tasks Redistribution Suggestions Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Redistribution Suggestions",
+        "tags": [
+          "Tasks"
+        ]
+      }
+    },
     "/api/v1/tasks/responsibilities": {
       "get": {
         "description": "List active operational responsibilities for task context.",
@@ -33545,6 +35804,59 @@
           }
         },
         "summary": "Remove Task Dependency",
+        "tags": [
+          "Tasks"
+        ]
+      }
+    },
+    "/api/v1/tasks/tasks/{task_id}/evidence": {
+      "post": {
+        "description": "Register proof/evidence for an external task.",
+        "operationId": "register_task_evidence_api_v1_tasks_tasks__task_id__evidence_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "task_id",
+            "required": true,
+            "schema": {
+              "title": "Task Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TaskEvidenceRegister"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TaskResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Register Task Evidence",
         "tags": [
           "Tasks"
         ]

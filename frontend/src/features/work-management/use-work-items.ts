@@ -17,6 +17,7 @@ import {
   fetchWorkActivityFeed,
   fetchWorkItems,
   fetchSupervisionQueue,
+  fetchRedistributionSuggestions,
   unblockWorkItem,
   updateWorkItem,
   createWorkBoard,
@@ -28,7 +29,7 @@ import {
   updateWorkItemChecklistItem,
   deleteWorkItemChecklistItem,
 } from "./api"
-import type { TaskResponsibility, WorkBoard, WorkBoardCreate, WorkItem, WorkItemChecklistItem, WorkItemContext, WorkItemCreate, WorkItemUpdate, WorkItemAssignee, WorkTag } from "./types"
+import type { TaskRedistributionSuggestion, TaskResponsibility, WorkBoard, WorkBoardCreate, WorkItem, WorkItemChecklistItem, WorkItemContext, WorkItemCreate, WorkItemUpdate, WorkItemAssignee, WorkTag } from "./types"
 
 const WORK_ITEMS_QUERY_KEY = ["work-items"] as const
 const WORK_BOARDS_QUERY_KEY = ["work-boards"] as const
@@ -49,6 +50,7 @@ function invalidateCalendar(queryClient: ReturnType<typeof useQueryClient>) {
 
 function invalidateSupervisionQueue(queryClient: ReturnType<typeof useQueryClient>) {
   queryClient.invalidateQueries({ queryKey: ["work-supervision-queue"] })
+  queryClient.invalidateQueries({ queryKey: ["work-redistribution-suggestions"] })
 }
 
 function invalidateWorkItemContext(queryClient: ReturnType<typeof useQueryClient>, itemId: number) {
@@ -139,6 +141,15 @@ export function useSupervisionQueue(enabled = true) {
   return useQuery<WorkItem[]>({
     queryKey: ["work-supervision-queue"],
     queryFn: fetchSupervisionQueue,
+    enabled,
+    staleTime: 15_000,
+  })
+}
+
+export function useRedistributionSuggestions(enabled = true, teamId?: string) {
+  return useQuery<TaskRedistributionSuggestion[]>({
+    queryKey: ["work-redistribution-suggestions", teamId ?? "all"],
+    queryFn: () => fetchRedistributionSuggestions({ teamId, limit: 50 }),
     enabled,
     staleTime: 15_000,
   })

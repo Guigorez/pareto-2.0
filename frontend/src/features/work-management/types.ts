@@ -195,6 +195,25 @@ export interface WorkTeam {
   member_count: number
 }
 
+export interface TaskWorkload {
+  user_id: string
+  name: string
+  avatar?: string
+  active_tasks: number
+  overdue_tasks: number
+  due_soon_tasks: number
+  workload_score: number
+}
+
+export interface TaskRedistributionSuggestion {
+  task_id: number
+  task_title: string
+  team_id?: string
+  reason: string
+  candidates: TaskWorkload[]
+  generated_at: string
+}
+
 export interface WorkItemActivity {
   id: number
   task_id: number
