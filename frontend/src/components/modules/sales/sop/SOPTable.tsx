@@ -241,6 +241,62 @@ function getStockHealth(projectedStock: number, targetSales: number) {
   };
 }
 
+function getEffectivePurchase(
+  row: SOPMatrixRow,
+  month: SOPMonthData,
+  isNalaPreviewActive?: boolean,
+  nalaAdjustmentsMap?: Map<string, NalaMonthlyAdjustment>,
+) {
+  const nalaKey = `${row.material_id}-${month.year}-${month.month}`;
+  const nalaAdjustment = nalaAdjustmentsMap?.get(nalaKey);
+  const hasNalaAdjustment = Boolean(
+    isNalaPreviewActive
+    && nalaAdjustment
+    && nalaAdjustment.suggested_purchase_qty !== month.planned_purchase_qty,
+  );
+  return hasNalaAdjustment
+    ? nalaAdjustment!.suggested_purchase_qty
+    : month.planned_purchase_qty;
+}
+
+function getTargetSales(
+  month: SOPMonthData,
+  currentYear: number,
+  currentMonth: number,
+  simulationPercent?: number,
+) {
+  const isPast = month.year < currentYear
+    || (month.year === currentYear && month.month < currentMonth);
+  if (isPast) return month.consolidated_qty;
+  return simulationPercent !== 0
+    ? Math.max(0, Math.round((month.target_qty || 0) * (1 + (simulationPercent || 0) / 100)))
+    : month.target_qty;
+}
+
+function getRunningStock(
+  row: SOPMatrixRow,
+  monthIndex: number,
+  currentYear: number,
+  currentMonth: number,
+  isNalaPreviewActive?: boolean,
+  nalaAdjustmentsMap?: Map<string, NalaMonthlyAdjustment>,
+  simulationPercent?: number,
+) {
+  return row.months.slice(0, monthIndex + 1).reduce((stock, month, index, months) => {
+    const purchase = getEffectivePurchase(row, month, isNalaPreviewActive, nalaAdjustmentsMap);
+    if (index === 0) return row.initial_stock + purchase;
+
+    const previousMonth = months[index - 1];
+    const previousSales = getTargetSales(
+      previousMonth,
+      currentYear,
+      currentMonth,
+      simulationPercent,
+    );
+    return Math.max(0, stock - previousSales) + purchase;
+  }, row.initial_stock);
+}
+
 // ══════════════════════════════════════════════════════════════════════════
 // MEMOIZED COMMERCIAL ROW COMPONENT (METAS & PREÇOS EDITÁVEIS)
 // ══════════════════════════════════════════════════════════════════════════
@@ -854,8 +910,6 @@ const SupplyRow = memo(function SupplyRow({
   onToggleCellHighlight: (key: string) => void;
   onUpdateMonth: (materialId: number, year: number, month: number, updates: Partial<SOPMonthData>) => void;
 }) {
-  let runningStock = row.initial_stock;
-
   return (
     <tr
       className={cn(
@@ -890,18 +944,15 @@ const SupplyRow = memo(function SupplyRow({
           ? Math.max(0, Math.round((m.target_qty || 0) * (1 + simulationPercent / 100)))
           : m.target_qty;
 
-        if (mIdx === 0) {
-          runningStock = row.initial_stock + effectivePurchase;
-        } else {
-          const prevM = row.months[mIdx - 1];
-          const prevIsPast = prevM.year < currentYear || (prevM.year === currentYear && prevM.month < currentMonth);
-          const prevSales = prevIsPast
-            ? prevM.consolidated_qty
-            : simulationPercent !== 0
-            ? Math.max(0, Math.round((prevM.target_qty || 0) * (1 + simulationPercent / 100)))
-            : prevM.target_qty;
-          runningStock = Math.max(0, runningStock - prevSales) + effectivePurchase;
-        }
+        const runningStock = getRunningStock(
+          row,
+          mIdx,
+          currentYear,
+          currentMonth,
+          isNalaPreviewActive,
+          nalaAdjustmentsMap,
+          simulationPercent,
+        );
 
         const effectiveProjectedStock = isNalaPreviewActive || simulationPercent !== 0 ? runningStock : m.projected_stock;
         const health = getStockHealth(effectiveProjectedStock, targetSales);

@@ -51,6 +51,15 @@ import {
 } from "@/hooks/use-dre-closing";
 import { useMyCapability } from "@/hooks/use-organization";
 import { DREClosingStatus } from "@/types/finance";
+import type { LucideIcon } from "lucide-react";
+
+function getErrorDetail(error: unknown): string {
+    if (typeof error === "object" && error !== null && "response" in error) {
+        const response = (error as { response?: { data?: { detail?: unknown } } }).response;
+        if (typeof response?.data?.detail === "string") return response.data.detail;
+    }
+    return error instanceof Error ? error.message : "Erro ao processar ação.";
+}
 
 const formatCurrency = (val: number | null | undefined) => {
     if (val === null || val === undefined || isNaN(val)) return "R$ 0,00";
@@ -64,7 +73,7 @@ const formatPercent = (val: number | null | undefined) => {
 
 const STATUS_CONFIG: Record<
     DREClosingStatus,
-    { label: string; color: string; badgeClass: string; icon: any }
+    { label: string; color: string; badgeClass: string; icon: LucideIcon }
 > = {
     draft: {
         label: "Rascunho",
@@ -162,8 +171,8 @@ export default function DREPage() {
             }
             setModalAction(null);
             setActionNotes("");
-        } catch (err: any) {
-            alert(err?.response?.data?.detail || "Erro ao processar ação.");
+        } catch (err: unknown) {
+            alert(getErrorDetail(err));
         }
     };
 

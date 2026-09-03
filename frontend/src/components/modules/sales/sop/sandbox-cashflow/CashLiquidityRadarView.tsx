@@ -30,31 +30,31 @@ export function CashLiquidityRadarView() {
 
   // Recalcula as 24 semanas sob o teste de estresse de vendas e ações da Nala
   const simulatedWeeks = useMemo(() => {
-    let runningBalance = SANDBOX_WEEKS[0].initialBalance;
     const factor = 1 + salesStressPct / 100;
+    type DynamicWeek = SandboxWeek & {
+      containerOutflows: number;
+      isLowBuffer: boolean;
+    };
 
-    return SANDBOX_WEEKS.map((w, idx) => {
-      let adjustedWithdrawal = w.marketplaceWithdrawals * factor;
-      let containerOutflows = SANDBOX_CONTAINERS.flatMap(c => c.payments)
+    return SANDBOX_WEEKS.reduce<DynamicWeek[]>((weeks, w, idx) => {
+      const adjustedWithdrawal = w.marketplaceWithdrawals * factor;
+      const baseContainerOutflows = SANDBOX_CONTAINERS.flatMap(c => c.payments)
         .filter(p => p.weekId === w.id)
         .reduce((sum, p) => sum + p.amountBrl, 0);
 
       // Se a ação da Nala for aplicada, posterga pagamento de contêiner ou antecipa recebível
-      if (isNalaActionApplied) {
-        if (w.id === "2026-07-W2") {
-          // Posterga R$ 98k de Julho W2 para Julho W4
-          containerOutflows -= 98000;
-        } else if (w.id === "2026-07-W4") {
-          containerOutflows += 98000;
-        }
-      }
+      const containerOutflows = isNalaActionApplied && w.id === "2026-07-W2"
+        ? baseContainerOutflows - 98000
+        : isNalaActionApplied && w.id === "2026-07-W4"
+          ? baseContainerOutflows + 98000
+          : baseContainerOutflows;
 
       const operationalCash = adjustedWithdrawal - w.operatingExpenses;
-      const initial = idx === 0 ? w.initialBalance : runningBalance;
+      const previousWeek = weeks[idx - 1];
+      const initial = idx === 0 ? w.initialBalance : previousWeek.finalBalance;
       const final = initial + operationalCash + w.specialInflows - containerOutflows;
-      runningBalance = final;
 
-      return {
+      return [...weeks, {
         ...w,
         initialBalance: initial,
         marketplaceWithdrawals: adjustedWithdrawal,
@@ -63,8 +63,8 @@ export function CashLiquidityRadarView() {
         finalBalance: final,
         isAlertRupture: final < 0,
         isLowBuffer: final >= 0 && final < 120000,
-      };
-    });
+      }];
+    }, []);
   }, [salesStressPct, isNalaActionApplied]);
 
   // KPIs de Liquidez e Risco

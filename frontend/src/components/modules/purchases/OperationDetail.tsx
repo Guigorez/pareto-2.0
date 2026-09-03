@@ -33,6 +33,14 @@ import {
     AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 
+function getErrorDetail(error: unknown, fallback: string): string {
+    if (typeof error === 'object' && error !== null && 'response' in error) {
+        const response = (error as { response?: { data?: { detail?: unknown } } }).response;
+        if (typeof response?.data?.detail === 'string') return response.data.detail;
+    }
+    return error instanceof Error ? error.message : fallback;
+}
+
 interface Props {
     operationId: number;
     initialTab?: string;
@@ -92,9 +100,9 @@ export default function OperationDetail({ operationId, initialTab = 'premissas' 
             setIsSubmitModalOpen(false);
             setSubmitNotes('');
             toast.success('Operação enviada para revisão da supervisão!');
-        } catch (error: any) {
+        } catch (error: unknown) {
             console.error(error);
-            toast.error(error?.response?.data?.detail || 'Erro ao enviar para revisão');
+            toast.error(getErrorDetail(error, 'Erro ao enviar para revisão'));
         } finally {
             setIsSubmittingReview(false);
         }
@@ -111,9 +119,9 @@ export default function OperationDetail({ operationId, initialTab = 'premissas' 
             if (decisionType === 'approve') toast.success('Operação aprovada com sucesso!');
             else if (decisionType === 'changes_requested') toast.info('Ajustes solicitados ao responsável.');
             else toast.info('Operação reaberta para edição.');
-        } catch (error: any) {
+        } catch (error: unknown) {
             console.error(error);
-            toast.error(error?.response?.data?.detail || 'Erro ao processar decisão');
+            toast.error(getErrorDetail(error, 'Erro ao processar decisão'));
         } finally {
             setIsSubmittingDecision(false);
         }
@@ -138,7 +146,7 @@ export default function OperationDetail({ operationId, initialTab = 'premissas' 
 
         try {
             // Sanitize: remove relationships and read-only fields for update
-            const { id, containers, created_at, updated_at, ...updateData } = operation as any;
+            const { id, containers, created_at, updated_at, ...updateData } = operation;
             const updated = await updateOperation(id, updateData);
             setOperation(updated);
             toast.success('Premissas salvas com sucesso!');
@@ -472,10 +480,16 @@ export const OperationInput = ({
     type = "number"
 }: {
     label: string;
-    value: any;
-    onChange: (val: any) => void;
+    value: number | string | null | undefined;
+    onChange: (val: number | string) => void;
     type?: string;
 }) => {
+    const numericValue = typeof value === 'number'
+        ? value
+        : Number.isFinite(Number(value))
+            ? Number(value)
+            : 0;
+
     const formatValue = (val: number) => {
         if (val === 0) return '';
         return new Intl.NumberFormat('pt-BR', {
@@ -487,7 +501,7 @@ export const OperationInput = ({
     const [isFocused, setIsFocused] = useState(false);
     const [localValue, setLocalValue] = useState<string>(
         type === "number"
-            ? (value === 0 || value == null ? '' : formatValue(value))
+            ? (numericValue === 0 ? '' : formatValue(numericValue))
             : (value === 0 || value == null ? '' : value.toString())
     );
 
@@ -496,13 +510,13 @@ export const OperationInput = ({
         if (isFocused) return;
         if (type === "number") {
             const currentVal = parseFloat(localValue.replace(/\./g, '').replace(',', '.'));
-            if (isNaN(currentVal) || Math.abs(currentVal - value) > 0.0001) {
-                setLocalValue(value === 0 || value == null ? '' : formatValue(value));
+            if (isNaN(currentVal) || Math.abs(currentVal - numericValue) > 0.0001) {
+                setLocalValue(numericValue === 0 ? '' : formatValue(numericValue));
             }
         } else if (localValue !== (value == null ? '' : value.toString())) {
             setLocalValue(value === 0 || value == null ? '' : value.toString());
         }
-    }, [value, type, isFocused]);
+    }, [value, numericValue, type, isFocused]);
 
     const handleTextChange = (e: React.ChangeEvent<HTMLInputElement>) => {
         const strVal = e.target.value;
