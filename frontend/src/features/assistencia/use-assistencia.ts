@@ -235,6 +235,8 @@ export function useAssistenciaTechnicians(tickets: AssistenciaTicket[]) {
     try {
       const saved = localStorage.getItem(TECHNICIANS_STORAGE_KEY)
       if (saved) {
+        // Hydrate browser-only localStorage after SSR; this state intentionally updates on mount.
+        // eslint-disable-next-line react-hooks/set-state-in-effect
         setSavedTechnicians(JSON.parse(saved))
       }
     } catch {

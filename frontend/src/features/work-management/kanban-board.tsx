@@ -238,6 +238,8 @@ export function KanbanBoard({ items, tagDefinitions = [], responsibilityDefiniti
     try {
       const saved = localStorage.getItem("kanban-collapsed-columns")
       if (saved) {
+        // Hydrate browser-only localStorage after SSR; this state intentionally updates on mount.
+        // eslint-disable-next-line react-hooks/set-state-in-effect
         setCollapsedColumns(new Set(JSON.parse(saved)))
       }
     } catch {}
