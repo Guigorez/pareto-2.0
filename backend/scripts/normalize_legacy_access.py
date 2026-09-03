@@ -15,13 +15,14 @@ from __future__ import annotations
 
 import argparse
 import asyncio
+import json
 from dataclasses import dataclass
 
 from sqlalchemy import text
 
-from app.core.database import async_session_factory
-from app.modules.audit.service import record_audit_event
+from app.core.database import async_session_factory, register_sqlmodel_metadata
 from app.core.superuser import is_explicit_superuser_email
+from app.core.time import utcnow
 
 
 @dataclass(frozen=True)
@@ -31,6 +32,56 @@ class LegacyUser:
     name: str | None
     role_id: int | None
     company_role: str | None
+
+
+async def _record_audit_event(
+    db,
+    *,
+    company_id: int,
+    actor: LegacyUser,
+    subject: LegacyUser,
+    before: dict[str, object],
+    after: dict[str, object],
+    company_slug: str,
+) -> None:
+    """Insert the audit row directly so this standalone script has no ORM metadata dependency."""
+
+    occurred_at = utcnow()
+    await db.execute(
+        text(
+            """
+            INSERT INTO audit_events (
+                occurred_at, company_id, actor_type, actor_id,
+                actor_name_snapshot, action, entity_type, entity_id,
+                entity_label_snapshot, outcome, changes_json, metadata_json,
+                source_client, created_at
+            ) VALUES (
+                :occurred_at, :company_id, 'user', :actor_id,
+                :actor_name_snapshot, 'legacy_access.normalized',
+                'member_company', :entity_id, :entity_label_snapshot,
+                'success', :changes_json, :metadata_json, 'script', :created_at
+            )
+            """
+        ),
+        {
+            "occurred_at": occurred_at,
+            "company_id": company_id,
+            "actor_id": actor.user_id,
+            "actor_name_snapshot": actor.name,
+            "entity_id": f"{subject.user_id}:{company_id}",
+            "entity_label_snapshot": subject.email,
+            "changes_json": json.dumps(
+                {"before": before, "after": after},
+                ensure_ascii=False,
+                default=str,
+            ),
+            "metadata_json": json.dumps(
+                {"source": "normalize_legacy_access", "company_slug": company_slug},
+                ensure_ascii=False,
+            ),
+            "created_at": occurred_at,
+        },
+    )
 
 
 async def _company_id(db, slug: str) -> int:
@@ -61,6 +112,10 @@ async def _users(db, company_id: int) -> list[LegacyUser]:
 
 
 async def normalize(*, company_slug: str, admin_email: str, apply: bool) -> int:
+    # The standalone command does not go through the application startup,
+    # therefore register every SQLModel table before an ORM-backed session
+    # commit can inspect foreign-key metadata.
+    register_sqlmodel_metadata()
     async with async_session_factory() as db:
         company_id = await _company_id(db, company_slug)
         users = await _users(db, company_id)
@@ -117,18 +172,14 @@ async def normalize(*, company_slug: str, admin_email: str, apply: bool) -> int:
                     ),
                     {"user_id": user.user_id, "company_id": company_id},
                 )
-            record_audit_event(
+            await _record_audit_event(
                 db,
                 company_id=company_id,
-                actor_type="user",
-                actor_id=actor.user_id,
-                actor_name_snapshot=actor.name,
-                action="legacy_access.normalized",
-                entity_type="member_company",
-                entity_id=f"{user.user_id}:{company_id}",
-                entity_label_snapshot=user.email,
-                changes={"before": before, "after": after},
-                metadata={"source": "normalize_legacy_access", "company_slug": company_slug},
+                actor=actor,
+                subject=user,
+                before=before,
+                after=after,
+                company_slug=company_slug,
             )
 
         if apply:
