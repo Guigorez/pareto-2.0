@@ -996,6 +996,8 @@ Foram validados no ambiente local:
 - Bruno sem capacidades de escrita, Caio com operações atribuídas e Carlos /
   Fernando com gerência operacional;
 - Guilherme mantendo o bypass explícito;
+- o papel legado `Visualização` (ID 8), com 26 recursos somente para leitura,
+  atribuído a Bruno (`bruno.pena@animoshop.com.br`);
 - 24 testes de autorização existentes, 6 testes de auditoria das rotas legadas
   e o teste de regressão da lista explícita de administradores.
 
