@@ -6312,7 +6312,7 @@
         "description": "Payload to spawn an official ImportOperation and PurchaseOrder from forecast recommendations.",
         "properties": {
           "container_type": {
-            "default": "40_hc",
+            "minLength": 1,
             "title": "Container Type",
             "type": "string"
           },
@@ -6322,12 +6322,12 @@
             "type": "integer"
           },
           "dispatch_destination": {
-            "default": "Navegantes",
+            "minLength": 1,
             "title": "Dispatch Destination",
             "type": "string"
           },
           "dispatch_port": {
-            "default": "Ningbo",
+            "minLength": 1,
             "title": "Dispatch Port",
             "type": "string"
           },
@@ -6366,6 +6366,9 @@
           "idempotency_key",
           "operation_name",
           "supplier_name",
+          "container_type",
+          "dispatch_port",
+          "dispatch_destination",
           "exchange_rate",
           "items"
         ],

@@ -7864,22 +7864,13 @@ export interface components {
          * @description Payload to spawn an official ImportOperation and PurchaseOrder from forecast recommendations.
          */
         GeneratePurchaseOperationRequest: {
-            /**
-             * Container Type
-             * @default 40_hc
-             */
+            /** Container Type */
             container_type: string;
             /** Decision Id */
             decision_id: number;
-            /**
-             * Dispatch Destination
-             * @default Navegantes
-             */
+            /** Dispatch Destination */
             dispatch_destination: string;
-            /**
-             * Dispatch Port
-             * @default Ningbo
-             */
+            /** Dispatch Port */
             dispatch_port: string;
             /** Exchange Rate */
             exchange_rate: number;
