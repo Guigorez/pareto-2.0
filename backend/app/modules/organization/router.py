@@ -13,6 +13,7 @@ from app.core.company import UserCompany
 from app.core.database import get_db
 from app.core.dependencies import RequirePermission, get_current_user
 from app.core.permissions import PermissionsRegistry
+from app.core.superuser import is_explicit_superuser_email
 from app.core.time import utcnow
 from app.modules.audit.service import record_audit_event
 from app.modules.audit.sanitizer import dumps_sanitized, sanitize_value
@@ -124,24 +125,16 @@ async def _is_legacy_admin(db: AsyncSession, *, company_id: int, user_id: str) -
     result = await db.execute(
         text(
             """
-            SELECT EXISTS (
-                SELECT 1
-                FROM "user" AS u
-                LEFT JOIN roles AS r ON r.id = u.role_id
-                JOIN user_companies AS uc
-                  ON uc.user_id = u.id AND uc.company_id = :company_id
-                WHERE u.id = :user_id
-                  AND (
-                    u.role_id = 1
-                    OR lower(COALESCE(r.name, '')) IN ('admin', 'administrator', 'administrador')
-                    OR lower(COALESCE(uc.role, '')) IN ('admin', 'administrator', 'administrador')
-                  )
-            )
+            SELECT u.email
+            FROM "user" AS u
+            JOIN user_companies AS uc
+              ON uc.user_id = u.id AND uc.company_id = :company_id
+            WHERE u.id = :user_id
             """
         ),
         {"company_id": company_id, "user_id": str(user_id)},
     )
-    return bool(result.scalar())
+    return is_explicit_superuser_email(result.scalar_one_or_none())
 
 
 async def _validate_capability_ids(db: AsyncSession, capability_ids: Iterable[int]) -> list[int]:

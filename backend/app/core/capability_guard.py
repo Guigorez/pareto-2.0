@@ -84,8 +84,14 @@ def require_capability_sync(
 
         role = session.get(Role, user["role_id"])
         role_name = str(role.name if role else "").strip().lower()
-    if user.get("is_superuser") or role_name in {"admin", "administrator", "administrador"}:
+    if user.get("is_superuser"):
         return {"id": actor_id, "role": role_name or "admin"}
+
+    # A legacy database role named Administrator is not enough to bypass the
+    # organization resolver.  Keep the normalized label for diagnostics, but
+    # treat it as a regular user until an explicit admin identity is resolved.
+    if role_name in {"admin", "administrator", "administrador"}:
+        role_name = "user"
 
     from app.modules.auth.models import TeamCompany, TeamMember
     from app.modules.organization.models import (

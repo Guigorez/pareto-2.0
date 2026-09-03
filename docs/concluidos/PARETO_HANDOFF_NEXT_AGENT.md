@@ -268,9 +268,10 @@ modelo. O backend nega por padrão quando a capacidade não está concedida.
 e `IMPLEMENTED_CAPABILITY_KEYS`. Uma capacidade pode existir no catálogo sem
 poder ser atribuída enquanto não houver verificação real no backend.
 
-O administrador legado continua compatível durante o rollout. O middleware
-reconhece superusuário, roles administrativas e o e-mail
-`guilherme.andrade@animoshop.com.br`.
+O bridge legado continua disponível somente para identidades explicitamente
+listadas em `backend/app/core/superuser.py`. O middleware não transforma mais
+`role_id=1` ou `user_companies.role="admin"` em superusuário; o e-mail de
+contingência `guilherme.andrade@animoshop.com.br` permanece autorizado.
 
 ### 5.3 Interface de Administração
 
@@ -977,12 +978,30 @@ nova não as concede. Isso impede considerar concluídos os critérios “Bruno
 somente leitura”, “Caio sem delegação/aprovação” e “Welington sem poderes de
 administração”.
 
-Não remover esses papéis no bootstrap às cegas: vários endpoints antigos ainda
-usam `RequirePermission` e poderiam perder acesso antes da migração. A próxima
-ação obrigatória é criar uma transição auditada dos papéis legados (incluindo um
-papel de visualização para Bruno), migrar os guards restantes para o resolvedor
-novo e só então retirar a compatibilidade administrativa das contas não
-administradoras.
+Não remover esses valores no bootstrap às cegas: alguns endpoints de
+configuração ainda usam `RequirePermission` e poderiam perder acesso antes da
+migração. A primeira parte da transição foi aplicada no código: o bypass
+irrestrito agora depende da lista explícita em `backend/app/core/superuser.py`;
+`role_id=1`, o nome de um papel legado e `user_companies.role="admin"` não
+concedem mais administração ao resolvedor novo. Guilherme continua sendo o
+administrador de contingência. A normalização física das colunas legadas e a
+criação de um perfil de visualização para Bruno continuam sendo etapas
+separadas, depois da validação autenticada dos endpoints antigos.
+
+### 17.4.2 Verificação da transição
+
+Foram validados no ambiente local:
+
+- a matriz efetiva sem o bridge legado para as contas da empresa `novoon`;
+- Bruno sem capacidades de escrita, Caio com operações atribuídas e Carlos /
+  Fernando com gerência operacional;
+- Guilherme mantendo o bypass explícito;
+- 24 testes de autorização existentes, 6 testes de auditoria das rotas legadas
+  e o teste de regressão da lista explícita de administradores.
+
+Ainda falta um teste autenticado ponta a ponta com os tokens reais. O modo de
+desenvolvimento sem token continua usando o usuário local fixo e, portanto, não
+serve para validar diferenças entre pessoas.
 
 ### 17.5 Sequência técnica sugerida (sem interface)
 
@@ -993,13 +1012,14 @@ administradoras.
 4. Buscar `/members/` por e-mail exato, ignorando as quatro contas fora do
    escopo.
 5. Aplicar vínculos de equipe e responsabilidades de forma idempotente.
-6. Corrigir a ponte de papéis legados, começando por Bruno, Camila e as contas
-   que ainda aparecem como administrador sem autorização explícita, mantendo
-   Guilherme como administrador.
-7. Verificar `/organization/access/users/{user_id}` e testar na prática:
+6. Validar a ponte restrita em ambiente autenticado e migrar os guards legados
+   restantes sem retirar o acesso de contingência de Guilherme.
+7. Criar/atribuir o perfil de visualização de Bruno quando os endpoints de
+   leitura estiverem cobertos por capacidades `*.view`.
+8. Verificar `/organization/access/users/{user_id}` e testar na prática:
    Bruno somente leitura; Camila sem aprovação; Caio sem delegação/aprovação;
    André com revisão; Carlos/Fernando com gerência; Guilherme admin.
-8. Recarregar o frontend e confirmar que a matriz deixa de mostrar pendências.
+9. Recarregar o frontend e confirmar que a matriz deixa de mostrar pendências.
 
 Não colocar credenciais do `.env` em scripts, commits ou documentação. Se for
 necessário um script de bootstrap, fazê-lo chamar a API local com o contexto
@@ -1011,8 +1031,8 @@ administrativo idempotente documentado.
 O commit funcional foi publicado em `origin/main`. O banco está no head, as
 seis equipes estão associadas, os nove modelos novos foram criados e os 15
 vínculos faltantes da matriz foram aplicados. O backend e o frontend de
-desenvolvimento estão ativos nesta máquina. A parametrização ainda não pode ser
-considerada concluída porque a ponte de administrador legado concede acesso
-excessivo; a migração auditada dessa ponte é a próxima tarefa bloqueante antes
-da validação real com as contas.
+desenvolvimento estão ativos nesta máquina. A ponte de administrador foi
+restrita no código a identidades explícitas, mas a parametrização ainda não
+está concluída: falta validar tokens reais, cobrir a leitura de Bruno e retirar
+com segurança a dependência física dos papéis legados.
 

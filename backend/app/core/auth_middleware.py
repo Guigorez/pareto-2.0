@@ -10,6 +10,7 @@ from app.core.company import Company, UserCompany
 from app.core.context import company_context
 from app.core.config import settings
 from app.core.time import utcnow
+from app.core.superuser import is_explicit_superuser_email
 from app.modules.auth.models import TeamCompany, TeamMember
 
 # A chave publica do Clerk da Vercel
@@ -142,7 +143,11 @@ class CompanyMiddleware(BaseHTTPMiddleware):
                         "permissions": permissions
                     })
 
-                is_superuser = (role_id == 1) or (email in ["dev@pareto.io", "guilherme.andrade@animoshop.com.br"])
+                # ``role_id=1`` is a legacy compatibility value, not proof of
+                # current administrative authority.  During the migration,
+                # only the explicit emergency administrator identities retain
+                # the unrestricted middleware bypass.
+                is_superuser = is_explicit_superuser_email(email)
 
                 request.state.user = {
                     "id": real_user_id,
