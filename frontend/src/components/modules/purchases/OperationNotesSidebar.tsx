@@ -231,7 +231,6 @@ export function OperationNotesSidebar({ operationId }: OperationNotesSidebarProp
     const [users, setUsers] = useState<UserItem[]>([]);
     const [loading, setLoading] = useState(true);
     const [inputValue, setInputValue] = useState('');
-    const [selectedCategory, setSelectedCategory] = useState<OperationNoteCategory>('geral');
     const [filterCategory, setFilterCategory] = useState<'all' | OperationNoteCategory>('all');
     const [isSubmitting, setIsSubmitting] = useState(false);
     const [copiedNoteId, setCopiedNoteId] = useState<number | null>(null);
@@ -358,6 +357,7 @@ export function OperationNotesSidebar({ operationId }: OperationNotesSidebarProp
             ? notes
             : notes.filter((note) => note.category === filterCategory)
     ), [filterCategory, notes]);
+    const composeCategory = filterCategory === 'all' ? 'geral' : filterCategory;
 
     const filteredUsers = useMemo(() => {
         if (mentionSearch === null) return [];
@@ -465,7 +465,7 @@ export function OperationNotesSidebar({ operationId }: OperationNotesSidebarProp
                 operationId,
                 content,
                 JSON.stringify(mentionedIds),
-                selectedCategory,
+                composeCategory,
             );
             setNotes((current) => upsertNote(current, created));
             setInputValue('');
@@ -572,7 +572,7 @@ export function OperationNotesSidebar({ operationId }: OperationNotesSidebarProp
             </header>
 
             <nav
-                aria-label="Filtrar mensagens por assunto"
+                aria-label="Filtrar mensagens e definir o assunto da próxima mensagem"
                 className="flex shrink-0 items-center gap-1 overflow-x-auto border-b border-border bg-muted/20 px-3 py-2 scrollbar-none"
             >
                 <button
@@ -859,29 +859,6 @@ export function OperationNotesSidebar({ operationId }: OperationNotesSidebarProp
                     </div>
                 ) : null}
 
-                <div className="flex items-center gap-1 overflow-x-auto pb-0.5 scrollbar-none">
-                    <span className="mr-1 shrink-0 text-[10px] font-medium text-muted-foreground">Assunto</span>
-                    {CATEGORIES.map((category) => {
-                        const Icon = category.icon;
-                        const selected = selectedCategory === category.id;
-                        return (
-                            <button
-                                aria-pressed={selected}
-                                className={cn(
-                                    'inline-flex h-7 shrink-0 touch-manipulation items-center gap-1 rounded-lg border px-2 text-[10px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
-                                    selected ? category.selectedClassName : category.badgeClassName,
-                                )}
-                                key={category.id}
-                                onClick={() => setSelectedCategory(category.id)}
-                                type="button"
-                            >
-                                <Icon aria-hidden="true" className="h-3 w-3" />
-                                {category.label}
-                            </button>
-                        );
-                    })}
-                </div>
-
                 <div className="rounded-xl border border-border bg-background p-2 shadow-sm transition-[border-color,box-shadow] focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/15">
                     <Textarea
                         aria-label="Mensagem para a equipe da operação"
@@ -896,7 +873,9 @@ export function OperationNotesSidebar({ operationId }: OperationNotesSidebarProp
                                 void submitMessage();
                             }
                         }}
-                        placeholder="Escreva uma atualização para a equipe…"
+                        placeholder={filterCategory === 'all'
+                            ? 'Escreva uma atualização para a equipe…'
+                            : `Mensagem em ${CATEGORY_BY_ID.get(filterCategory)?.label ?? 'Geral'}…`}
                         ref={inputRef}
                         value={inputValue}
                     />
