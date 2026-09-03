@@ -1,13 +1,30 @@
+import asyncio
 import json
 import logging
 from typing import List
+from urllib.parse import urlparse
 
-from fastapi import APIRouter, Depends, HTTPException, Request, status
+from fastapi import (
+    APIRouter,
+    Depends,
+    HTTPException,
+    Request,
+    WebSocket,
+    WebSocketDisconnect,
+    status,
+)
 from sqlalchemy import select, text, delete
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
 from app.core.dependencies import get_tenant_db as get_async_session
+from app.core.config import settings
+from app.core.database import async_session_factory
+from app.core.realtime import (
+    REALTIME_TICKET_TTL_SECONDS,
+    create_realtime_ticket,
+    decode_realtime_ticket,
+)
 from app.modules.purchase.access import require_procurement_capability
 from app.core.time import utcnow
 from app.modules.audit.service import audit_request_context, record_audit_event
@@ -28,16 +45,80 @@ from app.modules.purchase.schemas import (
     OperationReviewDecisionRequest,
     OperationNoteCreate,
     OperationNoteResponse,
+    OperationChatRealtimeSession,
     PurchaseItemCreate,
     PurchaseItemResponse,
     PurchaseItemUpdate,
 )
 from app.modules.purchase.service import recalculate_order
 from app.modules.purchase import service
+from app.modules.purchase.chat_realtime import (
+    OPERATION_CHAT_CHANNEL,
+    operation_chat_hub,
+    operation_chat_key,
+)
 
 # Prefix handled in main.py
 router = APIRouter(tags=["Purchase Operations"])
 logger = logging.getLogger(__name__)
+
+
+_LEGACY_NOTE_PREFIXES = {
+    "[LOGÍSTICA]": "logistica",
+    "[FINANCEIRO]": "financeiro",
+    "[DOCUMENTOS]": "documentos",
+    "[URGENTE]": "urgente",
+}
+
+
+def _operation_note_response(note: OperationNote) -> OperationNoteResponse:
+    """Expose legacy prefixed notes through the new structured contract."""
+
+    content = note.content
+    category = getattr(note, "category", "geral") or "geral"
+    if category == "geral":
+        for prefix, legacy_category in _LEGACY_NOTE_PREFIXES.items():
+            if content.startswith(prefix):
+                category = legacy_category
+                content = content[len(prefix) :].strip()
+                break
+
+    return OperationNoteResponse(
+        id=note.id,
+        operation_id=note.operation_id,
+        author_id=note.author_id,
+        author_name=note.author_name,
+        content=content,
+        category=category,
+        mentions=note.mentions,
+        created_at=note.created_at,
+        edited_at=getattr(note, "edited_at", None),
+    )
+
+
+def _note_event(event_type: str, note: OperationNote) -> dict:
+    return {
+        "type": event_type,
+        "operation_id": note.operation_id,
+        "message": _operation_note_response(note).model_dump(mode="json"),
+    }
+
+
+def _websocket_origin_allowed(websocket: WebSocket) -> bool:
+    origin = websocket.headers.get("origin")
+    if not origin:
+        return settings.ENV == "development"
+
+    normalized = origin.rstrip("/")
+    allowed = {str(item).rstrip("/") for item in settings.BACKEND_CORS_ORIGINS}
+    if normalized in allowed:
+        return True
+
+    parsed = urlparse(origin)
+    return settings.ENV == "development" and parsed.hostname in {
+        "localhost",
+        "127.0.0.1",
+    }
 
 
 def _operation_audit_snapshot(operation) -> dict:
@@ -798,6 +879,116 @@ async def list_mentionable_users(db: AsyncSession = Depends(get_async_session)):
 
 # --- Notes ---
 
+@router.post(
+    '/{operation_id}/notes/realtime-session',
+    response_model=OperationChatRealtimeSession,
+)
+async def create_notes_realtime_session(
+    operation_id: int,
+    request: Request,
+    db: AsyncSession = Depends(get_async_session),
+):
+    company_id = request.state.company["id"]
+    await _require_company_operation(db, operation_id, company_id)
+    user_data = request.state.user
+    ticket = create_realtime_ticket(
+        channel=OPERATION_CHAT_CHANNEL,
+        company_id=company_id,
+        resource_id=operation_id,
+        user_id=str(user_data["id"]),
+    )
+    return OperationChatRealtimeSession(
+        ticket=ticket,
+        expires_in=REALTIME_TICKET_TTL_SECONDS,
+    )
+
+
+@router.websocket('/{operation_id}/notes/ws')
+async def operation_notes_websocket(websocket: WebSocket, operation_id: int):
+    """Subscribe an authorized browser to events from one operation chat."""
+
+    await websocket.accept()
+    channel_key: str | None = None
+    if not _websocket_origin_allowed(websocket):
+        await websocket.send_json(
+            {"type": "connection.error", "message": "Origem não autorizada."}
+        )
+        await websocket.close(code=4403)
+        return
+
+    try:
+        auth_message = await asyncio.wait_for(websocket.receive_json(), timeout=10)
+        if not isinstance(auth_message, dict) or auth_message.get("type") != "authenticate":
+            raise ValueError("Missing websocket authentication")
+
+        claims = decode_realtime_ticket(str(auth_message.get("ticket", "")))
+        if (
+            claims.get("channel") != OPERATION_CHAT_CHANNEL
+            or int(claims.get("resource_id", 0)) != operation_id
+            or not claims.get("sub")
+        ):
+            raise ValueError("Realtime ticket does not match this conversation")
+
+        company_id = int(claims["company_id"])
+        async with async_session_factory() as db:
+            operation = await _require_company_operation(db, operation_id, company_id)
+            if operation is None:  # pragma: no cover - helper raises on missing operation
+                raise ValueError("Operation not found")
+
+        channel_key = operation_chat_key(company_id, operation_id)
+        online_count = await operation_chat_hub.subscribe(channel_key, websocket)
+        await websocket.send_json(
+            {
+                "type": "connection.ready",
+                "operation_id": operation_id,
+                "online_count": online_count,
+            }
+        )
+        await operation_chat_hub.broadcast(
+            channel_key,
+            {
+                "type": "presence.updated",
+                "operation_id": operation_id,
+                "online_count": online_count,
+            },
+        )
+
+        while True:
+            message = await websocket.receive_json()
+            if not isinstance(message, dict):
+                continue
+            if message.get("type") == "ping":
+                await websocket.send_json(
+                    {
+                        "type": "pong",
+                        "server_time": utcnow().isoformat(),
+                    }
+                )
+    except asyncio.TimeoutError:
+        await websocket.send_json(
+            {"type": "connection.error", "message": "Autenticação expirada."}
+        )
+        await websocket.close(code=4401)
+    except (HTTPException, KeyError, TypeError, ValueError):
+        await websocket.send_json(
+            {"type": "connection.error", "message": "Conexão não autorizada."}
+        )
+        await websocket.close(code=4401)
+    except WebSocketDisconnect:
+        pass
+    finally:
+        if channel_key is not None:
+            online_count = await operation_chat_hub.unsubscribe(channel_key, websocket)
+            await operation_chat_hub.broadcast(
+                channel_key,
+                {
+                    "type": "presence.updated",
+                    "operation_id": operation_id,
+                    "online_count": online_count,
+                },
+            )
+
+
 @router.get('/{operation_id}/notes', response_model=List[OperationNoteResponse])
 async def list_notes(
     operation_id: int,
@@ -814,7 +1005,7 @@ async def list_notes(
         .order_by(OperationNote.created_at.asc())
     )
     result = await db.execute(stmt)
-    return result.scalars().all()
+    return [_operation_note_response(note) for note in result.scalars().all()]
 
 @router.post('/{operation_id}/notes', response_model=OperationNoteResponse)
 async def create_note(
@@ -840,7 +1031,8 @@ async def create_note(
         operation_id=operation_id,
         author_id=user_data.get("id"),
         author_name=user_data.get("name"),
-        content=note.content,
+        content=note.content.strip(),
+        category=note.category,
         mentions=note.mentions
     )
     db.add(new_note)
@@ -880,7 +1072,11 @@ async def create_note(
     )
     await db.commit()
     await db.refresh(new_note)
-    return new_note
+    await operation_chat_hub.broadcast(
+        operation_chat_key(request.state.company["id"], operation_id),
+        _note_event("message.created", new_note),
+    )
+    return _operation_note_response(new_note)
 
 @router.delete('/{operation_id}/notes/{note_id}')
 async def delete_note(
@@ -924,6 +1120,14 @@ async def delete_note(
         **audit_request_context(request),
     )
     await db.commit()
+    await operation_chat_hub.broadcast(
+        operation_chat_key(request.state.company["id"], operation_id),
+        {
+            "type": "message.deleted",
+            "operation_id": operation_id,
+            "message_id": note_id,
+        },
+    )
     return {"ok": True}
 
 @router.put('/{operation_id}/notes/{note_id}', response_model=OperationNoteResponse)
@@ -975,8 +1179,11 @@ async def update_note(
 
     previous_content_length = len(note.content or "")
     previous_mentions_length = len(note.mentions or "")
-    note.content = note_data.content
+    previous_category = note.category
+    note.content = note_data.content.strip()
+    note.category = note_data.category
     note.mentions = note_data.mentions
+    note.edited_at = utcnow()
     db.add(note)
     record_audit_event(
         db,
@@ -996,12 +1203,20 @@ async def update_note(
                 "before": previous_mentions_length,
                 "after": len(note_data.mentions or ""),
             },
+            "category": {
+                "before": previous_category,
+                "after": note_data.category,
+            },
         },
         **audit_request_context(request),
     )
     await db.commit()
     await db.refresh(note)
-    return note
+    await operation_chat_hub.broadcast(
+        operation_chat_key(request.state.company["id"], operation_id),
+        _note_event("message.updated", note),
+    )
+    return _operation_note_response(note)
 
 @router.get("/forecast/payments")
 async def get_forecast_payments(

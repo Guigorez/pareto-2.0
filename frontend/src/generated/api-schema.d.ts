@@ -556,6 +556,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/cron/forecast/inventory-health-audit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Trigger Inventory Health Audit Cron
+         * @description Executa a auditoria proativa de saúde de estoque (riscos de ruptura e excesso)
+         *     para todas as empresas e atualiza a tabela forecast_alerts.
+         */
+        post: operations["trigger_inventory_health_audit_cron_api_v1_cron_forecast_inventory_health_audit_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/cron/guilhermina/daily-8am": {
         parameters: {
             query?: never;
@@ -1325,6 +1346,83 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/forecasting/alerts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Listar alertas proativos de estoque da empresa
+         * @description Query active, acknowledged, or historical stockout and overstock alerts.
+         */
+        get: operations["list_inventory_alerts_api_v1_forecasting_alerts_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/forecasting/alerts/scan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Executar varredura proativa de saúde e riscos de estoque
+         * @description Trigger an autonomous health scan to detect imminent stockouts, overstock, and dead stock.
+         */
+        post: operations["scan_inventory_health_api_v1_forecasting_alerts_scan_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/forecasting/alerts/{alert_id}/acknowledge": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Marcar alerta de estoque como ciente pelo comprador
+         * @description Acknowledge an active inventory alert without dismissing its record.
+         */
+        post: operations["acknowledge_inventory_alert_api_v1_forecasting_alerts__alert_id__acknowledge_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/forecasting/analytics/elasticity/{sku}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Análise econométrica de elasticidade-preço da demanda (PED) */
+        get: operations["get_sku_price_elasticity_api_v1_forecasting_analytics_elasticity__sku__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/forecasting/compare": {
         parameters: {
             query?: never;
@@ -1339,6 +1437,26 @@ export interface paths {
          * @description Backtest candidates on the active tenant's SKU without persisting changes.
          */
         post: operations["compare_forecast_api_v1_forecasting_compare_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/forecasting/decisions/{decision_id}/review": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Revisão e alçada humana para recomendação de compra
+         * @description Register a human buyer's approval, rejection or manual quantity adjustment.
+         */
+        post: operations["review_purchase_decision_api_v1_forecasting_decisions__decision_id__review_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1385,6 +1503,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/forecasting/purchase-orders/create-from-recommendation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Gerar processo de importação e container oficial a partir de recomendação
+         * @description Create an official ImportOperation, Container (PurchaseOrder), and items in the purchase module.
+         */
+        post: operations["create_purchase_order_from_recommendation_api_v1_forecasting_purchase_orders_create_from_recommendation_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/forecasting/recommendation": {
         parameters: {
             query?: never;
@@ -1399,6 +1537,63 @@ export interface paths {
          * @description Combine forecast and stock policy without creating a purchase order.
          */
         post: operations["create_purchase_recommendation_api_v1_forecasting_recommendation_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/forecasting/runs/{sku}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Histórico de execuções de forecast por SKU
+         * @description Retrieve previous persisted forecast executions for this SKU.
+         */
+        get: operations["list_forecast_runs_for_sku_api_v1_forecasting_runs__sku__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/forecasting/scenarios/simulate-promo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Simulação What-If de cenários promocionais (Promo Lift & Elasticidade) */
+        post: operations["simulate_promotional_scenario_api_v1_forecasting_scenarios_simulate_promo_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/forecasting/supplier-orders/consolidate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Consolidação de compras por fornecedor com smart top-up
+         * @description Generate individual SKU recommendations and consolidate into a supplier order.
+         */
+        post: operations["consolidate_supplier_order_endpoint_api_v1_forecasting_supplier_orders_consolidate_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2950,6 +3145,23 @@ export interface paths {
         put?: never;
         /** Create Note */
         post: operations["create_note_api_v1_purchase_operations__operation_id__notes_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/purchase/operations/{operation_id}/notes/realtime-session": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Create Notes Realtime Session */
+        post: operations["create_notes_realtime_session_api_v1_purchase_operations__operation_id__notes_realtime_session_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -6855,6 +7067,56 @@ export interface components {
             /** Top Products */
             top_products: components["schemas"]["ProductPerformance"][];
         };
+        /**
+         * DecisionReviewRequest
+         * @description Input payload for human buyer approval or adjustment of replenishment decision.
+         */
+        DecisionReviewRequest: {
+            /**
+             * Decision
+             * @description 'approved', 'rejected', or 'modified'
+             */
+            decision: string;
+            /** Modified Quantity */
+            modified_quantity?: number | null;
+            /** Notes */
+            notes?: string | null;
+            /**
+             * Reviewed By
+             * @description Username or email of the reviewer
+             */
+            reviewed_by: string;
+        };
+        /**
+         * DecisionReviewResponse
+         * @description JSON response after a replenishment decision review is registered.
+         */
+        DecisionReviewResponse: {
+            /** Company Id */
+            company_id: number;
+            /** Id */
+            id: number;
+            /** Modified Quantity */
+            modified_quantity?: number | null;
+            /** Requires Approval */
+            requires_approval: boolean;
+            /** Review Decision */
+            review_decision?: string | null;
+            /** Review Notes */
+            review_notes?: string | null;
+            /** Reviewed At */
+            reviewed_at?: string | null;
+            /** Reviewed By */
+            reviewed_by?: string | null;
+            /** Run Id */
+            run_id: number;
+            /** Series Id */
+            series_id: string;
+            /** Status */
+            status: string;
+            /** Suggested Quantity */
+            suggested_quantity: number;
+        };
         /** EffectiveAccessResponse */
         EffectiveAccessResponse: {
             /** Capabilities */
@@ -7147,6 +7409,11 @@ export interface components {
         ForecastRecommendationRequest: {
             /** Channel */
             channel?: string | null;
+            /**
+             * Cost Price
+             * @default 0
+             */
+            cost_price: number;
             /** Current Stock */
             current_stock: number;
             /**
@@ -7159,6 +7426,11 @@ export interface components {
              * @default W
              */
             frequency: string;
+            /**
+             * Holding Rate Annual
+             * @default 0.2
+             */
+            holding_rate_annual: number;
             /**
              * Horizon
              * @description Number of future periods
@@ -7186,13 +7458,29 @@ export interface components {
              * @default 0
              */
             min_order_quantity: number;
+            /**
+             * Min Supplier Order Value
+             * @default 0
+             */
+            min_supplier_order_value: number;
             /** Min Train Size */
             min_train_size?: number | null;
+            /**
+             * Order Fixed Cost
+             * @default 0
+             */
+            order_fixed_cost: number;
             /**
              * Order Multiple
              * @default 1
              */
             order_multiple: number;
+            /**
+             * Persist
+             * @description Whether to persist this execution in the database audit log
+             * @default false
+             */
+            persist: boolean;
             /**
              * Provider
              * @default seasonal_naive
@@ -7248,6 +7536,10 @@ export interface components {
              * @default 1
              */
             step: number;
+            /** Supplier Id */
+            supplier_id?: string | null;
+            /** Supplier Name */
+            supplier_name?: string | null;
         };
         /**
          * ForecastRecommendationResponse
@@ -7305,6 +7597,12 @@ export interface components {
             include_terminal_statuses: boolean;
             /** Min Train Size */
             min_train_size?: number | null;
+            /**
+             * Persist
+             * @description Whether to persist this execution in the database audit log
+             * @default false
+             */
+            persist: boolean;
             /**
              * Provider
              * @default seasonal_naive
@@ -7372,6 +7670,38 @@ export interface components {
             series: {
                 [key: string]: unknown;
             };
+        };
+        /**
+         * ForecastRunSummaryResponse
+         * @description Summary of a past forecast run stored in the audit log.
+         */
+        ForecastRunSummaryResponse: {
+            /** Company Id */
+            company_id: number;
+            /** Created At */
+            created_at: string;
+            /**
+             * End Date
+             * Format: date
+             */
+            end_date: string;
+            /** Frequency */
+            frequency: string;
+            /** Horizon */
+            horizon: number;
+            /** Id */
+            id: number;
+            /** Model Version */
+            model_version: string;
+            /** Provider */
+            provider: string;
+            /** Series Id */
+            series_id: string;
+            /**
+             * Start Date
+             * Format: date
+             */
+            start_date: string;
         };
         /** FunctionAssignmentCreate */
         FunctionAssignmentCreate: {
@@ -7486,6 +7816,98 @@ export interface components {
             unknown_qty: number;
             /** Unknown Share */
             unknown_share: number;
+        };
+        /**
+         * GeneratePurchaseOperationItemPayload
+         * @description Line item to be converted into an official PurchaseItem.
+         */
+        GeneratePurchaseOperationItemPayload: {
+            /**
+             * Ncm Code
+             * @default 8516.79.90
+             */
+            ncm_code: string;
+            /** Product Name */
+            product_name: string;
+            /** Quantity */
+            quantity: number;
+            /** Sku */
+            sku: string;
+            /** Supplier */
+            supplier?: string | null;
+            /**
+             * Unit Cost Brl
+             * @default 0
+             */
+            unit_cost_brl: number;
+            /**
+             * Unit Cost Fob Usd
+             * @default 0
+             */
+            unit_cost_fob_usd: number;
+        };
+        /**
+         * GeneratePurchaseOperationRequest
+         * @description Payload to spawn an official ImportOperation and PurchaseOrder from forecast recommendations.
+         */
+        GeneratePurchaseOperationRequest: {
+            /**
+             * Container Type
+             * @default 40_hc
+             */
+            container_type: string;
+            /**
+             * Dispatch Destination
+             * @default Navegantes
+             */
+            dispatch_destination: string;
+            /**
+             * Dispatch Port
+             * @default Ningbo
+             */
+            dispatch_port: string;
+            /**
+             * Exchange Rate
+             * @default 5.6
+             */
+            exchange_rate: number;
+            /** Items */
+            items: components["schemas"]["GeneratePurchaseOperationItemPayload"][];
+            /** Operation Name */
+            operation_name: string;
+            /**
+             * Supplier Name
+             * @default NINGBO RUNCHEN INTELLIGENT TECHNOLOGY CO., LTD
+             */
+            supplier_name: string;
+        };
+        /**
+         * GeneratePurchaseOperationResponse
+         * @description Confirmation and IDs of the newly created official ImportOperation and Container.
+         */
+        GeneratePurchaseOperationResponse: {
+            /** Company Id */
+            company_id: number;
+            /** Container Id */
+            container_id: number;
+            /** Container Name */
+            container_name: string;
+            /** Created At */
+            created_at: string;
+            /** Operation Id */
+            operation_id: number;
+            /** Operation Name */
+            operation_name: string;
+            /** Status */
+            status: string;
+            /** Total Fob Brl */
+            total_fob_brl: number;
+            /** Total Fob Usd */
+            total_fob_usd: number;
+            /** Total Items */
+            total_items: number;
+            /** Total Quantity */
+            total_quantity: number;
         };
         /** GlobalKPI */
         GlobalKPI: {
@@ -7997,6 +8419,46 @@ export interface components {
             /** Thc Value */
             thc_value?: number | null;
         };
+        /**
+         * InventoryAlertResponse
+         * @description Proactive alert detail for stockout risk, overstock, or dead stock.
+         */
+        InventoryAlertResponse: {
+            /** Acknowledged By */
+            acknowledged_by?: string | null;
+            /** Alert Type */
+            alert_type: string;
+            /** Company Id */
+            company_id: number;
+            /** Coverage Days */
+            coverage_days: number;
+            /** Created At */
+            created_at: string;
+            /** Current Stock */
+            current_stock: number;
+            /** Financial Impact */
+            financial_impact: number;
+            /** Id */
+            id: number;
+            /** Inbound Stock */
+            inbound_stock: number;
+            /** Lead Time Days */
+            lead_time_days: number;
+            /** Product Name */
+            product_name: string;
+            /** Projected Weekly Demand */
+            projected_weekly_demand: number;
+            /** Severity */
+            severity: string;
+            /** Sku */
+            sku: string;
+            /** Status */
+            status: string;
+            /** Stockout Date */
+            stockout_date?: string | null;
+            /** Suggested Action */
+            suggested_action: string;
+        };
         /** InventoryAnalytics */
         InventoryAnalytics: {
             /** Aging Breakdown */
@@ -8072,6 +8534,30 @@ export interface components {
             quantity: number;
             /** Quantity Added */
             quantity_added: number;
+        };
+        /**
+         * InventoryScanResponse
+         * @description Summary of a proactive inventory health scan.
+         */
+        InventoryScanResponse: {
+            /** Alerts Count */
+            alerts_count: number;
+            /** Company Id */
+            company_id: number;
+            /** Critical Alerts */
+            critical_alerts: number;
+            /** Info Alerts */
+            info_alerts: number;
+            /** Scanned At */
+            scanned_at: string;
+            /** Total Idle Capital At Risk */
+            total_idle_capital_at_risk: number;
+            /** Total Revenue At Risk */
+            total_revenue_at_risk: number;
+            /** Total Skus Scanned */
+            total_skus_scanned: number;
+            /** Warning Alerts */
+            warning_alerts: number;
         };
         /** InventorySyncStatusResponse */
         InventorySyncStatusResponse: {
@@ -8701,8 +9187,21 @@ export interface components {
             /** Samples */
             samples: number;
         };
+        /** OperationChatRealtimeSession */
+        OperationChatRealtimeSession: {
+            /** Expires In */
+            expires_in: number;
+            /** Ticket */
+            ticket: string;
+        };
         /** OperationNoteCreate */
         OperationNoteCreate: {
+            /**
+             * Category
+             * @default geral
+             * @enum {string}
+             */
+            category: "geral" | "logistica" | "financeiro" | "documentos" | "urgente";
             /** Content */
             content: string;
             /**
@@ -8717,6 +9216,12 @@ export interface components {
             author_id: string;
             /** Author Name */
             author_name: string;
+            /**
+             * Category
+             * @default geral
+             * @enum {string}
+             */
+            category: "geral" | "logistica" | "financeiro" | "documentos" | "urgente";
             /** Content */
             content: string;
             /**
@@ -8724,6 +9229,8 @@ export interface components {
              * Format: date-time
              */
             created_at: string;
+            /** Edited At */
+            edited_at?: string | null;
             /** Id */
             id: number;
             /** Mentions */
@@ -8877,6 +9384,31 @@ export interface components {
         PlanReorder: {
             /** Task Ids */
             task_ids?: number[];
+        };
+        /**
+         * PlannedPromotionPayload
+         * @description Single promotional campaign planned during forecast horizon.
+         */
+        PlannedPromotionPayload: {
+            /**
+             * Discount Percentage
+             * @default 0
+             */
+            discount_percentage: number;
+            /**
+             * Duration Periods
+             * @default 1
+             */
+            duration_periods: number;
+            /**
+             * Expected Lift
+             * @default 1
+             */
+            expected_lift: number;
+            /** Name */
+            name: string;
+            /** Period Start */
+            period_start: number;
         };
         /** PostingCreate */
         PostingCreate: {
@@ -9051,6 +9583,32 @@ export interface components {
             /** Title */
             title?: string | null;
             type?: components["schemas"]["PostingType"] | null;
+        };
+        /**
+         * PriceElasticityResponse
+         * @description Price elasticity of demand (PED) analysis for a SKU.
+         */
+        PriceElasticityResponse: {
+            /** Classification */
+            classification: string;
+            /** Elasticity Coefficient */
+            elasticity_coefficient: number;
+            /** Interpretation */
+            interpretation: string;
+            /** Max Historical Price */
+            max_historical_price: number;
+            /** Mean Historical Price */
+            mean_historical_price: number;
+            /** Min Historical Price */
+            min_historical_price: number;
+            /** Optimal Promotional Discount Pct */
+            optimal_promotional_discount_pct: number;
+            /** R Squared */
+            r_squared: number;
+            /** Sample Size */
+            sample_size: number;
+            /** Sku */
+            sku: string;
         };
         /** ProductChannelStats */
         ProductChannelStats: {
@@ -9371,6 +9929,111 @@ export interface components {
             items: number;
             /** Revenue */
             revenue: number;
+        };
+        /** PromotionalScenarioPeriodDetail */
+        PromotionalScenarioPeriodDetail: {
+            /** Base Demand */
+            base_demand: number;
+            /** Date */
+            date: string;
+            /** Has Active Promotion */
+            has_active_promotion: boolean;
+            /** Lift Factor */
+            lift_factor: number;
+            /** Period Index */
+            period_index: number;
+            /** Promo Demand */
+            promo_demand: number;
+        };
+        /**
+         * PromotionalScenarioRequest
+         * @description Simulate what-if promotional impact on forecast, replenishment and CBM.
+         */
+        PromotionalScenarioRequest: {
+            /**
+             * Cbm Per Unit
+             * @default 0
+             */
+            cbm_per_unit: number;
+            /** Channel */
+            channel?: string | null;
+            /** Company Id */
+            company_id: number;
+            /**
+             * Cost Price
+             * @default 0
+             */
+            cost_price: number;
+            /**
+             * End Date
+             * Format: date
+             */
+            end_date: string;
+            /**
+             * Horizon
+             * @default 12
+             */
+            horizon: number;
+            /**
+             * Lead Time Weeks
+             * @default 12
+             */
+            lead_time_weeks: number;
+            /** Promotions */
+            promotions: components["schemas"]["PlannedPromotionPayload"][];
+            /**
+             * Service Level
+             * @default 0.95
+             */
+            service_level: number;
+            /** Sku */
+            sku: string;
+            /**
+             * Start Date
+             * Format: date
+             */
+            start_date: string;
+            /**
+             * Weight Kg Per Unit
+             * @default 0
+             */
+            weight_kg_per_unit: number;
+        };
+        /**
+         * PromotionalScenarioResponse
+         * @description Detailed comparison between baseline and promotional scenario.
+         */
+        PromotionalScenarioResponse: {
+            /** Base Cbm */
+            base_cbm: number;
+            /** Base Suggested Order */
+            base_suggested_order: number;
+            /** Base Total Demand */
+            base_total_demand: number;
+            /** Demand Increase Pct */
+            demand_increase_pct: number;
+            /** Horizon */
+            horizon: number;
+            /** Incremental Cbm */
+            incremental_cbm: number;
+            /** Incremental Demand Units */
+            incremental_demand_units: number;
+            /** Incremental Order Units */
+            incremental_order_units: number;
+            /** Incremental Order Value */
+            incremental_order_value: number;
+            /** Promo Cbm */
+            promo_cbm: number;
+            /** Promo Suggested Order */
+            promo_suggested_order: number;
+            /** Promo Total Demand */
+            promo_total_demand: number;
+            /** Promotions Applied */
+            promotions_applied: string[];
+            /** Sku */
+            sku: string;
+            /** Timeline */
+            timeline: components["schemas"]["PromotionalScenarioPeriodDetail"][];
         };
         /** PurchaseItemCreate */
         PurchaseItemCreate: {
@@ -11830,6 +12493,53 @@ export interface components {
             swift_code?: string | null;
         };
         /**
+         * SupplierOrderConsolidationRequest
+         * @description Input payload to consolidate recommendations for multiple SKUs from a supplier.
+         */
+        SupplierOrderConsolidationRequest: {
+            /** Items */
+            items: components["schemas"]["ForecastRecommendationRequest"][];
+            /**
+             * Min Order Value
+             * @default 0
+             */
+            min_order_value: number;
+            /** Supplier Id */
+            supplier_id?: string | null;
+            /** Supplier Name */
+            supplier_name?: string | null;
+        };
+        /**
+         * SupplierOrderConsolidationResponse
+         * @description Consolidated supplier order evaluation with smart top-up suggestions.
+         */
+        SupplierOrderConsolidationResponse: {
+            /** Items */
+            items: components["schemas"]["ForecastRecommendationResponse"][];
+            /** Meets Minimum Value */
+            meets_minimum_value: boolean;
+            /** Metadata */
+            metadata?: {
+                [key: string]: unknown;
+            };
+            /** Min Order Value */
+            min_order_value: number;
+            /** Supplier Id */
+            supplier_id: string;
+            /** Supplier Name */
+            supplier_name: string;
+            /** Top Up Suggestions */
+            top_up_suggestions: {
+                [key: string]: unknown;
+            }[];
+            /** Total Quantity */
+            total_quantity: number;
+            /** Total Value */
+            total_value: number;
+            /** Value Deficit */
+            value_deficit: number;
+        };
+        /**
          * SyncStatusResponse
          * @description Response for sync status endpoint.
          */
@@ -13977,6 +14687,37 @@ export interface operations {
             };
         };
     };
+    trigger_inventory_health_audit_cron_api_v1_cron_forecast_inventory_health_audit_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-cron-secret"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     trigger_guilhermina_daily_8am_api_v1_cron_guilhermina_daily_8am_post: {
         parameters: {
             query?: never;
@@ -15538,6 +16279,138 @@ export interface operations {
             };
         };
     };
+    list_inventory_alerts_api_v1_forecasting_alerts_get: {
+        parameters: {
+            query?: {
+                status?: string;
+                severity?: string | null;
+                sku?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InventoryAlertResponse"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    scan_inventory_health_api_v1_forecasting_alerts_scan_post: {
+        parameters: {
+            query?: {
+                lead_time_days?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InventoryScanResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    acknowledge_inventory_alert_api_v1_forecasting_alerts__alert_id__acknowledge_post: {
+        parameters: {
+            query?: {
+                reviewed_by?: string;
+            };
+            header?: never;
+            path: {
+                alert_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InventoryAlertResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_sku_price_elasticity_api_v1_forecasting_analytics_elasticity__sku__get: {
+        parameters: {
+            query?: {
+                start_date?: string;
+                end_date?: string;
+                channel?: string | null;
+            };
+            header?: never;
+            path: {
+                sku: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PriceElasticityResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     compare_forecast_api_v1_forecasting_compare_post: {
         parameters: {
             query?: never;
@@ -15558,6 +16431,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ForecastComparisonResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    review_purchase_decision_api_v1_forecasting_decisions__decision_id__review_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                decision_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DecisionReviewRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DecisionReviewResponse"];
                 };
             };
             /** @description Validation Error */
@@ -15624,6 +16532,39 @@ export interface operations {
             };
         };
     };
+    create_purchase_order_from_recommendation_api_v1_forecasting_purchase_orders_create_from_recommendation_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GeneratePurchaseOperationRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GeneratePurchaseOperationResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     create_purchase_recommendation_api_v1_forecasting_recommendation_post: {
         parameters: {
             query?: never;
@@ -15644,6 +16585,103 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ForecastRecommendationResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_forecast_runs_for_sku_api_v1_forecasting_runs__sku__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                sku: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ForecastRunSummaryResponse"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    simulate_promotional_scenario_api_v1_forecasting_scenarios_simulate_promo_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PromotionalScenarioRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PromotionalScenarioResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    consolidate_supplier_order_endpoint_api_v1_forecasting_supplier_orders_consolidate_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SupplierOrderConsolidationRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupplierOrderConsolidationResponse"];
                 };
             };
             /** @description Validation Error */
@@ -18974,6 +20012,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["OperationNoteResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_notes_realtime_session_api_v1_purchase_operations__operation_id__notes_realtime_session_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                operation_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OperationChatRealtimeSession"];
                 };
             };
             /** @description Validation Error */

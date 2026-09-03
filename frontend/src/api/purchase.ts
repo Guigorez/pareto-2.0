@@ -1,4 +1,4 @@
-import api from '@/services/api';
+import api, { getApiUrl } from '@/services/api';
 
 /**
  * Purchase Module API Client
@@ -349,14 +349,23 @@ export type ContainerStatus =
     | 'aduana'
     | 'entregue';
 
+export type OperationNoteCategory = 'geral' | 'logistica' | 'financeiro' | 'documentos' | 'urgente';
+
 export interface OperationNote {
     id: number;
     operation_id: number;
     author_id: string;
     author_name: string;
     content: string;
+    category: OperationNoteCategory;
     mentions: string;
     created_at: string;
+    edited_at: string | null;
+}
+
+export interface OperationChatRealtimeSession {
+    ticket: string;
+    expires_in: number;
 }
 
 // Full Create/Update Types Omitted for brevity, adding as needed.
@@ -524,8 +533,8 @@ export async function getOperationNotes(operationId: number, headers?: Record<st
     return response.data;
 }
 
-export async function createOperationNote(operationId: number, content: string, mentions: string = "[]", headers?: Record<string, string>): Promise<OperationNote> {
-    const response = await api.post(`/purchase/operations/${operationId}/notes`, { content, mentions }, { headers });
+export async function createOperationNote(operationId: number, content: string, mentions: string = "[]", category: OperationNoteCategory = 'geral', headers?: Record<string, string>): Promise<OperationNote> {
+    const response = await api.post(`/purchase/operations/${operationId}/notes`, { content, mentions, category }, { headers });
     return response.data;
 }
 
@@ -533,9 +542,22 @@ export async function deleteOperationNote(operationId: number, noteId: number, h
     await api.delete(`/purchase/operations/${operationId}/notes/${noteId}`, { headers });
 }
 
-export async function updateOperationNote(operationId: number, noteId: number, content: string, mentions: string = "[]", headers?: Record<string, string>): Promise<OperationNote> {
-    const response = await api.put(`/purchase/operations/${operationId}/notes/${noteId}`, { content, mentions }, { headers });
+export async function updateOperationNote(operationId: number, noteId: number, content: string, mentions: string = "[]", category: OperationNoteCategory = 'geral', headers?: Record<string, string>): Promise<OperationNote> {
+    const response = await api.put(`/purchase/operations/${operationId}/notes/${noteId}`, { content, mentions, category }, { headers });
     return response.data;
+}
+
+export async function createOperationChatRealtimeSession(operationId: number): Promise<OperationChatRealtimeSession> {
+    const response = await api.post<OperationChatRealtimeSession>(`/purchase/operations/${operationId}/notes/realtime-session`);
+    return response.data;
+}
+
+export function getOperationChatRealtimeUrl(operationId: number): string {
+    const apiUrl = getApiUrl();
+    const websocketBase = /^https?:\/\//.test(apiUrl)
+        ? apiUrl.replace(/^http/, 'ws')
+        : `${window.location.protocol === 'https:' ? 'wss:' : 'ws:'}//${window.location.host}${apiUrl.startsWith('/') ? '' : '/'}${apiUrl}`;
+    return `${websocketBase}/purchase/operations/${operationId}/notes/ws`;
 }
 
 export async function getMentionableUsers(headers?: Record<string, string>): Promise<{ id: string, name: string, email: string }[]> {

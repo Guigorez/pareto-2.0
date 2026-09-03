@@ -214,5 +214,7 @@ websocket-client==1.9.0
     # via
     #   html2image
     #   pareto-backend
+websockets==17.1
+    # via pareto-backend
 wrapt==2.3.0
     # via deprecated

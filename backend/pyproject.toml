@@ -37,6 +37,7 @@ dependencies = [
     "structlog",
     "uvicorn",
     "websocket-client>=1.0.0",
+    "websockets>=13.0",
 ]
 
 [dependency-groups]

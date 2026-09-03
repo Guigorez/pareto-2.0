@@ -428,8 +428,10 @@ class OperationNote(SQLModel, table=True):
     author_id: str = Field(description="User ID from BetterAuth")
     author_name: str = Field(description="User display name (denormalized)")
     content: str = Field(sa_type=Text, description="Note body text")
+    category: str = Field(default="geral", max_length=20, index=True)
     mentions: str = Field(default="[]", sa_type=Text, description="JSON array of mentioned user IDs")
     created_at: datetime = Field(default_factory=utcnow)
+    edited_at: Optional[datetime] = Field(default=None)
 
 # --- Supplier / Factory ---
 class SupplierFactoryBase(SQLModel):
