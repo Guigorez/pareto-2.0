@@ -11,7 +11,6 @@ from __future__ import annotations
 
 EXPLICIT_SUPERUSER_EMAILS = frozenset(
     {
-        "dev@pareto.io",
         "guilherme.andrade@animoshop.com.br",
     }
 )
