@@ -5,8 +5,9 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from sqlalchemy import desc, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.dependencies import get_tenant_db as get_async_session
+from app.core.dependencies import get_current_user, get_tenant_db as get_async_session
 from app.core.time import utcnow
+from app.modules.audit.service import record_audit_event
 from app.modules.refunds.models import Refund
 from app.modules.refunds.schemas import (
     RefundCreate,
@@ -17,11 +18,28 @@ from app.modules.refunds.schemas import (
 
 router = APIRouter()
 
+
+def _refund_state(refund: Refund) -> dict:
+    """Return audit-safe refund fields without customer text or free-form details."""
+
+    return {
+        "order_id": refund.order_id,
+        "product_name": refund.product_name,
+        "sku": refund.sku,
+        "amount": refund.amount,
+        "reason": refund.reason,
+        "status": refund.status,
+        "request_date": refund.request_date,
+        "customer_name_present": bool(refund.customer_name),
+        "details_present": bool(refund.details),
+    }
+
 @router.post("/", response_model=RefundResponse)
 async def create_refund(
     refund_in: RefundCreate,
     request: Request,
-    db: AsyncSession = Depends(get_async_session)
+    db: AsyncSession = Depends(get_async_session),
+    current_user: dict = Depends(get_current_user),
 ):
     """
     Create a new refund request.
@@ -41,6 +59,20 @@ async def create_refund(
     )
     
     db.add(db_refund)
+    await db.flush()
+    record_audit_event(
+        db,
+        company_id=request.state.company["id"],
+        actor_type="user",
+        actor_id=current_user.get("id"),
+        actor_name_snapshot=current_user.get("name"),
+        action="refund.created",
+        entity_type="refund",
+        entity_id=db_refund.id,
+        entity_label_snapshot=db_refund.sku or db_refund.product_name,
+        changes=_refund_state(db_refund),
+        metadata={"route": "refunds"},
+    )
     await db.commit()
     await db.refresh(db_refund)
     
@@ -140,7 +172,8 @@ async def update_refund(
     refund_id: int,
     refund_update: RefundUpdate,
     request: Request,
-    db: AsyncSession = Depends(get_async_session)
+    db: AsyncSession = Depends(get_async_session),
+    current_user: dict = Depends(get_current_user),
 ):
     """
     Update a refund status or details.
@@ -154,11 +187,24 @@ async def update_refund(
     
     if not db_refund:
         raise HTTPException(status_code=404, detail="Refund not found")
-        
+    before = _refund_state(db_refund)
     update_data = refund_update.model_dump(exclude_unset=True)
     for field, value in update_data.items():
         setattr(db_refund, field, value)
-        
+
+    record_audit_event(
+        db,
+        company_id=request.state.company["id"],
+        actor_type="user",
+        actor_id=current_user.get("id"),
+        actor_name_snapshot=current_user.get("name"),
+        action="refund.updated",
+        entity_type="refund",
+        entity_id=db_refund.id,
+        entity_label_snapshot=db_refund.sku or db_refund.product_name,
+        changes={"before": before, "after": _refund_state(db_refund)},
+        metadata={"updated_fields": sorted(update_data), "route": "refunds"},
+    )
     await db.commit()
     await db.refresh(db_refund)
     
@@ -168,7 +214,8 @@ async def update_refund(
 async def delete_refund(
     refund_id: int,
     request: Request,
-    db: AsyncSession = Depends(get_async_session)
+    db: AsyncSession = Depends(get_async_session),
+    current_user: dict = Depends(get_current_user),
 ):
     """
     Delete a refund request.
@@ -182,8 +229,21 @@ async def delete_refund(
     
     if not db_refund:
         raise HTTPException(status_code=404, detail="Refund not found")
-        
+    refund_state = _refund_state(db_refund)
     await db.delete(db_refund)
+    record_audit_event(
+        db,
+        company_id=request.state.company["id"],
+        actor_type="user",
+        actor_id=current_user.get("id"),
+        actor_name_snapshot=current_user.get("name"),
+        action="refund.deleted",
+        entity_type="refund",
+        entity_id=refund_id,
+        entity_label_snapshot=db_refund.sku or db_refund.product_name,
+        changes=refund_state,
+        metadata={"route": "refunds"},
+    )
     await db.commit()
     
     return {"message": "Refund deleted successfully"}

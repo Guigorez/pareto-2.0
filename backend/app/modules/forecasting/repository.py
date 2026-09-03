@@ -12,11 +12,12 @@ import json
 from collections import defaultdict
 from collections.abc import Sequence
 from datetime import date, datetime
+from typing import Any
 
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlmodel import select
+from sqlmodel import distinct, select
 
-from app.modules.inventory.models import InventoryItemHistory
+from app.modules.inventory.models import Inventory, InventoryHistory, InventoryItemHistory
 from app.modules.sales.models import Sale, SaleItem
 
 from .series import (
@@ -28,6 +29,34 @@ from .series import (
     aggregate_demand_series,
     is_terminal_sale_status,
 )
+
+
+async def _load_inventory_mapping(
+    session: AsyncSession,
+    company_id: int,
+) -> tuple[dict[str, int], dict[int, str]]:
+    """Return (sku_to_material_id, material_id_to_sku) for a tenant.
+
+    Whitespace-padded ERP SKUs are stripped and indexed bidirectionally.
+    """
+    try:
+        inv_result = await session.execute(
+            select(Inventory.material_id, Inventory.sku).where(
+                Inventory.company_id == company_id
+            )
+        )
+        sku_to_mat: dict[str, int] = {}
+        mat_to_sku: dict[int, str] = {}
+        for mat_id, raw_sku in inv_result.all():
+            mat_to_sku[mat_id] = str(mat_id)
+            if raw_sku is not None:
+                clean_sku = str(raw_sku).strip()
+                if clean_sku:
+                    sku_to_mat[clean_sku] = mat_id
+                    mat_to_sku[mat_id] = clean_sku
+        return sku_to_mat, mat_to_sku
+    except Exception:
+        return {}, {}
 
 
 def _validate_company_id(company_id: int) -> int:
@@ -118,6 +147,15 @@ async def load_sales_demand_records(
         for item in item_result.scalars().all():
             item_rows_by_sale[item.sale_id].append(item)
 
+    sku_to_mat, mat_to_sku = await _load_inventory_mapping(session, tenant_id)
+    candidate_skus: set[str] | None = None
+    if sku_filter is not None:
+        candidate_skus = {sku_filter}
+        if sku_filter in sku_to_mat:
+            candidate_skus.add(str(sku_to_mat[sku_filter]))
+        if sku_filter.isdecimal() and int(sku_filter) in mat_to_sku:
+            candidate_skus.add(mat_to_sku[int(sku_filter)])
+
     records: list[SalesDemandRecord] = []
     for sale in sales:
         if not include_terminal_statuses and is_terminal_sale_status(sale.status):
@@ -136,19 +174,44 @@ async def load_sales_demand_records(
             if raw_sku is None:
                 continue
             item_sku = str(raw_sku).strip()
-            if not item_sku or (sku_filter is not None and item_sku != sku_filter):
+            if not item_sku:
                 continue
+            if candidate_skus is not None:
+                if item_sku not in candidate_skus:
+                    continue
+                series_id = sku_filter
+            else:
+                if item_sku.isdecimal() and int(item_sku) in mat_to_sku:
+                    series_id = mat_to_sku[int(item_sku)]
+                else:
+                    series_id = item_sku
+
             raw_quantity = _item_value(item, "quantity", "qty", "items_sold")
             if raw_quantity is None:
                 continue
+            raw_price = _item_value(item, "price", "unit_price", "vlr_unitario")
+            raw_discount = _item_value(item, "discount", "desconto", "vlr_desconto")
+            item_metadata: dict[str, Any] = {}
+            if raw_price is not None:
+                try:
+                    item_metadata["price"] = float(raw_price)
+                except (ValueError, TypeError):
+                    pass
+            if raw_discount is not None:
+                try:
+                    item_metadata["discount"] = float(raw_discount)
+                except (ValueError, TypeError):
+                    pass
+
             records.append(
                 SalesDemandRecord(
-                    series_id=item_sku,
+                    series_id=series_id,
                     timestamp=sale.issue_date,
                     quantity=raw_quantity,
                     channel=sale.channel,
                     status=sale.status,
                     order_id=sale.erp_order_id,
+                    metadata=item_metadata,
                 )
             )
 
@@ -166,8 +229,18 @@ async def load_demand_series(
     channel: str | None = None,
     include_empty: bool = True,
     include_terminal_statuses: bool = False,
+    require_complete_snapshots: bool = False,
 ) -> dict[str, DemandSeries]:
-    """Load local sales and return calendar-aligned demand series by SKU."""
+    """Load local sales and return calendar-aligned demand series by SKU.
+
+    ``require_complete_snapshots`` is used by operational audits. When true,
+    omitted-stockout inference is allowed only on dates that also have an
+    aggregate inventory snapshot; a missing aggregate is treated as unknown
+    data rather than a catalogue-wide rupture.
+    """
+
+    tenant_id = _validate_company_id(company_id)
+    sku_to_mat, mat_to_sku = await _load_inventory_mapping(session, tenant_id)
 
     records = await load_sales_demand_records(
         session,
@@ -182,15 +255,29 @@ async def load_demand_series(
         # report how many observations were excluded by status.
         include_terminal_statuses=True,
     )
-    material_ids = {
-        int(record.series_id) for record in records if record.series_id.isdecimal()
-    }
+    material_ids: set[int] = set()
+    for record in records:
+        if record.series_id.isdecimal():
+            material_ids.add(int(record.series_id))
+        elif record.series_id in sku_to_mat:
+            material_ids.add(sku_to_mat[record.series_id])
+
+    if sku is not None:
+        clean_sku = str(sku).strip()
+        if clean_sku.isdecimal():
+            material_ids.add(int(clean_sku))
+        elif clean_sku in sku_to_mat:
+            material_ids.add(sku_to_mat[clean_sku])
+
     stock_snapshots = await load_inventory_snapshots(
         session,
         company_id,
         start_date,
         end_date,
         material_ids=material_ids,
+        material_to_sku=mat_to_sku,
+        target_sku=str(sku).strip() if sku is not None else None,
+        require_complete_snapshot=require_complete_snapshots,
     )
     return aggregate_demand_series(
         records,
@@ -211,8 +298,20 @@ async def load_inventory_snapshots(
     end_date: date | datetime | str,
     *,
     material_ids: set[int] | None = None,
+    material_to_sku: dict[int, str] | None = None,
+    target_sku: str | None = None,
+    infer_omitted_stockouts: bool = True,
+    require_complete_snapshot: bool = False,
 ) -> list[StockSnapshot]:
-    """Load per-material inventory history used to flag stockout periods."""
+    """Load per-material inventory history used to flag stockout periods.
+
+    When ``infer_omitted_stockouts=True``, dates where the tenant had an active
+    daily inventory snapshot run, but this specific material had no record (because
+    ERP sync queries omit materials with ESTOQUE <= 0), are inferred as stockouts
+    with quantity=0.0. Dates prior to any tenant snapshot remain unobserved/unknown.
+    With ``require_complete_snapshot=True``, an aggregate inventory snapshot must
+    also exist for the date before omission inference is allowed.
+    """
 
     tenant_id = _validate_company_id(company_id)
     window_start = _as_date(start_date, "start_date")
@@ -243,16 +342,98 @@ async def load_inventory_snapshots(
             InventoryItemHistory.material_id,
         )
     )
-    return [
-        StockSnapshot(
-            series_id=str(row.material_id),
-            timestamp=row.snapshot_date,
-            quantity=row.quantity,
-            reserved=row.reserved,
-            metadata={"material_id": row.material_id},
+    rows = list(result.scalars().all())
+
+    snapshots: list[StockSnapshot] = []
+    recorded_combos: set[tuple[int, date]] = set()
+
+    for row in rows:
+        recorded_combos.add((row.material_id, row.snapshot_date))
+        if target_sku is not None:
+            snapshot_series_id = target_sku
+        elif material_to_sku and row.material_id in material_to_sku:
+            snapshot_series_id = material_to_sku[row.material_id]
+        else:
+            snapshot_series_id = str(row.material_id)
+
+        snapshots.append(
+            StockSnapshot(
+                series_id=snapshot_series_id,
+                timestamp=row.snapshot_date,
+                quantity=row.quantity,
+                reserved=row.reserved,
+                metadata={"material_id": row.material_id},
+            )
         )
-        for row in result.scalars().all()
-    ]
+
+    if infer_omitted_stockouts and material_ids:
+        active_dates_result = await session.execute(
+            select(distinct(InventoryItemHistory.snapshot_date)).where(
+                InventoryItemHistory.company_id == tenant_id,
+                InventoryItemHistory.snapshot_date >= window_start,
+                InventoryItemHistory.snapshot_date <= window_end,
+            )
+        )
+        active_snapshot_dates = set(active_dates_result.scalars().all())
+
+        if require_complete_snapshot and active_snapshot_dates:
+            # Inventory item rows are intentionally omitted by some ERP syncs
+            # when quantity is zero. Only infer an omitted row when the tenant
+            # also has a corresponding aggregate snapshot for that date. A
+            # missing aggregate means the snapshot run itself is incomplete;
+            # treating every absent SKU as a stockout would create a false
+            # rupture across the catalogue.
+            try:
+                summary_result = await session.execute(
+                    select(
+                        InventoryHistory.snapshot_date,
+                        InventoryHistory.total_items_count,
+                    ).where(
+                        InventoryHistory.company_id == tenant_id,
+                        InventoryHistory.snapshot_date >= window_start,
+                        InventoryHistory.snapshot_date <= window_end,
+                    )
+                )
+            except Exception:
+                complete_dates: set[date] = set()
+            else:
+                complete_dates = {
+                    snapshot_date
+                    for snapshot_date, item_count in summary_result.all()
+                    if snapshot_date in active_snapshot_dates
+                    and int(item_count or 0) > 0
+                }
+            active_snapshot_dates &= complete_dates
+
+        if active_snapshot_dates:
+            for mat_id in sorted(material_ids):
+                if target_sku is not None:
+                    snapshot_series_id = target_sku
+                elif material_to_sku and mat_id in material_to_sku:
+                    snapshot_series_id = material_to_sku[mat_id]
+                else:
+                    snapshot_series_id = str(mat_id)
+
+                for active_date in active_snapshot_dates:
+                    if (mat_id, active_date) not in recorded_combos:
+                        snapshots.append(
+                            StockSnapshot(
+                                series_id=snapshot_series_id,
+                                timestamp=active_date,
+                                quantity=0.0,
+                                reserved=0.0,
+                                metadata={
+                                    "material_id": mat_id,
+                                    "inferred_stockout": True,
+                                    "snapshot_completeness": (
+                                        "verified" if require_complete_snapshot else "unknown"
+                                    ),
+                                },
+                            )
+                        )
+
+    snapshots.sort(key=lambda s: (s.timestamp, s.series_id))
+    return snapshots
 
 
 __all__ = [

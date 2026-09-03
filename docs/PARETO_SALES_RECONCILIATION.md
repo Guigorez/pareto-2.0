@@ -65,6 +65,21 @@ O workflow `.github/workflows/erp_sync.yml` executa:
 As execuções usam o endpoint protegido por `CRON_SECRET`. O workflow possui
 concorrência serializada para reduzir sobreposição acidental.
 
+## Decisão arquitetural do sync
+
+A decisão está fechada:
+
+1. `dev.bat` inicia apenas o ambiente de desenvolvimento e não executa sync;
+2. o backend contém a regra de negócio, normalização e reconciliação;
+3. o GitHub Actions é o agendador cloud e oferece o disparo manual oficial;
+4. o monitor isolado é somente leitura e mostra a última execução disponível;
+5. uma futura tabela `sync_runs` deverá persistir início, fim, contadores e
+   falhas, sem transformar auditoria em log técnico.
+
+O monitor não recebe `CRON_SECRET` e não chama o endpoint de reconciliação.
+Essa separação evita disparos acidentais, duplicidade de agenda e exposição de
+credenciais no computador do usuário.
+
 ## Execução manual sem `dev.py`
 
 Há duas opções oficiais:

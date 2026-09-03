@@ -100,27 +100,52 @@ def _result_from_base(
 class SeasonalNaiveProvider(ForecastProvider):
     """Repeat the most recent seasonal cycle.
 
-    ``seasonal_periods=1`` is a last-value baseline. For weekly data, callers
-    may use 4 or 52 depending on the forecast horizon and data density; the
-    default of 7 is appropriate for daily series.
+    When ``seasonal_periods`` is omitted (or ``None``), the provider infers
+    the cycle from the series frequency (D=7, W=52/13/4, M=12) or from
+    ``request.seasonal_period``. An explicit integer overrides automatic inference.
     """
 
-    seasonal_periods: int = 7
+    seasonal_periods: int | None = None
 
     name = "seasonal_naive"
     version = "1.0.0"
 
     def __post_init__(self) -> None:
-        if not isinstance(self.seasonal_periods, int) or isinstance(
-            self.seasonal_periods, bool
-        ):
-            raise ValueError("seasonal_periods must be an integer")
-        if self.seasonal_periods <= 0:
-            raise ValueError("seasonal_periods must be greater than zero")
+        if self.seasonal_periods is not None:
+            if not isinstance(self.seasonal_periods, int) or isinstance(
+                self.seasonal_periods, bool
+            ):
+                raise ValueError("seasonal_periods must be an integer")
+            if self.seasonal_periods <= 0:
+                raise ValueError("seasonal_periods must be greater than zero")
 
     def forecast(self, request: ForecastRequest) -> ForecastResult:
         history = _clean_history(request.target)
-        period = min(self.seasonal_periods, history.size)
+        if request.seasonal_period is not None:
+            target_period = request.seasonal_period
+        elif self.seasonal_periods is not None:
+            target_period = self.seasonal_periods
+        else:
+            freq = (request.frequency or "W").upper()
+            if freq == "D":
+                target_period = 7
+            elif freq == "W":
+                if history.size >= 104:
+                    target_period = 52
+                elif history.size >= 26:
+                    target_period = 13
+                elif history.size >= 8:
+                    target_period = 4
+                else:
+                    target_period = max(1, min(4, history.size))
+            elif freq == "M":
+                target_period = (
+                    12 if history.size >= 24 else max(1, min(3, history.size))
+                )
+            else:
+                target_period = 7
+
+        period = max(1, min(target_period, history.size))
         pattern = history[-period:]
         base = np.resize(pattern, request.horizon).astype(np.float64)
         residuals = (
@@ -136,7 +161,7 @@ class SeasonalNaiveProvider(ForecastProvider):
             history=history,
             metadata={
                 "history_length": int(history.size),
-                "seasonal_periods": self.seasonal_periods,
+                "seasonal_periods": target_period,
                 "effective_period": int(period),
             },
         )

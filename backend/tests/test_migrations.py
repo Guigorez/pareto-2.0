@@ -10,7 +10,7 @@ from pathlib import Path
 
 
 BACKEND_DIR = Path(__file__).resolve().parents[1]
-ALEMBIC_HEAD = "20260903130000"
+ALEMBIC_HEAD = "20260903150000"
 
 
 def test_migrate_bootstraps_empty_sqlite_database(tmp_path: Path) -> None:
@@ -73,6 +73,37 @@ def test_migrate_bootstraps_empty_sqlite_database(tmp_path: Path) -> None:
             "microsoft_integrations",
             "dre_period_closings",
         } <= tables
+        assert {
+            "forecast_runs",
+            "forecast_points",
+            "forecast_metrics",
+            "forecast_decisions",
+            "forecast_alerts",
+        } <= tables
+        forecast_decision_columns = {
+            row[1]
+            for row in connection.execute(
+                "PRAGMA table_info('forecast_decisions')"
+            ).fetchall()
+        }
+        assert {
+            "purchase_operation_id",
+            "purchase_idempotency_key",
+            "metadata_json",
+        } <= forecast_decision_columns
+        forecast_alert_columns = {
+            row[1]
+            for row in connection.execute(
+                "PRAGMA table_info('forecast_alerts')"
+            ).fetchall()
+        }
+        assert {
+            "revenue_at_risk",
+            "margin_at_risk",
+            "capital_at_risk",
+            "price_source",
+            "data_confidence",
+        } <= forecast_alert_columns
         task_columns = {
             row[1]
             for row in connection.execute("PRAGMA table_info('tasks')").fetchall()

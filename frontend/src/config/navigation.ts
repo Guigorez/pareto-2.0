@@ -203,13 +203,13 @@ export const NAVIGATION_GROUPS: NavigationGroup[] = [
       },
       {
         label: "Operações & Logística",
-        href: "/vendas/inventario",
+        href: "/operacoes",
         icon: Truck,
         children: [
           {
             id: "nav_inventory",
             label: "Inventário",
-            href: "/vendas/inventario",
+            href: "/operacoes/inventario",
             icon: Package,
             permission: PERMISSIONS.PAGE_SALES_INVENTORY,
             description: "Estoque físico, produtos e movimentações",
@@ -219,7 +219,7 @@ export const NAVIGATION_GROUPS: NavigationGroup[] = [
           {
             id: "nav_shipping",
             label: "Expedição & Etiquetas",
-            href: "/vendas/lisalog",
+            href: "/operacoes/lisalog",
             icon: Truck,
             permission: PERMISSIONS.PAGE_FINANCE_LISALOG,
             description: "Validação de pedidos e geração de etiquetas",
@@ -229,7 +229,7 @@ export const NAVIGATION_GROUPS: NavigationGroup[] = [
           {
             id: "nav_support",
             label: "Assistência Técnica",
-            href: "/vendas/assistencia",
+            href: "/operacoes/assistencia",
             icon: Wrench,
             permission: PERMISSIONS.PAGE_SALES_INVENTORY,
             description: "Atendimentos, chamados e pós-venda",
@@ -385,12 +385,12 @@ export const NAVIGATION_GROUPS: NavigationGroup[] = [
 
 export const BETA_ALLOWED_ROUTES = [
   "/home", "/vendas", "/vendas/marketplace", "/vendas/estrategia", "/vendas/luneta",
-  "/vendas/viabilidade-margem", "/vendas/inventario", "/financeiro", "/financeiro/relatorios",
-  "/financeiro/lancamentos", "/financeiro/marketplaces", "/vendas/lisalog",
+  "/vendas/viabilidade-margem", "/operacoes", "/operacoes/inventario", "/financeiro", "/financeiro/relatorios",
+  "/financeiro/lancamentos", "/financeiro/marketplaces", "/operacoes/lisalog",
   "/tarefas", "/tarefas/meu-dia", "/tarefas/calendario", "/tarefas/historico", "/widget",
   "/configuracoes", "/configuracoes?tab=geral", "/configuracoes?tab=organizacao-acessos", "/configuracoes?tab=auditoria", "/technical", "/marketing", "/compras", "/compras/gestao",
   "/compras/catalogo", "/compras/fabricas", "/compras/impostos", "/compras/pesquisa-importacao",
-  "/compras/planejamento", "/vendas/planejamento", "/vendas/assistencia",
+  "/compras/planejamento", "/vendas/planejamento", "/operacoes/assistencia",
 ] as const;
 
 export function filterBetaNavigation(groups: NavigationGroup[]): NavigationGroup[] {

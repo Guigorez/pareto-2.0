@@ -17,6 +17,7 @@ scripts/*
 !scripts/generate_openapi.py
 !scripts/check_routes.py
 !scripts/migrate.py
+!scripts/run_forecasting_pilot.py
 
 OLD/
 *.log

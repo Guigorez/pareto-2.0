@@ -11,7 +11,6 @@ import {
   SOPSheet, SOPMatrixResponse, SOPMatrixRow, SOPMonthData, NalaSOPAnalysisResponse, NalaMonthlyAdjustment, SOPConsolidatedMonthTotal
 } from "./types";
 import { SOPTabBar } from "./SOPTabBar";
-import { SOPKPIStrip } from "./SOPKPIStrip";
 import { SOPTable } from "./SOPTable";
 import { SOPCashFlowCockpit } from "./SOPCashFlowCockpit";
 import { SOPGeneralOverview } from "./SOPGeneralOverview";
@@ -575,12 +574,6 @@ export default function SOPExplorer() {
                 onOpenDrawer={() => setIsNalaDrawerOpen(true)}
               />
             )}
-
-            <SOPKPIStrip 
-              productsCount={matrixData.rows.length}
-              monthsCount={activeSheet.end_month - activeSheet.start_month + 1 + (activeSheet.end_year - activeSheet.start_year) * 12}
-              rows={matrixData.rows}
-            />
 
             <div className="border border-border rounded-xl bg-card shadow-2xs overflow-hidden flex flex-col">
               <SOPTabBar 

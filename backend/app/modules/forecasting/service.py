@@ -10,6 +10,7 @@ from typing import Any
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from .backtesting import BacktestReport, rolling_backtest
+from .calendar import build_retail_calendar_covariates
 from .decision_engine import (
     InventoryPolicy,
     PurchaseRecommendation,
@@ -19,7 +20,7 @@ from .engine import ForecastEngine
 from .repository import load_demand_series
 from .selection import ProviderComparisonReport, compare_providers
 from .schemas import DEFAULT_QUANTILES, ForecastRequest, ForecastResult
-from .series import DemandSeries
+from .series import DemandSeries, future_periods
 
 
 @dataclasses.dataclass(frozen=True)
@@ -85,24 +86,57 @@ class ForecastService:
         *,
         provider: str = "seasonal_naive",
         quantiles: tuple[float, ...] = DEFAULT_QUANTILES,
+        seasonal_period: int | None = None,
         run_backtest: bool = True,
         min_train_size: int | None = None,
         step: int = 1,
+        uncensor_stockouts: bool = True,
     ) -> ForecastRun:
         """Forecast one prepared series and attach reproducible diagnostics."""
 
+        is_uncensored = bool(uncensor_stockouts and series.stockout_periods > 0)
+        target = (
+            series.uncensored_values(allow_future=False)
+            if is_uncensored
+            else series.values
+        )
+
+        past_covariates = (
+            {"relative_price": series.relative_prices}
+            if series.relative_prices
+            and len(series.relative_prices) == series.context_length
+            else None
+        )
+
+        future_covariates = (
+            build_retail_calendar_covariates(
+                series.dates,
+                horizon=horizon,
+                frequency=series.frequency,
+            )
+            if series.dates
+            else None
+        )
+
         request = ForecastRequest(
-            target=series.values,
+            target=target,
             horizon=horizon,
             quantiles=quantiles,
             series_id=series.series_id,
             frequency=series.frequency,
+            seasonal_period=seasonal_period,
+            past_covariates=past_covariates,
+            future_covariates=future_covariates,
             metadata={
                 "series_frequency": series.frequency,
                 "observed_periods": series.observed_periods,
                 "calendar_periods": series.context_length,
                 "stockout_periods": series.stockout_periods,
                 "unknown_stock_periods": series.unknown_stock_periods,
+                "uncensored_stockouts": is_uncensored,
+                "uncensoring_mode": "causal_preceding_only" if is_uncensored else None,
+                "has_price_covariates": past_covariates is not None,
+                "has_future_covariates": future_covariates is not None,
             },
         )
         result = self.engine.forecast(request, provider=provider)
@@ -119,6 +153,7 @@ class ForecastService:
             ),
             "stockout_periods": series.stockout_periods,
             "unknown_stock_periods": series.unknown_stock_periods,
+            "uncensored_stockouts": is_uncensored,
         }
 
         if run_backtest:
@@ -128,7 +163,7 @@ class ForecastService:
             required_observations = effective_min_train + horizon
             if series.context_length >= required_observations:
                 backtest = rolling_backtest(
-                    series.values,
+                    target,
                     provider=self.engine.get_provider(provider),
                     horizon=horizon,
                     min_train_size=min_train_size,
@@ -177,6 +212,7 @@ class ForecastService:
         min_train_size: int | None = None,
         step: int = 1,
         target_coverage: float = 0.8,
+        uncensor_stockouts: bool = True,
     ) -> ForecastComparisonRun:
         """Compare enabled providers on identical rolling-origin folds."""
 
@@ -184,8 +220,15 @@ class ForecastService:
         candidate_providers = tuple(
             self.engine.get_provider(name) for name in provider_names
         )
+        is_uncensored = bool(uncensor_stockouts and series.stockout_periods > 0)
+        target = (
+            series.uncensored_values(allow_future=False)
+            if is_uncensored
+            else series.values
+        )
+
         comparison = compare_providers(
-            series.values,
+            target,
             candidate_providers,
             horizon,
             quantiles=quantiles,
@@ -208,8 +251,39 @@ class ForecastService:
                 ),
                 "stockout_periods": series.stockout_periods,
                 "unknown_stock_periods": series.unknown_stock_periods,
+                "uncensored_stockouts": is_uncensored,
+                "uncensoring_mode": "causal_preceding_only" if is_uncensored else None,
             },
         )
+
+    async def load_series(
+        self,
+        session: AsyncSession,
+        company_id: int,
+        start_date: date | datetime | str,
+        end_date: date | datetime | str,
+        *,
+        sku: str,
+        frequency: str = "W",
+        channel: str | None = None,
+        include_empty: bool = True,
+        include_terminal_statuses: bool = False,
+    ) -> DemandSeries | None:
+        """Load a single DemandSeries from the persistence layer."""
+        if not str(sku).strip():
+            raise ValueError("sku cannot be empty")
+        series_map = await load_demand_series(
+            session,
+            company_id,
+            start_date,
+            end_date,
+            frequency=frequency,
+            sku=sku,
+            channel=channel,
+            include_empty=include_empty,
+            include_terminal_statuses=include_terminal_statuses,
+        )
+        return series_map.get(str(sku).strip())
 
     async def forecast_from_repository(
         self,
@@ -224,11 +298,13 @@ class ForecastService:
         frequency: str = "W",
         channel: str | None = None,
         quantiles: tuple[float, ...] = DEFAULT_QUANTILES,
+        seasonal_period: int | None = None,
         include_empty: bool = True,
         include_terminal_statuses: bool = False,
         run_backtest: bool = True,
         min_train_size: int | None = None,
         step: int = 1,
+        uncensor_stockouts: bool = True,
     ) -> ForecastRun:
         """Load one tenant/SKU series and execute the same service flow."""
 
@@ -257,9 +333,11 @@ class ForecastService:
             horizon,
             provider=provider,
             quantiles=quantiles,
+            seasonal_period=seasonal_period,
             run_backtest=run_backtest,
             min_train_size=min_train_size,
             step=step,
+            uncensor_stockouts=uncensor_stockouts,
         )
 
     async def compare_from_repository(
@@ -280,6 +358,7 @@ class ForecastService:
         min_train_size: int | None = None,
         step: int = 1,
         target_coverage: float = 0.8,
+        uncensor_stockouts: bool = True,
     ) -> ForecastComparisonRun:
         """Load one tenant/SKU series and compare its requested providers."""
 
@@ -311,7 +390,158 @@ class ForecastService:
             min_train_size=min_train_size,
             step=step,
             target_coverage=target_coverage,
+            uncensor_stockouts=uncensor_stockouts,
         )
+
+    @staticmethod
+    async def persist_forecast_run(
+        session: AsyncSession,
+        company_id: int,
+        run: ForecastRun,
+        *,
+        start_date: date,
+        end_date: date,
+        execution_time_ms: float | None = None,
+        commit: bool = True,
+    ):
+        """Persist a forecast run and its points/metrics to the database."""
+        import json
+        from .models import (
+            ForecastMetricRecord,
+            ForecastPointRecord,
+            ForecastRunRecord,
+        )
+
+        p10_idx = (
+            run.result.quantile_levels.index(0.1)
+            if 0.1 in run.result.quantile_levels
+            else None
+        )
+        p50_idx = (
+            run.result.quantile_levels.index(0.5)
+            if 0.5 in run.result.quantile_levels
+            else None
+        )
+        p90_idx = (
+            run.result.quantile_levels.index(0.9)
+            if 0.9 in run.result.quantile_levels
+            else None
+        )
+
+        record = ForecastRunRecord(
+            company_id=company_id,
+            series_id=run.series.series_id,
+            provider=run.result.provider,
+            model_version=run.result.model_version,
+            frequency=run.series.frequency,
+            horizon=run.result.horizon,
+            start_date=start_date,
+            end_date=end_date,
+            execution_time_ms=execution_time_ms,
+            metadata_json=json.dumps(dict(run.metadata), default=str),
+        )
+        session.add(record)
+        await session.flush()
+
+        dates = future_periods(
+            run.series.dates[-1], run.series.frequency, run.result.horizon
+        )
+        for i, dt in enumerate(dates):
+            point = ForecastPointRecord(
+                run_id=record.id,
+                company_id=company_id,
+                series_id=run.series.series_id,
+                period_index=i,
+                period_date=dt,
+                point_forecast=float(run.result.point_forecast[i]),
+                p10=(
+                    float(run.result.quantile_forecast[i, p10_idx])
+                    if p10_idx is not None
+                    else None
+                ),
+                p50=(
+                    float(run.result.quantile_forecast[i, p50_idx])
+                    if p50_idx is not None
+                    else None
+                ),
+                p90=(
+                    float(run.result.quantile_forecast[i, p90_idx])
+                    if p90_idx is not None
+                    else None
+                ),
+            )
+            session.add(point)
+
+        if run.backtest and run.backtest.aggregate_metrics:
+            for metric_name, val in run.backtest.aggregate_metrics.items():
+                if val is not None:
+                    metric_row = ForecastMetricRecord(
+                        run_id=record.id,
+                        company_id=company_id,
+                        metric_name=metric_name,
+                        metric_value=float(val),
+                        fold_count=len(run.backtest.folds),
+                    )
+                    session.add(metric_row)
+
+        if commit:
+            await session.commit()
+        await session.refresh(record)
+        return record
+
+    @staticmethod
+    async def persist_purchase_decision(
+        session: AsyncSession,
+        company_id: int,
+        run_record_id: int,
+        series_id: str,
+        recommendation: PurchaseRecommendation,
+        policy: InventoryPolicy,
+        *,
+        commit: bool = True,
+    ):
+        """Persist a consultative replenishment decision linked to a forecast run."""
+        from .models import ForecastDecisionRecord
+
+        decision = ForecastDecisionRecord(
+            run_id=run_record_id,
+            company_id=company_id,
+            series_id=series_id,
+            status=recommendation.status,
+            current_stock=float(policy.current_stock),
+            stock_position=float(recommendation.stock_position),
+            expected_demand=float(recommendation.expected_demand),
+            service_level_demand=float(recommendation.service_level_demand),
+            safety_stock=float(recommendation.safety_stock),
+            suggested_quantity=float(recommendation.suggested_quantity),
+            stockout_probability=float(recommendation.stockout_probability),
+            likely_stockout_period=recommendation.likely_stockout_period,
+            likely_stockout_date=recommendation.likely_stockout_date,
+            requires_approval=recommendation.requires_approval,
+            reorder_point=recommendation.reorder_point,
+            target_stock=recommendation.target_stock,
+            economic_order_quantity=recommendation.economic_order_quantity,
+            cost_price=recommendation.cost_price,
+            estimated_order_value=recommendation.estimated_order_value,
+            supplier_id=recommendation.supplier_id,
+            supplier_name=recommendation.supplier_name,
+            metadata_json=json.dumps(
+                {
+                    "recommendation": recommendation.metadata,
+                    "frequency": policy.frequency,
+                    "inbound_by_period": list(policy.inbound_by_period),
+                    "cbm_per_unit": policy.cbm_per_unit,
+                    "weight_kg_per_unit": policy.weight_kg_per_unit,
+                },
+                default=str,
+            ),
+        )
+        session.add(decision)
+        await session.flush()
+        if commit:
+            await session.commit()
+        await session.refresh(decision)
+        return decision
 
 
 __all__ = ["ForecastComparisonRun", "ForecastRun", "ForecastService"]

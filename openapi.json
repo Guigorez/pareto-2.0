@@ -4661,6 +4661,145 @@
         "title": "DashboardResponse",
         "type": "object"
       },
+      "DecisionReviewRequest": {
+        "additionalProperties": false,
+        "description": "Input payload for human buyer approval or adjustment of replenishment decision.",
+        "properties": {
+          "decision": {
+            "description": "'approved', 'rejected', or 'modified'",
+            "title": "Decision",
+            "type": "string"
+          },
+          "modified_quantity": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Modified Quantity"
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes"
+          }
+        },
+        "required": [
+          "decision"
+        ],
+        "title": "DecisionReviewRequest",
+        "type": "object"
+      },
+      "DecisionReviewResponse": {
+        "additionalProperties": false,
+        "description": "JSON response after a replenishment decision review is registered.",
+        "properties": {
+          "company_id": {
+            "title": "Company Id",
+            "type": "integer"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "modified_quantity": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Modified Quantity"
+          },
+          "requires_approval": {
+            "title": "Requires Approval",
+            "type": "boolean"
+          },
+          "review_decision": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Review Decision"
+          },
+          "review_notes": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Review Notes"
+          },
+          "reviewed_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reviewed At"
+          },
+          "reviewed_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reviewed By"
+          },
+          "run_id": {
+            "title": "Run Id",
+            "type": "integer"
+          },
+          "series_id": {
+            "title": "Series Id",
+            "type": "string"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "suggested_quantity": {
+            "title": "Suggested Quantity",
+            "type": "number"
+          }
+        },
+        "required": [
+          "id",
+          "run_id",
+          "company_id",
+          "series_id",
+          "status",
+          "suggested_quantity",
+          "requires_approval"
+        ],
+        "title": "DecisionReviewResponse",
+        "type": "object"
+      },
       "EffectiveAccessResponse": {
         "properties": {
           "capabilities": {
@@ -5197,6 +5336,19 @@
             "title": "Quantiles",
             "type": "array"
           },
+          "seasonal_period": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Optional seasonal period override",
+            "title": "Seasonal Period"
+          },
           "sku": {
             "description": "SKU or material code to compare",
             "minLength": 1,
@@ -5266,6 +5418,12 @@
             "title": "Provider",
             "type": "string"
           },
+          "status": {
+            "default": "ready",
+            "description": "ready, unavailable or degraded",
+            "title": "Status",
+            "type": "string"
+          },
           "version": {
             "title": "Version",
             "type": "string"
@@ -5293,6 +5451,12 @@
             ],
             "title": "Channel"
           },
+          "cost_price": {
+            "default": 0.0,
+            "minimum": 0.0,
+            "title": "Cost Price",
+            "type": "number"
+          },
           "current_stock": {
             "minimum": 0.0,
             "title": "Current Stock",
@@ -5308,6 +5472,12 @@
             "minLength": 1,
             "title": "Frequency",
             "type": "string"
+          },
+          "holding_rate_annual": {
+            "default": 0.2,
+            "minimum": 0.0,
+            "title": "Holding Rate Annual",
+            "type": "number"
           },
           "horizon": {
             "description": "Number of future periods",
@@ -5345,6 +5515,12 @@
             "title": "Min Order Quantity",
             "type": "number"
           },
+          "min_supplier_order_value": {
+            "default": 0.0,
+            "minimum": 0.0,
+            "title": "Min Supplier Order Value",
+            "type": "number"
+          },
           "min_train_size": {
             "anyOf": [
               {
@@ -5357,11 +5533,23 @@
             ],
             "title": "Min Train Size"
           },
+          "order_fixed_cost": {
+            "default": 0.0,
+            "minimum": 0.0,
+            "title": "Order Fixed Cost",
+            "type": "number"
+          },
           "order_multiple": {
             "default": 1.0,
             "exclusiveMinimum": 0.0,
             "title": "Order Multiple",
             "type": "number"
+          },
+          "persist": {
+            "default": false,
+            "description": "Whether to persist this execution in the database audit log",
+            "title": "Persist",
+            "type": "boolean"
           },
           "provider": {
             "default": "seasonal_naive",
@@ -5398,6 +5586,19 @@
             "title": "Run Backtest",
             "type": "boolean"
           },
+          "seasonal_period": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Optional seasonal period override",
+            "title": "Seasonal Period"
+          },
           "service_level": {
             "default": 0.9,
             "exclusiveMaximum": 1.0,
@@ -5421,6 +5622,28 @@
             "exclusiveMinimum": 0.0,
             "title": "Step",
             "type": "integer"
+          },
+          "supplier_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Supplier Id"
+          },
+          "supplier_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Supplier Name"
           }
         },
         "required": [
@@ -5522,6 +5745,12 @@
             ],
             "title": "Min Train Size"
           },
+          "persist": {
+            "default": false,
+            "description": "Whether to persist this execution in the database audit log",
+            "title": "Persist",
+            "type": "boolean"
+          },
           "provider": {
             "default": "seasonal_naive",
             "minLength": 1,
@@ -5550,6 +5779,19 @@
             "default": true,
             "title": "Run Backtest",
             "type": "boolean"
+          },
+          "seasonal_period": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Optional seasonal period override",
+            "title": "Seasonal Period"
           },
           "sku": {
             "description": "SKU or material code to forecast",
@@ -5615,6 +5857,68 @@
           "forecast"
         ],
         "title": "ForecastRunResponse",
+        "type": "object"
+      },
+      "ForecastRunSummaryResponse": {
+        "additionalProperties": false,
+        "description": "Summary of a past forecast run stored in the audit log.",
+        "properties": {
+          "company_id": {
+            "title": "Company Id",
+            "type": "integer"
+          },
+          "created_at": {
+            "title": "Created At",
+            "type": "string"
+          },
+          "end_date": {
+            "format": "date",
+            "title": "End Date",
+            "type": "string"
+          },
+          "frequency": {
+            "title": "Frequency",
+            "type": "string"
+          },
+          "horizon": {
+            "title": "Horizon",
+            "type": "integer"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "model_version": {
+            "title": "Model Version",
+            "type": "string"
+          },
+          "provider": {
+            "title": "Provider",
+            "type": "string"
+          },
+          "series_id": {
+            "title": "Series Id",
+            "type": "string"
+          },
+          "start_date": {
+            "format": "date",
+            "title": "Start Date",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "company_id",
+          "series_id",
+          "provider",
+          "model_version",
+          "frequency",
+          "horizon",
+          "start_date",
+          "end_date",
+          "created_at"
+        ],
+        "title": "ForecastRunSummaryResponse",
         "type": "object"
       },
       "FunctionAssignmentCreate": {
@@ -5932,6 +6236,190 @@
           "unknown_share"
         ],
         "title": "GenderProductRow",
+        "type": "object"
+      },
+      "GeneratePurchaseOperationItemPayload": {
+        "additionalProperties": false,
+        "description": "Line item to be converted into an official PurchaseItem.",
+        "properties": {
+          "ncm_code": {
+            "minLength": 1,
+            "title": "Ncm Code",
+            "type": "string"
+          },
+          "product_name": {
+            "title": "Product Name",
+            "type": "string"
+          },
+          "quantity": {
+            "exclusiveMinimum": 0.0,
+            "title": "Quantity",
+            "type": "integer"
+          },
+          "sku": {
+            "title": "Sku",
+            "type": "string"
+          },
+          "supplier": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Supplier"
+          },
+          "unit_cost_brl": {
+            "default": 0.0,
+            "minimum": 0.0,
+            "title": "Unit Cost Brl",
+            "type": "number"
+          },
+          "unit_cost_fob_usd": {
+            "default": 0.0,
+            "minimum": 0.0,
+            "title": "Unit Cost Fob Usd",
+            "type": "number"
+          }
+        },
+        "required": [
+          "sku",
+          "product_name",
+          "quantity",
+          "ncm_code"
+        ],
+        "title": "GeneratePurchaseOperationItemPayload",
+        "type": "object"
+      },
+      "GeneratePurchaseOperationRequest": {
+        "additionalProperties": false,
+        "description": "Payload to spawn an official ImportOperation and PurchaseOrder from forecast recommendations.",
+        "properties": {
+          "container_type": {
+            "default": "40_hc",
+            "title": "Container Type",
+            "type": "string"
+          },
+          "decision_id": {
+            "exclusiveMinimum": 0.0,
+            "title": "Decision Id",
+            "type": "integer"
+          },
+          "dispatch_destination": {
+            "default": "Navegantes",
+            "title": "Dispatch Destination",
+            "type": "string"
+          },
+          "dispatch_port": {
+            "default": "Ningbo",
+            "title": "Dispatch Port",
+            "type": "string"
+          },
+          "exchange_rate": {
+            "exclusiveMinimum": 0.0,
+            "title": "Exchange Rate",
+            "type": "number"
+          },
+          "idempotency_key": {
+            "maxLength": 128,
+            "minLength": 16,
+            "title": "Idempotency Key",
+            "type": "string"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/GeneratePurchaseOperationItemPayload"
+            },
+            "minItems": 1,
+            "title": "Items",
+            "type": "array"
+          },
+          "operation_name": {
+            "minLength": 1,
+            "title": "Operation Name",
+            "type": "string"
+          },
+          "supplier_name": {
+            "minLength": 1,
+            "title": "Supplier Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "decision_id",
+          "idempotency_key",
+          "operation_name",
+          "supplier_name",
+          "exchange_rate",
+          "items"
+        ],
+        "title": "GeneratePurchaseOperationRequest",
+        "type": "object"
+      },
+      "GeneratePurchaseOperationResponse": {
+        "description": "Confirmation and IDs of the newly created official ImportOperation and Container.",
+        "properties": {
+          "company_id": {
+            "title": "Company Id",
+            "type": "integer"
+          },
+          "container_id": {
+            "title": "Container Id",
+            "type": "integer"
+          },
+          "container_name": {
+            "title": "Container Name",
+            "type": "string"
+          },
+          "created_at": {
+            "title": "Created At",
+            "type": "string"
+          },
+          "operation_id": {
+            "title": "Operation Id",
+            "type": "integer"
+          },
+          "operation_name": {
+            "title": "Operation Name",
+            "type": "string"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "total_fob_brl": {
+            "title": "Total Fob Brl",
+            "type": "number"
+          },
+          "total_fob_usd": {
+            "title": "Total Fob Usd",
+            "type": "number"
+          },
+          "total_items": {
+            "title": "Total Items",
+            "type": "integer"
+          },
+          "total_quantity": {
+            "title": "Total Quantity",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "operation_id",
+          "operation_name",
+          "container_id",
+          "container_name",
+          "company_id",
+          "total_items",
+          "total_quantity",
+          "total_fob_usd",
+          "total_fob_brl",
+          "status",
+          "created_at"
+        ],
+        "title": "GeneratePurchaseOperationResponse",
         "type": "object"
       },
       "GlobalKPI": {
@@ -7242,6 +7730,113 @@
         "title": "ImportOperationUpdate",
         "type": "object"
       },
+      "InventoryAlertResponse": {
+        "description": "Proactive alert detail for stockout risk, overstock, or dead stock.",
+        "properties": {
+          "acknowledged_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Acknowledged By"
+          },
+          "alert_type": {
+            "title": "Alert Type",
+            "type": "string"
+          },
+          "company_id": {
+            "title": "Company Id",
+            "type": "integer"
+          },
+          "coverage_days": {
+            "title": "Coverage Days",
+            "type": "number"
+          },
+          "created_at": {
+            "title": "Created At",
+            "type": "string"
+          },
+          "current_stock": {
+            "title": "Current Stock",
+            "type": "number"
+          },
+          "financial_impact": {
+            "title": "Financial Impact",
+            "type": "number"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "inbound_stock": {
+            "title": "Inbound Stock",
+            "type": "number"
+          },
+          "lead_time_days": {
+            "title": "Lead Time Days",
+            "type": "integer"
+          },
+          "product_name": {
+            "title": "Product Name",
+            "type": "string"
+          },
+          "projected_weekly_demand": {
+            "title": "Projected Weekly Demand",
+            "type": "number"
+          },
+          "severity": {
+            "title": "Severity",
+            "type": "string"
+          },
+          "sku": {
+            "title": "Sku",
+            "type": "string"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "stockout_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stockout Date"
+          },
+          "suggested_action": {
+            "title": "Suggested Action",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "company_id",
+          "sku",
+          "product_name",
+          "alert_type",
+          "severity",
+          "current_stock",
+          "inbound_stock",
+          "projected_weekly_demand",
+          "coverage_days",
+          "lead_time_days",
+          "financial_impact",
+          "suggested_action",
+          "status",
+          "created_at"
+        ],
+        "title": "InventoryAlertResponse",
+        "type": "object"
+      },
       "InventoryAnalytics": {
         "properties": {
           "aging_breakdown": {
@@ -7406,6 +8001,60 @@
           "cost_price"
         ],
         "title": "InventoryMovementResponse",
+        "type": "object"
+      },
+      "InventoryScanResponse": {
+        "description": "Summary of a proactive inventory health scan.",
+        "properties": {
+          "alerts_count": {
+            "title": "Alerts Count",
+            "type": "integer"
+          },
+          "company_id": {
+            "title": "Company Id",
+            "type": "integer"
+          },
+          "critical_alerts": {
+            "title": "Critical Alerts",
+            "type": "integer"
+          },
+          "info_alerts": {
+            "title": "Info Alerts",
+            "type": "integer"
+          },
+          "scanned_at": {
+            "title": "Scanned At",
+            "type": "string"
+          },
+          "total_idle_capital_at_risk": {
+            "title": "Total Idle Capital At Risk",
+            "type": "number"
+          },
+          "total_revenue_at_risk": {
+            "title": "Total Revenue At Risk",
+            "type": "number"
+          },
+          "total_skus_scanned": {
+            "title": "Total Skus Scanned",
+            "type": "integer"
+          },
+          "warning_alerts": {
+            "title": "Warning Alerts",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "company_id",
+          "scanned_at",
+          "total_skus_scanned",
+          "critical_alerts",
+          "warning_alerts",
+          "info_alerts",
+          "total_revenue_at_risk",
+          "total_idle_capital_at_risk",
+          "alerts_count"
+        ],
+        "title": "InventoryScanResponse",
         "type": "object"
       },
       "InventorySyncStatusResponse": {
@@ -9869,6 +10518,47 @@
         "title": "PlanReorder",
         "type": "object"
       },
+      "PlannedPromotionPayload": {
+        "additionalProperties": false,
+        "description": "Single promotional campaign planned during forecast horizon.",
+        "properties": {
+          "discount_percentage": {
+            "default": 0.0,
+            "exclusiveMaximum": 1.0,
+            "minimum": 0.0,
+            "title": "Discount Percentage",
+            "type": "number"
+          },
+          "duration_periods": {
+            "default": 1,
+            "exclusiveMinimum": 0.0,
+            "title": "Duration Periods",
+            "type": "integer"
+          },
+          "expected_lift": {
+            "default": 1.0,
+            "exclusiveMinimum": 0.0,
+            "title": "Expected Lift",
+            "type": "number"
+          },
+          "name": {
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "period_start": {
+            "minimum": 0.0,
+            "title": "Period Start",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "name",
+          "period_start"
+        ],
+        "title": "PlannedPromotionPayload",
+        "type": "object"
+      },
       "PostingCreate": {
         "properties": {
           "amount": {
@@ -10547,6 +11237,65 @@
           }
         },
         "title": "PostingUpdate",
+        "type": "object"
+      },
+      "PriceElasticityResponse": {
+        "description": "Price elasticity of demand (PED) analysis for a SKU.",
+        "properties": {
+          "classification": {
+            "title": "Classification",
+            "type": "string"
+          },
+          "elasticity_coefficient": {
+            "title": "Elasticity Coefficient",
+            "type": "number"
+          },
+          "interpretation": {
+            "title": "Interpretation",
+            "type": "string"
+          },
+          "max_historical_price": {
+            "title": "Max Historical Price",
+            "type": "number"
+          },
+          "mean_historical_price": {
+            "title": "Mean Historical Price",
+            "type": "number"
+          },
+          "min_historical_price": {
+            "title": "Min Historical Price",
+            "type": "number"
+          },
+          "optimal_promotional_discount_pct": {
+            "title": "Optimal Promotional Discount Pct",
+            "type": "number"
+          },
+          "r_squared": {
+            "title": "R Squared",
+            "type": "number"
+          },
+          "sample_size": {
+            "title": "Sample Size",
+            "type": "integer"
+          },
+          "sku": {
+            "title": "Sku",
+            "type": "string"
+          }
+        },
+        "required": [
+          "sku",
+          "elasticity_coefficient",
+          "classification",
+          "r_squared",
+          "sample_size",
+          "min_historical_price",
+          "max_historical_price",
+          "mean_historical_price",
+          "optimal_promotional_discount_pct",
+          "interpretation"
+        ],
+        "title": "PriceElasticityResponse",
         "type": "object"
       },
       "ProductChannelStats": {
@@ -11557,6 +12306,240 @@
           "items"
         ],
         "title": "ProductTrendPoint",
+        "type": "object"
+      },
+      "PromotionalScenarioPeriodDetail": {
+        "properties": {
+          "base_demand": {
+            "title": "Base Demand",
+            "type": "number"
+          },
+          "date": {
+            "title": "Date",
+            "type": "string"
+          },
+          "has_active_promotion": {
+            "title": "Has Active Promotion",
+            "type": "boolean"
+          },
+          "lift_factor": {
+            "title": "Lift Factor",
+            "type": "number"
+          },
+          "period_index": {
+            "title": "Period Index",
+            "type": "integer"
+          },
+          "promo_demand": {
+            "title": "Promo Demand",
+            "type": "number"
+          }
+        },
+        "required": [
+          "period_index",
+          "date",
+          "base_demand",
+          "promo_demand",
+          "lift_factor",
+          "has_active_promotion"
+        ],
+        "title": "PromotionalScenarioPeriodDetail",
+        "type": "object"
+      },
+      "PromotionalScenarioRequest": {
+        "additionalProperties": false,
+        "description": "Simulate what-if promotional impact on forecast, replenishment and CBM.",
+        "properties": {
+          "cbm_per_unit": {
+            "default": 0.0,
+            "minimum": 0.0,
+            "title": "Cbm Per Unit",
+            "type": "number"
+          },
+          "channel": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Channel"
+          },
+          "company_id": {
+            "exclusiveMinimum": 0.0,
+            "title": "Company Id",
+            "type": "integer"
+          },
+          "cost_price": {
+            "default": 0.0,
+            "minimum": 0.0,
+            "title": "Cost Price",
+            "type": "number"
+          },
+          "current_stock": {
+            "minimum": 0.0,
+            "title": "Current Stock",
+            "type": "number"
+          },
+          "end_date": {
+            "format": "date",
+            "title": "End Date",
+            "type": "string"
+          },
+          "horizon": {
+            "default": 12,
+            "exclusiveMinimum": 0.0,
+            "maximum": 104.0,
+            "title": "Horizon",
+            "type": "integer"
+          },
+          "inbound_by_period": {
+            "default": [],
+            "items": {
+              "type": "number"
+            },
+            "title": "Inbound By Period",
+            "type": "array"
+          },
+          "lead_time_weeks": {
+            "default": 12,
+            "minimum": 0.0,
+            "title": "Lead Time Weeks",
+            "type": "integer"
+          },
+          "promotions": {
+            "items": {
+              "$ref": "#/components/schemas/PlannedPromotionPayload"
+            },
+            "minItems": 1,
+            "title": "Promotions",
+            "type": "array"
+          },
+          "service_level": {
+            "default": 0.95,
+            "exclusiveMaximum": 1.0,
+            "exclusiveMinimum": 0.0,
+            "title": "Service Level",
+            "type": "number"
+          },
+          "sku": {
+            "minLength": 1,
+            "title": "Sku",
+            "type": "string"
+          },
+          "start_date": {
+            "format": "date",
+            "title": "Start Date",
+            "type": "string"
+          },
+          "weight_kg_per_unit": {
+            "default": 0.0,
+            "minimum": 0.0,
+            "title": "Weight Kg Per Unit",
+            "type": "number"
+          }
+        },
+        "required": [
+          "sku",
+          "company_id",
+          "start_date",
+          "end_date",
+          "promotions",
+          "current_stock"
+        ],
+        "title": "PromotionalScenarioRequest",
+        "type": "object"
+      },
+      "PromotionalScenarioResponse": {
+        "description": "Detailed comparison between baseline and promotional scenario.",
+        "properties": {
+          "base_cbm": {
+            "title": "Base Cbm",
+            "type": "number"
+          },
+          "base_suggested_order": {
+            "title": "Base Suggested Order",
+            "type": "number"
+          },
+          "base_total_demand": {
+            "title": "Base Total Demand",
+            "type": "number"
+          },
+          "demand_increase_pct": {
+            "title": "Demand Increase Pct",
+            "type": "number"
+          },
+          "horizon": {
+            "title": "Horizon",
+            "type": "integer"
+          },
+          "incremental_cbm": {
+            "title": "Incremental Cbm",
+            "type": "number"
+          },
+          "incremental_demand_units": {
+            "title": "Incremental Demand Units",
+            "type": "number"
+          },
+          "incremental_order_units": {
+            "title": "Incremental Order Units",
+            "type": "number"
+          },
+          "incremental_order_value": {
+            "title": "Incremental Order Value",
+            "type": "number"
+          },
+          "promo_cbm": {
+            "title": "Promo Cbm",
+            "type": "number"
+          },
+          "promo_suggested_order": {
+            "title": "Promo Suggested Order",
+            "type": "number"
+          },
+          "promo_total_demand": {
+            "title": "Promo Total Demand",
+            "type": "number"
+          },
+          "promotions_applied": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Promotions Applied",
+            "type": "array"
+          },
+          "sku": {
+            "title": "Sku",
+            "type": "string"
+          },
+          "timeline": {
+            "items": {
+              "$ref": "#/components/schemas/PromotionalScenarioPeriodDetail"
+            },
+            "title": "Timeline",
+            "type": "array"
+          }
+        },
+        "required": [
+          "sku",
+          "horizon",
+          "base_total_demand",
+          "promo_total_demand",
+          "incremental_demand_units",
+          "demand_increase_pct",
+          "base_suggested_order",
+          "promo_suggested_order",
+          "incremental_order_units",
+          "incremental_order_value",
+          "base_cbm",
+          "promo_cbm",
+          "incremental_cbm",
+          "promotions_applied",
+          "timeline"
+        ],
+        "title": "PromotionalScenarioResponse",
         "type": "object"
       },
       "PurchaseItemCreate": {
@@ -16985,6 +17968,119 @@
         "title": "SupplierFactoryUpdate",
         "type": "object"
       },
+      "SupplierOrderConsolidationRequest": {
+        "additionalProperties": false,
+        "description": "Input payload to consolidate recommendations for multiple SKUs from a supplier.",
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ForecastRecommendationRequest"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "min_order_value": {
+            "default": 0.0,
+            "minimum": 0.0,
+            "title": "Min Order Value",
+            "type": "number"
+          },
+          "supplier_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Supplier Id"
+          },
+          "supplier_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Supplier Name"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "SupplierOrderConsolidationRequest",
+        "type": "object"
+      },
+      "SupplierOrderConsolidationResponse": {
+        "additionalProperties": false,
+        "description": "Consolidated supplier order evaluation with smart top-up suggestions.",
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ForecastRecommendationResponse"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "meets_minimum_value": {
+            "title": "Meets Minimum Value",
+            "type": "boolean"
+          },
+          "metadata": {
+            "additionalProperties": true,
+            "title": "Metadata",
+            "type": "object"
+          },
+          "min_order_value": {
+            "title": "Min Order Value",
+            "type": "number"
+          },
+          "supplier_id": {
+            "title": "Supplier Id",
+            "type": "string"
+          },
+          "supplier_name": {
+            "title": "Supplier Name",
+            "type": "string"
+          },
+          "top_up_suggestions": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Top Up Suggestions",
+            "type": "array"
+          },
+          "total_quantity": {
+            "title": "Total Quantity",
+            "type": "number"
+          },
+          "total_value": {
+            "title": "Total Value",
+            "type": "number"
+          },
+          "value_deficit": {
+            "title": "Value Deficit",
+            "type": "number"
+          }
+        },
+        "required": [
+          "supplier_id",
+          "supplier_name",
+          "items",
+          "total_quantity",
+          "total_value",
+          "min_order_value",
+          "meets_minimum_value",
+          "value_deficit",
+          "top_up_suggestions"
+        ],
+        "title": "SupplierOrderConsolidationResponse",
+        "type": "object"
+      },
       "SyncStatusResponse": {
         "description": "Response for sync status endpoint.",
         "properties": {
@@ -22203,6 +23299,54 @@
         ]
       }
     },
+    "/api/v1/cron/forecast/inventory-health-audit": {
+      "post": {
+        "description": "Executa a auditoria proativa de saúde de estoque (riscos de ruptura e excesso)\npara todas as empresas e atualiza a tabela forecast_alerts.",
+        "operationId": "trigger_inventory_health_audit_cron_api_v1_cron_forecast_inventory_health_audit_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "x-cron-secret",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Cron-Secret"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Trigger Inventory Health Audit Cron",
+        "tags": [
+          "Cron Jobs"
+        ]
+      }
+    },
     "/api/v1/cron/guilhermina/daily-8am": {
       "post": {
         "description": "Executa a análise diária das 08:00 AM da Guilhermina (Luneta & Comercial)\npara todas as empresas e salva no banco de dados para acesso instantâneo com custo zero.",
@@ -24745,6 +25889,252 @@
         ]
       }
     },
+    "/api/v1/forecasting/alerts": {
+      "get": {
+        "description": "Query active, acknowledged, or historical stockout and overstock alerts.",
+        "operationId": "list_inventory_alerts_api_v1_forecasting_alerts_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "default": "active",
+              "title": "Status",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "severity",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Severity"
+            }
+          },
+          {
+            "in": "query",
+            "name": "sku",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Sku"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/InventoryAlertResponse"
+                  },
+                  "title": "Response List Inventory Alerts Api V1 Forecasting Alerts Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Listar alertas proativos de estoque da empresa",
+        "tags": [
+          "Forecasting"
+        ]
+      }
+    },
+    "/api/v1/forecasting/alerts/scan": {
+      "post": {
+        "description": "Trigger an autonomous health scan to detect imminent stockouts, overstock, and dead stock.",
+        "operationId": "scan_inventory_health_api_v1_forecasting_alerts_scan_post",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "lead_time_days",
+            "required": false,
+            "schema": {
+              "default": 84,
+              "title": "Lead Time Days",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InventoryScanResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Executar varredura proativa de saúde e riscos de estoque",
+        "tags": [
+          "Forecasting"
+        ]
+      }
+    },
+    "/api/v1/forecasting/alerts/{alert_id}/acknowledge": {
+      "post": {
+        "description": "Acknowledge an active inventory alert without dismissing its record.",
+        "operationId": "acknowledge_inventory_alert_api_v1_forecasting_alerts__alert_id__acknowledge_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "alert_id",
+            "required": true,
+            "schema": {
+              "title": "Alert Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InventoryAlertResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Marcar alerta de estoque como ciente pelo comprador",
+        "tags": [
+          "Forecasting"
+        ]
+      }
+    },
+    "/api/v1/forecasting/analytics/elasticity/{sku}": {
+      "get": {
+        "operationId": "get_sku_price_elasticity_api_v1_forecasting_analytics_elasticity__sku__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "sku",
+            "required": true,
+            "schema": {
+              "title": "Sku",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "start_date",
+            "required": false,
+            "schema": {
+              "default": "2023-01-01",
+              "format": "date",
+              "title": "Start Date",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "end_date",
+            "required": false,
+            "schema": {
+              "format": "date",
+              "title": "End Date",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "channel",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Channel"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PriceElasticityResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Análise econométrica de elasticidade-preço da demanda (PED)",
+        "tags": [
+          "Forecasting"
+        ]
+      }
+    },
     "/api/v1/forecasting/compare": {
       "post": {
         "description": "Backtest candidates on the active tenant's SKU without persisting changes.",
@@ -24782,6 +26172,59 @@
           }
         },
         "summary": "Comparar providers de forecast",
+        "tags": [
+          "Forecasting"
+        ]
+      }
+    },
+    "/api/v1/forecasting/decisions/{decision_id}/review": {
+      "post": {
+        "description": "Register a human buyer's approval, rejection or manual quantity adjustment.",
+        "operationId": "review_purchase_decision_api_v1_forecasting_decisions__decision_id__review_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "decision_id",
+            "required": true,
+            "schema": {
+              "title": "Decision Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DecisionReviewRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DecisionReviewResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Revisão e alçada humana para recomendação de compra",
         "tags": [
           "Forecasting"
         ]
@@ -24855,6 +26298,48 @@
         ]
       }
     },
+    "/api/v1/forecasting/purchase-orders/create-from-recommendation": {
+      "post": {
+        "description": "Create an official purchase operation from one approved decision.\n\nThis is deliberately a gated write.  The request cannot introduce a new\nSKU, quantity or supplier that is not represented by the approved\nforecast decision, and retries are rejected after the decision is linked\nto an operation.",
+        "operationId": "create_purchase_order_from_recommendation_api_v1_forecasting_purchase_orders_create_from_recommendation_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GeneratePurchaseOperationRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GeneratePurchaseOperationResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Gerar processo de importação e container oficial a partir de recomendação",
+        "tags": [
+          "Forecasting"
+        ]
+      }
+    },
     "/api/v1/forecasting/recommendation": {
       "post": {
         "description": "Combine forecast and stock policy without creating a purchase order.",
@@ -24892,6 +26377,136 @@
           }
         },
         "summary": "Simular recomendação de reposição",
+        "tags": [
+          "Forecasting"
+        ]
+      }
+    },
+    "/api/v1/forecasting/runs/{sku}": {
+      "get": {
+        "description": "Retrieve previous persisted forecast executions for this SKU.",
+        "operationId": "list_forecast_runs_for_sku_api_v1_forecasting_runs__sku__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "sku",
+            "required": true,
+            "schema": {
+              "title": "Sku",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ForecastRunSummaryResponse"
+                  },
+                  "title": "Response List Forecast Runs For Sku Api V1 Forecasting Runs  Sku  Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Histórico de execuções de forecast por SKU",
+        "tags": [
+          "Forecasting"
+        ]
+      }
+    },
+    "/api/v1/forecasting/scenarios/simulate-promo": {
+      "post": {
+        "operationId": "simulate_promotional_scenario_api_v1_forecasting_scenarios_simulate_promo_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PromotionalScenarioRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PromotionalScenarioResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Simulação What-If de cenários promocionais (Promo Lift & Elasticidade)",
+        "tags": [
+          "Forecasting"
+        ]
+      }
+    },
+    "/api/v1/forecasting/supplier-orders/consolidate": {
+      "post": {
+        "description": "Generate individual SKU recommendations and consolidate into a supplier order.",
+        "operationId": "consolidate_supplier_order_endpoint_api_v1_forecasting_supplier_orders_consolidate_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SupplierOrderConsolidationRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SupplierOrderConsolidationResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Consolidação de compras por fornecedor com smart top-up",
         "tags": [
           "Forecasting"
         ]

@@ -24,6 +24,8 @@ _FREQUENCY_ALIASES = {
     "DAILY": "D",
     "WEEK": "W",
     "WEEKLY": "W",
+    "W-MON": "W",
+    "W-SUN": "W",
     "MONTH": "M",
     "MONTHLY": "M",
 }
@@ -242,6 +244,8 @@ class DemandSeries:
     frequency: str = "W"
     metadata: Mapping[str, Any] = dataclasses.field(default_factory=dict)
     stockout: tuple[bool | None, ...] = ()
+    prices: tuple[float, ...] = ()
+    relative_prices: tuple[float, ...] = ()
 
     def __post_init__(self) -> None:
         if self.series_id is None:
@@ -284,12 +288,25 @@ class DemandSeries:
                     )
             stockout = tuple(stockout_list)
 
+        prices = tuple(float(p) for p in self.prices) if self.prices else ()
+        if prices and len(prices) != len(dates):
+            raise ValueError("prices must match dates length")
+        relative_prices = (
+            tuple(float(p) for p in self.relative_prices)
+            if self.relative_prices
+            else ()
+        )
+        if relative_prices and len(relative_prices) != len(dates):
+            raise ValueError("relative_prices must match dates length")
+
         frequency = _normalize_frequency(self.frequency)
         object.__setattr__(self, "series_id", series_id)
         object.__setattr__(self, "dates", dates)
         object.__setattr__(self, "values", values.copy())
         object.__setattr__(self, "observed", observed)
         object.__setattr__(self, "stockout", stockout)
+        object.__setattr__(self, "prices", prices)
+        object.__setattr__(self, "relative_prices", relative_prices)
         object.__setattr__(self, "frequency", frequency)
         object.__setattr__(self, "metadata", dict(self.metadata))
 
@@ -313,6 +330,69 @@ class DemandSeries:
     def unknown_stock_periods(self) -> int:
         return sum(value is None for value in self.stockout)
 
+    def uncensored_values(
+        self,
+        window: int = 4,
+        *,
+        allow_future: bool = False,
+    ) -> np.ndarray:
+        """Return demand values with stockout-censored periods adjusted.
+
+        When a period suffered a stockout (``stockout[i] is True``), realized sales
+        are censored from above (often 0.0 if entirely out of stock, or partial sales
+        if stock depleted mid-period).
+
+        This method lifts/imputes the value during stockout periods using the
+        moving average of the preceding valid in-stock periods.  Future
+        observations are excluded by default so the result is safe for a
+        rolling-origin backtest.  ``allow_future=True`` is retained only for
+        exploratory retrospective analysis.
+        """
+        raw = self.values.copy()
+        if not any(v is True for v in self.stockout):
+            return raw
+
+        adjusted = raw.copy()
+        in_stock_mask = np.array([v is False for v in self.stockout], dtype=bool)
+        series_fallback = (
+            float(np.mean(raw[in_stock_mask]))
+            if in_stock_mask.any()
+            else (float(np.mean(raw[raw > 0])) if (raw > 0).any() else 0.0)
+        )
+
+        for i, is_so in enumerate(self.stockout):
+            if is_so is True:
+                start_idx = max(0, i - window)
+                valid_preceding = [
+                    raw[j]
+                    for j in range(start_idx, i)
+                    if self.stockout[j] is False and raw[j] > 0
+                ]
+                if valid_preceding:
+                    expected = float(np.mean(valid_preceding))
+                elif allow_future:
+                    valid_future = [
+                        raw[j]
+                        for j in range(i + 1, min(len(raw), i + window + 1))
+                        if self.stockout[j] is False and raw[j] > 0
+                    ]
+                    expected = (
+                        float(np.mean(valid_future))
+                        if valid_future
+                        else series_fallback
+                    )
+                else:
+                    prior_valid = [
+                        raw[j]
+                        for j in range(0, i)
+                        if self.stockout[j] is False and raw[j] > 0
+                    ]
+                    expected = float(np.mean(prior_valid)) if prior_valid else 0.0
+
+                adjusted[i] = max(raw[i], expected)
+
+        return adjusted
+
     def to_dict(self) -> dict[str, Any]:
         """Return a JSON-friendly series representation."""
 
@@ -323,6 +403,8 @@ class DemandSeries:
             "values": self.values.tolist(),
             "observed": list(self.observed),
             "stockout": list(self.stockout),
+            "prices": list(self.prices),
+            "relative_prices": list(self.relative_prices),
             "metadata": dict(self.metadata),
         }
 
@@ -445,6 +527,12 @@ def aggregate_demand_series(
     )
     channel_filter = _normalize_text(channel) if channel is not None else None
     buckets: dict[str, dict[date, float]] = defaultdict(lambda: defaultdict(float))
+    price_revenues: dict[str, dict[date, float]] = defaultdict(
+        lambda: defaultdict(float)
+    )
+    price_quantities: dict[str, dict[date, float]] = defaultdict(
+        lambda: defaultdict(float)
+    )
     observed_periods: dict[str, set[date]] = defaultdict(set)
     stock_states: dict[str, dict[date, list[bool]]] = defaultdict(
         lambda: defaultdict(list)
@@ -484,6 +572,18 @@ def aggregate_demand_series(
         period = _period_start(record.timestamp, normalized_frequency)
         buckets[record.series_id][period] += record.quantity
         observed_periods[record.series_id].add(period)
+
+        item_price = (
+            record.metadata.get("price") if hasattr(record, "metadata") else None
+        )
+        if item_price is not None:
+            try:
+                p_val = float(item_price)
+                if p_val > 0.0 and record.quantity > 0.0:
+                    price_revenues[record.series_id][period] += p_val * record.quantity
+                    price_quantities[record.series_id][period] += record.quantity
+            except (ValueError, TypeError):
+                pass
 
     threshold = float(stockout_threshold)
     if not np.isfinite(threshold):
@@ -526,12 +626,53 @@ def aggregate_demand_series(
             )
             for period in periods
         )
+        has_prices = any(price_quantities[series_id].values())
+        if has_prices:
+            raw_prices = np.full(len(periods), np.nan, dtype=np.float64)
+            for period, q in price_quantities[series_id].items():
+                if period in period_indexes and q > 0.0:
+                    raw_prices[period_indexes[period]] = (
+                        price_revenues[series_id][period] / q
+                    )
+
+            # Forward fill
+            last_p = np.nan
+            for idx in range(len(raw_prices)):
+                if np.isnan(raw_prices[idx]):
+                    raw_prices[idx] = last_p
+                else:
+                    last_p = raw_prices[idx]
+
+            # Backward fill for leading NaNs
+            first_p = np.nan
+            for idx in reversed(range(len(raw_prices))):
+                if not np.isnan(raw_prices[idx]):
+                    first_p = raw_prices[idx]
+                elif np.isnan(raw_prices[idx]) and not np.isnan(first_p):
+                    raw_prices[idx] = first_p
+
+            valid_p_mask = ~np.isnan(raw_prices)
+            if valid_p_mask.any():
+                med_p = float(np.median(raw_prices[valid_p_mask]))
+                raw_prices[~valid_p_mask] = med_p
+                prices_tuple = tuple(float(p) for p in raw_prices)
+                denom = med_p if med_p > 0.0 else 1.0
+                rel_prices_tuple = tuple(float(p / denom) for p in raw_prices)
+            else:
+                prices_tuple = ()
+                rel_prices_tuple = ()
+        else:
+            prices_tuple = ()
+            rel_prices_tuple = ()
+
         series[series_id] = DemandSeries(
             series_id=series_id,
             dates=periods,
             values=values,
             observed=observed,
             stockout=stockout,
+            prices=prices_tuple,
+            relative_prices=rel_prices_tuple,
             frequency=normalized_frequency,
             metadata={
                 **stats[series_id],

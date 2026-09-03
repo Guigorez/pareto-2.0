@@ -229,3 +229,55 @@ async def rebuild_ads_safety_profiles_all_companies(
             log.error("rebuild_ads_safety_all_companies_error", task="ads_safety", error=str(e))
         break
 
+
+async def audit_inventory_health_all_companies(
+    default_lead_time_days: int = 84,
+) -> None:
+    """Run proactive inventory health audits across all active companies."""
+    from app.modules.forecasting.health_monitor import InventoryHealthMonitor
+
+    log.info("inventory_health_audit_all_companies_started")
+    monitor = InventoryHealthMonitor()
+
+    async for db in get_async_session():
+        try:
+            result = await db.execute(
+                text("SELECT id, slug, is_active FROM companies WHERE is_active = true")
+            )
+            companies = [dict(zip(result.keys(), row)) for row in result.fetchall()]
+
+            for company in companies:
+                token = company_context.set(company)
+                try:
+                    log.info(
+                        "inventory_health_audit_company_started",
+                        company_slug=company.get("slug"),
+                    )
+                    summary = await monitor.scan_company_inventory(
+                        db,
+                        company_id=company["id"],
+                        default_lead_time_days=default_lead_time_days,
+                    )
+                    log.info(
+                        "inventory_health_audit_company_completed",
+                        company_slug=company.get("slug"),
+                        skus_scanned=summary.total_skus_scanned,
+                        critical_alerts=summary.critical_alerts,
+                        warning_alerts=summary.warning_alerts,
+                        revenue_at_risk=summary.total_revenue_at_risk,
+                        idle_capital_at_risk=summary.total_idle_capital_at_risk,
+                    )
+                except Exception as e:
+                    log.error(
+                        "inventory_health_audit_company_error",
+                        company_slug=company.get("slug"),
+                        error=str(e),
+                    )
+                finally:
+                    company_context.reset(token)
+
+        except Exception as e:
+            log.error("inventory_health_audit_all_companies_error", error=str(e))
+        break
+
+

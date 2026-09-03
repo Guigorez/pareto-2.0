@@ -234,3 +234,23 @@ async def trigger_guilhermina_daily_8am(
     }
 
 
+@router.post("/forecast/inventory-health-audit")
+async def trigger_inventory_health_audit_cron(
+    background_tasks: BackgroundTasks,
+    x_cron_secret: Optional[str] = Header(None),
+):
+    """
+    Executa a auditoria proativa de saúde de estoque (riscos de ruptura e excesso)
+    para todas as empresas e atualiza a tabela forecast_alerts.
+    """
+    _require_cron_secret(x_cron_secret)
+    from app.core.scheduler import audit_inventory_health_all_companies
+
+    background_tasks.add_task(audit_inventory_health_all_companies)
+    return {
+        "status": "accepted",
+        "message": "Auditoria proativa de saude de estoque iniciada em background para todas as empresas.",
+    }
+
+
+

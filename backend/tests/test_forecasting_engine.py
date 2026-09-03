@@ -20,6 +20,7 @@ from app.modules.forecasting import (
     aggregate_demand_series,
     is_terminal_sale_status,
     load_demand_series,
+    load_inventory_snapshots,
     load_sales_demand_records,
     rolling_backtest,
 )
@@ -36,7 +37,7 @@ from app.modules.forecasting.providers import (
     SeasonalNaiveProvider,
 )
 from app.modules.finance.marketplace.models import MarketplaceSalesUpload
-from app.modules.inventory.models import InventoryItemHistory
+from app.modules.inventory.models import Inventory, InventoryItemHistory
 from app.modules.sales.models import Sale, SaleItem
 
 
@@ -411,3 +412,236 @@ async def test_repository_prefers_sale_items_and_falls_back_to_legacy_json() -> 
     assert series["101"].stockout == (None, True, False)
     assert series["101"].metadata["excluded_terminal_records"] == 1
     await engine.dispose()
+
+
+@pytest.mark.asyncio
+async def test_repository_resolves_commercial_sku_and_stockout() -> None:
+    engine = create_async_engine("sqlite+aiosqlite:///:memory:")
+    async with engine.begin() as connection:
+        await connection.run_sync(
+            lambda sync_connection: SQLModel.metadata.create_all(
+                sync_connection,
+                tables=[
+                    Sale.__table__,
+                    SaleItem.__table__,
+                    MarketplaceSalesUpload.__table__,
+                    Inventory.__table__,
+                    InventoryItemHistory.__table__,
+                ],
+            )
+        )
+
+    sessions = async_sessionmaker(engine, class_=AsyncSession, expire_on_commit=False)
+    async with sessions() as session:
+        session.add(
+            Inventory(
+                company_id=1,
+                material_id=210,
+                sku="SKU-AIR-210   ",
+                product_name="Air Fryer",
+            )
+        )
+        sale = Sale(
+            company_id=1,
+            erp_order_id=501,
+            issue_date=date(2026, 3, 2),
+            total_value=250.0,
+            channel="Shopee",
+            status="APPROVED",
+            items="[]",
+        )
+        session.add(sale)
+        await session.flush()
+        session.add(
+            SaleItem(
+                sale_id=sale.id,
+                company_id=1,
+                code="210",  # ERP stores material_id as code
+                quantity=5,
+            )
+        )
+        session.add(
+            InventoryItemHistory(
+                company_id=1,
+                material_id=210,
+                snapshot_date=date(2026, 3, 2),
+                quantity=0,
+                reserved=0,
+            )
+        )
+        await session.commit()
+
+        # Query by commercial SKU
+        series = await load_demand_series(
+            session,
+            1,
+            "2026-03-01",
+            "2026-03-08",
+            frequency="W",
+            sku="SKU-AIR-210",
+        )
+
+    assert "SKU-AIR-210" in series
+    assert series["SKU-AIR-210"].values.tolist() == [0.0, 5.0]
+    assert series["SKU-AIR-210"].stockout == (None, True)
+    await engine.dispose()
+
+
+@pytest.mark.asyncio
+async def test_load_inventory_snapshots_infers_omitted_stockouts() -> None:
+    engine = create_async_engine("sqlite+aiosqlite:///:memory:")
+    async with engine.begin() as connection:
+        await connection.run_sync(
+            lambda sync_connection: SQLModel.metadata.create_all(
+                sync_connection,
+                tables=[InventoryItemHistory.__table__],
+            )
+        )
+
+    sessions = async_sessionmaker(engine, class_=AsyncSession, expire_on_commit=False)
+    async with sessions() as session:
+        # Day 1: material 101 and 102 are both in stock
+        # Day 2: material 101 is in stock, material 102 ran out of stock and was omitted by sync
+        session.add_all(
+            [
+                InventoryItemHistory(
+                    company_id=1,
+                    material_id=101,
+                    snapshot_date=date(2026, 3, 2),
+                    quantity=15,
+                    reserved=0,
+                ),
+                InventoryItemHistory(
+                    company_id=1,
+                    material_id=102,
+                    snapshot_date=date(2026, 3, 2),
+                    quantity=8,
+                    reserved=0,
+                ),
+                InventoryItemHistory(
+                    company_id=1,
+                    material_id=101,
+                    snapshot_date=date(2026, 3, 3),
+                    quantity=12,
+                    reserved=0,
+                ),
+            ]
+        )
+        await session.commit()
+
+        # Load snapshots for material 102 with omission inference
+        snapshots = await load_inventory_snapshots(
+            session,
+            1,
+            "2026-03-01",
+            "2026-03-04",
+            material_ids={102},
+            infer_omitted_stockouts=True,
+        )
+
+    # 2 snapshots for material 102:
+    # 2026-03-02: quantity 8, stockout False
+    # 2026-03-03: inferred quantity 0.0, stockout True
+    assert len(snapshots) == 2
+    assert snapshots[0].timestamp == date(2026, 3, 2)
+    assert snapshots[0].quantity == 8.0
+    assert not snapshots[0].is_stockout()
+
+    assert snapshots[1].timestamp == date(2026, 3, 3)
+    assert snapshots[1].quantity == 0.0
+    assert snapshots[1].is_stockout()
+    assert snapshots[1].metadata.get("inferred_stockout") is True
+
+    await engine.dispose()
+
+
+def test_demand_series_uncensors_stockouts_and_service_uses_it() -> None:
+    dates = tuple(date(2026, 1, 5) + timedelta(weeks=i) for i in range(10))
+    values = np.array(
+        [10.0, 10.0, 10.0, 10.0, 10.0, 0.0, 0.0, 0.0, 10.0, 10.0],
+        dtype=np.float64,
+    )
+    observed = (True,) * 10
+    stockout = (False, False, False, False, False, True, True, True, False, False)
+
+    series = DemandSeries(
+        series_id="SKU-UNCENSOR-1",
+        dates=dates,
+        values=values,
+        frequency="W",
+        observed=observed,
+        stockout=stockout,
+    )
+
+    assert series.stockout_periods == 3
+    uncensored = series.uncensored_values(window=4)
+    assert np.allclose(uncensored, 10.0)
+    assert series.values[5] == 0.0
+
+    service = ForecastService()
+    run = service.forecast_series(
+        series,
+        horizon=2,
+        provider="moving_average",
+        uncensor_stockouts=True,
+        run_backtest=False,
+    )
+    assert run.metadata["uncensored_stockouts"] is True
+    assert np.allclose(run.result.point_forecast, 10.0)
+
+
+def test_uncensoring_is_causal_by_default() -> None:
+    dates = tuple(date(2026, 1, 5) + timedelta(weeks=i) for i in range(3))
+    series = DemandSeries(
+        series_id="SKU-CAUSAL-1",
+        dates=dates,
+        values=np.array([0.0, 0.0, 100.0]),
+        frequency="W",
+        observed=(True, True, True),
+        stockout=(True, False, False),
+    )
+
+    causal = series.uncensored_values()
+    retrospective = series.uncensored_values(allow_future=True)
+    assert causal[0] == 0.0
+    assert retrospective[0] == 100.0
+
+
+def test_aggregate_demand_series_computes_and_forward_fills_prices() -> None:
+    records = [
+        SalesDemandRecord(
+            series_id="SKU-PRICE-1",
+            timestamp=date(2026, 1, 5),
+            quantity=2.0,
+            metadata={"price": 100.0},
+        ),
+        SalesDemandRecord(
+            series_id="SKU-PRICE-1",
+            timestamp=date(2026, 1, 6),
+            quantity=3.0,
+            metadata={"price": 110.0},
+        ),
+        SalesDemandRecord(
+            series_id="SKU-PRICE-1",
+            timestamp=date(2026, 1, 19),
+            quantity=5.0,
+            metadata={"price": 120.0},
+        ),
+    ]
+
+    series_map = aggregate_demand_series(
+        records,
+        start_date="2026-01-05",
+        end_date="2026-01-25",
+        frequency="W",
+    )
+    assert "SKU-PRICE-1" in series_map
+    series = series_map["SKU-PRICE-1"]
+    assert len(series.dates) == 3
+    assert len(series.prices) == 3
+    assert np.isclose(series.prices[0], 106.0)
+    assert np.isclose(series.prices[1], 106.0)
+    assert np.isclose(series.prices[2], 120.0)
+    assert len(series.relative_prices) == 3
+    assert np.isclose(series.relative_prices[0], 106.0 / 106.0)
+    assert np.isclose(series.relative_prices[2], 120.0 / 106.0)

@@ -73,12 +73,15 @@ export default function MainLayoutWrapper({
     pathname.startsWith("/financeiro/lancamentos") ||
     pathname.startsWith("/configuracoes") ||
     pathname.startsWith("/vendas/inventario") ||
+    pathname.startsWith("/operacoes/inventario") ||
+    pathname.startsWith("/operacoes/lisalog") ||
     pathname.startsWith("/vendas/luneta") ||
     pathname.startsWith("/vendas/planejamento") ||
     pathname.startsWith("/marketing") ||
     pathname.startsWith("/compras") ||
     pathname.startsWith("/tarefas") ||
     pathname === "/vendas/assistencia" ||
+    pathname === "/operacoes/assistencia" ||
     pathname === "/vendas";
 
   const { contentLayout, sidebarVariant, sidebarCollapse } = config;

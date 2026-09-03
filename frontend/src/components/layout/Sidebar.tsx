@@ -186,8 +186,13 @@ export function Sidebar() {
     if (href === "/vendas") {
       // Marketplace is kept as a legacy URL while its analysis is folded into
       // the Comercial dashboard. It should therefore keep the dashboard active.
-      const siblings = ["/vendas/luneta", "/vendas/viabilidade-margem", "/vendas/inventario", "/vendas/planejamento", "/vendas/lisalog", "/vendas/assistencia"];
+      const siblings = ["/vendas/luneta", "/vendas/viabilidade-margem", "/vendas/planejamento"];
       return pathname === "/vendas" || (pathname.startsWith("/vendas") && !siblings.some(s => pathname.startsWith(s)));
+    }
+
+    if (href === "/operacoes") {
+      const siblings = ["/operacoes/inventario", "/operacoes/lisalog", "/operacoes/assistencia"];
+      return pathname === "/operacoes" || (pathname.startsWith("/operacoes") && !siblings.some(s => pathname.startsWith(s)));
     }
 
     if (href === "/marketing") {

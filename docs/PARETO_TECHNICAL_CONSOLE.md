@@ -1,8 +1,9 @@
 # Pareto — Central Técnica
 
 **Criado em:** 1º de setembro de 2026  
-**Estado:** primeira versão funcional no frontend e no backend; telemetria
-sintética e agregados HTTP recentes ativos. RUM/Sentry continuam fora do
+**Estado:** monitor local isolado implementado; a rota autenticada do frontend
+permanece temporariamente como superfície administrativa compatível. Telemetria
+sintética e agregados HTTP recentes estão ativos. RUM/Sentry continuam fora do
 frontend.
 
 ## Objetivo
@@ -11,6 +12,12 @@ A Central Técnica é uma superfície administrativa isolada do fluxo operaciona
 do Pareto. Ela usa a linguagem visual de um monitor de atividades: indicadores
 compactos, histórico em sparklines, uma lista densa de páginas e um painel de
 detalhes para a linha selecionada.
+
+A entrega canônica para o computador principal agora é
+`technical_monitor/`, iniciada por `monitor.bat`. Ela não compartilha runtime,
+bundle, autenticação ou estado com o frontend operacional. A rota `/technical`
+continua disponível durante a transição, mas não é mais a única entrega do
+monitor.
 
 Auditoria e observabilidade continuam sendo conceitos separados:
 
@@ -23,6 +30,17 @@ Auditoria e observabilidade continuam sendo conceitos separados:
 
 ## Implementado
 
+- aplicativo local independente em `technical_monitor/`, servido somente em
+  `127.0.0.1:9000`;
+- launcher dedicado `monitor.bat`, sem recolocar ferramentas no `dev.bat`;
+- visual denso inspirado em monitor de processos, com targets, páginas,
+  automações, sparklines e painel de detalhes;
+- métricas reais de CPU, memória e disco do computador principal;
+- probes reais do backend, frontend e páginas de produção, sem valores
+  demonstrativos;
+- leitura opcional das últimas execuções do Guardian e ERP Sync pelo GitHub;
+- decisão do sync exibida no painel: backend executa, GitHub agenda e o monitor
+  apenas observa;
 - rota protegida `/technical`;
 - shell escuro próprio, sem sidebar, header ou barra de foco do ERP;
 - entrada `Central Técnica` em Administração e na árvore canônica de navegação;
@@ -92,10 +110,16 @@ número demonstrativo é apresentado como dado de produção.
 
 ## Segurança e isolamento
 
+`technical_monitor/server.py` escuta exclusivamente em `127.0.0.1`. As
+consultas ao GitHub são feitas no processo Python e o token opcional nunca é
+enviado ao navegador. O painel é somente leitura: não recebe `CRON_SECRET`, não
+chama endpoints de mutação e não inicia reconciliações. A ação manual abre o
+workflow oficial do GitHub.
+
 `MainLayoutWrapper` não monta o shell operacional na rota `/technical`. A tela
 continua dentro dos provedores de autenticação e empresa, mas possui sua própria
 estrutura visual. O frontend também bloqueia usuários sem a permissão de
-auditoria.
+observabilidade, mantendo o alias de auditoria apenas durante a migração.
 
 Esse bloqueio melhora a experiência e o endpoint agregado repete a autorização
 no backend, exigindo `Sistema / Observabilidade` e a empresa ativa. Durante a
@@ -124,6 +148,10 @@ bundle do Next.js.
 
 ## Arquivos principais
 
+- `technical_monitor/server.py`;
+- `technical_monitor/static/index.html`;
+- `monitor.bat`;
+- `bios_web.py` (atalho de compatibilidade);
 - `frontend/src/app/technical/page.tsx`;
 - `frontend/src/components/modules/technical/TechnicalConsole.tsx`;
 - `frontend/src/components/layout/MainLayoutWrapper.tsx`;
@@ -137,6 +165,9 @@ bundle do Next.js.
 
 ## Validações da entrega
 
+O checklist consolidado de release e validação cloud está em
+`docs/PARETO_RELEASE_CHECKLIST.md`.
+
 - `npm run typecheck`: aprovado;
 - ESLint direcionado aos arquivos alterados: aprovado;
 - `git diff --check` dos arquivos da Central Técnica: aprovado;
@@ -147,9 +178,51 @@ bundle do Next.js.
 - rota `/technical` presente nos tipos e manifestos gerados pelo Next;
 - build chegou à geração do bundle da rota e parou apenas porque o ambiente sem
   rede não conseguiu baixar Geist/Geist Mono do Google Fonts;
-- o pytest direcionado não pôde ser executado nesta máquina porque o `.venv`
-  aponta para um interpretador UV removido e o runtime alternativo não possui
-  pytest; a suíte permanece registrada em `backend/tests` para execução no PC
-  principal/CI;
+- na primeira rodada, o pytest direcionado não pôde ser executado porque o
+  `.venv` aponta para um interpretador UV removido; a suíte permanece registrada
+  em `backend/tests` para execução no PC principal/CI e foi posteriormente
+  executada com o runtime Python alternativo;
 - inspeção autenticada local ficou bloqueada por chaves locais incompatíveis do
   Clerk; a rota não foi tornada pública como atalho de teste.
+
+### Atualização de 02/09/2026
+
+- Os nove testes automatizados dos scripts do Guardian/Jules passaram.
+- A validação direcionada conjunta do Auditor, autorização e observabilidade
+  passou com 35 testes, sem alterar a Central Técnica.
+- O workflow de CI passou a executar essa matriz automaticamente, junto dos
+  testes dos scripts do Guardian/Jules.
+- A indisponibilidade do `.venv` continua registrada como limitação do ambiente,
+  mas os testes direcionados foram executados com o runtime Python alternativo
+  que possui as dependências do backend.
+- Permanecem pendentes RUM, métricas persistentes, correlação com deploy/query,
+  retenção/alertas no provedor e validação visual autenticada no ambiente
+  principal.
+- O monitor local independente foi criado sem dependências JavaScript ou
+  servidor externo. Ele mantém histórico curto somente na sessão do navegador
+  e pode ser validado com `monitor.bat` no computador principal.
+
+## Execução do monitor isolado
+
+```text
+monitor.bat
+```
+
+Opções:
+
+```text
+monitor.bat --no-browser
+monitor.bat --port 9100
+monitor.bat --check
+```
+
+Configurações opcionais do processo:
+
+- `PARETO_BACKEND_URL`;
+- `PARETO_FRONTEND_URL`;
+- `GITHUB_REPOSITORY`;
+- `GITHUB_TOKEN`, necessário apenas se o repositório não puder ser consultado
+  anonimamente.
+
+Nenhum desses valores é persistido ou devolvido ao browser. O snapshot informa
+somente se o token do GitHub está configurado.

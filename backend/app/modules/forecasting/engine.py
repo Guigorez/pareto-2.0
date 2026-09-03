@@ -7,7 +7,10 @@ from collections.abc import Iterable
 from .providers.base import ForecastProvider
 from .providers.ets import ETSProvider
 from .providers.intermittent import CrostonSBAProvider
+from .providers.mean_reversion import AdaptiveMeanReversionProvider
+from .providers.regression import RidgeARXProvider
 from .providers.statistical import MovingAverageProvider, SeasonalNaiveProvider
+from .providers.timesfm import TimesFMProvider
 from .schemas import ForecastRequest, ForecastResult
 
 
@@ -23,6 +26,10 @@ class ForecastEngine:
                 MovingAverageProvider(),
                 ETSProvider(),
                 CrostonSBAProvider(),
+                RidgeARXProvider(),
+                AdaptiveMeanReversionProvider(),
+                TimesFMProvider(variant="timesfm_2_5"),
+                TimesFMProvider(variant="timesfm_3_research"),
             ]
         )
         if not configured:

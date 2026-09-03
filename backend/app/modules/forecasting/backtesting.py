@@ -114,7 +114,8 @@ def rolling_backtest(
             f"{min_train_size + horizon}, received {history.size}"
         )
 
-    seasonal_period = int(getattr(provider, "seasonal_periods", 1))
+    raw_period = getattr(provider, "seasonal_periods", 1)
+    seasonal_period = int(raw_period) if raw_period is not None else 1
     folds: list[BacktestFold] = []
     last_origin = history.size - horizon
     for origin in range(min_train_size, last_origin + 1, step):

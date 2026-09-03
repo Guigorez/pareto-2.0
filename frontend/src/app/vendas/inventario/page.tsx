@@ -413,7 +413,7 @@ export default function InventoryPage() {
                                                     <div className="flex items-center gap-3">
                                                         {/* Square Product Thumbnail */}
                                                         <Link 
-                                                            href={`/vendas/inventario/${encodeURIComponent(p.sku)}`}
+                                                            href={`/operacoes/inventario/${encodeURIComponent(p.sku)}`}
                                                             className="relative w-10 h-10 rounded-xl overflow-hidden bg-slate-100 dark:bg-slate-800 border border-slate-200/80 dark:border-white/10 shrink-0 flex items-center justify-center group"
                                                         >
                                                             {p.imageUrl ? (
@@ -432,7 +432,7 @@ export default function InventoryPage() {
                                                         {/* Name and SKU */}
                                                         <div className="min-w-0 max-w-[220px] sm:max-w-[320px]">
                                                             <Link 
-                                                                href={`/vendas/inventario/${encodeURIComponent(p.sku)}`}
+                                                                href={`/operacoes/inventario/${encodeURIComponent(p.sku)}`}
                                                                 className="text-xs md:text-sm font-semibold text-slate-900 dark:text-white truncate block hover:underline"
                                                             >
                                                                 {p.name}
@@ -503,7 +503,7 @@ export default function InventoryPage() {
                                             <td className="px-4 py-3.5 text-center">
                                                 <div className="flex items-center justify-center gap-1">
                                                     <Link
-                                                        href={`/vendas/inventario/${encodeURIComponent(p.sku)}`}
+                                                        href={`/operacoes/inventario/${encodeURIComponent(p.sku)}`}
                                                         className="p-1.5 text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-white/5 rounded-lg transition-colors"
                                                         title="Ver Detalhes"
                                                     >

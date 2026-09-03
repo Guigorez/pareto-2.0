@@ -178,6 +178,7 @@ def register_sqlmodel_metadata() -> None:
     import app.modules.config.models  # noqa: F401
     import app.modules.finance.marketplace.models  # noqa: F401
     import app.modules.finance.models  # noqa: F401
+    import app.modules.forecasting.models  # noqa: F401
     import app.modules.inventory.models  # noqa: F401
     import app.modules.integrations.microsoft.models  # noqa: F401
     import app.modules.mercado_livre.models  # noqa: F401

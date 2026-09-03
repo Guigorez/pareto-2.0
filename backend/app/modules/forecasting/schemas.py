@@ -82,6 +82,27 @@ def _validate_covariates(
 
 
 @dataclasses.dataclass(frozen=True)
+class PlannedPromotion:
+    """Marketing or commercial promotional event scheduled during the forecast horizon."""
+
+    name: str
+    period_start: int  # 0-indexed period within the horizon
+    duration_periods: int = 1
+    expected_lift: float = 1.0  # multiplier, e.g. 1.5 = +50% sales
+    discount_percentage: float = 0.0  # e.g. 0.15 = 15% discount
+
+    def __post_init__(self) -> None:
+        if self.period_start < 0:
+            raise ValueError("period_start must be non-negative")
+        if self.duration_periods <= 0:
+            raise ValueError("duration_periods must be greater than zero")
+        if self.expected_lift <= 0.0:
+            raise ValueError("expected_lift must be greater than zero")
+        if not (0.0 <= self.discount_percentage < 1.0):
+            raise ValueError("discount_percentage must be between 0.0 and 1.0")
+
+
+@dataclasses.dataclass(frozen=True)
 class ForecastRequest:
     """A single-series request understood by every forecast provider.
 
@@ -98,6 +119,8 @@ class ForecastRequest:
     as_of: date | datetime | None = None
     past_covariates: Mapping[str, Sequence[float]] | None = None
     future_covariates: Mapping[str, Sequence[float]] | None = None
+    seasonal_period: int | None = None
+    planned_promotions: tuple[PlannedPromotion, ...] = ()
     metadata: Mapping[str, Any] = dataclasses.field(default_factory=dict)
 
     def __post_init__(self) -> None:
@@ -105,6 +128,13 @@ class ForecastRequest:
             raise ValueError("horizon must be an integer")
         if self.horizon <= 0:
             raise ValueError("horizon must be greater than zero")
+        if self.seasonal_period is not None:
+            if not isinstance(self.seasonal_period, int) or isinstance(
+                self.seasonal_period, bool
+            ):
+                raise ValueError("seasonal_period must be an integer")
+            if self.seasonal_period <= 0:
+                raise ValueError("seasonal_period must be greater than zero")
 
         target = _as_1d_float_array(self.target, "target")
         levels = _validate_quantiles(self.quantiles)
@@ -123,6 +153,8 @@ class ForecastRequest:
         object.__setattr__(self, "quantiles", levels)
         object.__setattr__(self, "past_covariates", past)
         object.__setattr__(self, "future_covariates", future)
+        object.__setattr__(self, "seasonal_period", self.seasonal_period)
+        object.__setattr__(self, "planned_promotions", tuple(self.planned_promotions or ()))
         object.__setattr__(self, "metadata", dict(self.metadata))
 
     @property
@@ -137,39 +169,37 @@ class ForecastResult:
     """Validated point and quantile forecast returned by a provider."""
 
     provider: str
+    model_version: str
+    series_id: str | None
     horizon: int
-    point_forecast: np.ndarray
+    point_forecast: Sequence[float] | np.ndarray
     quantile_levels: tuple[float, ...]
-    quantile_forecast: np.ndarray
-    series_id: str | None = None
-    model_version: str = "unknown"
+    quantile_forecast: Sequence[Sequence[float]] | np.ndarray
     metadata: Mapping[str, Any] = dataclasses.field(default_factory=dict)
 
     def __post_init__(self) -> None:
-        if not self.provider.strip():
-            raise ValueError("provider cannot be empty")
-        if not isinstance(self.horizon, int) or self.horizon <= 0:
-            raise ValueError("horizon must be a positive integer")
+        if not isinstance(self.horizon, int) or isinstance(self.horizon, bool):
+            raise ValueError("horizon must be an integer")
+        if self.horizon <= 0:
+            raise ValueError("horizon must be greater than zero")
 
-        point = np.asarray(self.point_forecast, dtype=np.float64)
-        quantiles = np.asarray(self.quantile_forecast, dtype=np.float64)
-        levels = _validate_quantiles(self.quantile_levels)
-
-        if point.ndim != 1 or point.size != self.horizon:
+        point = _as_1d_float_array(self.point_forecast, "point_forecast")
+        if point.size != self.horizon:
             raise ValueError(
-                f"point_forecast must have shape ({self.horizon},); "
-                f"received {point.shape}"
+                f"point_forecast must match horizon ({self.horizon}); received {point.size}"
             )
-        expected_shape = (self.horizon, len(levels))
-        if quantiles.shape != expected_shape:
+
+        levels = _validate_quantiles(self.quantile_levels)
+        quantiles = np.asarray(self.quantile_forecast, dtype=np.float64)
+        if quantiles.shape != (self.horizon, len(levels)):
             raise ValueError(
-                f"quantile_forecast must have shape {expected_shape}; "
+                f"quantile_forecast must have shape {(self.horizon, len(levels))}; "
                 f"received {quantiles.shape}"
             )
-        if not np.isfinite(point).all() or not np.isfinite(quantiles).all():
-            raise ValueError("forecast values must be finite")
-        if len(levels) > 1 and np.any(np.diff(quantiles, axis=1) < -1e-9):
-            raise ValueError("quantile forecasts must be non-decreasing")
+        if not np.all(np.isfinite(quantiles)):
+            raise ValueError("quantile_forecast must contain only finite numbers")
+        if not np.all(np.diff(quantiles, axis=1) >= -1e-9):
+            raise ValueError("quantiles across levels must be monotonically non-decreasing")
 
         object.__setattr__(self, "point_forecast", point.copy())
         object.__setattr__(self, "quantile_levels", levels)
@@ -203,3 +233,11 @@ class ForecastResult:
             },
             "metadata": dict(self.metadata),
         }
+
+
+__all__ = [
+    "DEFAULT_QUANTILES",
+    "ForecastRequest",
+    "ForecastResult",
+    "PlannedPromotion",
+]
