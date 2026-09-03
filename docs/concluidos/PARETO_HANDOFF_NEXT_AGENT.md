@@ -1008,6 +1008,15 @@ Ainda falta um teste autenticado ponta a ponta com os tokens reais. O modo de
 desenvolvimento sem token continua usando o usuário local fixo e, portanto, não
 serve para validar diferenças entre pessoas.
 
+### 17.4.3 Normalização física preparada
+
+O script `backend/scripts/normalize_legacy_access.py` foi criado para fazer a
+limpeza de forma idempotente e auditada. Sem `--apply`, ele apenas lista as
+alterações; com `--apply`, remove `role_id=1` das sete contas não
+administradoras e troca o papel empresarial legado para `user`, preservando
+Guilherme. A simulação foi executada com sucesso. A aplicação remota ainda não
+foi executada porque exige confirmação explícita para essa mutação persistente.
+
 ### 17.5 Sequência técnica sugerida (sem interface)
 
 1. Confirmar `GET /api/v1/health` e a revisão Alembic antes de qualquer escrita.
@@ -1037,7 +1046,8 @@ O commit funcional foi publicado em `origin/main`. O banco está no head, as
 seis equipes estão associadas, os nove modelos novos foram criados e os 15
 vínculos faltantes da matriz foram aplicados. O backend e o frontend de
 desenvolvimento estão ativos nesta máquina. A ponte de administrador foi
-restrita no código a identidades explícitas, mas a parametrização ainda não
-está concluída: falta validar tokens reais, cobrir a leitura de Bruno e retirar
-com segurança a dependência física dos papéis legados.
+restrita no código a identidades explícitas, e Bruno já recebeu o perfil de
+visualização. A parametrização ainda não está concluída: falta validar tokens
+reais e executar a normalização física dos papéis legados com autorização
+explícita.
 
