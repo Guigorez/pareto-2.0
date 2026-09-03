@@ -463,7 +463,7 @@ def parse_args() -> argparse.Namespace:
 def main() -> int:
     args = parse_args()
     backend_url = os.getenv(
-        "SRE_BACKEND_URL", "https://pareto-backend-3c4k.onrender.com"
+        "SRE_BACKEND_URL", "https://pareto-backend.kindgrass-6cb50414.brazilsouth.azurecontainerapps.io"
     )
     github_token = os.getenv("GITHUB_TOKEN", "")
     repository = os.getenv("GITHUB_REPOSITORY", "")

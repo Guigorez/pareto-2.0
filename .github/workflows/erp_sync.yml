@@ -34,7 +34,7 @@ jobs:
         run: |
           # Determine the sync type based on the hour
           HOUR=$(date -u +%H)
-          SYNC_URL="https://pareto-backend-3c4k.onrender.com/api/v1/cron/sync/all"
+          SYNC_URL="https://pareto-backend.kindgrass-6cb50414.brazilsouth.azurecontainerapps.io/api/v1/cron/sync/all"
           PARAMS="sync_type=delta"
           
           if [ "$HOUR" -eq "02" ] || [ "$HOUR" -eq "03" ]; then
@@ -43,13 +43,13 @@ jobs:
           
           # Daily resync uses a dedicated endpoint (sales-only reconciliation)
           if [ "$HOUR" -eq "05" ]; then
-            SYNC_URL="https://pareto-backend-3c4k.onrender.com/api/v1/cron/sync/resync"
+            SYNC_URL="https://pareto-backend.kindgrass-6cb50414.brazilsouth.azurecontainerapps.io/api/v1/cron/sync/resync"
             PARAMS="months=2"
           fi
 
           # Manual runs choose their purpose explicitly in the GitHub UI.
           if [ "$MANUAL_MODE" = "reconcile" ]; then
-            SYNC_URL="https://pareto-backend-3c4k.onrender.com/api/v1/cron/sync/resync"
+            SYNC_URL="https://pareto-backend.kindgrass-6cb50414.brazilsouth.azurecontainerapps.io/api/v1/cron/sync/resync"
             PARAMS="months=2"
           elif [ "$MANUAL_MODE" = "full" ]; then
             PARAMS="sync_type=full"

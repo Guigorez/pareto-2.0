@@ -12,7 +12,7 @@ jobs:
     steps:
       - name: Trigger Guilhermina Daily Analysis & WhatsApp Dispatch
         run: |
-          REPORT_URL="https://pareto-backend-3c4k.onrender.com/api/v1/cron/guilhermina/daily-report"
+          REPORT_URL="https://pareto-backend.kindgrass-6cb50414.brazilsouth.azurecontainerapps.io/api/v1/cron/guilhermina/daily-report"
           echo "Triggering Guilhermina Daily Report on $REPORT_URL..."
           
           curl -i -X POST "$REPORT_URL" \

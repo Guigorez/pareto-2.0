@@ -29,7 +29,7 @@ from urllib.request import Request, urlopen
 
 ROOT_DIR = Path(__file__).resolve().parents[1]
 INDEX_PATH = Path(__file__).resolve().parent / "static" / "index.html"
-DEFAULT_BACKEND_URL = "https://pareto-backend-3c4k.onrender.com"
+DEFAULT_BACKEND_URL = "https://pareto-backend.kindgrass-6cb50414.brazilsouth.azurecontainerapps.io"
 DEFAULT_FRONTEND_URL = "https://pareto-2-0.vercel.app"
 DEFAULT_GITHUB_REPOSITORY = "Guigorez/pareto-2.0"
 DEFAULT_PORT = 9000
