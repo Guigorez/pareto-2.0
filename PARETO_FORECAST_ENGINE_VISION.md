@@ -1,7 +1,7 @@
 # Pareto Forecast Engine — visão, contexto e plano de execução
 
-**Status:** documento de visão e direcionamento técnico  
-**Data:** 1º de setembro de 2026  
+**Status:** documento de visão, contexto e acompanhamento da implementação
+**Data:** 2 de setembro de 2026
 **Nome de trabalho:** Pareto Forecast Engine ("Pareto Time" pode ser avaliado como nome de produto)  
 **Escopo:** previsão para vendas, compras, S&OP, estoque, financeiro, metas, ADS e agentes de IA
 
@@ -92,6 +92,72 @@ Esses módulos foram removidos em diferentes ciclos de reorganização. O aprend
 - PyTorch não faz parte atualmente das dependências do backend.
 
 Um modelo pesado não deve ser carregado dentro de uma requisição web. A inferência deverá ser executada em lote por um worker separado e os resultados deverão ser persistidos para leitura rápida pela API.
+
+### 3.5 Primeiro núcleo implementado e rota consultiva
+
+Em 2 de setembro de 2026 foi criada a primeira fatia executável do engine, ligada à
+base local multiempresa e exposta por uma rota HTTP consultiva:
+
+- `backend/app/modules/forecasting/schemas.py` define `ForecastRequest` e
+  `ForecastResult`, com horizonte, frequência, quantis, covariáveis, série, versão e
+  metadados de proveniência;
+- `backend/app/modules/forecasting/providers/base.py` define o contrato substituível
+  `ForecastProvider`;
+- `providers/statistical.py` implementa os baselines determinísticos
+  `SeasonalNaiveProvider` e `MovingAverageProvider`, incluindo interpolação explícita
+  de lacunas, quantis residuais e proteção contra previsões negativas;
+- `providers/ets.py` implementa ETS/Holt com sazonalidade opcional e fallback
+  determinístico para históricos curtos ou ajustes instáveis;
+- `providers/intermittent.py` implementa Croston-SBA para demanda esparsa, sem
+  confundir longos intervalos sem venda com falha do provider;
+- `engine.py` registra e roteia provedores por nome, mantendo a origem do resultado;
+- `metrics.py` implementa WAPE, MASE, viés normalizado, pinball loss e cobertura
+  P10--P90;
+- `backtesting.py` implementa backtesting rolling-origin com janela expansiva e passa
+  somente `values[:origin]` ao provedor, criando a primeira garantia contra vazamento
+  temporal;
+- `selection.py` compara providers nos mesmos folds, calcula ranking ponderado por
+  WAPE, MASE, pinball loss, viés e calibração dos intervalos e mantém falhas visíveis;
+- `series.py` transforma observações de itens em calendários diários, semanais ou
+  mensais, preservando a máscara de períodos observados e distinguindo lacuna de
+  demanda zero; também incorpora snapshots de estoque e marca períodos censurados
+  por ruptura;
+- `repository.py` lê a base local multiempresa, prioriza `SaleItem` e usa o JSON
+  legado apenas para vendas antigas sem normalização; lê ainda o histórico
+  `InventoryItemHistory` para sinalizar disponibilidade por material;
+- `service.py` orquestra carregamento, provider e backtesting em um `ForecastRun`
+  único, pronto para ser usado por worker, API e ferramentas dos agentes;
+- `decision_engine.py` transforma o forecast em uma recomendação consultiva de
+  reposição, considerando estoque atual, trânsito, lead time, período de revisão,
+  nível de serviço, MOQ e múltiplos logísticos, sem criar uma compra;
+- `api_schemas.py` define o contrato Pydantic de entrada/saída, incluindo validação de
+  quantis, horizonte e intervalo de datas;
+- `router.py` expõe `POST /api/v1/forecasting/forecast`, resolve a empresa ativa pelo
+  middleware de autenticação, carrega somente dados do tenant e devolve série,
+  forecast, intervalos, metadados e backtest;
+- `router.py` também expõe `POST /api/v1/forecasting/compare`, que retorna o ranking
+  consultivo de providers para o mesmo SKU e janela histórica;
+- `router.py` expõe `POST /api/v1/forecasting/recommendation`, que calcula uma
+  recomendação de reposição auditável a partir de um forecast e de uma política de
+  estoque enviada pelo chamador;
+- `backend/tests/test_forecasting_engine.py` cobre contratos, provedores, métricas,
+  roteamento, backtesting, agregação e leitura do repositório.
+- `backend/tests/test_forecasting_api.py` cobre validação do contrato, contexto de
+  empresa, resposta auditável e conversão de erros de provider.
+
+Verificação realizada no ambiente disponível:
+
+- 34 testes específicos do engine, séries, repositório, serviço, providers, seleção,
+  decisão e API: aprovados;
+- suíte completa do backend: 114 testes aprovados;
+- Ruff (lint e formatação) nos arquivos novos: aprovado;
+- compilação Python do módulo: aprovada.
+
+Este núcleo é uma fundação de pesquisa e não é ainda o motor produtivo: não persiste
+forecasts, não cria compras e não carrega TimesFM. As rotas calculam previsão,
+comparação e recomendação sob demanda, em modo consultivo, para validar dados,
+backtests e políticas com usuários internos antes de criar worker, snapshots
+versionados e decisões de compra.
 
 ---
 
@@ -465,17 +531,14 @@ EnsembleProvider
 ### 11.2 Interface conceitual
 
 ```python
-class ForecastProvider:
-    def forecast(
-        self,
-        targets,
-        past_covariates,
-        future_covariates,
-        horizon,
-        quantiles,
-    ) -> ForecastResult:
+class ForecastProvider(ABC):
+    def forecast(self, request: ForecastRequest) -> ForecastResult:
         ...
 ```
+
+Essa interface já está materializada no primeiro núcleo. O request encapsula alvo,
+horizonte, quantis, covariáveis e metadados; uma futura camada de serviço poderá
+adicionar execução em lote sem alterar o contrato do provider.
 
 ### 11.3 Política de seleção
 
@@ -611,21 +674,26 @@ Entidades conceituais:
 ```text
 backend/app/modules/forecasting/
 ├── schemas.py
+├── engine.py
+├── metrics.py
+├── backtesting.py
+├── selection.py
+├── api_schemas.py
+├── router.py
+├── providers/
+│   ├── base.py
+│   ├── statistical.py
+│   ├── ets.py
+│   ├── intermittent.py
+│   ├── timesfm_2_5.py (futuro)
+│   ├── timesfm_3_research.py (futuro)
+│   ├── pareto_multivariate.py (futuro)
+│   └── ensemble.py (futuro)
 ├── models.py
 ├── repository.py
 ├── service.py
-├── backtesting.py
 ├── scenarios.py
-├── decision_engine.py
-└── providers/
-    ├── base.py
-    ├── seasonal_naive.py
-    ├── ets.py
-    ├── intermittent.py
-    ├── timesfm_2_5.py
-    ├── timesfm_3_research.py
-    ├── pareto_multivariate.py
-    └── ensemble.py
+└── decision_engine.py
 
 forecast-lab/
 ├── datasets/
@@ -637,6 +705,44 @@ forecast-lab/
 ```
 
 O laboratório pode começar dentro do repositório e migrar para serviço/repositório separado caso dependências e infraestrutura de GPU justifiquem.
+
+### 13.5 Rota consultiva inicial
+
+O primeiro contrato HTTP é deliberadamente pequeno e sem efeitos colaterais:
+
+```text
+POST /api/v1/forecasting/forecast
+GET  /api/v1/forecasting/providers
+POST /api/v1/forecasting/compare
+POST /api/v1/forecasting/recommendation
+```
+
+O corpo recebe `sku`, `start_date`, `end_date`, `horizon`, `provider`, `frequency`,
+filtros opcionais de canal/status e parâmetros de backtest. A resposta devolve:
+
+- a série temporal usada, incluindo datas, valores, períodos observados e flags de
+  ruptura;
+- previsão pontual e quantis P10--P90;
+- métricas agregadas do backtest quando houver histórico suficiente;
+- metadados de cobertura, provider e status da validação.
+
+A empresa não é aceita no corpo da requisição: ela vem do contexto autenticado e a
+dependência `get_tenant_db` abre a sessão no schema correto. A rota não grava
+forecast, compra, meta ou orçamento; serve para inspeção e para os agentes consultarem
+um resultado reproduzível enquanto o worker persistente ainda não existe.
+
+O endpoint `GET /providers` informa os nomes e versões habilitados no deployment para
+que os agentes descubram capacidades sem manter uma lista hard-coded.
+
+O endpoint `POST /compare` executa backtesting rolling-origin com os providers
+solicitados, devolve o ranking e preserva candidatos que falharam. O ranking é uma
+evidência para investigação; não promove automaticamente um modelo para produção.
+
+O endpoint `POST /recommendation` recebe, além do contrato do forecast, a política
+de estoque (posição atual, trânsito, lead time, revisão, nível de serviço, MOQ e
+múltiplos). Ele devolve cobertura projetada, estoque de segurança, risco aproximado
+de ruptura, data provável de ruptura e quantidade sugerida arredondada. A resposta é
+consultiva e não grava pedido, compra ou alteração de estoque.
 
 ---
 
@@ -750,24 +856,43 @@ Ordem recomendada:
 
 ## 15. Próximos passos imediatos
 
-Backlog inicial recomendado:
+### Concluído na primeira fatia
 
-1. Criar o módulo `forecasting` vazio com contratos de domínio, sem dependência de modelo.
-2. Definir `ForecastProvider`, `ForecastRequest` e `ForecastResult`.
-3. Escolher 20 SKUs para o piloto.
-4. Criar consulta de quantidade líquida por SKU e dia/semana.
-5. Mapear flags de ruptura e indisponibilidade.
-6. Criar tabela de snapshots temporais.
-7. Implementar seasonal naive e ETS.
-8. Implementar rolling backtest.
-9. Calcular WAPE, MASE, viés e custo operacional simulado.
-10. Criar um relatório de baseline antes de introduzir transformers.
-11. Clonar/fixar o TimesFM em ambiente de pesquisa separado.
-12. Implementar `TimesFM3ResearchProvider` protegido contra uso produtivo.
-13. Comparar TimesFM-3 com baselines sem usar seus resultados em decisões reais.
-14. Avaliar TimesFM-2.5 e sua licença como candidato produtivo.
-15. Decidir se vale treinar `ParetoMultivariateProvider` próprio.
-16. Integrar o campeão licenciado ao S&OP em modo consultivo.
+- criar o módulo `forecasting` sem dependência de modelo de foundation;
+- definir `ForecastProvider`, `ForecastRequest` e `ForecastResult`;
+- implementar seasonal naive e média móvel como baselines;
+- implementar rolling backtest;
+- calcular WAPE, MASE, viés, pinball loss e cobertura P10--P90.
+- agregar demanda por SKU em calendário contínuo e ler `SaleItem` com fallback para
+  JSON legado.
+- incorporar `InventoryItemHistory` e marcar períodos com estoque disponível,
+  ruptura ou estoque desconhecido.
+- orquestrar série, provider e backtesting em um `ForecastRun` por meio de
+  `ForecastService`.
+- implementar ETS/Holt e Croston-SBA como baselines adicionais, ambos com
+  intervalos probabilísticos e fallback explícito.
+- comparar providers nos mesmos folds e expor o ranking consultivo para a aplicação e
+  os agentes.
+- expor rotas consultivas tenant-scoped para forecast, comparação de providers e
+  recomendação de reposição.
+- separar a política de estoque do provider e calcular uma primeira recomendação de
+  compra sem efeitos colaterais.
+
+### Backlog seguinte
+
+1. Escolher 20 SKUs representativos para o piloto.
+2. Validar a cobertura da consulta de quantidade líquida por SKU no ERP e na base
+   local sincronizada.
+3. Validar a cobertura das flags de ruptura e indisponibilidade por SKU.
+4. Criar tabela de snapshots temporais.
+5. Calcular custo operacional simulado de excesso e ruptura.
+6. Criar relatório de baseline com dados reais antes de introduzir transformers.
+7. Clonar/fixar o TimesFM em ambiente de pesquisa separado.
+8. Implementar `TimesFM3ResearchProvider` protegido contra uso produtivo.
+9. Comparar TimesFM-3 com baselines sem usar seus resultados em decisões reais.
+10. Avaliar TimesFM-2.5 e sua licença como candidato produtivo.
+11. Decidir se vale treinar `ParetoMultivariateProvider` próprio.
+12. Integrar o campeão licenciado ao S&OP em modo consultivo.
 
 ### Primeira entrega útil
 

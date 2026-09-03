@@ -158,6 +158,7 @@ from app.modules.config.router import router as config_router
 from app.modules.finance.marketplace.router import router as marketplace_router
 from app.modules.finance.lisalog.router import router as lisalog_router
 from app.modules.finance.router import router as finance_router
+from app.modules.forecasting.router import router as forecasting_router
 from app.modules.home.router import router as home_router
 from app.modules.inventory.abc_xyz_router import router as abc_xyz_router
 from app.modules.inventory.router import router as inventory_router
@@ -190,6 +191,7 @@ app.include_router(sales_sync_router, prefix=f"{settings.API_V1_STR}/sync", tags
 app.include_router(inventory_router, prefix=f"{settings.API_V1_STR}/inventory", tags=["Inventory"])
 app.include_router(inventory_sync_router, prefix=f"{settings.API_V1_STR}/inventory/sync", tags=["Inventory Sync"])
 app.include_router(finance_router, prefix=f"{settings.API_V1_STR}/finance", tags=["Finance"])
+app.include_router(forecasting_router, prefix=f"{settings.API_V1_STR}/forecasting", tags=["Forecasting"])
 app.include_router(marketplace_router, prefix=f"{settings.API_V1_STR}/finance/marketplace", tags=["Finance Marketplace"])
 app.include_router(lisalog_router, prefix=f"{settings.API_V1_STR}/finance/lisalog", tags=["Finance LisaLog"])
 app.include_router(purchase_router, prefix=f"{settings.API_V1_STR}/purchase", tags=["Purchases"])
