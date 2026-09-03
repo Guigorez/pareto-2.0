@@ -971,14 +971,14 @@ logísticas e Operação de inventário; Carlos e Fernando/Gerência operacional
 geral; Guilherme/Executar tarefas e Etiquetas logísticas; Welington/Executar
 tarefas, Etiquetas logísticas, Operação de inventário e Assistência e RMA.
 
-### 17.4.1 Bloqueio de autorização legado descoberto
+### 17.4.1 Bloqueio de autorização legado e resolução
 
-A consulta de acesso revelou que as oito contas operacionais ainda possuem
-`user_companies.role = "admin"`; cinco também possuem `user.role_id = 1`.
-Consequentemente, a ponte de compatibilidade (`legacy_admin`) ainda devolve as
-86 capacidades para Bruno, Camila e as demais contas, mesmo quando a matriz
-nova não as concede. Isso impede considerar concluídos os critérios “Bruno
-somente leitura”, “Caio sem delegação/aprovação” e “Welington sem poderes de
+A consulta de acesso revelou que as oito contas operacionais ainda possuíam
+`user_companies.role = "admin"`; cinco também possuíam `user.role_id = 1`.
+Consequentemente, a ponte de compatibilidade (`legacy_admin`) devolvia as 86
+capacidades para Bruno, Camila e as demais contas, mesmo quando a matriz nova
+não as concedia. Isso impedia considerar concluídos os critérios “Bruno somente
+leitura”, “Caio sem delegação/aprovação” e “Welington sem poderes de
 administração”.
 
 Não remover esses valores no bootstrap às cegas: alguns endpoints de
@@ -987,9 +987,11 @@ migração. A primeira parte da transição foi aplicada no código: o bypass
 irrestrito agora depende da lista explícita em `backend/app/core/superuser.py`;
 `role_id=1`, o nome de um papel legado e `user_companies.role="admin"` não
 concedem mais administração ao resolvedor novo. Guilherme continua sendo o
-administrador de contingência. A normalização física das colunas legadas e a
-criação de um perfil de visualização para Bruno continuam sendo etapas
-separadas, depois da validação autenticada dos endpoints antigos.
+administrador de contingência. Após autorização explícita, a normalização
+física foi executada em uma transação única: as sete contas não administrativas
+foram alteradas para `role_id = NULL` quando aplicável e
+`user_companies.role = "user"`, com sete eventos `legacy_access.normalized` na
+auditoria. Bruno mantém o perfil legado `Visualização`.
 
 ### 17.4.2 Verificação da transição
 
@@ -1008,14 +1010,14 @@ Ainda falta um teste autenticado ponta a ponta com os tokens reais. O modo de
 desenvolvimento sem token continua usando o usuário local fixo e, portanto, não
 serve para validar diferenças entre pessoas.
 
-### 17.4.3 Normalização física preparada
+### 17.4.3 Normalização física executada
 
 O script `backend/scripts/normalize_legacy_access.py` foi criado para fazer a
 limpeza de forma idempotente e auditada. Sem `--apply`, ele apenas lista as
 alterações; com `--apply`, remove `role_id=1` das sete contas não
 administradoras e troca o papel empresarial legado para `user`, preservando
-Guilherme. A simulação foi executada com sucesso. A aplicação remota ainda não
-foi executada porque exige confirmação explícita para essa mutação persistente.
+Guilherme. A simulação foi executada e, após confirmação explícita, a aplicação
+remota foi concluída com sucesso. Uma nova simulação retorna `0` alterações.
 
 ### 17.5 Sequência técnica sugerida (sem interface)
 
@@ -1042,12 +1044,12 @@ administrativo idempotente documentado.
 
 ### 17.6 Estado no momento do encerramento
 
-O commit funcional foi publicado em `origin/main`. O banco está no head, as
+O commit funcional está publicado em `origin/main`. O banco está no head, as
 seis equipes estão associadas, os nove modelos novos foram criados e os 15
 vínculos faltantes da matriz foram aplicados. O backend e o frontend de
 desenvolvimento estão ativos nesta máquina. A ponte de administrador foi
-restrita no código a identidades explícitas, e Bruno já recebeu o perfil de
-visualização. A parametrização ainda não está concluída: falta validar tokens
-reais e executar a normalização física dos papéis legados com autorização
-explícita.
+restrita no código a identidades explícitas, Bruno recebeu o perfil de
+visualização e a normalização física dos papéis legados foi executada e
+auditada. A parametrização ainda requer validação autenticada ponta a ponta e
+revisão dos guards legados restantes.
 
