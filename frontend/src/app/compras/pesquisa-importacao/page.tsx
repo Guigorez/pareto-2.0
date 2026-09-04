@@ -840,18 +840,9 @@ export default function QuickPurchasePage() {
             <div className="bg-card border border-border rounded-xl p-5 shadow-2xs">
                 <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
                     <div>
-                        <div className="flex items-center gap-2.5 flex-wrap">
-                            <h1 className="text-xl font-bold tracking-tight text-foreground font-display">
-                                Simulador Rápido de Importação
-                            </h1>
-                            <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30 flex items-center gap-1.5 shadow-2xs">
-                                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
-                                SIMULAÇÃO AO VIVO
-                            </span>
-                        </div>
-                        <p className="text-xs text-muted-foreground mt-1 leading-relaxed">
-                            Cálculo dinâmico de formação de preço, preenchimento de contêiner e margens líquidas de importação.
-                        </p>
+                        <h1 className="text-xl font-bold tracking-tight text-foreground font-display">
+                            Simulador Rápido de Importação
+                        </h1>
                     </div>
 
                     {/* Top Controls Bar */}

@@ -49,16 +49,16 @@ export function GuilherminaExecutiveInsights({
 
     // Account status determination
     let status: "Saudável" | "Atenção" | "Oportunidade" = "Saudável";
-    let statusColor = "bg-emerald-50 text-emerald-700 border-emerald-300";
+    let statusColor = "bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-400 border-emerald-300 dark:border-emerald-800/50";
     let statusDot = "bg-emerald-500";
 
     if (tacos > 7.0 || acos > 12.0) {
       status = "Atenção";
-      statusColor = "bg-amber-50 text-amber-700 border-amber-300";
+      statusColor = "bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-400 border-amber-300 dark:border-amber-800/50";
       statusDot = "bg-amber-500";
     } else if (tacos <= 4.0 && acos <= 6.0 && kpis.spend > 0) {
       status = "Oportunidade";
-      statusColor = "bg-blue-50 text-blue-700 border-blue-300";
+      statusColor = "bg-blue-50 dark:bg-blue-950/40 text-blue-700 dark:text-blue-400 border-blue-300 dark:border-blue-800/50";
       statusDot = "bg-blue-500";
     }
 
@@ -113,7 +113,7 @@ export function GuilherminaExecutiveInsights({
       {/* Micro-Header Bar */}
       <div className="px-4 py-2.5 bg-muted/20 border-b border-border flex items-center justify-between shrink-0">
         <div className="flex items-center gap-2.5">
-          <div className="w-6 h-6 rounded-md bg-purple-100 flex items-center justify-center text-purple-700">
+          <div className="w-6 h-6 rounded-md bg-primary/10 flex items-center justify-center text-primary">
             <Sparkles className="w-3.5 h-3.5" />
           </div>
           <div className="flex items-center gap-2">
@@ -177,11 +177,11 @@ export function GuilherminaExecutiveInsights({
                     {kpis.orders} pedidos
                   </strong>{" "}
                   com TACOS médio de{" "}
-                  <strong className="font-semibold text-emerald-600">
+                  <strong className="font-semibold text-emerald-600 dark:text-emerald-400">
                     {formatPct(kpis.tacos)}
                   </strong>{" "}
                   e ACOS de{" "}
-                  <strong className="font-semibold text-blue-600">
+                  <strong className="font-semibold text-primary">
                     {formatPct(kpis.acos)}
                   </strong>
                   . A operação mantém retorno dentro da faixa de lucratividade.
@@ -195,7 +195,7 @@ export function GuilherminaExecutiveInsights({
               <Button
                 size="sm"
                 onClick={onOpenAiModal}
-                className="h-7 px-3 text-xs font-semibold bg-purple-600 hover:bg-purple-700 text-white rounded-lg gap-1.5 shrink-0 shadow-2xs cursor-pointer"
+                className="h-7 px-3 text-xs font-semibold bg-foreground hover:bg-foreground/90 text-background rounded-lg gap-1.5 shrink-0 shadow-2xs cursor-pointer"
               >
                 <Sparkles className="w-3.5 h-3.5" />
                 Análise
@@ -207,16 +207,16 @@ export function GuilherminaExecutiveInsights({
           {kpis.spend > 0 && (
             <div className="grid grid-cols-1 md:grid-cols-3 gap-2.5 pt-1">
               {/* 1. Oportunidade de Escalar */}
-              <div className="p-2.5 rounded-lg border border-emerald-200/80 bg-emerald-50/40 flex items-start gap-2.5">
-                <div className="p-1 rounded-md bg-emerald-100 text-emerald-700 shrink-0 mt-0.5">
+              <div className="p-2.5 rounded-lg border border-emerald-200/80 dark:border-emerald-800/40 bg-emerald-50/40 dark:bg-emerald-950/20 flex items-start gap-2.5">
+                <div className="p-1 rounded-md bg-emerald-100 dark:bg-emerald-900/50 text-emerald-700 dark:text-emerald-400 shrink-0 mt-0.5">
                   <TrendingUp className="w-3.5 h-3.5" />
                 </div>
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center justify-between gap-1">
-                    <span className="text-[11px] font-bold text-emerald-800 uppercase tracking-wider">
+                    <span className="text-[11px] font-bold text-emerald-800 dark:text-emerald-300 uppercase tracking-wider">
                       Oportunidade de Escala
                     </span>
-                    <span className="text-[10px] font-mono text-emerald-700 font-semibold">
+                    <span className="text-[10px] font-mono text-emerald-700 dark:text-emerald-400 font-semibold">
                       +15% lance
                     </span>
                   </div>
@@ -227,7 +227,7 @@ export function GuilherminaExecutiveInsights({
                   </p>
                   <p className="text-[11px] text-muted-foreground mt-0.5">
                     ACOS controlado em{" "}
-                    <span className="font-semibold text-emerald-700">
+                    <span className="font-semibold text-emerald-700 dark:text-emerald-400">
                       {analysis.scaleCandidate
                         ? formatPct(analysis.scaleCandidate.acos)
                         : "—"}
@@ -238,16 +238,16 @@ export function GuilherminaExecutiveInsights({
               </div>
 
               {/* 2. Otimização de Desperdício */}
-              <div className="p-2.5 rounded-lg border border-amber-200/80 bg-amber-50/40 flex items-start gap-2.5">
-                <div className="p-1 rounded-md bg-amber-100 text-amber-700 shrink-0 mt-0.5">
+              <div className="p-2.5 rounded-lg border border-amber-200/80 dark:border-amber-800/40 bg-amber-50/40 dark:bg-amber-950/20 flex items-start gap-2.5">
+                <div className="p-1 rounded-md bg-amber-100 dark:bg-amber-900/50 text-amber-700 dark:text-amber-400 shrink-0 mt-0.5">
                   <AlertTriangle className="w-3.5 h-3.5" />
                 </div>
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center justify-between gap-1">
-                    <span className="text-[11px] font-bold text-amber-800 uppercase tracking-wider">
+                    <span className="text-[11px] font-bold text-amber-800 dark:text-amber-300 uppercase tracking-wider">
                       Otimizar Lance
                     </span>
-                    <span className="text-[10px] font-mono text-amber-700 font-semibold">
+                    <span className="text-[10px] font-mono text-amber-700 dark:text-amber-400 font-semibold">
                       -10% ajuste
                     </span>
                   </div>
@@ -258,7 +258,7 @@ export function GuilherminaExecutiveInsights({
                   </p>
                   <p className="text-[11px] text-muted-foreground mt-0.5">
                     ACOS em{" "}
-                    <span className="font-semibold text-amber-700">
+                    <span className="font-semibold text-amber-700 dark:text-amber-400">
                       {analysis.alertCandidate
                         ? formatPct(analysis.alertCandidate.acos)
                         : "—"}
@@ -269,16 +269,16 @@ export function GuilherminaExecutiveInsights({
               </div>
 
               {/* 3. Sinergia com Catálogo / Receita */}
-              <div className="p-2.5 rounded-lg border border-blue-200/80 bg-blue-50/40 flex items-start gap-2.5">
-                <div className="p-1 rounded-md bg-blue-100 text-blue-700 shrink-0 mt-0.5">
+              <div className="p-2.5 rounded-lg border border-blue-200/80 dark:border-blue-800/40 bg-blue-50/40 dark:bg-blue-950/20 flex items-start gap-2.5">
+                <div className="p-1 rounded-md bg-blue-100 dark:bg-blue-900/50 text-blue-700 dark:text-blue-400 shrink-0 mt-0.5">
                   <Package className="w-3.5 h-3.5" />
                 </div>
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center justify-between gap-1">
-                    <span className="text-[11px] font-bold text-blue-800 uppercase tracking-wider">
+                    <span className="text-[11px] font-bold text-blue-800 dark:text-blue-300 uppercase tracking-wider">
                       Líder de Faturamento
                     </span>
-                    <span className="text-[10px] font-mono text-blue-700 font-semibold">
+                    <span className="text-[10px] font-mono text-blue-700 dark:text-blue-400 font-semibold">
                       Manter
                     </span>
                   </div>

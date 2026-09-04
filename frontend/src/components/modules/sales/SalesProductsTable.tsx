@@ -5,7 +5,7 @@ import Image from 'next/image'
 import { memo, Fragment, useEffect, useMemo, useState } from 'react'
 import { format } from 'date-fns'
 import { ptBR } from 'date-fns/locale'
-import { ArrowDown, ArrowUp, ArrowUpDown, ChevronDown, ChevronLeft, ChevronRight, Package } from 'lucide-react'
+import { ArrowDown, ArrowUp, ArrowUpDown, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Package } from 'lucide-react'
 
 import { useSyncStatus } from '@/hooks/use-sales'
 import { formatCurrencyWithCents, formatNumber, cn } from '@/lib/utils'
@@ -222,10 +222,29 @@ export const SalesProductsTable = memo(function SalesProductsTable({
                                     <Fragment key={product.product_sku || index}>
                                         <tr
                                             onClick={() => setExpandedSku(isExpanded ? null : (product.product_sku || null))}
-                                            className="border-b border-border/60 hover:bg-muted/40 transition-colors cursor-pointer group"
+                                            className={cn(
+                                                "border-b border-border/60 hover:bg-muted/40 transition-colors cursor-pointer group",
+                                                isExpanded && "bg-muted/20"
+                                            )}
                                         >
                                             <td className="px-6 py-3.5 text-left">
                                                 <div className="flex items-center gap-3">
+                                                    <button
+                                                        type="button"
+                                                        onClick={(e) => {
+                                                            e.stopPropagation()
+                                                            setExpandedSku(isExpanded ? null : (product.product_sku || null))
+                                                        }}
+                                                        className={cn(
+                                                            "w-6 h-6 rounded-md border border-border flex items-center justify-center shrink-0 transition-colors cursor-pointer",
+                                                            isExpanded
+                                                                ? "bg-muted text-foreground shadow-2xs"
+                                                                : "bg-muted/30 text-muted-foreground hover:bg-muted hover:text-foreground"
+                                                        )}
+                                                        aria-label={isExpanded ? "Recolher canais" : "Expandir canais"}
+                                                    >
+                                                        {isExpanded ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
+                                                    </button>
                                                     <div className="w-8 h-8 rounded-full bg-muted/60 border border-border flex items-center justify-center text-muted-foreground shrink-0 overflow-hidden">
                                                         {imageUrl ? (
                                                             <Image src={imageUrl} alt={product.product_name} width={32} height={32} className="w-full h-full object-cover" />

@@ -13,7 +13,6 @@ import {
   Search, 
   X, 
   Boxes, 
-  Truck, 
   ShieldCheck, 
   Sparkles, 
   Layers, 
@@ -200,53 +199,42 @@ export default function EtiquetasPage() {
     <div className="min-h-dvh bg-white text-foreground p-3 sm:p-6 lg:p-8 space-y-4 sm:space-y-6 pb-[calc(4rem+env(safe-area-inset-bottom))]">
       
       {/* ── 1. Top Header Executivo ── */}
-      <div className="bg-card border border-border rounded-xl p-4 shadow-2xs sm:p-5">
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-          <div>
-            <div className="flex items-center gap-2.5 flex-wrap">
-              <h1 className="text-lg font-bold tracking-tight text-foreground font-display sm:text-xl">
-                LisaLog & Auditoria de Etiquetas
-              </h1>
-              <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-blue-500/10 text-blue-700 dark:text-blue-300 border border-blue-500/20 flex items-center gap-1.5 shadow-2xs">
-                <Truck className="w-3 h-3 text-blue-600" />
-                LOGÍSTICA & EXPEDIÇÃO
-              </span>
-            </div>
-            <p className="text-xs text-muted-foreground mt-1 leading-relaxed">
-              Validação cruzada de planilhas de envio, auditoria de pedidos repetidos, extrato LisaLog e consolidação de custos logísticos.
-            </p>
-          </div>
+      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+        <div>
+          <h1 className="text-lg font-bold tracking-tight text-foreground font-display sm:text-xl">
+            LisaLog & Auditoria de Etiquetas
+          </h1>
+        </div>
 
-          {/* Segmented Control de Abas */}
-          <div className="flex w-full items-center gap-1.5 bg-muted/50 p-1 rounded-xl border border-border shadow-2xs lg:w-auto">
-            <button
-              type="button"
-              onClick={() => setMainTab("validacao")}
-              className={cn(
-                "flex min-h-11 flex-1 items-center justify-center gap-2 px-2 text-xs font-semibold rounded-lg transition-all cursor-pointer lg:min-h-8 lg:flex-none lg:px-3.5",
-                mainTab === "validacao"
-                  ? "bg-zinc-900 text-white dark:bg-white dark:text-zinc-950 shadow-2xs"
-                  : "text-muted-foreground hover:text-foreground"
-              )}
-            >
-              <Tag className="w-3.5 h-3.5" />
-              <span>Validação & Auditoria</span>
-            </button>
+        {/* Segmented Control de Abas */}
+        <div className="flex w-full items-center gap-1.5 bg-muted/50 p-1 rounded-xl border border-border shadow-2xs lg:w-auto">
+          <button
+            type="button"
+            onClick={() => setMainTab("validacao")}
+            className={cn(
+              "flex min-h-11 flex-1 items-center justify-center gap-2 px-2 text-xs font-semibold rounded-lg transition-all cursor-pointer lg:min-h-8 lg:flex-none lg:px-3.5",
+              mainTab === "validacao"
+                ? "bg-zinc-900 text-white dark:bg-white dark:text-zinc-950 shadow-2xs"
+                : "text-muted-foreground hover:text-foreground"
+            )}
+          >
+            <Tag className="w-3.5 h-3.5" />
+            <span>Validação & Auditoria</span>
+          </button>
 
-            <button
-              type="button"
-              onClick={() => setMainTab("logistica")}
-              className={cn(
-                "flex min-h-11 flex-1 items-center justify-center gap-2 px-2 text-xs font-semibold rounded-lg transition-all cursor-pointer lg:min-h-8 lg:flex-none lg:px-3.5",
-                mainTab === "logistica"
-                  ? "bg-zinc-900 text-white dark:bg-white dark:text-zinc-950 shadow-2xs"
-                  : "text-muted-foreground hover:text-foreground"
-              )}
-            >
-              <Boxes className="w-3.5 h-3.5" />
-              <span>Extrato LisaLog & Custos</span>
-            </button>
-          </div>
+          <button
+            type="button"
+            onClick={() => setMainTab("logistica")}
+            className={cn(
+              "flex min-h-11 flex-1 items-center justify-center gap-2 px-2 text-xs font-semibold rounded-lg transition-all cursor-pointer lg:min-h-8 lg:flex-none lg:px-3.5",
+              mainTab === "logistica"
+                ? "bg-zinc-900 text-white dark:bg-white dark:text-zinc-950 shadow-2xs"
+                : "text-muted-foreground hover:text-foreground"
+            )}
+          >
+            <Boxes className="w-3.5 h-3.5" />
+            <span>Extrato LisaLog & Custos</span>
+          </button>
         </div>
       </div>
 

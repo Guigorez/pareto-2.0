@@ -238,10 +238,11 @@ export function useUserEffectiveAccess(userId?: string) {
 /** Resolve the signed-in person's effective capabilities without requiring
  * access to the administration screen. */
 export function useMyEffectiveAccess(enabled = true) {
+  const { activeCompanySlug } = useUserContext()
   return useQuery({
-    queryKey: organizationKeys.myAccess,
+    queryKey: [...organizationKeys.myAccess, activeCompanySlug || ""],
     queryFn: async () => (await api.get<EffectiveAccess>("/organization/access/me")).data,
-    enabled,
+    enabled: enabled && Boolean(activeCompanySlug),
     staleTime: 30_000,
   })
 }

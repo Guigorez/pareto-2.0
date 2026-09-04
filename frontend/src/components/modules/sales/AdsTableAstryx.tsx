@@ -180,9 +180,9 @@ export default function AdsTableAstryx({
   };
 
   return (
-    <div className="bg-white border border-border rounded-lg overflow-hidden shadow-2xs">
+    <div className="bg-card border border-border rounded-lg overflow-hidden shadow-2xs">
       {/* Top Toolbar */}
-      <div className="px-5 py-4 border-b border-border flex flex-wrap items-center justify-between gap-3.5 bg-white">
+      <div className="px-5 py-4 border-b border-border flex flex-wrap items-center justify-between gap-3.5 bg-card">
         {/* Left: Search input & Week Dropdown */}
         <div className="flex flex-wrap items-center gap-3">
           <div className="w-64 sm:w-80">
@@ -193,7 +193,7 @@ export default function AdsTableAstryx({
                 setFilters((prev) => ({ ...prev, product: e.target.value }));
                 setCurrentPage(1);
               }}
-              className="h-8 px-3 text-xs bg-white border border-border rounded-lg placeholder:text-muted-foreground text-foreground shadow-none w-full"
+              className="h-8 px-3 text-xs bg-background border border-border rounded-lg placeholder:text-muted-foreground text-foreground shadow-none w-full"
             />
           </div>
 
@@ -203,7 +203,7 @@ export default function AdsTableAstryx({
               <Button
                 variant="outline"
                 size="sm"
-                className="h-8 gap-1.5 px-3 text-xs font-semibold bg-white border border-border shadow-2xs text-foreground hover:bg-muted/40 rounded-lg cursor-pointer"
+                className="h-8 gap-1.5 px-3 text-xs font-semibold bg-card border border-border shadow-2xs text-foreground hover:bg-muted/40 rounded-lg cursor-pointer"
               >
                 <Calendar className="w-3.5 h-3.5 text-muted-foreground" />
                 {`${currentMonday.toLocaleDateString("pt-BR")} - ${weekEnd.toLocaleDateString("pt-BR")}`}
@@ -338,16 +338,16 @@ export default function AdsTableAstryx({
             size="sm"
             variant="outline"
             onClick={() => setIsAiModalOpen(true)}
-            className="h-8 gap-1.5 px-3 text-xs font-semibold bg-purple-50/80 hover:bg-purple-100/90 text-purple-700 border border-purple-200/80 shadow-2xs rounded-lg cursor-pointer"
+            className="h-8 gap-1.5 px-3 text-xs font-semibold bg-primary/10 hover:bg-primary/20 text-primary border border-primary/20 shadow-2xs rounded-lg cursor-pointer"
           >
-            <Sparkles className="w-3.5 h-3.5 text-purple-600" />
+            <Sparkles className="w-3.5 h-3.5 text-primary" />
             Análise
           </Button>
           <Button
             size="sm"
             variant="outline"
             onClick={() => setIsDecisionsModalOpen(true)}
-            className="h-8 gap-1.5 px-3 text-xs font-medium bg-white border border-border shadow-2xs text-foreground hover:bg-muted/40 rounded-lg cursor-pointer"
+            className="h-8 gap-1.5 px-3 text-xs font-medium bg-card border border-border shadow-2xs text-foreground hover:bg-muted/40 rounded-lg cursor-pointer"
           >
             Ação
           </Button>
@@ -355,7 +355,7 @@ export default function AdsTableAstryx({
             size="sm"
             variant="outline"
             onClick={onImportCsv}
-            className="h-8 gap-1.5 px-3 text-xs font-medium bg-white border border-border shadow-2xs text-foreground hover:bg-muted/40 rounded-lg cursor-pointer"
+            className="h-8 gap-1.5 px-3 text-xs font-medium bg-card border border-border shadow-2xs text-foreground hover:bg-muted/40 rounded-lg cursor-pointer"
           >
             Importar
           </Button>
@@ -363,7 +363,7 @@ export default function AdsTableAstryx({
             size="sm"
             variant="outline"
             onClick={onExportExcel}
-            className="h-8 gap-1.5 px-3 text-xs font-medium bg-white border border-border shadow-2xs text-foreground hover:bg-muted/40 rounded-lg cursor-pointer"
+            className="h-8 gap-1.5 px-3 text-xs font-medium bg-card border border-border shadow-2xs text-foreground hover:bg-muted/40 rounded-lg cursor-pointer"
           >
             Exportar
           </Button>
@@ -373,7 +373,7 @@ export default function AdsTableAstryx({
               <Button
                 size="sm"
                 onClick={onNewPlan}
-                className="h-8 gap-1.5 px-3 text-xs font-semibold bg-zinc-900 text-white hover:bg-zinc-800 rounded-lg shadow-2xs cursor-pointer"
+                className="h-8 gap-1.5 px-3 text-xs font-semibold bg-foreground text-background hover:bg-foreground/90 rounded-lg shadow-2xs cursor-pointer"
               >
                 <Plus className="w-3.5 h-3.5" />
                 Novo Planejamento
@@ -387,65 +387,65 @@ export default function AdsTableAstryx({
       <div className="w-full overflow-x-auto">
         <table className="w-full text-left border-collapse text-xs">
           <thead>
-            <tr className="border-b border-border text-slate-600 font-medium">
+            <tr className="border-b border-border text-muted-foreground font-medium">
               <th className="px-4 py-3.5 select-none">
                 <div className="flex items-center gap-1">
                   <span>Produto / SKU</span>
-                  <ChevronsUpDown className="w-3 h-3 text-slate-400" />
+                  <ChevronsUpDown className="w-3 h-3 text-muted-foreground/60" />
                 </div>
               </th>
               <th className="px-4 py-3.5 select-none text-center">
                 <div className="flex items-center justify-center gap-1">
                   <span>Ação</span>
-                  <ChevronsUpDown className="w-3 h-3 text-slate-400" />
+                  <ChevronsUpDown className="w-3 h-3 text-muted-foreground/60" />
                 </div>
               </th>
               <th className="px-4 py-3.5 select-none text-center">
                 <div className="flex items-center justify-center gap-1">
                   <span>Campanha</span>
-                  <ChevronsUpDown className="w-3 h-3 text-slate-400" />
+                  <ChevronsUpDown className="w-3 h-3 text-muted-foreground/60" />
                 </div>
               </th>
               <th className="px-4 py-3.5 select-none text-right">
                 <div className="flex items-center justify-end gap-1">
                   <span>Orçamento</span>
-                  <ChevronsUpDown className="w-3 h-3 text-slate-400" />
+                  <ChevronsUpDown className="w-3 h-3 text-muted-foreground/60" />
                 </div>
               </th>
               <th className="px-4 py-3.5 select-none text-right">
                 <div className="flex items-center justify-end gap-1">
                   <span>Gasto Ads</span>
-                  <ChevronsUpDown className="w-3 h-3 text-slate-400" />
+                  <ChevronsUpDown className="w-3 h-3 text-muted-foreground/60" />
                 </div>
               </th>
               <th className="px-4 py-3.5 select-none text-right">
                 <div className="flex items-center justify-end gap-1">
                   <span>Pedidos Ads</span>
-                  <ChevronsUpDown className="w-3 h-3 text-slate-400" />
+                  <ChevronsUpDown className="w-3 h-3 text-muted-foreground/60" />
                 </div>
               </th>
               <th className="px-4 py-3.5 select-none text-right">
                 <div className="flex items-center justify-end gap-1">
                   <span>Total Ped.</span>
-                  <ChevronsUpDown className="w-3 h-3 text-slate-400" />
+                  <ChevronsUpDown className="w-3 h-3 text-muted-foreground/60" />
                 </div>
               </th>
               <th className="px-4 py-3.5 select-none text-center">
                 <div className="flex items-center justify-center gap-1">
                   <span>ACOS Médio</span>
-                  <ChevronsUpDown className="w-3 h-3 text-slate-400" />
+                  <ChevronsUpDown className="w-3 h-3 text-muted-foreground/60" />
                 </div>
               </th>
               <th className="px-4 py-3.5 select-none text-center">
                 <div className="flex items-center justify-center gap-1">
                   <span>TACOS Médio</span>
-                  <ChevronsUpDown className="w-3 h-3 text-slate-400" />
+                  <ChevronsUpDown className="w-3 h-3 text-muted-foreground/60" />
                 </div>
               </th>
               <th className="px-4 py-3.5 w-12 text-center"></th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-slate-100">
+          <tbody className="divide-y divide-border">
             {paginatedRows.map((item, idx) => {
               if (item.isDailyRowContainer && renderExpandedRow) {
                 return (
@@ -463,15 +463,15 @@ export default function AdsTableAstryx({
                 <tr
                   key={item.id}
                   className={cn(
-                    "transition-colors hover:bg-slate-50/70 group",
-                    isSelected && "bg-slate-50/60",
+                    "transition-colors hover:bg-muted/40 group",
+                    isSelected && "bg-muted/30",
                   )}
                 >
                   {/* Produto / SKU */}
                   <td className="px-4 py-3.5">
                     {item.isDailyRow ? (
                       <div className="pl-7">
-                        <span className="text-xs font-semibold text-slate-500">
+                        <span className="text-xs font-semibold text-muted-foreground">
                           {item.product as string}
                         </span>
                       </div>
@@ -482,7 +482,7 @@ export default function AdsTableAstryx({
                             e.stopPropagation();
                             onToggleExpand?.(item.id);
                           }}
-                          className="bg-transparent border-none cursor-pointer flex items-center p-0 text-slate-400 hover:text-slate-900"
+                          className="bg-transparent border-none cursor-pointer flex items-center p-0 text-muted-foreground hover:text-foreground transition-colors"
                         >
                           {item.isExpanded ? (
                             <ChevronDown className="w-3.5 h-3.5" />
@@ -493,7 +493,7 @@ export default function AdsTableAstryx({
 
                         {/* Product Thumbnail with Hover Preview */}
                         <div className="relative group/thumb shrink-0">
-                          <div className="w-11 h-11 rounded-lg overflow-hidden bg-white border border-slate-200 shadow-2xs flex items-center justify-center cursor-pointer transition-all hover:border-slate-400">
+                          <div className="w-11 h-11 rounded-lg overflow-hidden bg-card border border-border shadow-2xs flex items-center justify-center cursor-pointer transition-all hover:border-border/80">
                             {item.image_url ? (
                               <img
                                 src={item.image_url as string}
@@ -504,14 +504,14 @@ export default function AdsTableAstryx({
                                 }}
                               />
                             ) : (
-                              <Package className="w-5 h-5 text-slate-400" />
+                              <Package className="w-5 h-5 text-muted-foreground" />
                             )}
                           </div>
 
                           {/* Magnified Hover Card */}
                           {item.image_url && (
                             <div className="absolute left-14 top-1/2 -translate-y-1/2 z-50 pointer-events-none opacity-0 scale-90 group-hover/thumb:opacity-100 group-hover/thumb:scale-100 transition-all duration-150 ease-out origin-left">
-                              <div className="w-48 h-48 rounded-xl bg-white border border-slate-200/90 shadow-2xl p-2.5 flex flex-col items-center justify-center">
+                              <div className="w-48 h-48 rounded-xl bg-popover border border-border shadow-2xl p-2.5 flex flex-col items-center justify-center">
                                 <img
                                   src={item.image_url as string}
                                   alt={item.product as string}
@@ -526,7 +526,7 @@ export default function AdsTableAstryx({
                         <div className="min-w-0 max-w-[240px] sm:max-w-[340px]">
                           <span 
                             onClick={() => onToggleExpand?.(item.id)}
-                            className="text-xs md:text-sm font-semibold text-slate-900 truncate block hover:underline cursor-pointer"
+                            className="text-xs md:text-sm font-semibold text-foreground truncate block hover:underline cursor-pointer"
                           >
                             {item.product as string}
                           </span>
@@ -560,43 +560,43 @@ export default function AdsTableAstryx({
                   {/* Campanha */}
                   <td className="px-4 py-3.5 text-center">
                     {!item.isDailyRow && (
-                      <span className="text-xs font-normal text-slate-600 truncate block">
+                      <span className="text-xs font-normal text-muted-foreground truncate block">
                         {item.category as string}
                       </span>
                     )}
                   </td>
 
                   {/* Orçamento */}
-                  <td className="px-4 py-3.5 font-medium text-slate-900 text-xs font-mono text-right">
-                    <span className="text-slate-400 font-normal mr-1">R$</span>
+                  <td className="px-4 py-3.5 font-medium text-foreground text-xs font-mono text-right">
+                    <span className="text-muted-foreground font-normal mr-1">R$</span>
                     {new Intl.NumberFormat('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(item.budget as number)}
                   </td>
 
                   {/* Gasto Ads */}
-                  <td className="px-4 py-3.5 font-semibold text-slate-900 text-xs font-mono text-right">
-                    <span className="text-slate-400 font-normal mr-1">R$</span>
+                  <td className="px-4 py-3.5 font-semibold text-foreground text-xs font-mono text-right">
+                    <span className="text-muted-foreground font-normal mr-1">R$</span>
                     {new Intl.NumberFormat('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(item.spent as number)}
                   </td>
 
                   {/* Pedidos Ads */}
-                  <td className="px-4 py-3.5 font-bold text-slate-900 text-xs font-mono text-right">
+                  <td className="px-4 py-3.5 font-bold text-foreground text-xs font-mono text-right">
                     {item.ads as number}
                   </td>
 
                   {/* Total Pedidos */}
-                  <td className="px-4 py-3.5 font-medium text-slate-700 text-xs font-mono text-right">
+                  <td className="px-4 py-3.5 font-medium text-foreground/90 text-xs font-mono text-right">
                     {item.isDailyRow ? "-" : (item.total as number)}
                   </td>
 
                   {/* ACOS Médio */}
-                  <td className="px-4 py-3.5 text-center font-mono text-xs font-semibold text-blue-600">
+                  <td className="px-4 py-3.5 text-center font-mono text-xs font-semibold text-primary">
                     {item.isDailyRow
                       ? "-"
                       : formatPct(item.acos_week as number)}
                   </td>
 
                   {/* TACOS Médio */}
-                  <td className="px-4 py-3.5 text-center font-mono text-xs font-semibold text-emerald-600">
+                  <td className="px-4 py-3.5 text-center font-mono text-xs font-semibold text-emerald-600 dark:text-emerald-400">
                     {item.isDailyRow
                       ? "-"
                       : formatPct(item.tacos_week as number)}
@@ -612,7 +612,7 @@ export default function AdsTableAstryx({
                             e.stopPropagation();
                             onDeleteProduct(item);
                           }}
-                          className="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors cursor-pointer"
+                          className="p-1.5 text-muted-foreground hover:text-destructive hover:bg-destructive/10 rounded-lg transition-colors cursor-pointer"
                           title="Excluir produto da tabela"
                         >
                           <Trash2 className="w-3.5 h-3.5" />
@@ -620,7 +620,7 @@ export default function AdsTableAstryx({
                       ) : (
                         <button
                           type="button"
-                          className="p-1.5 text-slate-400 hover:text-slate-900 hover:bg-slate-100 rounded-lg transition-colors cursor-pointer"
+                          className="p-1.5 text-muted-foreground hover:text-foreground hover:bg-muted rounded-lg transition-colors cursor-pointer"
                           title="Opções"
                         >
                           <MoreHorizontal className="w-4 h-4" />
@@ -636,7 +636,7 @@ export default function AdsTableAstryx({
       </div>
 
       {/* Bottom Pagination Toolbar (Matching Inventory Table) */}
-      <div className="px-4 py-3 border-t border-border flex flex-wrap items-center justify-between gap-3 text-xs text-muted-foreground bg-white">
+      <div className="px-4 py-3 border-t border-border flex flex-wrap items-center justify-between gap-3 text-xs text-muted-foreground bg-card">
         {/* Rows per page */}
         <div className="flex items-center gap-2">
           <span>Rows per page</span>
@@ -648,7 +648,7 @@ export default function AdsTableAstryx({
                 "border px-2.5 py-1 rounded-md text-xs font-semibold flex items-center gap-1.5 transition-colors shadow-2xs cursor-pointer",
                 isPageSizeDropdownOpen
                   ? "border-foreground/40 bg-muted text-foreground"
-                  : "border-border bg-white text-foreground hover:bg-muted/50",
+                  : "border-border bg-card text-foreground hover:bg-muted/50",
               )}
             >
               <span>{pageSize}</span>
@@ -725,7 +725,7 @@ export default function AdsTableAstryx({
                       className={cn(
                         "w-7 h-7 flex items-center justify-center rounded-lg text-xs font-medium transition-colors",
                         currentPage === page
-                          ? "border border-border bg-slate-100 text-foreground font-bold"
+                          ? "border border-border bg-muted text-foreground font-bold"
                           : "border border-transparent hover:bg-muted/50 text-muted-foreground",
                       )}
                     >

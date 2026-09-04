@@ -27,7 +27,7 @@ export default function MainLayoutWrapper({
   const { isCollapsed } = useSidebar();
   const { isSandbox, setScenario, currentScenarioMeta } = useSandbox();
   const { config } = useThemeCustomizer();
-  const { hasPermission } = useRBAC();
+  const { hasPermission, isLoading: isRbacLoading } = useRBAC();
   const [mounted, setMounted] = useState(false);
   const focusDate = localDateKey();
 
@@ -51,7 +51,7 @@ export default function MainLayoutWrapper({
     setMounted(true);
   }, []);
 
-  if (!mounted || isLoading) {
+  if (!mounted || isLoading || (currentUser && !currentUser.is_superuser && isRbacLoading)) {
     return (
       <div className="min-h-dvh w-screen flex items-center justify-center bg-background">
         <div className="flex flex-col items-center gap-4">
@@ -68,21 +68,7 @@ export default function MainLayoutWrapper({
     return <>{children}</>;
   }
 
-  // Páginas que precisam de largura total
-  const isFullWidth =
-    pathname.startsWith("/financeiro/lancamentos") ||
-    pathname.startsWith("/configuracoes") ||
-    pathname.startsWith("/vendas/inventario") ||
-    pathname.startsWith("/operacoes/inventario") ||
-    pathname.startsWith("/operacoes/lisalog") ||
-    pathname.startsWith("/vendas/luneta") ||
-    pathname.startsWith("/vendas/planejamento") ||
-    pathname.startsWith("/marketing") ||
-    pathname.startsWith("/compras") ||
-    pathname.startsWith("/tarefas") ||
-    pathname === "/vendas/assistencia" ||
-    pathname === "/operacoes/assistencia" ||
-    pathname === "/vendas";
+
 
   const { contentLayout, sidebarVariant, sidebarCollapse } = config;
   const isOffcanvas = sidebarCollapse === "offcanvas";
@@ -157,20 +143,13 @@ export default function MainLayoutWrapper({
           </div>
         )}
 
-        <main
-          className={cn(
-            "flex-1 overflow-x-clip",
-            pathname.startsWith("/vendas")
-              ? "p-3 sm:p-4 md:pl-1.5 md:pr-1.5 md:pb-8 md:pt-4"
-              : "p-3 sm:p-4 md:p-6"
-          )}
-        >
+        <main className="flex-1 overflow-x-clip p-3 sm:p-4 md:pl-1.5 md:pr-1.5 md:pb-8 md:pt-4">
           <div
             className={cn(
-              "mx-auto transition-all duration-300",
-              isFullWidth || contentLayout === "full"
-                ? "min-w-full"
-                : "max-w-7xl w-full"
+              "mx-auto transition-all duration-300 w-full",
+              contentLayout === "centered"
+                ? "max-w-7xl"
+                : "min-w-full"
             )}
           >
             {children}

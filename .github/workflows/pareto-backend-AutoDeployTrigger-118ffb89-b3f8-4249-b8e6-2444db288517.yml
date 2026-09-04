@@ -46,4 +46,14 @@ jobs:
           _buildArgumentsKey_: |
             _buildArgumentsValues_
 
+      - name: Set CRON_SECRET on Azure Container App
+        uses: azure/cli@v2
+        with:
+          inlineScript: |
+            az containerapp update \
+              --name pareto-backend \
+              --resource-group rg-pareto \
+              --set-env-vars "CRON_SECRET=${{ secrets.CRON_SECRET }}"
+
+
 

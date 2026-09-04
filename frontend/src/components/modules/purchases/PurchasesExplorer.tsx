@@ -415,18 +415,9 @@ export function PurchasesExplorer({ operations, onRefresh, companySlug, isLoadin
                 {/* ── 1. Top Header Bar (Padrão Pareto 2.0) ── */}
                 <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4 border-b border-border pb-5 bg-white">
                     <div>
-                        <div className="flex items-center gap-2.5">
-                            <h1 className="text-lg font-bold tracking-tight text-foreground font-display sm:text-xl">
-                                Gestão de Compras & Importação
-                            </h1>
-                            <span className="inline-flex items-center gap-1 text-xs font-medium px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border border-emerald-500/20 font-mono">
-                                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
-                                {agg.activeOps} {agg.activeOps === 1 ? 'Operação Ativa' : 'Operações Ativas'}
-                            </span>
-                        </div>
-                        <p className="text-xs text-muted-foreground mt-0.5">
-                            Acompanhamento de pedidos, containers, custos CIF/FOB, impostos e pipeline de importação
-                        </p>
+                        <h1 className="text-lg font-bold tracking-tight text-foreground font-display sm:text-xl">
+                            Gestão de Importação
+                        </h1>
                     </div>
                 </div>
 

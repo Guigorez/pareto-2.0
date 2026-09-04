@@ -248,11 +248,6 @@ export function CatalogExplorer() {
     if (isLoading) {
         return (
             <div className="p-12 space-y-4">
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-                    {[1, 2, 3, 4].map(i => (
-                        <div key={i} className="h-20 bg-muted/40 animate-pulse rounded-xl border border-border" />
-                    ))}
-                </div>
                 <div className="h-56 md:h-96 bg-muted/30 animate-pulse rounded-xl border border-border" />
             </div>
         )
@@ -260,52 +255,6 @@ export function CatalogExplorer() {
 
     return (
         <div className="w-full space-y-5">
-            {/* ── 1. Top KPI Summary Cards (Pareto 2.0) ── */}
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-                <div className="bg-card border border-border/80 rounded-xl p-4 shadow-2xs">
-                    <div className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
-                        <Package className="w-3.5 h-3.5 text-blue-500" />
-                        <span>Produtos Cadastrados</span>
-                    </div>
-                    <div className="text-xl font-bold font-display text-foreground mt-1 tabular-nums">
-                        {totalItems}
-                    </div>
-                    <div className="text-[10px] text-muted-foreground mt-0.5 font-medium">SKUs catalogados</div>
-                </div>
-
-                <div className="bg-card border border-border/80 rounded-xl p-4 shadow-2xs">
-                    <div className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
-                        <Factory className="w-3.5 h-3.5 text-primary" />
-                        <span>Fabricantes Vinculados</span>
-                    </div>
-                    <div className="text-xl font-bold font-display text-foreground mt-1 tabular-nums">
-                        {uniqueSuppliers}
-                    </div>
-                    <div className="text-[10px] text-muted-foreground mt-0.5 font-medium">Parceiros mapeados</div>
-                </div>
-
-                <div className="bg-card border border-border/80 rounded-xl p-4 shadow-2xs">
-                    <div className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
-                        <DollarSign className="w-3.5 h-3.5 text-emerald-600" />
-                        <span>Média FOB Unitário</span>
-                    </div>
-                    <div className="text-xl font-bold font-display text-foreground mt-1 font-mono tabular-nums">
-                        $ {avgFob.toFixed(2)}
-                    </div>
-                    <div className="text-[10px] text-muted-foreground mt-0.5 font-medium">Preço médio de fábrica</div>
-                </div>
-
-                <div className="bg-card border border-border/80 rounded-xl p-4 shadow-2xs">
-                    <div className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
-                        <Globe className="w-3.5 h-3.5 text-blue-600" />
-                        <span>Média Preço de Venda</span>
-                    </div>
-                    <div className="text-xl font-bold font-display text-foreground mt-1 font-mono tabular-nums">
-                        R$ {avgSalePrice.toFixed(2)}
-                    </div>
-                    <div className="text-[10px] text-muted-foreground mt-0.5 font-medium">Ticket médio mercado</div>
-                </div>
-            </div>
 
             {/* ── 2. Toolbar & Controls ── */}
             <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 bg-card border border-border rounded-xl p-3.5 shadow-2xs">

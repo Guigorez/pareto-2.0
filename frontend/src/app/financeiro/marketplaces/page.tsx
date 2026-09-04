@@ -165,31 +165,20 @@ export default function MarketplacePage() {
     <div className="min-h-dvh bg-white text-foreground p-3 sm:p-6 lg:p-8 space-y-4 sm:space-y-6 pb-[calc(4rem+env(safe-area-inset-bottom))]">
       
       {/* ── 1. Top Header Executivo ── */}
-      <div className="bg-card border border-border rounded-lg p-5 shadow-2xs">
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-          <div>
-            <div className="flex items-center gap-2.5 flex-wrap">
-              <h1 className="text-xl font-bold tracking-tight text-foreground font-display">
-                Conciliação & Repasses de Marketplaces
-              </h1>
-              <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/10 text-amber-700 dark:text-amber-300 border border-amber-500/20 flex items-center gap-1.5 shadow-2xs">
-                <Store className="w-3 h-3 text-amber-600" />
-                CONCILIAÇÃO MULTICANAL
-              </span>
-            </div>
-            <p className="text-xs text-muted-foreground mt-1 leading-relaxed">
-              Consolidação de extratos de vendas, auditoria de comissões, conciliação de fretes e divergências de ERP.
-            </p>
-          </div>
+      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+        <div>
+          <h1 className="text-xl font-bold tracking-tight text-foreground font-display">
+            Conciliação de Marketplaces
+          </h1>
+        </div>
 
-          {/* Top Controls: Period selector */}
-          <div className="flex items-center gap-2 flex-wrap shrink-0">
-            <div className="flex items-center bg-background border border-border rounded-lg p-0.5 shadow-2xs">
-              <SmartMonthPicker
-                value={selectedDate}
-                onChange={(d) => setSelectedDate(d)}
-              />
-            </div>
+        {/* Top Controls: Period selector */}
+        <div className="flex items-center gap-2 flex-wrap shrink-0">
+          <div className="flex items-center bg-background border border-border rounded-lg p-0.5 shadow-2xs">
+            <SmartMonthPicker
+              value={selectedDate}
+              onChange={(d) => setSelectedDate(d)}
+            />
           </div>
         </div>
       </div>

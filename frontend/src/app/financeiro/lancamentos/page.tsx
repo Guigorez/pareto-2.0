@@ -162,115 +162,104 @@ export default function FinancePostingsPage() {
         <div className="min-h-dvh bg-white text-foreground p-3 sm:p-6 lg:p-8 space-y-4 sm:space-y-6 pb-[calc(4rem+env(safe-area-inset-bottom))]">
             
             {/* ── 1. Top Header Executivo ── */}
-            <div className="bg-card border border-border rounded-lg p-5 shadow-2xs">
-                <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-                    <div>
-                        <div className="flex items-center gap-2.5 flex-wrap">
-                            <h1 className="text-xl font-bold tracking-tight text-foreground font-display">
-                                Gestão de Lançamentos & Contas
-                            </h1>
-                            <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-zinc-100 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-300 border border-border flex items-center gap-1.5 shadow-2xs">
-                                <Calendar className="w-3 h-3 text-muted-foreground" />
-                                <span className="capitalize">{format(selectedMonth, "MMMM 'de' yyyy", { locale: ptBR })}</span>
-                            </span>
-                        </div>
-                        <p className="text-xs text-muted-foreground mt-1 leading-relaxed">
-                            Contas a pagar, contas a receber, conciliação e programação de pagamentos.
-                        </p>
-                    </div>
+            <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+                <div>
+                    <h1 className="text-xl font-bold tracking-tight text-foreground font-display">
+                        Gestão de Lançamentos
+                    </h1>
+                </div>
 
-                    {/* Top Action Controls: Month Navigator, Categories & New Button */}
-                    <div className="flex items-center gap-2 flex-wrap shrink-0">
-                        {/* Month Navigator Controls */}
-                        <div className="flex items-center bg-background border border-border rounded-lg p-0.5 shadow-2xs">
-                            <Button
-                                variant="ghost"
-                                size="icon"
-                                onClick={handlePrevMonth}
-                                className="h-7 w-7 text-muted-foreground hover:text-foreground rounded-md cursor-pointer"
-                                title="Mês anterior"
-                            >
-                                <ChevronLeft className="w-4 h-4" />
-                            </Button>
-                            
-                            <SmartMonthPicker
-                                value={selectedMonth}
-                                onChange={(d) => setSelectedMonth(d)}
-                            />
-
-                            <Button
-                                variant="ghost"
-                                size="icon"
-                                onClick={handleNextMonth}
-                                className="h-7 w-7 text-muted-foreground hover:text-foreground rounded-md cursor-pointer"
-                                title="Próximo mês"
-                            >
-                                <ChevronRight className="w-4 h-4" />
-                            </Button>
-                        </div>
-
-                        {/* Category Dropdown */}
-                        <div className="relative">
-                            <Button
-                                variant="outline"
-                                size="sm"
-                                onClick={() => setIsCategoryDropdownOpen(!isCategoryDropdownOpen)}
-                                className="h-8 px-3 text-xs font-medium bg-background border-border hover:bg-muted text-foreground rounded-lg shadow-2xs gap-1.5 cursor-pointer"
-                            >
-                                <Tag className="w-3.5 h-3.5 text-muted-foreground" />
-                                <span>Categorias</span>
-                                <ChevronDown className={cn("w-3 h-3 text-muted-foreground transition-transform duration-200", isCategoryDropdownOpen && "rotate-180")} />
-                            </Button>
-                            
-                            {isCategoryDropdownOpen && (
-                                <>
-                                    <div 
-                                        className="fixed inset-0 z-20" 
-                                        onClick={() => setIsCategoryDropdownOpen(false)} 
-                                    />
-                                    <div className="absolute right-0 top-full z-30 mt-1.5 w-48 rounded-xl border border-border bg-card p-1 shadow-lg animate-in fade-in-0 zoom-in-95 text-xs">
-                                        <button
-                                            onClick={() => {
-                                                setCategoryModalMode("create");
-                                                setIsCategoryModalOpen(true);
-                                                setIsCategoryDropdownOpen(false);
-                                            }}
-                                            className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-foreground hover:bg-muted transition-colors text-left font-medium cursor-pointer"
-                                        >
-                                            <Plus className="w-3.5 h-3.5 text-primary" />
-                                            <span>Adicionar Categoria</span>
-                                        </button>
-                                        <button
-                                            onClick={() => {
-                                                setCategoryModalMode("list");
-                                                setIsCategoryModalOpen(true);
-                                                setIsCategoryDropdownOpen(false);
-                                            }}
-                                            className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-foreground hover:bg-muted transition-colors text-left font-medium cursor-pointer"
-                                        >
-                                            <Edit2 className="w-3.5 h-3.5 text-muted-foreground" />
-                                            <span>Gerenciar Categorias</span>
-                                        </button>
-                                    </div>
-                                </>
-                            )}
-                        </div>
-
-                        {/* Primary New Posting Button */}
+                {/* Top Action Controls: Month Navigator, Categories & New Button */}
+                <div className="flex items-center gap-2 flex-wrap shrink-0">
+                    {/* Month Navigator Controls */}
+                    <div className="flex items-center bg-background border border-border rounded-lg p-0.5 shadow-2xs">
                         <Button
-                            size="sm"
-                            onClick={() => {
-                                setIsCreateOpen(true);
-                                const params = new URLSearchParams(searchParams.toString());
-                                params.set("create", "true");
-                                router.push(`${window.location.pathname}?${params.toString()}`, { scroll: false });
-                            }}
-                            className="h-8 px-3.5 bg-zinc-900 text-white hover:bg-zinc-800 dark:bg-white dark:text-zinc-950 gap-1.5 font-semibold text-xs rounded-lg shadow-2xs transition-all cursor-pointer"
+                            variant="ghost"
+                            size="icon"
+                            onClick={handlePrevMonth}
+                            className="h-7 w-7 text-muted-foreground hover:text-foreground rounded-md cursor-pointer"
+                            title="Mês anterior"
                         >
-                            <Plus className="w-3.5 h-3.5" />
-                            <span>Novo Lançamento</span>
+                            <ChevronLeft className="w-4 h-4" />
+                        </Button>
+                        
+                        <SmartMonthPicker
+                            value={selectedMonth}
+                            onChange={(d) => setSelectedMonth(d)}
+                        />
+
+                        <Button
+                            variant="ghost"
+                            size="icon"
+                            onClick={handleNextMonth}
+                            className="h-7 w-7 text-muted-foreground hover:text-foreground rounded-md cursor-pointer"
+                            title="Próximo mês"
+                        >
+                            <ChevronRight className="w-4 h-4" />
                         </Button>
                     </div>
+
+                    {/* Category Dropdown */}
+                    <div className="relative">
+                        <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={() => setIsCategoryDropdownOpen(!isCategoryDropdownOpen)}
+                            className="h-8 px-3 text-xs font-medium bg-background border-border hover:bg-muted text-foreground rounded-lg shadow-2xs gap-1.5 cursor-pointer"
+                        >
+                            <Tag className="w-3.5 h-3.5 text-muted-foreground" />
+                            <span>Categorias</span>
+                            <ChevronDown className={cn("w-3 h-3 text-muted-foreground transition-transform duration-200", isCategoryDropdownOpen && "rotate-180")} />
+                        </Button>
+                        
+                        {isCategoryDropdownOpen && (
+                            <>
+                                <div 
+                                    className="fixed inset-0 z-20" 
+                                    onClick={() => setIsCategoryDropdownOpen(false)} 
+                                />
+                                <div className="absolute right-0 top-full z-30 mt-1.5 w-48 rounded-xl border border-border bg-card p-1 shadow-lg animate-in fade-in-0 zoom-in-95 text-xs">
+                                    <button
+                                        onClick={() => {
+                                            setCategoryModalMode("create");
+                                            setIsCategoryModalOpen(true);
+                                            setIsCategoryDropdownOpen(false);
+                                        }}
+                                        className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-foreground hover:bg-muted transition-colors text-left font-medium cursor-pointer"
+                                    >
+                                        <Plus className="w-3.5 h-3.5 text-primary" />
+                                        <span>Adicionar Categoria</span>
+                                    </button>
+                                    <button
+                                        onClick={() => {
+                                            setCategoryModalMode("list");
+                                            setIsCategoryModalOpen(true);
+                                            setIsCategoryDropdownOpen(false);
+                                        }}
+                                        className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-foreground hover:bg-muted transition-colors text-left font-medium cursor-pointer"
+                                    >
+                                        <Edit2 className="w-3.5 h-3.5 text-muted-foreground" />
+                                        <span>Gerenciar Categorias</span>
+                                    </button>
+                                </div>
+                            </>
+                        )}
+                    </div>
+
+                    {/* Primary New Posting Button */}
+                    <Button
+                        size="sm"
+                        onClick={() => {
+                            setIsCreateOpen(true);
+                            const params = new URLSearchParams(searchParams.toString());
+                            params.set("create", "true");
+                            router.push(`${window.location.pathname}?${params.toString()}`, { scroll: false });
+                        }}
+                        className="h-8 px-3.5 bg-zinc-900 text-white hover:bg-zinc-800 dark:bg-white dark:text-zinc-950 gap-1.5 font-semibold text-xs rounded-lg shadow-2xs transition-all cursor-pointer"
+                    >
+                        <Plus className="w-3.5 h-3.5" />
+                        <span>Novo Lançamento</span>
+                    </Button>
                 </div>
             </div>
 

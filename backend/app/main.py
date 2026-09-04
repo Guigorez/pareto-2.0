@@ -51,15 +51,15 @@ async def lifespan(app: FastAPI):
 
     try:
         from app.core.database import async_session_factory
-        from app.modules.organization.access_service import ensure_system_administration
+        from app.modules.organization.capabilities import ensure_default_capabilities
 
         async with async_session_factory() as session:
             try:
-                await ensure_system_administration(session)
+                await ensure_default_capabilities(session)
                 await session.commit()
             except Exception as e:
                 await session.rollback()
-                print(f"[STARTUP ERROR] Could not ensure system administration: {e}")
+                print(f"[STARTUP ERROR] Could not ensure default capabilities: {e}")
     except Exception as e:
         import traceback
         print(f"[STARTUP ERROR] org administration setup failed: {e}")

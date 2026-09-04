@@ -1,5 +1,9 @@
 import React, { useState, useEffect } from "react"
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogDescription } from "@/components/ui/dialog"
+import {
+    Dialog, DialogContent, DialogDescription,
+    DialogFooter, DialogHeader, DialogTitle, DialogTrigger
+} from "@/components/ui/dialog"
+import { Button } from "@/components/ui/button"
 import { Download, Loader2, Database } from "lucide-react"
 import api from "@/services/api"
 import { toast } from "sonner"
@@ -84,7 +88,7 @@ export function ImportSOPDialog({ trigger, selectedPeriod, onImport }: ImportSOP
                 )}
             </DialogTrigger>
             <DialogContent className="w-full max-w-md bg-card border border-border rounded-xl shadow-xl">
-                <DialogHeader className="mb-2">
+                <DialogHeader>
                     <DialogTitle className="flex items-center gap-2 text-base font-semibold text-foreground">
                         <Database className="h-4 w-4 text-primary" />
                         Importar do S&OP
@@ -94,7 +98,7 @@ export function ImportSOPDialog({ trigger, selectedPeriod, onImport }: ImportSOP
                     </DialogDescription>
                 </DialogHeader>
 
-                <div className="space-y-4">
+                <div className="space-y-4 py-2">
                     {isLoadingSheets ? (
                         <div className="flex items-center justify-center p-8">
                             <Loader2 className="w-6 h-6 animate-spin text-muted-foreground" />
@@ -104,12 +108,12 @@ export function ImportSOPDialog({ trigger, selectedPeriod, onImport }: ImportSOP
                             <p className="text-xs text-muted-foreground">Nenhuma aba de S&OP encontrada.</p>
                         </div>
                     ) : (
-                        <div className="space-y-2">
+                        <div className="space-y-1.5">
                             <label className="text-xs font-medium text-muted-foreground">Aba de Origem</label>
                             <select 
                                 value={selectedSheetId || ''} 
                                 onChange={(e) => setSelectedSheetId(Number(e.target.value))}
-                                className="w-full p-2 text-xs rounded-lg border border-border bg-white text-foreground focus:outline-none focus:ring-1 focus:ring-primary cursor-pointer font-medium"
+                                className="w-full h-9 px-3 text-xs rounded-lg border border-border bg-background text-foreground focus:outline-none focus:ring-1 focus:ring-primary cursor-pointer font-medium"
                             >
                                 {sheets.map(sheet => (
                                     <option key={sheet.id} value={sheet.id}>{sheet.name}</option>
@@ -117,26 +121,29 @@ export function ImportSOPDialog({ trigger, selectedPeriod, onImport }: ImportSOP
                             </select>
                         </div>
                     )}
-
-                    <div className="flex items-center justify-end gap-2 mt-6 pt-3 border-t border-border">
-                        <button
-                            type="button"
-                            onClick={() => setOpen(false)}
-                            className="px-3 py-1.5 text-xs font-medium text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
-                        >
-                            Cancelar
-                        </button>
-                        <button
-                            type="button"
-                            onClick={handleImport}
-                            disabled={!selectedSheetId || isImporting}
-                            className="flex items-center gap-1.5 px-3.5 py-1.5 bg-zinc-900 hover:bg-zinc-800 text-white text-xs font-semibold rounded-lg shadow-2xs transition-colors disabled:opacity-50 cursor-pointer"
-                        >
-                            {isImporting ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Download className="w-3.5 h-3.5" />}
-                            Importar Metas
-                        </button>
-                    </div>
                 </div>
+
+                <DialogFooter className="flex items-center justify-end gap-2 pt-4 border-t border-border mt-4">
+                    <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={() => setOpen(false)}
+                        className="h-8 px-3 text-xs font-medium rounded-lg border-border hover:bg-muted/50 cursor-pointer"
+                    >
+                        Cancelar
+                    </Button>
+                    <Button
+                        type="button"
+                        size="sm"
+                        onClick={handleImport}
+                        disabled={!selectedSheetId || isImporting}
+                        className="h-8 px-3.5 text-xs font-semibold rounded-lg bg-foreground text-background hover:bg-foreground/90 shadow-2xs gap-1.5 cursor-pointer disabled:opacity-50"
+                    >
+                        {isImporting ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Download className="w-3.5 h-3.5" />}
+                        Importar Metas
+                    </Button>
+                </DialogFooter>
             </DialogContent>
         </Dialog>
     )

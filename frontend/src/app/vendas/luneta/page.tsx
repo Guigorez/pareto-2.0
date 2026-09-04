@@ -3,7 +3,8 @@
 import { useState, useMemo, useEffect, useRef } from "react"
 import {
     Calendar, Plus, Target, TrendingUp,
-    Save, CheckCircle, Check, ChevronDown, History, Tag, Download, Sparkles, Layers
+    Save, CheckCircle, ChevronDown, History, Tag, Download, Sparkles, Layers,
+    ArrowUpRight, ArrowDownRight
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
@@ -14,7 +15,7 @@ import {
 } from "@/components/ui/table"
 import { ParetoDelete } from "@/components/ui/pareto-delete"
 import {
-    Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger,
+    Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger,
 } from "@/components/ui/dialog"
 import { useQueryClient } from "@tanstack/react-query"
 import {
@@ -84,16 +85,16 @@ function MonthPicker({ value, options, onChange }: {
                 <Button
                     variant="outline"
                     size="sm"
-                    className="min-h-11 md:min-h-0 md:h-8 gap-2 px-3 text-xs font-semibold bg-card border border-border shadow-2xs text-foreground hover:bg-muted/40 rounded-lg cursor-pointer min-w-[150px] justify-between"
+                    className="min-h-11 sm:h-8 w-full sm:w-auto gap-2 px-3 text-xs font-medium bg-card border border-border hover:bg-muted/40 shadow-2xs text-foreground rounded-lg cursor-pointer min-w-[155px] justify-between"
                 >
                     <div className="flex items-center gap-1.5 truncate">
-                        <Calendar className="w-3.5 h-3.5 text-muted-foreground shrink-0" />
+                        <Calendar className="w-3.5 h-3.5 text-primary shrink-0" />
                         <span className="truncate">{formatLabel(value)}</span>
                     </div>
-                    <ChevronDown className={cn("w-3.5 h-3.5 text-muted-foreground transition-transform shrink-0", open && "rotate-180")} />
+                    <ChevronDown className={cn("w-3.5 h-3.5 opacity-60 transition-transform shrink-0 ml-0.5", open && "rotate-180")} />
                 </Button>
             </PopoverTrigger>
-            <PopoverContent align="start" className="w-52 p-1.5 bg-card border border-border rounded-lg shadow-xl">
+            <PopoverContent align="start" className="w-[var(--radix-popover-trigger-width)] p-1.5 bg-card border border-border rounded-lg shadow-xl">
                 <div className="px-2 py-1 text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
                     Selecione o Mês
                 </div>
@@ -115,7 +116,6 @@ function MonthPicker({ value, options, onChange }: {
                                 )}
                             >
                                 <span>{formatLabel(m)}</span>
-                                {isSelected && <Check className="w-3.5 h-3.5 text-foreground" />}
                             </button>
                         )
                     })}
@@ -596,7 +596,6 @@ export default function GoalsPage() {
 
     const isLoading = goalLoading || periodsLoading || !initialized
     const hasGoal = products.length > 0
-    const goalStatus = savedGoal?.status || "none"
 
     return (
         <div className="relative overflow-hidden transition-colors">
@@ -604,26 +603,9 @@ export default function GoalsPage() {
                 {/* 1. Header & Actions Bar */}
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4 flex-wrap mb-5 sm:mb-6">
                     <div>
-                        <div className="flex items-center gap-2">
-                            <h1 className="text-xl font-bold tracking-tight text-foreground font-display">
-                                Metas de Vendas (Luneta)
-                            </h1>
-                            <span className={cn(
-                                "flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10px] font-medium border",
-                                goalStatus === "active"
-                                    ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20"
-                                    : "bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/20"
-                            )}>
-                                <span className={cn(
-                                    "w-1.5 h-1.5 rounded-full",
-                                    goalStatus === "active" ? "bg-emerald-500 animate-pulse" : "bg-amber-500"
-                                )} />
-                                {goalStatus === "active" ? "Meta Ativa" : goalStatus === "draft" ? "Rascunho" : "Sem Meta"}
-                            </span>
-                        </div>
-                        <p className="text-xs text-muted-foreground mt-0.5">
-                            Planejamento mensal de volume, margem e precificação dinâmica por marketplace
-                        </p>
+                        <h1 className="text-2xl font-bold tracking-tight text-foreground font-display">
+                            Metas de Vendas
+                        </h1>
                     </div>
 
                     <div className="grid grid-cols-2 sm:flex sm:items-center gap-2 w-full sm:w-auto">
@@ -642,12 +624,12 @@ export default function GoalsPage() {
                                         variant="outline"
                                         className="min-h-11 sm:h-8 w-full sm:w-auto gap-1.5 px-3 text-xs font-medium bg-card border border-border shadow-2xs text-foreground hover:bg-muted/40 rounded-lg cursor-pointer"
                                     >
-                                        <History className="w-3.5 h-3.5 text-muted-foreground" />
+                                        <History className="w-3.5 h-3.5 text-primary" />
                                         Histórico
                                     </Button>
                                 </DialogTrigger>
-                                <DialogContent className="w-full max-w-xl max-h-[80vh] overflow-y-auto bg-card border border-border rounded-xl shadow-xl">
-                                    <DialogHeader className="mb-4">
+                                <DialogContent className="w-full max-w-xl max-h-[85vh] overflow-y-auto bg-card border border-border rounded-xl shadow-xl">
+                                    <DialogHeader>
                                         <DialogTitle className="flex items-center gap-2 text-base font-semibold text-foreground">
                                             <TrendingUp className="h-4 w-4 text-primary" />
                                             Histórico de Metas
@@ -656,41 +638,57 @@ export default function GoalsPage() {
                                             Visualize e acesse todos os ciclos de metas configurados.
                                         </DialogDescription>
                                     </DialogHeader>
-                                    <Table>
-                                        <TableHeader>
-                                            <TableRow className="border-b border-border hover:bg-transparent">
-                                                <TableHead className="text-xs font-semibold text-muted-foreground">Período</TableHead>
-                                                <TableHead className="text-right text-xs font-semibold text-muted-foreground">Vol</TableHead>
-                                                <TableHead className="text-right text-xs font-semibold text-muted-foreground">Meta R$</TableHead>
-                                                <TableHead className="text-right text-xs font-semibold text-muted-foreground">Real R$</TableHead>
-                                            </TableRow>
-                                        </TableHeader>
-                                        <TableBody>
-                                            {(cycles as GoalCycle[]).map((cycle) => (
-                                                <TableRow
-                                                    key={cycle.id}
-                                                    className={cn(
-                                                        "cursor-pointer transition-colors hover:bg-muted/40 border-b border-border/50",
-                                                        cycle.period === selectedPeriod ? "bg-muted/60" : ""
-                                                    )}
-                                                    onClick={() => setSelectedPeriod(cycle.period)}
-                                                >
-                                                    <TableCell className="font-semibold text-xs whitespace-nowrap text-foreground">
-                                                        {cycle.month_name} {cycle.year}
-                                                    </TableCell>
-                                                    <TableCell className="text-right text-xs font-mono font-medium text-muted-foreground">
-                                                        {cycle.target_items}
-                                                    </TableCell>
-                                                    <TableCell className="text-right text-xs font-mono font-medium text-muted-foreground">
-                                                        {fmt.format(cycle.target_revenue)}
-                                                    </TableCell>
-                                                    <TableCell className="text-right text-xs font-mono font-bold text-emerald-600">
-                                                        {fmt.format(cycle.actual_revenue || 0)}
-                                                    </TableCell>
+
+                                    <div className="rounded-lg border border-border overflow-hidden">
+                                        <Table>
+                                            <TableHeader className="bg-muted/40">
+                                                <TableRow className="border-b border-border hover:bg-transparent">
+                                                    <TableHead className="text-xs font-semibold text-muted-foreground">Período</TableHead>
+                                                    <TableHead className="text-right text-xs font-semibold text-muted-foreground">Vol</TableHead>
+                                                    <TableHead className="text-right text-xs font-semibold text-muted-foreground">Meta R$</TableHead>
+                                                    <TableHead className="text-right text-xs font-semibold text-muted-foreground">Real R$</TableHead>
                                                 </TableRow>
-                                            ))}
-                                        </TableBody>
-                                    </Table>
+                                            </TableHeader>
+                                            <TableBody>
+                                                {(cycles as GoalCycle[]).map((cycle) => (
+                                                    <TableRow
+                                                        key={cycle.id}
+                                                        className={cn(
+                                                            "cursor-pointer transition-colors hover:bg-muted/40 border-b border-border/50 last:border-0",
+                                                            cycle.period === selectedPeriod ? "bg-muted/60" : ""
+                                                        )}
+                                                        onClick={() => setSelectedPeriod(cycle.period)}
+                                                    >
+                                                        <TableCell className="font-semibold text-xs whitespace-nowrap text-foreground">
+                                                            {cycle.month_name} {cycle.year}
+                                                        </TableCell>
+                                                        <TableCell className="text-right text-xs font-mono font-medium text-muted-foreground">
+                                                            {cycle.target_items}
+                                                        </TableCell>
+                                                        <TableCell className="text-right text-xs font-mono font-medium text-muted-foreground">
+                                                            {fmt.format(cycle.target_revenue)}
+                                                        </TableCell>
+                                                        <TableCell className="text-right text-xs font-mono font-bold text-emerald-600">
+                                                            {fmt.format(cycle.actual_revenue || 0)}
+                                                        </TableCell>
+                                                    </TableRow>
+                                                ))}
+                                            </TableBody>
+                                        </Table>
+                                    </div>
+
+                                    <DialogFooter className="flex items-center justify-end gap-2 pt-4 border-t border-border mt-4">
+                                        <DialogClose asChild>
+                                            <Button
+                                                type="button"
+                                                variant="outline"
+                                                size="sm"
+                                                className="h-8 px-3 text-xs font-medium rounded-lg border-border hover:bg-muted/50 cursor-pointer"
+                                            >
+                                                Fechar
+                                            </Button>
+                                        </DialogClose>
+                                    </DialogFooter>
                                 </DialogContent>
                             </Dialog>
                         )}
@@ -704,7 +702,7 @@ export default function GoalsPage() {
                                     variant="outline"
                                     className="min-h-11 sm:h-8 w-full sm:w-auto gap-1.5 px-3 text-xs font-medium bg-card border border-border shadow-2xs text-foreground hover:bg-muted/40 rounded-lg cursor-pointer"
                                 >
-                                    <Download className="w-3.5 h-3.5 text-muted-foreground" />
+                                    <Download className="w-3.5 h-3.5 text-primary" />
                                     Puxar do S&OP
                                 </Button>
                             }
@@ -712,27 +710,29 @@ export default function GoalsPage() {
 
                         <Button
                             size="sm"
+                            variant="outline"
                             onClick={() => setAddDialogOpen(true)}
                             disabled={isLoading || periods.length === 0}
-                            className="min-h-11 sm:h-8 w-full sm:w-auto gap-1.5 px-3 text-xs font-semibold bg-zinc-900 text-white hover:bg-zinc-800 rounded-lg shadow-2xs cursor-pointer"
+                            className="min-h-11 sm:h-8 w-full sm:w-auto gap-1.5 px-3 text-xs font-medium bg-card border border-border hover:bg-muted/40 shadow-2xs text-foreground rounded-lg cursor-pointer"
                         >
-                            <Plus className="w-3.5 h-3.5" />
+                            <Plus className="w-3.5 h-3.5 text-primary" />
                             Adicionar Produto
                         </Button>
 
                         {hasGoal && (
                             <Button
                                 size="sm"
+                                variant="outline"
                                 onClick={() => handleSave("active")}
                                 disabled={!hasChanges || isSaving || products.length === 0}
                                 className={cn(
-                                    "min-h-11 sm:h-8 w-full sm:w-auto gap-1.5 px-4 text-xs font-semibold rounded-lg shadow-2xs cursor-pointer transition-all",
+                                    "min-h-11 sm:h-8 w-full sm:w-auto gap-1.5 px-3.5 text-xs font-medium bg-card border border-border shadow-2xs rounded-lg cursor-pointer transition-all",
                                     hasChanges
-                                        ? "bg-emerald-600 hover:bg-emerald-700 text-white shadow-md animate-pulse"
-                                        : "bg-zinc-900 text-white hover:bg-zinc-800 disabled:opacity-50"
+                                        ? "border-emerald-500/40 text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 hover:bg-emerald-500/20 shadow-xs"
+                                        : "text-muted-foreground hover:text-foreground hover:bg-muted/40 disabled:opacity-50"
                                 )}
                             >
-                                <Save className="w-3.5 h-3.5" />
+                                <Save className="w-3.5 h-3.5 text-primary" />
                                 {isSaving ? "Salvando..." : hasChanges ? "Salvar Alterações" : "Meta Salva"}
                             </Button>
                         )}
@@ -746,6 +746,23 @@ export default function GoalsPage() {
                         <div className="flex flex-col justify-between bg-card border border-border rounded-lg overflow-hidden shadow-2xs">
                             <div className="px-3 py-2 sm:px-4 sm:py-2.5 bg-muted/20 border-b border-border flex items-center justify-between gap-1 shrink-0">
                                 <span className="text-[11px] sm:text-xs leading-tight font-medium text-muted-foreground">Faturamento Projetado</span>
+                                {summaryKpis.totalProjectedRevenue > 0 && summaryKpis.totalActualRevenue > 0 && (
+                                    <span className={cn(
+                                        "inline-flex items-center gap-0.5 text-[10px] font-bold px-1.5 py-0.5 rounded-md border",
+                                        (summaryKpis.totalActualRevenue / summaryKpis.totalProjectedRevenue) >= 1
+                                            ? "text-emerald-700 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/40 border-emerald-200/60 dark:border-emerald-800/40"
+                                            : (summaryKpis.totalActualRevenue / summaryKpis.totalProjectedRevenue) >= 0.5
+                                            ? "text-amber-700 dark:text-amber-400 bg-amber-50 dark:bg-amber-950/40 border-amber-200/60 dark:border-amber-800/40"
+                                            : "text-rose-700 dark:text-rose-400 bg-rose-50 dark:bg-rose-950/40 border-rose-200/60 dark:border-rose-800/40"
+                                    )}>
+                                        {(summaryKpis.totalActualRevenue / summaryKpis.totalProjectedRevenue) >= 0.5 ? (
+                                            <ArrowUpRight className="w-3 h-3" />
+                                        ) : (
+                                            <ArrowDownRight className="w-3 h-3" />
+                                        )}
+                                        {((summaryKpis.totalActualRevenue / summaryKpis.totalProjectedRevenue) * 100).toFixed(0)}%
+                                    </span>
+                                )}
                             </div>
                             <div className="p-3 sm:p-4 flex-1 flex flex-col justify-between">
                                 <div className="text-lg sm:text-2xl font-bold tracking-tight text-foreground font-display tabular-nums break-words">
@@ -761,9 +778,22 @@ export default function GoalsPage() {
                         <div className="flex flex-col justify-between bg-card border border-border rounded-lg overflow-hidden shadow-2xs">
                             <div className="px-3 py-2 sm:px-4 sm:py-2.5 bg-muted/20 border-b border-border flex items-center justify-between gap-1 shrink-0">
                                 <span className="text-[11px] sm:text-xs leading-tight font-medium text-muted-foreground">Volume de Vendas</span>
-                                <span className="text-[10px] font-bold text-muted-foreground bg-muted/40 px-1.5 py-0.5 rounded-md border border-border font-mono">
-                                    {summaryKpis.volumeProgressPct.toFixed(0)}%
-                                </span>
+                                {summaryKpis.volumeProgressPct >= 100 ? (
+                                    <span className="inline-flex items-center gap-0.5 text-[10px] font-bold text-emerald-700 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/40 px-1.5 py-0.5 rounded-md border border-emerald-200/60 dark:border-emerald-800/40">
+                                        <ArrowUpRight className="w-3 h-3" />
+                                        {summaryKpis.volumeProgressPct.toFixed(0)}%
+                                    </span>
+                                ) : summaryKpis.volumeProgressPct >= 50 ? (
+                                    <span className="inline-flex items-center gap-0.5 text-[10px] font-bold text-amber-700 dark:text-amber-400 bg-amber-50 dark:bg-amber-950/40 px-1.5 py-0.5 rounded-md border border-amber-200/60 dark:border-amber-800/40">
+                                        <ArrowUpRight className="w-3 h-3" />
+                                        {summaryKpis.volumeProgressPct.toFixed(0)}%
+                                    </span>
+                                ) : (
+                                    <span className="inline-flex items-center gap-0.5 text-[10px] font-bold text-rose-700 dark:text-rose-400 bg-rose-50 dark:bg-rose-950/40 px-1.5 py-0.5 rounded-md border border-rose-200/60 dark:border-rose-800/40">
+                                        <ArrowDownRight className="w-3 h-3" />
+                                        {summaryKpis.volumeProgressPct.toFixed(0)}%
+                                    </span>
+                                )}
                             </div>
                             <div className="p-3 sm:p-4 flex-1 flex flex-col justify-between">
                                 <div className="text-lg sm:text-2xl font-bold tracking-tight text-foreground font-display tabular-nums break-words">
@@ -785,6 +815,23 @@ export default function GoalsPage() {
                         <div className="flex flex-col justify-between bg-card border border-border rounded-lg overflow-hidden shadow-2xs">
                             <div className="px-3 py-2 sm:px-4 sm:py-2.5 bg-muted/20 border-b border-border flex items-center justify-between gap-1 shrink-0">
                                 <span className="text-[11px] sm:text-xs leading-tight font-medium text-muted-foreground">Margem Média Alvo</span>
+                                {summaryKpis.avgMarginPct > 0 && (
+                                    <span className={cn(
+                                        "inline-flex items-center gap-0.5 text-[10px] font-bold px-1.5 py-0.5 rounded-md border",
+                                        summaryKpis.avgMarginPct >= 20
+                                            ? "text-emerald-700 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/40 border-emerald-200/60 dark:border-emerald-800/40"
+                                            : summaryKpis.avgMarginPct >= 10
+                                            ? "text-amber-700 dark:text-amber-400 bg-amber-50 dark:bg-amber-950/40 border-amber-200/60 dark:border-amber-800/40"
+                                            : "text-rose-700 dark:text-rose-400 bg-rose-50 dark:bg-rose-950/40 border-rose-200/60 dark:border-rose-800/40"
+                                    )}>
+                                        {summaryKpis.avgMarginPct >= 10 ? (
+                                            <ArrowUpRight className="w-3 h-3" />
+                                        ) : (
+                                            <ArrowDownRight className="w-3 h-3" />
+                                        )}
+                                        +{summaryKpis.avgMarginPct.toFixed(1).replace(".", ",")}%
+                                    </span>
+                                )}
                             </div>
                             <div className="p-3 sm:p-4 flex-1 flex flex-col justify-between">
                                 <div className="text-lg sm:text-2xl font-bold tracking-tight text-foreground font-display tabular-nums break-words">
@@ -800,14 +847,6 @@ export default function GoalsPage() {
                         <div className="flex flex-col justify-between bg-card border border-border rounded-lg overflow-hidden shadow-2xs">
                             <div className="px-3 py-2 sm:px-4 sm:py-2.5 bg-muted/20 border-b border-border flex items-center justify-between gap-1 shrink-0">
                                 <span className="text-[11px] sm:text-xs leading-tight font-medium text-muted-foreground">Produtos na Meta</span>
-                                <span className={cn(
-                                    "px-1.5 py-0.5 rounded-md text-[10px] font-bold border",
-                                    goalStatus === "active"
-                                        ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20"
-                                        : "bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/20"
-                                )}>
-                                    {goalStatus === "active" ? "Ativa" : "Rascunho"}
-                                </span>
                             </div>
                             <div className="p-3 sm:p-4 flex-1 flex flex-col justify-between">
                                 <div className="text-lg sm:text-2xl font-bold tracking-tight text-foreground font-display tabular-nums break-words">
@@ -852,9 +891,10 @@ export default function GoalsPage() {
                                         trigger={
                                             <Button
                                                 disabled={periods.length === 0}
-                                                className="min-h-11 sm:min-h-0 sm:h-8 gap-1.5 px-3.5 text-xs font-semibold bg-zinc-900 text-white hover:bg-zinc-800 rounded-lg shadow-2xs cursor-pointer"
+                                                variant="outline"
+                                                className="min-h-11 sm:h-8 gap-1.5 px-3.5 text-xs font-medium bg-card border border-border shadow-2xs text-foreground hover:bg-muted/40 rounded-lg cursor-pointer"
                                             >
-                                                <Download className="w-3.5 h-3.5" /> Puxar do S&OP
+                                                <Download className="w-3.5 h-3.5 text-primary" /> Puxar do S&OP
                                             </Button>
                                         }
                                     />
@@ -862,9 +902,9 @@ export default function GoalsPage() {
                                         onClick={() => setAddDialogOpen(true)}
                                         disabled={periods.length === 0}
                                         variant="outline"
-                                        className="min-h-11 sm:min-h-0 sm:h-8 gap-1.5 px-3.5 text-xs font-medium bg-card border border-border shadow-2xs text-foreground hover:bg-muted/40 rounded-lg cursor-pointer"
+                                        className="min-h-11 sm:h-8 gap-1.5 px-3.5 text-xs font-medium bg-card border border-border shadow-2xs text-foreground hover:bg-muted/40 rounded-lg cursor-pointer"
                                     >
-                                        <Plus className="w-3.5 h-3.5" /> Adicionar Produto
+                                        <Plus className="w-3.5 h-3.5 text-primary" /> Adicionar Produto
                                     </Button>
                                 </div>
                             </div>

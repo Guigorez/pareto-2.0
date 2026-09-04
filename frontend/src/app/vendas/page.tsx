@@ -1062,7 +1062,7 @@ export default function SalesPage() {
                                     {triggerDateDisplay}
                                 </Button>
                             </PopoverTrigger>
-                            <PopoverContent className="w-[calc(100vw-1.5rem)] sm:w-auto max-w-xl max-h-[calc(100dvh-1rem)] overflow-y-auto p-0 bg-card border border-border rounded-2xl shadow-2xl" align="end">
+                            <PopoverContent className="w-[calc(100vw-1.5rem)] sm:w-auto sm:max-w-none max-h-[calc(100dvh-1rem)] overflow-y-auto overflow-x-hidden p-0 bg-card border border-border rounded-2xl shadow-2xl" align="end">
                                 <div className="flex flex-col sm:flex-row divide-y sm:divide-y-0 sm:divide-x divide-border/80">
                                     {/* Left sidebar: Search Input + Dynamic Presets List + Compare Toggle */}
                                     <div className="w-full sm:w-[195px] flex flex-col justify-between shrink-0 bg-muted/10">
@@ -1350,20 +1350,20 @@ export default function SalesPage() {
                                     <ChevronDown className="w-3.5 h-3.5 opacity-60 ml-0.5" />
                                 </Button>
                             </DropdownMenuTrigger>
-                            <DropdownMenuContent align="end" className="w-48 p-1 bg-card border border-border rounded-lg shadow-xl">
+                            <DropdownMenuContent align="end" className="w-[var(--radix-dropdown-menu-trigger-width)] p-1 bg-card border border-border rounded-lg shadow-xl">
                                 <DropdownMenuItem 
                                     onClick={handleExportExcel}
                                     className="flex items-center gap-2 px-2.5 py-1.5 text-xs font-medium cursor-pointer"
                                 >
                                     <Download className="w-3.5 h-3.5 opacity-70" />
-                                    Planilha Excel (.xls)
+                                    Planilha Excel
                                 </DropdownMenuItem>
                                 <DropdownMenuItem 
                                     onClick={handleExportImage}
                                     className="flex items-center gap-2 px-2.5 py-1.5 text-xs font-medium cursor-pointer"
                                 >
                                     <ImageIcon className="w-3.5 h-3.5 opacity-70" />
-                                    Capturar Imagem (.png)
+                                    Capturar Imagem
                                 </DropdownMenuItem>
                             </DropdownMenuContent>
                         </DropdownMenu>

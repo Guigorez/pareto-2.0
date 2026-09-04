@@ -4,7 +4,6 @@ import React, { useState, useMemo, useCallback } from "react"
 import Image from "next/image"
 import { motion } from "framer-motion"
 import { 
-  Calculator, 
   DollarSign, 
   Package, 
   Store, 
@@ -27,11 +26,11 @@ import { useFinancialConfigs, useMarketplaceConfigs } from "@/hooks/use-app-conf
 const formatCurrency = (val: number) => new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(val)
 
 const MARKETPLACE_OPTIONS = [
-  { id: 'GERAL', label: 'Geral / ERP', logo: undefined, bg: 'hover:border-zinc-500' },
-  { id: 'ML', label: 'Mercado Livre', logo: '/logos/mercado-libre.svg', bg: 'hover:border-yellow-500' },
-  { id: 'SHOPEE', label: 'Shopee', logo: '/logos/shopee.svg', bg: 'hover:border-orange-500' },
-  { id: 'AMAZON', label: 'Amazon', logo: '/logos/amazon.svg', bg: 'hover:border-amber-500' },
-  { id: 'MAGALU', label: 'Magalu', logo: '/logos/magalu.svg', bg: 'hover:border-blue-500' },
+  { id: 'GERAL', label: 'Geral / ERP', logo: undefined, activeStyles: 'bg-zinc-100 dark:bg-zinc-800 border-zinc-900 dark:border-zinc-100 text-foreground ring-2 ring-zinc-500/20 font-bold', bg: 'hover:border-zinc-500' },
+  { id: 'ML', label: 'Mercado Livre', logo: '/logos/mercado-libre.svg', activeStyles: 'bg-yellow-500/10 dark:bg-yellow-500/20 border-yellow-500 text-yellow-900 dark:text-yellow-200 ring-2 ring-yellow-500/30 font-bold', bg: 'hover:border-yellow-500' },
+  { id: 'SHOPEE', label: 'Shopee', logo: '/logos/shopee.svg', activeStyles: 'bg-orange-500/10 dark:bg-orange-500/20 border-orange-500 text-orange-900 dark:text-orange-200 ring-2 ring-orange-500/30 font-bold', bg: 'hover:border-orange-500' },
+  { id: 'AMAZON', label: 'Amazon', logo: '/logos/amazon.svg', activeStyles: 'bg-amber-500/10 dark:bg-amber-500/20 border-amber-500 text-amber-900 dark:text-amber-200 ring-2 ring-amber-500/30 font-bold', bg: 'hover:border-amber-500' },
+  { id: 'MAGALU', label: 'Magalu', logo: '/logos/magalu.svg', activeStyles: 'bg-blue-500/10 dark:bg-blue-500/20 border-blue-500 text-blue-900 dark:text-blue-200 ring-2 ring-blue-500/30 font-bold', bg: 'hover:border-blue-500' },
 ] as const
 
 export default function RevenueCalculatorPage() {
@@ -175,33 +174,22 @@ export default function RevenueCalculatorPage() {
     <div className="min-h-dvh bg-white text-foreground p-3 sm:p-6 lg:p-8 space-y-4 sm:space-y-6 pb-[calc(4rem+env(safe-area-inset-bottom))]">
       
       {/* ── 1. Top Header Executivo ── */}
-      <div className="bg-card border border-border rounded-xl p-5 shadow-2xs">
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-          <div>
-            <div className="flex items-center gap-2.5 flex-wrap">
-              <h1 className="text-xl font-bold tracking-tight text-foreground font-display">
-                Viabilidade Econômica & Margem
-              </h1>
-              <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border border-emerald-500/20 flex items-center gap-1.5 shadow-2xs">
-                <Calculator className="w-3 h-3 text-emerald-600" />
-                SIMULADOR DE PRECIFICAÇÃO
-              </span>
-            </div>
-            <p className="text-xs text-muted-foreground mt-1 leading-relaxed">
-              Modelagem de margem de contribuição, unit economics, taxas por marketplace e simulação de rentabilidade.
-            </p>
-          </div>
+      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+        <div>
+          <h1 className="text-xl font-bold tracking-tight text-foreground font-display">
+            Viabilidade Econômica & Margem
+          </h1>
+        </div>
 
-          {/* Badges de Parâmetros Globais */}
-          <div className="flex items-center gap-2 flex-wrap text-xs">
-            <div className="px-3 py-1.5 bg-muted/40 border border-border rounded-lg flex items-center gap-2 shadow-2xs">
-              <span className="text-muted-foreground">Impostos Ativos:</span>
-              <span className="font-mono font-bold text-foreground">{(taxRate * 100).toFixed(1)}%</span>
-            </div>
-            <div className="px-3 py-1.5 bg-muted/40 border border-border rounded-lg flex items-center gap-2 shadow-2xs">
-              <span className="text-muted-foreground">Logística/Pedido:</span>
-              <span className="font-mono font-bold text-foreground">{formatCurrency(logisticsPerUnit)}</span>
-            </div>
+        {/* Badges de Parâmetros Globais */}
+        <div className="flex items-center gap-2 flex-wrap text-xs">
+          <div className="px-3 py-1.5 bg-muted/40 border border-border rounded-lg flex items-center gap-2 shadow-2xs">
+            <span className="text-muted-foreground">Impostos Ativos:</span>
+            <span className="font-mono font-bold text-foreground">{(taxRate * 100).toFixed(1)}%</span>
+          </div>
+          <div className="px-3 py-1.5 bg-muted/40 border border-border rounded-lg flex items-center gap-2 shadow-2xs">
+            <span className="text-muted-foreground">Logística/Pedido:</span>
+            <span className="font-mono font-bold text-foreground">{formatCurrency(logisticsPerUnit)}</span>
           </div>
         </div>
       </div>
@@ -541,25 +529,22 @@ export default function RevenueCalculatorPage() {
                   <button
                     key={mkt.id}
                     type="button"
-                     onClick={() => setMarketplace(mkt.id)}
+                    onClick={() => setMarketplace(mkt.id)}
                     className={cn(
                       "h-11 px-3 rounded-lg border text-xs font-semibold transition-all flex items-center justify-center gap-2 cursor-pointer shadow-2xs",
                       isSelected
-                        ? "bg-zinc-900 text-white dark:bg-white dark:text-zinc-950 border-transparent ring-2 ring-primary/20"
-                        : "bg-muted/20 border-border text-muted-foreground hover:text-foreground hover:bg-muted/40",
+                        ? mkt.activeStyles
+                        : "bg-card border-border text-muted-foreground hover:text-foreground hover:bg-muted/40",
                       mkt.bg
                     )}
                   >
                     {mkt.logo ? (
-                       <Image
-                         src={mkt.logo} 
-                         alt={mkt.label} 
-                         width={70}
-                         height={16}
-                        className={cn(
-                          "h-4 w-auto max-w-[70px] object-contain",
-                          isSelected && (mkt.id !== 'ML' ? "brightness-0 invert dark:brightness-0" : "")
-                        )} 
+                      <Image
+                        src={mkt.logo} 
+                        alt={mkt.label} 
+                        width={100}
+                        height={28}
+                        className="h-6.5 w-auto max-w-[95px] object-contain transition-transform duration-200" 
                       />
                     ) : (
                       <span>{mkt.label}</span>

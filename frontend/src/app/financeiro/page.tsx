@@ -691,53 +691,42 @@ export default function FinanceDashboardPage() {
         <div className="min-h-dvh bg-white text-foreground p-3 sm:p-6 lg:p-8 space-y-4 sm:space-y-6 pb-[calc(4rem+env(safe-area-inset-bottom))]">
             
             {/* ── 1. Top Header Executivo ── */}
-            <div className="bg-card border border-border rounded-lg p-4 shadow-2xs sm:p-5">
-                <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-                    <div>
-                        <div className="flex items-center gap-2.5 flex-wrap">
-                            <h1 className="text-lg font-bold tracking-tight text-foreground font-display sm:text-xl">
-                                Gestão Financeira & Tesouraria
-                            </h1>
-                            <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border border-emerald-500/20 flex items-center gap-1.5 shadow-2xs">
-                                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
-                                CONSOLIDADO AO VIVO
-                            </span>
-                        </div>
-                        <p className="text-xs text-muted-foreground mt-1 leading-relaxed">
-                            Controle patrimonial global, liquidez imediata, contas bancárias, fluxo de caixa e conciliações.
-                        </p>
-                    </div>
+            <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+                <div>
+                    <h1 className="text-lg font-bold tracking-tight text-foreground font-display sm:text-xl">
+                        Gestão Financeira
+                    </h1>
+                </div>
 
-                    {/* Top Action Controls */}
-                    <div className="flex w-full items-center justify-end gap-2 flex-wrap sm:w-auto shrink-0">
-                        <Button 
-                            variant="outline"
-                            size="touch"
-                            onClick={openEditMetrics}
-                            className="h-11 flex-1 px-3 text-xs font-medium bg-background border-border hover:bg-muted text-foreground rounded-lg shadow-2xs gap-1.5 cursor-pointer sm:h-8 sm:flex-none"
-                        >
-                            <Pencil className="w-3.5 h-3.5 text-muted-foreground" />
-                            <span>Indicadores</span>
-                        </Button>
+                {/* Top Action Controls */}
+                <div className="flex w-full items-center justify-end gap-2 flex-wrap sm:w-auto shrink-0">
+                    <Button 
+                        variant="outline"
+                        size="touch"
+                        onClick={openEditMetrics}
+                        className="h-11 flex-1 px-3 text-xs font-medium bg-background border-border hover:bg-muted text-foreground rounded-lg shadow-2xs gap-1.5 cursor-pointer sm:h-8 sm:flex-none"
+                    >
+                        <Pencil className="w-3.5 h-3.5 text-muted-foreground" />
+                        <span>Indicadores</span>
+                    </Button>
 
-                        <Button 
-                            variant="outline"
-                            size="touch"
-                            onClick={() => setShowBalances(!showBalances)}
-                            className="h-11 flex-1 px-3 text-xs font-medium bg-background border-border hover:bg-muted text-foreground rounded-lg shadow-2xs gap-1.5 cursor-pointer sm:h-8 sm:flex-none"
-                        >
-                            {showBalances ? <EyeOff className="w-3.5 h-3.5 text-muted-foreground" /> : <Eye className="w-3.5 h-3.5 text-muted-foreground" />}
-                            <span>{showBalances ? 'Ocultar Valores' : 'Exibir Valores'}</span>
-                        </Button>
+                    <Button 
+                        variant="outline"
+                        size="touch"
+                        onClick={() => setShowBalances(!showBalances)}
+                        className="h-11 flex-1 px-3 text-xs font-medium bg-background border-border hover:bg-muted text-foreground rounded-lg shadow-2xs gap-1.5 cursor-pointer sm:h-8 sm:flex-none"
+                    >
+                        {showBalances ? <EyeOff className="w-3.5 h-3.5 text-muted-foreground" /> : <Eye className="w-3.5 h-3.5 text-muted-foreground" />}
+                        <span>{showBalances ? 'Ocultar Valores' : 'Exibir Valores'}</span>
+                    </Button>
 
-                        <Button 
-                            onClick={() => { setFormData({}); setIsAddOpen(true); }}
-                            className="h-11 flex-1 px-3.5 text-xs font-semibold bg-zinc-900 text-white hover:bg-zinc-800 dark:bg-white dark:text-zinc-950 rounded-lg shadow-2xs gap-1.5 cursor-pointer sm:h-8 sm:flex-none"
-                        >
-                            <Plus className="w-3.5 h-3.5" />
-                            <span>Adicionar Conta</span>
-                        </Button>
-                    </div>
+                    <Button 
+                        onClick={() => { setFormData({}); setIsAddOpen(true); }}
+                        className="h-11 flex-1 px-3.5 text-xs font-semibold bg-zinc-900 text-white hover:bg-zinc-800 dark:bg-white dark:text-zinc-950 rounded-lg shadow-2xs gap-1.5 cursor-pointer sm:h-8 sm:flex-none"
+                    >
+                        <Plus className="w-3.5 h-3.5" />
+                        <span>Adicionar Conta</span>
+                    </Button>
                 </div>
             </div>
 
