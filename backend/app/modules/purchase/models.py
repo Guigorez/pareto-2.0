@@ -110,6 +110,20 @@ class ImportOperationBase(SQLModel):
     # Dynamic Cost Layout & Custom Items
     custom_costs: Optional[List[dict]] = Field(default=None, sa_column=Column(JSON), description="Dynamic cost items list")
 
+    # Formal Approval Lifecycle (Procurement Governance)
+    approval_status: str = Field(default="draft", max_length=32, description="draft, in_review, approved, changes_requested")
+    submitted_by: Optional[str] = Field(default=None, max_length=64, index=True)
+    submitted_at: Optional[datetime] = Field(default=None)
+    submission_notes: Optional[str] = Field(default=None, sa_column=Column(Text))
+    reviewed_by: Optional[str] = Field(default=None, max_length=64, index=True)
+    reviewed_at: Optional[datetime] = Field(default=None)
+    review_decision: Optional[str] = Field(default=None, max_length=32)
+    review_notes: Optional[str] = Field(default=None, sa_column=Column(Text))
+    approved_total_fob: Optional[float] = Field(default=None)
+    approved_total_cif: Optional[float] = Field(default=None)
+    approved_total_landed_cost: Optional[float] = Field(default=None)
+    approved_exchange_rate: Optional[float] = Field(default=None)
+
 
 class ImportOperation(ImportOperationBase, table=True):
     __tablename__ = "purchase_import_operation"
@@ -414,8 +428,10 @@ class OperationNote(SQLModel, table=True):
     author_id: str = Field(description="User ID from BetterAuth")
     author_name: str = Field(description="User display name (denormalized)")
     content: str = Field(sa_type=Text, description="Note body text")
+    category: str = Field(default="geral", max_length=20, index=True)
     mentions: str = Field(default="[]", sa_type=Text, description="JSON array of mentioned user IDs")
     created_at: datetime = Field(default_factory=utcnow)
+    edited_at: Optional[datetime] = Field(default=None)
 
 # --- Supplier / Factory ---
 class SupplierFactoryBase(SQLModel):

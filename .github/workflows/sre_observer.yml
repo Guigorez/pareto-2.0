@@ -38,7 +38,7 @@ jobs:
           SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
           SENTRY_ORG: ${{ secrets.SENTRY_ORG }}
           SENTRY_PROJECT: ${{ secrets.SENTRY_PROJECT }}
-          SRE_BACKEND_URL: ${{ vars.SRE_BACKEND_URL || 'https://pareto-backend-3c4k.onrender.com' }}
+          SRE_BACKEND_URL: ${{ vars.SRE_BACKEND_URL || 'https://pareto-backend.kindgrass-6cb50414.brazilsouth.azurecontainerapps.io' }}
           SRE_SENTRY_QUERY: ${{ vars.SRE_SENTRY_QUERY || 'is:unresolved lastSeen:-24h' }}
           SRE_HEALTH_TIMEOUT_SECONDS: ${{ vars.SRE_HEALTH_TIMEOUT_SECONDS || '60' }}
           SRE_MAIN_BRANCH: main

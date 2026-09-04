@@ -29,19 +29,19 @@ export const NOVOON_CBM_CATALOG: Record<string, ProductCbmData> = {
   "5006": { lengthCm: 50.0, widthCm: 31.0, heightCm: 46.0, unitCbm: 0.0089125, unitsPerPallet: 200 }, // Kit Mixer Metal 127V (8 un/caixa)
   "5007": { lengthCm: 50.0, widthCm: 31.0, heightCm: 46.0, unitCbm: 0.0089125, unitsPerPallet: 200 }, // Kit Mixer Metal 220V (8 un/caixa)
 
-  // --- AIR FRYERS ---
-  "5018": { lengthCm: 24.4, widthCm: 24.4, heightCm: 27.5, unitCbm: 0.0163724, unitsPerPallet: 109 }, // Mini Air Fryer 2L 127V
-  "5019": { lengthCm: 24.4, widthCm: 24.4, heightCm: 27.5, unitCbm: 0.0163724, unitsPerPallet: 109 }, // Mini Air Fryer 2L 220V
-  "5012": { lengthCm: 31.4, widthCm: 24.0, heightCm: 28.3, unitCbm: 0.02132688, unitsPerPallet: 84 }, // Air Fryer 2.5L 127V
-  "5013": { lengthCm: 31.4, widthCm: 24.0, heightCm: 28.3, unitCbm: 0.02132688, unitsPerPallet: 84 }, // Air Fryer 2.5L 220V
-  "5002": { lengthCm: 31.5, widthCm: 31.5, heightCm: 33.5, unitCbm: 0.03324038, unitsPerPallet: 54 }, // Air Fryer 4.5L Digital 127V
-  "5003": { lengthCm: 31.5, widthCm: 31.5, heightCm: 33.5, unitCbm: 0.03324038, unitsPerPallet: 54 }, // Air Fryer 4.5L Digital 220V
-  "5016": { lengthCm: 31.5, widthCm: 31.5, heightCm: 33.5, unitCbm: 0.03324038, unitsPerPallet: 54 }, // Air Fryer 4.5L Analógica 127V
-  "5017": { lengthCm: 31.5, widthCm: 31.5, heightCm: 33.5, unitCbm: 0.03324038, unitsPerPallet: 54 }, // Air Fryer 4.5L Analógica 220V
-  "5014": { lengthCm: 42.7, widthCm: 35.5, heightCm: 34.5, unitCbm: 0.05229683, unitsPerPallet: 34 }, // Air Fryer 8L 127V
-  "5015": { lengthCm: 42.7, widthCm: 35.5, heightCm: 34.5, unitCbm: 0.05229683, unitsPerPallet: 34 }, // Air Fryer 8L 220V
-  "5000": { lengthCm: 39.5, widthCm: 35.3, heightCm: 43.3, unitCbm: 0.06037535, unitsPerPallet: 29 }, // Air Fryer 12L 127V
-  "5001": { lengthCm: 39.5, widthCm: 35.3, heightCm: 43.3, unitCbm: 0.06037535, unitsPerPallet: 29 }, // Air Fryer 12L 220V
+  // --- AIR FRYERS (Fonte: RUNCHEN Factory Spec Sheet Oficial) ---
+  "5018": { lengthCm: 24.4, widthCm: 24.4, heightCm: 27.9, unitCbm: 0.01661078, unitsPerPallet: 109 }, // Mini Air Fryer 2L 127V (3.680 un / 40HQ)
+  "5019": { lengthCm: 24.4, widthCm: 24.4, heightCm: 27.9, unitCbm: 0.01661078, unitsPerPallet: 109 }, // Mini Air Fryer 2L 220V (3.680 un / 40HQ)
+  "5012": { lengthCm: 31.4, widthCm: 24.0, heightCm: 28.3, unitCbm: 0.02132688, unitsPerPallet: 84 }, // Air Fryer 2.5L 127V (2.914 un / 40HQ)
+  "5013": { lengthCm: 31.4, widthCm: 24.0, heightCm: 28.3, unitCbm: 0.02132688, unitsPerPallet: 84 }, // Air Fryer 2.5L 220V (2.914 un / 40HQ)
+  "5002": { lengthCm: 31.5, widthCm: 31.5, heightCm: 33.5, unitCbm: 0.03323963, unitsPerPallet: 54 }, // Air Fryer 4.5L Digital 127V (1.880 un / 40HQ)
+  "5003": { lengthCm: 31.5, widthCm: 31.5, heightCm: 33.5, unitCbm: 0.03323963, unitsPerPallet: 54 }, // Air Fryer 4.5L Digital 220V (1.880 un / 40HQ)
+  "5016": { lengthCm: 31.5, widthCm: 31.5, heightCm: 33.5, unitCbm: 0.03323963, unitsPerPallet: 54 }, // Air Fryer 4.5L Analógica 127V (1.880 un / 40HQ)
+  "5017": { lengthCm: 31.5, widthCm: 31.5, heightCm: 33.5, unitCbm: 0.03323963, unitsPerPallet: 54 }, // Air Fryer 4.5L Analógica 220V (1.880 un / 40HQ)
+  "5014": { lengthCm: 42.7, widthCm: 35.5, heightCm: 34.5, unitCbm: 0.05229683, unitsPerPallet: 34 }, // Air Fryer 8L 127V (1.240 un / 40HQ)
+  "5015": { lengthCm: 42.7, widthCm: 35.5, heightCm: 34.5, unitCbm: 0.05229683, unitsPerPallet: 34 }, // Air Fryer 8L 220V (1.240 un / 40HQ)
+  "5000": { lengthCm: 39.7, widthCm: 35.3, heightCm: 43.3, unitCbm: 0.06068106, unitsPerPallet: 29 }, // Air Fryer 12L 127V (1.128 un / 40HQ)
+  "5001": { lengthCm: 39.7, widthCm: 35.3, heightCm: 43.3, unitCbm: 0.06068106, unitsPerPallet: 29 }, // Air Fryer 12L 220V (1.128 un / 40HQ)
 
   // --- NOVOS PRODUTOS / PANELAS ---
   "16L": { lengthCm: 40.0, widthCm: 39.6, heightCm: 45.8, unitCbm: 0.0725472, unitsPerPallet: 24 },

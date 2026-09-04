@@ -25,6 +25,7 @@ from app.modules.config.models import *
 from app.modules.finance.models import *
 from app.modules.finance.marketplace.models import *
 from app.modules.inventory.models import *
+from app.modules.forecasting.models import *
 from app.modules.purchase.models import *
 from app.modules.refunds.models import *
 from app.modules.sales.models import *

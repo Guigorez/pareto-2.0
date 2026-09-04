@@ -5,7 +5,7 @@
 import { memo } from "react"
 import { useSortable } from "@dnd-kit/sortable"
 import { CSS } from "@dnd-kit/utilities"
-import { BriefcaseBusiness, CalendarDays, CheckCircle2, CircleAlert, LockKeyhole } from "lucide-react"
+import { BriefcaseBusiness, CalendarDays, CheckCircle2, CircleAlert, Clock, FileCheck, LockKeyhole } from "lucide-react"
 
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { cn } from "@/lib/utils"
@@ -77,6 +77,10 @@ export const WorkItemCardView = memo(function WorkItemCardView({
             <span className="inline-flex items-center gap-1 shrink-0 rounded-md border border-rose-300 bg-rose-50 px-1.5 py-0.5 text-[10px] font-semibold text-rose-700 dark:border-rose-900/60 dark:bg-rose-950/30 dark:text-rose-300">
               <CircleAlert className="size-3" /> Bloqueada
             </span>
+          ) : item.status === "waiting_third_party" ? (
+            <span className="inline-flex items-center gap-1 shrink-0 rounded-md border border-amber-300 bg-amber-50 px-1.5 py-0.5 text-[10px] font-semibold text-amber-700 dark:border-amber-900/60 dark:bg-amber-950/30 dark:text-amber-300">
+              <Clock className="size-3" /> {item.waiting_third_party_entity || "Terceiro"}
+            </span>
           ) : null}
         </div>
         {item.description ? (
@@ -121,6 +125,13 @@ export const WorkItemCardView = memo(function WorkItemCardView({
             <span className="inline-flex items-center gap-1" title={scope.label}>
               <LockKeyhole className="size-3" />
               <span>Privado</span>
+            </span>
+          ) : null}
+
+          {/* Evidência / Protocolo */}
+          {item.evidence_protocol ? (
+            <span className="inline-flex items-center gap-1 text-amber-600 dark:text-amber-400 font-mono" title={`Protocolo: ${item.evidence_protocol}`}>
+              <FileCheck className="size-3" /> {item.evidence_protocol}
             </span>
           ) : null}
 

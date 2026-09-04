@@ -97,3 +97,12 @@ display-traduzido-pt-br.png
 .codegraph/
 .turbo/
 scratch/
+
+# Forecast laboratory local artifacts.  Model weights and raw tenant exports
+# must never be committed; only sanitized fixtures and source scripts belong in
+# version control.
+forecast-lab/.hf_cache/
+forecast-lab/.venv/
+forecast-lab/dataset*.json
+forecast-lab/results/
+forecast-lab/*.log

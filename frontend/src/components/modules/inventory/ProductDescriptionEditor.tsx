@@ -202,7 +202,7 @@ export function ProductDescriptionEditor({
           )}
         </div>
       ) : (
-        /* Rich Text Editor - Direct Motor from vendas/assistencia */
+        /* Rich Text Editor used by the assistance workspace */
         <div className="space-y-2.5 animate-in fade-in duration-200">
           <div className="border border-border rounded-lg min-h-[140px] flex flex-col bg-card overflow-hidden shadow-2xs">
             {/* Toolbar */}

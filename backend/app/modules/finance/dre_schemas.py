@@ -3,8 +3,10 @@ DRE (Demonstrativo de Resultado do Exercício) schemas.
 
 Structures returned by the /finance/dre endpoint.
 """
-from typing import List, Optional
-from pydantic import BaseModel
+from datetime import datetime
+from decimal import Decimal
+from typing import List, Literal, Optional
+from pydantic import BaseModel, ConfigDict, Field
 
 
 class DRELineItem(BaseModel):
@@ -86,3 +88,62 @@ class DREComparativeResponse(BaseModel):
     month_end: int
     period_labels: List[str]
     blocks: List[DREBlockComparative]
+
+
+# ---------------------------------------------------------------------------
+# DRE Period Closing & Approval Lifecycle schemas
+# ---------------------------------------------------------------------------
+
+DREClosingStatus = Literal["draft", "in_review", "changes_requested", "approved", "presented"]
+
+
+class DREPeriodClosingResponse(BaseModel):
+    """Monthly DRE closing and supervisory review status."""
+    id: Optional[int] = None
+    company_id: int
+    year: int
+    month: int
+    status: DREClosingStatus = "draft"
+    submitted_by: Optional[str] = None
+    submitted_by_name: Optional[str] = None
+    submitted_at: Optional[datetime] = None
+    reviewed_by: Optional[str] = None
+    reviewed_by_name: Optional[str] = None
+    reviewed_at: Optional[datetime] = None
+    review_decision: Optional[str] = None
+    review_notes: Optional[str] = None
+    presented_by: Optional[str] = None
+    presented_by_name: Optional[str] = None
+    presented_at: Optional[datetime] = None
+    net_revenue_snapshot: Optional[Decimal] = None
+    net_profit_snapshot: Optional[Decimal] = None
+    margin_snapshot: Optional[Decimal] = None
+    created_at: Optional[datetime] = None
+    updated_at: Optional[datetime] = None
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+class DRESubmitReviewRequest(BaseModel):
+    notes: Optional[str] = Field(default=None, max_length=1000)
+
+
+class DREReviewDecisionRequest(BaseModel):
+    decision: Literal["approve", "changes_requested", "reopen"]
+    notes: Optional[str] = Field(default=None, max_length=2000)
+
+
+class DREPresentRequest(BaseModel):
+    notes: Optional[str] = Field(default=None, max_length=1000)
+
+
+class DREYearSummaryItem(BaseModel):
+    year: int
+    month: int
+    month_name: str
+    status: DREClosingStatus
+    net_revenue: Optional[float] = None
+    net_income: Optional[float] = None
+    profit_margin: Optional[float] = None
+    closing: Optional[DREPeriodClosingResponse] = None
+

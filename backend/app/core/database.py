@@ -85,15 +85,17 @@ else:
         "echo": False,
         "pool_pre_ping": True,
     }
+    _connect_args = {"statement_cache_size": 0}
     if _needs_ssl():
         import ssl
         ssl_ctx = ssl.create_default_context()
         ssl_ctx.check_hostname = False
         ssl_ctx.verify_mode = ssl.CERT_NONE
-        _engine_kwargs["connect_args"] = {"ssl": ssl_ctx}
+        _connect_args["ssl"] = ssl_ctx
         print(f"[DATABASE] Connecting to PostgreSQL (SSL enabled)")
     else:
         print(f"[DATABASE] Connecting to PostgreSQL")
+    _engine_kwargs["connect_args"] = _connect_args
     async_engine = create_async_engine(_async_url, **_engine_kwargs)
 
 
@@ -178,6 +180,7 @@ def register_sqlmodel_metadata() -> None:
     import app.modules.config.models  # noqa: F401
     import app.modules.finance.marketplace.models  # noqa: F401
     import app.modules.finance.models  # noqa: F401
+    import app.modules.forecasting.models  # noqa: F401
     import app.modules.inventory.models  # noqa: F401
     import app.modules.integrations.microsoft.models  # noqa: F401
     import app.modules.mercado_livre.models  # noqa: F401

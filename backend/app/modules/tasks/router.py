@@ -31,8 +31,10 @@ from app.modules.tasks.schemas import (
     TaskChecklistItemResponse,
     TaskChecklistItemUpdate,
     TaskApprovalDecision,
+    TaskEvidenceRegister,
     TaskDependencyCreate,
     TaskDependencyResponse,
+    TaskRedistributionSuggestionResponse,
     TaskResponse,
     TaskResponsibilitySchema,
     TaskTagCreate,
@@ -80,6 +82,11 @@ def _require_task_capability(actor: dict, capability: str) -> None:
     while this small guard keeps FastAPI responses consistent for every route.
     """
 
+    # Only the explicit superuser identity bypasses the capability resolver.
+    # Legacy role labels are normalized by ``resolve_task_actor`` and must not
+    # silently regain unrestricted access during the migration.
+    if actor.get("is_superuser"):
+        return
     organization_access = actor.get("organization_access")
     if organization_access is None or not organization_access.allows(
         capability, target_scope="company"
@@ -236,6 +243,43 @@ async def list_supervision_queue(
     return [service.task_to_response(task) for task in queue]
 
 
+@router.get(
+    "/redistribution-suggestions",
+    response_model=List[TaskRedistributionSuggestionResponse],
+)
+async def list_redistribution_suggestions(
+    request: Request,
+    task_id: Optional[int] = Query(None, gt=0),
+    team_id: Optional[str] = Query(None),
+    limit: int = Query(50, ge=1, le=100),
+    db: AsyncSession = Depends(get_async_session),
+):
+    """Return workload-ranked candidates without changing any assignment."""
+
+    actor = await resolve_task_actor(request, db)
+    access = actor.get("organization_access")
+    can_assign_shared_work = bool(
+        access
+        and any(
+            grant.key == "tasks.assign" and grant.scope in {"company", "team", "global"}
+            for grant in access.grants
+        )
+    )
+    if not actor["is_superuser"] and not can_assign_shared_work:
+        raise HTTPException(status_code=403, detail="Permissão de distribuição necessária.")
+    suggestions = await service.get_redistribution_suggestions(
+        db,
+        request.state.company["id"],
+        actor_id=actor["id"],
+        actor_role=actor["role"],
+        organization_access=access,
+        task_id=task_id,
+        team_id=team_id,
+        limit=limit,
+    )
+    return suggestions
+
+
 @router.get("/tags", response_model=List[TaskTagResponse])
 async def list_task_tags(
     request: Request,
@@ -381,6 +425,62 @@ async def submit_task_review(
     )
     return service.task_to_response(task)
 
+
+
+
+@router.post("/tasks/{task_id}/evidence", response_model=TaskResponse)
+async def register_task_evidence(
+    task_id: int,
+    payload: TaskEvidenceRegister,
+    request: Request,
+    db: AsyncSession = Depends(get_async_session),
+):
+    """Register proof/evidence for an external task."""
+    actor = await resolve_task_actor(request, db)
+    existing = await service.get_task_by_id(db, task_id, request.state.company["id"])
+    if not existing or not service.can_view_task(
+        existing,
+        actor_id=actor["id"],
+        actor_role=actor["role"],
+        actor_teams=actor["team_ids"],
+        actor_is_superuser=actor["is_superuser"],
+        organization_access=actor.get("organization_access"),
+    ):
+        raise HTTPException(status_code=404, detail="Task not found")
+    try:
+        task = await service.register_task_evidence(
+            db,
+            task_id,
+            request.state.company["id"],
+            evidence_text=payload.evidence_text,
+            evidence_url=payload.evidence_url,
+            evidence_protocol=payload.evidence_protocol,
+            actor_id=actor["id"],
+            actor_role=actor["role"],
+            actor_teams=actor["team_ids"],
+            organization_access=actor.get("organization_access"),
+        )
+    except PermissionError as exc:
+        raise HTTPException(status_code=403, detail=str(exc))
+    except ValueError as exc:
+        raise HTTPException(status_code=409, detail=str(exc))
+    if not task:
+        raise HTTPException(status_code=404, detail="Task not found")
+    record_audit_event(
+        db,
+        company_id=request.state.company["id"],
+        action="task.evidence_registered",
+        entity_type="task",
+        entity_id=task.id,
+        entity_label_snapshot=task.title,
+        changes={
+            "evidence_text": payload.evidence_text,
+            "evidence_url": payload.evidence_url,
+            "evidence_protocol": payload.evidence_protocol,
+        },
+        **_audit_request_context(request),
+    )
+    return service.task_to_response(task)
 
 @router.post("/tasks/{task_id}/approval", response_model=TaskResponse)
 async def decide_task_approval(

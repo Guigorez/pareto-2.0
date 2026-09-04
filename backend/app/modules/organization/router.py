@@ -13,6 +13,7 @@ from app.core.company import UserCompany
 from app.core.database import get_db
 from app.core.dependencies import RequirePermission, get_current_user
 from app.core.permissions import PermissionsRegistry
+from app.core.superuser import is_explicit_superuser_email
 from app.core.time import utcnow
 from app.modules.audit.service import record_audit_event
 from app.modules.audit.sanitizer import dumps_sanitized, sanitize_value
@@ -34,12 +35,12 @@ from app.modules.organization.models import (
     UserResponsibilityAssignment,
 )
 from app.modules.organization.schemas import (
+    AccessGrantResponse,
     AccessRoleCreate,
     AccessRoleResponse,
     AccessRoleUpdate,
-    AccessGrantResponse,
-    CoverageAssignmentInput,
     CapabilityResponse,
+    CoverageAssignmentInput,
     CoverageCreate,
     CoverageResponse,
     EffectiveAccessResponse,
@@ -48,7 +49,9 @@ from app.modules.organization.schemas import (
     OrganizationFunctionCreate,
     OrganizationFunctionResponse,
     OrganizationFunctionUpdate,
+    OrganizationOverviewResponse,
     ResponsibilityAssignmentCreate,
+    ResponsibilityAssignmentResponse,
     ResponsibilityCreate,
     ResponsibilityResponse,
     ResponsibilityUpdate,
@@ -122,24 +125,16 @@ async def _is_legacy_admin(db: AsyncSession, *, company_id: int, user_id: str) -
     result = await db.execute(
         text(
             """
-            SELECT EXISTS (
-                SELECT 1
-                FROM "user" AS u
-                LEFT JOIN roles AS r ON r.id = u.role_id
-                JOIN user_companies AS uc
-                  ON uc.user_id = u.id AND uc.company_id = :company_id
-                WHERE u.id = :user_id
-                  AND (
-                    u.role_id = 1
-                    OR lower(COALESCE(r.name, '')) IN ('admin', 'administrator', 'administrador')
-                    OR lower(COALESCE(uc.role, '')) IN ('admin', 'administrator', 'administrador')
-                  )
-            )
+            SELECT u.email
+            FROM "user" AS u
+            JOIN user_companies AS uc
+              ON uc.user_id = u.id AND uc.company_id = :company_id
+            WHERE u.id = :user_id
             """
         ),
         {"company_id": company_id, "user_id": str(user_id)},
     )
-    return bool(result.scalar())
+    return is_explicit_superuser_email(result.scalar_one_or_none())
 
 
 async def _validate_capability_ids(db: AsyncSession, capability_ids: Iterable[int]) -> list[int]:
@@ -293,6 +288,55 @@ async def list_capabilities(
         )
         for capability in result.scalars().all()
     ]
+
+
+@router.get("/overview", response_model=OrganizationOverviewResponse)
+async def get_organization_overview(
+    request: Request,
+    db: AsyncSession = Depends(get_db),
+    _: dict = Depends(RequirePermission(PermissionsRegistry.PAGE_SYSTEM_SETTINGS, "can_view")),
+):
+    """Return all active team memberships, function assignments, and responsibility assignments for the active company."""
+    company_id = _company_id(request)
+
+    teams_stmt = (
+        select(OrganizationTeamMembership)
+        .where(
+            OrganizationTeamMembership.company_id == company_id,
+            OrganizationTeamMembership.is_active.is_(True),
+        )
+        .order_by(OrganizationTeamMembership.created_at)
+    )
+    teams_result = await db.execute(teams_stmt)
+    team_memberships = teams_result.scalars().all()
+
+    functions_stmt = (
+        select(UserFunctionAssignment)
+        .where(
+            UserFunctionAssignment.company_id == company_id,
+            UserFunctionAssignment.is_active.is_(True),
+        )
+        .order_by(UserFunctionAssignment.created_at)
+    )
+    functions_result = await db.execute(functions_stmt)
+    function_assignments = functions_result.scalars().all()
+
+    resp_stmt = (
+        select(UserResponsibilityAssignment)
+        .where(
+            UserResponsibilityAssignment.company_id == company_id,
+            UserResponsibilityAssignment.is_active.is_(True),
+        )
+        .order_by(UserResponsibilityAssignment.created_at)
+    )
+    resp_result = await db.execute(resp_stmt)
+    responsibility_assignments = resp_result.scalars().all()
+
+    return {
+        "team_memberships": team_memberships,
+        "function_assignments": function_assignments,
+        "responsibility_assignments": responsibility_assignments,
+    }
 
 
 @router.get("/functions", response_model=list[OrganizationFunctionResponse])
@@ -1029,6 +1073,25 @@ async def assign_responsibility(
     )
     if not responsibility_result.scalar_one_or_none():
         raise HTTPException(status_code=404, detail="Responsabilidade não encontrada nesta empresa.")
+    existing_result = await db.execute(
+        select(UserResponsibilityAssignment).where(
+            UserResponsibilityAssignment.company_id == company_id,
+            UserResponsibilityAssignment.user_id == user_id,
+            UserResponsibilityAssignment.responsibility_id == payload.responsibility_id,
+            UserResponsibilityAssignment.assignment_kind == payload.assignment_kind,
+            UserResponsibilityAssignment.is_active.is_(True),
+        )
+    )
+    existing = existing_result.scalar_one_or_none()
+    if existing:
+        # Bulk configuration is intentionally safe to retry. Returning the
+        # active assignment avoids duplicate rows while preserving its audit
+        # history and original grant date.
+        return {
+            "id": existing.id,
+            "user_id": user_id,
+            "responsibility_id": payload.responsibility_id,
+        }
     assignment = UserResponsibilityAssignment(
         company_id=company_id,
         user_id=user_id,

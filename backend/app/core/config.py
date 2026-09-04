@@ -39,6 +39,11 @@ class Settings(BaseSettings):
     OPENROUTER_API_KEY: str = ""
     NALA_OPENROUTER_API_KEY: str = ""
 
+    # Forecasting safety gates.  Official purchase creation remains disabled
+    # unless an operator explicitly enables it after the procurement controls
+    # and deployment checks are complete.
+    FORECAST_WRITE_ACTIONS_ENABLED: bool = False
+
     # WhatsApp (Evolution API)
     EVOLUTION_API_URL: str = "http://localhost:8080"
     EVOLUTION_API_KEY: str = ""

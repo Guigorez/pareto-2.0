@@ -812,6 +812,62 @@ def get_sop_matrix(
     return SOPMatrixResponse(rows=rows, financials=financials)
 
 
+CONTAINER_40HC_CAPACITY_CBM = 65.0
+
+class SOPConsolidatedMonthTotal(BaseModel):
+    year: int
+    month: int
+    total_purchase_qty: int
+    total_cbm: float
+    container_40hc_count: float
+
+@router.get("/consolidated-monthly-totals", response_model=List[SOPConsolidatedMonthTotal])
+def get_sop_consolidated_monthly_totals(
+    request: Request,
+    start_year: int = Query(...),
+    start_month: int = Query(...),
+    end_year: int = Query(...),
+    end_month: int = Query(...),
+    session: Session = Depends(get_tenant_db_sync)
+):
+    company_id = request.state.company["id"]
+    months_range = get_months_in_range(start_year, start_month, end_year, end_month)
+    
+    targets = session.exec(
+        select(SOPTarget).where(
+            SOPTarget.company_id == company_id,
+            SOPTarget.planned_purchase_qty > 0
+        )
+    ).all()
+    
+    inv_items = session.exec(select(Inventory).where(Inventory.company_id == company_id)).all()
+    inv_by_mat = {item.material_id: item for item in inv_items}
+    
+    totals_by_month = {(y, m): {"qty": 0, "cbm": 0.0} for (y, m) in months_range}
+    
+    for t in targets:
+        k = (t.year, t.month)
+        if k in totals_by_month:
+            inv = inv_by_mat.get(t.material_id)
+            sku = (inv.sku or "").strip() if inv else ""
+            name = inv.product_name if inv else ""
+            unit_cbm = get_unit_cbm_backend(sku, name)
+            totals_by_month[k]["qty"] += t.planned_purchase_qty
+            totals_by_month[k]["cbm"] += t.planned_purchase_qty * unit_cbm
+            
+    res = []
+    for (y, m) in months_range:
+        m_tot = totals_by_month[(y, m)]
+        res.append(SOPConsolidatedMonthTotal(
+            year=y,
+            month=m,
+            total_purchase_qty=m_tot["qty"],
+            total_cbm=round(m_tot["cbm"], 2),
+            container_40hc_count=round(m_tot["cbm"] / CONTAINER_40HC_CAPACITY_CBM, 2)
+        ))
+    return res
+
+
 # --- Targets and Export ---
 
 class TargetUpdateRequest(BaseModel):
@@ -967,18 +1023,18 @@ import calendar
 import re
 
 CBM_CATALOG_BACKEND = {
-    "5000": 0.06037535,
-    "5001": 0.06037535,
+    "5000": 0.06068106,
+    "5001": 0.06068106,
     "5014": 0.05229683,
     "5015": 0.05229683,
-    "5002": 0.03324038,
-    "5003": 0.03324038,
-    "5016": 0.03324038,
-    "5017": 0.03324038,
+    "5002": 0.03323963,
+    "5003": 0.03323963,
+    "5016": 0.03323963,
+    "5017": 0.03323963,
     "5012": 0.02132688,
     "5013": 0.02132688,
-    "5018": 0.0163724,
-    "5019": 0.0163724,
+    "5018": 0.01661078,
+    "5019": 0.01661078,
     "5006": 0.0089125,
     "5007": 0.0089125,
     "5010": 0.0089125,

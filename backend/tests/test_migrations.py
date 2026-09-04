@@ -1,4 +1,4 @@
-"""Regression tests for migration bootstrap and Alembic URL handling."""
+﻿"""Regression tests for migration bootstrap and Alembic URL handling."""
 
 from __future__ import annotations
 
@@ -10,6 +10,7 @@ from pathlib import Path
 
 
 BACKEND_DIR = Path(__file__).resolve().parents[1]
+ALEMBIC_HEAD = "20260903150000"
 
 
 def test_migrate_bootstraps_empty_sqlite_database(tmp_path: Path) -> None:
@@ -36,7 +37,7 @@ def test_migrate_bootstraps_empty_sqlite_database(tmp_path: Path) -> None:
 
     with sqlite3.connect(database_file) as connection:
         version = connection.execute("SELECT version_num FROM alembic_version").fetchone()
-        assert version == ("20260831230000",)
+        assert version == (ALEMBIC_HEAD,)
         unique_indexes = {
             row[1]
             for row in connection.execute("PRAGMA index_list('sale_items')").fetchall()
@@ -70,7 +71,39 @@ def test_migrate_bootstraps_empty_sqlite_database(tmp_path: Path) -> None:
             "task_checklist_templates",
             "task_checklist_template_items",
             "microsoft_integrations",
+            "dre_period_closings",
         } <= tables
+        assert {
+            "forecast_runs",
+            "forecast_points",
+            "forecast_metrics",
+            "forecast_decisions",
+            "forecast_alerts",
+        } <= tables
+        forecast_decision_columns = {
+            row[1]
+            for row in connection.execute(
+                "PRAGMA table_info('forecast_decisions')"
+            ).fetchall()
+        }
+        assert {
+            "purchase_operation_id",
+            "purchase_idempotency_key",
+            "metadata_json",
+        } <= forecast_decision_columns
+        forecast_alert_columns = {
+            row[1]
+            for row in connection.execute(
+                "PRAGMA table_info('forecast_alerts')"
+            ).fetchall()
+        }
+        assert {
+            "revenue_at_risk",
+            "margin_at_risk",
+            "capital_at_risk",
+            "price_source",
+            "data_confidence",
+        } <= forecast_alert_columns
         task_columns = {
             row[1]
             for row in connection.execute("PRAGMA table_info('tasks')").fetchall()
@@ -101,7 +134,23 @@ def test_migrate_bootstraps_empty_sqlite_database(tmp_path: Path) -> None:
             "blocked_at",
             "blocked_by",
             "blocked_reason",
+            "requires_evidence",
+            "waiting_third_party_since",
+            "waiting_third_party_entity",
+            "evidence_protocol",
         } <= task_columns
+        operation_columns = {
+            row[1]
+            for row in connection.execute("PRAGMA table_info('purchase_import_operation')").fetchall()
+        }
+        assert {
+            "approval_status",
+            "submitted_by",
+            "reviewed_by",
+            "review_decision",
+            "approved_total_fob",
+            "approved_total_landed_cost",
+        } <= operation_columns
 
 
 def test_migrate_upgrades_a_database_at_the_previous_head(tmp_path: Path) -> None:
@@ -167,7 +216,7 @@ def test_migrate_upgrades_a_database_at_the_previous_head(tmp_path: Path) -> Non
     assert result.returncode == 0, result.stderr or result.stdout
     with sqlite3.connect(database_file) as connection:
         version = connection.execute("SELECT version_num FROM alembic_version").fetchone()
-        assert version == ("20260831230000",)
+        assert version == (ALEMBIC_HEAD,)
         sales_indexes = {
             row[1]
             for row in connection.execute("PRAGMA index_list('sales')").fetchall()

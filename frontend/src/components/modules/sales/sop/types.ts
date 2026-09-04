@@ -8,6 +8,14 @@ export interface SOPSheet {
     display_order: number;
 }
 
+export interface SOPConsolidatedMonthTotal {
+    year: number;
+    month: number;
+    total_purchase_qty: number;
+    total_cbm: number;
+    container_40hc_count: number;
+}
+
 export interface SOPSheetProduct {
     id: number;
     sheet_id: number;

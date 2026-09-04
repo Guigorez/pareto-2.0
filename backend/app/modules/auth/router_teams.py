@@ -7,9 +7,17 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.database import get_db
 from app.core.dependencies import RequirePermission, get_current_user
 from app.core.permissions import PermissionsRegistry
+from app.modules.audit.service import record_audit_event
 from app.modules.auth.models import Team, TeamCompany, TeamMember
 
 router = APIRouter()
+
+
+def _active_company_id(request: Request) -> int:
+    company = getattr(request.state, "company", None)
+    if not isinstance(company, dict) or company.get("id") is None:
+        raise HTTPException(status_code=400, detail="Contexto de empresa não fornecido.")
+    return int(company["id"])
 
 class TeamCreate(BaseModel):
     name: str
@@ -74,13 +82,65 @@ async def list_teams(db: AsyncSession = Depends(get_db), _: dict = Depends(Requi
     return response
 
 @router.post("/", response_model=TeamResponse)
-async def create_team(payload: TeamCreate, db: AsyncSession = Depends(get_db), _: dict = Depends(RequirePermission(PermissionsRegistry.PAGE_SYSTEM_SETTINGS, "can_edit"))):
+async def create_team(
+    payload: TeamCreate,
+    request: Request,
+    db: AsyncSession = Depends(get_db),
+    actor: dict = Depends(RequirePermission(PermissionsRegistry.PAGE_SYSTEM_SETTINGS, "can_edit")),
+):
+    company_id = _active_company_id(request)
+
     existing = await db.execute(select(Team).where(Team.name == payload.name))
-    if existing.scalars().first():
-        raise HTTPException(400, "Team already exists")
+    team = existing.scalars().first()
+    if team is not None:
+        # Idempotent repair for teams created by the legacy endpoint, which
+        # previously omitted their company projection.
+        mapping = await db.execute(
+            select(TeamCompany).where(
+                TeamCompany.team_id == team.id,
+                TeamCompany.company_id == int(company_id),
+            )
+        )
+        if mapping.scalar_one_or_none() is None:
+            db.add(TeamCompany(team_id=team.id, company_id=int(company_id)))
+            record_audit_event(
+                db,
+                company_id=company_id,
+                actor_type="user",
+                actor_id=actor.get("id"),
+                actor_name_snapshot=actor.get("name"),
+                action="team.company_mapping_repaired",
+                entity_type="team_company",
+                entity_id=f"{team.id}:{company_id}",
+                entity_label_snapshot=team.name,
+                changes={"team_id": team.id, "company_id": company_id},
+                metadata={"route": "legacy_teams"},
+            )
+            await db.commit()
+        return {
+            "id": team.id,
+            "name": team.name,
+            "description": team.description,
+            "member_count": 0,
+        }
         
     team = Team(name=payload.name, description=payload.description)
     db.add(team)
+    await db.flush()
+    db.add(TeamCompany(team_id=team.id, company_id=int(company_id)))
+    record_audit_event(
+        db,
+        company_id=company_id,
+        actor_type="user",
+        actor_id=actor.get("id"),
+        actor_name_snapshot=actor.get("name"),
+        action="team.created",
+        entity_type="team",
+        entity_id=team.id,
+        entity_label_snapshot=team.name,
+        changes={"name": team.name, "description": team.description},
+        metadata={"route": "legacy_teams"},
+    )
     await db.commit()
     await db.refresh(team)
     
@@ -92,12 +152,32 @@ async def create_team(payload: TeamCreate, db: AsyncSession = Depends(get_db), _
     }
 
 @router.delete("/{team_id}")
-async def delete_team(team_id: int, db: AsyncSession = Depends(get_db), _: dict = Depends(RequirePermission(PermissionsRegistry.PAGE_SYSTEM_SETTINGS, "can_delete"))):
+async def delete_team(
+    team_id: int,
+    request: Request,
+    db: AsyncSession = Depends(get_db),
+    actor: dict = Depends(RequirePermission(PermissionsRegistry.PAGE_SYSTEM_SETTINGS, "can_delete")),
+):
     team = await db.get(Team, team_id)
     if not team:
         raise HTTPException(404, "Team not found")
-        
+
+    company_id = _active_company_id(request)
+    team_snapshot = {"name": team.name, "description": team.description}
     await db.execute(text("DELETE FROM team_members WHERE team_id = :tid"), {"tid": team_id})
     await db.delete(team)
+    record_audit_event(
+        db,
+        company_id=company_id,
+        actor_type="user",
+        actor_id=actor.get("id"),
+        actor_name_snapshot=actor.get("name"),
+        action="team.deleted",
+        entity_type="team",
+        entity_id=team_id,
+        entity_label_snapshot=team.name,
+        changes=team_snapshot,
+        metadata={"route": "legacy_teams"},
+    )
     await db.commit()
     return {"message": "Team deleted"}

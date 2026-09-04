@@ -1,8 +1,8 @@
 
 from datetime import datetime
-from typing import List, Optional
+from typing import List, Literal, Optional
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field, field_validator
 
 
 # --- NCM Tax ---
@@ -371,9 +371,40 @@ class SyncToSOPRequest(BaseModel):
     operation_ids: List[int]
     mode: str = "overwrite"
 
+OperationNoteCategory = Literal[
+    "geral",
+    "logistica",
+    "financeiro",
+    "documentos",
+    "urgente",
+]
+
+
 class OperationNoteCreate(BaseModel):
-    content: str
+    content: str = Field(min_length=1, max_length=4000)
+    category: OperationNoteCategory = "geral"
     mentions: str = "[]"
+
+    @field_validator("content")
+    @classmethod
+    def validate_content(cls, value: str) -> str:
+        value = value.strip()
+        if not value:
+            raise ValueError("A mensagem não pode ficar vazia")
+        return value
+
+    @field_validator("mentions")
+    @classmethod
+    def validate_mentions(cls, value: str) -> str:
+        import json
+
+        try:
+            mentions = json.loads(value)
+        except (TypeError, json.JSONDecodeError) as exc:
+            raise ValueError("Menções devem ser uma lista JSON") from exc
+        if not isinstance(mentions, list) or len(mentions) > 20:
+            raise ValueError("Menções devem ser uma lista com até 20 usuários")
+        return json.dumps([str(user_id) for user_id in mentions])
 
 class OperationNoteResponse(BaseModel):
     id: int
@@ -381,11 +412,18 @@ class OperationNoteResponse(BaseModel):
     author_id: str
     author_name: str
     content: str
+    category: OperationNoteCategory = "geral"
     mentions: str
     created_at: datetime
+    edited_at: Optional[datetime] = None
     
     class Config:
         from_attributes = True
+
+
+class OperationChatRealtimeSession(BaseModel):
+    ticket: str
+    expires_in: int
 
 # --- Import Operation ---
 class ImportOperationBase(BaseModel):
@@ -496,6 +534,15 @@ class ImportOperationResponse(ImportOperationBase):
 
     class Config:
         from_attributes = True
+
+class OperationSubmitReviewRequest(BaseModel):
+    notes: Optional[str] = Field(default=None, max_length=2000, description="Observações do solicitante para a revisão.")
+
+
+class OperationReviewDecisionRequest(BaseModel):
+    decision: Literal["approve", "changes_requested", "reopen"] = Field(description="Decisão da supervisão.")
+    notes: Optional[str] = Field(default=None, max_length=2000, description="Parecer técnico ou apontamento de ajustes necessários.")
+
 
 # --- Simulation ---
 class SimulationItem(PurchaseItemBase):

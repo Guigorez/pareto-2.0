@@ -1,3 +1,4 @@
+from app.core.time import utcnow
 
 from typing import List, Optional
 
@@ -612,3 +613,118 @@ async def delete_catalog_item(db: AsyncSession, item_id: int, company_id: int) -
     await db.delete(item)
     await db.flush()
     return True
+
+
+async def submit_operation_for_review(
+    db: AsyncSession,
+    operation_id: int,
+    company_id: int,
+    actor_id: str,
+    notes: Optional[str] = None,
+) -> Optional[ImportOperation]:
+    """Submit an import operation / purchase order for supervisory review."""
+    stmt = (
+        select(ImportOperation)
+        .where(
+            ImportOperation.id == operation_id,
+            ImportOperation.company_id == company_id,
+        )
+        .options(
+            selectinload(ImportOperation.containers).selectinload(PurchaseOrder.items).selectinload(PurchaseItem.variants),
+            selectinload(ImportOperation.items).selectinload(PurchaseItem.variants),
+        )
+    )
+    result = await db.execute(stmt)
+    operation = result.scalars().first()
+    if not operation:
+        return None
+
+    if operation.approval_status in ("approved", "in_review"):
+        raise ValueError(f"A operação já está no estado '{operation.approval_status}'.")
+
+    now = utcnow()
+    operation.approval_status = "in_review"
+    operation.submitted_by = actor_id
+    operation.submitted_at = now
+    operation.submission_notes = notes
+    operation.review_decision = None
+    operation.updated_at = now
+
+    db.add(operation)
+    await db.flush()
+    await db.refresh(operation)
+    return operation
+
+
+async def decide_operation_review(
+    db: AsyncSession,
+    operation_id: int,
+    company_id: int,
+    decision: str,
+    actor_id: str,
+    actor_role: Optional[str] = None,
+    notes: Optional[str] = None,
+    is_superuser: bool = False,
+) -> Optional[ImportOperation]:
+    """Approve, request changes or reopen an import operation review."""
+    stmt = (
+        select(ImportOperation)
+        .where(
+            ImportOperation.id == operation_id,
+            ImportOperation.company_id == company_id,
+        )
+        .options(
+            selectinload(ImportOperation.containers).selectinload(PurchaseOrder.items).selectinload(PurchaseItem.variants),
+            selectinload(ImportOperation.items).selectinload(PurchaseItem.variants),
+        )
+    )
+    result = await db.execute(stmt)
+    operation = result.scalars().first()
+    if not operation:
+        return None
+
+    now = utcnow()
+
+    if decision == "approve":
+        # Anti-self-approval rule: submitter cannot approve their own purchase order
+        if not is_superuser and actor_role != "admin" and operation.submitted_by and operation.submitted_by == actor_id:
+            raise PermissionError("A pessoa que preparou e submeteu a operação de compras não pode autoaprovar.")
+
+        # Calculate totals snapshot
+        total_fob = sum(
+            float(getattr(item, "total_fob", 0.0) or (getattr(item, "quantity", 0) * getattr(item, "unit_fob", 0.0)))
+            for item in (operation.items or [])
+        )
+        total_cif = sum(float(getattr(order, "total_cif", 0.0) or 0.0) for order in (operation.containers or []))
+        total_landed = sum(float(getattr(order, "final_total_cost", 0.0) or 0.0) for order in (operation.containers or []))
+
+        operation.approval_status = "approved"
+        operation.approved_total_fob = round(total_fob, 2)
+        operation.approved_total_cif = round(total_cif, 2)
+        operation.approved_total_landed_cost = round(total_landed, 2)
+        operation.approved_exchange_rate = float(operation.exchange_rate or 1.0)
+        operation.reviewed_by = actor_id
+        operation.reviewed_at = now
+        operation.review_decision = "approved"
+        operation.review_notes = notes
+
+    elif decision == "changes_requested":
+        operation.approval_status = "changes_requested"
+        operation.reviewed_by = actor_id
+        operation.reviewed_at = now
+        operation.review_decision = "changes_requested"
+        operation.review_notes = notes
+
+    elif decision == "reopen":
+        operation.approval_status = "draft"
+        operation.review_decision = "reopened"
+        operation.review_notes = notes
+
+    else:
+        raise ValueError(f"Decisão de revisão inválida: {decision}")
+
+    operation.updated_at = now
+    db.add(operation)
+    await db.flush()
+    await db.refresh(operation)
+    return operation

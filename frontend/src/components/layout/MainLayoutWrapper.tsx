@@ -73,12 +73,15 @@ export default function MainLayoutWrapper({
     pathname.startsWith("/financeiro/lancamentos") ||
     pathname.startsWith("/configuracoes") ||
     pathname.startsWith("/vendas/inventario") ||
+    pathname.startsWith("/operacoes/inventario") ||
+    pathname.startsWith("/operacoes/lisalog") ||
     pathname.startsWith("/vendas/luneta") ||
     pathname.startsWith("/vendas/planejamento") ||
     pathname.startsWith("/marketing") ||
     pathname.startsWith("/compras") ||
     pathname.startsWith("/tarefas") ||
     pathname === "/vendas/assistencia" ||
+    pathname === "/operacoes/assistencia" ||
     pathname === "/vendas";
 
   const { contentLayout, sidebarVariant, sidebarCollapse } = config;
@@ -157,7 +160,7 @@ export default function MainLayoutWrapper({
         <main
           className={cn(
             "flex-1 overflow-x-clip",
-            pathname === "/vendas"
+            pathname.startsWith("/vendas")
               ? "p-3 sm:p-4 md:pl-1.5 md:pr-1.5 md:pb-8 md:pt-4"
               : "p-3 sm:p-4 md:p-6"
           )}

@@ -27,6 +27,63 @@ _request_context: ContextVar[dict[str, str | None] | None] = ContextVar(
 )
 
 
+def _safe_route_label(request: Request) -> str:
+    route = request.scope.get("route")
+    route_template = getattr(route, "path", None)
+    if route_template:
+        return str(route_template)[:128]
+
+    from app.modules.observability.metrics import normalize_path
+
+    return normalize_path(request.url.path)[:128]
+
+
+async def _record_access_denied(request: Request) -> None:
+    """Persist a minimal 403 event without joining the failed request txn."""
+
+    company = getattr(request.state, "company", None)
+    user = getattr(request.state, "user", None)
+    if not isinstance(company, dict) or company.get("id") is None:
+        return
+    if not isinstance(user, dict) or user.get("id") is None:
+        return
+
+    try:
+        from app.core.database import async_session_factory
+        from app.modules.audit.service import record_audit_event
+
+        route_label = _safe_route_label(request)
+        async with async_session_factory() as session:
+            record_audit_event(
+                session,
+                company_id=int(company["id"]),
+                actor_type="user",
+                actor_id=str(user["id"]),
+                actor_name_snapshot=user.get("name"),
+                action="security.access_denied",
+                entity_type="route",
+                entity_id=route_label,
+                entity_label_snapshot=route_label,
+                outcome="denied",
+                reason="HTTP 403",
+                metadata={
+                    "method": request.method,
+                    "status_code": 403,
+                },
+                source_client="web",
+                request_id=getattr(request.state, "request_id", None),
+                deployment_sha=getattr(request.state, "deployment_sha", None),
+            )
+            await session.commit()
+    except Exception:
+        # A failed audit write must never turn an authorization denial into a
+        # 500 or hide the original response from the caller.
+        logger.exception(
+            "audit.access_denied_record_failed",
+            path=_safe_route_label(request),
+        )
+
+
 def resolve_request_id(candidate: str | None) -> str:
     """Accept a safe upstream correlation id or generate one locally."""
 
@@ -88,6 +145,8 @@ class RequestContextMiddleware(BaseHTTPMiddleware):
         try:
             response = await call_next(request)
             response.headers.setdefault("X-Request-ID", request_id)
+            if response.status_code == 403:
+                await _record_access_denied(request)
             return response
         except Exception:
             logger.exception(

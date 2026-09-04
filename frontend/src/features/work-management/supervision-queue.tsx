@@ -5,11 +5,12 @@ import { AlertCircle, CalendarClock, CheckCircle2, CircleAlert, UserRound } from
 import { Button } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
 
-import type { WorkItem } from "./types"
+import type { TaskRedistributionSuggestion, WorkItem } from "./types"
 import { formatDueDate, isOverdue } from "./work-config"
 
 interface SupervisionQueueProps {
   items: WorkItem[]
+  suggestions?: TaskRedistributionSuggestion[]
   onOpen: (item: WorkItem) => void
 }
 
@@ -26,8 +27,10 @@ function reasonFor(item: WorkItem): { label: string; icon: typeof AlertCircle; c
   return { label: "Atrasada", icon: CalendarClock, className: "text-rose-600 dark:text-rose-400" }
 }
 
-export function SupervisionQueue({ items, onOpen }: SupervisionQueueProps) {
+export function SupervisionQueue({ items, suggestions = [], onOpen }: SupervisionQueueProps) {
   if (items.length === 0) return null
+
+  const suggestionsByTask = new Map(suggestions.map((suggestion) => [suggestion.task_id, suggestion]))
 
   const pending = items.filter((item) => item.approval_state === "pending").length
   const blocked = items.filter((item) => item.status === "blocked").length
@@ -52,6 +55,8 @@ export function SupervisionQueue({ items, onOpen }: SupervisionQueueProps) {
         {items.slice(0, 5).map((item) => {
           const reason = reasonFor(item)
           const Icon = reason.icon
+          const suggestion = suggestionsByTask.get(item.id)
+          const suggestedCandidates = suggestion?.candidates.slice(0, 2) ?? []
           return (
             <Button
               key={item.id}
@@ -66,6 +71,11 @@ export function SupervisionQueue({ items, onOpen }: SupervisionQueueProps) {
                   <Icon className="size-3" /> {reason.label}
                   {item.due_date ? <span className="font-normal text-muted-foreground">· {formatDueDate(item.due_date)}</span> : null}
                 </span>
+                {suggestedCandidates.length > 0 ? (
+                  <span className="mt-1 block truncate text-[11px] font-normal text-muted-foreground">
+                    Sugestão de distribuição: {suggestedCandidates.map((candidate) => `${candidate.name} (${candidate.active_tasks})`).join(" · ")}
+                  </span>
+                ) : null}
               </span>
               <span className="shrink-0 text-[11px] font-medium text-muted-foreground">Abrir →</span>
             </Button>

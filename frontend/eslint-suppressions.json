@@ -14,14 +14,6 @@
       "count": 1
     }
   },
-  "src/app/vendas/assistencia/page.tsx": {
-    "react-hooks/refs": {
-      "count": 1
-    },
-    "react/no-unescaped-entities": {
-      "count": 1
-    }
-  },
   "src/app/vendas/lisalog/LisaLogPage.tsx": {
     "@typescript-eslint/no-explicit-any": {
       "count": 3
@@ -56,9 +48,6 @@
     }
   },
   "src/components/CommandPalette.tsx": {
-    "prefer-const": {
-      "count": 1
-    },
     "react/no-unescaped-entities": {
       "count": 2
     }
@@ -75,7 +64,7 @@
   },
   "src/components/layout/Sidebar.tsx": {
     "@typescript-eslint/no-explicit-any": {
-      "count": 12
+      "count": 10
     },
     "react-hooks/set-state-in-effect": {
       "count": 2
@@ -187,9 +176,6 @@
     }
   },
   "src/components/modules/purchases/OperationDetail.tsx": {
-    "@typescript-eslint/no-explicit-any": {
-      "count": 3
-    },
     "react-hooks/set-state-in-effect": {
       "count": 1
     }

@@ -11,15 +11,17 @@ Aggregates data from multiple sources to build the income statement:
 from __future__ import annotations
 
 import calendar
-from datetime import date
+from datetime import date, datetime
+from decimal import Decimal
 from typing import Dict, List, Optional, Tuple
 
 from sqlalchemy import func, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.time import utcnow
 from app.modules.config.models import AppConfig
 from app.modules.finance.marketplace.models import MarketplaceSalesRecord
-from app.modules.finance.models import DRESubcategoryDefinition, FinancialPosting
+from app.modules.finance.models import DREPeriodClosing, DRESubcategoryDefinition, FinancialPosting
 from app.modules.inventory.models import Inventory
 from app.modules.refunds.models import Refund
 from app.modules.sales.models import AdSpend, Sale, SaleItem
@@ -36,7 +38,9 @@ from .dre_schemas import (
     DRELineComparative,
     DRELineItem,
     DREMonthColumn,
+    DREPeriodClosingResponse,
     DREResponse,
+    DREYearSummaryItem,
 )
 
 MONTH_NAMES_PT = [
@@ -855,3 +859,202 @@ class DREService:
             period_labels=period_labels,
             blocks=comparative_blocks,
         )
+
+    # -----------------------------------------------------------------------
+    # DRE Period Closing & Supervisory Approval Lifecycle
+    # -----------------------------------------------------------------------
+
+    @classmethod
+    async def get_period_closing(
+        cls,
+        session: AsyncSession,
+        company_id: int,
+        year: int,
+        month: int,
+    ) -> Optional[DREPeriodClosing]:
+        stmt = select(DREPeriodClosing).where(
+            DREPeriodClosing.company_id == company_id,
+            DREPeriodClosing.year == year,
+            DREPeriodClosing.month == month,
+        )
+        result = await session.execute(stmt)
+        return result.scalars().first()
+
+    @classmethod
+    async def get_or_create_period_closing(
+        cls,
+        session: AsyncSession,
+        company_id: int,
+        year: int,
+        month: int,
+    ) -> DREPeriodClosing:
+        closing = await cls.get_period_closing(session, company_id, year, month)
+        if not closing:
+            closing = DREPeriodClosing(
+                company_id=company_id,
+                year=year,
+                month=month,
+                status="draft",
+            )
+            session.add(closing)
+            await session.flush()
+        return closing
+
+    @classmethod
+    async def list_year_closings(
+        cls,
+        session: AsyncSession,
+        company_id: int,
+        year: int,
+    ) -> List[DREYearSummaryItem]:
+        stmt = select(DREPeriodClosing).where(
+            DREPeriodClosing.company_id == company_id,
+            DREPeriodClosing.year == year,
+        )
+        result = await session.execute(stmt)
+        closings_by_month = {c.month: c for c in result.scalars().all()}
+
+        items: List[DREYearSummaryItem] = []
+        for month in range(1, 13):
+            closing = closings_by_month.get(month)
+            status = closing.status if closing else "draft"
+            month_label = MONTH_NAMES_PT[month] if 1 <= month < len(MONTH_NAMES_PT) else f"Mês {month}"
+            items.append(
+                DREYearSummaryItem(
+                    year=year,
+                    month=month,
+                    month_name=month_label,
+                    status=status,
+                    net_revenue=float(closing.net_revenue_snapshot) if closing and closing.net_revenue_snapshot is not None else None,
+                    net_income=float(closing.net_profit_snapshot) if closing and closing.net_profit_snapshot is not None else None,
+                    profit_margin=float(closing.margin_snapshot) if closing and closing.margin_snapshot is not None else None,
+                    closing=DREPeriodClosingResponse.model_validate(closing) if closing else None,
+                )
+            )
+        return items
+
+    @classmethod
+    async def submit_for_review(
+        cls,
+        session: AsyncSession,
+        company_id: int,
+        year: int,
+        month: int,
+        *,
+        actor_id: str,
+        actor_name: Optional[str] = None,
+        notes: Optional[str] = None,
+        exclude_air_fryer: bool = False,
+    ) -> DREPeriodClosing:
+        closing = await cls.get_or_create_period_closing(session, company_id, year, month)
+        if closing.status == "presented":
+            raise ValueError("Esta DRE já foi apresentada e está travada.")
+        if closing.status == "in_review":
+            raise ValueError("Esta DRE já está em processo de revisão.")
+
+        # Compute current DRE numbers for snapshot
+        computed = await cls._compute_single(
+            session=session,
+            company_id=company_id,
+            year=year,
+            month=month,
+            taxes_mode="auto",
+            exclude_air_fryer=exclude_air_fryer,
+        )
+
+        closing.status = "in_review"
+        closing.submitted_by = actor_id
+        closing.submitted_by_name = actor_name
+        closing.submitted_at = utcnow()
+        closing.review_decision = None
+        if notes:
+            closing.review_notes = notes
+
+        # Update snapshot
+        closing.net_revenue_snapshot = Decimal(str(round(computed["net_revenue"], 2)))
+        closing.net_profit_snapshot = Decimal(str(round(computed["net_income"], 2)))
+        closing.margin_snapshot = Decimal(str(round(computed["net_margin_percent"], 2)))
+        closing.updated_at = utcnow()
+
+        session.add(closing)
+        await session.flush()
+        return closing
+
+    @classmethod
+    async def decide_review(
+        cls,
+        session: AsyncSession,
+        company_id: int,
+        year: int,
+        month: int,
+        *,
+        decision: str,
+        notes: Optional[str] = None,
+        actor_id: str,
+        actor_name: Optional[str] = None,
+        is_admin: bool = False,
+    ) -> DREPeriodClosing:
+        closing = await cls.get_period_closing(session, company_id, year, month)
+        if not closing or closing.status not in {"in_review", "approved", "changes_requested"}:
+            if not closing and decision == "reopen":
+                closing = await cls.get_or_create_period_closing(session, company_id, year, month)
+            else:
+                raise ValueError("Não há uma revisão pendente ou ativa para este período da DRE.")
+
+        if closing.status == "presented":
+            raise ValueError("Esta DRE já foi apresentada e não pode ser alterada sem reabertura.")
+
+        if not is_admin and actor_id and closing.submitted_by == actor_id and decision == "approve":
+            raise PermissionError("A pessoa que preparou e enviou a DRE não pode autoaprovar.")
+
+        if decision == "approve":
+            closing.status = "approved"
+            closing.review_decision = "approved"
+        elif decision == "changes_requested":
+            closing.status = "changes_requested"
+            closing.review_decision = "changes_requested"
+        elif decision == "reopen":
+            closing.status = "draft"
+            closing.review_decision = "reopened"
+        else:
+            raise ValueError(f"Decisão inválida: {decision}")
+
+        closing.reviewed_by = actor_id
+        closing.reviewed_by_name = actor_name
+        closing.reviewed_at = utcnow()
+        if notes:
+            closing.review_notes = notes
+        closing.updated_at = utcnow()
+
+        session.add(closing)
+        await session.flush()
+        return closing
+
+    @classmethod
+    async def mark_as_presented(
+        cls,
+        session: AsyncSession,
+        company_id: int,
+        year: int,
+        month: int,
+        *,
+        actor_id: str,
+        actor_name: Optional[str] = None,
+        notes: Optional[str] = None,
+    ) -> DREPeriodClosing:
+        closing = await cls.get_period_closing(session, company_id, year, month)
+        if not closing or closing.status != "approved":
+            raise ValueError("A DRE precisa estar previamente aprovada para ser marcada como apresentada.")
+
+        closing.status = "presented"
+        closing.presented_by = actor_id
+        closing.presented_by_name = actor_name
+        closing.presented_at = utcnow()
+        if notes:
+            closing.review_notes = f"{closing.review_notes}\n[Apresentação]: {notes}" if closing.review_notes else notes
+        closing.updated_at = utcnow()
+
+        session.add(closing)
+        await session.flush()
+        return closing
+

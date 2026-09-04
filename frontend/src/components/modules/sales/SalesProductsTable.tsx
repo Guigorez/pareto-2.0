@@ -254,12 +254,12 @@ export const SalesProductsTable = memo(function SalesProductsTable({
                                             </td>
                                             <td className="px-6 py-3.5 text-left">
                                                 <span className={cn(
-                                                    'inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold border',
+                                                    'inline-flex items-center justify-center w-[64px] py-0.5 rounded-full text-[11px] font-semibold font-mono tabular-nums border text-center shadow-2xs',
                                                     margin >= 15
-                                                        ? 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-400 dark:border-emerald-800/40'
+                                                        ? 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border-emerald-500/20'
                                                         : margin > 0
-                                                            ? 'bg-blue-50 text-blue-700 border-blue-200 dark:bg-blue-950/40 dark:text-blue-400 dark:border-blue-800/40'
-                                                            : 'bg-rose-50 text-rose-700 border-rose-200 dark:bg-rose-950/40 dark:text-rose-400 dark:border-rose-800/40',
+                                                            ? 'bg-blue-500/10 text-blue-700 dark:text-blue-400 border-blue-500/20'
+                                                            : 'bg-rose-500/10 text-rose-700 dark:text-rose-400 border-rose-500/20',
                                                 )}>
                                                     {margin.toFixed(1)}%
                                                 </span>
@@ -318,12 +318,12 @@ export const SalesProductsTable = memo(function SalesProductsTable({
                                                 <p className="mt-0.5 truncate text-xs font-mono text-muted-foreground">{product.product_sku || `SKU-${startIndex + index + 1}`}</p>
                                             </div>
                                             <span className={cn(
-                                                'shrink-0 rounded-full border px-2 py-1 text-xs font-semibold tabular-nums',
+                                                'shrink-0 inline-flex items-center justify-center min-w-[58px] rounded-full border px-2 py-0.5 text-xs font-semibold font-mono tabular-nums shadow-2xs',
                                                 margin >= 15
-                                                    ? 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-400 dark:border-emerald-800/40'
+                                                    ? 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border-emerald-500/20'
                                                     : margin > 0
-                                                        ? 'bg-blue-50 text-blue-700 border-blue-200 dark:bg-blue-950/40 dark:text-blue-400 dark:border-blue-800/40'
-                                                        : 'bg-rose-50 text-rose-700 border-rose-200 dark:bg-rose-950/40 dark:text-rose-400 dark:border-rose-800/40',
+                                                        ? 'bg-blue-500/10 text-blue-700 dark:text-blue-400 border-blue-500/20'
+                                                        : 'bg-rose-500/10 text-rose-700 dark:text-rose-400 border-rose-500/20',
                                             )}>
                                                 {margin.toFixed(1)}%
                                             </span>

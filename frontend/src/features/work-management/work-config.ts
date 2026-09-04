@@ -31,6 +31,12 @@ export const WORKFLOW_COLUMNS: WorkflowColumn[] = [
     wipLimit: 5,
   },
   {
+    id: "waiting_third_party",
+    label: "Aguardando terceiro",
+    description: "Aguardando resposta ou retorno externo",
+    dotClassName: "bg-orange-500",
+  },
+  {
     id: "review",
     label: "Em revisão",
     description: "Aguardando validação ou aprovação",

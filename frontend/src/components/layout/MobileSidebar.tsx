@@ -70,8 +70,13 @@ export function MobileSidebar() {
     if (href === "/vendas") {
       // Marketplace is a legacy URL whose destination now belongs to the
       // Comercial dashboard, so keep that dashboard highlighted.
-      const salesSiblings = ["/vendas/luneta", "/vendas/viabilidade-margem", "/vendas/inventario", "/vendas/planejamento", "/vendas/lisalog", "/vendas/assistencia"];
+      const salesSiblings = ["/vendas/luneta", "/vendas/viabilidade-margem", "/vendas/planejamento"];
       return pathname === "/vendas" || (pathname.startsWith("/vendas") && !salesSiblings.some(s => pathname.startsWith(s)));
+    }
+
+    if (href === "/operacoes") {
+      const operationsSiblings = ["/operacoes/inventario", "/operacoes/lisalog", "/operacoes/assistencia"];
+      return pathname === "/operacoes" || (pathname.startsWith("/operacoes") && !operationsSiblings.some(s => pathname.startsWith(s)));
     }
     
     if (href === "/marketing") {

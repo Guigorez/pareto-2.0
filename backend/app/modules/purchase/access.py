@@ -1,4 +1,4 @@
-"""Authorization helpers for procurement and import operations."""
+﻿"""Authorization helpers for procurement and import operations."""
 
 from fastapi import Request
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -10,7 +10,7 @@ async def require_procurement_capability(
     request: Request,
     session: AsyncSession,
     capability: str,
-) -> None:
+) -> dict:
     """Require a procurement capability for the current company/team.
 
     Legacy procurement records are company-owned today, so a grant attached
@@ -18,7 +18,7 @@ async def require_procurement_capability(
     team column.
     """
 
-    await require_capability(
+    return await require_capability(
         request,
         session,
         capability,

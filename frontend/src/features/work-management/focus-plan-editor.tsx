@@ -17,6 +17,8 @@ import {
 } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
 import { Textarea } from "@/components/ui/textarea"
+import { useUserContext } from "@/context/UserContext"
+import { useMyEffectiveAccess } from "@/hooks/use-organization"
 import { cn } from "@/lib/utils"
 
 import type {
@@ -36,13 +38,14 @@ interface FocusPlanEditorProps {
 
 interface FocusPlanFormProps extends FocusPlanEditorProps {
   onSaved: () => void
+  canSuggestAi: boolean
 }
 
 function newId(prefix: string): string {
   return `${prefix}-${crypto.randomUUID()}`
 }
 
-function FocusPlanForm({ date, plan, onSaved }: FocusPlanFormProps) {
+function FocusPlanForm({ date, plan, onSaved, canSuggestAi }: FocusPlanFormProps) {
   const [objective, setObjective] = useState(plan.objective)
   const [nextAction, setNextAction] = useState(plan.next_action ?? "")
   const [criteria, setCriteria] = useState<FocusCompletionCriterion[]>(plan.completion_criteria)
@@ -155,7 +158,8 @@ function FocusPlanForm({ date, plan, onSaved }: FocusPlanFormProps) {
               size="sm"
               variant="outline"
               onClick={handleSuggest}
-              disabled={suggestionMutation.isPending || mutation.isPending}
+              disabled={!canSuggestAi || suggestionMutation.isPending || mutation.isPending}
+              title={canSuggestAi ? "Pedir uma sugestão de execução" : "Você não tem permissão para usar o copiloto de IA"}
               className="h-8 gap-1.5 border-violet-300 bg-background text-[11px] text-violet-700 hover:bg-violet-100 dark:border-violet-800 dark:text-violet-300 dark:hover:bg-violet-950/50"
             >
               {suggestionMutation.isPending ? <Loader2 className="size-3.5 animate-spin" /> : <Sparkles className="size-3.5" />}
@@ -279,6 +283,11 @@ function FocusPlanForm({ date, plan, onSaved }: FocusPlanFormProps) {
 
 export function FocusPlanEditor({ date, plan, dark = true }: FocusPlanEditorProps) {
   const [open, setOpen] = useState(false)
+  const { currentUser } = useUserContext()
+  const accessQuery = useMyEffectiveAccess(Boolean(currentUser))
+  const canSuggestAi = Boolean(
+    currentUser?.is_superuser || accessQuery.data?.capabilities.includes("tasks.focus_ai_suggest"),
+  )
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
@@ -297,7 +306,13 @@ export function FocusPlanEditor({ date, plan, dark = true }: FocusPlanEditorProp
           <DialogTitle>Plano de execução</DialogTitle>
           <DialogDescription>Defina o caminho e as provas necessárias para concluir esta atividade.</DialogDescription>
         </DialogHeader>
-        <FocusPlanForm key={`${plan.task_id}:${plan.version}`} date={date} plan={plan} onSaved={() => setOpen(false)} />
+        <FocusPlanForm
+          key={`${plan.task_id}:${plan.version}`}
+          date={date}
+          plan={plan}
+          canSuggestAi={canSuggestAi}
+          onSaved={() => setOpen(false)}
+        />
       </DialogContent>
     </Dialog>
   )

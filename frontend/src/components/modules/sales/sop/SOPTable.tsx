@@ -24,13 +24,13 @@ import {
   Eraser,
   ChevronLeft,
   ChevronRight,
-  Copy
+  Copy,
+  Save
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
-import { Save } from "lucide-react";
 import { SOPScenarioSimulator } from "./SOPScenarioSimulator";
-import { SOPMatrixRow, SOPMonthData, SOPSheet, NalaMonthlyAdjustment } from "./types";
+import { SOPMatrixRow, SOPMonthData, SOPSheet, NalaMonthlyAdjustment, SOPConsolidatedMonthTotal } from "./types";
 import { 
   getProductCbmMetrics, 
   calculatePurchaseCbm, 
@@ -68,6 +68,8 @@ interface SOPTableProps {
   isNalaPreviewActive?: boolean;
   nalaAdjustmentsMap?: Map<string, NalaMonthlyAdjustment>;
   nalaModifiedPeriodsSet?: Set<string>;
+  consolidatedTotals?: SOPConsolidatedMonthTotal[];
+  activeSheetName?: string;
 }
 
 export type HighlightColor = "yellow" | "purple" | "blue" | "emerald" | "rose";
@@ -237,6 +239,62 @@ function getStockHealth(projectedStock: number, targetSales: number) {
     coverageDays: days,
     coverageMonths: coverage,
   };
+}
+
+function getEffectivePurchase(
+  row: SOPMatrixRow,
+  month: SOPMonthData,
+  isNalaPreviewActive?: boolean,
+  nalaAdjustmentsMap?: Map<string, NalaMonthlyAdjustment>,
+) {
+  const nalaKey = `${row.material_id}-${month.year}-${month.month}`;
+  const nalaAdjustment = nalaAdjustmentsMap?.get(nalaKey);
+  const hasNalaAdjustment = Boolean(
+    isNalaPreviewActive
+    && nalaAdjustment
+    && nalaAdjustment.suggested_purchase_qty !== month.planned_purchase_qty,
+  );
+  return hasNalaAdjustment
+    ? nalaAdjustment!.suggested_purchase_qty
+    : month.planned_purchase_qty;
+}
+
+function getTargetSales(
+  month: SOPMonthData,
+  currentYear: number,
+  currentMonth: number,
+  simulationPercent?: number,
+) {
+  const isPast = month.year < currentYear
+    || (month.year === currentYear && month.month < currentMonth);
+  if (isPast) return month.consolidated_qty;
+  return simulationPercent !== 0
+    ? Math.max(0, Math.round((month.target_qty || 0) * (1 + (simulationPercent || 0) / 100)))
+    : month.target_qty;
+}
+
+function getRunningStock(
+  row: SOPMatrixRow,
+  monthIndex: number,
+  currentYear: number,
+  currentMonth: number,
+  isNalaPreviewActive?: boolean,
+  nalaAdjustmentsMap?: Map<string, NalaMonthlyAdjustment>,
+  simulationPercent?: number,
+) {
+  return row.months.slice(0, monthIndex + 1).reduce((stock, month, index, months) => {
+    const purchase = getEffectivePurchase(row, month, isNalaPreviewActive, nalaAdjustmentsMap);
+    if (index === 0) return row.initial_stock + purchase;
+
+    const previousMonth = months[index - 1];
+    const previousSales = getTargetSales(
+      previousMonth,
+      currentYear,
+      currentMonth,
+      simulationPercent,
+    );
+    return Math.max(0, stock - previousSales) + purchase;
+  }, row.initial_stock);
 }
 
 // ══════════════════════════════════════════════════════════════════════════
@@ -516,8 +574,14 @@ const CommercialRow = memo(function CommercialRow({
                           target_qty: parseInt(e.target.value) || 0,
                         })
                       }
-                      onClick={(e) => isHighlightToolActive && e.stopPropagation()}
-                      className="w-full text-center text-[12px] font-mono font-bold text-blue-800 dark:text-blue-300 bg-transparent border-0 outline-none tabular-nums p-0 leading-none"
+                      onFocus={(e) => e.stopPropagation()}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        if (isHighlightToolActive) {
+                          onToggleCellHighlight(cellKey);
+                        }
+                      }}
+                      className="w-full text-center text-[12px] font-mono font-bold text-blue-800 dark:text-blue-300 bg-transparent border-0 outline-none tabular-nums p-0 leading-none cursor-text"
                       placeholder="0"
                       title="Meta de Vendas (unidades)"
                     />
@@ -540,8 +604,14 @@ const CommercialRow = memo(function CommercialRow({
                             target_price: parseFloat(e.target.value) || 0,
                           })
                         }
-                        onClick={(e) => e.stopPropagation()}
-                        className="w-14 text-center bg-transparent border-0 outline-none font-mono text-foreground/80 hover:text-foreground focus:text-foreground focus:bg-background/80 focus:ring-1 focus:ring-primary/40 rounded px-0.5 tabular-nums text-[9.5px]"
+                        onFocus={(e) => e.stopPropagation()}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          if (isHighlightToolActive) {
+                            onToggleCellHighlight(cellKey);
+                          }
+                        }}
+                        className="w-14 text-center bg-transparent border-0 outline-none font-mono text-foreground/80 hover:text-foreground focus:text-foreground focus:bg-background/80 focus:ring-1 focus:ring-primary/40 rounded px-0.5 tabular-nums text-[9.5px] cursor-text"
                         placeholder="0,00"
                         title="Preço de Venda Unitário (R$)"
                       />
@@ -553,6 +623,8 @@ const CommercialRow = memo(function CommercialRow({
               {/* Exact White Card Popover */}
               <PopoverContent
                 side="top"
+                onOpenAutoFocus={(e) => e.preventDefault()}
+                onCloseAutoFocus={(e) => e.preventDefault()}
                 className="w-76 p-4 text-xs shadow-2xl border-border bg-white dark:bg-zinc-900 text-foreground space-y-3 rounded-xl z-50 font-sans"
               >
                 <div className="flex items-center justify-between border-b border-border/60 pb-2">
@@ -838,8 +910,6 @@ const SupplyRow = memo(function SupplyRow({
   onToggleCellHighlight: (key: string) => void;
   onUpdateMonth: (materialId: number, year: number, month: number, updates: Partial<SOPMonthData>) => void;
 }) {
-  let runningStock = row.initial_stock;
-
   return (
     <tr
       className={cn(
@@ -874,18 +944,15 @@ const SupplyRow = memo(function SupplyRow({
           ? Math.max(0, Math.round((m.target_qty || 0) * (1 + simulationPercent / 100)))
           : m.target_qty;
 
-        if (mIdx === 0) {
-          runningStock = row.initial_stock + effectivePurchase;
-        } else {
-          const prevM = row.months[mIdx - 1];
-          const prevIsPast = prevM.year < currentYear || (prevM.year === currentYear && prevM.month < currentMonth);
-          const prevSales = prevIsPast
-            ? prevM.consolidated_qty
-            : simulationPercent !== 0
-            ? Math.max(0, Math.round((prevM.target_qty || 0) * (1 + simulationPercent / 100)))
-            : prevM.target_qty;
-          runningStock = Math.max(0, runningStock - prevSales) + effectivePurchase;
-        }
+        const runningStock = getRunningStock(
+          row,
+          mIdx,
+          currentYear,
+          currentMonth,
+          isNalaPreviewActive,
+          nalaAdjustmentsMap,
+          simulationPercent,
+        );
 
         const effectiveProjectedStock = isNalaPreviewActive || simulationPercent !== 0 ? runningStock : m.projected_stock;
         const health = getStockHealth(effectiveProjectedStock, targetSales);
@@ -970,7 +1037,7 @@ const SupplyRow = memo(function SupplyRow({
                         ) : (
                           <Boxes className="w-2.5 h-2.5 text-indigo-200 shrink-0" />
                         )}
-                        <span>+{effectivePurchase}</span>
+                        <span>+{effectivePurchase.toLocaleString("pt-BR")}</span>
                         <span
                           className={cn(
                             "text-[7.5px] px-1 py-0 rounded font-sans uppercase font-medium tracking-tight",
@@ -981,19 +1048,9 @@ const SupplyRow = memo(function SupplyRow({
                         </span>
                       </span>
                     ) : (
-                      <input
-                        type="number"
-                        value={m.planned_purchase_qty || ""}
-                        onChange={(e) =>
-                          onUpdateMonth(row.material_id, m.year, m.month, {
-                            planned_purchase_qty: parseInt(e.target.value) || 0,
-                          })
-                        }
-                        onClick={(e) => isHighlightToolActive && e.stopPropagation()}
-                        className="w-full text-center text-[9px] font-mono text-transparent hover:text-foreground/70 focus:text-foreground hover:bg-black/10 dark:hover:bg-white/10 rounded transition-colors border-0 outline-none p-0 cursor-text leading-tight"
-                        placeholder=""
-                        title="Clique para adicionar compra planejada (unidades)"
-                      />
+                      <span className="text-[9.5px] font-mono text-muted-foreground/50 hover:text-foreground/90 transition-colors cursor-pointer py-0.5 px-1 rounded hover:bg-black/5 dark:hover:bg-white/10">
+                        + Compra
+                      </span>
                     )}
                   </div>
                 </div>
@@ -1001,7 +1058,9 @@ const SupplyRow = memo(function SupplyRow({
 
               <PopoverContent
                 side="top"
-                className="w-84 p-4 text-xs shadow-2xl border-border bg-white dark:bg-zinc-900 text-foreground space-y-3 rounded-xl z-50 font-sans"
+                onOpenAutoFocus={(e) => e.preventDefault()}
+                onCloseAutoFocus={(e) => e.preventDefault()}
+                className="w-88 p-4 text-xs shadow-2xl border-border bg-white dark:bg-zinc-900 text-foreground space-y-3 rounded-xl z-50 font-sans"
               >
                 <div className="flex items-center justify-between border-b border-border/60 pb-2">
                   <div className="flex items-center gap-1.5 font-bold text-foreground text-xs">
@@ -1022,6 +1081,63 @@ const SupplyRow = memo(function SupplyRow({
                   >
                     {health.label}
                   </span>
+                </div>
+
+                {/* ── CAMPO DE ENTRADA / EDIÇÃO DIRETA DE COMPRA PLANEJADA ── */}
+                <div className="p-2.5 bg-slate-50 dark:bg-zinc-800/80 rounded-xl border border-border/70 space-y-2">
+                  <div className="flex items-center justify-between">
+                    <label className="text-[11px] font-bold text-foreground flex items-center gap-1.5">
+                      <Package className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
+                      <span>Chegada de Compras (Unidades):</span>
+                    </label>
+                    {effectivePurchase > 0 && (
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        type="button"
+                        onClick={() =>
+                          onUpdateMonth(row.material_id, m.year, m.month, {
+                            planned_purchase_qty: 0,
+                          })
+                        }
+                        className="h-5 px-1.5 text-[10px] text-destructive hover:bg-destructive/10 cursor-pointer"
+                      >
+                        Zerar
+                      </Button>
+                    )}
+                  </div>
+
+                  <div className="flex items-center gap-1.5">
+                    <input
+                      type="number"
+                      min={0}
+                      value={m.planned_purchase_qty !== undefined && m.planned_purchase_qty !== null ? m.planned_purchase_qty : ""}
+                      onChange={(e) =>
+                        onUpdateMonth(row.material_id, m.year, m.month, {
+                          planned_purchase_qty: Math.max(0, parseInt(e.target.value) || 0),
+                        })
+                      }
+                      placeholder="0 unidades"
+                      className="flex-1 h-8 px-2.5 rounded-lg border border-border bg-white dark:bg-zinc-900 font-mono font-bold text-xs text-foreground focus:ring-2 focus:ring-primary focus:outline-none"
+                    />
+                    {cbmMetrics.unitsPerPallet > 0 && (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={() =>
+                          onUpdateMonth(row.material_id, m.year, m.month, {
+                            planned_purchase_qty: (m.planned_purchase_qty || 0) + cbmMetrics.unitsPerPallet,
+                          })
+                        }
+                        className="h-8 px-2 text-[10px] font-mono whitespace-nowrap gap-1 cursor-pointer bg-white dark:bg-zinc-900 shrink-0 border-border"
+                        title={`Adicionar 1 palete (+${cbmMetrics.unitsPerPallet} un)`}
+                      >
+                        <Plus className="w-3 h-3" />
+                        <span>+{cbmMetrics.unitsPerPallet}</span>
+                      </Button>
+                    )}
+                  </div>
                 </div>
 
                 <div className="space-y-1.5 text-[11px] font-mono">
@@ -1184,6 +1300,8 @@ export function SOPTable({
   isNalaPreviewActive = false,
   nalaAdjustmentsMap,
   nalaModifiedPeriodsSet,
+  consolidatedTotals = [],
+  activeSheetName,
 }: SOPTableProps) {
   const [splitPercent, setSplitPercent] = useState<number>(50);
   const [isDragging, setIsDragging] = useState(false);
@@ -1912,12 +2030,18 @@ export function SOPTable({
                   ))}
                 </tbody>
 
-                {/* Sticky Footer with Supply Totals */}
-                <tfoot className="sticky bottom-0 bg-slate-100 dark:bg-zinc-900 border-t-2 border-border font-mono font-bold z-10">
+                {/* Sticky Footer with Supply Totals (Aba Atual & Consolidado Geral) */}
+                <tfoot className="sticky bottom-0 bg-slate-100 dark:bg-zinc-900 border-t-2 border-border font-mono font-bold z-10 divide-y divide-border">
+                  {/* Linha 1: Total da Aba */}
                   <tr className="h-[44px]">
                     {isSupplyOnly && (
                       <td className="sticky left-0 bg-slate-100 dark:bg-zinc-900 border-r border-border px-3 py-1.5 text-xs text-foreground shadow-[2px_0_5px_-2px_rgba(0,0,0,0.06)]">
-                        Totais de Suprimentos
+                        <div className="flex flex-col">
+                          <span className="font-bold text-foreground">Total da Aba</span>
+                          <span className="text-[10px] text-muted-foreground font-sans font-normal truncate">
+                            {activeSheetName || "Categoria Atual"}
+                          </span>
+                        </div>
                       </td>
                     )}
                     {months.map((m, mIdx) => {
@@ -1930,18 +2054,24 @@ export function SOPTable({
                       const monthContainerPct = (monthCbm / CONTAINER_40HC_CAPACITY_CBM) * 100;
                       const monthRuptures = filteredRows.filter((p) => (p.months[mIdx]?.projected_stock || 0) < 0).length;
 
+                      const containersCount = monthCbm / CONTAINER_40HC_CAPACITY_CBM;
+                      const isNearInt = Math.abs(containersCount - Math.round(containersCount)) <= 0.12;
+                      const containerBadge = isNearInt
+                        ? `${Math.round(containersCount)}x 40HC`
+                        : `${containersCount.toFixed(1)}x 40HC`;
+
                       return (
-                        <td key={mIdx} className="border-r border-border px-1.5 py-1 text-center">
-                          <div className="flex flex-col text-[10px]">
+                        <td key={mIdx} className="border-r border-border px-1.5 py-1 text-center bg-slate-50 dark:bg-zinc-900">
+                          <div className="flex flex-col text-[10px] items-center justify-center">
                             <span className="text-emerald-700 dark:text-emerald-300 font-bold">
                               {monthPurchases > 0 ? `+${monthPurchases.toLocaleString("pt-BR")}` : "0"} un
                             </span>
                             {monthCbm > 0 ? (
                               <span 
-                                className="text-[8.5px] font-mono text-emerald-800 dark:text-emerald-300 font-semibold"
-                                title={`Volume CBM do Mês: ${monthCbm.toFixed(2)} m³ | Ocupação: ${monthContainerPct.toFixed(1)}% do contêiner 40HC (65 m³)`}
+                                className="text-[8.5px] font-mono text-emerald-800 dark:text-emerald-300 font-semibold cursor-help tracking-tight"
+                                title={`Volume da Aba: ${monthCbm.toFixed(2)} m³ | Equivalente a ${containersCount.toFixed(2)} contêineres 40HC (${monthContainerPct.toFixed(0)}% de 65 m³)`}
                               >
-                                {monthCbm.toFixed(1)} m³ ({monthContainerPct.toFixed(0)}%)
+                                {containerBadge} <span className="opacity-75 font-normal">({monthCbm.toFixed(1)} m³)</span>
                               </span>
                             ) : (
                               <span className={cn("text-[8.5px] font-normal", monthRuptures > 0 ? "text-rose-600 font-bold" : "text-muted-foreground")}>
@@ -1953,6 +2083,53 @@ export function SOPTable({
                       );
                     })}
                   </tr>
+
+                  {/* Linha 2: Total Geral Consolidado da Empresa (se disponível) */}
+                  {consolidatedTotals && consolidatedTotals.length > 0 && (
+                    <tr className="h-[40px] bg-slate-200/90 dark:bg-zinc-800/90">
+                      {isSupplyOnly && (
+                        <td className="sticky left-0 bg-slate-200 dark:bg-zinc-800 border-r border-border px-3 py-1 text-xs text-foreground shadow-[2px_0_5px_-2px_rgba(0,0,0,0.06)]">
+                          <div className="flex items-center gap-1.5">
+                            <span className="w-2 h-2 rounded-full bg-blue-500 shrink-0" />
+                            <div className="flex flex-col">
+                              <span className="font-bold text-blue-950 dark:text-blue-200 text-[11px]">Total Geral</span>
+                              <span className="text-[9px] text-muted-foreground font-sans font-normal">Todas as Abas</span>
+                            </div>
+                          </div>
+                        </td>
+                      )}
+                      {months.map((m, mIdx) => {
+                        const cons = consolidatedTotals.find((ct) => ct.year === m.year && ct.month === m.month);
+                        const totalQty = cons?.total_purchase_qty || 0;
+                        const totalCbm = cons?.total_cbm || 0;
+                        const totalC40 = totalCbm / CONTAINER_40HC_CAPACITY_CBM;
+                        const isNearInt = Math.abs(totalC40 - Math.round(totalC40)) <= 0.12;
+                        const badge = isNearInt
+                          ? `${Math.round(totalC40)}x 40HC`
+                          : `${totalC40.toFixed(1)}x 40HC`;
+
+                        return (
+                          <td key={mIdx} className="border-r border-border px-1.5 py-1 text-center bg-slate-200/60 dark:bg-zinc-800/60">
+                            <div className="flex flex-col text-[10px] items-center justify-center">
+                              <span className="text-blue-950 dark:text-blue-200 font-black">
+                                {totalQty > 0 ? `+${totalQty.toLocaleString("pt-BR")}` : "0"} un
+                              </span>
+                              {totalCbm > 0 ? (
+                                <span 
+                                  className="text-[8.5px] font-mono text-blue-900 dark:text-blue-300 font-bold cursor-help tracking-tight"
+                                  title={`Volume Consolidado da Empresa: ${totalCbm.toFixed(2)} m³ | Equivalente a ${totalC40.toFixed(2)} contêineres 40HC (${((totalCbm/65)*100).toFixed(0)}% de 65 m³)`}
+                                >
+                                  🚢 {badge} <span className="opacity-75 font-normal">({totalCbm.toFixed(1)} m³)</span>
+                                </span>
+                              ) : (
+                                <span className="text-[8.5px] font-normal text-muted-foreground">-</span>
+                              )}
+                            </div>
+                          </td>
+                        );
+                      })}
+                    </tr>
+                  )}
                 </tfoot>
               </table>
             </div>

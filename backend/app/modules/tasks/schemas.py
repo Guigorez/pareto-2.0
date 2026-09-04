@@ -16,6 +16,7 @@ TaskStatus = Literal[
     "planned",
     "todo",
     "in_progress",
+    "waiting_third_party",
     "review",
     "blocked",
     "done",
@@ -158,6 +159,14 @@ class TaskBase(BaseModel):
     tags: List[str] = Field(default_factory=list)
     assignees: List[UserSchema] = Field(default_factory=list)
     subtasks: List[SubtaskSchema] = Field(default_factory=list)
+    requires_evidence: bool = False
+    waiting_third_party_since: Optional[datetime] = None
+    waiting_third_party_entity: Optional[str] = None
+    evidence_text: Optional[str] = None
+    evidence_url: Optional[str] = None
+    evidence_protocol: Optional[str] = None
+    evidence_registered_by: Optional[str] = None
+    evidence_registered_at: Optional[datetime] = None
 
 
 class TaskCreate(TaskBase):
@@ -184,7 +193,20 @@ class TaskUpdate(BaseModel):
     tags: Optional[List[str]] = None
     assignees: Optional[List[UserSchema]] = None
     subtasks: Optional[List[SubtaskSchema]] = None
+    requires_evidence: Optional[bool] = None
+    waiting_third_party_since: Optional[datetime] = None
+    waiting_third_party_entity: Optional[str] = None
+    evidence_text: Optional[str] = None
+    evidence_url: Optional[str] = None
+    evidence_protocol: Optional[str] = None
     expected_version: Optional[int] = Field(default=None, ge=1, description="Versão lida pelo cliente antes da mutação.")
+
+
+class TaskEvidenceRegister(BaseModel):
+    """Payload for registering evidence on an external task."""
+    evidence_text: Optional[str] = Field(default=None, max_length=2000)
+    evidence_url: Optional[str] = Field(default=None, max_length=500)
+    evidence_protocol: Optional[str] = Field(default=None, max_length=100)
 
 
 class TaskApprovalDecision(BaseModel):
@@ -215,6 +237,29 @@ class TaskResponse(TaskBase):
     updated_at: datetime
 
     model_config = ConfigDict(from_attributes=True)
+
+
+class TaskWorkloadResponse(BaseModel):
+    """Deterministic workload projection used by supervisory suggestions."""
+
+    user_id: str
+    name: str
+    avatar: Optional[str] = None
+    active_tasks: int = 0
+    overdue_tasks: int = 0
+    due_soon_tasks: int = 0
+    workload_score: int = 0
+
+
+class TaskRedistributionSuggestionResponse(BaseModel):
+    """A non-mutating recommendation for an actionable shared task."""
+
+    task_id: int
+    task_title: str
+    team_id: Optional[str] = None
+    reason: str
+    candidates: List[TaskWorkloadResponse] = Field(default_factory=list)
+    generated_at: datetime
 
 
 # =============================================================================

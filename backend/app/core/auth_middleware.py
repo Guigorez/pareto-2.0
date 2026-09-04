@@ -10,6 +10,7 @@ from app.core.company import Company, UserCompany
 from app.core.context import company_context
 from app.core.config import settings
 from app.core.time import utcnow
+from app.core.superuser import is_explicit_superuser_email
 from app.modules.auth.models import TeamCompany, TeamMember
 
 # A chave publica do Clerk da Vercel
@@ -53,21 +54,16 @@ class CompanyMiddleware(BaseHTTPMiddleware):
                 "name": "Desenvolvedor Local",
                 "role": "admin",
                 "is_superuser": True,
-                "permissions": []
             }
         elif not auth_header or not auth_header.startswith("Bearer "):
             return JSONResponse(status_code=401, content={"detail": "Não autorizado. Token de autenticação ausente."})
         else:
             token = auth_header.split(" ")[1]
             try:
-                global _cached_signing_key
-                if not _cached_signing_key:
-                    # Roda de forma não-bloqueante no event loop se possível, mas como é cache, fará apenas 1 vez
-                    _cached_signing_key = jwks_client.get_signing_key_from_jwt(token)
-                
+                signing_key = jwks_client.get_signing_key_from_jwt(token)
                 payload = jwt.decode(
                     token,
-                    _cached_signing_key.key,
+                    signing_key.key,
                     algorithms=["RS256"],
                     options={"verify_aud": False},
                     leeway=60
@@ -76,6 +72,7 @@ class CompanyMiddleware(BaseHTTPMiddleware):
                 user_id = payload.get("sub")
                 email = payload.get("email") or request.headers.get("X-User-Email")
                 name = payload.get("name") or "Usuário"
+                explicit_admin = is_explicit_superuser_email(email)
 
                 # Buscar o ID real do usuário no banco pelo e-mail
                 # Verifica se o usuário está no Cache
@@ -86,34 +83,23 @@ class CompanyMiddleware(BaseHTTPMiddleware):
                     # Usa os dados da memória RAM instantaneamente
                     cached_user = cached_user_entry[1]
                     real_user_id = cached_user["id"]
-                    role_id = cached_user["role_id"]
-                    permissions = cached_user["permissions"]
                 else:
                     # Vai até o Banco de Dados (Cloud) se não tiver no cache ou se expirou
-                    permissions = []
                     async with SessionLocal() as db:
                         from sqlalchemy import text
-                        stmt = text("SELECT id, name, role_id FROM \"user\" WHERE email = :email")
+                        # The legacy user.role_id column was retired. The
+                        # organization access resolver is the only source of
+                        # authorization data now.
+                        stmt = text('SELECT id, name FROM "user" WHERE email = :email')
                         result = await db.execute(stmt, {"email": email})
                         row = result.fetchone()
                         if row:
                             real_user_id = row[0]
-                            role_id = row[2]
                             if not row[1] or row[1] == "Usuário":
                                 update_stmt = text("UPDATE \"user\" SET name = :name WHERE id = :id")
                                 await db.execute(update_stmt, {"name": name, "id": real_user_id})
                                 await db.commit()
                             
-                            if role_id:
-                                perm_stmt = text("SELECT resource, can_view, can_edit, can_delete FROM role_permissions WHERE role_id = :role_id")
-                                perm_result = await db.execute(perm_stmt, {"role_id": role_id})
-                                for p in perm_result.fetchall():
-                                    permissions.append({
-                                        "resource": p[0],
-                                        "can_view": p[1],
-                                        "can_edit": p[2],
-                                        "can_delete": p[3]
-                                    })
                         else:
                             import uuid
                             from datetime import datetime
@@ -133,25 +119,23 @@ class CompanyMiddleware(BaseHTTPMiddleware):
                             })
                             await db.commit()
                             real_user_id = new_id
-                            role_id = None
                             
                     # Salva no Cache para as próximas requisições
                     _user_auth_cache[email] = (current_time, {
                         "id": real_user_id,
-                        "role_id": role_id,
-                        "permissions": permissions
                     })
 
-                is_superuser = (role_id == 1) or (email in ["dev@pareto.io", "guilherme.andrade@animoshop.com.br"])
+                # Only the explicit administrator identity is a technical
+                # superuser. Other capabilities are resolved from the
+                # organization access model by the endpoint guard.
+                is_superuser = explicit_admin
 
                 request.state.user = {
                     "id": real_user_id,
                     "real_clerk_id": user_id, 
                     "email": email, 
                     "name": name,
-                    "role_id": role_id,
                     "is_superuser": is_superuser,
-                    "permissions": permissions
                 }
             except Exception as e:
                 if settings.ENV == "development":
@@ -163,7 +147,6 @@ class CompanyMiddleware(BaseHTTPMiddleware):
                         "name": "Desenvolvedor Local (Fallback)",
                         "role": "admin",
                         "is_superuser": True,
-                        "permissions": []
                     }
                 else:
                     print(f"[Auth] Erro ao validar token: {type(e).__name__}")

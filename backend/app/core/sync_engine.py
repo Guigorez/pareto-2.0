@@ -32,7 +32,7 @@ async def sync_sales_from_erp(
     company_id: int,
     sync_type: Literal["delta", "full"] = "delta",
     target_date: date = None
-):
+) -> int:
     """
     Main sync function called by scheduler.
     
@@ -51,21 +51,32 @@ async def sync_sales_from_erp(
         start_date = target
         end_date = target
         
-    await sync_sales_range(company_id, start_date, end_date)
+    return await sync_sales_range(
+        company_id,
+        start_date,
+        end_date,
+        include_cancellations=True,
+    )
 
 
 async def sync_sales_range(
     company_id: int,
     start_date: date,
     end_date: date,
-    include_cancellations: bool = False,
-):
+    include_cancellations: bool = True,
+) -> int:
     """
     Syncs sales for a specific date range.
     Efficiently handles multiple days.
     """
     start_time = datetime.now()
-    log.info("sync_range_started", company_id=company_id, start_date=str(start_date), end_date=str(end_date))
+    log.info(
+        "sync_range_started",
+        company_id=company_id,
+        start_date=str(start_date),
+        end_date=str(end_date),
+        include_cancellations=include_cancellations,
+    )
 
     async for db in get_async_session():
         try:
@@ -79,7 +90,7 @@ async def sync_sales_range(
             
             if sales_df.is_empty():
                 log.info("sync_range_no_data", start_date=str(start_date), end_date=str(end_date))
-                return
+                return 0
             
             # 2. Bulk upsert to local DB (sales + sale_items)
             upserted = await _bulk_upsert_sales(db, sales_df, company_id)
@@ -94,12 +105,15 @@ async def sync_sales_range(
             
             elapsed = (datetime.now() - start_time).total_seconds()
             log.info("sync_range_complete", upserted=upserted, elapsed_seconds=round(elapsed, 1))
+            return upserted
             
         except Exception as e:
             await db.rollback()
             log.error("sync_range_error", error=str(e))
             raise
         break
+
+    return 0
 
 
 
@@ -316,9 +330,15 @@ def _build_sales_query(start_str: str, end_str: str, include_cancellations: bool
             picked up and their local status can be updated.
     """
     cancel_filter = "" if include_cancellations else """
-        AND ISNULL(p.POSICAO, '') NOT LIKE '%CANCEL%'
-        AND ISNULL(p.STATUS, '') NOT IN ('Refunded', 'CANCELED', 'CANCELLED', 'RETURNED', 'NotFound', 'TO_CONFIRM')
-        AND ISNULL(p.POSICAO_API, '') NOT IN ('CANCELLED', 'REFUNDED')
+        AND UPPER(LTRIM(RTRIM(ISNULL(p.POSICAO, '')))) NOT LIKE '%CANCEL%'
+        AND UPPER(LTRIM(RTRIM(ISNULL(p.STATUS, '')))) NOT LIKE '%CANCEL%'
+        AND UPPER(LTRIM(RTRIM(ISNULL(p.STATUS, '')))) NOT LIKE '%REFUND%'
+        AND UPPER(LTRIM(RTRIM(ISNULL(p.STATUS, '')))) NOT LIKE '%REEMBOLS%'
+        AND UPPER(LTRIM(RTRIM(ISNULL(p.STATUS, '')))) NOT LIKE '%RETURN%'
+        AND UPPER(LTRIM(RTRIM(ISNULL(p.STATUS, '')))) NOT LIKE '%DEVOLV%'
+        AND UPPER(LTRIM(RTRIM(ISNULL(p.STATUS, '')))) NOT LIKE '%ESTORN%'
+        AND UPPER(LTRIM(RTRIM(ISNULL(p.STATUS, '')))) NOT IN ('NOTFOUND', 'TO_CONFIRM')
+        AND UPPER(LTRIM(RTRIM(ISNULL(p.POSICAO_API, '')))) NOT IN ('CANCELLED', 'REFUNDED')
         AND p.DTCANCELAMENTO IS NULL
         AND ISNULL(p.ETAPA, '') <> 'C'
     """
@@ -332,11 +352,23 @@ def _build_sales_query(start_str: str, end_str: str, include_cancellations: bool
         p.PEDIDO as erp_order_id,
         CAST(COALESCE(p.DTAPROVACAO, p.DATA) as DATE) as issue_date,
         COALESCE(e.ORIGEM_NOME, 'Loja Física') as channel,
-        CASE 
-            WHEN ISNULL(p.POSICAO, '') LIKE '%CANCEL%' THEN 'CANCELLED'
-            WHEN ISNULL(p.POSICAO_API, '') IN ('CANCELLED', 'REFUNDED') THEN 'CANCELLED'
+        CASE
+            WHEN UPPER(LTRIM(RTRIM(ISNULL(p.STATUS, '')))) LIKE '%REFUND%'
+                OR UPPER(LTRIM(RTRIM(ISNULL(p.STATUS, '')))) LIKE '%REEMBOLS%'
+                OR UPPER(LTRIM(RTRIM(ISNULL(p.STATUS, '')))) LIKE '%ESTORN%'
+                THEN 'REFUNDED'
+            WHEN UPPER(LTRIM(RTRIM(ISNULL(p.STATUS, '')))) LIKE '%RETURN%'
+                OR UPPER(LTRIM(RTRIM(ISNULL(p.STATUS, '')))) LIKE '%DEVOLV%'
+                THEN 'RETURNED'
+            WHEN UPPER(LTRIM(RTRIM(ISNULL(p.POSICAO, '')))) LIKE '%CANCEL%'
+                OR UPPER(LTRIM(RTRIM(ISNULL(p.STATUS, '')))) LIKE '%CANCEL%'
+                THEN 'CANCELLED'
+            WHEN UPPER(LTRIM(RTRIM(ISNULL(p.POSICAO_API, '')))) = 'REFUNDED' THEN 'REFUNDED'
+            WHEN UPPER(LTRIM(RTRIM(ISNULL(p.POSICAO_API, '')))) = 'CANCELLED' THEN 'CANCELLED'
             WHEN p.DTCANCELAMENTO IS NOT NULL THEN 'CANCELLED'
             WHEN ISNULL(p.ETAPA, '') = 'C' THEN 'CANCELLED'
+            WHEN UPPER(LTRIM(RTRIM(ISNULL(p.STATUS, '')))) = 'NOTFOUND' THEN 'NOTFOUND'
+            WHEN UPPER(LTRIM(RTRIM(ISNULL(p.STATUS, '')))) = 'TO_CONFIRM' THEN 'TO_CONFIRM'
             ELSE ISNULL(p.STATUS, 'Indefinido')
         END as status,
         totals.total_value,
@@ -396,7 +428,7 @@ def _fetch_sales_polars(start_date: date, end_date: date) -> pl.DataFrame:
 def _fetch_sales_polars_with_cancellations(start_date: date, end_date: date) -> pl.DataFrame:
     """
     Fetch sales from ERP including orders with cancelled status.
-    Used exclusively by the bi-weekly re-sync job to detect post-sync cancellations.
+    Used by the daily recent-range reconciliation to detect post-sync status changes.
     """
     query = _build_sales_query(start_date.isoformat(), end_date.isoformat(), include_cancellations=True)
     return read_erp_polars(query)
@@ -641,6 +673,23 @@ async def _update_daily_summary(db: AsyncSession, start_date: date, end_date: da
     Recalculate daily aggregates for the synced date range.
     Reads from local cache, not ERP.
     """
+    params = {
+        "company_id": company_id,
+        "start_date": start_date,
+        "end_date": end_date,
+    }
+
+    # The range is authoritative. Remove previous aggregates first so a day
+    # whose last valid sale was cancelled does not keep stale revenue.
+    await db.execute(
+        text("""
+            DELETE FROM daily_summary
+            WHERE company_id = :company_id
+              AND summary_date BETWEEN :start_date AND :end_date
+        """),
+        params,
+    )
+
     # Query local sales cache
     result = await db.execute(
         text("""
@@ -653,10 +702,18 @@ async def _update_daily_summary(db: AsyncSession, start_date: date, end_date: da
             FROM sales
             WHERE company_id = :company_id 
               AND issue_date BETWEEN :start_date AND :end_date
-              AND UPPER(status) NOT IN ('REFUNDED', 'CANCELED', 'CANCELLED', 'RETURNED', 'NOTFOUND', 'TO_CONFIRM')
+              AND UPPER(TRIM(COALESCE(status, ''))) NOT IN (
+                  'NOTFOUND', 'TO_CONFIRM'
+              )
+              AND UPPER(TRIM(COALESCE(status, ''))) NOT LIKE '%CANCEL%'
+              AND UPPER(TRIM(COALESCE(status, ''))) NOT LIKE '%REFUND%'
+              AND UPPER(TRIM(COALESCE(status, ''))) NOT LIKE '%REEMBOLS%'
+              AND UPPER(TRIM(COALESCE(status, ''))) NOT LIKE '%RETURN%'
+              AND UPPER(TRIM(COALESCE(status, ''))) NOT LIKE '%DEVOLV%'
+              AND UPPER(TRIM(COALESCE(status, ''))) NOT LIKE '%ESTORN%'
             GROUP BY issue_date, channel
         """),
-        {"company_id": company_id, "start_date": start_date, "end_date": end_date}
+        params,
     )
 
     rows = result.fetchall()
@@ -698,7 +755,7 @@ async def _update_daily_summary(db: AsyncSession, start_date: date, end_date: da
                 "total_orders": data["total_orders"],
                 "avg_ticket": avg_ticket,
                 "channel_breakdown": channel_json,
-        "synced_at": utcnow()
+                "synced_at": utcnow()
             }
         )
 

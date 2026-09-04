@@ -24,11 +24,17 @@ from app.core.auth_middleware import CompanyMiddleware
 from app.core.request_context import RequestContextMiddleware
 from app.modules.observability.metrics import http_metrics
 
+def traces_sampler(sampling_context: dict) -> float:
+    path = sampling_context.get("asgi_scope", {}).get("path", "")
+    if path in ("/health", "/api/v1/health", "/"):
+        return 0.0
+    return 0.1
+
 if sentry_sdk and settings.SENTRY_DSN:
     sentry_sdk.init(
         dsn=settings.SENTRY_DSN,
-        traces_sample_rate=1.0,
-        profiles_sample_rate=1.0,
+        traces_sampler=traces_sampler,
+        profiles_sample_rate=0.0,
         enable_logs=True,
     )
 
@@ -36,8 +42,30 @@ if sentry_sdk and settings.SENTRY_DSN:
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     # Startup
-    await init_db()
-    print("[STARTUP] Application started. Sync jobs are managed by Render Cron Jobs.")
+    try:
+        await init_db()
+    except Exception as e:
+        import traceback
+        print(f"[STARTUP ERROR] init_db failed: {e}")
+        traceback.print_exc()
+
+    try:
+        from app.core.database import async_session_factory
+        from app.modules.organization.access_service import ensure_system_administration
+
+        async with async_session_factory() as session:
+            try:
+                await ensure_system_administration(session)
+                await session.commit()
+            except Exception as e:
+                await session.rollback()
+                print(f"[STARTUP ERROR] Could not ensure system administration: {e}")
+    except Exception as e:
+        import traceback
+        print(f"[STARTUP ERROR] org administration setup failed: {e}")
+        traceback.print_exc()
+
+    print("[STARTUP] Application started. Ready to accept connections.")
     yield
     # Shutdown
     print("[SHUTDOWN] Application stopped.")
@@ -63,6 +91,7 @@ app.state.limiter = limiter
 app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
 app.add_middleware(SlowAPIMiddleware)
 
+@app.get("/")
 @app.get("/api/v1/health")
 @app.get("/health")
 async def health_check():
@@ -153,11 +182,11 @@ async def add_process_time_header(request: Request, call_next):
 
 # --- ROUTERS ---
 
-from app.modules.auth.router_roles import router as roles_router
 from app.modules.config.router import router as config_router
 from app.modules.finance.marketplace.router import router as marketplace_router
 from app.modules.finance.lisalog.router import router as lisalog_router
 from app.modules.finance.router import router as finance_router
+from app.modules.forecasting.router import router as forecasting_router
 from app.modules.home.router import router as home_router
 from app.modules.inventory.abc_xyz_router import router as abc_xyz_router
 from app.modules.inventory.router import router as inventory_router
@@ -190,6 +219,7 @@ app.include_router(sales_sync_router, prefix=f"{settings.API_V1_STR}/sync", tags
 app.include_router(inventory_router, prefix=f"{settings.API_V1_STR}/inventory", tags=["Inventory"])
 app.include_router(inventory_sync_router, prefix=f"{settings.API_V1_STR}/inventory/sync", tags=["Inventory Sync"])
 app.include_router(finance_router, prefix=f"{settings.API_V1_STR}/finance", tags=["Finance"])
+app.include_router(forecasting_router, prefix=f"{settings.API_V1_STR}/forecasting", tags=["Forecasting"])
 app.include_router(marketplace_router, prefix=f"{settings.API_V1_STR}/finance/marketplace", tags=["Finance Marketplace"])
 app.include_router(lisalog_router, prefix=f"{settings.API_V1_STR}/finance/lisalog", tags=["Finance LisaLog"])
 app.include_router(purchase_router, prefix=f"{settings.API_V1_STR}/purchase", tags=["Purchases"])
@@ -210,7 +240,6 @@ from app.modules.admin.router_companies import router as admin_companies_router
 
 app.include_router(auth_companies_router, prefix=f"{settings.API_V1_STR}/auth", tags=["Auth Companies"])
 app.include_router(members_router, prefix=f"{settings.API_V1_STR}/members", tags=["Members"])
-app.include_router(roles_router, prefix=f"{settings.API_V1_STR}/roles", tags=["Roles"])
 app.include_router(teams_router, prefix=f"{settings.API_V1_STR}/teams", tags=["Teams"])
 app.include_router(organization_router, prefix=f"{settings.API_V1_STR}/organization", tags=["Organization & Access"])
 app.include_router(admin_companies_router, prefix=f"{settings.API_V1_STR}/admin/companies", tags=["Admin Companies"])

@@ -8,10 +8,9 @@ import { Loader2, Calendar, Plus, Download, Save, DollarSign, BarChart3, Sparkle
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { 
-  SOPSheet, SOPMatrixResponse, SOPMatrixRow, SOPMonthData, NalaSOPAnalysisResponse, NalaMonthlyAdjustment
+  SOPSheet, SOPMatrixResponse, SOPMatrixRow, SOPMonthData, NalaSOPAnalysisResponse, NalaMonthlyAdjustment, SOPConsolidatedMonthTotal
 } from "./types";
 import { SOPTabBar } from "./SOPTabBar";
-import { SOPKPIStrip } from "./SOPKPIStrip";
 import { SOPTable } from "./SOPTable";
 import { SOPCashFlowCockpit } from "./SOPCashFlowCockpit";
 import { SOPGeneralOverview } from "./SOPGeneralOverview";
@@ -33,6 +32,7 @@ export default function SOPExplorer() {
   const [isNalaPreviewActive, setIsNalaPreviewActive] = useState(false);
   const [isNalaDrawerOpen, setIsNalaDrawerOpen] = useState(false);
   const [matrixData, setMatrixData] = useState<SOPMatrixResponse | null>(null);
+  const [consolidatedTotals, setConsolidatedTotals] = useState<SOPConsolidatedMonthTotal[]>([]);
   const [loading, setLoading] = useState(true);
   
   const [isAddProductOpen, setIsAddProductOpen] = useState(false);
@@ -76,15 +76,22 @@ export default function SOPExplorer() {
   const loadMatrix = useCallback(async () => {
     if (!activeSheet) {
       setMatrixData(null);
+      setConsolidatedTotals([]);
       return;
     }
     setLoading(true);
     setPendingUpdates(new Map());
     try {
-      const { data } = await api.get(
-        `/sales/sop/matrix?sheet_id=${activeSheet.id}&start_year=${activeSheet.start_year}&start_month=${activeSheet.start_month}&end_year=${activeSheet.end_year}&end_month=${activeSheet.end_month}`
-      );
-      setMatrixData(data);
+      const [matrixRes, totalsRes] = await Promise.all([
+        api.get(
+          `/sales/sop/matrix?sheet_id=${activeSheet.id}&start_year=${activeSheet.start_year}&start_month=${activeSheet.start_month}&end_year=${activeSheet.end_year}&end_month=${activeSheet.end_month}`
+        ),
+        api.get(
+          `/sales/sop/consolidated-monthly-totals?start_year=${activeSheet.start_year}&start_month=${activeSheet.start_month}&end_year=${activeSheet.end_year}&end_month=${activeSheet.end_month}`
+        ).catch(() => ({ data: [] }))
+      ]);
+      setMatrixData(matrixRes.data);
+      setConsolidatedTotals(totalsRes.data || []);
     } catch (error) {
       toast.error("Erro ao carregar matriz");
     } finally {
@@ -375,7 +382,7 @@ export default function SOPExplorer() {
         const prev = row.months[i-1];
         const prevIsPast = (prev.year < currentYear) || (prev.year === currentYear && prev.month < currentMonth);
         const prevVenda = prevIsPast ? prev.consolidated_qty : prev.target_qty;
-        availableStock = (prev.projected_stock - prevVenda) + cur.planned_purchase_qty;
+        availableStock = Math.max(0, prev.projected_stock - prevVenda) + cur.planned_purchase_qty;
       }
       
       cur.physical_stock = availableStock;
@@ -568,12 +575,6 @@ export default function SOPExplorer() {
               />
             )}
 
-            <SOPKPIStrip 
-              productsCount={matrixData.rows.length}
-              monthsCount={activeSheet.end_month - activeSheet.start_month + 1 + (activeSheet.end_year - activeSheet.start_year) * 12}
-              rows={matrixData.rows}
-            />
-
             <div className="border border-border rounded-xl bg-card shadow-2xs overflow-hidden flex flex-col">
               <SOPTabBar 
                 sheets={sheets}
@@ -601,6 +602,8 @@ export default function SOPExplorer() {
                 isNalaPreviewActive={isNalaPreviewActive}
                 nalaAdjustmentsMap={nalaAdjustmentsMap}
                 nalaModifiedPeriodsSet={nalaModifiedPeriodsSet}
+                consolidatedTotals={consolidatedTotals}
+                activeSheetName={activeSheet?.name}
               />
             </div>
           </>

@@ -1,6 +1,6 @@
 import api from "@/services/api"
 
-import type { TaskResponsibility, WorkBoard, WorkBoardCreate, WorkItem, WorkItemActivity, WorkItemActivityFeed, WorkItemAssignee, WorkItemChecklistItem, WorkItemContext, WorkItemCreate, WorkItemDependency, WorkItemUpdate, WorkTag, WorkTeam } from "./types"
+import type { TaskRedistributionSuggestion, TaskResponsibility, WorkBoard, WorkBoardCreate, WorkItem, WorkItemActivity, WorkItemActivityFeed, WorkItemAssignee, WorkItemChecklistItem, WorkItemContext, WorkItemCreate, WorkItemDependency, WorkItemUpdate, WorkTag, WorkTeam } from "./types"
 
 export async function fetchWorkBoards(): Promise<WorkBoard[]> {
   const response = await api.get<WorkBoard[]>("/tasks/boards")
@@ -155,5 +155,20 @@ export async function fetchTaskResponsibilities(teamId?: string): Promise<TaskRe
 
 export async function fetchSupervisionQueue(): Promise<WorkItem[]> {
   const response = await api.get<WorkItem[]>("/tasks/supervision-queue")
+  return response.data
+}
+
+export async function fetchRedistributionSuggestions(params?: {
+  taskId?: number
+  teamId?: string
+  limit?: number
+}): Promise<TaskRedistributionSuggestion[]> {
+  const response = await api.get<TaskRedistributionSuggestion[]>("/tasks/redistribution-suggestions", {
+    params: {
+      task_id: params?.taskId,
+      team_id: params?.teamId,
+      limit: params?.limit,
+    },
+  })
   return response.data
 }

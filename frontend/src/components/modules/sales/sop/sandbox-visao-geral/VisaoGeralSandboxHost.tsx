@@ -34,7 +34,7 @@ export function VisaoGeralSandboxHost() {
             Modelos de Visão Geral, DRE Mês a Mês & Análise de Margens 2026
           </h1>
           <p className="text-xs text-muted-foreground">
-            Compare os 3 conceitos visuais para a aba "Visão Geral": DRE clássico da planilha, Radar de performance Meta x Real e Cascata de Unit Economics.
+            Compare os 3 conceitos visuais para a aba &quot;Visão Geral&quot;: DRE clássico da planilha, Radar de performance Meta x Real e Cascata de Unit Economics.
           </p>
         </div>
 

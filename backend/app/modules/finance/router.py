@@ -4,12 +4,12 @@ from decimal import Decimal
 from pathlib import Path
 from typing import Dict, List, Optional
 
-from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, Request, UploadFile
 from fastapi.responses import FileResponse
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import settings
-from app.core.dependencies import get_tenant_db as get_async_session
+from app.core.dependencies import get_current_user, get_tenant_db as get_async_session
 from app.core.time import utcnow
 from app.modules.audit.service import audit_request_context, record_audit_event
 from app.modules.sales.product_filters import is_animoshop_company
@@ -35,7 +35,15 @@ from .schemas import (
     PostingUpdate,
 )
 from .services import CategoryService, FinanceService
-from .dre_schemas import DREResponse, DREComparativeResponse
+from .dre_schemas import (
+    DREResponse,
+    DREComparativeResponse,
+    DREPeriodClosingResponse,
+    DRESubmitReviewRequest,
+    DREReviewDecisionRequest,
+    DREPresentRequest,
+    DREYearSummaryItem,
+)
 from .dre_service import DREService
 
 router = APIRouter()
@@ -475,6 +483,196 @@ async def get_dre_comparative(
         raise HTTPException(status_code=400, detail="taxes_mode must be 'auto', 'estimated', or 'actual'")
     apply_exclusion = exclude_air_fryer and is_animoshop_company(request.state.company)
     return await DREService.get_dre_comparative(session, company_id, year, month_start, month_end, taxes_mode, apply_exclusion)
+
+
+# ---------------------------------------------------------------------------
+# DRE Period Closing & Approval Lifecycle Endpoints
+# ---------------------------------------------------------------------------
+
+@router.get("/dre/periods", response_model=List[DREYearSummaryItem])
+async def list_dre_periods(
+    request: Request,
+    year: int = Query(default=2026),
+    session: AsyncSession = Depends(get_async_session),
+):
+    """List DRE closing and approval summary for each month of the given year."""
+    await require_finance_capability(request, session, "finance.view")
+    company_id = request.state.company["id"]
+    return await DREService.list_year_closings(session, company_id, year)
+
+
+@router.get("/dre/periods/{year}/{month}", response_model=DREPeriodClosingResponse)
+async def get_dre_period_closing(
+    request: Request,
+    year: int,
+    month: int,
+    session: AsyncSession = Depends(get_async_session),
+):
+    """Get the current closing status, review history and snapshots for a month."""
+    await require_finance_capability(request, session, "finance.view")
+    company_id = request.state.company["id"]
+    if not (1 <= month <= 12):
+        raise HTTPException(status_code=400, detail="Mês inválido (1-12).")
+    closing = await DREService.get_period_closing(session, company_id, year, month)
+    if not closing:
+        return DREPeriodClosingResponse(
+            company_id=company_id,
+            year=year,
+            month=month,
+            status="draft",
+        )
+    return closing
+
+
+@router.post("/dre/periods/{year}/{month}/submit-review", response_model=DREPeriodClosingResponse)
+async def submit_dre_for_review(
+    request: Request,
+    year: int,
+    month: int,
+    payload: Optional[DRESubmitReviewRequest] = None,
+    exclude_air_fryer: bool = False,
+    session: AsyncSession = Depends(get_async_session),
+):
+    """Submit a prepared monthly DRE for supervisory review."""
+    actor = await require_finance_capability(request, session, "finance.manage")
+    company_id = request.state.company["id"]
+    if not (1 <= month <= 12):
+        raise HTTPException(status_code=400, detail="Mês inválido (1-12).")
+
+    current_user = get_current_user(request)
+    actor_id = str(current_user.get("id") or actor.get("id") or "")
+    actor_name = current_user.get("name") or current_user.get("full_name") or current_user.get("email") or "Executor Financeiro"
+
+    apply_exclusion = exclude_air_fryer and is_animoshop_company(request.state.company)
+    try:
+        closing = await DREService.submit_for_review(
+            session,
+            company_id,
+            year,
+            month,
+            actor_id=actor_id,
+            actor_name=actor_name,
+            notes=payload.notes if payload else None,
+            exclude_air_fryer=apply_exclusion,
+        )
+        record_audit_event(
+            session,
+            company_id=company_id,
+            action="finance.dre_review_submitted",
+            entity_type="dre_period_closing",
+            entity_id=closing.id,
+            entity_label_snapshot=f"DRE {month:02d}/{year}",
+            changes={
+                "status": closing.status,
+                "net_revenue": str(closing.net_revenue_snapshot),
+                "net_profit": str(closing.net_profit_snapshot),
+                "notes": payload.notes if payload else None,
+            },
+            **audit_request_context(request),
+        )
+        return closing
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+
+
+@router.post("/dre/periods/{year}/{month}/decide", response_model=DREPeriodClosingResponse)
+async def decide_dre_review(
+    request: Request,
+    year: int,
+    month: int,
+    payload: DREReviewDecisionRequest,
+    session: AsyncSession = Depends(get_async_session),
+):
+    """Approve, request adjustments or reopen a monthly DRE through supervisory authority."""
+    actor = await require_finance_capability(request, session, "finance.approve")
+    company_id = request.state.company["id"]
+    if not (1 <= month <= 12):
+        raise HTTPException(status_code=400, detail="Mês inválido (1-12).")
+
+    current_user = get_current_user(request)
+    actor_id = str(current_user.get("id") or actor.get("id") or "")
+    actor_name = current_user.get("name") or current_user.get("full_name") or current_user.get("email") or "Supervisor Financeiro"
+    is_admin = bool(actor.get("role") in {"admin", "administrator", "administrador"} or current_user.get("is_superuser"))
+
+    try:
+        closing = await DREService.decide_review(
+            session,
+            company_id,
+            year,
+            month,
+            decision=payload.decision,
+            notes=payload.notes,
+            actor_id=actor_id,
+            actor_name=actor_name,
+            is_admin=is_admin,
+        )
+        record_audit_event(
+            session,
+            company_id=company_id,
+            action=f"finance.dre_review_{payload.decision}",
+            entity_type="dre_period_closing",
+            entity_id=closing.id,
+            entity_label_snapshot=f"DRE {month:02d}/{year}",
+            changes={
+                "decision": payload.decision,
+                "status": closing.status,
+                "notes": payload.notes,
+            },
+            **audit_request_context(request),
+        )
+        return closing
+    except PermissionError as exc:
+        raise HTTPException(status_code=403, detail=str(exc))
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+
+
+@router.post("/dre/periods/{year}/{month}/present", response_model=DREPeriodClosingResponse)
+async def present_dre(
+    request: Request,
+    year: int,
+    month: int,
+    payload: Optional[DREPresentRequest] = None,
+    session: AsyncSession = Depends(get_async_session),
+):
+    """Mark an approved monthly DRE as officially presented."""
+    actor = await require_finance_capability(request, session, "finance.approve")
+    company_id = request.state.company["id"]
+    if not (1 <= month <= 12):
+        raise HTTPException(status_code=400, detail="Mês inválido (1-12).")
+
+    current_user = get_current_user(request)
+    actor_id = str(current_user.get("id") or actor.get("id") or "")
+    actor_name = current_user.get("name") or current_user.get("full_name") or current_user.get("email") or "Gerente Financeiro"
+
+    try:
+        closing = await DREService.mark_as_presented(
+            session,
+            company_id,
+            year,
+            month,
+            actor_id=actor_id,
+            actor_name=actor_name,
+            notes=payload.notes if payload else None,
+        )
+        record_audit_event(
+            session,
+            company_id=company_id,
+            action="finance.dre_presented",
+            entity_type="dre_period_closing",
+            entity_id=closing.id,
+            entity_label_snapshot=f"DRE {month:02d}/{year}",
+            changes={
+                "status": closing.status,
+                "presented_at": closing.presented_at.isoformat() if closing.presented_at else None,
+                "notes": payload.notes if payload else None,
+            },
+            **audit_request_context(request),
+        )
+        return closing
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+
 
 
 

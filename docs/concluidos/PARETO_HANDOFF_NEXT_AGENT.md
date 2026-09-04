@@ -13,6 +13,12 @@ Suprimentos & Importação, Financeiro e Administração. As URLs legadas foram
 preservadas para não quebrar links salvos; a migração física de rotas ainda é
 uma etapa posterior.
 
+**Atualização em 2 de setembro de 2026:** a reconciliação automática de vendas
+foi concluída no código. O sync recente agora busca também estados terminais,
+normaliza descrições compostas de cancelamento, reembolso, devolução e estorno,
+e a Home/métricas de estoque usam a mesma regra de exclusão. A publicação e a
+primeira execução manual em produção continuam pendentes.
+
 Este documento é o contexto operacional para continuar o trabalho em outro
 chat. Ele registra as decisões do usuário, o que já foi implementado, o que é
 apenas proposta e os pontos que não podem ser esquecidos.
@@ -262,9 +268,13 @@ modelo. O backend nega por padrão quando a capacidade não está concedida.
 e `IMPLEMENTED_CAPABILITY_KEYS`. Uma capacidade pode existir no catálogo sem
 poder ser atribuída enquanto não houver verificação real no backend.
 
-O administrador legado continua compatível durante o rollout. O middleware
-reconhece superusuário, roles administrativas e o e-mail
-`guilherme.andrade@animoshop.com.br`.
+O bridge legado continua disponível somente para identidades explicitamente
+listadas em `backend/app/core/superuser.py`. O middleware não transforma mais
+`role_id=1` ou `user_companies.role="admin"` em superusuário; o e-mail de
+contingência `guilherme.andrade@animoshop.com.br` permanece autorizado. Além
+disso, o middleware deixou de projetar as permissões irrestritas do papel
+legado `Administrador` para contas não explícitas, mantendo frontend e API
+alinhados.
 
 ### 5.3 Interface de Administração
 
@@ -820,4 +830,276 @@ uma visão global, os contadores não representam o volume exato e um restart
 perde a janela. Não tratar esses agregados como auditoria, Sentry ou histórico
 definitivo; a próxima evolução é persistir séries agregadas em uma
 infraestrutura apropriada e criar a permissão própria.
+
+---
+
+## 16. Reconciliação automática de vendas
+
+Em 2 de setembro de 2026, a detecção de vendas fantasmas deixou de depender do
+menu do `dev.py`. A lógica já existente foi fortalecida em
+`backend/app/core/sync_engine.py`: toda sincronização recente passa a incluir e
+normalizar cancelamentos, reembolsos, devoluções e estornos. O intervalo de
+`daily_summary` agora é apagado e reconstruído antes do upsert, eliminando o
+caso em que um dia totalmente cancelado mantinha faturamento antigo.
+
+O workflow `.github/workflows/erp_sync.yml` foi alterado de reconciliação
+quinzenal para diária às 02:00 BRT, além dos syncs normais. O dispatch manual
+possui os modos `reconcile`, `delta` e `full`. Para o futuro console técnico
+isolado, o endpoint protegido
+`POST /api/v1/sync/reconcile-recent?lookback_days=60` permite uma varredura da
+empresa ativa, exige `sales.sync` e registra auditoria.
+
+O contrato e os limites estão em `docs/PARETO_SALES_RECONCILIATION.md`. A
+validação final desta etapa passou com 13 testes direcionados, além de Ruff,
+compilação Python, TypeScript, OpenAPI e YAML do workflow. Não houve alteração
+de schema, portanto não existe Alembic pendente.
+
+### Checklist de handoff da reconciliação
+
+- [x] lógica de reconciliação no backend;
+- [x] filtros canônicos nos dashboards e métricas de estoque;
+- [x] workflow diário e disparo manual;
+- [x] documentação, auditoria e testes;
+- [ ] merge da branch atual;
+- [ ] deploy do backend/workflow;
+- [ ] primeira execução `reconcile` em produção;
+- [ ] conferir logs e volume corrigido após a execução;
+- [ ] criar `sync_runs` e lock distribuído em uma fase posterior, antes de
+  exibir histórico persistente no console técnico.
+
+---
+
+## 17. Configuração de pessoas/equipes — sessão de 2 de setembro de 2026
+
+Esta seção registra o estado exato da última tentativa de parametrização de
+acessos. O usuário confirmou que prefere a execução automatizada pela API, sem
+cliques, e autorizou a aplicação da matriz operacional. A conta correta do
+Caio é **Caio Nunes — caio.nunes@animoshop.com.br**. A conta antiga
+`caionunesf40@gmail.com` aparece como `Usuário` e não deve receber vínculos.
+
+### 17.1 O que já foi feito
+
+- A interface de `OrganizationAccessSettings` recebeu uma prévia de matriz
+  operacional, com correspondência de pessoas, equipes, autoridade e
+  responsabilidades.
+- Foi adicionado o botão **Criar equipes padrão** para não exigir terminal.
+- Foram criadas seis equipes na tabela legada `teams` (IDs observados no
+  ambiente: 1 a 6): Financeiro, Procurement e Importação, Operações e
+  Logística, Marketing, Vendas e TI.
+- Foi corrigida a correspondência de Caio para preferir o e-mail exato de
+  `Caio Nunes`, evitando a conta antiga `Usuário`.
+- O frontend passou em `npm run typecheck`. O lint direcionado foi iniciado,
+  mas a execução foi interrompida junto com o servidor de desenvolvimento;
+  executar novamente após o restart.
+
+Em 2 de setembro de 2026, o backend local foi reiniciado com o runtime
+empacotado do workspace e confirmou `GET /health` e `GET /api/v1/health` com
+HTTP 200. O banco Neon respondeu em `20260902170000 (head)`. A consulta de
+`/teams/mine` confirmou que as seis equipes já possuem projeção em
+`team_companies`; não foi necessário recriar nenhuma equipe.
+
+### 17.2 Correção importante confirmada em produção local
+
+O endpoint legado `POST /api/v1/teams/` originalmente criava uma equipe em
+`teams`, mas não criava a projeção `team_companies`. A correção em
+`backend/app/modules/auth/router_teams.py` agora exige o contexto da empresa,
+associa equipes novas e repara equipes existentes de forma idempotente.
+
+Após o restart, `/teams/mine` retornou os seis IDs esperados para `novoon`,
+confirmando que as associações já estavam presentes. Os IDs observados são:
+`1` Financeiro, `2` Procurement e Importação, `3` Operações e Logística, `4`
+Marketing, `5` Vendas e `6` TI.
+
+### 17.3 Catálogo recomendado
+
+Na empresa `novoon` existiam 13 responsabilidades legadas. O catálogo do
+frontend contém 21 modelos baseados somente em capacidades implementadas. Os
+9 modelos faltantes foram criados pela API em 2 de setembro:
+
+```text
+Executar tarefas
+Operação de marketplaces
+Revisão de marketplaces
+Etiquetas logísticas
+Operação de inventário
+Administração de inventário
+Assistência e RMA
+Análises assistidas por IA
+Gerência operacional geral
+```
+
+Os novos IDs são `107` Executar tarefas, `108` Operação de marketplaces, `109`
+Revisão de marketplaces, `110` Etiquetas logísticas, `111` Operação de
+inventário, `112` Administração de inventário, `113` Assistência e RMA, `114`
+Análises assistidas por IA e `115` Gerência operacional geral. Todos usam
+`default_scope: "company"`, `team_id: null` e somente capacidades com
+`implemented: true`.
+
+### 17.4 Matriz aprovada pelo usuário
+
+Os vínculos novos abaixo foram aplicados por API como atribuições permanentes,
+aditivas e idempotentes. As rotas de organização registraram auditoria e a
+atribuição de responsabilidade não duplica registros ativos.
+
+| Pessoa | Equipes/autoridade | Responsabilidades |
+|---|---|---|
+| André Jorge | Financeiro — Supervisão | Revisão de marketplaces |
+| Bruno Pena | Nenhuma equipe | Nenhuma; somente leitura |
+| Camila Oliveira | Financeiro — Execução | Executar tarefas; Operação financeira; Gestão de DRE; Operação de marketplaces; Gestão LisaLog |
+| Caio Nunes | Financeiro — Execução; Procurement e Importação — Execução; Operações e Logística — Execução | Executar tarefas; Operação financeira; Gestão de DRE; Operação de marketplaces; Gestão LisaLog; Operações de importação; Cadastros de importação; Simulação de importação; Etiquetas logísticas; Operação de inventário |
+| Carlos Rolong | Todas as seis equipes — Gerência | Gerência operacional geral |
+| Fernando Nery | Todas as seis equipes — Gerência | Gerência operacional geral |
+| Guilherme | Procurement e Importação — Execução; TI — Supervisão | Executar tarefas; Operações de importação; Cadastros de importação; Simulação de importação; Etiquetas logísticas |
+| Welington Feitosa | Operações e Logística — Execução; Marketing — Execução; Vendas — Execução | Executar tarefas; Etiquetas logísticas; Operação de inventário; Assistência e RMA; Operação de mídia ADS; Metas de vendas; Sincronização de vendas |
+
+Carlos e Fernando foram definidos pelo usuário como o mesmo nível de gerência,
+sem poderes administrativos. A interpretação operacional usada nesta tabela é
+vinculá-los aos seis times com `management`, para que o backend conceda
+autoridade em todos os contextos. Guilherme continua administrador de
+contingência pelo e-mail `guilherme.andrade@animoshop.com.br`, mas não se deve
+criar uma responsabilidade de admin para ele.
+
+Não alterar as contas `Diretoria`, `Rodrigo Dantas`, `Rodrigo Cunha` e
+`Usuário — caionunesf40@gmail.com`; foram identificadas pelo usuário como
+contas indevidas/fora do escopo.
+
+O estado persistido depois da aplicação é de 22 vínculos de equipe, 77
+atribuições ativas de responsabilidade e 7 funções. Os 15 vínculos adicionados
+foram: André/Revisão de marketplaces; Camila/Executar tarefas e Operação de
+marketplaces; Caio/Executar tarefas, Operação de marketplaces, Etiquetas
+logísticas e Operação de inventário; Carlos e Fernando/Gerência operacional
+geral; Guilherme/Executar tarefas e Etiquetas logísticas; Welington/Executar
+tarefas, Etiquetas logísticas, Operação de inventário e Assistência e RMA.
+
+### 17.4.1 Bloqueio de autorização legado e resolução
+
+A consulta de acesso revelou que as oito contas operacionais ainda possuíam
+`user_companies.role = "admin"`; cinco também possuíam `user.role_id = 1`.
+Consequentemente, a ponte de compatibilidade (`legacy_admin`) devolvia as 86
+capacidades para Bruno, Camila e as demais contas, mesmo quando a matriz nova
+não as concedia. Isso impedia considerar concluídos os critérios “Bruno somente
+leitura”, “Caio sem delegação/aprovação” e “Welington sem poderes de
+administração”.
+
+Não remover esses valores no bootstrap às cegas: alguns endpoints de
+configuração ainda usam `RequirePermission` e poderiam perder acesso antes da
+migração. A primeira parte da transição foi aplicada no código: o bypass
+irrestrito agora depende da lista explícita em `backend/app/core/superuser.py`;
+`role_id=1`, o nome de um papel legado e `user_companies.role="admin"` não
+concedem mais administração ao resolvedor novo. Guilherme continua sendo o
+administrador de contingência. Após autorização explícita, a normalização
+física foi executada em uma transação única: as sete contas não administrativas
+foram alteradas para `role_id = NULL` quando aplicável e
+`user_companies.role = "user"`, com sete eventos `legacy_access.normalized` na
+auditoria. Bruno mantém o perfil legado `Visualização`.
+
+### 17.4.2 Verificação da transição
+
+Foram validados no ambiente local:
+
+- a matriz efetiva sem o bridge legado para as contas da empresa `novoon`;
+- Bruno sem capacidades de escrita, Caio com operações atribuídas e Carlos /
+  Fernando com gerência operacional;
+- Guilherme mantendo o bypass explícito;
+- o papel legado `Visualização` (ID 8), com 26 recursos somente para leitura,
+  atribuído a Bruno (`bruno.pena@animoshop.com.br`);
+- 24 testes de autorização existentes, 6 testes de auditoria das rotas legadas
+  e o teste de regressão da lista explícita de administradores.
+
+Ainda falta um teste autenticado ponta a ponta com os tokens reais. O modo de
+desenvolvimento sem token continua usando o usuário local fixo e, portanto, não
+serve para validar diferenças entre pessoas.
+
+### 17.4.3 Normalização física executada
+
+O script `backend/scripts/normalize_legacy_access.py` foi criado para fazer a
+limpeza de forma idempotente e auditada. Sem `--apply`, ele apenas lista as
+alterações; com `--apply`, remove `role_id=1` das sete contas não
+administradoras e troca o papel empresarial legado para `user`, preservando
+Guilherme. A simulação foi executada e, após confirmação explícita, a aplicação
+remota foi concluída com sucesso. Uma nova simulação retorna `0` alterações.
+
+### 17.5 Sequência técnica sugerida (sem interface)
+
+1. Confirmar `GET /api/v1/health` e a revisão Alembic antes de qualquer escrita.
+2. Confirmar `/teams/mine` para os seis times de `novoon`.
+3. Buscar `/organization/capabilities` e `/organization/responsibilities` e
+   criar apenas modelos/capacidades ausentes e implementados.
+4. Buscar `/members/` por e-mail exato, ignorando as quatro contas fora do
+   escopo.
+5. Aplicar vínculos de equipe e responsabilidades de forma idempotente.
+6. Validar a ponte restrita em ambiente autenticado e migrar os guards legados
+   restantes sem retirar o acesso de contingência de Guilherme.
+7. Criar/atribuir o perfil de visualização de Bruno quando os endpoints de
+   leitura estiverem cobertos por capacidades `*.view`.
+8. Verificar `/organization/access/users/{user_id}` e testar na prática:
+   Bruno somente leitura; Camila sem aprovação; Caio sem delegação/aprovação;
+   André com revisão; Carlos/Fernando com gerência; Guilherme admin.
+9. Recarregar o frontend e confirmar que a matriz deixa de mostrar pendências.
+
+Não colocar credenciais do `.env` em scripts, commits ou documentação. Se for
+necessário um script de bootstrap, fazê-lo chamar a API local com o contexto
+`novoon`, registrar um resumo sem tokens e removê-lo ou mantê-lo como comando
+administrativo idempotente documentado.
+
+### 17.6 Estado no momento do encerramento
+
+O commit funcional está publicado em `origin/main`. O banco está no head, as
+seis equipes estão associadas, os nove modelos novos foram criados e os 15
+vínculos faltantes da matriz foram aplicados. O backend e o frontend de
+desenvolvimento estão ativos nesta máquina. A ponte de administrador foi
+restrita no código a identidades explícitas, Bruno recebeu o perfil de
+visualização e a normalização física dos papéis legados foi executada e
+auditada. A parametrização ainda requer validação autenticada ponta a ponta e
+revisão dos guards legados restantes.
+
+## 18. Fechamento da primeira camada determinística (03/09/2026)
+
+Além do estado descrito acima, a camada de tarefas recebeu os seguintes
+reforços:
+
+- `GET /api/v1/tasks/redistribution-suggestions` calcula sugestões de
+  redistribuição sem alterar atribuições. A seleção é limitada à empresa,
+  respeita a autoridade por equipe/tarefa, exclui tarefas pessoais, considera
+  tarefas sem responsável ou atrasadas e ranqueia candidatos por carga ativa,
+  atrasos e vencimentos nos próximos três dias.
+- A fila de supervisão do Kanban consome essa projeção e mostra até dois
+  candidatos como orientação. A atribuição continua sendo uma ação explícita
+  no editor; não existe redistribuição automática.
+- O copiloto do Modo Foco agora exige a capacidade explícita
+  `tasks.focus_ai_suggest`, além de edição autorizada da tarefa. Cada chamada
+  bem-sucedida gera apenas um evento `focus_copilot_suggested` com provedor,
+  modelo, quantidade de critérios/riscos e versão do contexto. Prompt, texto
+  da tarefa e resposta da IA não são persistidos como auditoria.
+- A capacidade `tasks.focus_ai_suggest` foi marcada como implementada no
+  catálogo; ela pode ser atribuída pela tela de responsabilidades/papéis.
+- O Kanban mantém a visualização consolidada quando nenhum quadro está
+  selecionado, incluindo tarefas legadas sem `board_id`; ao criar um quadro,
+  o novo quadro continua sendo selecionado para o próximo trabalho.
+- Todas as escritas de configuração (`/config`, lote e recálculo de impostos)
+  agora exigem `config.manage` ou o superusuário explícito e geram auditoria
+  sem valores sensíveis. O guard comum de quadros/etiquetas/calendário também
+  reconhece somente o bypass explícito de superusuário.
+- O OpenAPI e os tipos gerados do frontend foram regenerados. Validações finais:
+  `118 passed`, `ruff` direcionado sem erros, `npm run typecheck` sem erros e
+  `generate_openapi.py --check` aprovado. O build Next.js continua dependente
+  de acesso de rede para baixar as fontes Geist; a falha observada foi apenas
+  essa indisponibilidade externa.
+
+### 18.1 Pendências reais antes de produção
+
+1. Executar E2E autenticado com tokens reais de Guilherme, Bruno, André,
+   Camila, Caio, Carlos, Fernando e Welington, conferindo 403/404/409/423 e
+   os estados somente-leitura no navegador.
+2. Atribuir `tasks.focus_ai_suggest` às responsabilidades/papéis desejados
+   (por exemplo, somente pessoas que podem executar e revisar tarefas) e
+   validar uma chamada com a chave do provedor configurada.
+3. Revisar/migrar os últimos routers legados que ainda usam
+   `RequirePermission`, especialmente quando uma página passar a depender da
+   matriz operacional nova.
+4. Fazer deploy/manual reconcile dos fluxos de auditoria, Guardian e vendas;
+   esses passos dependem do ambiente cloud e não podem ser validados apenas
+   pela suíte local.
+5. Só depois dos testes acima construir o widget Windows consumindo as mesmas
+   rotas e o mesmo contexto autorizado do frontend.
 

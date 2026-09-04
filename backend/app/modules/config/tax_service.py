@@ -77,7 +77,6 @@ def calculate_weighted_taxes(session: Session, company_id: int):
     upsert_config("commission_percent", new_global_commission, f"Comissão global padrão (Média Ponderada: {weights_desc})")
     upsert_config("freight_percent", new_global_freight, f"Frete global padrão (Média Ponderada: {weights_desc})")
     
-    session.commit()
     AnalyticsService.clear_cache()
     
     return {

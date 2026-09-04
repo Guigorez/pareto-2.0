@@ -54,9 +54,28 @@ export function OperationCard({ operation, onDelete, onEdit }: OperationCardProp
             <CardHeader className="pb-2">
                 <div className="flex justify-between items-start">
                     <div className="flex-1">
-                        <Badge className={`${getStatusColor(operation.status)} text-white hover:${getStatusColor(operation.status)} mb-2`}>
-                            {operation.status.replace('_', ' ').toUpperCase()}
-                        </Badge>
+                        <div className="flex flex-wrap items-center gap-2 mb-2">
+                            <Badge className={`${getStatusColor(operation.status)} text-white hover:${getStatusColor(operation.status)}`}>
+                                {operation.status.replace('_', ' ').toUpperCase()}
+                            </Badge>
+                            {operation.approval_status === 'approved' ? (
+                                <Badge variant="outline" className="border-emerald-500/40 bg-emerald-50 text-emerald-700 dark:bg-emerald-950/30 dark:text-emerald-300">
+                                    ✓ Aprovada
+                                </Badge>
+                            ) : operation.approval_status === 'in_review' ? (
+                                <Badge variant="outline" className="border-amber-500/40 bg-amber-50 text-amber-700 dark:bg-amber-950/30 dark:text-amber-300">
+                                    ⏳ Em Revisão
+                                </Badge>
+                            ) : operation.approval_status === 'changes_requested' ? (
+                                <Badge variant="outline" className="border-rose-500/40 bg-rose-50 text-rose-700 dark:bg-rose-950/30 dark:text-rose-300">
+                                    ⚠ Ajustes Solicitados
+                                </Badge>
+                            ) : (
+                                <Badge variant="outline" className="text-muted-foreground">
+                                    Rascunho
+                                </Badge>
+                            )}
+                        </div>
                         <CardTitle className="text-xl font-bold text-gray-800">
                             {operation.name}
                         </CardTitle>

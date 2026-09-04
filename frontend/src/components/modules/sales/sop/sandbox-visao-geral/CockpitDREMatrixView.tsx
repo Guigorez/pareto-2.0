@@ -264,50 +264,7 @@ export function CockpitDREMatrixView() {
 
   return (
     <div className="space-y-4">
-      {/* 1. TOP HIGHLIGHTS EXECUTIVOS */}
-      <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
-        <div className="border border-border/80 rounded-xl bg-card p-3.5 shadow-2xs">
-          <span className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground block mb-1">
-            Faturamento Bruto (8 Meses)
-          </span>
-          <div className="text-xl font-bold font-mono tracking-tight text-foreground">
-            {formatBrl(totalGrossRevenue)}
-          </div>
-          <p className="text-[11px] text-muted-foreground mt-1">Metas de todas as famílias</p>
-        </div>
-
-        <div className="border border-border/80 rounded-xl bg-card p-3.5 shadow-2xs">
-          <span className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground block mb-1">
-            Total Saques de Vendas (FIFO)
-          </span>
-          <div className="text-xl font-bold font-mono tracking-tight text-emerald-600 dark:text-emerald-400">
-            +{formatBrl(totalAllWithdrawals)}
-          </div>
-          <p className="text-[11px] text-muted-foreground mt-1">Repasses D+7/D+14 recebidos na conta</p>
-        </div>
-
-        <div className="border border-border/80 rounded-xl bg-card p-3.5 shadow-2xs">
-          <span className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground block mb-1">
-            Total Despesas Operacionais
-          </span>
-          <div className="text-xl font-bold font-mono tracking-tight text-rose-600 dark:text-rose-400">
-            -{formatBrl(totalAllExpenses)}
-          </div>
-          <p className="text-[11px] text-muted-foreground mt-1">Contas e estrutura da empresa</p>
-        </div>
-
-        <div className="border border-border/80 rounded-xl bg-card p-3.5 shadow-2xs">
-          <span className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground block mb-1">
-            Geração Operacional Líquida
-          </span>
-          <div className="text-xl font-bold font-mono tracking-tight text-indigo-600 dark:text-indigo-400">
-            +{formatBrl(totalOperatingCash)}
-          </div>
-          <p className="text-[11px] text-muted-foreground mt-1">Caixa livre para contêineres</p>
-        </div>
-      </div>
-
-      {/* 2. TABELA COMPLETA COM DRE + MOTOR SEMANAL DE SAQUES + MOTOR DE DESPESAS */}
+      {/* TABELA COMPLETA COM DRE + MOTOR SEMANAL DE SAQUES + MOTOR DE DESPESAS */}
       <div className="border border-border rounded-xl bg-card shadow-2xs overflow-hidden flex flex-col">
         <div className="p-3 bg-muted/40 border-b border-border flex flex-col sm:flex-row sm:items-center justify-between gap-2">
           <div className="flex items-center gap-2">

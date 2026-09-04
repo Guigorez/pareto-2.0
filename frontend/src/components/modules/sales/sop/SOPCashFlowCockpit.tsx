@@ -46,23 +46,27 @@ export function SOPCashFlowCockpit() {
 
   // Recálculo dinâmico em cascata de todas as 24 semanas quando contêineres são movidos/simulados
   const dynamicWeeks = useMemo(() => {
-    let runningBalance = SANDBOX_WEEKS[0].initialBalance;
+    type DynamicWeek = SandboxWeek & {
+      containerOutflows: number;
+      isRealized: boolean;
+      isLowBuffer: boolean;
+    };
 
-    return SANDBOX_WEEKS.map((baseWeek, idx) => {
+    return SANDBOX_WEEKS.reduce<DynamicWeek[]>((weeks, baseWeek, idx) => {
       // Total de saídas de contêineres nesta semana específica
       const containerOutflows = containers.flatMap(c => c.payments)
         .filter(p => p.weekId === baseWeek.id)
         .reduce((sum, p) => sum + p.amountBrl, 0);
 
-      const initial = idx === 0 ? baseWeek.initialBalance : runningBalance;
+      const previousWeek = weeks[idx - 1];
+      const initial = idx === 0 ? baseWeek.initialBalance : previousWeek.finalBalance;
       const operationalCash = baseWeek.marketplaceWithdrawals - baseWeek.operatingExpenses;
       const final = initial + operationalCash + baseWeek.specialInflows - containerOutflows;
-      runningBalance = final;
 
       // Status: Junho é Realizado, Julho em diante é Previsão
       const isRealized = baseWeek.monthKey === "2026-06";
 
-      return {
+      return [...weeks, {
         ...baseWeek,
         initialBalance: initial,
         operationalCashGeneration: operationalCash,
@@ -71,8 +75,8 @@ export function SOPCashFlowCockpit() {
         isRealized,
         isAlertRupture: final < 0,
         isLowBuffer: final >= 0 && final < 150000,
-      };
-    });
+      }];
+    }, []);
   }, [containers]);
 
   // Lista única de meses para navegação rápida
@@ -274,7 +278,7 @@ export function SOPCashFlowCockpit() {
                   containerFilter === "all" ? "bg-primary text-primary-foreground shadow-xs" : "text-muted-foreground hover:text-foreground"
                 }`}
               >
-                Todos (22)
+                Todos ({containers.length})
               </button>
             </div>
 

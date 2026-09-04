@@ -100,6 +100,11 @@ async def resolve_task_actor(request: Request, db: AsyncSession) -> dict:
     normalized_role = str(role_name or "user").strip().lower()
     if user.get("is_superuser"):
         normalized_role = "admin"
+    elif normalized_role in {"admin", "administrator", "administrador"}:
+        # Legacy role names remain readable for old screens, but must not
+        # grant the new unrestricted bypass.  Real authority now comes from
+        # the explicit superuser identity or the organization resolver.
+        normalized_role = "user"
 
     from app.modules.auth.models import TeamCompany, TeamMember
     from app.modules.organization.access_service import resolve_effective_access
@@ -118,7 +123,7 @@ async def resolve_task_actor(request: Request, db: AsyncSession) -> dict:
         db,
         company_id=int(company["id"]),
         user_id=str(actor_id),
-        legacy_is_admin=normalized_role in {"admin", "administrator", "administrador"},
+        legacy_is_admin=bool(user.get("is_superuser")),
     )
     team_ids = sorted(set(team_ids).union(organization_access.team_ids))
 
