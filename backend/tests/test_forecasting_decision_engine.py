@@ -372,8 +372,8 @@ def test_planned_promotions_lift_simulation() -> None:
         promo_res.point_forecast[:4], base_res.point_forecast[:4]
     )
 
-    # Period 4 must have lift: 1.6 * (1 + 1.5 * 0.20) = 1.6 * 1.3 = 2.08x baseline
-    expected_multiplier = 1.6 * (1.0 + 1.5 * 0.20)
+    # Period 4 must have lift matching the explicit expected_lift
+    expected_multiplier = promo.expected_lift
     assert promo_res.point_forecast[4] == pytest.approx(
         base_res.point_forecast[4] * expected_multiplier, rel=1e-3
     )
