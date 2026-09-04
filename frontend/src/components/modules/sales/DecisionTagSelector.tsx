@@ -2,7 +2,7 @@
 
 import React, { useState, useRef, useEffect } from 'react';
 import { createPortal } from 'react-dom';
-import { Badge } from '@/components/ui/badge';
+import { TagBadge } from '@/components/ui/tag-badge';
 import { useDecisionTags } from '@/hooks/use-decision-tags';
 import { useProductDecisions } from '@/hooks/use-product-decisions';
 import { Tag, Trash2, Check, Plus } from 'lucide-react';
@@ -14,28 +14,22 @@ interface DecisionTagSelectorProps {
   defaultVariant?: 'green' | 'blue' | 'purple' | 'red' | 'neutral';
 }
 
+type DecisionTagVariant = NonNullable<DecisionTagSelectorProps['defaultVariant']>;
+
+const DECISION_TAG_COLORS: Record<DecisionTagVariant, string | null> = {
+  green: '#10b981',
+  blue: '#3b82f6',
+  purple: '#8b5cf6',
+  red: '#f43f5e',
+  neutral: null,
+};
+
 const DEFAULT_VARIANTS: Record<string, 'green' | 'blue' | 'purple' | 'red' | 'neutral'> = {
   Escalar: 'green',
   Aumentar: 'blue',
   Manter: 'purple',
   Reduzir: 'neutral',
   Pausar: 'red',
-};
-
-const getBadgeClasses = (variant: string) => {
-  switch (variant) {
-    case 'green':
-      return 'inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-bold bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border border-emerald-500/25 hover:bg-emerald-500/20 transition-colors shadow-2xs';
-    case 'blue':
-      return 'inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-bold bg-blue-500/10 text-blue-700 dark:text-blue-400 border border-blue-500/25 hover:bg-blue-500/20 transition-colors shadow-2xs';
-    case 'purple':
-      return 'inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-bold bg-primary/10 text-primary border border-primary/25 hover:bg-primary/20 transition-colors shadow-2xs';
-    case 'red':
-      return 'inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-bold bg-rose-500/10 text-rose-700 dark:text-rose-400 border border-rose-500/25 hover:bg-rose-500/20 transition-colors shadow-2xs';
-    case 'neutral':
-    default:
-      return 'inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-bold bg-muted/50 text-muted-foreground border border-border hover:bg-muted transition-colors shadow-2xs';
-  }
 };
 
 export function DecisionTagSelector({
@@ -142,7 +136,9 @@ export function DecisionTagSelector({
         title="Clique para trocar ou remover a tag"
       >
         {currentLabel ? (
-          <Badge className={getBadgeClasses(currentVariant)} variant="secondary">{currentLabel}</Badge>
+          <TagBadge color={DECISION_TAG_COLORS[currentVariant]} className="px-2 text-[11px] font-bold">
+            {currentLabel}
+          </TagBadge>
         ) : (
           <span className="inline-flex items-center gap-1 text-[11px] font-medium text-muted-foreground hover:text-foreground border border-dashed border-border rounded-md px-2 py-0.5 bg-muted/20 hover:bg-muted/40 transition-colors">
             <Plus className="w-3 h-3" /> Tag
@@ -180,7 +176,9 @@ export function DecisionTagSelector({
                   )}
                 >
                   <div className="flex items-center gap-2">
-                    <Badge className={getBadgeClasses(tag.variant)} variant="secondary">{tag.label}</Badge>
+                    <TagBadge color={DECISION_TAG_COLORS[tag.variant]} className="px-2 text-[11px] font-bold">
+                      {tag.label}
+                    </TagBadge>
                   </div>
                   {isSelected && <Check className="w-3.5 h-3.5 text-primary" />}
                 </button>

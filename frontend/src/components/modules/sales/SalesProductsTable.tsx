@@ -11,6 +11,7 @@ import { useSyncStatus } from '@/hooks/use-sales'
 import { formatCurrencyWithCents, formatNumber, cn } from '@/lib/utils'
 import type { ProductPerformance } from '@/types/dashboard'
 import { Input } from '@/components/ui/input'
+import { MarginBadge } from '@/components/ui/margin-badge'
 import {
     DropdownMenu,
     DropdownMenuContent,
@@ -31,6 +32,11 @@ const ProductChannelBreakdown = dynamic(
 )
 
 type ProductSortKey = 'product_name' | 'total_revenue' | 'items' | 'acos' | 'tacos' | 'margin_percent'
+
+function getFirstImageUrl(imageUrl?: string | null) {
+    const firstImageUrl = imageUrl?.split(',')[0]?.trim()
+    return firstImageUrl || null
+}
 
 interface SalesProductsTableProps {
     dataUpdatedAt: number
@@ -216,7 +222,7 @@ export const SalesProductsTable = memo(function SalesProductsTable({
                             paginatedProducts.map((product, index) => {
                                 const isExpanded = expandedSku === product.product_sku
                                 const margin = product.margin_percent || 0
-                                const imageUrl = product.image_url || null
+                                const imageUrl = getFirstImageUrl(product.image_url)
 
                                 return (
                                     <Fragment key={product.product_sku || index}>
@@ -272,16 +278,7 @@ export const SalesProductsTable = memo(function SalesProductsTable({
                                                 {product.tacos ? `${product.tacos.toFixed(1)}%` : '0.0%'}
                                             </td>
                                             <td className="px-6 py-3.5 text-left">
-                                                <span className={cn(
-                                                    'inline-flex items-center justify-center w-[64px] py-0.5 rounded-full text-[11px] font-semibold font-mono tabular-nums border text-center shadow-2xs',
-                                                    margin >= 15
-                                                        ? 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border-emerald-500/20'
-                                                        : margin > 0
-                                                            ? 'bg-blue-500/10 text-blue-700 dark:text-blue-400 border-blue-500/20'
-                                                            : 'bg-rose-500/10 text-rose-700 dark:text-rose-400 border-rose-500/20',
-                                                )}>
-                                                    {margin.toFixed(1)}%
-                                                </span>
+                                                <MarginBadge value={margin} />
                                             </td>
                                         </tr>
                                         {isExpanded && (
@@ -311,7 +308,7 @@ export const SalesProductsTable = memo(function SalesProductsTable({
                 ) : (
                     paginatedProducts.map((product, index) => {
                         const margin = product.margin_percent || 0
-                        const imageUrl = product.image_url || null
+                        const imageUrl = getFirstImageUrl(product.image_url)
                         const isExpanded = expandedSku === product.product_sku
 
                         return (
@@ -336,16 +333,7 @@ export const SalesProductsTable = memo(function SalesProductsTable({
                                                 <p className="truncate text-sm font-semibold text-foreground">{product.product_name}</p>
                                                 <p className="mt-0.5 truncate text-xs font-mono text-muted-foreground">{product.product_sku || `SKU-${startIndex + index + 1}`}</p>
                                             </div>
-                                            <span className={cn(
-                                                'shrink-0 inline-flex items-center justify-center min-w-[58px] rounded-full border px-2 py-0.5 text-xs font-semibold font-mono tabular-nums shadow-2xs',
-                                                margin >= 15
-                                                    ? 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border-emerald-500/20'
-                                                    : margin > 0
-                                                        ? 'bg-blue-500/10 text-blue-700 dark:text-blue-400 border-blue-500/20'
-                                                        : 'bg-rose-500/10 text-rose-700 dark:text-rose-400 border-rose-500/20',
-                                            )}>
-                                                {margin.toFixed(1)}%
-                                            </span>
+                                            <MarginBadge value={margin} />
                                         </div>
                                     </div>
                                 </button>

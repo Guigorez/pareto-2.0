@@ -22,6 +22,8 @@ import { cn } from "@/lib/utils"
 import { useInventory } from "@/hooks/use-inventory"
 import { useProductProfileCatalog } from "@/hooks/use-product-profile"
 import { useFinancialConfigs, useMarketplaceConfigs } from "@/hooks/use-app-config"
+import { PageShell, PageHeader } from "@/components/layout/page"
+import { MarginBadge } from "@/components/ui/margin-badge"
 
 const formatCurrency = (val: number) => new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(val)
 
@@ -171,28 +173,24 @@ export default function RevenueCalculatorPage() {
   }, [calculatedPrice, volume, cmv, ads, otherCosts, commissionRate, freightRate, taxRate, logisticsPerUnit, effectiveTaxCredit])
 
   return (
-    <div className="min-h-dvh bg-white text-foreground p-3 sm:p-6 lg:p-8 space-y-4 sm:space-y-6 pb-[calc(4rem+env(safe-area-inset-bottom))]">
+    <PageShell className="space-y-5 sm:space-y-6">
       
       {/* ── 1. Top Header Executivo ── */}
-      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-        <div>
-          <h1 className="text-xl font-bold tracking-tight text-foreground font-display">
-            Viabilidade Econômica & Margem
-          </h1>
-        </div>
-
-        {/* Badges de Parâmetros Globais */}
-        <div className="flex items-center gap-2 flex-wrap text-xs">
-          <div className="px-3 py-1.5 bg-muted/40 border border-border rounded-lg flex items-center gap-2 shadow-2xs">
-            <span className="text-muted-foreground">Impostos Ativos:</span>
-            <span className="font-mono font-bold text-foreground">{(taxRate * 100).toFixed(1)}%</span>
+      <PageHeader
+        title="Viabilidade Econômica & Margem"
+        actions={
+          <div className="flex items-center gap-2 flex-wrap text-xs">
+            <div className="px-3 py-1.5 bg-muted/40 border border-border rounded-lg flex items-center gap-2 shadow-2xs">
+              <span className="text-muted-foreground">Impostos Ativos:</span>
+              <span className="font-mono font-bold text-foreground">{(taxRate * 100).toFixed(1)}%</span>
+            </div>
+            <div className="px-3 py-1.5 bg-muted/40 border border-border rounded-lg flex items-center gap-2 shadow-2xs">
+              <span className="text-muted-foreground">Logística/Pedido:</span>
+              <span className="font-mono font-bold text-foreground">{formatCurrency(logisticsPerUnit)}</span>
+            </div>
           </div>
-          <div className="px-3 py-1.5 bg-muted/40 border border-border rounded-lg flex items-center gap-2 shadow-2xs">
-            <span className="text-muted-foreground">Logística/Pedido:</span>
-            <span className="font-mono font-bold text-foreground">{formatCurrency(logisticsPerUnit)}</span>
-          </div>
-        </div>
-      </div>
+        }
+      />
 
       {/* ── 2. Grid Principal: 2 Colunas ── */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
@@ -436,12 +434,7 @@ export default function RevenueCalculatorPage() {
             <div className="bg-card border border-border rounded-xl p-4 shadow-2xs space-y-1 relative overflow-hidden">
               <div className="flex justify-between items-start">
                 <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">Lucro Líquido (Mês)</span>
-                <span className={cn(
-                  "px-2 py-0.5 rounded-full text-[10px] font-bold font-mono border",
-                  simulation.netProfit >= 0 ? "bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border-emerald-500/20" : "bg-rose-500/10 text-rose-700 dark:text-rose-300 border-rose-500/20"
-                )}>
-                  {simulation.marginPct.toFixed(1)}% margem
-                </span>
+                <MarginBadge value={simulation.marginPct} suffix="% margem" />
               </div>
               <div className={cn(
                 "text-2xl font-bold font-display tabular-nums pt-1",
@@ -670,6 +663,6 @@ export default function RevenueCalculatorPage() {
 
       </div>
 
-    </div>
+    </PageShell>
   )
 }

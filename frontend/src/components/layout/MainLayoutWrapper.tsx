@@ -143,7 +143,7 @@ export default function MainLayoutWrapper({
           </div>
         )}
 
-        <main className="flex-1 overflow-x-clip p-3 sm:p-4 md:pl-1.5 md:pr-1.5 md:pb-8 md:pt-4">
+        <main className="app-main-content flex-1 overflow-x-clip">
           <div
             className={cn(
               "mx-auto transition-all duration-300 w-full",

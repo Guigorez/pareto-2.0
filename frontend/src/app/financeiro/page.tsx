@@ -43,6 +43,10 @@ import {
     Tooltip as RechartsTooltip 
 } from "recharts";
 import { format, parseISO, subMonths, isBefore, isToday } from "date-fns";
+import { PageShell } from "@/components/layout/page/PageShell";
+import { PageHeader } from "@/components/layout/page/PageHeader";
+import { KpiCard, KpiGrid } from "@/components/layout/page/KpiCard";
+import { DataTableShell } from "@/components/layout/page/DataTableShell";
 import { ptBR } from "date-fns/locale";
 
 import {
@@ -63,6 +67,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
+import { TagBadge, TagBadgeButton } from "@/components/ui/tag-badge";
 import { cn } from "@/lib/utils";
 
 const formatCurrency = (value: number) => {
@@ -154,26 +159,26 @@ function GrowthBadge({ deltaPct, inverse = false }: { deltaPct: number; inverse?
 
     if (isZero) {
         return (
-            <span className="inline-flex items-center text-[10px] font-bold text-muted-foreground bg-muted/40 px-1.5 py-0.5 rounded-md border border-border" title="Comparado ao mês anterior">
+            <TagBadge color="#64748b" className="font-semibold" title="Comparado ao mês anterior">
                 0.0%
-            </span>
+            </TagBadge>
         );
     }
 
     if (isGood) {
         return (
-            <span className="inline-flex items-center gap-0.5 text-[10px] font-bold text-emerald-700 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/40 px-1.5 py-0.5 rounded-md border border-emerald-200/60 dark:border-emerald-800/40" title={`${deltaPct >= 0 ? '+' : ''}${deltaPct.toFixed(1)}% vs. mês anterior`}>
+            <TagBadge color="#059669" className="gap-0.5 font-semibold" title={`${deltaPct >= 0 ? '+' : ''}${deltaPct.toFixed(1)}% vs. mês anterior`}>
                 <ArrowUpRight className="w-3 h-3" />
                 {deltaPct >= 0 ? '+' : ''}{deltaPct.toFixed(1)}%
-            </span>
+            </TagBadge>
         );
     }
 
     return (
-        <span className="inline-flex items-center gap-0.5 text-[10px] font-bold text-rose-700 dark:text-rose-400 bg-rose-50 dark:bg-rose-950/40 px-1.5 py-0.5 rounded-md border border-rose-200/60 dark:border-rose-800/40" title={`${deltaPct >= 0 ? '+' : ''}${deltaPct.toFixed(1)}% vs. mês anterior`}>
+        <TagBadge color="#f43f5e" className="gap-0.5 font-semibold" title={`${deltaPct >= 0 ? '+' : ''}${deltaPct.toFixed(1)}% vs. mês anterior`}>
             <ArrowDownRight className="w-3 h-3" />
             {deltaPct >= 0 ? '+' : ''}{deltaPct.toFixed(1)}%
-        </span>
+        </TagBadge>
     );
 }
 
@@ -688,47 +693,44 @@ export default function FinanceDashboardPage() {
     };
 
     return (
-        <div className="min-h-dvh bg-white text-foreground p-3 sm:p-6 lg:p-8 space-y-4 sm:space-y-6 pb-[calc(4rem+env(safe-area-inset-bottom))]">
+        <PageShell className="space-y-6">
             
             {/* ── 1. Top Header Executivo ── */}
-            <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-                <div>
-                    <h1 className="text-lg font-bold tracking-tight text-foreground font-display sm:text-xl">
-                        Gestão Financeira
-                    </h1>
-                </div>
+            <PageHeader
+                title="Gestão Financeira"
+                subtitle="Fluxo de caixa, tesouraria e patrimônio financeiro da operação."
+                actions={
+                    <div className="flex w-full items-center justify-end gap-2 flex-wrap sm:w-auto shrink-0">
+                        <Button
+                            variant="outline"
+                            size="touch"
+                            onClick={openEditMetrics}
+                            className="h-11 flex-1 px-3 text-xs font-medium bg-background border-border hover:bg-muted text-foreground rounded-lg shadow-2xs gap-1.5 cursor-pointer sm:h-8 sm:flex-none"
+                        >
+                            <Pencil className="w-3.5 h-3.5 text-muted-foreground" />
+                            <span>Indicadores</span>
+                        </Button>
 
-                {/* Top Action Controls */}
-                <div className="flex w-full items-center justify-end gap-2 flex-wrap sm:w-auto shrink-0">
-                    <Button 
-                        variant="outline"
-                        size="touch"
-                        onClick={openEditMetrics}
-                        className="h-11 flex-1 px-3 text-xs font-medium bg-background border-border hover:bg-muted text-foreground rounded-lg shadow-2xs gap-1.5 cursor-pointer sm:h-8 sm:flex-none"
-                    >
-                        <Pencil className="w-3.5 h-3.5 text-muted-foreground" />
-                        <span>Indicadores</span>
-                    </Button>
+                        <Button
+                            variant="outline"
+                            size="touch"
+                            onClick={() => setShowBalances(!showBalances)}
+                            className="h-11 flex-1 px-3 text-xs font-medium bg-background border-border hover:bg-muted text-foreground rounded-lg shadow-2xs gap-1.5 cursor-pointer sm:h-8 sm:flex-none"
+                        >
+                            {showBalances ? <EyeOff className="w-3.5 h-3.5 text-muted-foreground" /> : <Eye className="w-3.5 h-3.5 text-muted-foreground" />}
+                            <span>{showBalances ? 'Ocultar Valores' : 'Exibir Valores'}</span>
+                        </Button>
 
-                    <Button 
-                        variant="outline"
-                        size="touch"
-                        onClick={() => setShowBalances(!showBalances)}
-                        className="h-11 flex-1 px-3 text-xs font-medium bg-background border-border hover:bg-muted text-foreground rounded-lg shadow-2xs gap-1.5 cursor-pointer sm:h-8 sm:flex-none"
-                    >
-                        {showBalances ? <EyeOff className="w-3.5 h-3.5 text-muted-foreground" /> : <Eye className="w-3.5 h-3.5 text-muted-foreground" />}
-                        <span>{showBalances ? 'Ocultar Valores' : 'Exibir Valores'}</span>
-                    </Button>
-
-                    <Button 
-                        onClick={() => { setFormData({}); setIsAddOpen(true); }}
-                        className="h-11 flex-1 px-3.5 text-xs font-semibold bg-zinc-900 text-white hover:bg-zinc-800 dark:bg-white dark:text-zinc-950 rounded-lg shadow-2xs gap-1.5 cursor-pointer sm:h-8 sm:flex-none"
-                    >
-                        <Plus className="w-3.5 h-3.5" />
-                        <span>Adicionar Conta</span>
-                    </Button>
-                </div>
-            </div>
+                        <Button
+                            onClick={() => { setFormData({}); setIsAddOpen(true); }}
+                            className="h-11 flex-1 px-3.5 text-xs font-semibold shadow-2xs sm:h-8 sm:flex-none"
+                        >
+                            <Plus className="w-3.5 h-3.5" />
+                            <span>Adicionar Conta</span>
+                        </Button>
+                    </div>
+                }
+            />
 
             {/* ── 2. Main 2-Column Grid Layout (70% Left / 30% Right) ── */}
             <div className="grid grid-cols-1 gap-4 lg:grid-cols-12 lg:gap-6 items-start">
@@ -739,64 +741,34 @@ export default function FinanceDashboardPage() {
                 <div className="lg:col-span-8 space-y-6">
                     
                     {/* ── A. Top 3 Executive KPI Cards Banner (Pareto Standard Style) ── */}
-                    <div className="grid grid-cols-2 gap-3 w-full items-stretch sm:grid-cols-3 sm:gap-3.5">
-                        
-                        {/* Card 1: Receitas do Mês */}
-                        <div className="flex flex-col justify-between bg-card border border-border rounded-lg overflow-hidden shadow-2xs">
-                            <div className="px-4 py-2.5 bg-muted/20 border-b border-border flex items-center justify-between shrink-0">
-                                <span className="text-xs font-medium text-muted-foreground">Receitas do Mês</span>
-                                <GrowthBadge deltaPct={incomeDeltaPct} />
-                            </div>
-                            <div className="p-4 flex-1 flex flex-col justify-between">
-                                <div className="break-words text-xl font-bold tracking-tight text-foreground font-display tabular-nums sm:text-2xl">
-                                    {showBalances ? formatCurrency(currentMonthIncome) : 'R$ ••••••••'}
-                                </div>
-                                <p className="text-[11px] text-muted-foreground mt-1.5 font-mono">
-                                    Mês anterior: {showBalances ? formatCurrency(prevMonthIncome) : '••••'}
-                                </p>
-                            </div>
-                        </div>
-
-                        {/* Card 2: Despesas do Mês */}
-                        <div className="flex flex-col justify-between bg-card border border-border rounded-lg overflow-hidden shadow-2xs">
-                            <div className="px-4 py-2.5 bg-muted/20 border-b border-border flex items-center justify-between shrink-0">
-                                <span className="text-xs font-medium text-muted-foreground">Despesas do Mês</span>
-                                <GrowthBadge deltaPct={expenseDeltaPct} inverse />
-                            </div>
-                            <div className="p-4 flex-1 flex flex-col justify-between">
-                                <div className="break-words text-xl font-bold tracking-tight text-foreground font-display tabular-nums sm:text-2xl">
-                                    {showBalances ? formatCurrency(currentMonthExpense) : 'R$ ••••••••'}
-                                </div>
-                                <p className="text-[11px] text-muted-foreground mt-1.5 font-mono">
-                                    Mês anterior: {showBalances ? formatCurrency(prevMonthExpense) : '••••'}
-                                </p>
-                            </div>
-                        </div>
-
-                        {/* Card 3: Disponibilidade Líquida */}
-                        <div className="flex flex-col justify-between bg-card border border-border rounded-lg overflow-hidden shadow-2xs">
-                            <div className="px-4 py-2.5 bg-muted/20 border-b border-border flex items-center justify-between shrink-0">
-                                <span className="text-xs font-medium text-muted-foreground">Disponibilidade Líquida</span>
-                                <button 
+                    <KpiGrid cols={3} className="mb-0">
+                        <KpiCard
+                            title="Receitas do mês"
+                            value={showBalances ? formatCurrency(currentMonthIncome) : 'R$ ••••••••'}
+                            subtitle={`Mês anterior: ${showBalances ? formatCurrency(prevMonthIncome) : '••••'}`}
+                            badge={<GrowthBadge deltaPct={incomeDeltaPct} />}
+                        />
+                        <KpiCard
+                            title="Despesas do mês"
+                            value={showBalances ? formatCurrency(currentMonthExpense) : 'R$ ••••••••'}
+                            subtitle={`Mês anterior: ${showBalances ? formatCurrency(prevMonthExpense) : '••••'}`}
+                            badge={<GrowthBadge deltaPct={expenseDeltaPct} inverse />}
+                        />
+                        <KpiCard
+                            title="Disponibilidade líquida"
+                            value={showBalances ? formatCurrency(capitalLiquido) : 'R$ ••••••••'}
+                            subtitle={`Patrimônio global: ${showBalances ? formatCurrency(patrimonioTotal) : '••••'}`}
+                            badge={
+                                <TagBadgeButton
+                                    color="#64748b"
                                     onClick={() => setIsPatrimonioDetailsOpen(true)}
-                                    className="inline-flex items-center gap-0.5 text-[10px] font-medium text-muted-foreground bg-muted/40 hover:text-foreground px-1.5 py-0.5 rounded-md border border-border transition-colors cursor-pointer"
-                                    title="Ver detalhes dos 5 Pilares de Patrimônio"
+                                    title="Ver detalhes dos 5 pilares de patrimônio"
                                 >
-                                    <span>5 Pilares</span>
-                                    <ChevronRight className="w-3 h-3" />
-                                </button>
-                            </div>
-                            <div className="p-4 flex-1 flex flex-col justify-between">
-                                <div className="break-words text-xl font-bold tracking-tight text-foreground font-display tabular-nums sm:text-2xl">
-                                    {showBalances ? formatCurrency(capitalLiquido) : 'R$ ••••••••'}
-                                </div>
-                                <p className="text-[11px] text-muted-foreground mt-1.5 font-mono">
-                                    Patrimônio Global: {showBalances ? formatCurrency(patrimonioTotal) : '••••'}
-                                </p>
-                            </div>
-                        </div>
-
-                    </div>
+                                    5 pilares <ChevronRight className="size-3" />
+                                </TagBadgeButton>
+                            }
+                        />
+                    </KpiGrid>
 
                     {/* ── B. Earning & Cash Flow Chart Card ── */}
                     <div className="bg-card border border-border rounded-lg p-5 shadow-2xs space-y-4">
@@ -870,20 +842,19 @@ export default function FinanceDashboardPage() {
                     </div>
 
                     {/* ── C. Transaction History (Extrato & Log de Lançamentos) ── */}
-                    <div className="bg-card border border-border rounded-lg shadow-2xs overflow-hidden">
-                        <div className="p-3 sm:p-5 border-b border-border flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                            <div>
-                                <h3 className="font-bold text-sm text-foreground font-display flex items-center gap-2">
-                                    <ReceiptText className="w-4 h-4 text-primary" />
-                                    <span>Log Financeiro & Movimentações</span>
-                                </h3>
+                    <DataTableShell
+                        title={
+                            <span className="flex items-center gap-2">
+                                <ReceiptText className="size-4 text-primary" />
+                                Log Financeiro & Movimentações
+                            </span>
+                        }
+                        toolbar={
+                            <div className="flex w-full flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                                 <p className="text-xs text-muted-foreground">
                                     Últimas movimentações de entrada e saída registradas no sistema.
                                 </p>
-                            </div>
-
-                            {/* Search and Filters */}
-                            <div className="flex items-center gap-2 flex-wrap">
+                                <div className="flex flex-wrap items-center gap-2">
                                 <div className="relative">
                                     <Search className="w-3.5 h-3.5 absolute left-2.5 top-2.5 text-muted-foreground" />
                                     <Input 
@@ -927,12 +898,13 @@ export default function FinanceDashboardPage() {
                                         <ArrowRight className="w-3.5 h-3.5" />
                                     </Button>
                                 </Link>
+                                </div>
                             </div>
-                        </div>
+                        }
+                    >
 
                         {/* Transaction Table */}
-                        <div className="overflow-x-auto">
-                            <table className="min-w-[760px] w-full text-left text-xs whitespace-nowrap">
+                            <table className="min-w-[760px] w-full whitespace-nowrap text-left text-xs">
                                 <thead className="bg-muted/40 text-muted-foreground font-bold uppercase tracking-wider text-[10px] border-b border-border">
                                     <tr>
                                         <th className="px-5 py-3 font-semibold">Tipo</th>
@@ -954,15 +926,15 @@ export default function FinanceDashboardPage() {
                                                 {/* Type Badge */}
                                                 <td className="px-5 py-3.5">
                                                     {isReceivable ? (
-                                                        <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border border-emerald-500/20">
-                                                            <ArrowDownRight className="w-3 h-3 text-emerald-600" />
+                                                        <TagBadge color="#059669" className="font-semibold">
+                                                            <ArrowDownRight className="size-3" />
                                                             Entrada
-                                                        </span>
+                                                        </TagBadge>
                                                     ) : (
-                                                        <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10px] font-bold bg-zinc-100 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-300 border border-border">
-                                                            <ArrowUpRight className="w-3 h-3 text-muted-foreground" />
+                                                        <TagBadge color="#64748b" className="font-semibold">
+                                                            <ArrowUpRight className="size-3" />
                                                             Saída
-                                                        </span>
+                                                        </TagBadge>
                                                     )}
                                                 </td>
 
@@ -983,28 +955,28 @@ export default function FinanceDashboardPage() {
 
                                                 {/* Category */}
                                                 <td className="px-5 py-3.5">
-                                                    <span className="px-2 py-0.5 rounded-md bg-muted text-[10px] text-muted-foreground font-medium border border-border/60">
+                                                    <TagBadge color="#64748b">
                                                         {tx.category}
-                                                    </span>
+                                                    </TagBadge>
                                                 </td>
 
                                                 {/* Status Badge */}
                                                 <td className="px-5 py-3.5">
                                                     {isPaid ? (
-                                                        <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border border-emerald-500/20">
-                                                            <CheckCircle2 className="w-3 h-3 text-emerald-500" />
+                                                        <TagBadge color="#059669" className="font-semibold">
+                                                            <CheckCircle2 className="size-3" />
                                                             Pago
-                                                        </span>
+                                                        </TagBadge>
                                                     ) : isOverdue ? (
-                                                        <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-rose-500/10 text-rose-700 dark:text-rose-300 border border-rose-500/20">
-                                                            <AlertCircle className="w-3 h-3 text-rose-500" />
+                                                        <TagBadge color="#f43f5e" className="font-semibold">
+                                                            <AlertCircle className="size-3" />
                                                             Atrasado
-                                                        </span>
+                                                        </TagBadge>
                                                     ) : (
-                                                        <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/10 text-amber-700 dark:text-amber-300 border border-amber-500/20">
-                                                            <Clock className="w-3 h-3 text-amber-500" />
+                                                        <TagBadge color="#d97706" className="font-semibold">
+                                                            <Clock className="size-3" />
                                                             Pendente
-                                                        </span>
+                                                        </TagBadge>
                                                     )}
                                                 </td>
 
@@ -1028,8 +1000,7 @@ export default function FinanceDashboardPage() {
                                     )}
                                 </tbody>
                             </table>
-                        </div>
-                    </div>
+                    </DataTableShell>
 
                 </div>
 
@@ -1211,7 +1182,7 @@ export default function FinanceDashboardPage() {
                             <Link href="/financeiro/lancamentos?create=true" className="w-full">
                                 <Button 
                                     size="sm"
-                                    className="w-full h-8 text-xs font-semibold bg-zinc-900 text-white hover:bg-zinc-800 dark:bg-white dark:text-zinc-950 rounded-lg shadow-2xs gap-1 cursor-pointer"
+                                    className="h-8 w-full text-xs font-semibold shadow-2xs"
                                 >
                                     <Plus className="w-3.5 h-3.5" />
                                     <span>Lançar</span>
@@ -1883,6 +1854,6 @@ export default function FinanceDashboardPage() {
                 </DialogContent>
             </Dialog>
 
-        </div>
+        </PageShell>
     );
 }

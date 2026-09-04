@@ -29,6 +29,7 @@ import { Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetT
 import { Switch } from "@/components/ui/switch"
 import { Textarea } from "@/components/ui/textarea"
 import { RichTextEditor } from "@/components/ui/rich-text-editor"
+import { TagBadge, TagBadgeButton } from "@/components/ui/tag-badge"
 import { useUserContext } from "@/context/UserContext"
 import { useMyEffectiveAccess } from "@/hooks/use-organization"
 import { cn } from "@/lib/utils"
@@ -737,13 +738,10 @@ function EditorForm({ item, boardId, initialStatus, initialScope, allowedScopes,
           {tags.length > 0 ? (
             <div className="flex flex-wrap gap-1.5 pt-1">
               {tags.map((tag, index) => (
-                <span
+                <TagBadge
                   key={`${tag}-${index}`}
-                  className="inline-flex max-w-full items-center gap-1 rounded-md border bg-muted/40 px-2 py-1 text-[11px] font-medium"
-                  style={(() => {
-                    const definition = tagDefinitions.find((candidate) => candidate.title.toLocaleLowerCase("pt-BR") === tag.toLocaleLowerCase("pt-BR"))
-                    return definition ? { borderColor: definition.color, color: definition.color } : undefined
-                  })()}
+                  color={tagDefinitions.find((candidate) => candidate.title.toLocaleLowerCase("pt-BR") === tag.toLocaleLowerCase("pt-BR"))?.color}
+                  className="max-w-full px-2 py-1 text-[11px]"
                 >
                   <span className="max-w-48 truncate">{tag}</span>
                   <button
@@ -755,7 +753,7 @@ function EditorForm({ item, boardId, initialStatus, initialScope, allowedScopes,
                   >
                     <X className="size-3" />
                   </button>
-                </span>
+                </TagBadge>
               ))}
             </div>
           ) : null}
@@ -766,20 +764,19 @@ function EditorForm({ item, boardId, initialStatus, initialScope, allowedScopes,
                 {tagDefinitions.map((definition) => {
                   const selected = tags.some((tag) => tag.toLocaleLowerCase("pt-BR") === definition.title.toLocaleLowerCase("pt-BR"))
                   return (
-                    <button
+                    <TagBadgeButton
                       key={definition.id}
-                      type="button"
                       onClick={() => toggleTag(definition.title)}
                       disabled={isReadOnly}
+                      color={definition.color}
                       className={cn(
-                        "rounded-md border px-2 py-1 text-[11px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                        selected ? "bg-muted/70" : "bg-card hover:bg-muted/30",
+                        "px-2 py-1 text-[11px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                        selected ? "font-semibold shadow-2xs ring-1 ring-current/20" : "hover:brightness-95",
                       )}
-                      style={{ borderColor: definition.color, color: definition.color }}
                       aria-pressed={selected}
                     >
                       {definition.title}
-                    </button>
+                    </TagBadgeButton>
                   )
                 })}
               </div>

@@ -22,7 +22,6 @@ import {
     X, 
     Plus, 
     DollarSign, 
-    Receipt, 
     Box, 
     ChevronDown, 
     ChevronRight, 
@@ -47,59 +46,61 @@ import {
     type LucideIcon
 } from "lucide-react"
 import { cn } from "@/lib/utils"
+import { KpiCard, KpiGrid, PageHeader, PageShell } from "@/components/layout/page"
+import { TagBadge } from "@/components/ui/tag-badge"
 
-const STATUS_CONFIG: Record<string, { label: string; badge: string; dot: string; icon: LucideIcon }> = {
+const STATUS_CONFIG: Record<string, { label: string; color: string; dot: string; icon: LucideIcon }> = {
     planning: { 
         label: 'Planejamento', 
-        badge: 'bg-zinc-100 text-zinc-700 border-zinc-200 dark:bg-zinc-800 dark:text-zinc-300 dark:border-zinc-700',
+        color: '#64748b',
         dot: 'bg-zinc-400',
         icon: ClipboardList
     },
     pending: { 
         label: 'Pendente', 
-        badge: 'bg-slate-100 text-slate-700 border-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700',
+        color: '#64748b',
         dot: 'bg-slate-400',
         icon: Clock
     },
     negociacao: { 
         label: 'Negociação', 
-        badge: 'bg-amber-500/10 text-amber-600 border-amber-500/20 dark:text-amber-400',
+        color: '#d97706',
         dot: 'bg-amber-500',
         icon: Handshake
     },
     fabricacao: { 
         label: 'Fabricação', 
-        badge: 'bg-orange-500/10 text-orange-600 border-orange-500/20 dark:text-orange-400',
+        color: '#ea580c',
         dot: 'bg-orange-500',
         icon: Factory
     },
     estufagem: { 
         label: 'Estufagem', 
-        badge: 'bg-amber-600/10 text-amber-700 border-amber-600/20 dark:text-amber-400',
+        color: '#b45309',
         dot: 'bg-amber-600',
         icon: Box
     },
     embarcado: { 
         label: 'Embarcado', 
-        badge: 'bg-sky-500/10 text-sky-600 border-sky-500/20 dark:text-sky-400',
+        color: '#0284c7',
         dot: 'bg-sky-500',
         icon: Ship
     },
     transporte: { 
         label: 'Transporte', 
-        badge: 'bg-blue-500/10 text-blue-600 border-blue-500/20 dark:text-blue-400',
+        color: '#2563eb',
         dot: 'bg-blue-500',
         icon: Navigation
     },
     aduana: { 
         label: 'Aduana', 
-        badge: 'bg-rose-500/10 text-rose-600 border-rose-500/20 dark:text-rose-400',
+        color: '#e11d48',
         dot: 'bg-rose-500',
         icon: Landmark
     },
     entregue: { 
         label: 'Entregue', 
-        badge: 'bg-emerald-500/10 text-emerald-600 border-emerald-500/20 dark:text-emerald-400',
+        color: '#059669',
         dot: 'bg-emerald-500',
         icon: CheckCircle2
     }
@@ -409,86 +410,39 @@ export function PurchasesExplorer({ operations, onRefresh, companySlug, isLoadin
     }, [operations, opCalculations])
 
     return (
-        <div className="w-full min-h-dvh bg-white text-foreground pb-[calc(4rem+env(safe-area-inset-bottom))] font-sans">
-            <div className="max-w-[1600px] mx-auto px-3 sm:px-6 lg:px-8 pt-4 sm:pt-6 space-y-4 sm:space-y-6 bg-white">
+        <PageShell className="space-y-6">
+            <div className="w-full space-y-6">
 
                 {/* ── 1. Top Header Bar (Padrão Pareto 2.0) ── */}
-                <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4 border-b border-border pb-5 bg-white">
-                    <div>
-                        <h1 className="text-lg font-bold tracking-tight text-foreground font-display sm:text-xl">
-                            Gestão de Importação
-                        </h1>
-                    </div>
-                </div>
+                <PageHeader title="Gestão de Importação" />
 
                 {/* ── 2. Top KPI Cards Grid (Macro Stats) ── */}
-                <div className="grid grid-cols-2 gap-3 sm:grid-cols-2 sm:gap-4 lg:grid-cols-4">
-                    
-                    {/* Card 1: Total CIF */}
-                    <div className="flex flex-col justify-between bg-white border border-border rounded-lg overflow-hidden shadow-2xs">
-                        <div className="px-4 py-2.5 bg-slate-50/60 border-b border-border flex items-center justify-between shrink-0">
-                            <span className="text-xs font-medium text-muted-foreground">Total em Importação (CIF)</span>
-                            <DollarSign className="w-3.5 h-3.5 text-muted-foreground/60" />
-                        </div>
-                        <div className="p-3 flex-1 flex flex-col justify-between bg-white sm:p-4">
-                            <div className="break-words text-xl font-bold tracking-tight text-foreground font-display tabular-nums sm:text-2xl">
-                                R$ {agg.cif.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-                            </div>
-                            <p className="text-[11px] text-muted-foreground mt-1.5 font-mono">
-                                Custo Final Projetado
-                            </p>
-                        </div>
-                    </div>
-
-                    {/* Card 2: FOB USD */}
-                    <div className="flex flex-col justify-between bg-white border border-border rounded-lg overflow-hidden shadow-2xs">
-                        <div className="px-4 py-2.5 bg-slate-50/60 border-b border-border flex items-center justify-between shrink-0">
-                            <span className="text-xs font-medium text-muted-foreground">FOB Produtos (USD)</span>
-                            <Ship className="w-3.5 h-3.5 text-muted-foreground/60" />
-                        </div>
-                        <div className="p-3 flex-1 flex flex-col justify-between bg-white sm:p-4">
-                            <div className="break-words text-xl font-bold tracking-tight text-foreground font-display tabular-nums sm:text-2xl">
-                                $ {agg.fob.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-                            </div>
-                            <p className="text-[11px] text-muted-foreground mt-1.5 font-mono">
-                                Câmbio Médio: R$ 5,40
-                            </p>
-                        </div>
-                    </div>
-
-                    {/* Card 3: Impostos DI */}
-                    <div className="flex flex-col justify-between bg-white border border-border rounded-lg overflow-hidden shadow-2xs">
-                        <div className="px-4 py-2.5 bg-slate-50/60 border-b border-border flex items-center justify-between shrink-0">
-                            <span className="text-xs font-medium text-muted-foreground">Impostos DI Estimados</span>
-                            <Receipt className="w-3.5 h-3.5 text-muted-foreground/60" />
-                        </div>
-                        <div className="p-3 flex-1 flex flex-col justify-between bg-white sm:p-4">
-                            <div className="break-words text-xl font-bold tracking-tight text-foreground font-display tabular-nums sm:text-2xl">
-                                R$ {agg.diTaxes.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-                            </div>
-                            <p className="text-[11px] text-muted-foreground mt-1.5 font-mono">
-                                {agg.cif > 0 ? ((agg.diTaxes / agg.cif) * 100).toFixed(1) : '0.0'}% do Custo CIF
-                            </p>
-                        </div>
-                    </div>
-
-                    {/* Card 4: Contêineres & Carga */}
-                    <div className="flex flex-col justify-between bg-white border border-border rounded-lg overflow-hidden shadow-2xs">
-                        <div className="px-4 py-2.5 bg-slate-50/60 border-b border-border flex items-center justify-between shrink-0">
-                            <span className="text-xs font-medium text-muted-foreground">Carga & Ocupação</span>
-                            <Box className="w-3.5 h-3.5 text-muted-foreground/60" />
-                        </div>
-                        <div className="p-3 flex-1 flex flex-col justify-between bg-white sm:p-4">
-                            <div className="break-words text-xl font-bold tracking-tight text-foreground font-display tabular-nums sm:text-2xl">
-                                {agg.containers} {agg.containers === 1 ? 'Contêiner' : 'Contêineres'}
-                            </div>
-                            <p className="text-[11px] text-muted-foreground mt-1.5 font-mono">
-                                {agg.qty.toLocaleString('pt-BR')} un · {agg.totalCbm > 0 ? `${agg.totalCbm.toFixed(1)} m³` : 'A definir'}
-                            </p>
-                        </div>
-                    </div>
-
-                </div>
+                <KpiGrid className="mb-0" cols={4}>
+                    <KpiCard
+                        title="Total em importação (CIF)"
+                        value={`R$ ${agg.cif.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`}
+                        subtitle="Custo final projetado"
+                        badge={<TagBadge color="#64748b">CIF</TagBadge>}
+                    />
+                    <KpiCard
+                        title="FOB Produtos (USD)"
+                        value={`$ ${agg.fob.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`}
+                        subtitle="Câmbio médio: R$ 5,40"
+                        badge={<TagBadge color="#2563eb">USD</TagBadge>}
+                    />
+                    <KpiCard
+                        title="Impostos DI estimados"
+                        value={`R$ ${agg.diTaxes.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`}
+                        subtitle={`${agg.cif > 0 ? ((agg.diTaxes / agg.cif) * 100).toFixed(1) : '0.0'}% do custo CIF`}
+                        badge={<TagBadge color="#d97706">DI</TagBadge>}
+                    />
+                    <KpiCard
+                        title="Carga & ocupação"
+                        value={`${agg.containers} ${agg.containers === 1 ? 'Contêiner' : 'Contêineres'}`}
+                        subtitle={`${agg.qty.toLocaleString('pt-BR')} un · ${agg.totalCbm > 0 ? `${agg.totalCbm.toFixed(1)} m³` : 'A definir'}`}
+                        badge={<TagBadge color="#059669">Carga</TagBadge>}
+                    />
+                </KpiGrid>
 
                 {/* ── 3. Top Visual Cronograma / Gantt Timeline (Macro View) ── */}
                 <div className="w-full">
@@ -503,10 +457,14 @@ export function PurchasesExplorer({ operations, onRefresh, companySlug, isLoadin
                 </div>
 
                 {/* ── 4. Main Executive Operations Table (Matching AdsTableAstryx Design) ── */}
-                <div className="bg-white border border-border rounded-lg overflow-hidden shadow-2xs">
+                <div className="bg-card border border-border rounded-lg overflow-hidden shadow-2xs">
+                    <div className="flex items-center justify-between gap-3 border-b border-border bg-muted/20 px-4 py-3 sm:px-6 sm:py-3.5">
+                        <h2 className="text-sm font-semibold tracking-tight text-foreground">Operações de importação</h2>
+                        <TagBadge color="#64748b" className="font-mono">{totalItems} registros</TagBadge>
+                    </div>
                     
                     {/* Top Table Toolbar Bar (Exact AdsTableAstryx Toolbar) */}
-                    <div className="flex flex-col gap-3 border-b border-border bg-white px-3 py-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:gap-3.5 sm:px-5 sm:py-4">
+                    <div className="flex flex-col gap-3 border-b border-border bg-card px-3 py-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:gap-3.5 sm:px-5 sm:py-4">
                         
                         {/* Left: Search input, Year Dropdown & Status Filter */}
                         <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto sm:gap-3">
@@ -519,7 +477,7 @@ export function PurchasesExplorer({ operations, onRefresh, companySlug, isLoadin
                                         setSearchTerm(e.target.value)
                                         setCurrentPage(1)
                                     }}
-                                    className="h-11 pl-8.5 pr-7 text-sm bg-white border border-border rounded-lg placeholder:text-muted-foreground text-foreground shadow-none w-full sm:h-8 sm:text-xs"
+                                    className="h-11 pl-8.5 pr-7 text-sm bg-card border border-border rounded-md placeholder:text-muted-foreground text-foreground shadow-none w-full sm:h-8 sm:text-xs"
                                 />
                                 {searchTerm && (
                                     <button
@@ -541,7 +499,7 @@ export function PurchasesExplorer({ operations, onRefresh, companySlug, isLoadin
                                     <Button
                                         variant="outline"
                                         size="touch"
-                                        className="h-11 gap-1.5 px-3 text-xs font-semibold bg-white border border-border shadow-2xs text-foreground hover:bg-muted/40 rounded-lg cursor-pointer sm:h-8"
+                                        className="h-11 gap-1.5 px-3 text-xs font-medium bg-card border border-border shadow-none text-foreground hover:bg-muted/40 rounded-md cursor-pointer sm:h-8"
                                     >
                                         <Calendar className="w-3.5 h-3.5 text-muted-foreground" />
                                         <span>{selectedYear === 'all' ? 'Todos os Anos' : selectedYear}</span>
@@ -576,7 +534,7 @@ export function PurchasesExplorer({ operations, onRefresh, companySlug, isLoadin
                                     <Button
                                         variant="outline"
                                         size="touch"
-                                        className="h-11 gap-1.5 px-3 text-xs font-semibold bg-white border border-border shadow-2xs text-foreground hover:bg-muted/40 rounded-lg cursor-pointer sm:h-8"
+                                        className="h-11 gap-1.5 px-3 text-xs font-medium bg-card border border-border shadow-none text-foreground hover:bg-muted/40 rounded-md cursor-pointer sm:h-8"
                                     >
                                         <Filter className="w-3.5 h-3.5 text-muted-foreground" />
                                         <span>{statusFilter === 'all' ? 'Todos os Status' : STATUS_CONFIG[statusFilter]?.label || statusFilter}</span>
@@ -634,10 +592,10 @@ export function PurchasesExplorer({ operations, onRefresh, companySlug, isLoadin
                     </div>
 
                     {/* Main Table with Interactive Sorting Headers */}
-                    <div className="w-full overflow-x-auto bg-white">
+                    <div className="w-full overflow-x-auto bg-card">
                         <table className="min-w-[980px] w-full text-left border-collapse text-xs font-sans">
                             <thead>
-                                <tr className="border-b border-border text-slate-600 dark:text-slate-400 font-medium bg-slate-50/60">
+                                <tr className="border-b border-border bg-muted/20 text-muted-foreground font-medium">
                                     
                                     {/* Operação / Contêiner */}
                                     <th 
@@ -801,8 +759,8 @@ export function PurchasesExplorer({ operations, onRefresh, companySlug, isLoadin
                                                 <tr 
                                                     onClick={() => setExpandedId(isExpanded ? null : op.id)}
                                                     className={cn(
-                                                        "transition-colors hover:bg-slate-50/70 dark:hover:bg-muted/30 cursor-pointer group",
-                                                        isExpanded && "bg-slate-50/60 dark:bg-muted/20 border-b-0"
+                                                        "transition-colors hover:bg-muted/30 cursor-pointer group",
+                                                        isExpanded && "bg-muted/20 border-b-0"
                                                     )}
                                                 >
                                                     {/* Operação / Contêiner */}
@@ -822,9 +780,9 @@ export function PurchasesExplorer({ operations, onRefresh, companySlug, isLoadin
                                                             {/* Name & Subtitle */}
                                                             <div className="min-w-0 max-w-[280px] sm:max-w-[400px]">
                                                                 <div className="flex items-center gap-1.5">
-                                                                    <span className="font-mono text-[10px] font-bold px-1.5 py-0.2 rounded bg-muted text-foreground border border-border">
+                                                                    <TagBadge color="#64748b" className="font-mono font-semibold">
                                                                         {opTag}
-                                                                    </span>
+                                                                    </TagBadge>
                                                                     <span className="text-xs md:text-sm font-semibold text-slate-900 dark:text-white truncate block">
                                                                         {op.name}
                                                                     </span>
@@ -840,13 +798,10 @@ export function PurchasesExplorer({ operations, onRefresh, companySlug, isLoadin
 
                                                     {/* Status Badge */}
                                                     <td className="px-4 py-3.5 text-center whitespace-nowrap">
-                                                        <span className={cn(
-                                                            "inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-medium border shadow-2xs",
-                                                            statusCfg.badge
-                                                        )}>
+                                                        <TagBadge color={statusCfg.color} className="gap-1.5 font-medium">
                                                             <span className={`w-1.5 h-1.5 rounded-full ${statusCfg.dot}`} />
                                                             {statusCfg.label}
-                                                        </span>
+                                                        </TagBadge>
                                                     </td>
 
                                                     {/* Rota Logística */}
@@ -1094,7 +1049,7 @@ export function PurchasesExplorer({ operations, onRefresh, companySlug, isLoadin
                     </div>
 
                     {/* ── Bottom Pagination Toolbar (Matching AdsTableAstryx) ── */}
-                    <div className="px-4 py-3 border-t border-border flex flex-wrap items-center justify-between gap-3 text-xs text-muted-foreground bg-white">
+                    <div className="px-4 py-3 border-t border-border flex flex-wrap items-center justify-between gap-3 text-xs text-muted-foreground bg-card">
                         
                         {/* Rows per page selector */}
                         <div className="flex items-center gap-2">
@@ -1107,7 +1062,7 @@ export function PurchasesExplorer({ operations, onRefresh, companySlug, isLoadin
                                         "border px-2.5 py-1 rounded-md text-xs font-semibold flex items-center gap-1.5 transition-colors shadow-2xs cursor-pointer",
                                         isPageSizeDropdownOpen
                                             ? "border-foreground/40 bg-muted text-foreground"
-                                            : "border-border bg-white text-foreground hover:bg-muted/50"
+                                            : "border-border bg-card text-foreground hover:bg-muted/50"
                                     )}
                                 >
                                     <span>{pageSize}</span>
@@ -1251,6 +1206,6 @@ export function PurchasesExplorer({ operations, onRefresh, companySlug, isLoadin
                 onOpenChange={setIsSyncSOPModalOpen}
                 operations={operations}
             />
-        </div>
+        </PageShell>
     )
 }

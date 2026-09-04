@@ -25,6 +25,7 @@ import {
   Sliders
 } from 'lucide-react'
 import { useTranslation } from '@/hooks/use-translation'
+import { PageShell, PageHeader } from '@/components/layout/page'
 
 export default function SettingsPage() {
   const { t } = useTranslation()
@@ -74,24 +75,21 @@ export default function SettingsPage() {
   }
 
   return (
-    <div className="min-h-dvh bg-white text-foreground p-3 sm:p-6 lg:p-8 space-y-4 sm:space-y-6 pb-[calc(4rem+env(safe-area-inset-bottom))]">
+    <PageShell className="space-y-5 sm:space-y-6">
       
       {/* ── Header Executivo ── */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <h1 className="text-lg font-bold tracking-tight text-foreground font-display sm:text-xl">
-            Configurações do Sistema
-          </h1>
-        </div>
-
-        <div className="flex w-full items-center justify-between gap-2 text-xs text-muted-foreground bg-muted/30 px-3 py-2 rounded-lg border border-border sm:w-auto sm:justify-start">
-          <span>Seção ativa:</span>
-          <strong className="text-foreground flex items-center gap-1">
-            <activeItem.icon className="w-3.5 h-3.5 text-primary" />
-            {activeItem.label}
-          </strong>
-        </div>
-      </div>
+      <PageHeader
+        title="Configurações do Sistema"
+        actions={
+          <div className="flex w-full items-center justify-between gap-2 text-xs text-muted-foreground bg-muted/30 px-3 py-2 rounded-lg border border-border sm:w-auto sm:justify-start">
+            <span>Seção ativa:</span>
+            <strong className="text-foreground flex items-center gap-1">
+              <activeItem.icon className="w-3.5 h-3.5 text-primary" />
+              {activeItem.label}
+            </strong>
+          </div>
+        }
+      />
 
       {/* ── Layout em 2 Colunas: Sidebar de Configurações + Painel de Conteúdo ── */}
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-12 lg:gap-6 items-start">
@@ -142,7 +140,7 @@ export default function SettingsPage() {
 
       </div>
 
-    </div>
+    </PageShell>
   )
 }
 

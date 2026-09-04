@@ -3,6 +3,7 @@
 import { useState, useMemo, useRef, ElementType } from "react"
 import { ImportOperation } from "@/api/purchase"
 import { cn } from "@/lib/utils"
+import { TagBadge } from "@/components/ui/tag-badge"
 import { 
     Calendar as CalendarIcon, 
     Ship, 
@@ -389,21 +390,21 @@ export function MultiOperationGantt({
     }, [globalStart, totalDays])
 
     return (
-        <div className="bg-white text-foreground border border-border rounded-lg shadow-2xs overflow-hidden font-sans">
+        <div className="bg-card text-foreground border border-border rounded-lg shadow-2xs overflow-hidden font-sans">
             
             {/* ── Top Header Bar (Padrão Pareto 2.0: bg-slate-50/60 border-b border-border) ── */}
-            <div className="px-4 py-3 bg-slate-50/60 border-b border-border flex items-center justify-between flex-wrap gap-4">
+            <div className="px-4 py-3 bg-muted/20 border-b border-border flex items-center justify-between flex-wrap gap-4">
                 <div className="flex items-center gap-3">
-                    <div className="w-8 h-8 rounded-lg bg-white border border-border flex items-center justify-center text-muted-foreground shadow-2xs">
+                    <div className="w-8 h-8 rounded-md bg-card border border-border flex items-center justify-center text-muted-foreground shadow-2xs">
                         <CalendarIcon className="w-4 h-4" />
                     </div>
                     <div>
                         <h2 className="text-sm font-semibold tracking-tight text-foreground font-display flex items-center gap-2">
                             <span>Cronograma de Importação</span>
                             {!showInactive && activeCount < totalCount && (
-                                <span className="text-[10px] font-mono font-medium px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border border-emerald-500/20">
+                                <TagBadge color="#059669" className="font-mono">
                                     Ativos em trânsito
-                                </span>
+                                </TagBadge>
                             )}
                         </h2>
                         <p className="text-[11px] text-muted-foreground font-mono">
@@ -617,9 +618,9 @@ export function MultiOperationGantt({
                                                         style={{ color: currentPhase.colorHex }}
                                                     />
                                                 </div>
-                                                <span className="font-mono text-[10px] font-bold px-1.5 py-0.5 rounded bg-white/95 dark:bg-zinc-900/95 border border-border/80 text-foreground shrink-0 shadow-2xs">
+                                                <TagBadge color="#64748b" className="font-mono font-semibold">
                                                     {opTag}
-                                                </span>
+                                                </TagBadge>
                                                 <span className="font-semibold text-xs truncate font-display text-zinc-950 dark:text-white bg-white/60 dark:bg-zinc-950/60 px-1.5 py-0.5 rounded backdrop-blur-2xs">
                                                     {operation.name}
                                                 </span>
@@ -628,7 +629,7 @@ export function MultiOperationGantt({
                                             {/* Right: Stage Badge, Progress & Factory */}
                                             <div className="flex items-center gap-2 shrink-0">
                                                 {/* Active Stage Badge */}
-                                                <div className="hidden sm:inline-flex items-center gap-1.5 text-[10px] font-semibold px-2 py-0.5 rounded-md bg-white/95 dark:bg-zinc-900/95 border border-border/80 text-foreground shadow-2xs">
+                                                <TagBadge color={currentPhase.colorHex} className="hidden sm:inline-flex font-semibold">
                                                     <span 
                                                         className="w-1.5 h-1.5 rounded-full" 
                                                         style={{ backgroundColor: currentPhase.colorHex }}
@@ -636,19 +637,19 @@ export function MultiOperationGantt({
                                                     <span className="truncate max-w-[85px]">
                                                         {isInactive ? 'Concluído' : currentPhase.label}
                                                     </span>
-                                                </div>
+                                                </TagBadge>
 
                                                 {/* Progress Pill */}
-                                                <div className="flex items-center gap-1 text-[10px] font-mono font-bold px-1.5 py-0.5 rounded bg-white/95 dark:bg-zinc-900/95 border border-border/80 text-foreground shadow-2xs">
-                                                    <CheckCircle2 className="w-3 h-3 text-emerald-500" />
+                                                <TagBadge color="#059669" className="font-mono font-semibold">
+                                                    <CheckCircle2 className="w-3 h-3" />
                                                     <span>{activeIdx + 1}/8</span>
-                                                </div>
+                                                </TagBadge>
 
                                                 {/* Supplier Tag */}
-                                                <div className="hidden md:flex items-center gap-1 text-[10px] px-1.5 py-0.5 rounded bg-white/95 dark:bg-zinc-900/95 border border-border/80 text-muted-foreground truncate max-w-[95px] shadow-2xs">
-                                                    <Factory className="w-3 h-3 shrink-0 text-muted-foreground" />
+                                                <TagBadge color="#64748b" className="hidden md:inline-flex max-w-[95px] truncate">
+                                                    <Factory className="w-3 h-3 shrink-0" />
                                                     <span className="truncate">{supplier}</span>
-                                                </div>
+                                                </TagBadge>
                                             </div>
 
                                         </div>

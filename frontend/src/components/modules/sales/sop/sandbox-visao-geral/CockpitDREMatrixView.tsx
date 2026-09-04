@@ -1,10 +1,10 @@
 import React, { useState, useMemo } from "react";
 import { 
-  Layers, ArrowUpRight, ArrowDownRight,
+  ArrowUpRight, ArrowDownRight,
   ChevronDown, ChevronUp, Search, Eye, EyeOff,
-  FileSpreadsheet
 } from "lucide-react";
 import { Input } from "@/components/ui/input";
+import { TagBadge } from "@/components/ui/tag-badge";
 import { cn } from "@/lib/utils";
 
 export interface DREMonthRecord {
@@ -268,9 +268,21 @@ export function CockpitDREMatrixView() {
   const isAnalytical = showDeductions || showExpenses || showWithdrawalEngine || showExpensesEngine;
 
   return (
-    <div className="space-y-2.5 font-sans">
-      {/* ── 1. BARRA DE CONTROLE SUPERIOR (NOTION DATABASE VIEW STYLE) ── */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 px-0.5">
+    <section aria-label="Visão geral financeira" className="w-full font-sans">
+      <div
+        data-slot="sop-general-overview"
+        className="overflow-hidden rounded-lg border border-border bg-card shadow-2xs"
+      >
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border bg-muted/20 px-4 py-3 sm:px-6 sm:py-4">
+          <div className="min-w-0">
+            <h2 className="text-sm font-semibold tracking-tight text-foreground">Visão Geral Financeira</h2>
+            <p className="mt-0.5 text-[11px] text-muted-foreground">DRE consolidada, saques bancários e despesas operacionais por mês.</p>
+          </div>
+          <span className="text-[11px] font-mono text-muted-foreground">Mai–Dez · 2026</span>
+        </div>
+
+        {/* ── 1. BARRA DE CONTROLE SUPERIOR ── */}
+        <div className="flex flex-wrap items-center gap-2.5 border-b border-border bg-card px-4 py-3 sm:px-6 sm:py-4">
         <div className="flex items-center gap-2 flex-wrap">
           {/* Busca textual */}
           <div className="relative w-64">
@@ -279,12 +291,12 @@ export function CockpitDREMatrixView() {
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
               placeholder="Buscar conta gerencial, receita, despesa..."
-              className="h-8 pl-8 text-xs bg-white dark:bg-zinc-900 border-zinc-200 dark:border-zinc-800 rounded-md shadow-2xs placeholder:text-zinc-400"
+              className="h-8 pl-8 text-xs bg-card border-border rounded-md shadow-none placeholder:text-muted-foreground"
             />
           </div>
 
           {/* Alternador Sintética vs Analítica em estilo Notion */}
-          <div className="flex items-center p-0.5 rounded-md border border-zinc-200 dark:border-zinc-800 bg-zinc-100/70 dark:bg-zinc-800/60 text-xs shadow-2xs">
+          <div className="flex items-center rounded-md border border-border bg-muted/40 p-0.5 text-xs">
             <button
               type="button"
               onClick={() => {
@@ -296,8 +308,8 @@ export function CockpitDREMatrixView() {
               className={cn(
                 "px-2.5 py-1 rounded-[4px] text-[11px] font-normal transition-all cursor-pointer flex items-center gap-1",
                 !isAnalytical
-                  ? "bg-white text-zinc-900 dark:bg-zinc-900 dark:text-zinc-100 shadow-2xs font-medium"
-                  : "text-zinc-500 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-100"
+                  ? "bg-card text-foreground shadow-2xs font-medium"
+                  : "text-muted-foreground hover:text-foreground"
               )}
               title="Visão resumida com os totais consolidados"
             >
@@ -315,8 +327,8 @@ export function CockpitDREMatrixView() {
               className={cn(
                 "px-2.5 py-1 rounded-[4px] text-[11px] font-normal transition-all cursor-pointer flex items-center gap-1",
                 isAnalytical
-                  ? "bg-white text-zinc-900 dark:bg-zinc-900 dark:text-zinc-100 shadow-2xs font-medium"
-                  : "text-zinc-500 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-100"
+                  ? "bg-card text-foreground shadow-2xs font-medium"
+                  : "text-muted-foreground hover:text-foreground"
               )}
               title="Visão analítica detalhada com deduções e semanas abertas"
             >
@@ -325,18 +337,10 @@ export function CockpitDREMatrixView() {
             </button>
           </div>
         </div>
-
-        {/* Lado Direito: Badge do Ano */}
-        <div className="flex items-center gap-2">
-          <span className="text-[11px] font-mono text-zinc-600 dark:text-zinc-400 bg-zinc-100 dark:bg-zinc-800/60 px-2.5 py-1 rounded-md border border-zinc-200 dark:border-zinc-800">
-            Novoon Oficial 2026
-          </span>
-        </div>
       </div>
 
-      {/* ── 2. A TABELA NOTION DATABASE: LIMPA, BRANCA, BORDAS SUTIS ── */}
-      <div className="border border-zinc-200 dark:border-zinc-800 rounded-lg bg-white dark:bg-zinc-950 shadow-2xs overflow-hidden">
-        <div className="overflow-auto select-none max-h-[calc(100vh-220px)]">
+      {/* ── 2. MATRIZ DRE ── */}
+        <div className="overflow-auto select-none max-h-[calc(100dvh-304px)]">
           <table className="w-full text-left border-separate border-spacing-0 text-xs font-sans">
             {/* CABEÇALHO PURAMENTE NOTION: BRANCO, BORDAS SUTIS */}
             <thead className="sticky top-0 z-40 bg-white dark:bg-zinc-900 text-zinc-500 dark:text-zinc-400 font-normal text-xs">
@@ -346,13 +350,7 @@ export function CockpitDREMatrixView() {
                   Conta Gerencial / Mês
                 </th>
 
-                {/* 2. TOTAL ANO CONSOLIDADO */}
-                <th className="px-3 py-2 text-right min-w-[140px] font-mono border-b border-r border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-900">
-                  <div className="font-semibold text-zinc-900 dark:text-zinc-100 text-xs">TOTAL ANO 2026</div>
-                  <div className="text-[10px] text-zinc-400 font-normal">Consolidado</div>
-                </th>
-
-                {/* 3. MESES INDIVIDUAIS */}
+                {/* 2. MESES INDIVIDUAIS */}
                 {SANDBOX_DRE_DATA.map((m) => (
                   <th
                     key={m.monthKey}
@@ -366,6 +364,12 @@ export function CockpitDREMatrixView() {
                     </span>
                   </th>
                 ))}
+
+                {/* 3. TOTAL ANO CONSOLIDADO (AO FINAL DE DEZEMBRO) */}
+                <th className="px-3 py-2 text-right min-w-[140px] font-mono border-b border-r border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-900">
+                  <div className="font-semibold text-zinc-900 dark:text-zinc-100 text-xs">TOTAL ANO 2026</div>
+                  <div className="text-[10px] text-zinc-400 font-normal">Consolidado</div>
+                </th>
               </tr>
             </thead>
 
@@ -403,9 +407,6 @@ export function CockpitDREMatrixView() {
                     </button>
                   </div>
                 </td>
-                <td className="px-3 py-1.5 text-right font-mono font-bold text-zinc-900 dark:text-zinc-100 border-b border-r border-zinc-200 dark:border-zinc-800 bg-zinc-50/50 dark:bg-zinc-900/50 text-xs">
-                  {formatBrl(totalGrossRevenue)}
-                </td>
                 {SANDBOX_DRE_DATA.map((m) => (
                   <td
                     key={`gross-${m.monthKey}`}
@@ -414,6 +415,9 @@ export function CockpitDREMatrixView() {
                     {formatBrl(m.grossRevenue)}
                   </td>
                 ))}
+                <td className="px-3 py-1.5 text-right font-mono font-bold text-zinc-900 dark:text-zinc-100 border-b border-r border-zinc-200 dark:border-zinc-800 bg-zinc-50/50 dark:bg-zinc-900/50 text-xs">
+                  {formatBrl(totalGrossRevenue)}
+                </td>
               </tr>
 
               {/* DEDUÇÕES DA RECEITA */}
@@ -423,9 +427,6 @@ export function CockpitDREMatrixView() {
                     <td className="sticky left-0 z-20 bg-zinc-50 dark:bg-zinc-900 px-3.5 py-1.5 font-sans pl-7 border-b border-r border-zinc-200 dark:border-zinc-800 min-w-[280px] shadow-[2px_0_4px_-2px_rgba(0,0,0,0.04)] text-zinc-500 dark:text-zinc-400">
                       ↳ (-) Comissões Marketplaces (21%)
                     </td>
-                    <td className="px-3 py-1.5 text-right font-mono text-zinc-500 dark:text-zinc-400 border-b border-r border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-900">
-                      -{formatBrl(totalCommissions)}
-                    </td>
                     {SANDBOX_DRE_DATA.map((m) => (
                       <td
                         key={`comm-${m.monthKey}`}
@@ -434,14 +435,14 @@ export function CockpitDREMatrixView() {
                         -{formatBrl(m.marketplaceCommission)}
                       </td>
                     ))}
+                    <td className="px-3 py-1.5 text-right font-mono text-zinc-500 dark:text-zinc-400 border-b border-r border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-900">
+                      -{formatBrl(totalCommissions)}
+                    </td>
                   </tr>
 
                   <tr className="bg-zinc-50/40 dark:bg-zinc-900/40 hover:bg-zinc-50/80 dark:hover:bg-zinc-800/50 transition-colors text-[11px]">
                     <td className="sticky left-0 z-20 bg-zinc-50 dark:bg-zinc-900 px-3.5 py-1.5 font-sans pl-7 border-b border-r border-zinc-200 dark:border-zinc-800 min-w-[280px] shadow-[2px_0_4px_-2px_rgba(0,0,0,0.04)] text-zinc-500 dark:text-zinc-400">
                       ↳ (-) Fretes Operacionais
-                    </td>
-                    <td className="px-3 py-1.5 text-right font-mono text-zinc-500 dark:text-zinc-400 border-b border-r border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-900">
-                      -{formatBrl(totalFreights)}
                     </td>
                     {SANDBOX_DRE_DATA.map((m) => (
                       <td
@@ -451,6 +452,9 @@ export function CockpitDREMatrixView() {
                         -{formatBrl(m.freightCost)}
                       </td>
                     ))}
+                    <td className="px-3 py-1.5 text-right font-mono text-zinc-500 dark:text-zinc-400 border-b border-r border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-900">
+                      -{formatBrl(totalFreights)}
+                    </td>
                   </tr>
                 </>
               )}
@@ -460,9 +464,6 @@ export function CockpitDREMatrixView() {
                 <td className="sticky left-0 z-20 bg-zinc-50 dark:bg-zinc-900 px-3.5 py-1.5 font-sans text-zinc-900 dark:text-zinc-100 border-b border-r border-zinc-200 dark:border-zinc-800 min-w-[280px] shadow-[2px_0_4px_-2px_rgba(0,0,0,0.04)] text-xs">
                   (=) Faturamento Líquido
                 </td>
-                <td className="px-3 py-1.5 text-right font-mono font-bold text-blue-600 dark:text-blue-400 border-b border-r border-zinc-200 dark:border-zinc-800 bg-zinc-100/40 dark:bg-zinc-800/30 text-xs">
-                  {formatBrl(totalNetRevenue)}
-                </td>
                 {SANDBOX_DRE_DATA.map((m) => (
                   <td
                     key={`netrev-${m.monthKey}`}
@@ -471,15 +472,15 @@ export function CockpitDREMatrixView() {
                     {formatBrl(m.netRevenue)}
                   </td>
                 ))}
+                <td className="px-3 py-1.5 text-right font-mono font-bold text-blue-600 dark:text-blue-400 border-b border-r border-zinc-200 dark:border-zinc-800 bg-zinc-100/40 dark:bg-zinc-800/30 text-xs">
+                  {formatBrl(totalNetRevenue)}
+                </td>
               </tr>
 
               {/* CMV */}
               <tr className="bg-white hover:bg-zinc-50/60 dark:bg-zinc-900 dark:hover:bg-zinc-800/40 transition-colors">
                 <td className="sticky left-0 z-20 bg-white dark:bg-zinc-900 px-3.5 py-1.5 font-sans text-zinc-700 dark:text-zinc-300 border-b border-r border-zinc-200 dark:border-zinc-800 min-w-[280px] shadow-[2px_0_4px_-2px_rgba(0,0,0,0.04)] text-xs">
                   (-) CMV (Custo das Mercadorias Vendidas)
-                </td>
-                <td className="px-3 py-1.5 text-right font-mono font-semibold text-rose-600 dark:text-rose-400 border-b border-r border-zinc-200 dark:border-zinc-800 bg-zinc-50/50 dark:bg-zinc-900/50 text-xs">
-                  -{formatBrl(totalCMV)}
                 </td>
                 {SANDBOX_DRE_DATA.map((m) => (
                   <td
@@ -489,27 +490,26 @@ export function CockpitDREMatrixView() {
                     -{formatBrl(m.cmv)}
                   </td>
                 ))}
+                <td className="px-3 py-1.5 text-right font-mono font-semibold text-rose-600 dark:text-rose-400 border-b border-r border-zinc-200 dark:border-zinc-800 bg-zinc-50/50 dark:bg-zinc-900/50 text-xs">
+                  -{formatBrl(totalCMV)}
+                </td>
               </tr>
 
               {/* MARGEM BRUTA DE CONTRIBUIÇÃO */}
-              <tr className="bg-emerald-50 dark:bg-emerald-950/40 hover:bg-emerald-100/50 dark:hover:bg-emerald-900/40 font-semibold border-b border-zinc-200 dark:border-zinc-800">
-                <td className="sticky left-0 z-20 bg-emerald-50 dark:bg-emerald-950 px-3.5 py-1.5 font-sans text-emerald-900 dark:text-emerald-100 border-b border-r border-zinc-200 dark:border-zinc-800 min-w-[280px] shadow-[2px_0_4px_-2px_rgba(0,0,0,0.04)]">
+              <tr className="bg-muted/30 hover:bg-muted/50 font-semibold border-b border-zinc-200 dark:border-zinc-800">
+                <td className="sticky left-0 z-20 bg-muted/30 px-3.5 py-1.5 font-sans text-foreground border-b border-r border-zinc-200 dark:border-zinc-800 min-w-[280px] shadow-[2px_0_4px_-2px_rgba(0,0,0,0.04)]">
                   <div className="flex items-center justify-between gap-2 w-full">
                     <span className="text-xs font-semibold">(=) Margem Bruta de Contribuição</span>
                     <button
                       type="button"
                       onClick={() => setShowExpenses(!showExpenses)}
-                      className="text-[10px] text-emerald-800/70 dark:text-emerald-300/70 hover:text-emerald-950 dark:hover:text-emerald-100 cursor-pointer flex items-center gap-0.5 shrink-0"
+                      className="text-[10px] text-muted-foreground hover:text-foreground cursor-pointer flex items-center gap-0.5 shrink-0"
                       title={showExpenses ? "Ocultar despesas operacionais" : "Exibir despesas operacionais"}
                     >
                       <span>{showExpenses ? "Ocultar" : "Detalhes"}</span>
                       <ChevronDown className={cn("w-2.5 h-2.5 transition-transform", showExpenses && "rotate-180")} />
                     </button>
                   </div>
-                </td>
-                <td className="px-3 py-1.5 text-right font-mono font-bold text-emerald-900 dark:text-emerald-100 border-b border-r border-zinc-200 dark:border-zinc-800 bg-emerald-100/50 dark:bg-emerald-900/40 text-xs">
-                  <div>{formatBrl(totalGrossMargin)}</div>
-                  <div className="text-[10px] font-normal text-emerald-700 dark:text-emerald-300">({avgMargin}%)</div>
                 </td>
                 {SANDBOX_DRE_DATA.map((m) => (
                   <td
@@ -520,6 +520,10 @@ export function CockpitDREMatrixView() {
                     <div className="text-[10px] font-normal text-emerald-600 dark:text-emerald-400">({m.grossMarginPct}%)</div>
                   </td>
                 ))}
+                <td className="px-3 py-1.5 text-right font-mono font-bold text-foreground border-b border-r border-zinc-200 dark:border-zinc-800 bg-muted/50 text-xs">
+                  <div>{formatBrl(totalGrossMargin)}</div>
+                  <div className="text-[10px] font-normal text-emerald-700 dark:text-emerald-300">({avgMargin}%)</div>
+                </td>
               </tr>
 
               {/* DESPESAS OPERACIONAIS DETALHADAS */}
@@ -529,9 +533,6 @@ export function CockpitDREMatrixView() {
                     <td className="sticky left-0 z-20 bg-zinc-50 dark:bg-zinc-900 px-3.5 py-1.5 font-sans pl-7 border-b border-r border-zinc-200 dark:border-zinc-800 min-w-[280px] shadow-[2px_0_4px_-2px_rgba(0,0,0,0.04)] text-zinc-500 dark:text-zinc-400">
                       ↳ (-) Impostos Fiscais (~3%)
                     </td>
-                    <td className="px-3 py-1.5 text-right font-mono text-zinc-500 dark:text-zinc-400 border-b border-r border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-900">
-                      -{formatBrl(totalTaxes)}
-                    </td>
                     {SANDBOX_DRE_DATA.map((m) => (
                       <td
                         key={`tax-${m.monthKey}`}
@@ -540,14 +541,14 @@ export function CockpitDREMatrixView() {
                         -{formatBrl(m.taxes)}
                       </td>
                     ))}
+                    <td className="px-3 py-1.5 text-right font-mono text-zinc-500 dark:text-zinc-400 border-b border-r border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-900">
+                      -{formatBrl(totalTaxes)}
+                    </td>
                   </tr>
 
                   <tr className="bg-zinc-50/40 dark:bg-zinc-900/40 hover:bg-zinc-50/80 dark:hover:bg-zinc-800/50 transition-colors text-[11px]">
                     <td className="sticky left-0 z-20 bg-zinc-50 dark:bg-zinc-900 px-3.5 py-1.5 font-sans pl-7 border-b border-r border-zinc-200 dark:border-zinc-800 min-w-[280px] shadow-[2px_0_4px_-2px_rgba(0,0,0,0.04)] text-zinc-500 dark:text-zinc-400">
                       ↳ (-) Custos Fixos (Ambar, Motoboy, Folha)
-                    </td>
-                    <td className="px-3 py-1.5 text-right font-mono text-zinc-500 dark:text-zinc-400 border-b border-r border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-900">
-                      -{formatBrl(totalFixedCosts)}
                     </td>
                     {SANDBOX_DRE_DATA.map((m) => (
                       <td
@@ -557,14 +558,14 @@ export function CockpitDREMatrixView() {
                         -{formatBrl(m.fixedCosts)}
                       </td>
                     ))}
+                    <td className="px-3 py-1.5 text-right font-mono text-zinc-500 dark:text-zinc-400 border-b border-r border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-900">
+                      -{formatBrl(totalFixedCosts)}
+                    </td>
                   </tr>
 
                   <tr className="bg-zinc-50/40 dark:bg-zinc-900/40 hover:bg-zinc-50/80 dark:hover:bg-zinc-800/50 transition-colors text-[11px]">
                     <td className="sticky left-0 z-20 bg-zinc-50 dark:bg-zinc-900 px-3.5 py-1.5 font-sans pl-7 border-b border-r border-zinc-200 dark:border-zinc-800 min-w-[280px] shadow-[2px_0_4px_-2px_rgba(0,0,0,0.04)] text-zinc-500 dark:text-zinc-400">
                       ↳ (-) Marketing & Ads (Mercado Ads/Shopee)
-                    </td>
-                    <td className="px-3 py-1.5 text-right font-mono text-zinc-500 dark:text-zinc-400 border-b border-r border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-900">
-                      -{formatBrl(totalAdsSpend)}
                     </td>
                     {SANDBOX_DRE_DATA.map((m) => (
                       <td
@@ -574,14 +575,14 @@ export function CockpitDREMatrixView() {
                         -{formatBrl(m.adsSpend)}
                       </td>
                     ))}
+                    <td className="px-3 py-1.5 text-right font-mono text-zinc-500 dark:text-zinc-400 border-b border-r border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-900">
+                      -{formatBrl(totalAdsSpend)}
+                    </td>
                   </tr>
 
                   <tr className="bg-zinc-50/40 dark:bg-zinc-900/40 hover:bg-zinc-50/80 dark:hover:bg-zinc-800/50 transition-colors text-[11px]">
                     <td className="sticky left-0 z-20 bg-zinc-50 dark:bg-zinc-900 px-3.5 py-1.5 font-sans pl-7 border-b border-r border-zinc-200 dark:border-zinc-800 min-w-[280px] shadow-[2px_0_4px_-2px_rgba(0,0,0,0.04)] text-zinc-500 dark:text-zinc-400">
                       ↳ (-) Operador LisaLog (Armazenagem)
-                    </td>
-                    <td className="px-3 py-1.5 text-right font-mono text-zinc-500 dark:text-zinc-400 border-b border-r border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-900">
-                      -{formatBrl(totalLisaLogistics)}
                     </td>
                     {SANDBOX_DRE_DATA.map((m) => (
                       <td
@@ -591,49 +592,52 @@ export function CockpitDREMatrixView() {
                         -{formatBrl(m.lisaLogistics)}
                       </td>
                     ))}
+                    <td className="px-3 py-1.5 text-right font-mono text-zinc-500 dark:text-zinc-400 border-b border-r border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-900">
+                      -{formatBrl(totalLisaLogistics)}
+                    </td>
                   </tr>
                 </>
               )}
 
               {/* LUCRO LÍQUIDO / EBITDA OPERACIONAL */}
-              <tr className="bg-indigo-50 dark:bg-indigo-950/40 hover:bg-indigo-100/50 dark:hover:bg-indigo-900/40 font-bold border-b border-zinc-200 dark:border-zinc-800">
-                <td className="sticky left-0 z-20 bg-indigo-50 dark:bg-indigo-950 px-3.5 py-1.5 font-sans text-indigo-950 dark:text-indigo-100 border-b border-r border-zinc-200 dark:border-zinc-800 min-w-[280px] shadow-[2px_0_4px_-2px_rgba(0,0,0,0.04)] text-xs">
+              <tr className="bg-muted/40 hover:bg-muted/60 font-bold border-b border-zinc-200 dark:border-zinc-800">
+                <td className="sticky left-0 z-20 bg-muted/40 px-3.5 py-1.5 font-sans text-foreground border-b border-r border-zinc-200 dark:border-zinc-800 min-w-[280px] shadow-[2px_0_4px_-2px_rgba(0,0,0,0.04)] text-xs">
                   (=) Lucro Líquido / EBITDA Operacional
-                </td>
-                <td className="px-3 py-1.5 text-right font-mono font-bold text-indigo-950 dark:text-indigo-100 border-b border-r border-zinc-200 dark:border-zinc-800 bg-indigo-100/50 dark:bg-indigo-900/40 text-xs">
-                  <div>{formatBrl(totalNetProfit)}</div>
-                  <div className="text-[10px] font-normal text-indigo-700 dark:text-indigo-300">({avgNetMargin}%)</div>
                 </td>
                 {SANDBOX_DRE_DATA.map((m) => (
                   <td
                     key={`profit-${m.monthKey}`}
-                    className="px-3 py-1.5 text-right font-mono font-bold text-indigo-900 dark:text-indigo-200 border-b border-r border-zinc-200 dark:border-zinc-800 text-xs"
+                    className="px-3 py-1.5 text-right font-mono font-bold text-foreground border-b border-r border-zinc-200 dark:border-zinc-800 text-xs"
                   >
                     <div>{formatBrl(m.netProfit)}</div>
                     <div className="text-[10px] font-normal text-indigo-600 dark:text-indigo-400">({m.netProfitPct}%)</div>
                   </td>
                 ))}
+                <td className="px-3 py-1.5 text-right font-mono font-bold text-foreground border-b border-r border-zinc-200 dark:border-zinc-800 bg-muted/50 text-xs">
+                  <div>{formatBrl(totalNetProfit)}</div>
+                  <div className="text-[10px] font-normal text-indigo-700 dark:text-indigo-300">({avgNetMargin}%)</div>
+                </td>
               </tr>
 
               {/* ── SEÇÃO 2: MOTOR SEMANAL DE SAQUES (FIFO D+7 / D+14) ── */}
-              <tr className="bg-emerald-50 dark:bg-emerald-950/40 border-b border-zinc-200 dark:border-zinc-800">
+              <tr className="bg-muted/40 border-b border-zinc-200 dark:border-zinc-800">
                 <td
                   colSpan={SANDBOX_DRE_DATA.length + 2}
-                  className="sticky left-0 z-20 bg-emerald-50 dark:bg-emerald-950 px-3.5 py-1.5 font-sans font-semibold text-emerald-900 dark:text-emerald-200 text-xs border-b border-zinc-200 dark:border-zinc-800"
+                  className="sticky left-0 z-20 bg-muted/40 px-3.5 py-1.5 font-sans font-semibold text-foreground text-xs border-b border-zinc-200 dark:border-zinc-800"
                 >
                   <div className="flex items-center justify-between w-full">
                     <div className="flex items-center gap-2">
                       <div className="w-4 h-4 rounded-[4px] bg-emerald-600 text-white flex items-center justify-center shrink-0 shadow-2xs">
                         <ArrowUpRight className="w-3 h-3" />
                       </div>
-                      <span className="text-[12px] font-semibold text-emerald-900 dark:text-emerald-200">
+                      <span className="text-[12px] font-semibold text-foreground">
                         2. MOTOR SEMANAL DE SAQUES BANCÁRIOS (REGRA FIFO ROLLING D+7 / D+14)
                       </span>
                     </div>
                     <button
                       type="button"
                       onClick={() => setShowWithdrawalEngine(!showWithdrawalEngine)}
-                      className="text-[10px] text-emerald-800/70 dark:text-emerald-300/70 hover:text-emerald-950 dark:hover:text-emerald-100 font-normal cursor-pointer flex items-center gap-0.5"
+                      className="text-[10px] text-muted-foreground hover:text-foreground font-normal cursor-pointer flex items-center gap-0.5"
                     >
                       <span>{showWithdrawalEngine ? "Recolher 4 Semanas" : "Expandir 4 Semanas"}</span>
                       <ChevronDown className={cn("w-2.5 h-2.5 transition-transform", showWithdrawalEngine && "rotate-180")} />
@@ -650,7 +654,7 @@ export function CockpitDREMatrixView() {
                     return (
                       <tr
                         key={`saque-sem-${semNum}`}
-                        className="bg-white hover:bg-emerald-50/30 dark:bg-zinc-900 dark:hover:bg-emerald-950/20 transition-colors text-[11px]"
+                        className="bg-white hover:bg-muted/40 dark:bg-zinc-900 transition-colors text-[11px]"
                       >
                         <td className="sticky left-0 z-20 bg-white dark:bg-zinc-900 px-3.5 py-1.5 font-sans pl-7 border-b border-r border-zinc-200 dark:border-zinc-800 min-w-[280px] shadow-[2px_0_4px_-2px_rgba(0,0,0,0.04)] text-zinc-700 dark:text-zinc-300">
                           <div className="flex items-center justify-between gap-2 w-full">
@@ -660,9 +664,6 @@ export function CockpitDREMatrixView() {
                             </span>
                           </div>
                         </td>
-                        <td className="px-3 py-1.5 text-right font-mono font-medium text-emerald-700 dark:text-emerald-400 border-b border-r border-zinc-200 dark:border-zinc-800 bg-zinc-50/50 dark:bg-zinc-900/50 text-[11px]">
-                          +{formatBrl(totalW)}
-                        </td>
                         {SANDBOX_DRE_DATA.map((m) => (
                           <td
                             key={`saque-${semNum}-${m.monthKey}`}
@@ -671,6 +672,9 @@ export function CockpitDREMatrixView() {
                             +{formatBrl(m.withdrawalsWeeks[semNum - 1])}
                           </td>
                         ))}
+                        <td className="px-3 py-1.5 text-right font-mono font-medium text-emerald-700 dark:text-emerald-400 border-b border-r border-zinc-200 dark:border-zinc-800 bg-zinc-50/50 dark:bg-zinc-900/50 text-[11px]">
+                          +{formatBrl(totalW)}
+                        </td>
                       </tr>
                     );
                   })}
@@ -678,17 +682,12 @@ export function CockpitDREMatrixView() {
               )}
 
               {/* TOTAL SAQUES DO MÊS */}
-              <tr className="bg-emerald-50 dark:bg-emerald-950/40 hover:bg-emerald-100/50 dark:hover:bg-emerald-900/40 font-bold border-b border-zinc-200 dark:border-zinc-800">
-                <td className="sticky left-0 z-20 bg-emerald-50 dark:bg-emerald-950 px-3.5 py-1.5 font-sans text-emerald-900 dark:text-emerald-100 border-b border-r border-zinc-200 dark:border-zinc-800 min-w-[280px] shadow-[2px_0_4px_-2px_rgba(0,0,0,0.04)] text-xs">
+              <tr className="bg-muted/30 hover:bg-muted/50 font-bold border-b border-zinc-200 dark:border-zinc-800">
+                <td className="sticky left-0 z-20 bg-muted/30 px-3.5 py-1.5 font-sans text-foreground border-b border-r border-zinc-200 dark:border-zinc-800 min-w-[280px] shadow-[2px_0_4px_-2px_rgba(0,0,0,0.04)] text-xs">
                   <div className="flex items-center justify-between gap-2 w-full">
                     <span>(=) TOTAL DE SAQUES RECEBIDOS</span>
-                    <span className="text-[9px] px-1 py-0.2 rounded bg-emerald-100 dark:bg-emerald-900/60 text-emerald-700 dark:text-emerald-300 font-normal">
-                      Entrada
-                    </span>
+                    <TagBadge color="#10b981">Entrada</TagBadge>
                   </div>
-                </td>
-                <td className="px-3 py-1.5 text-right font-mono font-bold text-emerald-900 dark:text-emerald-100 border-b border-r border-zinc-200 dark:border-zinc-800 bg-emerald-100/50 dark:bg-emerald-900/40 text-xs">
-                  +{formatBrl(totalAllWithdrawals)}
                 </td>
                 {SANDBOX_DRE_DATA.map((m) => (
                   <td
@@ -698,27 +697,30 @@ export function CockpitDREMatrixView() {
                     +{formatBrl(m.totalWithdrawals)}
                   </td>
                 ))}
+                <td className="px-3 py-1.5 text-right font-mono font-bold text-emerald-700 dark:text-emerald-400 border-b border-r border-zinc-200 dark:border-zinc-800 bg-muted/50 text-xs">
+                  +{formatBrl(totalAllWithdrawals)}
+                </td>
               </tr>
 
               {/* ── SEÇÃO 3: CRONOGRAMA SEMANAL DE DESPESAS ── */}
-              <tr className="bg-rose-50 dark:bg-rose-950/40 border-b border-zinc-200 dark:border-zinc-800">
+              <tr className="bg-muted/40 border-b border-zinc-200 dark:border-zinc-800">
                 <td
                   colSpan={SANDBOX_DRE_DATA.length + 2}
-                  className="sticky left-0 z-20 bg-rose-50 dark:bg-rose-950 px-3.5 py-1.5 font-sans font-semibold text-rose-900 dark:text-rose-200 text-xs border-b border-zinc-200 dark:border-zinc-800"
+                  className="sticky left-0 z-20 bg-muted/40 px-3.5 py-1.5 font-sans font-semibold text-foreground text-xs border-b border-zinc-200 dark:border-zinc-800"
                 >
                   <div className="flex items-center justify-between w-full">
                     <div className="flex items-center gap-2">
                       <div className="w-4 h-4 rounded-[4px] bg-rose-600 text-white flex items-center justify-center shrink-0 shadow-2xs">
                         <ArrowDownRight className="w-3 h-3" />
                       </div>
-                      <span className="text-[12px] font-semibold text-rose-900 dark:text-rose-200">
+                      <span className="text-[12px] font-semibold text-foreground">
                         3. CRONOGRAMA SEMANAL DE DESPESAS OPERACIONAIS (FIXAS + VARIÁVEIS)
                       </span>
                     </div>
                     <button
                       type="button"
                       onClick={() => setShowExpensesEngine(!showExpensesEngine)}
-                      className="text-[10px] text-rose-800/70 dark:text-rose-300/70 hover:text-rose-950 dark:hover:text-rose-100 font-normal cursor-pointer flex items-center gap-0.5"
+                      className="text-[10px] text-muted-foreground hover:text-foreground font-normal cursor-pointer flex items-center gap-0.5"
                     >
                       <span>{showExpensesEngine ? "Recolher 4 Semanas" : "Expandir 4 Semanas"}</span>
                       <ChevronDown className={cn("w-2.5 h-2.5 transition-transform", showExpensesEngine && "rotate-180")} />
@@ -735,7 +737,7 @@ export function CockpitDREMatrixView() {
                     return (
                       <tr
                         key={`desp-sem-${semNum}`}
-                        className="bg-white hover:bg-rose-50/30 dark:bg-zinc-900 dark:hover:bg-rose-950/20 transition-colors text-[11px]"
+                        className="bg-white hover:bg-muted/40 dark:bg-zinc-900 transition-colors text-[11px]"
                       >
                         <td className="sticky left-0 z-20 bg-white dark:bg-zinc-900 px-3.5 py-1.5 font-sans pl-7 border-b border-r border-zinc-200 dark:border-zinc-800 min-w-[280px] shadow-[2px_0_4px_-2px_rgba(0,0,0,0.04)] text-zinc-700 dark:text-zinc-300">
                           <div className="flex items-center justify-between gap-2 w-full">
@@ -745,9 +747,6 @@ export function CockpitDREMatrixView() {
                             </span>
                           </div>
                         </td>
-                        <td className="px-3 py-1.5 text-right font-mono font-medium text-rose-700 dark:text-rose-400 border-b border-r border-zinc-200 dark:border-zinc-800 bg-zinc-50/50 dark:bg-zinc-900/50 text-[11px]">
-                          -{formatBrl(totalE)}
-                        </td>
                         {SANDBOX_DRE_DATA.map((m) => (
                           <td
                             key={`desp-${semNum}-${m.monthKey}`}
@@ -756,6 +755,9 @@ export function CockpitDREMatrixView() {
                             -{formatBrl(m.expensesWeeks[semNum - 1])}
                           </td>
                         ))}
+                        <td className="px-3 py-1.5 text-right font-mono font-medium text-rose-700 dark:text-rose-400 border-b border-r border-zinc-200 dark:border-zinc-800 bg-zinc-50/50 dark:bg-zinc-900/50 text-[11px]">
+                          -{formatBrl(totalE)}
+                        </td>
                       </tr>
                     );
                   })}
@@ -763,17 +765,12 @@ export function CockpitDREMatrixView() {
               )}
 
               {/* TOTAL DESPESAS DO MÊS */}
-              <tr className="bg-rose-50 dark:bg-rose-950/40 hover:bg-rose-100/50 dark:hover:bg-rose-900/40 font-bold border-b border-zinc-200 dark:border-zinc-800">
-                <td className="sticky left-0 z-20 bg-rose-50 dark:bg-rose-950 px-3.5 py-1.5 font-sans text-rose-900 dark:text-rose-100 border-b border-r border-zinc-200 dark:border-zinc-800 min-w-[280px] shadow-[2px_0_4px_-2px_rgba(0,0,0,0.04)] text-xs">
+              <tr className="bg-muted/30 hover:bg-muted/50 font-bold border-b border-zinc-200 dark:border-zinc-800">
+                <td className="sticky left-0 z-20 bg-muted/30 px-3.5 py-1.5 font-sans text-foreground border-b border-r border-zinc-200 dark:border-zinc-800 min-w-[280px] shadow-[2px_0_4px_-2px_rgba(0,0,0,0.04)] text-xs">
                   <div className="flex items-center justify-between gap-2 w-full">
                     <span>(=) TOTAL DE DESPESAS PAGAS</span>
-                    <span className="text-[9px] px-1 py-0.2 rounded bg-rose-100 dark:bg-rose-900/60 text-rose-700 dark:text-rose-300 font-normal">
-                      Saída
-                    </span>
+                    <TagBadge color="#f43f5e">Saída</TagBadge>
                   </div>
-                </td>
-                <td className="px-3 py-1.5 text-right font-mono font-bold text-rose-900 dark:text-rose-100 border-b border-r border-zinc-200 dark:border-zinc-800 bg-rose-100/50 dark:bg-rose-900/40 text-xs">
-                  -{formatBrl(totalAllExpenses)}
                 </td>
                 {SANDBOX_DRE_DATA.map((m) => (
                   <td
@@ -783,6 +780,9 @@ export function CockpitDREMatrixView() {
                     -{formatBrl(m.totalExpenses)}
                   </td>
                 ))}
+                <td className="px-3 py-1.5 text-right font-mono font-bold text-rose-700 dark:text-rose-400 border-b border-r border-zinc-200 dark:border-zinc-800 bg-muted/50 text-xs">
+                  -{formatBrl(totalAllExpenses)}
+                </td>
               </tr>
             </tbody>
 
@@ -799,14 +799,8 @@ export function CockpitDREMatrixView() {
                         Geração Operacional Líquida
                       </span>
                     </div>
-                    <span className="text-[9px] px-1.5 py-0.5 rounded bg-emerald-100 dark:bg-emerald-900/60 text-emerald-700 dark:text-emerald-300 font-normal shrink-0">
-                      Giro Livre
-                    </span>
+                    <TagBadge color="#10b981">Giro Livre</TagBadge>
                   </div>
-                </td>
-
-                <td className="px-3 py-2 text-right border-t-2 border-zinc-300 dark:border-zinc-700 border-r border-zinc-200 dark:border-zinc-800 font-mono font-bold text-emerald-600 dark:text-emerald-400 bg-zinc-50 dark:bg-zinc-900 text-xs">
-                  +{formatBrl(totalOperatingCash)}
                 </td>
 
                 {SANDBOX_DRE_DATA.map((m) => (
@@ -817,11 +811,15 @@ export function CockpitDREMatrixView() {
                     +{formatBrl(m.netOperatingCash)}
                   </td>
                 ))}
+
+                <td className="px-3 py-2 text-right border-t-2 border-zinc-300 dark:border-zinc-700 border-r border-zinc-200 dark:border-zinc-800 font-mono font-bold text-emerald-600 dark:text-emerald-400 bg-zinc-50 dark:bg-zinc-900 text-xs">
+                  +{formatBrl(totalOperatingCash)}
+                </td>
               </tr>
             </tfoot>
           </table>
         </div>
       </div>
-    </div>
+    </section>
   );
 }

@@ -184,9 +184,6 @@ export function DRECashBridgeView() {
               DRE Gerencial Consolidada Mês a Mês (Visão Geral Novoon 2026)
             </span>
           </div>
-          <Badge variant="outline" className="text-xs font-mono font-semibold bg-muted text-foreground border-border">
-            Novoon Oficial 2026
-          </Badge>
         </div>
 
         <div className="overflow-x-auto select-none">

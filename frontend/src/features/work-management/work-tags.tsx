@@ -2,7 +2,7 @@
 
 import { useMemo } from "react"
 
-import { Badge } from "@/components/ui/badge"
+import { TagBadge } from "@/components/ui/tag-badge"
 import { cn } from "@/lib/utils"
 import type { WorkTag } from "./types"
 
@@ -29,15 +29,14 @@ export function WorkTags({ tags, max = 3, className, definitions = [] }: WorkTag
       {visibleTags.map((tag, index) => {
         const definition = definitionByKey.get(tag.toLocaleLowerCase("pt-BR"))
         return (
-          <Badge
+          <TagBadge
             key={`${tag}-${index}`}
-            variant="outline"
-            className="max-w-32 truncate px-1.5 py-0 text-[10px] font-medium"
-            style={definition ? { borderColor: definition.color, backgroundColor: `${definition.color}16`, color: definition.color } : undefined}
+            color={definition?.color}
+            className="max-w-32 truncate"
             title={tag}
           >
             {tag}
-          </Badge>
+          </TagBadge>
         )
       })}
       {hiddenCount > 0 ? (

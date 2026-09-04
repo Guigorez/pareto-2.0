@@ -5,6 +5,7 @@ import {
 import { PurchaseItem } from '@/api/purchase';
 import { Separator } from '@/components/ui/separator';
 import { Badge } from '@/components/ui/badge';
+import { MarginBadge } from '@/components/ui/margin-badge';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Package, Truck, ShieldCheck, Scale, Calculator, DollarSign, TrendingUp, ShoppingCart } from 'lucide-react';
 
@@ -52,9 +53,9 @@ export default function PurchaseItemDetailModal({ item, open, onClose }: Purchas
                                 </div>
                             </div>
                             <div className="text-right flex flex-col items-end gap-1">
-                                <Badge className={item.margin_net > 0 ? "bg-green-100 text-green-700 hover:bg-green-200" : "bg-red-100 text-red-700 hover:bg-red-200"}>
+                                <MarginBadge value={item.margin_net_percent * 100}>
                                     Margem Líq: {fmtPct(item.margin_net_percent)}
-                                </Badge>
+                                </MarginBadge>
                                 <div className="text-[10px] font-bold uppercase text-slate-400 mt-1">Custo Final Unitário</div>
                                 <div className="text-2xl font-extrabold text-violet-600">{fmtBRL(item.unit_final_cost)}</div>
                             </div>

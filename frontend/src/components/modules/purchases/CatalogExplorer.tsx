@@ -23,6 +23,8 @@ import {
     Globe, FileText, DollarSign, Layers, CheckCircle2, Factory, Wrench, X, Calculator
 } from "lucide-react"
 import { toast } from "sonner"
+import { DataTableShell } from "@/components/layout/page"
+import { TagBadge } from "@/components/ui/tag-badge"
 
 function AutocompleteInput({ value, onChange, options, placeholder }: { value: string, onChange: (v: string) => void, options: { sku: string, name: string }[], placeholder?: string }) {
     const [isOpen, setIsOpen] = useState(false)
@@ -56,21 +58,21 @@ function AutocompleteInput({ value, onChange, options, placeholder }: { value: s
                 }}
                 onFocus={() => setIsOpen(true)}
                 placeholder={placeholder}
-                className="bg-white"
+                className="bg-card"
             />
             {isOpen && filteredOptions.length > 0 && (
-                <div className="absolute z-50 min-w-[120%] w-max max-w-[320px] mt-1 bg-white border border-slate-200 rounded-md shadow-lg max-h-60 overflow-auto py-1">
+                <div className="absolute z-50 min-w-[120%] w-max max-w-[320px] mt-1 bg-popover border border-border rounded-md shadow-md max-h-60 overflow-auto py-1">
                     {filteredOptions.map((option, index) => (
                         <div 
                             key={`${option.sku}-${index}`} 
-                            className="px-3 py-2 cursor-pointer hover:bg-slate-100 transition-colors flex flex-col gap-0.5 border-b border-slate-100 last:border-0"
+                            className="px-3 py-2 cursor-pointer hover:bg-muted/50 transition-colors flex flex-col gap-0.5 border-b border-border last:border-0"
                             onClick={() => {
                                 onChange(option.sku)
                                 setIsOpen(false)
                             }}
                         >
-                            <span className="text-sm font-semibold text-slate-800">{option.sku}</span>
-                            <span className="text-[11px] leading-tight text-slate-500 break-words whitespace-normal">{option.name}</span>
+                            <span className="text-sm font-semibold text-foreground">{option.sku}</span>
+                            <span className="text-[11px] leading-tight text-muted-foreground break-words whitespace-normal">{option.name}</span>
                         </div>
                     ))}
                 </div>
@@ -248,17 +250,21 @@ export function CatalogExplorer() {
     if (isLoading) {
         return (
             <div className="p-12 space-y-4">
-                <div className="h-56 md:h-96 bg-muted/30 animate-pulse rounded-xl border border-border" />
+                <div className="h-56 md:h-96 bg-muted/30 animate-pulse rounded-lg border border-border" />
             </div>
         )
     }
 
     return (
-        <div className="w-full space-y-5">
+        <div className="w-full space-y-6">
 
             {/* ── 2. Toolbar & Controls ── */}
-            <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 bg-card border border-border rounded-xl p-3.5 shadow-2xs">
-                <div className="flex items-center gap-2.5 flex-wrap flex-1">
+            <DataTableShell
+                title="Produtos do catálogo"
+                count={<TagBadge color="#64748b" className="font-mono">{filteredCatalog.length} de {totalItems}</TagBadge>}
+                toolbar={
+                <div className="flex w-full flex-col items-stretch justify-between gap-3 sm:flex-row sm:items-center">
+                    <div className="flex items-center gap-2.5 flex-wrap flex-1">
                     {/* Search Input */}
                     <div className="relative min-w-[240px] max-w-sm">
                         <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
@@ -284,7 +290,7 @@ export function CatalogExplorer() {
                         <select
                             value={selectedSupplierFilter}
                             onChange={(e) => setSelectedSupplierFilter(e.target.value)}
-                            className="h-8 px-2.5 text-xs rounded-lg border border-border bg-background text-foreground shadow-2xs outline-none cursor-pointer"
+                            className="h-8 px-2.5 text-xs rounded-md border border-border bg-background text-foreground shadow-none outline-none cursor-pointer"
                         >
                             <option value="all">Todos os Fabricantes ({uniqueSuppliersList.length})</option>
                             {uniqueSuppliersList.map(s => (
@@ -296,7 +302,7 @@ export function CatalogExplorer() {
                     <span className="text-[11px] font-medium text-muted-foreground pl-1 tabular-nums">
                         {filteredCatalog.length} de {totalItems} produtos
                     </span>
-                </div>
+                    </div>
 
                 {/* New Product Action Button */}
                 <Button 
@@ -306,10 +312,10 @@ export function CatalogExplorer() {
                     <Plus className="w-3.5 h-3.5" />
                     <span>Novo Produto</span>
                 </Button>
-            </div>
-
-            {/* ── 3. Full-Width Products Table ── */}
-            <div className="bg-card border border-border rounded-xl shadow-2xs overflow-hidden">
+                </div>
+                }
+            >
+                {/* ── 3. Full-Width Products Table ── */}
                 {filteredCatalog.length === 0 ? (
                     <div className="p-16 text-center">
                         <Package className="w-10 h-10 text-muted-foreground/40 mx-auto mb-3" />
@@ -363,14 +369,14 @@ export function CatalogExplorer() {
                                                         </div>
                                                         <div className="flex items-center gap-1.5 mt-0.5">
                                                             {product.product_code && (
-                                                                <span className="text-[10px] font-mono text-muted-foreground bg-muted/50 px-1 rounded border border-border/60">
+                                                                <TagBadge color="#64748b" className="font-mono">
                                                                     Cód: {product.product_code}
-                                                                </span>
+                                                                </TagBadge>
                                                             )}
                                                             {product.product_sku && (
-                                                                <span className="text-[10px] font-mono text-primary font-semibold">
+                                                                <TagBadge color="#2563eb" className="font-mono font-semibold">
                                                                     {product.product_sku}
-                                                                </span>
+                                                                </TagBadge>
                                                             )}
                                                         </div>
                                                     </div>
@@ -382,19 +388,19 @@ export function CatalogExplorer() {
                                                 <div className="flex flex-col gap-1">
                                                     <div className="flex items-center gap-1 flex-wrap">
                                                         {product.sku_127v && (
-                                                            <span className="text-[9px] font-mono font-semibold bg-blue-50 dark:bg-blue-950/40 text-blue-700 dark:text-blue-300 px-1.5 py-0.2 rounded border border-blue-200 dark:border-blue-800">
+                                                            <TagBadge color="#2563eb" className="font-mono font-semibold">
                                                                 127V: {product.sku_127v}
-                                                            </span>
+                                                            </TagBadge>
                                                         )}
                                                         {product.sku_220v && (
-                                                            <span className="text-[9px] font-mono font-semibold bg-purple-50 dark:bg-purple-950/40 text-purple-700 dark:text-purple-300 px-1.5 py-0.2 rounded border border-purple-200 dark:border-purple-800">
+                                                            <TagBadge color="#7c3aed" className="font-mono font-semibold">
                                                                 220V: {product.sku_220v}
-                                                            </span>
+                                                            </TagBadge>
                                                         )}
                                                         {product.sku_bivolt && (
-                                                            <span className="text-[9px] font-mono font-semibold bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 px-1.5 py-0.2 rounded border border-emerald-200 dark:border-emerald-800">
+                                                            <TagBadge color="#059669" className="font-mono font-semibold">
                                                                 BIVOLT: {product.sku_bivolt}
-                                                            </span>
+                                                            </TagBadge>
                                                         )}
                                                         {!product.sku_127v && !product.sku_220v && !product.sku_bivolt && (
                                                             <span className="text-[10px] text-muted-foreground font-mono">
@@ -408,9 +414,9 @@ export function CatalogExplorer() {
                                             {/* NCM */}
                                             <td className="px-4 py-3.5">
                                                 {product.ncm_code ? (
-                                                    <span className="text-[11px] font-mono bg-muted/50 text-foreground px-2 py-0.5 rounded border border-border/80 font-medium">
+                                                    <TagBadge color="#64748b" className="font-mono">
                                                         {product.ncm_code}
-                                                    </span>
+                                                    </TagBadge>
                                                 ) : (
                                                     <span className="text-xs text-muted-foreground">—</span>
                                                 )}
@@ -491,7 +497,7 @@ export function CatalogExplorer() {
                         </table>
                     </div>
                 )}
-            </div>
+            </DataTableShell>
 
             {/* ── 4. Edit / Create Sheet (Drawer) ── */}
             <Sheet open={isSheetOpen} onOpenChange={(open) => !open && setIsSheetOpen(false)}>
@@ -516,7 +522,7 @@ export function CatalogExplorer() {
 
                             <div className="flex-1 space-y-4 pb-6">
                                 {/* 1. Identificação */}
-                                <div className="bg-muted/20 border border-border/70 rounded-xl p-4 space-y-3">
+                                <div className="bg-muted/20 border border-border/70 rounded-lg p-4 space-y-3">
                                     <div className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
                                         <Package className="w-3 h-3 text-primary" />
                                         <span>Identificação Básica</span>
@@ -605,7 +611,7 @@ export function CatalogExplorer() {
                                 </div>
 
                                 {/* 2. Voltagens & SKUs */}
-                                <div className="bg-muted/20 border border-border/70 rounded-xl p-4 space-y-3">
+                                <div className="bg-muted/20 border border-border/70 rounded-lg p-4 space-y-3">
                                     <div className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground flex items-center justify-between">
                                         <span className="flex items-center gap-1.5">
                                             <Layers className="w-3 h-3 text-blue-500" />
@@ -648,7 +654,7 @@ export function CatalogExplorer() {
                                 </div>
 
                                 {/* 3. Embalagem & Cubagem */}
-                                <div className="bg-muted/20 border border-border/70 rounded-xl p-4 space-y-3">
+                                <div className="bg-muted/20 border border-border/70 rounded-lg p-4 space-y-3">
                                     <div className="flex items-center justify-between">
                                         <div className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
                                             <Calculator className="w-3 h-3 text-amber-600" />
@@ -723,7 +729,7 @@ export function CatalogExplorer() {
                                 </div>
 
                                 {/* 4. Custos e Preços */}
-                                <div className="bg-muted/20 border border-border/70 rounded-xl p-4 space-y-3">
+                                <div className="bg-muted/20 border border-border/70 rounded-lg p-4 space-y-3">
                                     <div className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
                                         <DollarSign className="w-3 h-3 text-emerald-600" />
                                         <span>Preços de Referência</span>
@@ -790,7 +796,7 @@ export function CatalogExplorer() {
             {/* ── 5. Confirm Delete Modal (Pareto Standard) ── */}
             {productToDelete && (
                 <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4 animate-in fade-in-0">
-                    <div className="bg-card border border-border rounded-xl p-6 max-w-sm w-full shadow-xl space-y-4 animate-in zoom-in-95">
+                    <div className="bg-card border border-border rounded-lg p-6 max-w-sm w-full shadow-xl space-y-4 animate-in zoom-in-95">
                         <div className="flex items-center gap-2.5 text-destructive">
                             <AlertTriangle className="w-5 h-5" />
                             <h3 className="font-bold text-foreground text-sm font-display">Excluir Produto do Catálogo?</h3>

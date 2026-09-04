@@ -491,14 +491,14 @@ export default function AdsTableAstryx({
                           )}
                         </button>
 
-                        {/* Product Thumbnail with Hover Preview */}
-                        <div className="relative group/thumb shrink-0">
-                          <div className="w-11 h-11 rounded-lg overflow-hidden bg-card border border-border shadow-2xs flex items-center justify-center cursor-pointer transition-all hover:border-border/80">
+                        {/* Product Thumbnail */}
+                        <div className="shrink-0">
+                          <div className="w-11 h-11 rounded-lg overflow-hidden bg-card border border-border shadow-2xs flex items-center justify-center">
                             {item.image_url ? (
                               <img
                                 src={item.image_url as string}
                                 alt={item.product as string}
-                                className="w-full h-full object-contain p-0.5 transition-transform duration-200 group-hover/thumb:scale-110"
+                                className="w-full h-full object-contain p-0.5"
                                 onError={(e) => {
                                   (e.currentTarget as HTMLElement).style.display = "none";
                                 }}
@@ -507,19 +507,6 @@ export default function AdsTableAstryx({
                               <Package className="w-5 h-5 text-muted-foreground" />
                             )}
                           </div>
-
-                          {/* Magnified Hover Card */}
-                          {item.image_url && (
-                            <div className="absolute left-14 top-1/2 -translate-y-1/2 z-50 pointer-events-none opacity-0 scale-90 group-hover/thumb:opacity-100 group-hover/thumb:scale-100 transition-all duration-150 ease-out origin-left">
-                              <div className="w-48 h-48 rounded-xl bg-popover border border-border shadow-2xl p-2.5 flex flex-col items-center justify-center">
-                                <img
-                                  src={item.image_url as string}
-                                  alt={item.product as string}
-                                  className="w-full h-full object-contain"
-                                />
-                              </div>
-                            </div>
-                          )}
                         </div>
 
                         {/* Name */}

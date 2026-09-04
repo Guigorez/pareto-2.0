@@ -20,6 +20,7 @@ export function KpiCard({
 }: KpiCardProps) {
     return (
         <div
+            data-slot="kpi-card"
             onClick={onClick}
             className={cn(
                 "flex flex-col justify-between bg-card border border-border rounded-lg overflow-hidden shadow-2xs",
@@ -61,7 +62,7 @@ export function KpiGrid({ children, className, cols = 4 }: KpiGridProps) {
         "grid-cols-2 sm:grid-cols-2 lg:grid-cols-4"
 
     return (
-        <div className={cn(
+        <div data-slot="kpi-grid" className={cn(
             "grid gap-2 sm:gap-3.5 w-full items-stretch mb-5 sm:mb-6",
             gridColsClass,
             className

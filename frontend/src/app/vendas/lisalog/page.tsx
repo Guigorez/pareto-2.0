@@ -27,6 +27,8 @@ import LisaLogPage from "./LisaLogPage";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
+import { PageShell, PageHeader } from "@/components/layout/page";
+import { TagBadge } from "@/components/ui/tag-badge";
 
 export default function EtiquetasPage() {
   const { activeCompany } = useUserContext();
@@ -196,47 +198,43 @@ export default function EtiquetasPage() {
   }, [lastResult, searchTableQuery]);
 
   return (
-    <div className="min-h-dvh bg-white text-foreground p-3 sm:p-6 lg:p-8 space-y-4 sm:space-y-6 pb-[calc(4rem+env(safe-area-inset-bottom))]">
+    <PageShell className="space-y-6">
       
       {/* ── 1. Top Header Executivo ── */}
-      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-        <div>
-          <h1 className="text-lg font-bold tracking-tight text-foreground font-display sm:text-xl">
-            LisaLog & Auditoria de Etiquetas
-          </h1>
-        </div>
+      <PageHeader
+        title="LisaLog & Auditoria de Etiquetas"
+        actions={
+          <div className="flex w-full items-center gap-0.5 rounded-lg border border-border bg-muted/40 p-0.5 lg:w-auto">
+            <button
+              type="button"
+              onClick={() => setMainTab("validacao")}
+              className={cn(
+                "flex min-h-10 flex-1 items-center justify-center gap-2 px-2.5 text-xs font-medium rounded-md transition-colors cursor-pointer lg:min-h-8 lg:flex-none lg:px-3",
+                mainTab === "validacao"
+                  ? "bg-card text-foreground shadow-2xs"
+                  : "text-muted-foreground hover:text-foreground"
+              )}
+            >
+              <Tag className="w-3.5 h-3.5" />
+              <span>Validação & Auditoria</span>
+            </button>
 
-        {/* Segmented Control de Abas */}
-        <div className="flex w-full items-center gap-1.5 bg-muted/50 p-1 rounded-xl border border-border shadow-2xs lg:w-auto">
-          <button
-            type="button"
-            onClick={() => setMainTab("validacao")}
-            className={cn(
-              "flex min-h-11 flex-1 items-center justify-center gap-2 px-2 text-xs font-semibold rounded-lg transition-all cursor-pointer lg:min-h-8 lg:flex-none lg:px-3.5",
-              mainTab === "validacao"
-                ? "bg-zinc-900 text-white dark:bg-white dark:text-zinc-950 shadow-2xs"
-                : "text-muted-foreground hover:text-foreground"
-            )}
-          >
-            <Tag className="w-3.5 h-3.5" />
-            <span>Validação & Auditoria</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setMainTab("logistica")}
-            className={cn(
-              "flex min-h-11 flex-1 items-center justify-center gap-2 px-2 text-xs font-semibold rounded-lg transition-all cursor-pointer lg:min-h-8 lg:flex-none lg:px-3.5",
-              mainTab === "logistica"
-                ? "bg-zinc-900 text-white dark:bg-white dark:text-zinc-950 shadow-2xs"
-                : "text-muted-foreground hover:text-foreground"
-            )}
-          >
-            <Boxes className="w-3.5 h-3.5" />
-            <span>Extrato LisaLog & Custos</span>
-          </button>
-        </div>
-      </div>
+            <button
+              type="button"
+              onClick={() => setMainTab("logistica")}
+              className={cn(
+                "flex min-h-10 flex-1 items-center justify-center gap-2 px-2.5 text-xs font-medium rounded-md transition-colors cursor-pointer lg:min-h-8 lg:flex-none lg:px-3",
+                mainTab === "logistica"
+                  ? "bg-card text-foreground shadow-2xs"
+                  : "text-muted-foreground hover:text-foreground"
+              )}
+            >
+              <Boxes className="w-3.5 h-3.5" />
+              <span>Extrato LisaLog & Custos</span>
+            </button>
+          </div>
+        }
+      />
 
       {/* ── 2. Conteúdo da Aba Ativa ── */}
       <div className="animate-in fade-in duration-300">
@@ -244,7 +242,7 @@ export default function EtiquetasPage() {
           <div className="space-y-6">
             
             {/* Upload Dropzone & Painel de Métricas */}
-            <div className="bg-card border border-border rounded-xl shadow-2xs overflow-hidden flex flex-col md:flex-row">
+            <div className="bg-card border border-border rounded-lg shadow-2xs overflow-hidden flex flex-col md:flex-row">
               
               {/* Drop Area */}
               <div 
@@ -298,9 +296,9 @@ export default function EtiquetasPage() {
                     </h3>
                   </div>
                   {lastResult && (
-                    <span className="px-2 py-0.5 rounded-full text-[10px] font-mono font-bold bg-zinc-100 dark:bg-zinc-800 text-foreground border border-border">
+                    <TagBadge color="#64748b" className="font-mono font-semibold">
                       {lastResult.totalRecords} registros
-                    </span>
+                    </TagBadge>
                   )}
                 </div>
 
@@ -368,17 +366,17 @@ export default function EtiquetasPage() {
               <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
                 
                 {/* Left (8 cols): Data Viewer with Sub-Tabs */}
-                <div className="lg:col-span-8 bg-card border border-border rounded-xl overflow-hidden shadow-2xs flex flex-col">
+                <div className="lg:col-span-8 bg-card border border-border rounded-lg overflow-hidden shadow-2xs flex flex-col">
                   
                   {/* Toolbar */}
                   <div className="p-3 border-b border-border bg-muted/20 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                    <div className="flex items-center gap-1.5 bg-background p-1 rounded-lg border border-border shadow-2xs">
+                    <div className="flex items-center gap-0.5 rounded-md border border-border bg-muted/40 p-0.5">
                       <button 
                         onClick={() => setPillTab("upload")}
                         className={cn(
-                          "px-3 py-1.5 text-xs font-semibold rounded-md transition-all flex items-center gap-1.5 cursor-pointer",
+                          "px-3 py-1.5 text-xs font-medium rounded-md transition-colors flex items-center gap-1.5 cursor-pointer",
                           pillTab === "upload"
-                            ? "bg-zinc-900 text-white dark:bg-white dark:text-zinc-950 shadow-2xs"
+                            ? "bg-card text-foreground shadow-2xs"
                             : "text-muted-foreground hover:text-foreground"
                         )}
                       >
@@ -389,10 +387,10 @@ export default function EtiquetasPage() {
                       <button 
                         onClick={() => setPillTab("divergence")}
                         className={cn(
-                          "px-3 py-1.5 text-xs font-semibold rounded-md transition-all flex items-center gap-1.5 cursor-pointer",
+                          "px-3 py-1.5 text-xs font-medium rounded-md transition-colors flex items-center gap-1.5 cursor-pointer",
                           pillTab === "divergence"
-                            ? "bg-amber-600 text-white shadow-2xs"
-                            : "text-amber-600 dark:text-amber-400 hover:bg-amber-50 dark:hover:bg-amber-950/30"
+                            ? "bg-card text-foreground shadow-2xs"
+                            : "text-muted-foreground hover:text-foreground"
                         )}
                       >
                         <CheckCircle2 className="w-3.5 h-3.5" />
@@ -402,10 +400,10 @@ export default function EtiquetasPage() {
                       <button 
                         onClick={() => setPillTab("gap")}
                         className={cn(
-                          "px-3 py-1.5 text-xs font-semibold rounded-md transition-all flex items-center gap-1.5 cursor-pointer",
+                          "px-3 py-1.5 text-xs font-medium rounded-md transition-colors flex items-center gap-1.5 cursor-pointer",
                           pillTab === "gap"
-                            ? "bg-rose-600 text-white shadow-2xs"
-                            : "text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/30"
+                            ? "bg-card text-foreground shadow-2xs"
+                            : "text-muted-foreground hover:text-foreground"
                         )}
                       >
                         <AlertTriangle className="w-3.5 h-3.5" />
@@ -451,25 +449,18 @@ export default function EtiquetasPage() {
                             <tr key={idx} className="hover:bg-muted/30 transition-colors">
                               <td className="px-4 py-3 font-mono font-bold text-center text-foreground">{row.Número}</td>
                               <td className="px-4 py-3 text-center">
-                                <span className={cn(
-                                  "px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider inline-block",
-                                  (row.Origem || '').toUpperCase().includes('MERCADO LIVRE') ? 'bg-[#FFF159]/80 text-black border border-[#E6D84F]' :
-                                  (row.Origem || '').toUpperCase().includes('SHOPEE') ? 'bg-[#EE4D2D] text-white' :
-                                  'bg-muted text-muted-foreground border border-border'
-                                )}>
+                                <TagBadge color={
+                                  (row.Origem || '').toUpperCase().includes('MERCADO LIVRE') ? '#d6ad00' :
+                                  (row.Origem || '').toUpperCase().includes('SHOPEE') ? '#ee4d2d' : '#64748b'
+                                } className="uppercase tracking-wide">
                                   {row.Origem || "—"}
-                                </span>
+                                </TagBadge>
                               </td>
                               <td className="px-4 py-3 text-center font-mono text-muted-foreground font-medium">{row.Bloco || "—"}</td>
                               <td className="px-4 py-3 text-center">
-                                <span className={cn(
-                                  "px-2 py-0.5 rounded text-[10px] font-bold font-mono border",
-                                  row['has_etiquetas_log'] === 1 
-                                    ? "bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border-emerald-500/20" 
-                                    : "bg-rose-500/10 text-rose-700 dark:text-rose-300 border-rose-500/20"
-                                )}>
+                                <TagBadge color={row['has_etiquetas_log'] === 1 ? '#059669' : '#e11d48'} className="font-mono font-semibold">
                                   {row['has_etiquetas_log'] === 1 ? 'SIM' : 'NÃO'}
-                                </span>
+                                </TagBadge>
                               </td>
                               <td className="px-4 py-3 text-foreground font-medium max-w-[240px] truncate" title={row['Nome Cliente']}>
                                 {row['Nome Cliente'] || "—"}
@@ -511,9 +502,9 @@ export default function EtiquetasPage() {
                               return (
                                 <tr key={`dup-${idx}`} className="hover:bg-amber-500/5 transition-colors">
                                   <td className="px-4 py-3 align-top">
-                                    <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-amber-500/10 text-amber-700 dark:text-amber-300 border border-amber-500/20">
+                                    <TagBadge color="#d97706" className="font-semibold">
                                       Planilha Duplicada
-                                    </span>
+                                    </TagBadge>
                                   </td>
                                   <td className="px-4 py-3 align-top">
                                     <span className="font-mono font-bold text-foreground block">Pedido #{shortId}</span>
@@ -531,9 +522,9 @@ export default function EtiquetasPage() {
                               return (
                                 <tr key={`rec-${idx}`} className="hover:bg-orange-500/5 transition-colors">
                                   <td className="px-4 py-3 align-top">
-                                    <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-orange-500/10 text-orange-700 dark:text-orange-300 border border-orange-500/20">
+                                    <TagBadge color="#ea580c" className="font-semibold">
                                       Etiqueta Reciclada
-                                    </span>
+                                    </TagBadge>
                                   </td>
                                   <td className="px-4 py-3 align-top">
                                     <span className="font-mono font-bold text-foreground block">Pedido #{shortId}</span>
@@ -588,14 +579,9 @@ export default function EtiquetasPage() {
                               return (
                                 <tr key={`div-${idx}`} className="hover:bg-rose-500/5 transition-colors">
                                   <td className="px-4 py-3 align-top">
-                                    <span className={cn(
-                                      "px-2 py-0.5 rounded text-[10px] font-bold border",
-                                      isAlert 
-                                        ? "bg-rose-500/10 text-rose-700 dark:text-rose-300 border-rose-500/20" 
-                                        : "bg-muted text-muted-foreground border-border"
-                                    )}>
+                                    <TagBadge color={isAlert ? '#e11d48' : '#64748b'} className="font-semibold">
                                       {isAlert ? "Status Alerta" : "Status em Branco"}
-                                    </span>
+                                    </TagBadge>
                                   </td>
                                   <td className="px-4 py-3 font-mono text-muted-foreground align-top">
                                     {mktp || "—"}
@@ -611,9 +597,9 @@ export default function EtiquetasPage() {
                             {lastResult.missingIds.map((id, idx) => (
                               <tr key={`gap-${idx}`} className="hover:bg-rose-500/5 transition-colors">
                                 <td className="px-4 py-3 align-top">
-                                  <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-rose-500/10 text-rose-700 dark:text-rose-300 border border-rose-500/20">
+                                  <TagBadge color="#e11d48" className="font-semibold">
                                     Não Encontrado
-                                  </span>
+                                  </TagBadge>
                                 </td>
                                 <td className="px-4 py-3 font-mono text-rose-600 dark:text-rose-400 align-top">
                                   Não Sincronizado
@@ -633,7 +619,7 @@ export default function EtiquetasPage() {
 
                 {/* Right (4 cols): Health Panel */}
                 <div className="lg:col-span-4 space-y-4">
-                  <div className="bg-card border border-border rounded-xl p-5 shadow-2xs space-y-5">
+                  <div className="bg-card border border-border rounded-lg p-5 shadow-2xs space-y-5">
                     <div className="flex items-center justify-between pb-3 border-b border-border">
                       <h3 className="font-bold text-xs uppercase tracking-wider text-foreground flex items-center gap-2">
                         <ShieldCheck className="w-4 h-4 text-emerald-600" />
@@ -702,23 +688,23 @@ export default function EtiquetasPage() {
 
             {/* Empty State / Como Funciona */}
             {!lastResult && (
-              <div className="bg-card border border-border rounded-xl p-6 shadow-2xs space-y-3">
+            <div className="bg-card border border-border rounded-lg p-6 shadow-2xs space-y-3">
                 <h3 className="font-bold text-sm text-foreground flex items-center gap-2">
                   <Sparkles className="w-4 h-4 text-primary" />
                   <span>Fluxo de Validação de Etiquetas</span>
                 </h3>
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-2">
-                  <div className="p-4 bg-muted/20 border border-border rounded-xl space-y-1.5">
+                  <div className="p-4 bg-muted/20 border border-border rounded-lg space-y-1.5">
                     <div className="w-6 h-6 rounded-full bg-zinc-900 text-white dark:bg-white dark:text-zinc-950 font-bold text-xs flex items-center justify-center">1</div>
                     <h4 className="font-bold text-xs text-foreground">Exportar do Canal</h4>
                     <p className="text-[11px] text-muted-foreground">Baixe a planilha de envios da Shopee ou Mercado Livre.</p>
                   </div>
-                  <div className="p-4 bg-muted/20 border border-border rounded-xl space-y-1.5">
+                  <div className="p-4 bg-muted/20 border border-border rounded-lg space-y-1.5">
                     <div className="w-6 h-6 rounded-full bg-zinc-900 text-white dark:bg-white dark:text-zinc-950 font-bold text-xs flex items-center justify-center">2</div>
                     <h4 className="font-bold text-xs text-foreground">Upload Automático</h4>
                     <p className="text-[11px] text-muted-foreground">Arraste a planilha (.xlsx ou .csv) na área de upload acima.</p>
                   </div>
-                  <div className="p-4 bg-muted/20 border border-border rounded-xl space-y-1.5">
+                  <div className="p-4 bg-muted/20 border border-border rounded-lg space-y-1.5">
                     <div className="w-6 h-6 rounded-full bg-zinc-900 text-white dark:bg-white dark:text-zinc-950 font-bold text-xs flex items-center justify-center">3</div>
                     <h4 className="font-bold text-xs text-foreground">Baixar com Cores</h4>
                     <p className="text-[11px] text-muted-foreground">Obtenha o Excel com legendas e pedidos repetidos em destaque.</p>
@@ -733,6 +719,6 @@ export default function EtiquetasPage() {
         )}
       </div>
 
-    </div>
+    </PageShell>
   );
 }

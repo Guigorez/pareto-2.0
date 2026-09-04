@@ -40,9 +40,11 @@ import { MARKETPLACE_LABELS } from "@/types/marketplace";
 import { SmartMonthPicker } from "@/components/ui/smart-calendar";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { MarginBadge } from "@/components/ui/margin-badge";
 import { cn } from "@/lib/utils";
 import { format } from "date-fns";
 import { ptBR } from "date-fns/locale";
+import { PageShell, PageHeader } from "@/components/layout/page";
 import { useMyCapability } from "@/hooks/use-organization";
 
 const fmt = (val: number) => new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(val);
@@ -162,26 +164,22 @@ export default function MarketplacePage() {
   const totalGaps = gapUnmatchedRecords.length + gapUnmatchedSales.length;
 
   return (
-    <div className="min-h-dvh bg-white text-foreground p-3 sm:p-6 lg:p-8 space-y-4 sm:space-y-6 pb-[calc(4rem+env(safe-area-inset-bottom))]">
+    <PageShell className="space-y-5 sm:space-y-6">
       
       {/* ── 1. Top Header Executivo ── */}
-      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-        <div>
-          <h1 className="text-xl font-bold tracking-tight text-foreground font-display">
-            Conciliação de Marketplaces
-          </h1>
-        </div>
-
-        {/* Top Controls: Period selector */}
-        <div className="flex items-center gap-2 flex-wrap shrink-0">
-          <div className="flex items-center bg-background border border-border rounded-lg p-0.5 shadow-2xs">
-            <SmartMonthPicker
-              value={selectedDate}
-              onChange={(d) => setSelectedDate(d)}
-            />
+      <PageHeader
+        title="Conciliação de Marketplaces"
+        actions={
+          <div className="flex items-center gap-2 flex-wrap shrink-0">
+            <div className="flex items-center bg-background border border-border rounded-lg p-0.5 shadow-2xs">
+              <SmartMonthPicker
+                value={selectedDate}
+                onChange={(d) => setSelectedDate(d)}
+              />
+            </div>
           </div>
-        </div>
-      </div>
+        }
+      />
 
       {/* ── 2. Top Segmented Tabs: Auditoria vs Resumo ── */}
       <div className="flex items-center gap-1.5 bg-muted/50 p-1 rounded-xl border border-border w-fit shadow-2xs">
@@ -272,10 +270,7 @@ export default function MarketplacePage() {
             <div className="flex flex-col justify-between bg-card border border-border rounded-lg overflow-hidden shadow-2xs">
               <div className="px-4 py-2.5 bg-muted/20 border-b border-border flex items-center justify-between shrink-0">
                 <span className="text-xs font-medium text-muted-foreground">Lucro Líquido Repassado</span>
-                <span className="inline-flex items-center gap-0.5 text-[10px] font-bold text-emerald-700 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/40 px-1.5 py-0.5 rounded-md border border-emerald-200/60 dark:border-emerald-800/40">
-                  <TrendingUp className="w-3 h-3" />
-                  {globalSummaryStats.margemMedia.toFixed(1)}% margem
-                </span>
+                <MarginBadge value={globalSummaryStats.margemMedia} suffix="% margem" />
               </div>
               <div className="p-4 flex-1 flex flex-col justify-between">
                 <div className="text-2xl font-bold tracking-tight text-emerald-600 dark:text-emerald-400 font-display tabular-nums">
@@ -325,12 +320,7 @@ export default function MarketplacePage() {
                         </div>
                       </div>
 
-                      <span className={cn(
-                        "px-2 py-0.5 rounded-full text-[10px] font-bold font-mono border",
-                        margin >= 15 ? "bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border-emerald-500/20" : "bg-muted text-muted-foreground border-border"
-                      )}>
-                        {margin.toFixed(1)}% margem
-                      </span>
+                      <MarginBadge value={margin} suffix="% margem" />
                     </div>
 
                     <div className="space-y-2 pt-2 border-t border-border/70 text-xs">
@@ -774,6 +764,6 @@ export default function MarketplacePage() {
         </div>
       )}
 
-    </div>
+    </PageShell>
   );
 }

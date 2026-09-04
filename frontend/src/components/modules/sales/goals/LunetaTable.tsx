@@ -9,6 +9,7 @@ import { marketplaces, type GlobalConfigsShape, calcMarketplacePrices } from "./
 import { ParetoDelete } from "@/components/ui/pareto-delete"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog"
 import { Button } from "@/components/ui/button"
+import { TagBadge, TagBadgeButton } from "@/components/ui/tag-badge"
 import { cn } from "@/lib/utils"
 
 export interface LunetaProduct {
@@ -91,6 +92,22 @@ export const STRATEGY_TAGS: Record<string, { color: string, icon: string }> = {
   'Segurar':  { color: 'bg-amber-500/10 text-amber-700 dark:text-amber-400 border-amber-500/20', icon: '🛡️' },
   'Liquidar': { color: 'bg-rose-500/10 text-rose-700 dark:text-rose-400 border-rose-500/20', icon: '🔥' },
 };
+
+const LUNETA_TAG_COLOR_VALUES: Record<string, string> = {
+    'bg-blue-500': '#3b82f6',
+    'bg-emerald-500': '#10b981',
+    'bg-amber-500': '#f59e0b',
+    'bg-rose-500': '#f43f5e',
+    'bg-purple-500': '#8b5cf6',
+    'bg-zinc-500': '#71717a',
+}
+
+const STRATEGY_TAG_COLOR_VALUES: Record<string, string> = {
+    Escalar: '#10b981',
+    Testar: '#3b82f6',
+    Segurar: '#f59e0b',
+    Liquidar: '#f43f5e',
+}
 
 export const SUGGESTION_MATRIX: Record<string, Record<string, number>> = {
   'Escalar':  { surplus: 12, ok: 8, tight: 5 },
@@ -177,6 +194,7 @@ interface ProductCompactRowProps {
 }
 
 export const getTagName = (tag: string) => tag.includes('|') ? tag.split('|')[0] : tag;
+export const getTagColor = (tag: string) => LUNETA_TAG_COLOR_VALUES[tag.split('|')[1] ?? ''];
 
 function ProductTagEditor({ 
     tags, 
@@ -219,9 +237,10 @@ function ProductTagEditor({
     return (
         <div className="flex flex-wrap gap-1 items-center" onClick={(e) => e.stopPropagation()}>
             {tags.map(tag => (
-                <span 
+                <TagBadge
                     key={tag} 
-                    className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-medium transition-all cursor-pointer group bg-muted/40 text-foreground border border-border hover:bg-muted"
+                    color={getTagColor(tag)}
+                    className="group cursor-pointer px-2 py-0.5 text-[10px]"
                     onClick={() => onTagClick?.(tag)}
                 >
                     {getTagName(tag)}
@@ -231,17 +250,17 @@ function ProductTagEditor({
                     >
                         <X className="w-2.5 h-2.5 shrink-0" />
                     </button>
-                </span>
+                </TagBadge>
             ))}
             
             <div className="relative" ref={ref}>
-                <button 
+                <TagBadgeButton
                     onClick={(e) => { e.stopPropagation(); setOpen(!open); }}
-                    className="inline-flex items-center justify-center px-1.5 py-0.5 rounded-full bg-muted/40 text-muted-foreground hover:text-foreground hover:bg-muted border border-border/80 transition-colors text-[10px] font-medium"
+                    className="px-1.5 py-0.5 text-[10px]"
                     title="Adicionar tag"
                 >
                     <Plus className="w-2.5 h-2.5" />
-                </button>
+                </TagBadgeButton>
                 
                 {open && (
                     <div className="absolute z-50 left-0 top-full mt-1.5 w-44 bg-card border border-border rounded-lg shadow-xl overflow-hidden p-1">
@@ -250,14 +269,14 @@ function ProductTagEditor({
                         ) : (
                             <div className="max-h-48 overflow-y-auto space-y-0.5">
                                 {availableTags.map(t => (
-                                    <button
+                                    <TagBadgeButton
                                         key={t}
                                         onClick={(e) => { e.stopPropagation(); handleAdd(t); }}
-                                        className="w-full flex items-center gap-2 px-2.5 py-1.5 text-xs text-foreground hover:bg-muted/50 rounded-md transition-colors cursor-pointer text-left font-medium"
+                                        color={getTagColor(t)}
+                                        className="w-full justify-start px-2.5 py-1.5 text-xs"
                                     >
-                                        <Tag className="w-3 h-3 text-muted-foreground shrink-0" />
-                                        <span className="truncate">{getTagName(t)}</span>
-                                    </button>
+                                        {getTagName(t)}
+                                    </TagBadgeButton>
                                 ))}
                             </div>
                         )}
@@ -314,13 +333,14 @@ function ProductCompactRow({ product, productIndex, isExpanded, isSelected, onEx
                             const stratInfo = STRATEGY_TAGS[strategy];
                             if (strategy !== 'Normal' && stratInfo) {
                                 return (
-                                    <span className={cn(
-                                        "inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold border",
-                                        stratInfo.color
-                                    )} title={`Estratégia: ${strategy}`}>
+                                    <TagBadge
+                                        color={STRATEGY_TAG_COLOR_VALUES[strategy]}
+                                        className="px-2 py-0.5 text-[10px] font-semibold"
+                                        title={`Estratégia: ${strategy}`}
+                                    >
                                         <span>{stratInfo.icon}</span>
                                         <span>{strategy}</span>
-                                    </span>
+                                    </TagBadge>
                                 )
                             }
                             return null;
@@ -817,19 +837,18 @@ export function LunetaTable({
                                 <div className="flex flex-wrap gap-1">
                                     {allTags.map(tag => {
                                         const active = filters.tags.includes(tag)
-                                        return (
-                                            <button
-                                                key={tag}
-                                                onClick={() => toggleTagFilter(tag)}
-                                                className={cn(
-                                                    "px-2.5 py-0.5 rounded-full text-[11px] font-medium border transition-colors cursor-pointer",
-                                                    active
-                                                        ? "bg-zinc-900 text-white border-zinc-900 shadow-2xs"
-                                                        : "bg-muted/30 text-muted-foreground border-border hover:bg-muted hover:text-foreground"
-                                                )}
-                                            >
-                                                {getTagName(tag)}
-                                            </button>
+                                return (
+                                    <TagBadgeButton
+                                        key={tag}
+                                        onClick={() => toggleTagFilter(tag)}
+                                        color={getTagColor(tag)}
+                                        className={cn(
+                                            "px-2.5 py-0.5 text-[11px]",
+                                            active && "font-semibold shadow-2xs ring-1 ring-current/20",
+                                        )}
+                                    >
+                                        {getTagName(tag)}
+                                    </TagBadgeButton>
                                         )
                                     })}
                                 </div>

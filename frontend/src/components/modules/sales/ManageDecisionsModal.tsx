@@ -3,6 +3,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } f
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from '@/components/ui/select';
+import { TagBadge } from '@/components/ui/tag-badge';
 import { Trash2, Edit2, Check, X } from 'lucide-react';
 import { useDecisionTags, DecisionTag } from '@/hooks/use-decision-tags';
 
@@ -19,14 +20,12 @@ const VARIANT_OPTIONS = [
   { value: 'neutral', label: 'Neutro' },
 ];
 
-const getBadgeStyles = (variant: string) => {
-  switch (variant) {
-    case 'green': return 'bg-emerald-100 text-emerald-800 border-emerald-200';
-    case 'blue': return 'bg-blue-100 text-blue-800 border-blue-200';
-    case 'purple': return 'bg-purple-100 text-purple-800 border-purple-200';
-    case 'red': return 'bg-red-100 text-red-800 border-red-200';
-    case 'neutral': default: return 'bg-slate-100 text-slate-800 border-slate-200';
-  }
+const DECISION_TAG_COLORS: Record<DecisionTag['variant'], string | null> = {
+  green: '#10b981',
+  blue: '#3b82f6',
+  purple: '#8b5cf6',
+  red: '#f43f5e',
+  neutral: null,
 };
 
 export function ManageDecisionsModal({ open, onOpenChange }: Props) {
@@ -96,9 +95,9 @@ export function ManageDecisionsModal({ open, onOpenChange }: Props) {
               ) : (
                 <>
                   <div className="flex-1">
-                    <span className={`inline-flex items-center px-2 py-0.5 rounded text-xs font-medium border ${getBadgeStyles(tag.variant)}`}>
+                    <TagBadge color={DECISION_TAG_COLORS[tag.variant]} className="text-xs">
                       {tag.label}
-                    </span>
+                    </TagBadge>
                   </div>
                   <Button onClick={() => startEdit(tag)} variant="ghost" size="icon" className="h-8 w-8">
                     <Edit2 className="w-3.5 h-3.5" />

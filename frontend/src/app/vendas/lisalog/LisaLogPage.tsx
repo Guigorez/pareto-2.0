@@ -31,6 +31,8 @@ import { Button } from "@/components/ui/button";
 import { format } from "date-fns";
 import { cn } from "@/lib/utils";
 import { useMyCapability } from "@/hooks/use-organization";
+import { KpiCard, KpiGrid } from "@/components/layout/page";
+import { TagBadge } from "@/components/ui/tag-badge";
 
 const CLASS_LABEL: Record<LisaClass, string> = {
   fixed: "Lisa Fixo",
@@ -225,14 +227,14 @@ export default function LisaLogPage() {
     <div className="space-y-6">
       
       {/* Sub-Tabs: Extrato DRE vs Engenharia de Custos */}
-      <div className="flex items-center gap-1.5 bg-muted/50 p-1 rounded-xl border border-border w-fit shadow-2xs">
+      <div className="flex w-full items-center gap-0.5 rounded-lg border border-border bg-muted/40 p-0.5 shadow-2xs sm:w-fit">
         <button
           type="button"
           onClick={() => setActiveTab("extrato")}
           className={cn(
-            "flex items-center gap-2 px-3.5 py-1.5 text-xs font-semibold rounded-lg transition-all cursor-pointer",
+            "flex min-h-9 flex-1 items-center justify-center gap-2 px-3 py-1.5 text-xs font-medium rounded-md transition-colors cursor-pointer sm:flex-none",
             activeTab === "extrato"
-              ? "bg-zinc-900 text-white dark:bg-white dark:text-zinc-950 shadow-2xs"
+              ? "bg-card text-foreground shadow-2xs"
               : "text-muted-foreground hover:text-foreground"
           )}
         >
@@ -244,9 +246,9 @@ export default function LisaLogPage() {
           type="button"
           onClick={() => setActiveTab("custos")}
           className={cn(
-            "flex items-center gap-2 px-3.5 py-1.5 text-xs font-semibold rounded-lg transition-all cursor-pointer",
+            "flex min-h-9 flex-1 items-center justify-center gap-2 px-3 py-1.5 text-xs font-medium rounded-md transition-colors cursor-pointer sm:flex-none",
             activeTab === "custos"
-              ? "bg-zinc-900 text-white dark:bg-white dark:text-zinc-950 shadow-2xs"
+              ? "bg-card text-foreground shadow-2xs"
               : "text-muted-foreground hover:text-foreground"
           )}
         >
@@ -260,7 +262,7 @@ export default function LisaLogPage() {
         <div className="space-y-6 animate-in fade-in duration-300">
           
           {/* Card de Configuração do Lançamento e Upload */}
-          <div className="bg-card border border-border rounded-xl p-5 shadow-2xs space-y-4">
+          <div className="bg-card border border-border rounded-lg p-4 sm:p-5 shadow-2xs space-y-4">
             <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
               
               {/* Botão de Upload PDF */}
@@ -335,49 +337,45 @@ export default function LisaLogPage() {
 
             {/* 4 KPI Summary Cards */}
             {uploadData && (
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 pt-3 border-t border-border">
-                <div className="bg-muted/20 border border-border rounded-xl p-4 shadow-2xs space-y-1">
-                  <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">Total Extrato</p>
-                  <p className="text-xl font-bold font-display text-foreground tabular-nums">
-                    {currency.format(Number(uploadData.total_services || 0))}
-                  </p>
-                </div>
-
-                <div className="bg-emerald-500/10 border border-emerald-500/20 rounded-xl p-4 shadow-2xs space-y-1">
-                  <p className="text-[10px] font-bold uppercase tracking-wider text-emerald-700 dark:text-emerald-300">Lisa Fixo</p>
-                  <p className="text-xl font-bold font-display text-emerald-600 dark:text-emerald-400 tabular-nums">
-                    {currency.format(totals.fixed)}
-                  </p>
-                </div>
-
-                <div className="bg-blue-500/10 border border-blue-500/20 rounded-xl p-4 shadow-2xs space-y-1">
-                  <p className="text-[10px] font-bold uppercase tracking-wider text-blue-700 dark:text-blue-300">Lisa Variável</p>
-                  <p className="text-xl font-bold font-display text-blue-600 dark:text-blue-400 tabular-nums">
-                    {currency.format(totals.variable)}
-                  </p>
-                </div>
-
-                <div className="bg-muted/40 border border-border rounded-xl p-4 shadow-2xs space-y-1">
-                  <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">Ignorado</p>
-                  <p className="text-xl font-bold font-display text-muted-foreground tabular-nums">
-                    {currency.format(totals.ignored)}
-                  </p>
-                </div>
-              </div>
+              <KpiGrid className="mb-0 border-t border-border pt-4" cols={4}>
+                <KpiCard
+                  title="Total do extrato"
+                  value={currency.format(Number(uploadData.total_services || 0))}
+                  subtitle="Serviços identificados"
+                />
+                <KpiCard
+                  title="Lisa Fixo"
+                  value={currency.format(totals.fixed)}
+                  subtitle="Classificado para o DRE"
+                  badge={<TagBadge color="#059669">Fixo</TagBadge>}
+                />
+                <KpiCard
+                  title="Lisa Variável"
+                  value={currency.format(totals.variable)}
+                  subtitle="Classificado para o DRE"
+                  badge={<TagBadge color="#2563eb">Variável</TagBadge>}
+                />
+                <KpiCard
+                  title="Ignorado"
+                  value={currency.format(totals.ignored)}
+                  subtitle="Fora do lançamento"
+                  badge={<TagBadge color="#64748b">Ignorado</TagBadge>}
+                />
+              </KpiGrid>
             )}
           </div>
 
           {/* Tabela de Linhas do Extrato */}
           {uploadData ? (
-            <div className="bg-card border border-border rounded-xl overflow-hidden shadow-2xs">
+            <div className="bg-card border border-border rounded-lg overflow-hidden shadow-2xs">
               <div className="px-5 py-3.5 border-b border-border bg-muted/20 flex justify-between items-center text-xs">
                 <span className="font-bold text-foreground font-display flex items-center gap-2">
                   <FileText className="w-4 h-4 text-primary" />
                   <span>{uploadData.original_filename}</span>
                 </span>
-                <span className="px-2 py-0.5 rounded-full text-[10px] font-mono font-bold bg-muted text-muted-foreground border border-border">
+                <TagBadge color="#64748b" className="font-mono font-semibold">
                   {uploadData.lines.length} itens no extrato
-                </span>
+                </TagBadge>
               </div>
 
               <div className="overflow-x-auto max-h-[500px]">
@@ -429,7 +427,7 @@ export default function LisaLogPage() {
               </div>
             </div>
           ) : (
-            <div className="bg-card border border-border rounded-xl p-12 text-center text-muted-foreground shadow-2xs space-y-2">
+            <div className="bg-card border border-border rounded-lg p-12 text-center text-muted-foreground shadow-2xs space-y-2">
               <Boxes className="w-8 h-8 mx-auto text-muted-foreground/50" />
               <h4 className="font-bold text-sm text-foreground">Nenhum Extrato PDF Carregado</h4>
               <p className="text-xs text-muted-foreground max-w-sm mx-auto">
@@ -443,7 +441,7 @@ export default function LisaLogPage() {
 
       {/* ── 2. Tab: Engenharia de Custos ── */}
       {activeTab === "custos" && (
-        <div className="bg-card border border-border rounded-xl p-6 space-y-6 shadow-2xs animate-in fade-in duration-300">
+        <div className="bg-card border border-border rounded-lg p-5 sm:p-6 space-y-6 shadow-2xs animate-in fade-in duration-300">
           <div>
             <h2 className="text-sm font-bold text-foreground font-display flex items-center gap-2">
               <Calculator className="w-4 h-4 text-primary" />
@@ -455,7 +453,7 @@ export default function LisaLogPage() {
           </div>
 
           {!uploadData ? (
-            <div className="p-12 text-center text-muted-foreground bg-muted/20 rounded-xl border border-dashed border-border space-y-2">
+            <div className="p-12 text-center text-muted-foreground bg-muted/20 rounded-lg border border-dashed border-border space-y-2">
               <Boxes className="w-8 h-8 mx-auto text-muted-foreground/50" />
               <p className="text-xs font-semibold text-foreground">Faça o upload do extrato PDF primeiro</p>
               <p className="text-[11px] text-muted-foreground">O cálculo dos custos unitários depende das linhas do extrato LisaLog.</p>
@@ -469,34 +467,34 @@ export default function LisaLogPage() {
               
               {/* 5 Cards de Custos Unitários */}
               <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
-                <div className="p-4 rounded-xl border border-border bg-muted/20 shadow-2xs space-y-1">
+                <div className="p-4 rounded-lg border border-border bg-card shadow-2xs space-y-1">
                   <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">Impressão</p>
                   <p className="text-lg font-bold font-display text-foreground tabular-nums">{currency.format(unitRates.impressao)}</p>
                 </div>
 
-                <div className="p-4 rounded-xl border border-border bg-muted/20 shadow-2xs space-y-1">
+                <div className="p-4 rounded-lg border border-border bg-card shadow-2xs space-y-1">
                   <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">Picking Master</p>
                   <p className="text-lg font-bold font-display text-foreground tabular-nums">{currency.format(unitRates.picking_master)}</p>
                 </div>
 
-                <div className="p-4 rounded-xl border border-border bg-muted/20 shadow-2xs space-y-1">
+                <div className="p-4 rounded-lg border border-border bg-card shadow-2xs space-y-1">
                   <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">Picking Fracionado</p>
                   <p className="text-lg font-bold font-display text-foreground tabular-nums">{currency.format(unitRates.picking_fracionado)}</p>
                 </div>
 
-                <div className="p-4 rounded-xl border border-border bg-muted/20 shadow-2xs space-y-1">
+                <div className="p-4 rounded-lg border border-border bg-card shadow-2xs space-y-1">
                   <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">Etiqueta</p>
                   <p className="text-lg font-bold font-display text-foreground tabular-nums">{currency.format(unitRates.etiqueta)}</p>
                 </div>
 
-                <div className="p-4 rounded-xl border border-border bg-muted/20 shadow-2xs space-y-1">
+                <div className="p-4 rounded-lg border border-border bg-card shadow-2xs space-y-1">
                   <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">Expedição</p>
                   <p className="text-lg font-bold font-display text-foreground tabular-nums">{currency.format(unitRates.expedicao)}</p>
                 </div>
               </div>
 
               {/* Simulador de Pedido */}
-              <div className="p-5 rounded-xl border border-blue-500/20 bg-blue-500/5 space-y-4 shadow-2xs">
+              <div className="p-5 rounded-lg border border-blue-500/20 bg-blue-500/5 space-y-4 shadow-2xs">
                 <h3 className="text-xs font-bold text-blue-900 dark:text-blue-300 font-display flex items-center gap-1.5">
                   <Boxes className="w-4 h-4" />
                   <span>Simulador de Pedido Padrão (1 Item)</span>

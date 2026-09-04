@@ -762,9 +762,45 @@ export function CashFlowNotionTable({
   };
 
   return (
-    <div className="space-y-2.5 font-sans">
-      {/* ── 1. BARRA DE CONTROLE SUPERIOR (NOTION DATABASE VIEW STYLE) ── */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 px-0.5">
+    <section aria-label="Fluxo de caixa e contêineres" className="w-full font-sans">
+      <div
+        data-slot="sop-cashflow-table"
+        className="overflow-hidden rounded-lg border border-border bg-card shadow-2xs"
+      >
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border bg-muted/20 px-4 py-3 sm:px-6 sm:py-4">
+          <div className="min-w-0">
+            <h2 className="text-sm font-semibold tracking-tight text-foreground">Cronograma de Caixa</h2>
+            <p className="mt-0.5 text-[11px] text-muted-foreground">Fluxo semanal de caixa e pagamentos de contêineres.</p>
+          </div>
+
+          <div className="flex shrink-0 items-center gap-2">
+            {selectedIds.size > 0 && (
+              <div className="flex items-center gap-2 rounded-md border border-border bg-card px-2.5 py-1 text-xs text-foreground animate-in fade-in">
+                <span>{selectedIds.size} selecionado(s)</span>
+                <button
+                  onClick={() => setSelectedIds(new Set())}
+                  className="ml-1 text-[11px] underline opacity-70 hover:opacity-100 cursor-pointer"
+                >
+                  Desmarcar
+                </button>
+              </div>
+            )}
+
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={onResetSchedule}
+              className="h-8 gap-1.5 rounded-md border-border bg-card text-xs font-normal text-muted-foreground shadow-none cursor-pointer hover:text-foreground"
+              title="Restaurar o cronograma original da planilha"
+            >
+              <RotateCcw className="w-3.5 h-3.5" />
+              <span>Resetar Cronograma</span>
+            </Button>
+          </div>
+        </div>
+
+        {/* ── 1. BARRA DE CONTROLE SUPERIOR (NOTION DATABASE VIEW STYLE) ── */}
+        <div className="flex flex-wrap items-center gap-2.5 border-b border-border bg-card px-4 py-3 sm:px-6 sm:py-4">
         <div className="flex items-center gap-2 flex-wrap">
           {/* Busca textual */}
           <div className="relative w-64">
@@ -773,20 +809,20 @@ export function CashFlowNotionTable({
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
               placeholder="Buscar contêiner, código, SKU..."
-              className="h-8 pl-8 text-xs bg-white dark:bg-zinc-900 border-zinc-200 dark:border-zinc-800 rounded-md shadow-2xs placeholder:text-zinc-400"
+              className="h-8 pl-8 text-xs bg-card border-border rounded-md shadow-none placeholder:text-muted-foreground"
             />
           </div>
 
           {/* Granularidade: Semana & Mês vs Mês Consolidado */}
-          <div className="flex items-center p-0.5 rounded-md border border-zinc-200 dark:border-zinc-800 bg-zinc-100/70 dark:bg-zinc-800/60 text-xs shadow-2xs">
+          <div className="flex items-center rounded-md border border-border bg-muted/40 p-0.5 text-xs">
             <button
               type="button"
               onClick={() => setGranularity("week_and_month")}
               className={cn(
                 "px-2.5 py-1 rounded-[4px] text-[11px] font-normal transition-all cursor-pointer flex items-center gap-1",
                 granularity === "week_and_month"
-                  ? "bg-white text-zinc-900 dark:bg-zinc-900 dark:text-zinc-100 shadow-2xs font-medium"
-                  : "text-zinc-500 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-100"
+                  ? "bg-card text-foreground shadow-2xs font-medium"
+                  : "text-muted-foreground hover:text-foreground"
               )}
               title="Cabeçalho duplo com Meses no topo e Semanas embaixo"
             >
@@ -799,8 +835,8 @@ export function CashFlowNotionTable({
               className={cn(
                 "px-2.5 py-1 rounded-[4px] text-[11px] font-normal transition-all cursor-pointer flex items-center gap-1",
                 granularity === "month_only"
-                  ? "bg-white text-zinc-900 dark:bg-zinc-900 dark:text-zinc-100 shadow-2xs font-medium"
-                  : "text-zinc-500 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-100"
+                  ? "bg-card text-foreground shadow-2xs font-medium"
+                  : "text-muted-foreground hover:text-foreground"
               )}
               title="Consolidado apenas por Mês"
             >
@@ -810,15 +846,15 @@ export function CashFlowNotionTable({
           </div>
 
           {/* Filtro de Período / Ano */}
-          <div className="flex items-center p-0.5 rounded-md border border-zinc-200 dark:border-zinc-800 bg-zinc-100/70 dark:bg-zinc-800/60 text-xs shadow-2xs">
+          <div className="flex items-center rounded-md border border-border bg-muted/40 p-0.5 text-xs">
             <button
               type="button"
               onClick={() => setYearFilter("2026")}
               className={cn(
                 "px-2.5 py-1 rounded-[4px] text-[11px] font-normal transition-all cursor-pointer",
                 yearFilter === "2026"
-                  ? "bg-white text-zinc-900 dark:bg-zinc-900 dark:text-zinc-100 shadow-2xs font-medium"
-                  : "text-zinc-500 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-100"
+                  ? "bg-card text-foreground shadow-2xs font-medium"
+                  : "text-muted-foreground hover:text-foreground"
               )}
             >
               2026 (7m)
@@ -829,8 +865,8 @@ export function CashFlowNotionTable({
               className={cn(
                 "px-2.5 py-1 rounded-[4px] text-[11px] font-normal transition-all cursor-pointer",
                 yearFilter === "2027"
-                  ? "bg-white text-zinc-900 dark:bg-zinc-900 dark:text-zinc-100 shadow-2xs font-medium"
-                  : "text-zinc-500 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-100"
+                  ? "bg-card text-foreground shadow-2xs font-medium"
+                  : "text-muted-foreground hover:text-foreground"
               )}
             >
               2027 (12m)
@@ -841,8 +877,8 @@ export function CashFlowNotionTable({
               className={cn(
                 "px-2.5 py-1 rounded-[4px] text-[11px] font-normal transition-all cursor-pointer",
                 yearFilter === "all"
-                  ? "bg-white text-zinc-900 dark:bg-zinc-900 dark:text-zinc-100 shadow-2xs font-medium"
-                  : "text-zinc-500 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-100"
+                  ? "bg-card text-foreground shadow-2xs font-medium"
+                  : "text-muted-foreground hover:text-foreground"
               )}
             >
               Todos (19m)
@@ -855,10 +891,10 @@ export function CashFlowNotionTable({
             size="sm"
             onClick={() => setShowFinancialRows(!showFinancialRows)}
             className={cn(
-              "h-8 text-xs gap-1.5 border-zinc-200 dark:border-zinc-800 cursor-pointer transition-all rounded-md shadow-2xs font-normal",
+              "h-8 text-xs gap-1.5 border-border cursor-pointer transition-colors rounded-md shadow-none font-normal",
               showFinancialRows
-                ? "bg-zinc-50 text-zinc-800 dark:bg-zinc-800 dark:text-zinc-200"
-                : "bg-white text-zinc-400 dark:bg-zinc-900"
+                ? "bg-muted/60 text-foreground"
+                : "bg-card text-muted-foreground"
             )}
             title="Alternar exibição de Entradas, Saídas, Aportes e Saldo de Caixa"
           >
@@ -873,10 +909,10 @@ export function CashFlowNotionTable({
               size="sm"
               onClick={() => setPinFinancialRows(!pinFinancialRows)}
               className={cn(
-                "h-8 text-xs gap-1.5 border-zinc-200 dark:border-zinc-800 cursor-pointer transition-all rounded-md shadow-2xs font-normal",
+              "h-8 text-xs gap-1.5 border-border cursor-pointer transition-colors rounded-md shadow-none font-normal",
                 pinFinancialRows
-                  ? "bg-zinc-100 text-zinc-900 dark:bg-zinc-800 dark:text-zinc-100 font-medium"
-                  : "bg-white text-zinc-400 dark:bg-zinc-900"
+                  ? "bg-muted text-foreground font-medium"
+                  : "bg-card text-muted-foreground"
               )}
               title={pinFinancialRows ? "Desafixar linhas financeiras do topo" : "Fixar linhas financeiras no topo da tabela"}
             >
@@ -890,36 +926,10 @@ export function CashFlowNotionTable({
           )}
         </div>
 
-        {/* Lado Direito: Ações em Lote e Reset */}
-        <div className="flex items-center gap-2">
-          {selectedIds.size > 0 && (
-            <div className="flex items-center gap-2 bg-zinc-100 dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 px-2.5 py-1 rounded-md text-xs text-zinc-700 dark:text-zinc-200 animate-in fade-in">
-              <span>{selectedIds.size} selecionado(s)</span>
-              <button
-                onClick={() => setSelectedIds(new Set())}
-                className="text-[11px] underline opacity-70 hover:opacity-100 cursor-pointer ml-1"
-              >
-                Desmarcar
-              </button>
-            </div>
-          )}
-
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={onResetSchedule}
-            className="h-8 text-xs gap-1.5 border-zinc-200 dark:border-zinc-800 text-zinc-500 hover:text-zinc-900 bg-white dark:bg-zinc-900 cursor-pointer rounded-md shadow-2xs font-normal"
-            title="Restaurar o cronograma original da planilha"
-          >
-            <RotateCcw className="w-3.5 h-3.5" />
-            <span>Resetar Cronograma</span>
-          </Button>
-        </div>
       </div>
 
       {/* ── 2. A TABELA NOTION DATABASE: LIMPA, BRANCA, BORDAS SUTIS ── */}
-      <div className="border border-zinc-200 dark:border-zinc-800 rounded-lg bg-white dark:bg-zinc-950 shadow-2xs overflow-hidden">
-        <div className="overflow-auto select-none max-h-[calc(100vh-220px)]">
+        <div className="overflow-auto select-none max-h-[calc(100dvh-304px)]">
           <table className="w-full text-left border-separate border-spacing-0 text-xs">
             {/* CABEÇALHO PURAMENTE NOTION: BRANCO, BORDAS SUTIS, SEM FAIXAS COLORIDAS */}
             <thead className="sticky top-0 z-40 bg-white dark:bg-zinc-900 text-zinc-500 dark:text-zinc-400 font-normal text-xs">
@@ -1374,6 +1384,6 @@ export function CashFlowNotionTable({
           </table>
         </div>
       </div>
-    </div>
+    </section>
   );
 }

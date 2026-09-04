@@ -19,6 +19,7 @@ import { Label } from "@/components/ui/label"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
+import { MarginBadge } from "@/components/ui/margin-badge"
 import { cn } from "@/lib/utils"
 import { useInventory } from "@/hooks/use-inventory"
 import { useProductProfileCatalog } from "@/hooks/use-product-profile"
@@ -513,12 +514,7 @@ export function GoalMarginSimulator({
                             <div className="bg-card border border-border rounded-xl p-3.5 shadow-2xs space-y-1 relative overflow-hidden">
                                 <div className="flex justify-between items-start">
                                     <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">Lucro Líquido (Mês)</span>
-                                    <span className={cn(
-                                        "px-1.5 py-0.5 rounded-full text-[10px] font-bold font-mono border",
-                                        simulation.netProfit >= 0 ? "bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border-emerald-500/20" : "bg-rose-500/10 text-rose-700 dark:text-rose-300 border-rose-500/20"
-                                    )}>
-                                        {simulation.marginPct.toFixed(1)}% margem
-                                    </span>
+                                    <MarginBadge value={simulation.marginPct} suffix="% margem" />
                                 </div>
                                 <div className={cn(
                                     "text-xl font-bold font-display tabular-nums pt-1",

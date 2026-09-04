@@ -34,6 +34,7 @@
   --color-secondary-foreground: var(--secondary-foreground);
   --color-secondary: var(--secondary);
   --color-primary-foreground: var(--primary-foreground);
+  --color-destructive-foreground: var(--destructive-foreground);
   --color-primary: var(--primary);
   --color-popover-foreground: var(--popover-foreground);
   --color-popover: var(--popover);
@@ -227,6 +228,21 @@
     font-family: inherit;
   }
 
+  /* Keep the affordance consistent for every native or semantic control.
+     Individual components can still override this when an action is disabled
+     or intentionally behaves like a non-clickable element. */
+  button:not(:disabled),
+  a[href],
+  summary,
+  [role="button"]:not([aria-disabled="true"]) {
+    cursor: pointer;
+  }
+
+  button:disabled,
+  [role="button"][aria-disabled="true"] {
+    cursor: not-allowed;
+  }
+
   button,
   [role="button"],
   a {
@@ -282,6 +298,24 @@
 }
 
 @layer utilities {
+  /* Shared application frame gutter. Keep this in one place so route layouts
+     do not slowly accumulate different main-content paddings. */
+  .app-main-content {
+    padding: 0.75rem;
+  }
+
+  @media (min-width: 640px) {
+    .app-main-content {
+      padding: 1rem;
+    }
+  }
+
+  @media (min-width: 768px) {
+    .app-main-content {
+      padding: 1rem 0.375rem 2rem;
+    }
+  }
+
   .safe-area-top {
     padding-top: env(safe-area-inset-top);
   }

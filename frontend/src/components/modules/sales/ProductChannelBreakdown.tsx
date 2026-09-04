@@ -1,10 +1,11 @@
 import React, { useState, Fragment } from "react"
 import { ProductChannelStats } from "@/types/dashboard"
-import { Loader2, ChevronDown, ChevronRight, ChevronUp } from "lucide-react"
+import { Loader2, ChevronDown, ChevronUp } from "lucide-react"
 import { cn, formatNumber } from "@/lib/utils"
 import { useMarketplaceConfigs, useFinancialConfigs } from "@/hooks/use-app-config"
 import { resolveMarketplaceCommission, type MarketplaceConfig } from "@/lib/marketplace-rules"
 import { useProductChannelStats } from "@/hooks/use-sales"
+import { MarginBadge } from "@/components/ui/margin-badge"
 import Image from "next/image"
 
 interface ProductChannelBreakdownProps {
@@ -107,8 +108,6 @@ function ChannelV1({
     const costPct = Math.max(0, (cost / revenue) * 100)
     const marginPct = Math.max(0, (profit / revenue) * 100)
     const realMarginPct = (profit / revenue) * 100
-    const profitWithDifal = profit - (channel.difal || 0)
-    const marginWithDifalPct = (profitWithDifal / revenue) * 100
 
     const share = grandTotal > 0 ? (channel.total_revenue / grandTotal) * 100 : 0
     const acos = channel.total_revenue > 0 ? (ads / channel.total_revenue) * 100 : 0
@@ -245,16 +244,7 @@ function ChannelV1({
 
                 {/* Margem Líquida */}
                 <td className="px-6 py-2.5 text-left">
-                    <span className={cn(
-                        'inline-flex items-center justify-center w-[64px] py-0.5 rounded-full text-[11px] font-semibold font-mono tabular-nums border text-center shadow-2xs',
-                        realMarginPct >= 15
-                            ? 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border-emerald-500/20'
-                            : realMarginPct > 0
-                                ? 'bg-blue-500/10 text-blue-700 dark:text-blue-400 border-blue-500/20'
-                                : 'bg-rose-500/10 text-rose-700 dark:text-rose-400 border-rose-500/20',
-                    )}>
-                        {realMarginPct.toFixed(1)}%
-                    </span>
+                    <MarginBadge value={realMarginPct} />
                 </td>
             </tr>
 

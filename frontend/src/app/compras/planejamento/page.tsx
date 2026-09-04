@@ -40,6 +40,7 @@ import {
 } from 'lucide-react';
 import Image from 'next/image';
 import { Button } from '@/components/ui/button';
+import { MarginBadge } from '@/components/ui/margin-badge';
 import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator } from '@/components/ui/dropdown-menu';
 import { AddProductDialog } from '@/components/modules/purchases/AddProductDialog';
 import { EditDispatchDialog } from '@/components/modules/purchases/EditDispatchDialog';
@@ -948,30 +949,20 @@ function PlanningContent() {
                                                             <div className="flex items-center gap-1.5 mt-1 flex-wrap">
                                                                 <span className="text-[10px] text-muted-foreground font-medium">MC s/ Difal:</span>
                                                                 {[...item.variants].sort((a, b) => (a.voltage || '').localeCompare(b.voltage || '')).map((v, i) => (
-                                                                    <span 
+                                                                    <MarginBadge
                                                                         key={i}
-                                                                        className={cn(
-                                                                            "px-1.5 py-0.2 rounded border text-[10px] font-mono",
-                                                                            isDefinitiveMode 
-                                                                                ? "bg-emerald-500/10 border-emerald-500/30 text-emerald-800 dark:text-emerald-300"
-                                                                                : "bg-muted/60 border-border text-foreground"
-                                                                        )}
+                                                                        value={(v.margin_no_difal_percent || 0) * 100}
                                                                     >
                                                                         {v.voltage}: <strong>{((v.margin_no_difal_percent || 0) * 100).toFixed(1)}%</strong>
-                                                                    </span>
+                                                                    </MarginBadge>
                                                                 ))}
                                                             </div>
                                                         ) : item.mc_cbm_sem_difal_percent !== undefined ? (
                                                             <div className="flex items-center gap-1.5 mt-1">
                                                                 <span className="text-[10px] text-muted-foreground font-medium">MC s/ Difal:</span>
-                                                                <span className={cn(
-                                                                    "px-1.5 py-0.2 rounded border text-[10px] font-mono",
-                                                                    isDefinitiveMode 
-                                                                        ? "bg-emerald-500/10 border-emerald-500/30 text-emerald-800 dark:text-emerald-300"
-                                                                        : "bg-muted/60 border-border text-foreground"
-                                                                )}>
+                                                                <MarginBadge value={(item.mc_cbm_sem_difal_percent || 0) * 100}>
                                                                     <strong>{((item.mc_cbm_sem_difal_percent || 0) * 100).toFixed(1)}%</strong>
-                                                                </span>
+                                                                </MarginBadge>
                                                             </div>
                                                         ) : null}
                                                     </div>

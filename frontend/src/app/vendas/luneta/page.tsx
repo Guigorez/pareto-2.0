@@ -7,7 +7,7 @@ import {
     ArrowUpRight, ArrowDownRight
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
-import { Badge } from "@/components/ui/badge"
+import { MarginBadge } from "@/components/ui/margin-badge"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import {
     Table, TableBody, TableCell, TableHead,
@@ -815,23 +815,7 @@ export default function GoalsPage() {
                         <div className="flex flex-col justify-between bg-card border border-border rounded-lg overflow-hidden shadow-2xs">
                             <div className="px-3 py-2 sm:px-4 sm:py-2.5 bg-muted/20 border-b border-border flex items-center justify-between gap-1 shrink-0">
                                 <span className="text-[11px] sm:text-xs leading-tight font-medium text-muted-foreground">Margem Média Alvo</span>
-                                {summaryKpis.avgMarginPct > 0 && (
-                                    <span className={cn(
-                                        "inline-flex items-center gap-0.5 text-[10px] font-bold px-1.5 py-0.5 rounded-md border",
-                                        summaryKpis.avgMarginPct >= 20
-                                            ? "text-emerald-700 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/40 border-emerald-200/60 dark:border-emerald-800/40"
-                                            : summaryKpis.avgMarginPct >= 10
-                                            ? "text-amber-700 dark:text-amber-400 bg-amber-50 dark:bg-amber-950/40 border-amber-200/60 dark:border-amber-800/40"
-                                            : "text-rose-700 dark:text-rose-400 bg-rose-50 dark:bg-rose-950/40 border-rose-200/60 dark:border-rose-800/40"
-                                    )}>
-                                        {summaryKpis.avgMarginPct >= 10 ? (
-                                            <ArrowUpRight className="w-3 h-3" />
-                                        ) : (
-                                            <ArrowDownRight className="w-3 h-3" />
-                                        )}
-                                        +{summaryKpis.avgMarginPct.toFixed(1).replace(".", ",")}%
-                                    </span>
-                                )}
+                                <MarginBadge value={summaryKpis.avgMarginPct} />
                             </div>
                             <div className="p-3 sm:p-4 flex-1 flex flex-col justify-between">
                                 <div className="text-lg sm:text-2xl font-bold tracking-tight text-foreground font-display tabular-nums break-words">
