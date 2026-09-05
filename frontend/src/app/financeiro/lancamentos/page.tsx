@@ -9,7 +9,6 @@ import { useSearchParams, useRouter } from "next/navigation";
 import { CreatePostingSheet } from "@/components/modules/finance/CreatePostingSheet";
 import { SmartMonthPicker } from "@/components/ui/smart-calendar";
 import { startOfMonth, endOfMonth, format, addMonths, subMonths, isBefore } from "date-fns";
-import { ptBR } from "date-fns/locale";
 import { 
     Tag, 
     ChevronDown, 
@@ -20,7 +19,6 @@ import {
     ArrowUpRight, 
     ArrowDownRight, 
     AlertCircle, 
-    Calendar, 
     TrendingUp, 
     TrendingDown 
 } from "lucide-react";
@@ -28,7 +26,10 @@ import { Button } from "@/components/ui/button";
 import { CategoryManagementModal } from "@/components/modules/finance/CategoryManagementModal";
 import { cn } from "@/lib/utils";
 import { useMyCapability } from "@/hooks/use-organization";
-import { PageShell, PageHeader } from "@/components/layout/page";
+import { PageShell } from "@/components/layout/page/PageShell";
+import { PageHeader } from "@/components/layout/page/PageHeader";
+import { KpiCard, KpiGrid } from "@/components/layout/page/KpiCard";
+import { TagBadge } from "@/components/ui/tag-badge";
 
 const formatCurrency = (value: number) => {
     return new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(value);
@@ -160,11 +161,12 @@ export default function FinancePostingsPage() {
     };
 
     return (
-        <PageShell className="space-y-5 sm:space-y-6">
+        <PageShell className="space-y-6">
             
             {/* ── 1. Top Header Executivo ── */}
             <PageHeader
                 title="Gestão de Lançamentos"
+                subtitle="Contas a pagar, receber e resultado operacional do período selecionado."
                 actions={
                     <div className="flex items-center gap-2 flex-wrap shrink-0">
                         {/* Month Navigator Controls */}
@@ -251,7 +253,7 @@ export default function FinancePostingsPage() {
                                 params.set("create", "true");
                                 router.push(`${window.location.pathname}?${params.toString()}`, { scroll: false });
                             }}
-                            className="h-8 px-3.5 bg-zinc-900 text-white hover:bg-zinc-800 dark:bg-white dark:text-zinc-950 gap-1.5 font-semibold text-xs rounded-lg shadow-2xs transition-all cursor-pointer"
+                            className="h-8 px-3.5 gap-1.5 text-xs font-semibold shadow-2xs"
                         >
                             <Plus className="w-3.5 h-3.5" />
                             <span>Novo Lançamento</span>
@@ -261,99 +263,32 @@ export default function FinancePostingsPage() {
             />
 
             {/* ── 2. 4 Executive Summary KPI Cards (Pareto Standard) ── */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5 items-stretch">
-                {/* 1. Total A Pagar */}
-                <div className="flex flex-col justify-between bg-card border border-border rounded-lg overflow-hidden shadow-2xs">
-                    <div className="px-4 py-2.5 bg-muted/20 border-b border-border flex items-center justify-between shrink-0">
-                        <span className="text-xs font-medium text-muted-foreground">Total a Pagar (Mês)</span>
-                        <span className="inline-flex items-center gap-0.5 text-[10px] font-bold text-rose-700 dark:text-rose-400 bg-rose-50 dark:bg-rose-950/40 px-1.5 py-0.5 rounded-md border border-rose-200/60 dark:border-rose-800/40">
-                            <ArrowUpRight className="w-3 h-3" />
-                            {stats.pendingPayablesCount} pendentes
-                        </span>
-                    </div>
-                    <div className="p-4 flex-1 flex flex-col justify-between">
-                        <div className="text-2xl font-bold tracking-tight text-foreground font-display tabular-nums">
-                            {formatCurrency(stats.totalPayableAmount)}
-                        </div>
-                        <p className="text-[11px] text-muted-foreground mt-1.5 font-mono">
-                            Pendente: {formatCurrency(stats.pendingPayablesAmount)}
-                        </p>
-                    </div>
-                </div>
-
-                {/* 2. Total A Receber */}
-                <div className="flex flex-col justify-between bg-card border border-border rounded-lg overflow-hidden shadow-2xs">
-                    <div className="px-4 py-2.5 bg-muted/20 border-b border-border flex items-center justify-between shrink-0">
-                        <span className="text-xs font-medium text-muted-foreground">Total a Receber (Mês)</span>
-                        <span className="inline-flex items-center gap-0.5 text-[10px] font-bold text-emerald-700 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/40 px-1.5 py-0.5 rounded-md border border-emerald-200/60 dark:border-emerald-800/40">
-                            <ArrowDownRight className="w-3 h-3" />
-                            {stats.paidReceivablesCount} recebidos
-                        </span>
-                    </div>
-                    <div className="p-4 flex-1 flex flex-col justify-between">
-                        <div className="text-2xl font-bold tracking-tight text-emerald-600 dark:text-emerald-400 font-display tabular-nums">
-                            {formatCurrency(stats.totalReceivableAmount)}
-                        </div>
-                        <p className="text-[11px] text-muted-foreground mt-1.5 font-mono">
-                            Liquidado: {formatCurrency(stats.paidReceivablesAmount)}
-                        </p>
-                    </div>
-                </div>
-
-                {/* 3. Resultado Operacional */}
-                <div className="flex flex-col justify-between bg-card border border-border rounded-lg overflow-hidden shadow-2xs">
-                    <div className="px-4 py-2.5 bg-muted/20 border-b border-border flex items-center justify-between shrink-0">
-                        <span className="text-xs font-medium text-muted-foreground">Resultado Operacional</span>
-                        <span className={cn(
-                            "inline-flex items-center gap-0.5 text-[10px] font-bold px-1.5 py-0.5 rounded-md border",
-                            stats.netOperatingResult >= 0
-                                ? "text-emerald-700 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/40 border-emerald-200/60 dark:border-emerald-800/40"
-                                : "text-rose-700 dark:text-rose-400 bg-rose-50 dark:bg-rose-950/40 border-rose-200/60 dark:border-rose-800/40"
-                        )}>
-                            {stats.netOperatingResult >= 0 ? <TrendingUp className="w-3 h-3" /> : <TrendingDown className="w-3 h-3" />}
-                            {stats.netOperatingResult >= 0 ? 'Superávit' : 'Déficit'}
-                        </span>
-                    </div>
-                    <div className="p-4 flex-1 flex flex-col justify-between">
-                        <div className={cn(
-                            "text-2xl font-bold tracking-tight font-display tabular-nums",
-                            stats.netOperatingResult >= 0 ? "text-emerald-600 dark:text-emerald-400" : "text-rose-600 dark:text-rose-400"
-                        )}>
-                            {stats.netOperatingResult >= 0 ? '+' : ''}{formatCurrency(stats.netOperatingResult)}
-                        </div>
-                        <p className="text-[11px] text-muted-foreground mt-1.5 font-mono">
-                            Entradas vs. Saídas do período
-                        </p>
-                    </div>
-                </div>
-
-                {/* 4. Atenção / Vencidos */}
-                <div className="flex flex-col justify-between bg-card border border-border rounded-lg overflow-hidden shadow-2xs">
-                    <div className="px-4 py-2.5 bg-muted/20 border-b border-border flex items-center justify-between shrink-0">
-                        <span className="text-xs font-medium text-muted-foreground">Atenção / Vencidos</span>
-                        <span className={cn(
-                            "inline-flex items-center gap-0.5 text-[10px] font-bold px-1.5 py-0.5 rounded-md border",
-                            stats.overduePayablesCount > 0
-                                ? "text-rose-700 dark:text-rose-400 bg-rose-50 dark:bg-rose-950/40 border-rose-200/60 dark:border-rose-800/40"
-                                : "text-muted-foreground bg-muted/40 border-border"
-                        )}>
-                            <AlertCircle className="w-3 h-3" />
-                            {stats.overduePayablesCount} títulos
-                        </span>
-                    </div>
-                    <div className="p-4 flex-1 flex flex-col justify-between">
-                        <div className={cn(
-                            "text-2xl font-bold tracking-tight font-display tabular-nums",
-                            stats.overduePayablesCount > 0 ? "text-rose-600 dark:text-rose-400" : "text-foreground"
-                        )}>
-                            {stats.overduePayablesCount} títulos
-                        </div>
-                        <p className="text-[11px] text-muted-foreground mt-1.5 font-mono">
-                            {formatCurrency(stats.overduePayablesAmount)} a regularizar
-                        </p>
-                    </div>
-                </div>
-            </div>
+            <KpiGrid cols={4} className="mb-0">
+                <KpiCard
+                    title="Total a pagar (mês)"
+                    value={formatCurrency(stats.totalPayableAmount)}
+                    subtitle={`Pendente: ${formatCurrency(stats.pendingPayablesAmount)}`}
+                    badge={<TagBadge color="#f43f5e" className="font-semibold"><ArrowUpRight className="size-3" />{stats.pendingPayablesCount} pendentes</TagBadge>}
+                />
+                <KpiCard
+                    title="Total a receber (mês)"
+                    value={formatCurrency(stats.totalReceivableAmount)}
+                    subtitle={`Liquidado: ${formatCurrency(stats.paidReceivablesAmount)}`}
+                    badge={<TagBadge color="#059669" className="font-semibold"><ArrowDownRight className="size-3" />{stats.paidReceivablesCount} recebidos</TagBadge>}
+                />
+                <KpiCard
+                    title="Resultado operacional"
+                    value={`${stats.netOperatingResult >= 0 ? '+' : ''}${formatCurrency(stats.netOperatingResult)}`}
+                    subtitle="Entradas vs. saídas do período"
+                    badge={<TagBadge color={stats.netOperatingResult >= 0 ? "#059669" : "#f43f5e"} className="font-semibold">{stats.netOperatingResult >= 0 ? <TrendingUp className="size-3" /> : <TrendingDown className="size-3" />}{stats.netOperatingResult >= 0 ? 'Superávit' : 'Déficit'}</TagBadge>}
+                />
+                <KpiCard
+                    title="Atenção / vencidos"
+                    value={`${stats.overduePayablesCount} títulos`}
+                    subtitle={`${formatCurrency(stats.overduePayablesAmount)} a regularizar`}
+                    badge={<TagBadge color={stats.overduePayablesCount > 0 ? "#f43f5e" : "#64748b"} className="font-semibold"><AlertCircle className="size-3" />{stats.overduePayablesCount} títulos</TagBadge>}
+                />
+            </KpiGrid>
 
             {/* ── 3. Main Postings Data Table (Pareto Standard Table) ── */}
             {error ? (

@@ -1451,7 +1451,7 @@ export function SOPTable({
   // Keep the live drag outside React. Re-rendering the two large tables every
   // frame made the divider feel heavy; React receives only the final position.
   const applySplitPosition = useCallback((nextPercent: number) => {
-    const boundedPercent = Math.min(85, Math.max(15, Math.round(nextPercent)));
+    const boundedPercent = Math.min(85, Math.max(15, Math.round(nextPercent * 10) / 10));
     splitPercentRef.current = boundedPercent;
 
     if (leftPanelRef.current) {
@@ -1492,6 +1492,8 @@ export function SOPTable({
     isDraggingRef.current = false;
     setIsDragging(false);
     setSplitPercent((current) => current === finalPercent ? current : finalPercent);
+    leftPanelRef.current?.style.removeProperty("transition");
+    rightPanelRef.current?.style.removeProperty("transition");
     document.body.style.userSelect = "";
     document.body.style.cursor = "";
   }, [updateSplitFromPointer]);
@@ -1505,6 +1507,8 @@ export function SOPTable({
     dragBoundsRef.current = containerRef.current.getBoundingClientRect();
     activePointerIdRef.current = event.pointerId;
     isDraggingRef.current = true;
+    leftPanelRef.current?.style.setProperty("transition", "none");
+    rightPanelRef.current?.style.setProperty("transition", "none");
     setIsDragging(true);
     document.body.style.userSelect = "none";
     document.body.style.cursor = "col-resize";
@@ -1539,6 +1543,8 @@ export function SOPTable({
     if (animationFrameRef.current !== null) {
       cancelAnimationFrame(animationFrameRef.current);
     }
+    leftPanelRef.current?.style.removeProperty("transition");
+    rightPanelRef.current?.style.removeProperty("transition");
     document.body.style.userSelect = "";
     document.body.style.cursor = "";
   }, []);

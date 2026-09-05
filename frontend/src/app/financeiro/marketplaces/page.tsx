@@ -1,32 +1,20 @@
 "use client";
 
 import React, { useState, useRef, useCallback, useMemo } from "react";
-import Link from "next/link";
 import { 
   UploadCloud, 
   CheckCircle2, 
   AlertTriangle, 
   FileSpreadsheet, 
   Loader2, 
-  Landmark, 
-  ReceiptText, 
-  FileDown, 
   Store, 
-  FolderTree, 
-  Calendar, 
   TrendingUp, 
-  TrendingDown, 
   DollarSign, 
   Truck, 
   Percent, 
-  ShoppingBag, 
   Search, 
   X, 
-  ArrowRight,
   ShieldCheck,
-  Check,
-  ChevronRight,
-  Sparkles
 } from "lucide-react";
 import {
   useUploadMarketplace,
@@ -35,7 +23,7 @@ import {
   useMarketplaceGapReport,
   useConfirmConsolidation,
 } from "@/hooks/use-marketplace";
-import type { MarketplaceKey, MarketplaceUploadResponse, MarketplaceSalesRecord } from "@/types/marketplace";
+import type { MarketplaceKey, MarketplaceUploadResponse } from "@/types/marketplace";
 import { MARKETPLACE_LABELS } from "@/types/marketplace";
 import { SmartMonthPicker } from "@/components/ui/smart-calendar";
 import { Button } from "@/components/ui/button";
@@ -44,7 +32,11 @@ import { MarginBadge } from "@/components/ui/margin-badge";
 import { cn } from "@/lib/utils";
 import { format } from "date-fns";
 import { ptBR } from "date-fns/locale";
-import { PageShell, PageHeader } from "@/components/layout/page";
+import { PageShell } from "@/components/layout/page/PageShell";
+import { PageHeader } from "@/components/layout/page/PageHeader";
+import { KpiCard, KpiGrid } from "@/components/layout/page/KpiCard";
+import { DataTableShell } from "@/components/layout/page/DataTableShell";
+import { TagBadge } from "@/components/ui/tag-badge";
 import { useMyCapability } from "@/hooks/use-organization";
 
 const fmt = (val: number) => new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(val);
@@ -84,7 +76,7 @@ export default function MarketplacePage() {
     startDate: `${selectedYear}-${selectedMonth.padStart(2, '0')}-01`, 
     endDate: `${selectedYear}-${selectedMonth.padStart(2, '0')}-28` 
   };
-  const { data: gapData } = useMarketplaceGapReport(gapReportParams, innerTab === "consolidation" && pillTab === "gap");
+  useMarketplaceGapReport(gapReportParams, innerTab === "consolidation" && pillTab === "gap");
   const { data: summaryData } = useMarketplaceSummary({ mes: selectedMonth, ano: selectedYear });
 
   // Top Global KPI Totals for the selected month
@@ -164,11 +156,12 @@ export default function MarketplacePage() {
   const totalGaps = gapUnmatchedRecords.length + gapUnmatchedSales.length;
 
   return (
-    <PageShell className="space-y-5 sm:space-y-6">
+    <PageShell className="space-y-6">
       
       {/* ── 1. Top Header Executivo ── */}
       <PageHeader
         title="Conciliação de Marketplaces"
+        subtitle="Audite extratos, identifique lacunas e acompanhe a rentabilidade por canal."
         actions={
           <div className="flex items-center gap-2 flex-wrap shrink-0">
             <div className="flex items-center bg-background border border-border rounded-lg p-0.5 shadow-2xs">
@@ -182,14 +175,14 @@ export default function MarketplacePage() {
       />
 
       {/* ── 2. Top Segmented Tabs: Auditoria vs Resumo ── */}
-      <div className="flex items-center gap-1.5 bg-muted/50 p-1 rounded-xl border border-border w-fit shadow-2xs">
+      <div className="flex w-fit items-center gap-1.5 rounded-lg border border-border bg-muted/50 p-1 shadow-2xs">
         <button
           type="button"
           onClick={() => setInnerTab("consolidation")}
           className={cn(
             "flex items-center gap-2 px-4 py-2 text-xs font-semibold rounded-lg transition-all cursor-pointer",
             innerTab === "consolidation"
-              ? "bg-zinc-900 text-white dark:bg-white dark:text-zinc-950 shadow-2xs"
+              ? "bg-card text-foreground shadow-2xs"
               : "text-muted-foreground hover:text-foreground"
           )}
         >
@@ -203,7 +196,7 @@ export default function MarketplacePage() {
           className={cn(
             "flex items-center gap-2 px-4 py-2 text-xs font-semibold rounded-lg transition-all cursor-pointer",
             innerTab === "summary"
-              ? "bg-zinc-900 text-white dark:bg-white dark:text-zinc-950 shadow-2xs"
+              ? "bg-card text-foreground shadow-2xs"
               : "text-muted-foreground hover:text-foreground"
           )}
         >
@@ -217,71 +210,32 @@ export default function MarketplacePage() {
         <div className="space-y-6 animate-in fade-in duration-300">
           
           {/* 4 KPI Global Summary Cards (Pareto Standard) */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5 items-stretch">
-            {/* Faturamento Consolidado */}
-            <div className="flex flex-col justify-between bg-card border border-border rounded-lg overflow-hidden shadow-2xs">
-              <div className="px-4 py-2.5 bg-muted/20 border-b border-border flex items-center justify-between shrink-0">
-                <span className="text-xs font-medium text-muted-foreground">Faturamento Consolidado</span>
-                <DollarSign className="w-3.5 h-3.5 text-muted-foreground" />
-              </div>
-              <div className="p-4 flex-1 flex flex-col justify-between">
-                <div className="text-2xl font-bold tracking-tight text-foreground font-display tabular-nums">
-                  {fmt(globalSummaryStats.totalFaturamento)}
-                </div>
-                <p className="text-[11px] text-muted-foreground mt-1.5 font-mono">
-                  Soma bruta de vendas multicanal
-                </p>
-              </div>
-            </div>
-
-            {/* Total Fretes */}
-            <div className="flex flex-col justify-between bg-card border border-border rounded-lg overflow-hidden shadow-2xs">
-              <div className="px-4 py-2.5 bg-muted/20 border-b border-border flex items-center justify-between shrink-0">
-                <span className="text-xs font-medium text-muted-foreground">Frete Retido</span>
-                <Truck className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
-              </div>
-              <div className="p-4 flex-1 flex flex-col justify-between">
-                <div className="text-2xl font-bold tracking-tight text-amber-600 dark:text-amber-400 font-display tabular-nums">
-                  {fmt(globalSummaryStats.totalFrete)}
-                </div>
-                <p className="text-[11px] text-muted-foreground mt-1.5 font-mono">
-                  {globalSummaryStats.totalFaturamento > 0 ? ((globalSummaryStats.totalFrete / globalSummaryStats.totalFaturamento) * 100).toFixed(1) : 0}% do faturamento bruto
-                </p>
-              </div>
-            </div>
-
-            {/* Total Comissões */}
-            <div className="flex flex-col justify-between bg-card border border-border rounded-lg overflow-hidden shadow-2xs">
-              <div className="px-4 py-2.5 bg-muted/20 border-b border-border flex items-center justify-between shrink-0">
-                <span className="text-xs font-medium text-muted-foreground">Comissões & Taxas</span>
-                <Percent className="w-3.5 h-3.5 text-rose-600 dark:text-rose-400" />
-              </div>
-              <div className="p-4 flex-1 flex flex-col justify-between">
-                <div className="text-2xl font-bold tracking-tight text-rose-600 dark:text-rose-400 font-display tabular-nums">
-                  -{fmt(globalSummaryStats.totalComissoes)}
-                </div>
-                <p className="text-[11px] text-muted-foreground mt-1.5 font-mono">
-                  {globalSummaryStats.totalFaturamento > 0 ? ((globalSummaryStats.totalComissoes / globalSummaryStats.totalFaturamento) * 100).toFixed(1) : 0}% de taxa média
-                </p>
-              </div>
-            </div>
-
-            {/* Lucro Líquido Repassado */}
-            <div className="flex flex-col justify-between bg-card border border-border rounded-lg overflow-hidden shadow-2xs">
-              <div className="px-4 py-2.5 bg-muted/20 border-b border-border flex items-center justify-between shrink-0">
-                <span className="text-xs font-medium text-muted-foreground">Lucro Líquido Repassado</span>
-                <MarginBadge value={globalSummaryStats.margemMedia} suffix="% margem" />
-              </div>
-              <div className="p-4 flex-1 flex flex-col justify-between">
-                <div className="text-2xl font-bold tracking-tight text-emerald-600 dark:text-emerald-400 font-display tabular-nums">
-                  {fmt(globalSummaryStats.totalLucro)}
-                </div>
-                <p className="text-[11px] text-muted-foreground mt-1.5 font-mono">
-                  Margem média consolidada
-                </p>
-              </div>
-            </div>
-          </div>
+          <KpiGrid cols={4} className="mb-0">
+            <KpiCard
+              title="Faturamento consolidado"
+              value={fmt(globalSummaryStats.totalFaturamento)}
+              subtitle="Soma bruta de vendas multicanal"
+              badge={<DollarSign className="size-3.5 text-muted-foreground" />}
+            />
+            <KpiCard
+              title="Frete retido"
+              value={fmt(globalSummaryStats.totalFrete)}
+              subtitle={`${globalSummaryStats.totalFaturamento > 0 ? ((globalSummaryStats.totalFrete / globalSummaryStats.totalFaturamento) * 100).toFixed(1) : 0}% do faturamento bruto`}
+              badge={<Truck className="size-3.5 text-amber-600" />}
+            />
+            <KpiCard
+              title="Comissões & taxas"
+              value={`-${fmt(globalSummaryStats.totalComissoes)}`}
+              subtitle={`${globalSummaryStats.totalFaturamento > 0 ? ((globalSummaryStats.totalComissoes / globalSummaryStats.totalFaturamento) * 100).toFixed(1) : 0}% de taxa média`}
+              badge={<Percent className="size-3.5 text-rose-600" />}
+            />
+            <KpiCard
+              title="Lucro líquido repassado"
+              value={fmt(globalSummaryStats.totalLucro)}
+              subtitle="Margem média consolidada"
+              badge={<MarginBadge value={globalSummaryStats.margemMedia} suffix="% margem" />}
+            />
+          </KpiGrid>
 
           {/* Grid de Cards por Canal / Marketplace */}
           <div className="space-y-3">
@@ -303,7 +257,7 @@ export default function MarketplacePage() {
                 return (
                   <div 
                     key={mk.marketplace} 
-                    className="bg-card border border-border rounded-xl p-5 shadow-2xs hover:border-border/80 transition-all space-y-4"
+                    className="space-y-4 rounded-lg border border-border bg-card p-5 shadow-2xs transition-all hover:border-border/80"
                   >
                     <div className="flex justify-between items-start">
                       <div className="flex items-center gap-2.5">
@@ -314,9 +268,9 @@ export default function MarketplacePage() {
                           <h4 className="font-bold text-sm text-foreground font-display">
                             {MARKETPLACE_LABELS[mk.marketplace as MarketplaceKey] || mk.marketplace}
                           </h4>
-                          <span className="text-[10px] text-muted-foreground">
-                            {mk.total_records || 0} pedidos consolidados
-                          </span>
+                          <TagBadge color="#64748b" className="font-mono">
+                            {mk.total_records || 0} pedidos
+                          </TagBadge>
                         </div>
                       </div>
 
@@ -346,7 +300,7 @@ export default function MarketplacePage() {
               })}
 
               {(!summaryData || summaryData.length === 0) && (
-                <div className="col-span-full border border-border bg-card rounded-xl p-12 text-center text-muted-foreground shadow-2xs">
+                <div className="col-span-full rounded-lg border border-border bg-card p-12 text-center text-muted-foreground shadow-2xs">
                   <Store className="w-8 h-8 mx-auto text-muted-foreground/50 mb-2" />
                   <p className="text-xs font-semibold">Nenhum dado consolidado encontrado para o período de {format(selectedDate, "MMMM 'de' yyyy", { locale: ptBR })}.</p>
                   <p className="text-[11px] text-muted-foreground mt-1">Faça o upload do extrato na aba &quot;Auditoria &amp; Consolidação&quot;.</p>
@@ -362,7 +316,7 @@ export default function MarketplacePage() {
         <div className="space-y-6 animate-in fade-in duration-300">
           
           {/* Upload Dropzone & Extrato Processado Hero */}
-          <div className="bg-card border border-border rounded-xl shadow-2xs overflow-hidden flex flex-col md:flex-row">
+          <div className="flex flex-col overflow-hidden rounded-lg border border-border bg-card shadow-2xs md:flex-row">
             
             {/* Upload Drag & Drop Area */}
             <div 
@@ -384,7 +338,7 @@ export default function MarketplacePage() {
                 onChange={(e) => e.target.files?.[0] && handleFile(e.target.files[0])} 
               />
               
-              <div className="w-12 h-12 rounded-xl bg-zinc-100 dark:bg-zinc-800 text-zinc-900 dark:text-white border border-border flex items-center justify-center mb-3 shadow-2xs">
+              <div className="mb-3 flex size-12 items-center justify-center rounded-lg border border-border bg-muted/40 text-foreground shadow-2xs">
                 {isUploading ? (
                   <Loader2 className="w-6 h-6 animate-spin text-primary" />
                 ) : (
@@ -413,9 +367,9 @@ export default function MarketplacePage() {
                   </h3>
                 </div>
                 {lastResult && (
-                  <span className="px-2 py-0.5 rounded-full text-[10px] font-mono font-bold bg-zinc-100 dark:bg-zinc-800 text-foreground border border-border">
+                  <TagBadge color="#64748b" className="font-mono font-semibold">
                     {lastResult.total_records} registros
-                  </span>
+                  </TagBadge>
                 )}
               </div>
 
@@ -462,7 +416,11 @@ export default function MarketplacePage() {
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
               
               {/* Left Column (8 cols): Data Viewer with Sub-tabs */}
-              <div className="lg:col-span-8 bg-card border border-border rounded-xl overflow-hidden shadow-2xs flex flex-col">
+              <DataTableShell
+                className="lg:col-span-8"
+                title="Dados do extrato"
+                count={<TagBadge color="#64748b" className="font-mono">{pillTab === "upload" ? `${filteredUploadRecords.length} registros` : pillTab === "divergence" ? `${divergenceRecords.length} divergências` : `${totalGaps} lacunas`}</TagBadge>}
+              >
                 
                 {/* Sub-tabs Toolbar */}
                 <div className="p-3 border-b border-border bg-muted/20 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
@@ -472,7 +430,7 @@ export default function MarketplacePage() {
                       className={cn(
                         "px-3 py-1.5 text-xs font-semibold rounded-md transition-all flex items-center gap-1.5 cursor-pointer",
                         pillTab === "upload"
-                          ? "bg-zinc-900 text-white dark:bg-white dark:text-zinc-950 shadow-2xs"
+                          ? "bg-card text-foreground shadow-2xs"
                           : "text-muted-foreground hover:text-foreground"
                       )}
                     >
@@ -485,7 +443,7 @@ export default function MarketplacePage() {
                       className={cn(
                         "px-3 py-1.5 text-xs font-semibold rounded-md transition-all flex items-center gap-1.5 cursor-pointer",
                         pillTab === "divergence"
-                          ? "bg-zinc-900 text-white dark:bg-white dark:text-zinc-950 shadow-2xs"
+                          ? "bg-card text-foreground shadow-2xs"
                           : "text-muted-foreground hover:text-foreground"
                       )}
                     >
@@ -573,14 +531,14 @@ export default function MarketplacePage() {
                             <td className="px-4 py-3 align-top">
                               <div className="flex flex-col gap-1">
                                 {Math.abs(row.freight_delta) > 0.05 && (
-                                  <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-amber-500/10 text-amber-700 dark:text-amber-300 border border-amber-500/20 w-fit">
+                                  <TagBadge color="#d97706" className="w-fit font-semibold">
                                     Delta Frete
-                                  </span>
+                                  </TagBadge>
                                 )}
                                 {row.items?.some(i => Math.abs(i.commission_delta) > 0.05) && (
-                                  <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-orange-500/10 text-orange-700 dark:text-orange-300 border border-orange-500/20 w-fit">
+                                  <TagBadge color="#f97316" className="w-fit font-semibold">
                                     Delta Comissão
-                                  </span>
+                                  </TagBadge>
                                 )}
                               </div>
                             </td>
@@ -629,9 +587,9 @@ export default function MarketplacePage() {
                         {gapUnmatchedRecords.map((row, idx) => (
                           <tr key={`unm-${idx}`} className="hover:bg-rose-500/5 transition-colors">
                             <td className="px-4 py-3">
-                              <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-rose-500/10 text-rose-700 dark:text-rose-300 border border-rose-500/20">
+                              <TagBadge color="#f43f5e" className="font-semibold">
                                 Faltou no ERP
-                              </span>
+                              </TagBadge>
                             </td>
                             <td className="px-4 py-3">
                               <span className="font-mono font-bold text-foreground block">Order: {row.order_id}</span>
@@ -645,9 +603,9 @@ export default function MarketplacePage() {
                         {gapUnmatchedSales.map((row, idx) => (
                           <tr key={`gap-${idx}`} className="hover:bg-amber-500/5 transition-colors">
                             <td className="px-4 py-3">
-                              <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-amber-500/10 text-amber-700 dark:text-amber-300 border border-amber-500/20">
+                              <TagBadge color="#d97706" className="font-semibold">
                                 Fantasma ERP
-                              </span>
+                              </TagBadge>
                             </td>
                             <td className="px-4 py-3">
                               <span className="font-mono font-bold text-foreground block">ERP Order: #{row.erp_order_id}</span>
@@ -670,11 +628,11 @@ export default function MarketplacePage() {
                   )}
 
                 </div>
-              </div>
+              </DataTableShell>
 
               {/* Right Column (4 cols): Health Panel */}
               <div className="lg:col-span-4 space-y-4">
-                <div className="bg-card border border-border rounded-xl p-5 shadow-2xs space-y-5">
+                <div className="space-y-5 rounded-lg border border-border bg-card p-5 shadow-2xs">
                   <div className="flex items-center justify-between pb-3 border-b border-border">
                     <h3 className="font-bold text-xs uppercase tracking-wider text-foreground flex items-center gap-2">
                       <ShieldCheck className="w-4 h-4 text-emerald-600" />

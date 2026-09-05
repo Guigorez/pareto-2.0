@@ -30,6 +30,8 @@ import { Input } from "@/components/ui/input";
 import { PostingRow } from "./PostingRow";
 import { cn } from "@/lib/utils";
 import { useMyCapability } from "@/hooks/use-organization";
+import { DataTableShell } from "@/components/layout/page/DataTableShell";
+import { TagBadge } from "@/components/ui/tag-badge";
 
 interface PostingListProps {
     postings: FinancialPosting[];
@@ -305,7 +307,15 @@ export function PostingList({
     const canRevert = selectedPostings.some(p => p.status === "paid");
 
     return (
-        <div className="bg-card border border-border rounded-lg overflow-hidden shadow-2xs relative">
+        <DataTableShell
+            title={
+                <span className="flex items-center gap-2">
+                    <ReceiptText className="size-4 text-primary" />
+                    Lançamentos do período
+                </span>
+            }
+            count={<TagBadge color="#64748b" className="font-mono">{filteredPostings.length} registros</TagBadge>}
+        >
             <h1 className="sr-only">Lançamentos Financeiros</h1>
 
             {/* ── 1. Top Integrated Toolbar (Pareto Standard) ── */}
@@ -344,7 +354,7 @@ export function PostingList({
                                 className={cn(
                                     "px-3 py-1 text-xs font-semibold rounded-md transition-all cursor-pointer",
                                     activeTab === 'payable'
-                                        ? "bg-zinc-900 text-white dark:bg-white dark:text-zinc-950 shadow-2xs"
+                                        ? "bg-card text-foreground shadow-2xs"
                                         : "text-muted-foreground hover:text-foreground"
                                 )}
                             >
@@ -356,7 +366,7 @@ export function PostingList({
                                 className={cn(
                                     "px-3 py-1 text-xs font-semibold rounded-md transition-all cursor-pointer",
                                     activeTab === 'receivable'
-                                        ? "bg-zinc-900 text-white dark:bg-white dark:text-zinc-950 shadow-2xs"
+                                        ? "bg-card text-foreground shadow-2xs"
                                         : "text-muted-foreground hover:text-foreground"
                                 )}
                             >
@@ -368,7 +378,7 @@ export function PostingList({
                                 className={cn(
                                     "px-3 py-1 text-xs font-semibold rounded-md transition-all cursor-pointer",
                                     activeTab === 'all'
-                                        ? "bg-zinc-900 text-white dark:bg-white dark:text-zinc-950 shadow-2xs"
+                                        ? "bg-card text-foreground shadow-2xs"
                                         : "text-muted-foreground hover:text-foreground"
                                 )}
                             >
@@ -385,7 +395,7 @@ export function PostingList({
                             className={cn(
                                 "px-2.5 py-1 rounded-lg text-xs font-medium transition-colors cursor-pointer border",
                                 statusFilter === 'all'
-                                    ? "bg-zinc-900 text-white dark:bg-white dark:text-zinc-950 border-transparent shadow-2xs"
+                                    ? "bg-primary text-primary-foreground border-primary shadow-2xs"
                                     : "bg-card border-border text-muted-foreground hover:text-foreground"
                             )}
                         >
@@ -397,7 +407,7 @@ export function PostingList({
                             className={cn(
                                 "px-2.5 py-1 rounded-lg text-xs font-medium transition-colors cursor-pointer border",
                                 statusFilter === 'pending'
-                                    ? "bg-zinc-900 text-white dark:bg-white dark:text-zinc-950 border-transparent shadow-2xs"
+                                    ? "bg-primary text-primary-foreground border-primary shadow-2xs"
                                     : "bg-card border-border text-muted-foreground hover:text-foreground"
                             )}
                         >
@@ -493,7 +503,7 @@ export function PostingList({
                         <Button
                             size="sm"
                             onClick={onOpenCreate}
-                            className="h-8 px-3.5 bg-zinc-900 text-white hover:bg-zinc-800 dark:bg-white dark:text-zinc-950 gap-1.5 font-semibold text-xs rounded-lg shadow-2xs transition-all cursor-pointer"
+                            className="h-8 px-3.5 gap-1.5 text-xs font-semibold shadow-2xs"
                         >
                             <Plus className="w-3.5 h-3.5" />
                             <span>Novo Lançamento</span>
@@ -530,7 +540,7 @@ export function PostingList({
                                         <Checkbox
                                             checked={allPageSelected || (somePageSelected ? "indeterminate" : false)}
                                             onCheckedChange={(checked) => handleToggleSelectAll(!!checked)}
-                                            className="w-4 h-4 rounded-md border-border data-[state=checked]:bg-zinc-900 data-[state=checked]:text-white dark:data-[state=checked]:bg-white dark:data-[state=checked]:text-zinc-950"
+                                            className="size-4 rounded-md border-border data-[state=checked]:bg-primary data-[state=checked]:text-primary-foreground"
                                         />
                                     </div>
                                 </TableHead>
@@ -710,7 +720,7 @@ export function PostingList({
                                             className={cn(
                                                 "w-7 h-7 flex items-center justify-center rounded-lg text-xs font-semibold transition-colors cursor-pointer",
                                                 pageForDisplay === page
-                                                    ? "bg-zinc-900 text-white dark:bg-white dark:text-zinc-950 shadow-2xs"
+                                                    ? "bg-primary text-primary-foreground shadow-2xs"
                                                     : "border border-border hover:bg-muted text-foreground"
                                             )}
                                         >
@@ -766,6 +776,6 @@ export function PostingList({
                 title="Excluir Lançamentos"
                 description={`Tem certeza que deseja remover ${selectedIds.size} lançamentos?`}
             />
-        </div>
+        </DataTableShell>
     );
 }
