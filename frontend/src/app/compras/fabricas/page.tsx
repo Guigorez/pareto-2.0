@@ -1,11 +1,12 @@
 'use client'
 
 import { FactoriesExplorer } from '@/components/modules/purchases/FactoriesExplorer'
+import { PageShell } from '@/components/layout/page'
 
 export default function FactoriesPage() {
     return (
-        <div className='min-h-dvh bg-white p-3 pb-[calc(4rem+env(safe-area-inset-bottom))] sm:p-6 lg:p-8'>
+        <PageShell className="space-y-5 sm:space-y-6">
             <FactoriesExplorer initialTab='products' />
-        </div>
+        </PageShell>
     )
 }

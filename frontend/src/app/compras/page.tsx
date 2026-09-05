@@ -11,12 +11,10 @@ export default function PurchasesPage() {
     });
 
     return (
-        <div className="min-h-dvh w-full bg-white pb-[env(safe-area-inset-bottom)]">
-            <PurchasesExplorer 
-                operations={operations || []} 
-                isLoading={isLoading} 
-                onRefresh={refetch}
-            />
-        </div>
+        <PurchasesExplorer
+            operations={operations || []}
+            isLoading={isLoading}
+            onRefresh={refetch}
+        />
     );
 }

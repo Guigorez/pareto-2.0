@@ -21,6 +21,8 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import {
+  ArrowDownRight,
+  ArrowUpRight,
   Calendar as CalendarIcon,
   Check,
   ChevronDown,
@@ -36,7 +38,6 @@ import {
   useAdsRangeGrid,
   type AdSpendWeeklyGrid,
 } from "@/hooks/use-ads";
-import { formatCurrency } from "@/components/modules/sales/ads-utils";
 import { MarketplaceCalendar } from "@/components/modules/marketing/MarketplaceCalendar";
 import { GuilherminaExecutiveInsights } from "@/components/modules/marketing/GuilherminaExecutiveInsights";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -57,7 +58,7 @@ import {
   differenceInCalendarDays,
 } from "date-fns";
 import { ptBR } from "date-fns/locale";
-import { cn } from "@/lib/utils";
+import { cn, formatCurrency, formatNumber } from "@/lib/utils";
 
 const AiDecisionSuggestionsModal = dynamic(
   () => import("@/components/modules/marketing/AiDecisionSuggestionsModal").then((module) => module.AiDecisionSuggestionsModal),
@@ -82,6 +83,79 @@ interface MarketingKpis {
   totalRevenue: number;
   acos: number;
   tacos: number;
+}
+
+interface MarketingGrowth {
+  isPositive: boolean;
+  formatted: string;
+  isZero: boolean;
+}
+
+function calcGrowth(current: number, previous: number, invertGood = false): MarketingGrowth {
+  if (!previous || previous <= 0) {
+    if (current > 0) {
+      return { isPositive: !invertGood, formatted: "+100%", isZero: false };
+    }
+    return { isPositive: true, formatted: "0.0%", isZero: true };
+  }
+  const diff = ((current - previous) / previous) * 100;
+  const isPositive = invertGood ? diff <= 0 : diff >= 0;
+  return {
+    isPositive,
+    formatted: `${diff >= 0 ? "+" : ""}${diff.toFixed(1)}%`,
+    isZero: Math.abs(diff) < 0.05,
+  };
+}
+
+function calcPointDiff(current: number, previous: number, invertGood = true): MarketingGrowth {
+  const diff = current - previous;
+  const isPositive = invertGood ? diff <= 0 : diff >= 0;
+  return {
+    isPositive,
+    formatted: `${diff >= 0 ? "+" : ""}${diff.toFixed(1)} pp`,
+    isZero: Math.abs(diff) < 0.05,
+  };
+}
+
+function GrowthBadge({
+  growth,
+  comparisonLabel,
+}: {
+  growth: MarketingGrowth;
+  comparisonLabel: string;
+}) {
+  if (growth.isZero) {
+    return (
+      <span
+        className="inline-flex items-center text-[10px] font-bold text-muted-foreground bg-muted/40 px-1.5 py-0.5 rounded-md border border-border"
+        title={`Comparado ao período anterior (${comparisonLabel})`}
+      >
+        0.0%
+      </span>
+    );
+  }
+
+  if (growth.isPositive) {
+    return (
+      <span
+        className="inline-flex items-center gap-0.5 text-[10px] font-bold text-emerald-700 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/40 px-1.5 py-0.5 rounded-md border border-emerald-200/60 dark:border-emerald-800/40"
+        title={`Melhora de ${growth.formatted} ${comparisonLabel}`}
+      >
+        <ArrowUpRight className="w-3 h-3" />
+        {growth.formatted}
+      </span>
+    );
+  }
+
+  return (
+    <span
+      className="inline-flex items-center gap-0.5 text-[10px] font-bold text-rose-700 dark:text-rose-400 bg-rose-50 dark:bg-rose-950/40 px-1.5 py-0.5 rounded-md border border-rose-200/60 dark:border-rose-800/40"
+      title={`Queda de ${growth.formatted} ${comparisonLabel}`}
+    >
+      <ArrowDownRight className="w-3 h-3" />
+      {growth.formatted}
+    </span>
+  );
 }
 
 export interface DatePresetItem {
@@ -598,10 +672,10 @@ export default function MarketingPage() {
   const comparisonQuery = useAdsRangeGrid(
     comparisonRange.start,
     comparisonRange.end,
-    { enabled: isComparing },
+    { enabled: true },
   );
   const comparisonGrid = comparisonQuery.data ?? EMPTY_ADS_GRID;
-  const isComparisonLoading = isComparing && comparisonQuery.isLoading;
+  const isComparisonLoading = comparisonQuery.isLoading;
 
   const kpis = useMemo(
     () => calculateMarketingKpis(performanceGrid, performanceRange),
@@ -611,6 +685,24 @@ export default function MarketingPage() {
     () => calculateMarketingKpis(comparisonGrid, comparisonRange),
     [comparisonGrid, comparisonRange],
   );
+
+  const spendGrowth = useMemo(
+    () => calcGrowth(kpis.spend, comparisonKpis.spend),
+    [kpis.spend, comparisonKpis.spend],
+  );
+  const ordersGrowth = useMemo(
+    () => calcGrowth(kpis.orders, comparisonKpis.orders),
+    [kpis.orders, comparisonKpis.orders],
+  );
+  const acosGrowth = useMemo(
+    () => calcPointDiff(kpis.acos, comparisonKpis.acos, true),
+    [kpis.acos, comparisonKpis.acos],
+  );
+  const tacosGrowth = useMemo(
+    () => calcPointDiff(kpis.tacos, comparisonKpis.tacos, true),
+    [kpis.tacos, comparisonKpis.tacos],
+  );
+
   const valueOrLoading = (value: string) => (isPerformanceLoading ? "—" : value);
   const comparisonValue = (
     current: number,
@@ -623,34 +715,35 @@ export default function MarketingPage() {
   };
 
   return (
-    <div className="w-full min-h-dvh bg-white text-foreground pb-[calc(4rem+env(safe-area-inset-bottom))]">
-      {/* Top Action Bar */}
-      <div className="sticky top-[calc(3.5rem+env(safe-area-inset-top))] z-30 mb-4 border-b border-border bg-white py-2 sm:mb-6 sm:py-3 md:top-14">
-        <div className="flex flex-col gap-3 px-3 sm:flex-row sm:items-center sm:justify-between sm:gap-4 sm:px-0">
+    <div className="relative overflow-hidden transition-colors">
+      {/* Efeito de luz ambiente espelhado do Sandbox */}
+      <div className="hidden dark:block absolute top-[-20%] left-[-10%] w-[800px] h-[800px] bg-background/[0.03] rounded-full blur-[120px] pointer-events-none z-0" />
+
+      <div
+        id="dashboard-content"
+        className="relative z-10 text-foreground animate-in fade-in duration-700 bg-transparent rounded-xl min-w-0 w-full mx-auto"
+      >
+        {/* 1. Date Filter Bar & Title */}
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4 flex-wrap mb-5 sm:mb-6">
           <div>
-            <div className="flex items-center gap-2">
-              <h1 className="text-base font-semibold tracking-tight text-foreground font-display sm:text-lg">
-                Marketing & Ads
-              </h1>
-              <span className="flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10px] font-medium bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
-                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
-                Tempo Real
+            <h1 className="text-2xl font-bold tracking-tight text-foreground font-display">
+              Marketing & Ads
+            </h1>
+            {(isPerformanceLoading || isComparisonLoading) && (
+              <span className="text-[11px] text-muted-foreground" role="status">
+                Atualizando dados...
               </span>
-            </div>
-            <p className="text-xs text-muted-foreground mt-0.5">
-              Gestão de investimento, campanhas, funil e performance de Ads
-            </p>
+            )}
           </div>
 
-          {/* Top Right Date Filter Popover identical to Vendas */}
-          <div className="flex w-full items-center gap-2.5 sm:w-auto">
+          <div className="grid grid-cols-2 sm:flex sm:items-center gap-2 w-full sm:w-auto">
             <Popover open={calendarOpen} onOpenChange={setCalendarOpen}>
               <PopoverTrigger asChild>
                 <Button
-                  size="touch"
+                  size="sm"
                   variant="outline"
                   className={cn(
-                    "h-11 w-full justify-center gap-2 px-3 text-xs font-medium bg-card border border-border shadow-2xs text-foreground hover:bg-muted/40 rounded-lg cursor-pointer sm:h-8 sm:w-auto",
+                    "col-span-2 sm:col-span-1 min-h-11 sm:h-8 w-full sm:w-auto justify-start gap-2 px-3 text-xs font-medium bg-card border border-border shadow-2xs text-foreground hover:bg-muted/40 rounded-lg cursor-pointer",
                     isComparing && "border-primary/50 ring-1 ring-primary/20 bg-primary/[0.03]",
                   )}
                 >
@@ -659,7 +752,7 @@ export default function MarketingPage() {
                 </Button>
               </PopoverTrigger>
               <PopoverContent
-                className="w-[calc(100vw-1.5rem)] max-w-xl max-h-[calc(100dvh-1rem)] overflow-y-auto p-0 bg-card border border-border rounded-2xl shadow-2xl"
+                className="w-[calc(100vw-1.5rem)] sm:w-auto sm:max-w-none max-h-[calc(100dvh-1rem)] overflow-y-auto overflow-x-hidden p-0 bg-card border border-border rounded-2xl shadow-2xl"
                 align="end"
               >
                 <div className="flex flex-col sm:flex-row divide-y sm:divide-y-0 sm:divide-x divide-border/80">
@@ -901,103 +994,95 @@ export default function MarketingPage() {
             </Popover>
           </div>
         </div>
-      </div>
 
-      <div className="flex w-full flex-col gap-4 px-3 sm:gap-6 sm:px-0">
         {/* KPI Cards Grid */}
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-2 sm:gap-4 lg:grid-cols-4">
+        <div className="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-4 gap-2 sm:gap-3.5 w-full items-stretch mb-5 sm:mb-6">
           {/* Card 1: Investimento em Ads */}
           <div className="flex flex-col justify-between bg-card border border-border rounded-lg overflow-hidden shadow-2xs">
-            <div className="px-4 py-2.5 bg-muted/20 border-b border-border flex items-center justify-between shrink-0">
-              <span className="text-xs font-medium text-muted-foreground">Investimento em Ads</span>
+            <div className="px-3 py-2 sm:px-4 sm:py-2.5 bg-muted/20 border-b border-border flex items-start justify-between gap-1 shrink-0">
+              <span className="text-[11px] sm:text-xs leading-tight font-medium text-muted-foreground">Investimento em Ads</span>
+              <GrowthBadge growth={spendGrowth} comparisonLabel={comparisonLabel} />
             </div>
-            <div className="p-4 flex-1 flex flex-col justify-between">
-              <div className="break-words text-xl font-bold tracking-tight text-foreground font-display tabular-nums sm:text-2xl">
+            <div className="p-3 sm:p-4 flex-1 flex flex-col justify-between">
+              <div className="text-lg sm:text-2xl font-bold tracking-tight text-foreground font-display tabular-nums break-words">
                 {valueOrLoading(formatCurrency(kpis.spend))}
               </div>
-              {isComparing && (
-                <p className="text-[11px] text-muted-foreground mt-1.5 font-mono">
-                  {comparisonValue(kpis.spend, comparisonKpis.spend)}
-                </p>
-              )}
               <p className="text-[11px] text-muted-foreground mt-1.5 font-mono">
-                Fat. Ads: {valueOrLoading(formatCurrency(kpis.adsRevenue))}
+                {isComparing
+                  ? `vs. ${formatCurrency(comparisonKpis.spend)} (${comparisonLabel})`
+                  : `Fat. Ads: ${valueOrLoading(formatCurrency(kpis.adsRevenue))}`}
               </p>
             </div>
           </div>
 
           {/* Card 2: Pedidos com Ads */}
           <div className="flex flex-col justify-between bg-card border border-border rounded-lg overflow-hidden shadow-2xs">
-            <div className="px-4 py-2.5 bg-muted/20 border-b border-border flex items-center justify-between shrink-0">
-              <span className="text-xs font-medium text-muted-foreground">Pedidos com Ads</span>
+            <div className="px-3 py-2 sm:px-4 sm:py-2.5 bg-muted/20 border-b border-border flex items-start justify-between gap-1 shrink-0">
+              <span className="text-[11px] sm:text-xs leading-tight font-medium text-muted-foreground">Pedidos com Ads</span>
+              <GrowthBadge growth={ordersGrowth} comparisonLabel={comparisonLabel} />
             </div>
-            <div className="p-4 flex-1 flex flex-col justify-between">
-              <div className="break-words text-xl font-bold tracking-tight text-foreground font-display tabular-nums sm:text-2xl">
-                {valueOrLoading(kpis.orders.toLocaleString("pt-BR"))} <span className="text-sm font-normal text-muted-foreground">ped.</span>
+            <div className="p-3 sm:p-4 flex-1 flex flex-col justify-between">
+              <div className="text-lg sm:text-2xl font-bold tracking-tight text-foreground font-display tabular-nums break-words">
+                {valueOrLoading(formatNumber(kpis.orders))} <span className="text-sm font-normal text-muted-foreground">ped.</span>
               </div>
-              {isComparing && (
-                <p className="text-[11px] text-muted-foreground mt-1.5 font-mono">
-                  {comparisonValue(kpis.orders, comparisonKpis.orders)}
-                </p>
-              )}
               <p className="text-[11px] text-muted-foreground mt-1.5 font-mono">
-                Ticket Médio Ads: {valueOrLoading(formatCurrency(kpis.orders > 0 ? kpis.adsRevenue / kpis.orders : 0))}
+                {isComparing
+                  ? `vs. ${formatNumber(comparisonKpis.orders)} ped. (${comparisonLabel})`
+                  : `Ticket Médio Ads: ${valueOrLoading(formatCurrency(kpis.orders > 0 ? kpis.adsRevenue / kpis.orders : 0))}`}
               </p>
             </div>
           </div>
 
           {/* Card 3: ACOS Médio */}
           <div className="flex flex-col justify-between bg-card border border-border rounded-lg overflow-hidden shadow-2xs">
-            <div className="px-4 py-2.5 bg-muted/20 border-b border-border flex items-center justify-between shrink-0">
-              <span className="text-xs font-medium text-muted-foreground">ACOS Médio</span>
+            <div className="px-3 py-2 sm:px-4 sm:py-2.5 bg-muted/20 border-b border-border flex items-start justify-between gap-1 shrink-0">
+              <span className="text-[11px] sm:text-xs leading-tight font-medium text-muted-foreground">ACOS Médio</span>
+              <GrowthBadge growth={acosGrowth} comparisonLabel={comparisonLabel} />
             </div>
-            <div className="p-4 flex-1 flex flex-col justify-between">
-              <div className="break-words text-xl font-bold tracking-tight text-foreground font-display tabular-nums sm:text-2xl">
+            <div className="p-3 sm:p-4 flex-1 flex flex-col justify-between">
+              <div className="text-lg sm:text-2xl font-bold tracking-tight text-foreground font-display tabular-nums break-words">
                 {valueOrLoading(`${kpis.acos.toFixed(1).replace(".", ",")}%`)}
               </div>
-              {isComparing && (
-                <p className="text-[11px] text-muted-foreground mt-1.5 font-mono">
-                  {comparisonValue(kpis.acos, comparisonKpis.acos, true)}
-                </p>
-              )}
               <p className="text-[11px] text-muted-foreground mt-1.5 font-mono">
-                Custo/Ped: {valueOrLoading(formatCurrency(kpis.orders > 0 ? kpis.spend / kpis.orders : 0))}
+                {isComparing
+                  ? `vs. ${comparisonKpis.acos.toFixed(1).replace(".", ",")}% (${comparisonLabel})`
+                  : `Custo/Ped: ${valueOrLoading(formatCurrency(kpis.orders > 0 ? kpis.spend / kpis.orders : 0))}`}
               </p>
             </div>
           </div>
 
           {/* Card 4: TACOS Médio */}
           <div className="flex flex-col justify-between bg-card border border-border rounded-lg overflow-hidden shadow-2xs">
-            <div className="px-4 py-2.5 bg-muted/20 border-b border-border flex items-center justify-between shrink-0">
-              <span className="text-xs font-medium text-muted-foreground">TACOS Médio</span>
+            <div className="px-3 py-2 sm:px-4 sm:py-2.5 bg-muted/20 border-b border-border flex items-start justify-between gap-1 shrink-0">
+              <span className="text-[11px] sm:text-xs leading-tight font-medium text-muted-foreground">TACOS Médio</span>
+              <GrowthBadge growth={tacosGrowth} comparisonLabel={comparisonLabel} />
             </div>
-            <div className="p-4 flex-1 flex flex-col justify-between">
-              <div className="break-words text-xl font-bold tracking-tight text-foreground font-display tabular-nums sm:text-2xl">
+            <div className="p-3 sm:p-4 flex-1 flex flex-col justify-between">
+              <div className="text-lg sm:text-2xl font-bold tracking-tight text-foreground font-display tabular-nums break-words">
                 {valueOrLoading(`${kpis.tacos.toFixed(1).replace(".", ",")}%`)}
               </div>
-              {isComparing && (
-                <p className="text-[11px] text-muted-foreground mt-1.5 font-mono">
-                  {comparisonValue(kpis.tacos, comparisonKpis.tacos, true)}
-                </p>
-              )}
-              <p className="text-[11px] text-muted-foreground mt-1.5 font-mono" title="Faturamento total (Ads + Orgânico) no período selecionado apenas dos produtos que estão anunciados em Ads">
-                Fat. Produtos com Ads: {valueOrLoading(formatCurrency(kpis.totalRevenue))}
+              <p className="text-[11px] text-muted-foreground mt-1.5 font-mono" title="Faturamento total dos produtos anunciados em Ads">
+                {isComparing
+                  ? `vs. ${comparisonKpis.tacos.toFixed(1).replace(".", ",")}% (${comparisonLabel})`
+                  : `Fat. Produtos: ${valueOrLoading(formatCurrency(kpis.totalRevenue))}`}
               </p>
             </div>
           </div>
         </div>
 
         {/* AI Executive Insights Banner */}
-        <GuilherminaExecutiveInsights
-          kpis={kpis}
-          grid={performanceGrid}
-          range={performanceRange}
-          periodLabel={triggerDateDisplay}
-          onOpenAiModal={() => setIsAiModalOpen(true)}
-        />
+        <div className="mb-5 sm:mb-6">
+          <GuilherminaExecutiveInsights
+            kpis={kpis}
+            grid={performanceGrid}
+            range={performanceRange}
+            periodLabel={triggerDateDisplay}
+            onOpenAiModal={() => setIsAiModalOpen(true)}
+          />
+        </div>
 
         {/* Middle Row: Performance de Campanhas & Funil de Conversão */}
-        <div className="grid grid-cols-1 items-stretch gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">
+        <div className="grid grid-cols-1 items-stretch gap-4 sm:gap-6 lg:grid-cols-[minmax(0,1fr)_340px] mb-5 sm:mb-6">
           <div className="h-full min-w-0">
             <CampaignPerformanceCard
               grid={performanceGrid}
@@ -1016,7 +1101,7 @@ export default function MarketingPage() {
         </div>
 
         {/* Bottom Row: Planejamento / Tabela de Campanhas & Calendário de Eventos */}
-        <div className="grid grid-cols-1 items-stretch gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">
+        <div className="grid grid-cols-1 items-stretch gap-4 sm:gap-6 lg:grid-cols-[minmax(0,1fr)_340px] mb-6 sm:mb-8">
           <div className="min-w-0">
             <CampaignTable />
           </div>
@@ -1295,15 +1380,18 @@ function CampaignPerformanceCard({
   }, [range, grid, primaryConfig, secondaryConfig]);
 
   const isDenseSeries = chartData.length > 31;
-  const barSize = chartData.length > 90 ? 3 : chartData.length > 31 ? 6 : 22;
+  const barSize = chartData.length > 90 ? 3 : chartData.length > 31 ? 6 : 14;
   const xAxisInterval = Math.max(0, Math.ceil(chartData.length / 9) - 1);
 
   return (
-    <div className="border border-border rounded-lg bg-white overflow-hidden shadow-2xs h-full flex flex-col">
+    <div className="border border-border rounded-lg bg-card overflow-hidden shadow-2xs h-full flex flex-col">
       {/* Header Bar */}
-      <div className="px-6 py-4 border-b border-border bg-white flex flex-col xl:flex-row xl:items-center justify-between gap-3 shrink-0">
+      <div className="px-4 py-3 sm:px-6 sm:py-4 border-b border-border bg-muted/20 flex flex-col xl:flex-row xl:items-center justify-between gap-3 shrink-0">
         <div>
-          <h3 className="text-sm font-semibold text-foreground tracking-tight">
+          <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wider block">
+            Desempenho de Campanhas
+          </span>
+          <h3 className="text-xl font-bold tracking-tight text-foreground font-display mt-0.5">
             Performance de Campanhas
           </h3>
           <p className="text-xs text-muted-foreground mt-0.5">
@@ -1320,7 +1408,7 @@ function CampaignPerformanceCard({
                 size="sm"
                 className="h-8 gap-1.5 px-3 text-xs font-medium text-foreground bg-card border border-border hover:bg-muted/40 shadow-2xs rounded-lg cursor-pointer"
               >
-                <div className="w-2.5 h-2.5 rounded-xs bg-[#18181b] shrink-0" />
+                <div className="w-2.5 h-2.5 rounded-xs bg-muted-foreground/60 shrink-0" />
                 <span>{primaryConfig.label}</span>
                 <ChevronDown className="w-3.5 h-3.5 text-muted-foreground ml-0.5" />
               </Button>
@@ -1413,7 +1501,7 @@ function CampaignPerformanceCard({
       </div>
 
       {/* Chart Content */}
-      <div className="px-6 pt-4 pb-2 flex-1 flex flex-col justify-end">
+      <div className="px-4 sm:px-6 pt-4 pb-2 flex-1 flex flex-col justify-end min-w-0">
         <div className="h-72 w-full">
           {isLoading ? (
             <div className="flex h-full items-center justify-center text-xs text-muted-foreground">
@@ -1429,7 +1517,7 @@ function CampaignPerformanceCard({
                 data={chartData}
                 margin={{ top: 12, right: 8, left: 4, bottom: 4 }}
               >
-                <CartesianGrid stroke="#e4e4e7" strokeDasharray="3 3" vertical={false} opacity={0.6} />
+                <CartesianGrid stroke="var(--border)" strokeDasharray="3 3" vertical={false} opacity={0.6} />
                 <XAxis
                   dataKey="label"
                   axisLine={false}
@@ -1437,7 +1525,7 @@ function CampaignPerformanceCard({
                   interval={xAxisInterval}
                   minTickGap={16}
                   tickMargin={8}
-                  tick={{ fill: "#71717a", fontSize: 11 }}
+                  tick={{ fill: "var(--muted-foreground)", fontSize: 11, fontFamily: "monospace" }}
                 />
                 <YAxis yAxisId="primary" hide domain={['auto', 'auto']} />
                 <YAxis yAxisId="secondary" orientation="right" hide domain={['auto', 'auto']} />
@@ -1445,12 +1533,12 @@ function CampaignPerformanceCard({
                   isAnimationActive={false}
                   cursor={{ fill: "rgba(0,0,0,0.03)" }}
                   contentStyle={{
-                    backgroundColor: "var(--card, #ffffff)",
-                    border: "1px solid var(--border, #e4e4e7)",
+                    backgroundColor: "var(--card)",
+                    border: "1px solid var(--border)",
                     borderRadius: 8,
                     fontSize: 12,
-                    boxShadow: "0 2px 8px rgba(0,0,0,0.08)",
-                    color: "var(--foreground, #18181b)",
+                    boxShadow: "0 4px 12px rgba(0,0,0,0.1)",
+                    color: "var(--foreground)",
                   }}
                   formatter={(value: unknown, name: unknown) => {
                     const num = Number(value) || 0;
@@ -1468,9 +1556,12 @@ function CampaignPerformanceCard({
                   yAxisId="primary"
                   dataKey="primaryVal"
                   name={primaryConfig.label}
-                  fill="#18181b"
+                  fill="hsl(var(--foreground) / 0.16)"
+                  stroke="hsl(var(--foreground) / 0.28)"
+                  strokeWidth={1}
                   radius={[4, 4, 0, 0]}
                   barSize={barSize}
+                  maxBarSize={22}
                   isAnimationActive={false}
                 />
                 <Line
@@ -1479,7 +1570,7 @@ function CampaignPerformanceCard({
                   dataKey="secondaryVal"
                   name={secondaryConfig.label}
                   stroke="#10b981"
-                  strokeWidth={2}
+                  strokeWidth={2.5}
                   isAnimationActive={false}
                   dot={
                     isDenseSeries
@@ -1541,9 +1632,8 @@ function MarketingFunnelCard({
         raw: impressions,
         formatted: Number(impressions).toLocaleString("pt-BR"),
         widthPct: 100,
-        color: "from-blue-500 to-blue-600",
-        barColor: "bg-blue-600",
-        badgeBg: "bg-blue-50 text-blue-700 border-blue-200",
+        barColor: "bg-foreground/10",
+        badgeBg: "bg-muted text-muted-foreground border-border",
         dropOff: null,
         description: "Visualizações totais geradas pelos anúncios",
       },
@@ -1556,9 +1646,8 @@ function MarketingFunnelCard({
         raw: clicks,
         formatted: Number(clicks).toLocaleString("pt-BR"),
         widthPct: Math.max(18, Math.min(84, 20 + Math.log10(clicks + 1) * 16)),
-        color: "from-teal-500 to-teal-600",
-        barColor: "bg-teal-600",
-        badgeBg: "bg-teal-50 text-teal-700 border-teal-200",
+        barColor: "bg-primary/20",
+        badgeBg: "bg-primary/10 text-primary border-primary/25",
         dropOff: impressions > 0 ? `${(100 - ctr).toFixed(1).replace(".", ",")}% abandono` : null,
         description: "Acessos diretos à página do produto",
       },
@@ -1571,9 +1660,8 @@ function MarketingFunnelCard({
         raw: carts,
         formatted: Number(carts).toLocaleString("pt-BR"),
         widthPct: Math.max(14, Math.min(68, 16 + Math.log10(carts + 1) * 14)),
-        color: "from-amber-500 to-orange-500",
-        barColor: "bg-orange-500",
-        badgeBg: "bg-orange-50 text-orange-700 border-orange-200",
+        barColor: "bg-amber-500/20",
+        badgeBg: "bg-amber-500/10 text-amber-700 dark:text-amber-400 border-amber-500/25",
         dropOff: clicks > 0 ? `${(100 - cartRate).toFixed(1).replace(".", ",")}% abandono` : null,
         description: "Itens adicionados com intenção de compra",
       },
@@ -1586,9 +1674,8 @@ function MarketingFunnelCard({
         raw: orders,
         formatted: Number(orders).toLocaleString("pt-BR"),
         widthPct: Math.max(10, Math.min(52, 12 + Math.log10(orders + 1) * 12)),
-        color: "from-purple-600 to-violet-600",
-        barColor: "bg-purple-600",
-        badgeBg: "bg-purple-50 text-purple-700 border-purple-200",
+        barColor: "bg-emerald-500/20",
+        badgeBg: "bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border-emerald-500/25",
         dropOff: carts > 0 ? `${(100 - checkoutRate).toFixed(1).replace(".", ",")}% abandono` : null,
         description: "Pedidos finalizados e atribuídos aos anúncios",
       },
@@ -1601,9 +1688,8 @@ function MarketingFunnelCard({
         raw: items,
         formatted: Number(items).toLocaleString("pt-BR"),
         widthPct: Math.max(8, Math.min(42, 10 + Math.log10(items + 1) * 10)),
-        color: "from-pink-500 to-rose-600",
-        barColor: "bg-pink-600",
-        badgeBg: "bg-pink-50 text-pink-700 border-pink-200",
+        barColor: "bg-emerald-600/25",
+        badgeBg: "bg-emerald-500/15 text-emerald-800 dark:text-emerald-300 border-emerald-500/30",
         dropOff: null,
         description: `Média de ${itemsPerOrder.toFixed(2).replace(".", ",")} unidades por pedido faturado`,
       },
@@ -1625,7 +1711,7 @@ function MarketingFunnelCard({
   }, [grid, range]);
 
   return (
-    <div className="border border-border rounded-lg bg-white overflow-hidden shadow-2xs h-full flex flex-col">
+    <div className="border border-border rounded-lg bg-card overflow-hidden shadow-2xs h-full flex flex-col">
       {/* Header Bar */}
       <div className="px-4 py-2.5 border-b border-border bg-muted/20 flex items-center justify-between gap-2 shrink-0">
         <div>
@@ -1642,7 +1728,7 @@ function MarketingFunnelCard({
       </div>
 
       {/* Funnel Content */}
-      <div className="p-4 flex-1 flex flex-col justify-between">
+      <div className="p-3.5 sm:p-4 flex-1 flex flex-col justify-between">
         {isLoading ? (
           <div className="flex h-full items-center justify-center text-xs text-muted-foreground">
             Carregando funil...
@@ -1652,31 +1738,31 @@ function MarketingFunnelCard({
             Sem dados de conversão para o período.
           </div>
         ) : (
-          <div className="flex flex-col gap-3">
+          <div className="flex flex-col gap-2.5">
             {/* Top Score Headline */}
-            <div className="flex items-baseline justify-between border-b border-border/50 pb-2.5">
+            <div className="flex items-baseline justify-between border-b border-border/50 pb-2">
               <div>
-                <span className="text-xl font-bold tracking-tight text-foreground">
+                <span className="text-lg font-bold tracking-tight text-foreground">
                   {funnelData.orders.toLocaleString("pt-BR")}
                 </span>
                 <span className="text-xs font-medium text-muted-foreground ml-1.5">
                   pedidos Ads
                 </span>
               </div>
-              <span className="text-[11px] text-muted-foreground font-medium">
+              <span className="text-[11px] text-muted-foreground font-medium font-mono">
                 {funnelData.impressions.toLocaleString("pt-BR")} imp. ➔ {funnelData.clicks.toLocaleString("pt-BR")} cliq.
               </span>
             </div>
 
             {/* Dynamic Interactive Stages */}
-            <div className="flex flex-col gap-1.5">
+            <div className="flex flex-col gap-1">
               {funnelData.stages.map((stage, idx) => {
                 const Icon = stage.icon;
 
                 return (
                   <div key={stage.id} className="flex flex-col">
                     <div
-                      className="group p-2.5 rounded-lg border border-border/70 bg-muted/15 hover:bg-card hover:border-primary/40 hover:shadow-xs transition-all duration-300 ease-[cubic-bezier(0.25,1,0.5,1)] relative overflow-hidden flex flex-col cursor-pointer"
+                      className="group p-2 rounded-lg border border-border/70 bg-muted/15 hover:bg-card hover:border-primary/40 hover:shadow-xs transition-all duration-200 relative overflow-hidden flex flex-col cursor-pointer"
                     >
                       {/* Background Dynamic Progress Bar */}
                       <div
@@ -1693,7 +1779,7 @@ function MarketingFunnelCard({
                         <div className="flex items-center gap-2 min-w-0">
                           <div
                             className={cn(
-                              "w-5 h-5 rounded flex items-center justify-center shrink-0 border transition-transform duration-300 group-hover:scale-105",
+                              "w-5 h-5 rounded flex items-center justify-center shrink-0 border transition-transform duration-200 group-hover:scale-105",
                               stage.badgeBg
                             )}
                           >
@@ -1721,9 +1807,9 @@ function MarketingFunnelCard({
                       </div>
 
                       {/* Smooth Expand/Collapse Details (Pure CSS Grid) */}
-                      <div className="relative z-10 grid grid-rows-[0fr] group-hover:grid-rows-[1fr] transition-all duration-300 ease-[cubic-bezier(0.25,1,0.5,1)]">
-                        <div className="overflow-hidden opacity-0 group-hover:opacity-100 transition-opacity duration-250 delay-75">
-                          <div className="pt-2 mt-1.5 border-t border-border/50 text-[11px] text-muted-foreground flex items-center justify-between">
+                      <div className="relative z-10 grid grid-rows-[0fr] group-hover:grid-rows-[1fr] transition-all duration-200 ease-out">
+                        <div className="overflow-hidden opacity-0 group-hover:opacity-100 transition-opacity duration-200 delay-50">
+                          <div className="pt-1.5 mt-1 border-t border-border/50 text-[11px] text-muted-foreground flex items-center justify-between">
                             <span className="truncate pr-2">{stage.description}</span>
                             {stage.dropOff && (
                               <span className="text-[10px] font-semibold text-rose-600 dark:text-rose-400 flex items-center gap-0.5 shrink-0 tabular-nums">
@@ -1738,7 +1824,7 @@ function MarketingFunnelCard({
 
                     {/* Drop-off connector line between steps */}
                     {idx < funnelData.stages.length - 1 && (
-                      <div className="flex items-center justify-center py-0.5">
+                      <div className="flex items-center justify-center py-0">
                         <div className="w-px h-1 bg-border/80" />
                       </div>
                     )}
@@ -1748,7 +1834,7 @@ function MarketingFunnelCard({
             </div>
 
             {/* Metrics Breakdown Grid */}
-            <div className="grid grid-cols-2 gap-4 pt-2.5 border-t border-border/60">
+            <div className="grid grid-cols-2 gap-3 pt-2 border-t border-border/60">
               <div className="flex flex-col">
                 <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
                   Taxa de Cliques (CTR)

@@ -122,15 +122,15 @@ export function ManageGroupsDrawer({ open, onOpenChange }: Props) {
     return (
         <div className={`fixed inset-0 z-50 flex justify-end transition-all duration-300 ${open ? 'visible' : 'invisible'}`}>
             <div 
-                className={`absolute inset-0 bg-slate-900/20 dark:bg-black/40 backdrop-blur-sm transition-opacity duration-300 ${open ? 'opacity-100' : 'opacity-0'}`}
+                className={`absolute inset-0 bg-background/80 backdrop-blur-xs transition-opacity duration-300 ${open ? 'opacity-100' : 'opacity-0'}`}
                 onClick={() => onOpenChange(false)}
             />
             
-            <div className={`relative w-[450px] max-w-full bg-white dark:bg-[#111] h-full shadow-2xl flex flex-col transition-transform duration-300 ${open ? 'translate-x-0' : 'translate-x-full'}`}>
-                <div className="p-6 border-b border-slate-200 dark:border-white/5 flex items-center justify-between bg-slate-50 dark:bg-[#0a0a0a]">
+            <div className={`relative w-[450px] max-w-full bg-card border-l border-border h-full shadow-2xl flex flex-col transition-transform duration-300 text-card-foreground ${open ? 'translate-x-0' : 'translate-x-full'}`}>
+                <div className="px-6 py-5 border-b border-border flex items-center justify-between bg-muted/20">
                     {selectedGroupId ? (
                         <div className="flex items-center gap-3 flex-1 min-w-0 pr-4">
-                            <button onClick={() => { setIsEditingName(false); setSelectedGroupId(null) }} className="w-8 h-8 flex items-center justify-center rounded-full hover:bg-slate-200 dark:hover:bg-white/10 transition-colors shrink-0">
+                            <button onClick={() => { setIsEditingName(false); setSelectedGroupId(null) }} className="w-8 h-8 flex items-center justify-center rounded-md hover:bg-muted text-muted-foreground hover:text-foreground transition-colors shrink-0 cursor-pointer">
                                 <ChevronLeft className="w-5 h-5" />
                             </button>
                             {isEditingName ? (
@@ -138,27 +138,27 @@ export function ManageGroupsDrawer({ open, onOpenChange }: Props) {
                                     <Input 
                                         value={editName}
                                         onChange={e => setEditName(e.target.value)}
-                                        className="h-8"
+                                        className="h-8 text-xs bg-background"
                                         autoFocus
                                         onKeyDown={(e) => {
                                             if (e.key === 'Enter') handleSaveName()
                                             if (e.key === 'Escape') setIsEditingName(false)
                                         }}
                                     />
-                                    <Button size="sm" className="h-8 shrink-0" onClick={handleSaveName} disabled={updateGroupMutation.isPending}>Salvar</Button>
+                                    <Button size="sm" className="h-8 shrink-0 text-xs" onClick={handleSaveName} disabled={updateGroupMutation.isPending}>Salvar</Button>
                                 </div>
                             ) : (
                                 <div className="flex items-center justify-between flex-1 min-w-0">
                                     <div className="min-w-0">
-                                        <h2 className="text-lg font-bold text-slate-900 dark:text-white truncate" title={selectedGroup?.name}>{selectedGroup?.name}</h2>
-                                        <p className="text-sm text-slate-500 dark:text-white/40">Detalhes do grupo</p>
+                                        <h2 className="text-base font-bold text-foreground truncate" title={selectedGroup?.name}>{selectedGroup?.name}</h2>
+                                        <p className="text-xs text-muted-foreground">Detalhes do grupo</p>
                                     </div>
                                     <div className="flex items-center gap-1 shrink-0 ml-2">
-                                        <button onClick={() => { setIsEditingName(true); setEditName(selectedGroup?.name || '') }} className="w-8 h-8 flex items-center justify-center rounded-full hover:bg-slate-200 dark:hover:bg-white/10 text-slate-500 transition-colors">
-                                            <Pencil className="w-4 h-4" />
+                                        <button onClick={() => { setIsEditingName(true); setEditName(selectedGroup?.name || '') }} className="w-8 h-8 flex items-center justify-center rounded-md hover:bg-muted text-muted-foreground hover:text-foreground transition-colors cursor-pointer">
+                                            <Pencil className="w-3.5 h-3.5" />
                                         </button>
-                                        <button onClick={handleDeleteGroup} disabled={deleteGroupMutation.isPending} className="w-8 h-8 flex items-center justify-center rounded-full hover:bg-rose-100 dark:hover:bg-rose-950 text-slate-500 hover:text-rose-600 dark:hover:text-rose-400 transition-colors">
-                                            <Trash2 className="w-4 h-4" />
+                                        <button onClick={handleDeleteGroup} disabled={deleteGroupMutation.isPending} className="w-8 h-8 flex items-center justify-center rounded-md hover:bg-rose-500/10 text-muted-foreground hover:text-rose-600 dark:hover:text-rose-400 transition-colors cursor-pointer">
+                                            <Trash2 className="w-3.5 h-3.5" />
                                         </button>
                                     </div>
                                 </div>
@@ -166,71 +166,72 @@ export function ManageGroupsDrawer({ open, onOpenChange }: Props) {
                         </div>
                     ) : (
                         <div>
-                            <h2 className="text-lg font-bold text-slate-900 dark:text-white">Grupos Comerciais</h2>
-                            <p className="text-sm text-slate-500 dark:text-white/40">Gerencie agrupamentos de SKUs</p>
+                            <h2 className="text-base font-bold text-foreground">Grupos Comerciais</h2>
+                            <p className="text-xs text-muted-foreground">Gerencie agrupamentos de SKUs</p>
                         </div>
                     )}
-                    <button onClick={() => onOpenChange(false)} className="w-8 h-8 flex items-center justify-center rounded-full hover:bg-slate-200 dark:hover:bg-white/10 text-slate-500 transition-colors">
-                        <X className="w-5 h-5" />
+                    <button onClick={() => onOpenChange(false)} className="w-8 h-8 flex items-center justify-center rounded-md hover:bg-muted text-muted-foreground hover:text-foreground transition-colors cursor-pointer">
+                        <X className="w-4 h-4" />
                     </button>
                 </div>
                 
-                <div className="flex-1 overflow-y-auto p-6">
+                <div className="flex-1 overflow-y-auto p-6 space-y-6">
                     {!selectedGroupId ? (
                         <>
-                            <div className="flex gap-2 mb-6">
+                            <div className="flex gap-2">
                                 <Input 
                                     placeholder="Nome do novo grupo" 
                                     value={newGroupName} 
                                     onChange={(e) => setNewGroupName(e.target.value)}
-                                    className="flex-1"
+                                    className="flex-1 h-8 text-xs bg-background"
                                 />
-                                <Button onClick={handleCreateGroup} disabled={createGroupMutation.isPending || !newGroupName.trim()} className="bg-slate-900 hover:bg-slate-800 text-white dark:bg-white dark:text-black dark:hover:bg-slate-200">
-                                    <Plus className="w-4 h-4" />
+                                <Button size="sm" onClick={handleCreateGroup} disabled={createGroupMutation.isPending || !newGroupName.trim()} className="h-8 px-3 text-xs">
+                                    <Plus className="w-3.5 h-3.5 mr-1" /> Criar
                                 </Button>
                             </div>
 
-                            <div className="space-y-3">
+                            <div className="space-y-2.5">
                                 {groups?.map(g => (
                                     <div 
                                         key={g.id} 
-                                        className="flex items-center justify-between p-4 rounded-xl border border-slate-200 dark:border-white/10 hover:border-blue-500/30 transition-colors cursor-pointer group bg-white dark:bg-[#050505] shadow-sm"
+                                        className="flex items-center justify-between p-3.5 rounded-lg border border-border hover:border-primary/40 transition-colors cursor-pointer group bg-card shadow-2xs"
                                         onClick={() => { setIsEditingName(false); setSelectedGroupId(g.id) }}
                                     >
                                         <div className="flex items-center gap-3">
-                                            <div className="w-10 h-10 bg-slate-50 dark:bg-white/5 rounded flex items-center justify-center">
-                                                <FolderTree className="w-5 h-5 text-slate-400" />
+                                            <div className="w-9 h-9 bg-muted/40 rounded-lg flex items-center justify-center shrink-0 border border-border">
+                                                <FolderTree className="w-4 h-4 text-muted-foreground" />
                                             </div>
                                             <div>
-                                                <div className="text-sm font-bold text-slate-900 dark:text-white">{g.name}</div>
-                                                <div className="text-[11px] text-slate-500 dark:text-white/40 mt-0.5">{g.allocation_rule === 'equal_split' ? 'Divisão igual' : g.allocation_rule}</div>
+                                                <div className="text-xs font-semibold text-foreground">{g.name}</div>
+                                                <div className="text-[11px] text-muted-foreground mt-0.5">{g.allocation_rule === 'equal_split' ? 'Divisão igual' : g.allocation_rule}</div>
                                             </div>
                                         </div>
-                                        <button className="p-2 text-slate-400 hover:bg-slate-50 dark:hover:bg-white/10 rounded-md opacity-0 group-hover:opacity-100 transition-all hover:text-slate-900 dark:hover:text-white">
+                                        <button className="p-1.5 text-muted-foreground hover:bg-muted rounded-md opacity-0 group-hover:opacity-100 transition-all hover:text-foreground cursor-pointer">
                                             <Settings2 className="w-4 h-4" />
                                         </button>
                                     </div>
                                 ))}
                                 {!groups?.length && (
-                                    <p className="text-center text-sm text-slate-400 pt-8">Nenhum grupo cadastrado.</p>
+                                    <p className="text-center text-xs text-muted-foreground pt-8 font-mono">Nenhum grupo cadastrado.</p>
                                 )}
                             </div>
                         </>
                     ) : (
                         <div className="space-y-6 animate-in slide-in-from-right-4 duration-300">
-                            <div className="bg-slate-50 dark:bg-[#050505] p-4 rounded-xl border border-slate-100 dark:border-white/5">
-                                <Label className="text-xs font-bold uppercase text-slate-500 dark:text-white/50 mb-2 block">ID Produto Shopee (Ads)</Label>
+                            <div className="bg-muted/20 p-4 rounded-lg border border-border">
+                                <Label className="text-xs font-semibold text-muted-foreground mb-2 block uppercase tracking-wider">ID Produto Shopee (Ads)</Label>
                                 <div className="flex gap-2">
                                     <Input
                                         id={`shopee-id-${selectedGroupId}`}
                                         key={`shopee-id-${selectedGroupId}`}
                                         placeholder="Ex: 22598098387"
                                         defaultValue={selectedGroup?.shopee_product_id || ''}
-                                        className="h-9"
+                                        className="h-8 text-xs bg-background"
                                     />
                                     <Button 
                                         variant="outline" 
-                                        className="h-9"
+                                        size="sm"
+                                        className="h-8 text-xs"
                                         onClick={() => {
                                             const val = (document.getElementById(`shopee-id-${selectedGroupId}`) as HTMLInputElement)?.value
                                             updateGroupMutation.mutate({
@@ -248,12 +249,12 @@ export function ManageGroupsDrawer({ open, onOpenChange }: Props) {
                             </div>
 
                             <div>
-                                <div className="flex items-center justify-between mb-4">
-                                    <h3 className="font-semibold text-sm">SKUs Vinculados</h3>
+                                <div className="flex items-center justify-between mb-3">
+                                    <h3 className="font-semibold text-xs text-foreground uppercase tracking-wider">SKUs Vinculados</h3>
                                     <Popover open={groupSearchOpen} onOpenChange={setGroupSearchOpen}>
                                         <PopoverTrigger asChild>
-                                            <Button variant="outline" size="sm" className="h-8">
-                                                <Plus className="mr-1 h-3 w-3" />
+                                            <Button variant="outline" size="sm" className="h-8 text-xs gap-1">
+                                                <Plus className="h-3 w-3" />
                                                 Vincular SKU
                                             </Button>
                                         </PopoverTrigger>
@@ -264,10 +265,10 @@ export function ManageGroupsDrawer({ open, onOpenChange }: Props) {
                                                     <CommandEmpty>Nenhum SKU disponível.</CommandEmpty>
                                                     <CommandGroup>
                                                         {availableSkus.map((item) => (
-                                                            <CommandItem key={item.product_sku} value={`${item.product_sku} ${item.display_name || item.erp_name}`} onSelect={() => handleAddSkuToGroup(item.product_sku)}>
+                                                             <CommandItem key={item.product_sku} value={`${item.product_sku} ${item.display_name || item.erp_name}`} onSelect={() => handleAddSkuToGroup(item.product_sku)}>
                                                                 <div className="flex flex-col">
-                                                                    <span className="font-medium">{item.display_name || item.erp_name}</span>
-                                                                    <span className="text-[10px] text-slate-400 dark:text-white/40">SKU: {item.product_sku}</span>
+                                                                    <span className="font-medium text-xs">{item.display_name || item.erp_name}</span>
+                                                                    <span className="text-[10px] text-muted-foreground font-mono">SKU: {item.product_sku}</span>
                                                                 </div>
                                                             </CommandItem>
                                                         ))}
@@ -278,27 +279,27 @@ export function ManageGroupsDrawer({ open, onOpenChange }: Props) {
                                     </Popover>
                                 </div>
 
-                                <div className="space-y-3">
+                                <div className="space-y-2.5">
                                     {selectedGroupItems.map((item) => {
                                         const product = catalog.find((catalogItem) => catalogItem.product_sku === item.product_sku)
                                         return (
-                                            <div key={item.id} className="flex flex-col gap-3 p-4 rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#0a0a0a]">
+                                            <div key={item.id} className="flex flex-col gap-2.5 p-3.5 rounded-lg border border-border bg-card shadow-2xs">
                                                 <div className="min-w-0">
-                                                    <div className="text-sm font-semibold text-slate-950 dark:text-white">{product?.display_name || product?.erp_name || item.product_sku}</div>
-                                                    <div className="mt-1 font-mono text-[11px] text-slate-500 dark:text-white/50">{item.product_sku}</div>
+                                                    <div className="text-xs font-semibold text-foreground">{product?.display_name || product?.erp_name || item.product_sku}</div>
+                                                    <div className="mt-0.5 font-mono text-[11px] text-muted-foreground">{item.product_sku}</div>
                                                 </div>
-                                                <div className="flex items-center gap-2 pt-2 border-t border-slate-100 dark:border-white/5">
+                                                <div className="flex items-center gap-2 pt-2 border-t border-border">
                                                     {item.is_primary ? (
-                                                        <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 dark:bg-amber-500/10 px-2.5 py-1 text-[11px] font-semibold text-amber-700 dark:text-amber-500">
+                                                        <span className="inline-flex items-center gap-1 rounded-md bg-amber-500/10 border border-amber-500/25 px-2 py-0.5 text-[11px] font-bold text-amber-700 dark:text-amber-400 shadow-2xs">
                                                             <Star className="h-3 w-3 fill-current" />
                                                             Principal
                                                         </span>
                                                     ) : (
-                                                        <Button variant="ghost" size="sm" className="h-7 text-xs" onClick={() => handleSetPrimary(item.id)} disabled={updateGroupItemMutation.isPending}>
+                                                        <Button variant="ghost" size="sm" className="h-7 text-xs text-muted-foreground hover:text-foreground" onClick={() => handleSetPrimary(item.id)} disabled={updateGroupItemMutation.isPending}>
                                                             Tornar principal
                                                         </Button>
                                                     )}
-                                                    <Button variant="outline" size="sm" className="h-7 w-7 p-0 ml-auto border-rose-200 text-rose-500 hover:bg-rose-50 dark:border-rose-900 dark:text-rose-400 dark:hover:bg-rose-950" onClick={() => handleRemoveItem(item.id)} disabled={deleteGroupItemMutation.isPending}>
+                                                    <Button variant="outline" size="sm" className="h-7 w-7 p-0 ml-auto border-border text-muted-foreground hover:text-rose-500 hover:border-rose-500/30 hover:bg-rose-500/10" onClick={() => handleRemoveItem(item.id)} disabled={deleteGroupItemMutation.isPending}>
                                                         <Trash2 className="h-3.5 w-3.5" />
                                                     </Button>
                                                 </div>
@@ -306,7 +307,7 @@ export function ManageGroupsDrawer({ open, onOpenChange }: Props) {
                                         )
                                     })}
                                     {selectedGroupItems.length === 0 && (
-                                        <div className="py-8 text-center text-sm text-slate-500 dark:text-white/50 bg-slate-50 dark:bg-[#050505] rounded-xl border border-dashed border-slate-200 dark:border-white/10">
+                                        <div className="py-8 text-center text-xs text-muted-foreground bg-muted/20 rounded-lg border border-dashed border-border font-mono">
                                             Nenhum SKU vinculado a este grupo.
                                         </div>
                                     )}

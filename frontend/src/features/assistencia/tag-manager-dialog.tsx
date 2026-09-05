@@ -13,6 +13,7 @@ import {
 } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
+import { TagBadge } from "@/components/ui/tag-badge"
 import { cn } from "@/lib/utils"
 
 import { DEFAULT_TAG_PALETTE } from "./assistencia-config"
@@ -111,14 +112,10 @@ export function TagManagerDialog({
                   key={tag.name}
                   className="flex items-center justify-between rounded-lg border border-border bg-card px-2.5 py-1.5 text-xs shadow-2xs"
                 >
-                  <div className="flex items-center gap-2 min-w-0">
-                    <span
-                      className="size-2.5 rounded-full shrink-0"
-                      style={{ backgroundColor: tag.color }}
-                    />
-                    <span className="font-medium text-foreground truncate max-w-[240px]">
+                  <div className="flex min-w-0 items-center">
+                    <TagBadge color={tag.color} className="max-w-[240px] truncate">
                       {tag.name}
-                    </span>
+                    </TagBadge>
                   </div>
                   <Button
                     type="button"

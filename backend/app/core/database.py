@@ -387,17 +387,62 @@ async def init_db():
             except Exception:
                 pass
 
+        if settings.DATABASE_URL.startswith("sqlite"):
+            await conn.execute(text("""
+                CREATE TABLE IF NOT EXISTS "user" (
+                    id TEXT PRIMARY KEY,
+                    name TEXT,
+                    email TEXT UNIQUE,
+                    "emailVerified" BOOLEAN,
+                    "createdAt" DATETIME,
+                    "updatedAt" DATETIME,
+                    role_id INTEGER,
+                    image TEXT,
+                    nickname TEXT
+                )
+            """))
+
 
     # Seed Initial Config and ensure company schemas are updated
     async with async_session_factory() as session:
         from sqlmodel import select
-        from app.core.company import Company
+        from app.core.company import Company, UserCompany
         from app.modules.organization.capabilities import ensure_default_capabilities
+        import os
         
         # Get all companies
         companies_stmt = select(Company).where(Company.is_active == True)
         companies_res = await session.execute(companies_stmt)
-        active_companies = companies_res.scalars().all()
+        active_companies = list(companies_res.scalars().all())
+
+        if not active_companies:
+            print("[DB INIT] No active companies found. Creating default AnimoShop company...")
+            default_company = Company(
+                id=1,
+                slug="animoshop",
+                name="AnimoShop Dev",
+                trading_name="AnimoShop",
+                erp_server=os.getenv("DB_SERVER", "erp.ambarxcall.com.br"),
+                erp_database=os.getenv("DB_NAME", "AmbarAnimoShop"),
+                erp_user=os.getenv("DB_USER", "animoshop"),
+                erp_password=os.getenv("DB_PASSWORD", "animo*shop1234"),
+                erp_driver=os.getenv("DB_DRIVER", "SQL Server"),
+                schema_name="company_animoshop",
+                is_active=True
+            )
+            session.add(default_company)
+            await session.commit()
+            active_companies = [default_company]
+
+            # Ensure default user_companies mapping exists
+            user_company_link = UserCompany(
+                user_id="dev_user_fixed_id",
+                company_id=1,
+                role="Admin",
+                is_default=True
+            )
+            session.add(user_company_link)
+            await session.commit()
 
         # Keep the capability catalog available for the organization admin
         # UI. Definitions are additive and never overwrite custom metadata.
@@ -635,10 +680,10 @@ def read_erp_polars_partitioned(
 from sqlalchemy import create_engine
 from sqlmodel import Session as SQLModelSession
 
-# Sync engine for legacy code (to be removed)
 _sync_url = settings.DATABASE_URL
-# Ensure it uses postgresql:// (psycopg2) and not asyncpg
+# Ensure it uses sync drivers (psycopg2 for Postgres, standard sqlite3 for SQLite)
 _sync_url = _sync_url.replace("postgresql+asyncpg://", "postgresql://").replace("postgres://", "postgresql://")
+_sync_url = _sync_url.replace("sqlite+aiosqlite://", "sqlite://")
 
 try:
     if _sync_url.startswith("sqlite"):

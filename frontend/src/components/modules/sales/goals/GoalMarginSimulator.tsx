@@ -1,19 +1,39 @@
 'use client'
 
 import React, { useState, useMemo, useEffect, useCallback } from "react"
+import Image from "next/image"
 import { motion } from "framer-motion"
-import { ChevronDown, Check } from "lucide-react"
+import {
+    DollarSign,
+    Package,
+    Store,
+    Boxes,
+    Check,
+    ChevronDown,
+    SlidersHorizontal,
+    Scale,
+} from "lucide-react"
 import { Input } from "@/components/ui/input"
 import { Button } from "@/components/ui/button"
 import { Label } from "@/components/ui/label"
-import { Separator } from "@/components/ui/separator"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command"
-import { Dialog, DialogContent, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog"
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
+import { MarginBadge } from "@/components/ui/margin-badge"
 import { cn } from "@/lib/utils"
 import { useInventory } from "@/hooks/use-inventory"
 import { useProductProfileCatalog } from "@/hooks/use-product-profile"
 import { useFinancialConfigs, useMarketplaceConfigs } from "@/hooks/use-app-config"
+
+const formatCurrency = (val: number) => new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(val)
+
+const MARKETPLACE_OPTIONS = [
+    { id: 'GERAL', label: 'Geral / ERP', logo: undefined, activeStyles: 'bg-zinc-100 dark:bg-zinc-800 border-zinc-900 dark:border-zinc-100 text-foreground ring-2 ring-zinc-500/20 font-bold', bg: 'hover:border-zinc-500' },
+    { id: 'ML', label: 'Mercado Livre', logo: '/logos/mercado-libre.svg', activeStyles: 'bg-yellow-500/10 dark:bg-yellow-500/20 border-yellow-500 text-yellow-900 dark:text-yellow-200 ring-2 ring-yellow-500/30 font-bold', bg: 'hover:border-yellow-500' },
+    { id: 'SHOPEE', label: 'Shopee', logo: '/logos/shopee.svg', activeStyles: 'bg-orange-500/10 dark:bg-orange-500/20 border-orange-500 text-orange-900 dark:text-orange-200 ring-2 ring-orange-500/30 font-bold', bg: 'hover:border-orange-500' },
+    { id: 'AMAZON', label: 'Amazon', logo: '/logos/amazon.svg', activeStyles: 'bg-amber-500/10 dark:bg-amber-500/20 border-amber-500 text-amber-900 dark:text-amber-200 ring-2 ring-amber-500/30 font-bold', bg: 'hover:border-amber-500' },
+    { id: 'MAGALU', label: 'Magalu', logo: '/logos/magalu.svg', activeStyles: 'bg-blue-500/10 dark:bg-blue-500/20 border-blue-500 text-blue-900 dark:text-blue-200 ring-2 ring-blue-500/30 font-bold', bg: 'hover:border-blue-500' },
+] as const
 
 interface GoalMarginSimulatorProps {
     isOpen: boolean
@@ -43,14 +63,6 @@ export function GoalMarginSimulator({
     onSave,
     initialMarketplaceId = 'mgl',
 }: GoalMarginSimulatorProps) {
-    // Estado do formulário (inicializado com as props da luneta)
-    const [price, setPrice] = useState<number>(0)
-    const [volume, setVolume] = useState<number>(volumeGoal || 100)
-    const [cmv, setCmv] = useState<number>(initialCost || 0)
-    const [taxCredit, setTaxCredit] = useState<number>(initialTaxCredit || 0)
-    const [ads, setAds] = useState<number>(0)
-    const [otherCosts, setOtherCosts] = useState<number>(0)
-    
     // Mapeia mgl para MAGALU, etc.
     const initialMkt = useMemo(() => {
         const id = (initialMarketplaceId || '').toUpperCase()
@@ -61,6 +73,14 @@ export function GoalMarginSimulator({
         return 'GERAL'
     }, [initialMarketplaceId])
 
+    // Estado do formulário
+    const [price, setPrice] = useState<number>(0)
+    const [volume, setVolume] = useState<number>(volumeGoal || 100)
+    const [cmv, setCmv] = useState<number>(initialCost || 0)
+    const [taxCredit, setTaxCredit] = useState<number>(initialTaxCredit || 0)
+    const [taxCreditOverride, setTaxCreditOverride] = useState<number | null>(null)
+    const [ads, setAds] = useState<number>(0)
+    const [otherCosts, setOtherCosts] = useState<number>(0)
     const [marketplace, setMarketplace] = useState<'GERAL' | 'ML' | 'SHOPEE' | 'AMAZON' | 'MAGALU'>(initialMkt)
     const [isCompareMode, setIsCompareMode] = useState(false)
     const [inputType, setInputType] = useState<'price' | 'margin'>('margin')
@@ -70,24 +90,28 @@ export function GoalMarginSimulator({
     const [productName, setProductName] = useState(initialProductName)
     const [selectedSku, setSelectedSku] = useState<string | null>(initialSku)
 
-    // Reseta o estado quando abre o modal com um novo produto
-    useEffect(() => {
-        if (isOpen) {
-            setProductName(initialProductName)
-            setSelectedSku(initialSku)
-            setVolume(volumeGoal)
-            setCmv(initialCost)
-            setTaxCredit(initialTaxCredit)
-            setMarginInput(currentMargin)
-            setInputType('margin')
-            setMarketplace(initialMkt)
-        }
-    }, [isOpen, initialProductName, initialSku, volumeGoal, initialCost, initialTaxCredit, currentMargin, initialMkt])
-
     const { data: inventory = [], isLoading } = useInventory(200)
     const { data: catalogData = [] } = useProductProfileCatalog('', true)
     const configs = useFinancialConfigs()
     const { marketplaceConfigs } = useMarketplaceConfigs()
+
+    // Reseta o estado quando abre o modal com um novo produto
+    useEffect(() => {
+        if (isOpen) {
+            setProductName(initialProductName || "")
+            setSelectedSku(initialSku || null)
+            setVolume(volumeGoal > 0 ? volumeGoal : 100)
+            setCmv(initialCost || 0)
+            setTaxCredit(initialTaxCredit || 0)
+            setTaxCreditOverride(null)
+            setMarginInput(currentMargin || 20)
+            setInputType('margin')
+            setMarketplace(initialMkt)
+            setAds(0)
+            setOtherCosts(0)
+            setIsCompareMode(false)
+        }
+    }, [isOpen, initialProductName, initialSku, volumeGoal, initialCost, initialTaxCredit, currentMargin, initialMkt])
 
     const taxCreditMap = useMemo(() => {
         const m: Record<string, number> = {}
@@ -97,9 +121,19 @@ export function GoalMarginSimulator({
         return m
     }, [catalogData])
 
+    const selectedTaxCredit = useMemo(() => {
+        if (!selectedSku) return null
+        const currentItem = inventory.find(i => i.material_id.toString() === selectedSku)
+        const skuToLook = currentItem?.sku?.trim() || selectedSku
+        return taxCreditMap[skuToLook] ?? null
+    }, [selectedSku, inventory, taxCreditMap])
+
+    const effectiveTaxCredit = selectedSku
+        ? (taxCreditOverride ?? selectedTaxCredit ?? taxCredit)
+        : taxCredit
+
     // Helper para resolver taxas de qualquer marketplace
     const getMarketplaceRates = useCallback((mkt: string) => {
-        if (configs.isLoading) return { comm: 0, fr: 0 }
         let comm = (configs.commission_percent || 0) / 100
         let fr = (configs.freight_percent || 0) / 100
 
@@ -129,55 +163,26 @@ export function GoalMarginSimulator({
     }, [configs, marketplaceConfigs])
 
     const taxRate = (configs.tax_percent || 0) / 100
-
     const { comm: commissionRate, fr: freightRate } = useMemo(() => getMarketplaceRates(marketplace), [marketplace, getMarketplaceRates])
-
     const logisticsPerUnit = (configs.logistics_fixed_per_order || 0) + (configs.logistics_fixed_per_item || 0)
 
-    // Sincroniza o preço caso o usuário esteja definindo a margem como input
-    useEffect(() => {
-        if (inputType === 'margin' && volume > 0 && !configs.isLoading) {
-            const targetMargin = marginInput / 100
+    const calculatedPrice = useMemo(() => {
+        if (inputType !== 'margin' || volume <= 0) return price
 
-            const totalCmv = cmv * volume
-            const logisticsCost = volume * logisticsPerUnit
-            const totalTaxCredit = taxCredit * volume
-            const otherCostsTotal = ads + otherCosts
-            const fixedCosts = totalCmv + logisticsCost - totalTaxCredit + otherCostsTotal
+        const targetMargin = marginInput / 100
+        const totalCmv = cmv * volume
+        const logisticsCost = volume * logisticsPerUnit
+        const totalTaxCredit = effectiveTaxCredit * volume
+        const fixedCosts = totalCmv + logisticsCost - totalTaxCredit + ads + otherCosts
+        const divisor = 1 - commissionRate - freightRate - taxRate - targetMargin
 
-            const rateSum = commissionRate + freightRate + taxRate
-            const divisor = 1 - rateSum - targetMargin
+        return divisor > 0 ? (fixedCosts / divisor) / volume : price
+    }, [inputType, marginInput, volume, cmv, logisticsPerUnit, effectiveTaxCredit, ads, otherCosts, commissionRate, freightRate, taxRate, price])
 
-            if (divisor > 0) {
-                const newGrossRev = fixedCosts / divisor
-                setPrice(newGrossRev / volume)
-            } else {
-                setPrice(0)
-            }
-        }
-    }, [inputType, marginInput, volume, cmv, logisticsPerUnit, taxCredit, ads, otherCosts, commissionRate, freightRate, taxRate, configs.isLoading])
-
-    // Sincroniza a margem input caso o usuário esteja definindo o preço como input
-    useEffect(() => {
-        if (inputType === 'price' && volume > 0 && price > 0 && !configs.isLoading) {
-            const grossRevenue = volume * price
-            const totalCmv = cmv * volume
-            const commissionCost = grossRevenue * commissionRate
-            const freightCost = grossRevenue * freightRate
-            const logisticsCost = volume * logisticsPerUnit
-            const taxCost = grossRevenue * taxRate
-            const totalTaxCredit = taxCredit * volume
-            const totalCosts = totalCmv + commissionCost + freightCost + logisticsCost + taxCost + ads + otherCosts
-
-            const netProfit = grossRevenue - totalCosts + totalTaxCredit
-            const mPct = (netProfit / grossRevenue) * 100
-            setMarginInput(mPct)
-        }
-    }, [inputType, price, volume, cmv, logisticsPerUnit, taxCredit, ads, otherCosts, commissionRate, freightRate, taxRate, configs.isLoading])
-
-    // Matemática do Simulador (Steady-state simplificado)
+    // Matemática do Simulador
     const simulation = useMemo(() => {
-        const grossRevenue = volume * price
+        const activePrice = inputType === 'margin' ? calculatedPrice : price
+        const grossRevenue = volume * activePrice
         const annualRevenue = grossRevenue * 12
 
         // Custos e Créditos
@@ -186,23 +191,24 @@ export function GoalMarginSimulator({
         const freightCost = grossRevenue * freightRate
         const logisticsCost = volume * logisticsPerUnit
         const taxCost = grossRevenue * taxRate
-        const adsCost = ads // Já é total
-        const otherCostTotal = otherCosts // Já é total
-        const totalTaxCredit = taxCredit * volume
+        const adsCost = ads
+        const otherCostTotal = otherCosts
+        const totalTaxCredit = effectiveTaxCredit * volume
 
         const totalCosts = totalCmv + commissionCost + freightCost + logisticsCost + taxCost + adsCost + otherCostTotal
         const netProfit = grossRevenue - totalCosts + totalTaxCredit
 
         const marginPct = grossRevenue > 0 ? (netProfit / grossRevenue) * 100 : 0
-        const breakEven = price > 0 ? Math.ceil((totalCosts - totalTaxCredit) / price) : 0
+        const breakEven = activePrice > 0 ? Math.ceil((totalCosts - totalTaxCredit) / activePrice) : 0
 
         // Economia Unitária (Por venda)
-        const revenuePerUnit = price
+        const revenuePerUnit = activePrice
         const costPerUnit = volume > 0 ? totalCosts / volume : 0
-        const profitPerUnit = revenuePerUnit - costPerUnit
+        const profitPerUnit = revenuePerUnit - costPerUnit + effectiveTaxCredit
 
         return {
             volume,
+            activePrice,
             grossRevenue,
             annualRevenue,
             totalCmv,
@@ -221,362 +227,540 @@ export function GoalMarginSimulator({
             costPerUnit,
             profitPerUnit
         }
-    }, [price, volume, cmv, ads, otherCosts, commissionRate, freightRate, taxRate, logisticsPerUnit, taxCredit])
-
-    // Helpers de formatação
-    const formatCurrency = (val: number) => new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(val)
-    const handleMarketplaceChange = (newMkt: string) => {
-        setMarketplace(newMkt as any)
-    }
+    }, [calculatedPrice, price, inputType, volume, cmv, ads, otherCosts, commissionRate, freightRate, taxRate, logisticsPerUnit, effectiveTaxCredit])
 
     const handleSave = () => {
-        onSave(marginInput)
+        const finalMargin = inputType === 'margin' ? marginInput : simulation.marginPct
+        onSave(Number(finalMargin.toFixed(2)))
         onOpenChange(false)
     }
 
     return (
         <Dialog open={isOpen} onOpenChange={onOpenChange}>
-            <DialogContent className="sm:max-w-[1200px] w-[95vw] p-0 overflow-hidden rounded-2xl border border-slate-200 shadow-2xl bg-white max-h-[95vh] overflow-y-auto">
-                <DialogTitle className="sr-only">Simulador de Metas</DialogTitle>
-                <DialogDescription className="sr-only">Simule margens da mesma forma que a viabilidade</DialogDescription>
+            <DialogContent className="sm:max-w-5xl md:max-w-6xl w-[95vw] max-h-[92vh] overflow-y-auto bg-card border border-border rounded-xl shadow-2xl p-6">
+                <DialogHeader className="space-y-1 pb-1">
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                        <div>
+                            <DialogTitle className="flex items-center gap-2 text-base font-semibold text-foreground">
+                                <Scale className="h-4 w-4 text-primary" />
+                                <span>Simulador de Viabilidade & Margem</span>
+                                {weekNumber ? (
+                                    <span className="ml-1 text-xs font-mono font-medium px-2 py-0.5 rounded-md bg-muted text-muted-foreground border border-border">
+                                        Semana {weekNumber}
+                                    </span>
+                                ) : null}
+                            </DialogTitle>
+                            <DialogDescription className="text-xs text-muted-foreground mt-0.5">
+                                Ajuste os parâmetros econômicos do produto e simule o impacto das margens por canal de venda.
+                            </DialogDescription>
+                        </div>
 
-                <div className="bg-white dark:bg-[#000000] relative overflow-hidden font-sans text-slate-900 dark:text-[#ededed] p-4 lg:p-8">
-                    {/* Grid Principal Duas Colunas */}
-                    <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 max-w-6xl mx-auto">
-                        
-                        {/* Coluna da Esquerda: Formulários */}
-                        <div className="lg:col-span-4">
-                            <div className="bg-white dark:bg-[#0a0a0a] border border-slate-200 dark:border-white/10 rounded-2xl p-6 lg:p-8 space-y-8 h-full">
+                        {/* Badges de Parâmetros Globais */}
+                        <div className="flex items-center gap-2 flex-wrap text-xs">
+                            <div className="px-2.5 py-1 bg-muted/40 border border-border rounded-lg flex items-center gap-1.5 shadow-2xs">
+                                <span className="text-muted-foreground text-[11px]">Impostos:</span>
+                                <span className="font-mono font-bold text-foreground text-[11px]">{(taxRate * 100).toFixed(1)}%</span>
+                            </div>
+                            <div className="px-2.5 py-1 bg-muted/40 border border-border rounded-lg flex items-center gap-1.5 shadow-2xs">
+                                <span className="text-muted-foreground text-[11px]">Logística:</span>
+                                <span className="font-mono font-bold text-foreground text-[11px]">{formatCurrency(logisticsPerUnit)}/un</span>
+                            </div>
+                        </div>
+                    </div>
+                </DialogHeader>
 
-                                {/* Seção 1: Produto */}
-                                <div className="space-y-4">
-                                    <div className="space-y-1.5">
-                                        <Label className="text-slate-500 dark:text-white/60">Produto Base</Label>
-                                        <Popover open={comboboxOpen} onOpenChange={setComboboxOpen}>
-                                            <PopoverTrigger asChild>
-                                                <Button
-                                                    variant="outline"
-                                                    role="combobox"
-                                                    aria-expanded={comboboxOpen}
-                                                    disabled
-                                                    className="w-full justify-between bg-slate-50 dark:bg-white/[0.02] border-slate-200 dark:border-white/10 text-left font-normal text-slate-700 dark:text-white/80 opacity-100 cursor-not-allowed"
-                                                >
-                                                    <span className="truncate">
-                                                        {productName
-                                                            ? productName
-                                                            : isLoading ? "Carregando..." : "Selecione um produto..."}
-                                                    </span>
-                                                </Button>
-                                            </PopoverTrigger>
-                                            <PopoverContent className="w-[var(--radix-popover-trigger-width)] p-0 bg-white dark:bg-[#0a0a0a] border-slate-200 dark:border-white/10 shadow-md" align="start">
-                                                <Command className="w-full bg-transparent">
-                                                    <CommandInput
-                                                        placeholder="Buscar produto..."
-                                                        className="h-9 border-none focus:ring-0 text-slate-900 dark:text-white placeholder:text-slate-400 dark:text-white/40"
-                                                    />
-                                                    <CommandList className="max-h-[300px] overflow-y-auto">
-                                                        <CommandEmpty className="py-6 text-center text-sm text-slate-400 dark:text-white/40">Nenhum produto encontrado.</CommandEmpty>
-                                                        <CommandGroup>
-                                                            {inventory.map((item) => (
-                                                                <CommandItem
-                                                                    key={item.material_id}
-                                                                    value={`${item.product_name} ${item.sku || ""}`}
-                                                                    onSelect={() => {
-                                                                        setProductName(item.product_name || "")
-                                                                        setSelectedSku(item.material_id.toString())
-                                                                        setCmv(item.cost_price || 0)
-                                                                        
-                                                                        // Atualiza tax credit local quando muda produto
-                                                                        const skuToLook = item.sku?.trim() || item.material_id.toString()
-                                                                        setTaxCredit(taxCreditMap[skuToLook] || 0)
-                                                                        
-                                                                        setComboboxOpen(false)
-                                                                    }}
-                                                                    className="cursor-pointer data-[selected=true]:bg-slate-200 dark:data-[selected=true]:bg-white/10 data-[selected=true]:text-slate-900 dark:text-white aria-selected:bg-slate-200 dark:aria-selected:bg-white/10 data-[disabled]:opacity-100"
-                                                                >
-                                                                    <div className="flex items-center w-full">
-                                                                        <Check
-                                                                            className={cn(
-                                                                                "mr-2 h-4 w-4 shrink-0",
-                                                                                selectedSku === item.material_id.toString() ? "opacity-100 text-[#0070f3]" : "opacity-0"
-                                                                            )}
-                                                                        />
-                                                                        <div className="flex flex-col min-w-0">
-                                                                            <span className="font-medium truncate text-[13px] text-slate-800 dark:text-white/90">
-                                                                                {item.product_name || `Produto ${item.material_id}`}
-                                                                            </span>
-                                                                            {item.sku && (
-                                                                                <span className="text-[10px] text-slate-400 dark:text-white/40 font-mono uppercase tracking-tight mt-0.5">
-                                                                                    SKU: {item.sku}
-                                                                                </span>
-                                                                            )}
-                                                                        </div>
-                                                                    </div>
-                                                                </CommandItem>
-                                                            ))}
-                                                        </CommandGroup>
-                                                    </CommandList>
-                                                </Command>
-                                            </PopoverContent>
-                                        </Popover>
-                                        <p className="text-[10px] text-slate-400 dark:text-white/40 mt-1 leading-relaxed">Selecionar um produto preenche automaticamente o CMV base.</p>
-                                    </div>
-                                </div>
+                {/* ── Grid Principal: 2 Colunas ── */}
+                <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 my-2">
 
-                                <Separator className="bg-slate-200 dark:bg-white/5" />
+                    {/* Coluna da Esquerda (4 cols): Inputs de Modelagem */}
+                    <div className="lg:col-span-4 space-y-4">
 
-                                {/* Seção 2: Pricing e Volume */}
-                                <div className="space-y-4">
-                                    <div className="space-y-1.5">
-                                        <div className="flex justify-between items-center mb-2">
-                                            <Label className="text-slate-500 dark:text-white/60">
-                                                {inputType === 'price' ? 'Preço de Venda' : 'Margem Alvo (%)'}
-                                            </Label>
-                                            <button
-                                                onClick={() => setInputType(inputType === 'price' ? 'margin' : 'price')}
-                                                className="text-[10px] uppercase tracking-wider font-semibold text-slate-400 dark:text-white/30 hover:text-slate-500 dark:text-white/60 transition-colors flex items-center gap-1.5"
-                                            >
-                                                <div className={cn("w-1.5 h-1.5 rounded-full transition-colors", inputType === 'margin' ? "bg-[#0070f3]" : "bg-slate-300 dark:bg-white/20")} />
-                                                {inputType === 'price' ? 'Definir por Margem' : 'Definir por Preço'}
-                                            </button>
-                                        </div>
-                                        <div className="relative">
-                                            <span className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 dark:text-white/40 text-sm">
-                                                {inputType === 'price' ? 'R$' : '%'}
+                        {/* Card: Seleção de Produto */}
+                        <div className="bg-card border border-border rounded-xl p-4 shadow-2xs space-y-3">
+                            <h3 className="font-bold text-xs uppercase tracking-wider text-muted-foreground flex items-center gap-2">
+                                <Package className="w-3.5 h-3.5 text-primary" />
+                                <span>1. Produto Base</span>
+                            </h3>
+
+                            <div className="space-y-1.5">
+                                <Label className="text-xs text-muted-foreground">Buscar no Inventário / Catálogo</Label>
+                                <Popover open={comboboxOpen} onOpenChange={setComboboxOpen}>
+                                    <PopoverTrigger asChild>
+                                        <Button
+                                            variant="outline"
+                                            role="combobox"
+                                            aria-expanded={comboboxOpen}
+                                            className="w-full justify-between h-9 px-3 text-xs bg-background border-border text-foreground hover:bg-muted/40 font-normal shadow-2xs cursor-pointer"
+                                        >
+                                            <span className="truncate">
+                                                {productName ? productName : isLoading ? "Carregando produtos..." : "Selecionar produto..."}
                                             </span>
-                                            <Input
-                                                type="number"
-                                                value={inputType === 'price' ? price : marginInput}
-                                                onChange={(e) => {
-                                                    const val = Number(e.target.value)
-                                                    if (inputType === 'price') setPrice(val)
-                                                    else setMarginInput(val)
-                                                }}
-                                                className="pl-8 bg-slate-100 dark:bg-[#050505] border-slate-200 dark:border-white/10 hover:border-slate-300 dark:hover:border-white/20 focus:border-slate-400 dark:focus:border-white/30 transition-colors font-mono text-slate-900 dark:text-[#ededed]"
+                                            <ChevronDown className="ml-2 h-3.5 w-3.5 shrink-0 opacity-50" />
+                                        </Button>
+                                    </PopoverTrigger>
+                                    <PopoverContent className="w-[var(--radix-popover-trigger-width)] p-0 bg-card border-border shadow-md z-[100]" align="start">
+                                        <Command className="w-full bg-transparent">
+                                            <CommandInput 
+                                                placeholder="Buscar por nome ou SKU..." 
+                                                className="h-8 text-xs border-none focus:ring-0 text-foreground placeholder:text-muted-foreground" 
                                             />
-                                        </div>
-                                    </div>
+                                            <CommandList className="max-h-56 overflow-y-auto">
+                                                <CommandEmpty className="py-4 text-center text-xs text-muted-foreground">Nenhum produto encontrado.</CommandEmpty>
+                                                <CommandGroup>
+                                                    {inventory.map((item) => (
+                                                        <CommandItem
+                                                            key={item.material_id}
+                                                            value={`${item.product_name} ${item.sku || ""}`}
+                                                            onSelect={() => {
+                                                                setProductName(item.product_name || "")
+                                                                setSelectedSku(item.material_id.toString())
+                                                                setCmv(item.cost_price || 0)
+                                                                setTaxCreditOverride(null)
+                                                                setComboboxOpen(false)
+                                                            }}
+                                                            className="cursor-pointer text-xs"
+                                                        >
+                                                            <Check
+                                                                className={cn(
+                                                                    "mr-2 h-3.5 w-3.5 shrink-0",
+                                                                    selectedSku === item.material_id.toString() ? "opacity-100 text-primary" : "opacity-0"
+                                                                )}
+                                                            />
+                                                            <div className="flex flex-col min-w-0">
+                                                                <span className="font-semibold truncate text-foreground">
+                                                                    {item.product_name || `Produto ${item.material_id}`}
+                                                                </span>
+                                                                {item.sku && (
+                                                                    <span className="text-[10px] text-muted-foreground font-mono">
+                                                                        SKU: {item.sku} • CMV: {formatCurrency(item.cost_price || 0)}
+                                                                    </span>
+                                                                )}
+                                                            </div>
+                                                        </CommandItem>
+                                                    ))}
+                                                </CommandGroup>
+                                            </CommandList>
+                                        </Command>
+                                    </PopoverContent>
+                                </Popover>
+                                <p className="text-[10px] text-muted-foreground leading-tight">
+                                    Preenche automaticamente CMV base e crédito de ICMS vinculado ao produto.
+                                </p>
+                            </div>
+                        </div>
 
-                                    <div className="space-y-1.5">
-                                        <Label className="text-slate-500 dark:text-white/60">Volume de Vendas</Label>
-                                        <Input
+                        {/* Card: Pricing e Volume */}
+                        <div className="bg-card border border-border rounded-xl p-4 shadow-2xs space-y-3">
+                            <div className="flex items-center justify-between">
+                                <h3 className="font-bold text-xs uppercase tracking-wider text-muted-foreground flex items-center gap-2">
+                                    <DollarSign className="w-3.5 h-3.5 text-primary" />
+                                    <span>2. Preço & Volume</span>
+                                </h3>
+
+                                {/* Toggle Definir por Preço vs Margem */}
+                                <div className="flex bg-muted p-0.5 rounded-lg border border-border text-[10px]">
+                                    <button
+                                        type="button"
+                                        onClick={() => {
+                                            setPrice(Number(calculatedPrice.toFixed(2)))
+                                            setInputType('price')
+                                        }}
+                                        className={cn(
+                                            "px-2 py-0.5 font-bold rounded-md transition-all cursor-pointer",
+                                            inputType === 'price' ? "bg-card text-foreground shadow-2xs" : "text-muted-foreground hover:text-foreground"
+                                        )}
+                                    >
+                                        Preço
+                                    </button>
+                                    <button
+                                        type="button"
+                                        onClick={() => {
+                                            setMarginInput(Number(simulation.marginPct.toFixed(1)))
+                                            setInputType('margin')
+                                        }}
+                                        className={cn(
+                                            "px-2 py-0.5 font-bold rounded-md transition-all cursor-pointer",
+                                            inputType === 'margin' ? "bg-card text-foreground shadow-2xs" : "text-muted-foreground hover:text-foreground"
+                                        )}
+                                    >
+                                        Margem %
+                                    </button>
+                                </div>
+                            </div>
+
+                            <div className="space-y-3">
+                                {/* Input Preço ou Margem */}
+                                <div className="space-y-1.5">
+                                    <Label className="text-xs text-muted-foreground">
+                                        {inputType === 'price' ? 'Preço de Venda Unitário' : 'Margem Alvo Desejada (%)'}
+                                    </Label>
+                                    <div className="relative">
+                                        <span className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground text-xs font-mono font-bold">
+                                            {inputType === 'price' ? 'R$' : '%'}
+                                        </span>
+                                        <Input 
                                             type="number"
-                                            value={volume}
-                                            onChange={(e) => setVolume(Number(e.target.value))}
-                                            disabled
-                                            className="bg-slate-50 dark:bg-white/[0.02] border-slate-200 dark:border-white/10 transition-colors font-mono text-slate-700 dark:text-white/60 cursor-not-allowed opacity-100"
+                                            step="0.01"
+                                            value={inputType === 'price' ? price : marginInput}
+                                            onChange={(e) => {
+                                                const val = Number(e.target.value)
+                                                if (inputType === 'price') setPrice(val)
+                                                else setMarginInput(val)
+                                            }}
+                                            className="pl-9 h-9 text-xs font-mono font-bold bg-background border-border shadow-2xs" 
                                         />
                                     </div>
                                 </div>
 
-                                <Separator className="bg-slate-200 dark:bg-white/5" />
-
-                                {/* Seção 3: Custos Adicionais */}
-                                <div className="space-y-4">
-
-                                    <div className="space-y-1.5">
-                                        <Label className="text-slate-500 dark:text-white/60">Custo do Produto (CMV)</Label>
-                                        <div className="relative">
-                                            <span className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 dark:text-white/40 text-sm">R$</span>
-                                            <Input
-                                                type="number"
-                                                value={cmv}
-                                                onChange={(e) => setCmv(Number(e.target.value))}
-                                                disabled
-                                                className="pl-8 bg-slate-50 dark:bg-white/[0.02] border-slate-200 dark:border-white/10 transition-colors font-mono text-slate-700 dark:text-white/60 cursor-not-allowed opacity-100"
-                                            />
-                                        </div>
-                                    </div>
-
-                                    <div className="space-y-1.5">
-                                        <Label className="text-slate-500 dark:text-white/60">Crédito ICMS (Unitário)</Label>
-                                        <div className="relative">
-                                            <span className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 dark:text-white/40 text-sm">R$</span>
-                                            <Input
-                                                type="number"
-                                                value={taxCredit}
-                                                onChange={(e) => setTaxCredit(Number(e.target.value))}
-                                                disabled
-                                                className="pl-8 bg-slate-50 dark:bg-white/[0.02] border-slate-200 dark:border-white/10 transition-colors font-mono text-[#4ade80]/60 cursor-not-allowed opacity-100"
-                                            />
-                                        </div>
-                                    </div>
-
-                                    <div className="space-y-1.5">
-                                        <Label className="text-slate-500 dark:text-white/60">Investimento ADS (Total)</Label>
-                                        <div className="relative">
-                                            <span className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 dark:text-white/40 text-sm">R$</span>
-                                            <Input
-                                                type="number"
-                                                placeholder="0"
-                                                value={ads || ''}
-                                                onChange={(e) => setAds(Number(e.target.value))}
-                                                className="pl-8 bg-slate-100 dark:bg-[#050505] border-slate-200 dark:border-white/10 hover:border-slate-300 dark:hover:border-white/20 focus:border-slate-400 dark:focus:border-white/30 transition-colors font-mono text-slate-900 dark:text-[#ededed]"
-                                            />
-                                        </div>
-                                    </div>
-
-                                    <div className="space-y-1.5">
-                                        <Label className="text-slate-500 dark:text-white/60">Outros Custos (Total)</Label>
-                                        <div className="relative">
-                                            <span className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 dark:text-white/40 text-sm">R$</span>
-                                            <Input
-                                                type="number"
-                                                placeholder="0"
-                                                value={otherCosts || ''}
-                                                onChange={(e) => setOtherCosts(Number(e.target.value))}
-                                                className="pl-8 bg-slate-100 dark:bg-[#050505] border-slate-200 dark:border-white/10 hover:border-slate-300 dark:hover:border-white/20 focus:border-slate-400 dark:focus:border-white/30 transition-colors font-mono text-slate-900 dark:text-[#ededed]"
-                                            />
-                                        </div>
+                                {/* Input Volume */}
+                                <div className="space-y-1.5">
+                                    <Label className="text-xs text-muted-foreground">Volume de Vendas Mensal Estimado</Label>
+                                    <div className="relative">
+                                        <span className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground text-xs font-mono font-bold">
+                                            UN
+                                        </span>
+                                        <Input 
+                                            type="number"
+                                            value={volume}
+                                            onChange={(e) => setVolume(Number(e.target.value))}
+                                            className="pl-9 h-9 text-xs font-mono font-bold bg-background border-border shadow-2xs" 
+                                        />
                                     </div>
                                 </div>
                             </div>
                         </div>
 
-                        {/* Coluna da Direita: Painel de Resultados */}
-                        <div className="lg:col-span-8">
-                            <div className="bg-white dark:bg-[#0a0a0a] border border-slate-200 dark:border-white/10 rounded-2xl p-6 lg:p-8 h-full flex flex-col">
-                                <div className="flex-1 space-y-8">
+                        {/* Card: Custos da Mercadoria & Operação */}
+                        <div className="bg-card border border-border rounded-xl p-4 shadow-2xs space-y-3">
+                            <h3 className="font-bold text-xs uppercase tracking-wider text-muted-foreground flex items-center gap-2">
+                                <Boxes className="w-3.5 h-3.5 text-primary" />
+                                <span>3. Custos & Deduções</span>
+                            </h3>
 
-                                    {/* Efeito sutil no canto do card de resultados */}
-                                    <div className="absolute top-0 right-0 w-64 h-64 bg-[#0070f3]/5 rounded-full blur-[80px] pointer-events-none" />
-
-                                    {/* 1. Métricas Principais (Grid de Cards) */}
-                                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-
-                                        {/* Destaque Maior: Lucro Mensal */}
-                                        <div className="sm:col-span-1 sm:row-span-2 bg-slate-100 dark:bg-[#050505] border border-slate-100 dark:border-white/5 rounded-xl p-4 flex flex-col hover:bg-slate-200/50 dark:hover:bg-white/[0.02] transition-colors relative overflow-hidden group">
-                                            <div className="absolute bottom-0 right-0 w-32 h-32 bg-[#4ade80]/10 rounded-full blur-[40px] opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none" />
-
-                                            <div className="mb-4 relative z-10">
-                                                <p className="text-slate-500 dark:text-white/60 text-[11px] font-semibold mb-1">Lucro Total Estimado</p>
-                                                <p className={cn(
-                                                    "font-mono text-[26px] font-bold tracking-tight mt-2 whitespace-nowrap",
-                                                    simulation.netProfit >= 0 ? "text-[#0070f3]" : "text-[#f43f5e]"
-                                                )}>
-                                                    {formatCurrency(simulation.netProfit)}
-                                                </p>
-                                                <p className="text-slate-400 dark:text-white/40 text-[10px] uppercase tracking-widest mt-2 flex items-center gap-1.5">
-                                                    Margem:
-                                                    <span className={cn(
-                                                        "font-bold",
-                                                        simulation.marginPct >= 0 ? "text-[#4ade80]" : "text-[#f43f5e]"
-                                                    )}>
-                                                        {simulation.marginPct.toFixed(1)}%
-                                                    </span>
-                                                </p>
-                                            </div>
-
-                                            <div className="mt-auto relative z-10">
-                                                <p className="text-slate-500 dark:text-white/60 text-[11px] font-semibold mb-2">Volume Vendido</p>
-                                                <p className="font-mono text-xl font-medium text-[#0070f3] tabular-nums">{simulation.volume}</p>
-                                                <p className="text-slate-400 dark:text-white/30 text-[9px] uppercase tracking-widest mt-1">Unidades</p>
-                                            </div>
-                                        </div>
-
-                                        <div className="bg-slate-100 dark:bg-[#050505] border border-slate-100 dark:border-white/5 rounded-xl px-4 py-2 hover:bg-slate-200/50 dark:hover:bg-white/[0.02] transition-colors">
-                                            <p className="text-slate-500 dark:text-white/60 text-[11px] font-semibold mb-1">Comissão e Frete</p>
-                                            <p className="font-mono text-xl font-medium text-[#f43f5e] tabular-nums">{formatCurrency(simulation.commissionCost + simulation.freightCost)}</p>
-                                            <p className="text-slate-400 dark:text-white/30 text-[9px] uppercase tracking-widest mt-1">Custo Total de Venda</p>
-                                        </div>
-
-                                        <div className="bg-slate-100 dark:bg-[#050505] border border-slate-100 dark:border-white/5 rounded-xl px-4 py-2 hover:bg-slate-200/50 dark:hover:bg-white/[0.02] transition-colors">
-                                            <p className="text-slate-500 dark:text-white/60 text-[11px] font-semibold mb-1">Custo de Produto (CMV)</p>
-                                            <p className="font-mono text-xl font-medium text-[#f43f5e] tabular-nums">{formatCurrency(simulation.totalCmv)}</p>
-                                            <p className="text-slate-400 dark:text-white/30 text-[9px] uppercase tracking-widest mt-1">Custo da Mercadoria</p>
-                                        </div>
-
-                                        <div className="bg-slate-100 dark:bg-[#050505] border border-slate-100 dark:border-white/5 rounded-xl px-4 py-2 hover:bg-slate-200/50 dark:hover:bg-white/[0.02] transition-colors">
-                                            <p className="text-slate-500 dark:text-white/60 text-[11px] font-semibold mb-1">Outros Custos</p>
-                                            <p className="font-mono text-xl font-medium text-[#f43f5e] tabular-nums">{formatCurrency(simulation.otherCostTotal + simulation.adsCost)}</p>
-                                            <p className="text-slate-400 dark:text-white/30 text-[9px] uppercase tracking-widest mt-1">ADS + Variados</p>
-                                        </div>
-
-                                        <div className="bg-slate-100 dark:bg-[#050505] border border-slate-100 dark:border-white/5 rounded-xl px-4 py-2 hover:bg-slate-200/50 dark:hover:bg-white/[0.02] transition-colors">
-                                            <p className="text-slate-500 dark:text-white/60 text-[11px] font-semibold mb-1">Logística e Impostos</p>
-                                            <p className="font-mono text-xl font-medium text-[#f43f5e] tabular-nums">{formatCurrency(simulation.logisticsCost + simulation.taxCost)}</p>
-                                            <p className="text-slate-400 dark:text-white/30 text-[9px] uppercase tracking-widest mt-1">Impostos: {formatCurrency(simulation.taxCost)}</p>
-                                        </div>
+                            <div className="grid grid-cols-2 gap-2.5">
+                                {/* CMV */}
+                                <div className="space-y-1.5">
+                                    <Label className="text-[11px] text-muted-foreground">Custo Unit. (CMV)</Label>
+                                    <div className="relative">
+                                        <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-muted-foreground text-xs font-mono">R$</span>
+                                        <Input 
+                                            type="number"
+                                            step="0.01"
+                                            value={cmv}
+                                            onChange={(e) => setCmv(Number(e.target.value))}
+                                            className="pl-8 h-8 text-xs font-mono bg-background border-border shadow-2xs" 
+                                        />
                                     </div>
+                                </div>
 
-
-
-                                    {/* 2. Detalhamento de Custos */}
-                                    <div className="relative space-y-4 flex-1">
-
-                                        {/* LOGO BACKGROUND WATERMARK */}
-                                        {marketplace !== 'GERAL' && (
-                                            <div className="absolute inset-0 flex items-center justify-center opacity-[0.05] dark:opacity-[0.15] pointer-events-none z-0 overflow-hidden mix-blend-multiply dark:mix-blend-screen">
-                                                <img
-                                                    src={
-                                                        marketplace === 'ML' ? '/logos/mercado-libre.svg' :
-                                                            marketplace === 'SHOPEE' ? '/logos/shopee.svg' :
-                                                                marketplace === 'AMAZON' ? '/logos/amazon.svg' :
-                                                                    '/logos/magalu.svg'
-                                                    }
-                                                    alt="Watermark"
-                                                    className={cn(
-                                                        "w-72 h-72 object-contain",
-                                                        marketplace === 'ML' ? "grayscale dark:invert" : "brightness-0 dark:invert"
-                                                    )}
-                                                />
-                                            </div>
-                                        )}
-
-                                        <h3 className="text-sm font-semibold text-slate-700 dark:text-white/80 mb-6 relative z-10">Detalhamento de Custos</h3>
-
-                                        <div className="space-y-4 relative z-10">
-                                            {[
-                                                { label: `Comissão (${(commissionRate * 100).toFixed(0)}%)`, value: simulation.commissionCost },
-                                                { label: `Frete (${(freightRate * 100).toFixed(0)}%)`, value: simulation.freightCost },
-                                                { label: `Impostos (${(taxRate * 100).toFixed(0)}%)`, value: simulation.taxCost },
-                                                { label: 'CMV (Custo Produto)', value: simulation.totalCmv },
-                                                { label: 'ADS (Investimento)', value: simulation.adsCost },
-                                                { label: 'Outros Custos', value: simulation.otherCostTotal },
-                                                { label: 'Crédito ICMS', value: simulation.totalTaxCredit, isCredit: true }
-                                            ].map((item, idx) => {
-                                                const percent = simulation.totalCosts > 0 ? (Math.abs(item.value) / simulation.totalCosts) * 100 : 0;
-                                                return (
-                                                    <div key={idx} className="group">
-                                                        <div className="flex justify-between items-center text-xs mb-1.5">
-                                                            <span className={item.isCredit ? "text-[#4ade80]" : "text-slate-500 dark:text-white/50"}>{item.label}</span>
-                                                            <span className={cn("font-mono tabular-nums", item.isCredit ? "text-[#4ade80]" : "text-slate-700 dark:text-white/80")}>
-                                                                {item.isCredit ? "+" : ""}{formatCurrency(item.value)}
-                                                            </span>
-                                                        </div>
-                                                        {/* Barra de Progresso Customizada Vercel Style */}
-                                                        {!item.isCredit && (
-                                                            <div className="h-1 bg-slate-100 dark:bg-[#050505] rounded-full overflow-hidden border border-slate-100 dark:border-white/5">
-                                                                <motion.div
-                                                                    initial={{ width: 0 }}
-                                                                    animate={{ width: `${percent}%` }}
-                                                                    transition={{ duration: 0.5, ease: 'easeOut' }}
-                                                                    className="h-full bg-[#0070f3]"
-                                                                />
-                                                            </div>
-                                                        )}
-                                                    </div>
-                                                )
-                                            })}
-
-                                            <div className="pt-2 flex justify-between items-center text-xs font-medium">
-                                                <span className="text-slate-500 dark:text-white/60">Custos Totais</span>
-                                                <span className="font-mono text-[#f43f5e] tabular-nums">{formatCurrency(simulation.totalCosts)}</span>
-                                            </div>
-                                        </div>
+                                {/* Crédito ICMS */}
+                                <div className="space-y-1.5">
+                                    <Label className="text-[11px] text-emerald-600 dark:text-emerald-400">Créd. ICMS (Unit.)</Label>
+                                    <div className="relative">
+                                        <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-emerald-600 dark:text-emerald-400 text-xs font-mono">R$</span>
+                                        <Input 
+                                            type="number"
+                                            step="0.01"
+                                            value={effectiveTaxCredit}
+                                            onChange={(e) => {
+                                                const value = Number(e.target.value)
+                                                if (selectedSku) setTaxCreditOverride(value)
+                                                else setTaxCredit(value)
+                                            }}
+                                            className="pl-8 h-8 text-xs font-mono font-bold text-emerald-600 dark:text-emerald-400 bg-background border-emerald-500/30 shadow-2xs" 
+                                        />
                                     </div>
+                                </div>
 
+                                {/* ADS */}
+                                <div className="space-y-1.5">
+                                    <Label className="text-[11px] text-muted-foreground">Invest. ADS (Total)</Label>
+                                    <div className="relative">
+                                        <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-muted-foreground text-xs font-mono">R$</span>
+                                        <Input 
+                                            type="number"
+                                            value={ads}
+                                            onChange={(e) => setAds(Number(e.target.value))}
+                                            className="pl-8 h-8 text-xs font-mono bg-background border-border shadow-2xs" 
+                                        />
+                                    </div>
+                                </div>
+
+                                {/* Outros Custos */}
+                                <div className="space-y-1.5">
+                                    <Label className="text-[11px] text-muted-foreground">Outros Custos (Tot.)</Label>
+                                    <div className="relative">
+                                        <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-muted-foreground text-xs font-mono">R$</span>
+                                        <Input 
+                                            type="number"
+                                            value={otherCosts}
+                                            onChange={(e) => setOtherCosts(Number(e.target.value))}
+                                            className="pl-8 h-8 text-xs font-mono bg-background border-border shadow-2xs" 
+                                        />
+                                    </div>
                                 </div>
                             </div>
                         </div>
+
                     </div>
+
+                    {/* Coluna da Direita (8 cols): Painel de Resultados & Economia */}
+                    <div className="lg:col-span-8 space-y-4">
+
+                        {/* 1. Hero KPI Cards do Cenário */}
+                        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+
+                            {/* Lucro Total Estimado */}
+                            <div className="bg-card border border-border rounded-xl p-3.5 shadow-2xs space-y-1 relative overflow-hidden">
+                                <div className="flex justify-between items-start">
+                                    <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">Lucro Líquido (Mês)</span>
+                                    <MarginBadge value={simulation.marginPct} suffix="% margem" />
+                                </div>
+                                <div className={cn(
+                                    "text-xl font-bold font-display tabular-nums pt-1",
+                                    simulation.netProfit >= 0 ? "text-emerald-600 dark:text-emerald-400" : "text-rose-600 dark:text-rose-400"
+                                )}>
+                                    {formatCurrency(simulation.netProfit)}
+                                </div>
+                                <p className="text-[10px] text-muted-foreground">
+                                    Receita: {formatCurrency(simulation.grossRevenue)}
+                                </p>
+                            </div>
+
+                            {/* Lucro Unitário por Venda */}
+                            <div className="bg-card border border-border rounded-xl p-3.5 shadow-2xs space-y-1">
+                                <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">Lucro por Unidade</span>
+                                <div className={cn(
+                                    "text-xl font-bold font-display tabular-nums pt-1",
+                                    simulation.profitPerUnit >= 0 ? "text-foreground" : "text-rose-600 dark:text-rose-400"
+                                )}>
+                                    {formatCurrency(simulation.profitPerUnit)}
+                                </div>
+                                <p className="text-[10px] text-muted-foreground">
+                                    Custo total: {formatCurrency(simulation.costPerUnit)}/un
+                                </p>
+                            </div>
+
+                            {/* Ponto de Equilíbrio */}
+                            <div className="bg-card border border-border rounded-xl p-3.5 shadow-2xs space-y-1">
+                                <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">Break-Even Point</span>
+                                <div className="text-xl font-bold font-display text-foreground tabular-nums pt-1">
+                                    {simulation.breakEven} <span className="text-xs font-normal text-muted-foreground">unidades</span>
+                                </div>
+                                <p className="text-[10px] text-muted-foreground">
+                                    Mínimo para zerar custos
+                                </p>
+                            </div>
+
+                            {/* Receita Projetada Anual */}
+                            <div className="bg-card border border-border rounded-xl p-3.5 shadow-2xs space-y-1">
+                                <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">Receita Anualizada</span>
+                                <div className="text-xl font-bold font-display text-foreground tabular-nums pt-1">
+                                    {formatCurrency(simulation.annualRevenue)}
+                                </div>
+                                <p className="text-[10px] text-muted-foreground">
+                                    Projeção 12m ({simulation.volume * 12} un)
+                                </p>
+                            </div>
+
+                        </div>
+
+                        {/* 2. Seletor de Marketplace & Comparador */}
+                        <div className="bg-card border border-border rounded-xl p-4 shadow-2xs space-y-3">
+                            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+                                <div>
+                                    <h3 className="text-xs font-bold uppercase tracking-wider text-foreground font-display flex items-center gap-2">
+                                        <Store className="w-3.5 h-3.5 text-primary" />
+                                        <span>Canal de Venda & Marketplace</span>
+                                    </h3>
+                                    <p className="text-[11px] text-muted-foreground mt-0.5">
+                                        Taxas aplicadas: Comissão {(commissionRate * 100).toFixed(1)}% • Frete {(freightRate * 100).toFixed(1)}%
+                                    </p>
+                                </div>
+
+                                {/* Botão Comparar */}
+                                <button
+                                    type="button"
+                                    onClick={() => setIsCompareMode(!isCompareMode)}
+                                    className={cn(
+                                        "px-3 py-1.5 rounded-lg text-xs font-semibold border transition-all flex items-center gap-1.5 cursor-pointer shadow-2xs self-start sm:self-auto",
+                                        isCompareMode 
+                                            ? "bg-foreground text-background border-transparent" 
+                                            : "bg-muted/40 text-muted-foreground hover:text-foreground border-border"
+                                    )}
+                                >
+                                    <Scale className="w-3.5 h-3.5" />
+                                    <span>{isCompareMode ? "Ocultar Comparativo" : "Comparar Todos os Canais"}</span>
+                                </button>
+                            </div>
+
+                            {/* Botões dos Canais */}
+                            <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
+                                {MARKETPLACE_OPTIONS.map(mkt => {
+                                    const isSelected = marketplace === mkt.id
+                                    return (
+                                        <button
+                                            key={mkt.id}
+                                            type="button"
+                                            onClick={() => setMarketplace(mkt.id)}
+                                            className={cn(
+                                                "h-10 px-2.5 rounded-lg border text-xs font-semibold transition-all flex items-center justify-center gap-2 cursor-pointer shadow-2xs",
+                                                isSelected
+                                                    ? mkt.activeStyles
+                                                    : "bg-card border-border text-muted-foreground hover:text-foreground hover:bg-muted/40",
+                                                mkt.bg
+                                            )}
+                                        >
+                                            {mkt.logo ? (
+                                                <Image
+                                                    src={mkt.logo} 
+                                                    alt={mkt.label} 
+                                                    width={90}
+                                                    height={24}
+                                                    className="h-5.5 w-auto max-w-[85px] object-contain transition-transform duration-200" 
+                                                />
+                                            ) : (
+                                                <span>{mkt.label}</span>
+                                            )}
+                                        </button>
+                                    )
+                                })}
+                            </div>
+
+                            {/* Comparador Expandido */}
+                            {isCompareMode && (
+                                <div className="p-3.5 bg-muted/20 rounded-xl border border-border space-y-2.5 animate-in slide-in-from-top-2 duration-300">
+                                    <div className="flex items-center justify-between">
+                                        <h4 className="text-xs font-bold text-foreground font-display">Matriz Comparativa de Lucratividade</h4>
+                                        <span className="text-[10px] text-muted-foreground font-mono">
+                                            Preço: {formatCurrency(simulation.activePrice)} ({volume} un)
+                                        </span>
+                                    </div>
+
+                                    <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
+                                        {['GERAL', 'ML', 'SHOPEE', 'AMAZON', 'MAGALU'].map(mkt => {
+                                            const { comm, fr } = getMarketplaceRates(mkt)
+                                            const gRev = volume * simulation.activePrice
+                                            const cCost = gRev * comm
+                                            const fCost = gRev * fr
+                                            const tCmv = cmv * volume
+                                            const tLog = volume * logisticsPerUnit
+                                            const tTax = gRev * taxRate
+                                            const tOther = ads + otherCosts
+                                            const tCredit = effectiveTaxCredit * volume
+
+                                            const totalC = tCmv + cCost + fCost + tLog + tTax + tOther
+                                            const nProfit = gRev - totalC + tCredit
+                                            const mPct = gRev > 0 ? (nProfit / gRev) * 100 : 0
+
+                                            return (
+                                                <div 
+                                                    key={mkt} 
+                                                    className={cn(
+                                                        "p-2.5 rounded-lg border text-xs space-y-1",
+                                                        marketplace === mkt ? "bg-card border-primary shadow-2xs" : "bg-card/60 border-border"
+                                                    )}
+                                                >
+                                                    <div className="flex justify-between items-center text-[10px] font-bold text-muted-foreground uppercase">
+                                                        <span>{mkt}</span>
+                                                        <span className={cn(mPct >= 15 ? "text-emerald-600" : "text-amber-600")}>{mPct.toFixed(1)}%</span>
+                                                    </div>
+                                                    <div className={cn("font-mono font-bold text-xs truncate", nProfit >= 0 ? "text-foreground" : "text-rose-600")}>
+                                                        {formatCurrency(nProfit)}
+                                                    </div>
+                                                    <div className="text-[10px] text-muted-foreground font-mono">
+                                                        Taxas: {((comm + fr) * 100).toFixed(0)}%
+                                                    </div>
+                                                </div>
+                                            )
+                                        })}
+                                    </div>
+                                </div>
+                            )}
+                        </div>
+
+                        {/* 3. Detalhamento de Custos (Waterfall Progress Breakdown) */}
+                        <div className="bg-card border border-border rounded-xl p-4 shadow-2xs space-y-3">
+                            <div className="flex items-center justify-between">
+                                <h3 className="text-xs font-bold uppercase tracking-wider text-foreground font-display flex items-center gap-2">
+                                    <SlidersHorizontal className="w-3.5 h-3.5 text-primary" />
+                                    <span>Composição e Detalhamento da Receita</span>
+                                </h3>
+                                <span className="text-xs font-mono font-bold text-foreground">
+                                    Total Custos: <strong className="text-rose-600 dark:text-rose-400">{formatCurrency(simulation.totalCosts)}</strong>
+                                </span>
+                            </div>
+
+                            <div className="space-y-3 pt-1 text-xs">
+                                {[
+                                    { label: `Comissão do Canal (${(commissionRate * 100).toFixed(1)}%)`, value: simulation.commissionCost, color: "bg-rose-500" },
+                                    { label: `Frete Retido (${(freightRate * 100).toFixed(1)}%)`, value: simulation.freightCost, color: "bg-amber-500" },
+                                    { label: `Tributos & Impostos (${(taxRate * 100).toFixed(1)}%)`, value: simulation.taxCost, color: "bg-orange-500" },
+                                    { label: 'Custo da Mercadoria (CMV)', value: simulation.totalCmv, color: "bg-zinc-600 dark:bg-zinc-400" },
+                                    { label: 'Investimento em Tráfego (ADS)', value: simulation.adsCost, color: "bg-blue-500" },
+                                    { label: 'Manuseio e Logística de Pedidos', value: simulation.logisticsCost, color: "bg-indigo-500" },
+                                    { label: 'Outros Custos Fixos/Operacionais', value: simulation.otherCostTotal, color: "bg-zinc-400" },
+                                    { label: 'Crédito de ICMS (Abatimento)', value: simulation.totalTaxCredit, isCredit: true, color: "bg-emerald-500" }
+                                ].map((item, idx) => {
+                                    const percentOfRevenue = simulation.grossRevenue > 0 ? (Math.abs(item.value) / simulation.grossRevenue) * 100 : 0
+
+                                    return (
+                                        <div key={idx} className="space-y-1">
+                                            <div className="flex justify-between items-center">
+                                                <span className={cn("font-medium text-[11px]", item.isCredit ? "text-emerald-700 dark:text-emerald-300 font-semibold" : "text-muted-foreground")}>
+                                                    {item.label}
+                                                </span>
+                                                <div className="flex items-center gap-2 font-mono">
+                                                    <span className="text-[10px] text-muted-foreground">({percentOfRevenue.toFixed(1)}%)</span>
+                                                    <span className={cn("font-bold tabular-nums text-xs", item.isCredit ? "text-emerald-600 dark:text-emerald-400" : "text-foreground")}>
+                                                        {item.isCredit ? "+" : "-"}{formatCurrency(item.value)}
+                                                    </span>
+                                                </div>
+                                            </div>
+
+                                            {!item.isCredit && (
+                                                <div className="h-1.5 w-full bg-muted rounded-full overflow-hidden">
+                                                    <motion.div 
+                                                        initial={{ width: 0 }}
+                                                        animate={{ width: `${Math.min(100, percentOfRevenue)}%` }}
+                                                        transition={{ duration: 0.4, ease: 'easeOut' }}
+                                                        className={cn("h-full rounded-full", item.color)} 
+                                                    />
+                                                </div>
+                                            )}
+                                        </div>
+                                    )
+                                })}
+
+                                <div className="pt-2.5 border-t border-border flex justify-between items-center font-bold text-xs sm:text-sm">
+                                    <span className="text-foreground font-display">Margem Líquida Final (Resultado)</span>
+                                    <span className={cn("font-mono text-sm sm:text-base tabular-nums", simulation.netProfit >= 0 ? "text-emerald-600 dark:text-emerald-400" : "text-rose-600 dark:text-rose-400")}>
+                                        {formatCurrency(simulation.netProfit)} ({simulation.marginPct.toFixed(1)}%)
+                                    </span>
+                                </div>
+                            </div>
+                        </div>
+
+                    </div>
+
                 </div>
 
-                <DialogFooter className="bg-slate-50 border-t border-slate-200 p-4 mt-auto">
-                    <Button variant="outline" onClick={() => onOpenChange(false)}>
+                <DialogFooter className="flex items-center justify-end gap-2 pt-4 border-t border-border mt-4">
+                    <Button 
+                        type="button" 
+                        variant="outline" 
+                        size="sm" 
+                        onClick={() => onOpenChange(false)}
+                        className="h-8 px-3 text-xs font-medium rounded-lg border-border hover:bg-muted/50 cursor-pointer"
+                    >
                         Cancelar
                     </Button>
-                    <Button onClick={handleSave} className="bg-[#0070f3] text-white hover:bg-[#0070f3]/90">
+                    <Button 
+                        type="button" 
+                        size="sm" 
+                        onClick={handleSave} 
+                        className="h-8 px-3.5 text-xs font-semibold rounded-lg bg-foreground text-background hover:bg-foreground/90 shadow-2xs gap-1.5 cursor-pointer"
+                    >
                         Salvar e Aplicar na Luneta
                     </Button>
                 </DialogFooter>

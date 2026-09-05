@@ -1,6 +1,7 @@
 'use client'
 
 import { useState, useCallback, useRef, useEffect } from 'react'
+import { Pencil } from 'lucide-react'
 import { cn } from '@/lib/utils'
 
 interface DailyInputCellProps {
@@ -62,16 +63,6 @@ export function DailyInputCell({
     setIsDirty(false)
   }, [localValue, isDirty, onCommit, type])
 
-  const className = cn(
-    'w-full h-8 rounded border text-xs px-2 font-mono font-bold outline-none transition-colors',
-    'focus:border-[#0070f3] focus:ring-1 focus:ring-[#0070f3]',
-    type === 'spent' && isOverBudget
-      ? 'border-rose-300 bg-rose-50 text-rose-600'
-      : type === 'spent' && isDirty
-        ? 'border-orange-300 bg-orange-50 text-orange-600'
-        : 'border-slate-200 bg-white text-slate-900 placeholder:text-slate-400'
-  )
-
   const formattedDisplay = () => {
     const num = parseFloat(localValue)
     if (Number.isNaN(num) || num === 0) {
@@ -84,7 +75,7 @@ export function DailyInputCell({
 
   return (
     <div className="flex flex-col gap-1 min-w-0 flex-1">
-      <span className="text-[9px] font-bold text-slate-400 uppercase tracking-wider block truncate">
+      <span className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider block truncate">
         {label}
       </span>
       {isFocused ? (
@@ -95,16 +86,26 @@ export function DailyInputCell({
           value={localValue}
           onChange={handleChange}
           onBlur={handleBlur}
-          className={className}
+          className={cn(
+            'w-full h-8 px-2 rounded-lg border text-xs font-mono font-bold outline-none transition-all shadow-2xs',
+            'bg-background text-foreground border-primary ring-2 ring-primary/20',
+            type === 'spent' && isOverBudget && 'border-destructive ring-destructive/20 text-destructive',
+            type === 'spent' && isDirty && 'border-amber-500 ring-amber-500/20 text-amber-600 dark:text-amber-400'
+          )}
           placeholder="0"
         />
       ) : (
         <div
           onClick={() => setIsFocused(true)}
-          className="text-sm font-bold text-slate-800 cursor-pointer hover:bg-slate-50 transition-colors"
+          className={cn(
+            'w-full h-8 px-2 rounded-lg border border-border/80 bg-background hover:border-primary/40 hover:bg-muted/20 text-foreground font-mono text-xs font-bold flex items-center justify-between cursor-pointer transition-all shadow-2xs group',
+            type === 'spent' && isOverBudget && 'border-destructive/40 bg-destructive/5 text-destructive',
+            type === 'spent' && isDirty && 'border-amber-500/40 bg-amber-500/5 text-amber-600 dark:text-amber-400'
+          )}
           title="Clique para editar"
         >
-          {formattedDisplay()}
+          <span className="truncate">{formattedDisplay()}</span>
+          <Pencil className="w-2.5 h-2.5 text-muted-foreground/40 group-hover:text-primary group-hover:opacity-100 opacity-0 transition-all shrink-0 ml-1" />
         </div>
       )}
     </div>

@@ -1,11 +1,11 @@
 "use client";
 
 import React, { useState, useEffect, useCallback } from "react";
-import Link from "next/link";
 import api from "@/services/api";
 import { toast } from "sonner";
 import { Loader2, Calendar, Plus, Download, Save, DollarSign, BarChart3, Sparkles } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { PageHeader, PageShell } from "@/components/layout/page";
 import { cn } from "@/lib/utils";
 import { 
   SOPSheet, SOPMatrixResponse, SOPMatrixRow, SOPMonthData, NalaSOPAnalysisResponse, NalaMonthlyAdjustment, SOPConsolidatedMonthTotal
@@ -448,19 +448,8 @@ export default function SOPExplorer() {
     }
   };
 
-  return (
-    <div className="relative text-foreground animate-in fade-in duration-500 bg-transparent min-w-0 w-full mx-auto space-y-6">
-      {/* ── 1. Header & Controls (Padronizado com os outros módulos) ── */}
-      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 flex-wrap">
-        <div>
-          <h1 className="text-xl font-bold tracking-tight text-foreground font-display">
-            Planejamento S&OP
-          </h1>
-        </div>
-
-        <div className="flex items-center gap-2.5 flex-wrap">
-          {activeSheet && mainViewMode === "matrix" && (
-            <>
+  const matrixActions = activeSheet && mainViewMode === "matrix" ? (
+    <>
               {/* Nala AI Planning Copilot Trigger */}
               <NalaPlanningTriggerButton 
                 onClick={() => {
@@ -498,14 +487,17 @@ export default function SOPExplorer() {
                 {isSaving ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Save className="w-3.5 h-3.5" />}
                 <span>{isSaving ? "Salvando..." : pendingUpdates.size > 0 ? `Salvar (${pendingUpdates.size})` : "Salvar"}</span>
               </Button>
-            </>
-          )}
-        </div>
-      </div>
+    </>
+  ) : undefined;
 
-      {/* ── 2. Standard Sub-Navigation Tabs (Underline Tab Bar) ── */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-border">
-        <div className="flex items-center gap-6 overflow-x-auto -mb-px">
+  return (
+    <PageShell className="animate-in fade-in duration-500">
+      <PageHeader title="Planejamento S&OP" actions={matrixActions} />
+
+      <div className="space-y-6">
+        {/* ── 2. Standard Sub-Navigation Tabs (Underline Tab Bar) ── */}
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-border">
+          <div className="flex items-center gap-6 overflow-x-auto -mb-px">
           <button
             type="button"
             onClick={() => setMainViewMode("cashflow")}
@@ -547,11 +539,11 @@ export default function SOPExplorer() {
             <Calendar className={cn("w-4 h-4", mainViewMode === "matrix" ? "text-primary" : "text-muted-foreground")} />
             <span>Matriz S&OP</span>
           </button>
+          </div>
         </div>
-      </div>
 
-      {/* Main Content Area */}
-      <div className="space-y-4 w-full">
+        {/* Main Content Area */}
+        <div className="space-y-4 w-full">
         {mainViewMode === "overview" ? (
           <SOPGeneralOverview />
         ) : mainViewMode === "cashflow" ? (
@@ -575,7 +567,7 @@ export default function SOPExplorer() {
               />
             )}
 
-            <div className="border border-border rounded-xl bg-card shadow-2xs overflow-hidden flex flex-col">
+            <div className="border border-border rounded-lg bg-card shadow-2xs overflow-hidden flex flex-col">
               <SOPTabBar 
                 sheets={sheets}
                 activeSheetId={activeSheetId}
@@ -628,28 +620,29 @@ export default function SOPExplorer() {
             )}
           </div>
         )}
-      </div>
+        </div>
 
-      {activeSheetId && (
-        <AddProductDialog 
-          isOpen={isAddProductOpen}
-          onClose={() => setIsAddProductOpen(false)}
-          sheetId={activeSheetId}
-          onAdded={() => loadMatrix()}
+        {activeSheetId && (
+          <AddProductDialog
+            isOpen={isAddProductOpen}
+            onClose={() => setIsAddProductOpen(false)}
+            sheetId={activeSheetId}
+            onAdded={() => loadMatrix()}
+          />
+        )}
+
+        {/* Nala Planning & S&OP Side Drawer */}
+        <NalaPlanningDrawer
+          open={isNalaDrawerOpen}
+          onOpenChange={setIsNalaDrawerOpen}
+          analysisData={nalaAnalysis}
+          onAcceptProposal={handleAcceptNalaProposal}
+          onRejectProposal={handleRejectNalaProposal}
+          onRunAnalysis={handleRunNalaAnalysis}
+          isLoading={isNalaLoading}
+          isProposalApplied={!isNalaPreviewActive && nalaAnalysis !== null}
         />
-      )}
-
-      {/* Nala Planning & S&OP Side Drawer */}
-      <NalaPlanningDrawer 
-        open={isNalaDrawerOpen} 
-        onOpenChange={setIsNalaDrawerOpen}
-        analysisData={nalaAnalysis}
-        onAcceptProposal={handleAcceptNalaProposal}
-        onRejectProposal={handleRejectNalaProposal}
-        onRunAnalysis={handleRunNalaAnalysis}
-        isLoading={isNalaLoading}
-        isProposalApplied={!isNalaPreviewActive && nalaAnalysis !== null}
-      />
-    </div>
+      </div>
+    </PageShell>
   );
 }

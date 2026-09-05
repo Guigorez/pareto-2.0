@@ -24,6 +24,7 @@ import { useProductProfileCatalog } from "@/hooks/use-product-profile"
 import { ManageGroupsDrawer } from "@/components/modules/inventory/ManageGroupsDrawer"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
+import { PageShell, PageHeader, KpiGrid, KpiCard, DataTableShell } from "@/components/layout/page"
 
 export default function InventoryPage() {
     const { data: inventoryItems, isLoading: isInvLoading, error: invError } = useInventory(2000)
@@ -183,112 +184,17 @@ export default function InventoryPage() {
     }
 
     return (
-        <div className="space-y-4 animate-in fade-in duration-500 md:space-y-6 pb-[env(safe-area-inset-bottom)]">
+        <PageShell>
             {/* Header */}
-            <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
-                <div>
-                    <h1 className="text-xl font-bold tracking-tight text-slate-950 dark:text-white md:text-[26px]">Inventário & Estratégia</h1>
-                    <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">Gerencie produtos, portfólio e avalie a saúde operacional do estoque.</p>
-                </div>
-            </div>
-
-            {/* 4 Standardized KPI Cards - Matching Vendas standard */}
-            <div className="grid grid-cols-2 gap-3 w-full items-stretch sm:grid-cols-2 sm:gap-3.5 lg:grid-cols-4">
-                
-                {/* 1. Catálogo Ativo */}
-                <div className="flex flex-col justify-between bg-card border border-border rounded-lg overflow-hidden shadow-2xs">
-                    <div className="px-4 py-2.5 bg-muted/20 border-b border-border flex items-center justify-between shrink-0">
-                        <span className="text-xs font-medium text-muted-foreground">Catálogo Ativo</span>
-                    </div>
-                    <div className="p-4 flex-1 flex flex-col justify-between">
-                        <div className="break-words text-xl font-bold tracking-tight text-foreground font-display tabular-nums sm:text-2xl">
-                            {fmt(totalSkus)}
-                        </div>
-                    </div>
-                </div>
-
-                {/* 2. Volume Físico */}
-                <div className="flex flex-col justify-between bg-card border border-border rounded-lg overflow-hidden shadow-2xs">
-                    <div className="px-4 py-2.5 bg-muted/20 border-b border-border flex items-center justify-between shrink-0">
-                        <span className="text-xs font-medium text-muted-foreground">Volume Físico</span>
-                    </div>
-                    <div className="p-4 flex-1 flex flex-col justify-between">
-                        <div className="break-words text-xl font-bold tracking-tight text-foreground font-display tabular-nums sm:text-2xl">
-                            {fmt(totalStockUnits)}
-                        </div>
-                    </div>
-                </div>
-
-                {/* 3. CMV */}
-                <div className="flex flex-col justify-between bg-card border border-border rounded-lg overflow-hidden shadow-2xs">
-                    <div className="px-4 py-2.5 bg-muted/20 border-b border-border flex items-center justify-between shrink-0">
-                        <span className="text-xs font-medium text-muted-foreground">CMV</span>
-                    </div>
-                    <div className="p-4 flex-1 flex flex-col justify-between">
-                        <div className="break-words text-xl font-bold tracking-tight text-foreground font-display tabular-nums sm:text-2xl">
-                            {fmtMoney(totalStockValue)}
-                        </div>
-                    </div>
-                </div>
-
-                {/* 4. Vendas (30 dias) */}
-                <div className="flex flex-col justify-between bg-card border border-border rounded-lg overflow-hidden shadow-2xs">
-                    <div className="px-4 py-2.5 bg-muted/20 border-b border-border flex items-center justify-between shrink-0">
-                        <span className="text-xs font-medium text-muted-foreground">Vendas (30 dias)</span>
-                    </div>
-                    <div className="p-4 flex-1 flex flex-col justify-between">
-                        <div className="break-words text-xl font-bold tracking-tight text-foreground font-display tabular-nums sm:text-2xl">
-                            {totalSalesRevenue > 0 ? fmtMoney(totalSalesRevenue) : `${fmt(totalSales30d)} un`}
-                        </div>
-                    </div>
-                </div>
-
-            </div>
-
-            {/* Table Container (Separated & Styled per Reference) */}
-            <div className="bg-card border border-border rounded-lg overflow-hidden shadow-2xs">
-                
-                {/* Top Toolbar */}
-                <div className="flex flex-col gap-3 border-b border-border px-3 py-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:gap-3.5 sm:px-5 sm:py-4">
-                    
-                    {/* Left Actions & Search */}
-                    <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto sm:gap-3">
-                        <div className="w-full sm:w-80">
-                            <Input
-                                placeholder="Filtrar produtos..."
-                                value={searchTerm}
-                                onChange={(e) => {
-                                    setSearchTerm(e.target.value)
-                                    setCurrentPage(1)
-                                }}
-                                className="h-11 px-3 text-sm bg-card border border-border rounded-lg placeholder:text-muted-foreground text-foreground shadow-none w-full sm:h-8 sm:text-xs"
-                            />
-                        </div>
-
-                        {/* PRODUTOS OCULTOS - TOGGLE */}
-                        <label className="flex items-center gap-2 cursor-pointer group ml-1">
-                            <div className="relative">
-                                <input type="checkbox" className="sr-only" checked={showHidden} onChange={(e) => {
-                                    setShowHidden(e.target.checked)
-                                    setCurrentPage(1)
-                                }} />
-                                <div className={`block w-8 h-4.5 rounded-full transition-colors ${showHidden ? 'bg-primary' : 'bg-muted'}`}></div>
-                                <div className={`absolute left-0.5 top-0.5 bg-background w-3.5 h-3.5 rounded-full transition-transform ${showHidden ? 'translate-x-3.5' : 'translate-x-0'}`}></div>
-                            </div>
-                            <span className="text-xs text-muted-foreground group-hover:text-foreground transition-colors flex items-center gap-1">
-                                {showHidden ? <Eye className="w-3.5 h-3.5" /> : <EyeOff className="w-3.5 h-3.5" />}
-                                Ocultos
-                            </span>
-                        </label>
-                    </div>
-
-                    {/* Right Actions */}
-                    <div className="flex w-full items-center gap-2.5 sm:w-auto">
+            <PageHeader
+                title="Inventário & Estratégia"
+                actions={
+                    <>
                         <Button 
-                            size="touch"
+                            size="sm"
                             variant="outline"
                             onClick={() => setIsDrawerOpen(true)}
-                            className="h-11 flex-1 gap-1.5 px-3 text-xs font-medium bg-card border border-border shadow-2xs text-foreground hover:bg-muted/40 rounded-lg cursor-pointer sm:h-8 sm:flex-none"
+                            className="min-h-11 sm:h-8 gap-1.5 px-3 text-xs font-medium bg-card border border-border shadow-2xs text-foreground hover:bg-muted/40 rounded-lg cursor-pointer"
                         >
                             <FolderTree className="w-3.5 h-3.5 text-muted-foreground" />
                             Gerenciar Grupos
@@ -297,11 +203,11 @@ export default function InventoryPage() {
                         {/* COLUNAS SELECTOR DROPDOWN */}
                         <div className="relative">
                             <Button 
-                                size="touch"
+                                size="sm"
                                 variant="outline"
                                 onClick={() => setIsColumnsDropdownOpen(!isColumnsDropdownOpen)}
                                 className={cn(
-                                    "h-11 flex-1 gap-1.5 px-3 text-xs font-medium bg-card border border-border shadow-2xs text-foreground hover:bg-muted/40 rounded-lg cursor-pointer sm:h-8 sm:flex-none",
+                                    "min-h-11 sm:h-8 gap-1.5 px-3 text-xs font-medium bg-card border border-border shadow-2xs text-foreground hover:bg-muted/40 rounded-lg cursor-pointer",
                                     isColumnsDropdownOpen && "bg-muted/60"
                                 )}
                             >
@@ -339,82 +245,249 @@ export default function InventoryPage() {
                                 </>
                             )}
                         </div>
-                    </div>
-                </div>
+                    </>
+                }
+            />
 
-                {/* Table */}
-                <div className="w-full overflow-x-auto">
-                    <table className="min-w-[760px] w-full text-left border-collapse text-xs">
+            {/* 4 Standardized KPI Cards */}
+            <KpiGrid>
+                <KpiCard
+                    title="Catálogo Ativo"
+                    value={fmt(totalSkus)}
+                    subtitle="SKUs cadastrados"
+                />
+                <KpiCard
+                    title="Volume Físico"
+                    value={fmt(totalStockUnits)}
+                    subtitle="Unidades em estoque"
+                />
+                <KpiCard
+                    title="CMV"
+                    value={fmtMoney(totalStockValue)}
+                    subtitle="Custo total em estoque"
+                />
+                <KpiCard
+                    title="Vendas (30 dias)"
+                    value={totalSalesRevenue > 0 ? fmtMoney(totalSalesRevenue) : `${fmt(totalSales30d)} un`}
+                    subtitle={totalSalesRevenue > 0 ? `${fmt(totalSales30d)} un vendidas` : 'Últimos 30 dias'}
+                />
+            </KpiGrid>
+
+            {/* Table Container */}
+            <DataTableShell
+                title="Catálogo de Produtos"
+                count={`${filteredProducts.length} ${filteredProducts.length === 1 ? 'produto encontrado' : 'produtos encontrados'}`}
+                toolbar={
+                    <>
+                        <div className="w-full sm:w-80">
+                            <Input
+                                placeholder="Filtrar produtos..."
+                                value={searchTerm}
+                                onChange={(e) => {
+                                    setSearchTerm(e.target.value)
+                                    setCurrentPage(1)
+                                }}
+                                className="h-8 px-3 text-xs bg-background border border-border rounded-lg placeholder:text-muted-foreground text-foreground shadow-none w-full"
+                            />
+                        </div>
+
+                        {/* PRODUTOS OCULTOS - TOGGLE */}
+                        <label className="flex items-center gap-2 cursor-pointer group">
+                            <div className="relative">
+                                <input type="checkbox" className="sr-only" checked={showHidden} onChange={(e) => {
+                                    setShowHidden(e.target.checked)
+                                    setCurrentPage(1)
+                                }} />
+                                <div className={`block w-8 h-4.5 rounded-full transition-colors ${showHidden ? 'bg-primary' : 'bg-muted'}`}></div>
+                                <div className={`absolute left-0.5 top-0.5 bg-background w-3.5 h-3.5 rounded-full transition-transform ${showHidden ? 'translate-x-3.5' : 'translate-x-0'}`}></div>
+                            </div>
+                            <span className="text-xs text-muted-foreground group-hover:text-foreground transition-colors flex items-center gap-1">
+                                {showHidden ? <Eye className="w-3.5 h-3.5" /> : <EyeOff className="w-3.5 h-3.5" />}
+                                Ocultos
+                            </span>
+                        </label>
+                    </>
+                }
+                footer={
+                    <>
+                        {/* Rows per page */}
+                        <div className="flex items-center gap-2">
+                            <span>Rows per page</span>
+                            <div className="relative">
+                                <button 
+                                    type="button"
+                                    onClick={() => setIsPageSizeDropdownOpen(!isPageSizeDropdownOpen)}
+                                    className={cn(
+                                        "border px-2.5 py-1 rounded-md text-xs font-semibold flex items-center gap-1.5 transition-colors shadow-2xs cursor-pointer",
+                                        isPageSizeDropdownOpen 
+                                            ? "border-primary/40 bg-muted text-foreground" 
+                                            : "border-border bg-card text-foreground hover:bg-muted/50"
+                                    )}
+                                >
+                                    <span>{pageSize}</span>
+                                </button>
+
+                                {isPageSizeDropdownOpen && (
+                                    <>
+                                        <div 
+                                            className="fixed inset-0 z-20" 
+                                            onClick={() => setIsPageSizeDropdownOpen(false)} 
+                                        />
+                                        <div className="absolute left-0 bottom-full mb-1.5 w-24 bg-popover border border-border rounded-lg shadow-xl p-1 z-30 animate-in fade-in zoom-in-95 duration-150 text-popover-foreground">
+                                            {[5, 10, 25, 50].map((size) => (
+                                                <button
+                                                    key={size}
+                                                    type="button"
+                                                    onClick={() => {
+                                                        setPageSize(size)
+                                                        setCurrentPage(1)
+                                                        setIsPageSizeDropdownOpen(false)
+                                                    }}
+                                                    className="w-full flex items-center justify-between px-3 py-1.5 text-xs font-medium text-popover-foreground hover:bg-muted rounded-md transition-colors select-none cursor-pointer"
+                                                >
+                                                    <span>{size}</span>
+                                                    {pageSize === size && (
+                                                        <Check className="w-3.5 h-3.5 text-foreground stroke-[2.5]" />
+                                                    )}
+                                                </button>
+                                            ))}
+                                        </div>
+                                    </>
+                                )}
+                            </div>
+                        </div>
+
+                        {/* Pagination info and buttons */}
+                        <div className="flex items-center gap-3">
+                            <span>
+                                {filteredProducts.length > 0 ? (
+                                    `${startIndex + 1} - ${Math.min(startIndex + pageSize, filteredProducts.length)} of ${filteredProducts.length}`
+                                ) : (
+                                    "0 of 0"
+                                )}
+                            </span>
+
+                            <div className="flex items-center gap-1">
+                                {/* Prev button */}
+                                <button
+                                    onClick={() => setCurrentPage(prev => Math.max(prev - 1, 1))}
+                                    disabled={pageForDisplay === 1}
+                                    className="w-7 h-7 flex items-center justify-center rounded-lg border border-border hover:bg-muted text-foreground disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+                                    aria-label="Página anterior"
+                                >
+                                    <ChevronLeft className="w-3.5 h-3.5" />
+                                </button>
+
+                                {/* Page numbers */}
+                                {Array.from({ length: totalPages }, (_, i) => i + 1)
+                                    .filter(page => page === 1 || page === totalPages || Math.abs(page - pageForDisplay) <= 1)
+                                    .map((page, idx, arr) => {
+                                        const prev = arr[idx - 1]
+                                        const showEllipsis = prev && page - prev > 1
+
+                                        return (
+                                            <Fragment key={page}>
+                                                {showEllipsis && <span className="px-1 text-muted-foreground">...</span>}
+                                                <button
+                                                    onClick={() => setCurrentPage(page)}
+                                                    className={cn(
+                                                        "w-7 h-7 flex items-center justify-center rounded-lg text-xs font-medium transition-colors",
+                                                        pageForDisplay === page
+                                                            ? "border border-border bg-muted text-foreground font-bold"
+                                                            : "border border-transparent hover:bg-muted text-muted-foreground hover:text-foreground"
+                                                    )}
+                                                >
+                                                    {page}
+                                                </button>
+                                            </Fragment>
+                                        )
+                                    })}
+
+                                {/* Next button */}
+                                <button
+                                    onClick={() => setCurrentPage(prev => Math.min(prev + 1, totalPages))}
+                                    disabled={pageForDisplay >= totalPages}
+                                    className="w-7 h-7 flex items-center justify-center rounded-lg border border-border hover:bg-muted text-foreground disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+                                    aria-label="Próxima página"
+                                >
+                                    <ChevronRight className="w-3.5 h-3.5" />
+                                </button>
+                            </div>
+                        </div>
+                    </>
+                }
+            >
+                    <table className="w-full text-left border-collapse text-xs">
                         <thead>
-                            <tr className="border-b border-slate-100 dark:border-white/5 text-slate-600 dark:text-slate-400 font-medium">
+                            <tr className="border-b border-border text-muted-foreground font-medium bg-card">
                                 {visibleColumns.product && (
-                                    <th className="px-4 py-3.5 cursor-pointer select-none hover:text-slate-900 dark:hover:text-white" onClick={() => handleSort('name')}>
+                                    <th className="px-4 sm:px-6 py-3 cursor-pointer select-none hover:text-foreground transition-colors min-w-[240px]" onClick={() => handleSort('name')}>
                                         <div className="flex items-center gap-1">
                                             <span>Produto / SKU</span>
-                                            <ChevronsUpDown className="w-3 h-3 text-slate-400" />
+                                            <ChevronsUpDown className="w-3 h-3 text-muted-foreground/60" />
                                         </div>
                                     </th>
                                 )}
                                 {visibleColumns.group && (
-                                    <th className="px-4 py-3.5 cursor-pointer select-none hover:text-slate-900 dark:hover:text-white" onClick={() => handleSort('group')}>
+                                    <th className="px-4 py-3 cursor-pointer select-none hover:text-foreground transition-colors w-[150px] min-w-[130px] whitespace-nowrap" onClick={() => handleSort('group')}>
                                         <div className="flex items-center gap-1">
                                             <span>Grupo</span>
-                                            <ChevronsUpDown className="w-3 h-3 text-slate-400" />
+                                            <ChevronsUpDown className="w-3 h-3 text-muted-foreground/60" />
                                         </div>
                                     </th>
                                 )}
                                 {visibleColumns.stock && (
-                                    <th className="px-4 py-3.5 cursor-pointer select-none hover:text-slate-900 dark:hover:text-white text-right" onClick={() => handleSort('stock')}>
+                                    <th className="px-4 py-3 cursor-pointer select-none hover:text-foreground transition-colors text-right w-[110px] min-w-[90px] whitespace-nowrap" onClick={() => handleSort('stock')}>
                                         <div className="flex items-center justify-end gap-1">
                                             <span>Saldo Físico</span>
-                                            <ChevronsUpDown className="w-3 h-3 text-slate-400" />
+                                            <ChevronsUpDown className="w-3 h-3 text-muted-foreground/60" />
                                         </div>
                                     </th>
                                 )}
                                 {visibleColumns.cost && (
-                                    <th className="px-4 py-3.5 cursor-pointer select-none hover:text-slate-900 dark:hover:text-white text-right" onClick={() => handleSort('cost')}>
+                                    <th className="px-4 py-3 cursor-pointer select-none hover:text-foreground transition-colors text-right w-[110px] min-w-[90px] whitespace-nowrap" onClick={() => handleSort('cost')}>
                                         <div className="flex items-center justify-end gap-1">
                                             <span>Custo</span>
-                                            <ChevronsUpDown className="w-3 h-3 text-slate-400" />
+                                            <ChevronsUpDown className="w-3 h-3 text-muted-foreground/60" />
                                         </div>
                                     </th>
                                 )}
                                 {visibleColumns.cmv && (
-                                    <th className="px-4 py-3.5 cursor-pointer select-none hover:text-slate-900 dark:hover:text-white text-right" onClick={() => handleSort('cmv')}>
+                                    <th className="px-4 py-3 cursor-pointer select-none hover:text-foreground transition-colors text-right w-[120px] min-w-[100px] whitespace-nowrap" onClick={() => handleSort('cmv')}>
                                         <div className="flex items-center justify-end gap-1">
                                             <span>CMV</span>
-                                            <ChevronsUpDown className="w-3 h-3 text-slate-400" />
+                                            <ChevronsUpDown className="w-3 h-3 text-muted-foreground/60" />
                                         </div>
                                     </th>
                                 )}
                                 {visibleColumns.status && (
-                                    <th className="px-4 py-3.5 cursor-pointer select-none hover:text-slate-900 dark:hover:text-white text-center" onClick={() => handleSort('status')}>
+                                    <th className="px-4 py-3 cursor-pointer select-none hover:text-foreground transition-colors text-center w-[110px] min-w-[90px] whitespace-nowrap" onClick={() => handleSort('status')}>
                                         <div className="flex items-center justify-center gap-1">
                                             <span>Saúde</span>
-                                            <ChevronsUpDown className="w-3 h-3 text-slate-400" />
+                                            <ChevronsUpDown className="w-3 h-3 text-muted-foreground/60" />
                                         </div>
                                     </th>
                                 )}
-                                <th className="px-4 py-3.5 w-12 text-center"></th>
+                                <th className="px-2 py-3 w-12 text-center"></th>
                             </tr>
                         </thead>
-                        <tbody className="divide-y divide-slate-100 dark:divide-white/5">
+                        <tbody className="divide-y divide-border">
                             {paginatedProducts.map((p) => {
                                 return (
                                     <tr key={p.sku}
                                             className={cn(
-                                                "transition-colors hover:bg-slate-50/70 dark:hover:bg-white/[0.02]",
+                                                "transition-colors hover:bg-muted/40",
                                                 p.isHidden && "opacity-50"
                                             )}
                                         >
                                             {/* Product Column (Thumbnail + Name + SKU) */}
                                             {visibleColumns.product && (
-                                                <td className="px-4 py-3.5">
+                                                <td className="px-4 sm:px-6 py-2.5 sm:py-3">
                                                     <div className="flex items-center gap-3">
                                                         {/* Square Product Thumbnail */}
                                                         <Link 
                                                             href={`/operacoes/inventario/${encodeURIComponent(p.sku)}`}
-                                                            className="relative w-10 h-10 rounded-xl overflow-hidden bg-slate-100 dark:bg-slate-800 border border-slate-200/80 dark:border-white/10 shrink-0 flex items-center justify-center group"
+                                                            className="relative w-10 h-10 rounded-lg overflow-hidden bg-card border border-border shadow-2xs shrink-0 flex items-center justify-center group"
                                                         >
                                                             {p.imageUrl ? (
                                                                 <Image
@@ -425,19 +498,19 @@ export default function InventoryPage() {
                                                                     className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-200" 
                                                                 />
                                                             ) : (
-                                                                <Package className="w-5 h-5 text-slate-400" />
+                                                                <Package className="w-5 h-5 text-muted-foreground/60" />
                                                             )}
                                                         </Link>
 
                                                         {/* Name and SKU */}
-                                                        <div className="min-w-0 max-w-[220px] sm:max-w-[320px]">
+                                                        <div className="min-w-0 flex-1">
                                                             <Link 
                                                                 href={`/operacoes/inventario/${encodeURIComponent(p.sku)}`}
-                                                                className="text-xs md:text-sm font-semibold text-slate-900 dark:text-white truncate block hover:underline"
+                                                                className="text-xs md:text-sm font-semibold text-foreground truncate block hover:underline"
                                                             >
                                                                 {p.name}
                                                             </Link>
-                                                            <p className="text-[11px] font-mono text-slate-400 dark:text-slate-500">
+                                                            <p className="text-[11px] font-mono text-muted-foreground">
                                                                 {p.sku}
                                                             </p>
                                                         </div>
@@ -447,52 +520,52 @@ export default function InventoryPage() {
 
                                             {/* Category / Group */}
                                             {visibleColumns.group && (
-                                                <td className="px-4 py-3.5 text-slate-700 dark:text-slate-300 text-xs font-normal">
+                                                <td className="px-4 py-2.5 sm:py-3 text-muted-foreground text-xs font-normal whitespace-nowrap">
                                                     {p.group}
                                                 </td>
                                             )}
 
                                             {/* Saldo Físico */}
                                             {visibleColumns.stock && (
-                                                <td className="px-4 py-3.5 font-medium text-slate-900 dark:text-white text-xs font-mono text-right">
+                                                <td className="px-4 py-2.5 sm:py-3 font-medium text-foreground text-xs font-mono tabular-nums text-right">
                                                     {fmt(p.stock)}
-                                                    <span className="text-slate-400 dark:text-slate-500 text-[11px] font-normal ml-0.5">un</span>
+                                                    <span className="text-muted-foreground text-[11px] font-normal ml-0.5">un</span>
                                                 </td>
                                             )}
 
                                             {/* Custo Unitário do Produto */}
                                             {visibleColumns.cost && (
-                                                <td className="px-4 py-3.5 font-medium text-slate-900 dark:text-white text-xs font-mono text-right">
-                                                    <span className="text-slate-400 dark:text-slate-500 font-normal mr-1">R$</span>
+                                                <td className="px-4 py-2.5 sm:py-3 font-medium text-foreground text-xs font-mono tabular-nums text-right">
+                                                    <span className="text-muted-foreground font-normal mr-1">R$</span>
                                                     {new Intl.NumberFormat('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(p.cost)}
                                                 </td>
                                             )}
 
                                             {/* CMV (Total) */}
                                             {visibleColumns.cmv && (
-                                                <td className="px-4 py-3.5 font-medium text-slate-900 dark:text-white text-xs font-mono text-right">
-                                                    <span className="text-slate-400 dark:text-slate-500 font-normal mr-1">R$</span>
+                                                <td className="px-4 py-2.5 sm:py-3 font-medium text-foreground text-xs font-mono tabular-nums text-right">
+                                                    <span className="text-muted-foreground font-normal mr-1">R$</span>
                                                     {new Intl.NumberFormat('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(p.cost * p.stock)}
                                                 </td>
                                             )}
 
-                                            {/* Saúde (Pill Badges com as cores de Excesso, Alto Risco, Equilibrado, Ruptura) */}
+                                            {/* Saúde Badges */}
                                             {visibleColumns.status && (
-                                                <td className="px-4 py-3.5 text-center">
+                                                <td className="px-4 py-2.5 sm:py-3 text-center">
                                                     {p.status === 'Ruptura' ? (
-                                                        <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-rose-50/70 text-rose-600 border border-rose-400/80 dark:bg-rose-950/30 dark:text-rose-400 dark:border-rose-400/70">
+                                                        <span className="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-bold bg-rose-500/10 text-rose-700 dark:text-rose-400 border border-rose-500/25 shadow-2xs">
                                                             Ruptura
                                                         </span>
                                                     ) : p.status === 'Alto Risco' ? (
-                                                        <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-amber-50/70 text-amber-600 border border-amber-400/80 dark:bg-amber-950/30 dark:text-amber-400 dark:border-amber-500/60">
+                                                        <span className="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-bold bg-amber-500/10 text-amber-700 dark:text-amber-400 border border-amber-500/25 shadow-2xs">
                                                             Alto Risco
                                                         </span>
                                                     ) : p.status === 'Excesso' ? (
-                                                        <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-blue-50/70 text-blue-600 border border-blue-400/80 dark:bg-blue-950/30 dark:text-blue-400 dark:border-blue-400/70">
+                                                        <span className="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-bold bg-blue-500/10 text-blue-700 dark:text-blue-400 border border-blue-500/25 shadow-2xs">
                                                             Excesso
                                                         </span>
                                                     ) : (
-                                                        <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-emerald-50/70 text-emerald-600 border border-emerald-500/80 dark:bg-emerald-950/30 dark:text-emerald-400 dark:border-emerald-500/60">
+                                                        <span className="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-bold bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border border-emerald-500/25 shadow-2xs">
                                                             Equilibrado
                                                         </span>
                                                     )}
@@ -500,11 +573,11 @@ export default function InventoryPage() {
                                             )}
 
                                             {/* Action Menu ··· */}
-                                            <td className="px-4 py-3.5 text-center">
+                                            <td className="px-2 py-2.5 sm:py-3 text-center">
                                                 <div className="flex items-center justify-center gap-1">
                                                     <Link
                                                         href={`/operacoes/inventario/${encodeURIComponent(p.sku)}`}
-                                                        className="p-1.5 text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-white/5 rounded-lg transition-colors"
+                                                        className="p-1.5 text-muted-foreground hover:text-foreground hover:bg-muted/60 rounded-lg transition-colors"
                                                         title="Ver Detalhes"
                                                     >
                                                         <MoreHorizontal className="w-4 h-4" />
@@ -517,130 +590,19 @@ export default function InventoryPage() {
 
                             {filteredProducts.length === 0 && (
                                 <tr>
-                                    <td colSpan={1 + Object.values(visibleColumns).filter(Boolean).length} className="px-6 py-12 text-center text-slate-500 dark:text-slate-400 text-xs font-mono">
+                                    <td colSpan={1 + Object.values(visibleColumns).filter(Boolean).length} className="px-6 py-12 text-center text-muted-foreground text-xs font-mono">
                                         Nenhum produto encontrado.
                                     </td>
                                 </tr>
                             )}
                         </tbody>
                     </table>
-                </div>
-
-                {/* Table Footer / Pagination - Pixel-perfect to Reference */}
-                <div className="px-5 py-4 border-t border-slate-100 dark:border-white/5 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-slate-600 dark:text-slate-400">
-                    
-                    {/* Rows per page */}
-                    <div className="flex items-center gap-2">
-                        <span className="text-slate-600 dark:text-slate-400">Rows per page</span>
-                        <div className="relative">
-                            <button 
-                                type="button"
-                                onClick={() => setIsPageSizeDropdownOpen(!isPageSizeDropdownOpen)}
-                                className={cn(
-                                    "border px-2.5 py-1 rounded-md text-xs font-semibold flex items-center gap-1.5 transition-colors shadow-2xs cursor-pointer",
-                                    isPageSizeDropdownOpen 
-                                        ? "border-primary/40 bg-muted text-foreground" 
-                                        : "border-border bg-card text-foreground hover:bg-muted/50"
-                                )}
-                            >
-                                <span>{pageSize}</span>
-                            </button>
-
-                            {isPageSizeDropdownOpen && (
-                                <>
-                                    <div 
-                                        className="fixed inset-0 z-20" 
-                                        onClick={() => setIsPageSizeDropdownOpen(false)} 
-                                    />
-                                    <div className="absolute left-0 bottom-full mb-1.5 w-24 bg-popover border border-border rounded-lg shadow-xl p-1 z-30 animate-in fade-in zoom-in-95 duration-150 text-popover-foreground">
-                                        {[5, 10, 25, 50].map((size) => (
-                                            <button
-                                                key={size}
-                                                type="button"
-                                                onClick={() => {
-                                                    setPageSize(size)
-                                                    setCurrentPage(1)
-                                                    setIsPageSizeDropdownOpen(false)
-                                                }}
-                                                className="w-full flex items-center justify-between px-3 py-1.5 text-xs font-medium text-popover-foreground hover:bg-muted rounded-md transition-colors select-none cursor-pointer"
-                                            >
-                                                <span>{size}</span>
-                                                {pageSize === size && (
-                                                    <Check className="w-3.5 h-3.5 text-foreground stroke-[2.5]" />
-                                                )}
-                                            </button>
-                                        ))}
-                                    </div>
-                                </>
-                            )}
-                        </div>
-                    </div>
-
-                    {/* Pagination info and buttons */}
-                    <div className="flex items-center gap-3">
-                        <span>
-                            {filteredProducts.length > 0 ? (
-                                `${startIndex + 1} - ${Math.min(startIndex + pageSize, filteredProducts.length)} of ${filteredProducts.length}`
-                            ) : (
-                                "0 of 0"
-                            )}
-                        </span>
-
-                        <div className="flex items-center gap-1">
-                            {/* Prev button */}
-                            <button
-                                onClick={() => setCurrentPage(prev => Math.max(prev - 1, 1))}
-                                disabled={pageForDisplay === 1}
-                                className="w-7 h-7 flex items-center justify-center rounded-lg border border-slate-200 dark:border-white/10 hover:bg-slate-50 dark:hover:bg-white/5 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
-                                aria-label="Página anterior"
-                            >
-                                <ChevronLeft className="w-3.5 h-3.5" />
-                            </button>
-
-                            {/* Page numbers */}
-                            {Array.from({ length: totalPages }, (_, i) => i + 1)
-                                .filter(page => page === 1 || page === totalPages || Math.abs(page - pageForDisplay) <= 1)
-                                .map((page, idx, arr) => {
-                                    const prev = arr[idx - 1]
-                                    const showEllipsis = prev && page - prev > 1
-
-                                    return (
-                                        <Fragment key={page}>
-                                            {showEllipsis && <span className="px-1 text-slate-400">...</span>}
-                                            <button
-                                                onClick={() => setCurrentPage(page)}
-                                                className={cn(
-                                                    "w-7 h-7 flex items-center justify-center rounded-lg text-xs font-medium transition-colors",
-                                                    pageForDisplay === page
-                                                        ? "border border-slate-300 dark:border-white/30 bg-slate-100 dark:bg-white/10 text-slate-900 dark:text-white font-bold"
-                                                        : "border border-transparent hover:bg-slate-50 dark:hover:bg-white/5 text-slate-600 dark:text-slate-400"
-                                                )}
-                                            >
-                                                {page}
-                                            </button>
-                                        </Fragment>
-                                    )
-                                })}
-
-                            {/* Next button */}
-                            <button
-                                onClick={() => setCurrentPage(prev => Math.min(prev + 1, totalPages))}
-                                disabled={pageForDisplay >= totalPages}
-                                className="w-7 h-7 flex items-center justify-center rounded-lg border border-slate-200 dark:border-white/10 hover:bg-slate-50 dark:hover:bg-white/5 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
-                                aria-label="Próxima página"
-                            >
-                                <ChevronRight className="w-3.5 h-3.5" />
-                            </button>
-                        </div>
-                    </div>
-                </div>
-
-            </div>
+            </DataTableShell>
 
             {/* DRAWER / SLIDE-OUT PANEL PARA GRUPOS COMERCIAIS */}
             {isDrawerOpen && (
                 <ManageGroupsDrawer open={true} onOpenChange={setIsDrawerOpen} />
             )}
-        </div>
+        </PageShell>
     )
 }

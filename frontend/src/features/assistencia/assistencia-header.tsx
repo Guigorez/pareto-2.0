@@ -31,23 +31,13 @@ export function AssistenciaHeader({
   const overdueCount = tickets.filter((t) => isTicketOverdue(t)).length
 
   return (
-    <div className="rounded-xl border border-border bg-card p-4 sm:p-5 shadow-2xs">
-      <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-        {/* ── Título e Subtítulo ── */}
-        <div>
-          <div className="flex flex-wrap items-center gap-2.5">
-            <h1 className="font-display text-xl font-bold tracking-tight text-foreground">
-              Assistência Técnica & RMA
-            </h1>
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-500/20 bg-amber-500/10 px-2.5 py-0.5 font-mono text-[10px] font-bold text-amber-700 shadow-2xs dark:text-amber-300">
-              <Wrench className="size-3 text-amber-600 dark:text-amber-400" />
-              GESTÃO DE GARANTIAS & REPAROS
-            </span>
-          </div>
-          <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
-            Controle de pós-venda, triagem de devoluções, bancada de diagnósticos e expedição de reposição.
-          </p>
-        </div>
+    <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+      {/* ── Título ── */}
+      <div>
+        <h1 className="font-display text-xl font-bold tracking-tight text-foreground">
+          Assistência Técnica & RMA
+        </h1>
+      </div>
 
         {/* ── KPIs Rápidos & Botões de Ação ── */}
         <div className="flex flex-wrap items-center gap-2.5">
@@ -96,7 +86,6 @@ export function AssistenciaHeader({
             <span>Novo Atendimento</span>
           </Button>
         </div>
-      </div>
     </div>
   )
 }

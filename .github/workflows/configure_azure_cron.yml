@@ -1,0 +1,36 @@
+name: Configure Azure Container App CRON_SECRET
+
+on:
+  workflow_dispatch:
+
+jobs:
+  configure:
+    runs-on: ubuntu-latest
+    permissions:
+      id-token: write
+      contents: read
+
+    steps:
+      - name: Azure Login
+        uses: azure/login@v2
+        with:
+          client-id: ${{ secrets.PARETOBACKEND_AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.PARETOBACKEND_AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.PARETOBACKEND_AZURE_SUBSCRIPTION_ID }}
+
+      - name: Inspect and Update Container App
+        uses: azure/cli@v2
+        env:
+          THE_CRON_SECRET: ${{ secrets.CRON_SECRET }}
+        with:
+          inlineScript: |
+            echo "=== SETTING SECRET AS AZURE SECRET REFERENCE ==="
+            az containerapp secret set \
+              --name pareto-backend \
+              --resource-group rg-pareto \
+              --secrets cron-secret="$THE_CRON_SECRET"
+
+            az containerapp update \
+              --name pareto-backend \
+              --resource-group rg-pareto \
+              --set-env-vars "CRON_SECRET=secretref:cron-secret"

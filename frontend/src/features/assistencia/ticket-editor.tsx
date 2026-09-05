@@ -43,6 +43,7 @@ import {
   SheetTitle,
 } from "@/components/ui/sheet"
 import { RichTextEditor } from "@/components/ui/rich-text-editor"
+import { TagBadgeButton } from "@/components/ui/tag-badge"
 import { cn } from "@/lib/utils"
 
 import {
@@ -176,7 +177,6 @@ export function TicketEditor({
     }
   }
 
-  const tagColorMap = new Map(tags.map((t) => [t.name.toLowerCase(), t.color]))
   const currentColumn = COLUMN_META_MAP[status] || COLUMN_META_MAP.estoque
 
   return (
@@ -392,24 +392,20 @@ export function TicketEditor({
                   tags.map((tag) => {
                     const isSelected = selectedTags.includes(tag.name)
                     return (
-                      <button
+                      <TagBadgeButton
                         key={tag.name}
-                        type="button"
                         onClick={() => toggleTag(tag.name)}
+                        color={tag.color}
                         className={cn(
-                          "inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-medium transition-all cursor-pointer border",
+                          "px-2.5 py-1 text-xs",
                           isSelected
-                            ? "bg-card border-foreground/40 text-foreground font-semibold shadow-2xs"
-                            : "bg-muted/40 border-border/70 text-muted-foreground hover:text-foreground",
+                            ? "font-semibold shadow-2xs ring-1 ring-current/20"
+                            : "hover:brightness-95",
                         )}
                       >
-                        <span
-                          className="size-2 rounded-full shrink-0"
-                          style={{ backgroundColor: tag.color }}
-                        />
                         <span>{tag.name}</span>
                         {isSelected && <Check className="size-3 text-primary ml-0.5" />}
-                      </button>
+                      </TagBadgeButton>
                     )
                   })
                 ) : (

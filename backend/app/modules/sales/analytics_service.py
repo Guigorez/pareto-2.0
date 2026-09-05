@@ -455,7 +455,9 @@ class AnalyticsService:
         Agrega vendas por nome de produto e ordena por receita.
         Aplica deduções financeiras globais (impostos, taxas, marketing, fixos) para Margem Real.
         """
-        cache_key = f"top_products_v3_{company_id}_{start_date}_{end_date}_{top_n}_{exclude_air_fryer}"
+        # v4 invalidates entries created before image lookup also supported
+        # material IDs and multiple stored image URLs.
+        cache_key = f"top_products_v4_{company_id}_{start_date}_{end_date}_{top_n}_{exclude_air_fryer}"
 
         cached_data = AnalyticsService._get_cached(cache_key)
         if cached_data is not None:
@@ -473,7 +475,24 @@ class AnalyticsService:
         # SKU to Image mapping
         from app.modules.inventory.models import ProductProfile
         from app.modules.purchase.models import PurchaseItem
-        sku_to_image = {}
+        sku_to_image: Dict[str, str] = {}
+
+        def register_product_image(product_sku: Any, image_url: Any, *, overwrite: bool) -> None:
+            """Index an image by both its SKU and its inventory material ID."""
+            sku = str(product_sku or "").strip()
+            image = str(image_url or "").strip()
+            if not sku or not image:
+                return
+
+            keys = [sku]
+            material_id = sku_to_material_id.get(sku)
+            if material_id:
+                keys.append(str(material_id).strip())
+
+            for key in keys:
+                if key and (overwrite or key not in sku_to_image):
+                    sku_to_image[key] = image
+
         try:
             _profiles = session.execute(
                 select(ProductProfile.product_sku, ProductProfile.image_url).where(
@@ -483,7 +502,7 @@ class AnalyticsService:
             ).all()
             for row in _profiles:
                 if row.product_sku and row.image_url:
-                    sku_to_image[str(row.product_sku).strip()] = row.image_url
+                    register_product_image(row.product_sku, row.image_url, overwrite=True)
             
             _purchases = session.execute(
                 select(PurchaseItem.product_sku, PurchaseItem.photo_url).where(
@@ -492,8 +511,8 @@ class AnalyticsService:
                 )
             ).all()
             for row in _purchases:
-                if row.product_sku and row.photo_url and str(row.product_sku).strip() not in sku_to_image:
-                    sku_to_image[str(row.product_sku).strip()] = row.photo_url
+                if row.product_sku and row.photo_url:
+                    register_product_image(row.product_sku, row.photo_url, overwrite=False)
         except Exception:
             pass
 

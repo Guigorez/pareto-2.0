@@ -46,19 +46,19 @@ export function SOPScenarioSimulator({
           size="sm"
           disabled={disabled}
           className={cn(
-            "h-8 px-2.5 text-xs font-semibold gap-1.5 transition-all cursor-pointer rounded-xl border shadow-2xs",
+            "h-7.5 px-2.5 text-[11px] font-normal gap-1.5 transition-all cursor-pointer rounded-md border shadow-2xs",
             isActive
-              ? "bg-amber-500 hover:bg-amber-600 text-white border-amber-600 ring-2 ring-amber-300 dark:ring-amber-800 font-bold"
-              : "bg-white dark:bg-zinc-800 text-foreground hover:bg-slate-50 border-border"
+              ? "bg-amber-100 hover:bg-amber-200/70 text-amber-900 border-amber-300 dark:bg-amber-950/60 dark:text-amber-200 dark:border-amber-700 font-medium"
+              : "bg-white dark:bg-zinc-900 text-zinc-700 dark:text-zinc-200 hover:bg-zinc-50 dark:hover:bg-zinc-800 border-zinc-200 dark:border-zinc-800"
           )}
-          title="Simular cenarios de metas (+/- X%)"
+          title="Simular cenários de metas (+/- X%)"
         >
-          <SlidersHorizontal className="w-3.5 h-3.5" />
+          <SlidersHorizontal className="w-3 h-3 text-zinc-400" />
           <span>Simular Metas</span>
           {isActive && (
             <Badge
               variant="secondary"
-              className="ml-1 h-4 px-1.5 text-[10px] font-mono font-bold bg-white text-amber-700 rounded"
+              className="ml-1 h-4 px-1 text-[9px] font-mono font-bold bg-amber-200 text-amber-900 dark:bg-amber-900 dark:text-amber-100 rounded"
             >
               {simulationPercent > 0 ? `+${simulationPercent}%` : `${simulationPercent}%`}
             </Badge>
@@ -66,19 +66,19 @@ export function SOPScenarioSimulator({
         </Button>
       </PopoverTrigger>
 
-      <PopoverContent align="start" className="w-80 p-3.5 shadow-xl rounded-xl border border-border">
+      <PopoverContent align="start" className="w-80 p-3.5 shadow-xl rounded-lg border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 text-zinc-900 dark:text-zinc-100 font-sans">
         <div className="space-y-3">
-          <div className="flex items-center justify-between border-b border-border/60 pb-2">
+          <div className="flex items-center justify-between border-b border-zinc-200 dark:border-zinc-800 pb-2">
             <div className="flex items-center gap-1.5">
-              <Sparkles className="w-4 h-4 text-amber-500" />
-              <span className="text-xs font-bold text-foreground">Simulador de Cenários (What-If)</span>
+              <Sparkles className="w-3.5 h-3.5 text-amber-500" />
+              <span className="text-xs font-semibold text-zinc-900 dark:text-zinc-100">Simulador de Cenários (What-If)</span>
             </div>
             {isActive && (
               <Button
                 variant="ghost"
                 size="sm"
                 onClick={onResetSimulation}
-                className="h-6 px-2 text-[10px] text-muted-foreground hover:text-destructive gap-1"
+                className="h-6 px-2 text-[10px] text-zinc-400 hover:text-zinc-800 dark:hover:text-zinc-200 gap-1"
                 title="Voltar ao plano original"
               >
                 <RotateCcw className="w-3 h-3" />
@@ -87,13 +87,13 @@ export function SOPScenarioSimulator({
             )}
           </div>
 
-          <div className="text-[11px] text-muted-foreground leading-relaxed">
+          <div className="text-[11px] text-zinc-500 dark:text-zinc-400 leading-relaxed">
             Simule variações na demanda futura para estressar coberturas e prever rupturas de estoque em tempo real.
           </div>
 
           {/* Quick Presets */}
           <div className="space-y-1.5">
-            <div className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider">
+            <div className="text-[10px] font-semibold text-zinc-400 uppercase tracking-wider">
               Cenários Rápidos:
             </div>
             <div className="grid grid-cols-4 gap-1.5">
@@ -105,9 +105,9 @@ export function SOPScenarioSimulator({
                     type="button"
                     onClick={() => onSimulationChange(p.value)}
                     className={cn(
-                      "flex flex-col items-center justify-center p-1.5 rounded-lg border text-xs font-semibold transition-all cursor-pointer",
+                      "flex flex-col items-center justify-center p-1.5 rounded-md border text-xs font-medium transition-all cursor-pointer",
                       p.color,
-                      isCurrent && "ring-2 ring-foreground scale-105 font-bold shadow-xs bg-muted/60"
+                      isCurrent && "ring-1 ring-zinc-400 scale-105 font-bold shadow-xs bg-zinc-100 dark:bg-zinc-800"
                     )}
                   >
                     <span>{p.label}</span>
@@ -119,9 +119,9 @@ export function SOPScenarioSimulator({
           </div>
 
           {/* Free Range Slider */}
-          <div className="space-y-2 pt-1 border-t border-border/60">
+          <div className="space-y-2 pt-1 border-t border-zinc-200 dark:border-zinc-800">
             <div className="flex items-center justify-between text-xs">
-              <span className="font-semibold text-muted-foreground">Ajuste Livre:</span>
+              <span className="font-medium text-zinc-500 dark:text-zinc-400">Ajuste Livre:</span>
               <span
                 className={cn(
                   "font-mono font-bold px-2 py-0.5 rounded text-xs",
@@ -129,7 +129,7 @@ export function SOPScenarioSimulator({
                     ? "bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300"
                     : simulationPercent < 0
                     ? "bg-rose-100 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300"
-                    : "bg-muted text-muted-foreground"
+                    : "bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-400"
                 )}
               >
                 {simulationPercent > 0 ? `+${simulationPercent}%` : `${simulationPercent}%`}
@@ -144,7 +144,7 @@ export function SOPScenarioSimulator({
               onValueChange={(vals) => onSimulationChange(vals[0] ?? 0)}
               className="py-1 cursor-pointer"
             />
-            <div className="flex justify-between text-[9px] text-muted-foreground">
+            <div className="flex justify-between text-[9px] text-zinc-400 font-mono">
               <span>-50%</span>
               <span>0% (Base)</span>
               <span>+50%</span>

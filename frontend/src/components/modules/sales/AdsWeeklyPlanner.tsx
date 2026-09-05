@@ -887,32 +887,62 @@ export function AdsWeeklyPlanner() {
     const isOverBudget = day.spent > (day.budget ?? 0)
     const displayAcos = getAcosDisplay(day.acos, day.spent, day.orders_with_ads)
     const displayTacos = getAcosDisplay(day.tacos, day.spent, day.total_orders)
-    return <div key={day.date} className={cn('grid grid-cols-[110px_140px_140px_140px_140px_120px_120px] items-center gap-4 border-b px-4 py-3 last:border-b-0', isOverBudget ? 'border-rose-100 bg-rose-50/30' : 'border-slate-100')}><div><div className="text-xs font-bold uppercase tracking-wide text-slate-700">{DAYS_SHORT[idx]}</div><div className="text-xs text-slate-500">{mounted ? new Date(`${day.date}T00:00:00`).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' }) : '--/--'}</div></div>
+    return (
+      <div
+        key={day.date}
+        className={cn(
+          'grid grid-cols-[110px_140px_140px_140px_140px_120px_120px] items-center gap-4 border-b px-4 py-3 last:border-b-0 transition-colors',
+          isOverBudget ? 'border-destructive/20 bg-destructive/5' : 'border-border/60'
+        )}
+      >
+        <div>
+          <div className="text-xs font-bold uppercase tracking-wide text-foreground">{DAYS_SHORT[idx]}</div>
+          <div className="text-xs text-muted-foreground">{mounted ? new Date(`${day.date}T00:00:00`).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' }) : '--/--'}</div>
+        </div>
         <DailyInputCell
-            serverValue={day.budget}
-            type="budget"
-            label="Orçamento"
-            onCommit={(v) => saveDailyField(row, day.date, 'budget', v)}
+          serverValue={day.budget}
+          type="budget"
+          label="Orçamento"
+          onCommit={(v) => saveDailyField(row, day.date, 'budget', v)}
         />
         <DailyInputCell
-            serverValue={day.spent}
-            type="spent"
-            label="Gasto"
-            isOverBudget={day.spent > (day.budget ?? 0)}
-            onCommit={(v) => saveDailyField(row, day.date, 'spent', v)}
+          serverValue={day.spent}
+          type="spent"
+          label="Gasto"
+          isOverBudget={day.spent > (day.budget ?? 0)}
+          onCommit={(v) => saveDailyField(row, day.date, 'spent', v)}
         />
         <DailyInputCell
-            serverValue={day.orders_with_ads}
-            type="orders"
-            label="Ads"
-            step="1"
-            onCommit={(v) => saveDailyField(row, day.date, 'orders_with_ads', v)}
+          serverValue={day.orders_with_ads}
+          type="orders"
+          label="Ads"
+          step="1"
+          onCommit={(v) => saveDailyField(row, day.date, 'orders_with_ads', v)}
         />
-        <div><div className="mb-1 text-[10px] font-semibold uppercase tracking-wide text-slate-500">Total</div><div className="flex h-9 items-center justify-end rounded-md border border-slate-200 bg-slate-50 px-2 text-xs font-semibold text-slate-600">{day.total_orders}</div></div><div><div className="mb-1 text-[10px] font-semibold uppercase tracking-wide text-slate-500">ACOS</div><div className="flex h-9 items-center justify-end rounded-md border border-slate-200 bg-slate-50 px-2 text-xs font-semibold text-slate-600">{displayAcos}</div></div><div><div className="mb-1 text-[10px] font-semibold uppercase tracking-wide text-slate-500">TACOS</div><div className="flex h-9 items-center justify-end rounded-md border border-slate-200 bg-slate-50 px-2 text-xs font-semibold text-slate-600">{displayTacos}</div></div></div>
+        <div>
+          <div className="mb-1 text-[10px] font-bold uppercase tracking-wider text-muted-foreground">Total</div>
+          <div className="flex h-8 items-center justify-end rounded-lg border border-border/80 bg-muted/30 px-2.5 text-xs font-mono font-bold text-foreground shadow-2xs">
+            {day.total_orders}
+          </div>
+        </div>
+        <div>
+          <div className="mb-1 text-[10px] font-bold uppercase tracking-wider text-muted-foreground">ACOS</div>
+          <div className="flex h-8 items-center justify-end rounded-lg border border-border/80 bg-muted/30 px-2.5 text-xs font-mono font-bold text-primary shadow-2xs">
+            {displayAcos}
+          </div>
+        </div>
+        <div>
+          <div className="mb-1 text-[10px] font-bold uppercase tracking-wider text-muted-foreground">TACOS</div>
+          <div className="flex h-8 items-center justify-end rounded-lg border border-border/80 bg-muted/30 px-2.5 text-xs font-mono font-bold text-emerald-600 dark:text-emerald-400 shadow-2xs">
+            {displayTacos}
+          </div>
+        </div>
+      </div>
+    )
   }
 
-  if (isLoading) return <div className="flex h-48 items-center justify-center"><Loader2 className="h-8 w-8 animate-spin text-[#0070f3]" /></div>
-  return <div className="w-full space-y-4 text-slate-900">
+  if (isLoading) return <div className="flex h-48 items-center justify-center"><Loader2 className="h-8 w-8 animate-spin text-primary" /></div>
+  return <div className="w-full space-y-4 text-foreground">
 
     <Dialog open={nameCampaignOpen} onOpenChange={setNameCampaignOpen}>
       <DialogContent className="max-w-sm">

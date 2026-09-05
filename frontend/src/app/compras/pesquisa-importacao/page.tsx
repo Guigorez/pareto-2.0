@@ -6,32 +6,25 @@ import { SimulationRequest, PurchaseItem, NcmTax, fetchProductCatalog, fetchNcms
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Button } from "@/components/ui/button"
+import { MarginBadge } from "@/components/ui/margin-badge"
 import { 
     Calculator, 
     Package, 
     Plus, 
     Trash2, 
-    DollarSign, 
     Save, 
     Settings2, 
     ChevronRight, 
     ChevronDown,
     Ship,
     Boxes,
-    FileSpreadsheet,
     FileText,
     TrendingUp,
-    Percent,
     Building2,
-    SlidersHorizontal,
-    Sparkles,
-    Check,
     Search,
-    ShieldCheck,
-    Coins,
-    Layers
+    Coins
 } from "lucide-react"
-import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription, SheetTrigger } from "@/components/ui/sheet"
+import { Sheet, SheetContent, SheetTitle, SheetDescription, SheetTrigger } from "@/components/ui/sheet"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { useDebounce } from "@/hooks/use-debounce"
 import { cn } from "@/lib/utils"
@@ -39,6 +32,10 @@ import { toast } from "sonner"
 import api from "@/services/api"
 import { usePurchaseConfigs } from "@/hooks/use-app-config"
 import { PdfUploader } from "./components/PdfUploader"
+import { PageShell } from "@/components/layout/page/PageShell"
+import { PageHeader } from "@/components/layout/page/PageHeader"
+import { KpiCard, KpiGrid } from "@/components/layout/page/KpiCard"
+import { TagBadge } from "@/components/ui/tag-badge"
 
 interface ExtractedPurchaseData {
     exchange_rate?: number
@@ -548,7 +545,7 @@ export default function QuickPurchasePage() {
                             ...prev,
                             ...JSON.parse(storedPremissas)
                         }))
-                    } catch (err) {}
+                    } catch {}
                 }
             }
             setMounted(true)
@@ -834,28 +831,19 @@ export default function QuickPurchasePage() {
     const occupancyPct = ((simData?.total_cbm || 0) / totalCapacity) * 100
 
     return (
-        <div className="min-h-dvh bg-white text-foreground p-3 sm:p-6 lg:p-8 space-y-4 sm:space-y-6 pb-[calc(4rem+env(safe-area-inset-bottom))]">
+        <PageShell className="space-y-6">
             
-            {/* ── 1. Top Header Executivo ── */}
-            <div className="bg-card border border-border rounded-xl p-5 shadow-2xs">
-                <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-                    <div>
-                        <div className="flex items-center gap-2.5 flex-wrap">
-                            <h1 className="text-xl font-bold tracking-tight text-foreground font-display">
-                                Simulador Rápido de Importação
-                            </h1>
-                            <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30 flex items-center gap-1.5 shadow-2xs">
-                                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
-                                SIMULAÇÃO AO VIVO
-                            </span>
-                        </div>
-                        <p className="text-xs text-muted-foreground mt-1 leading-relaxed">
-                            Cálculo dinâmico de formação de preço, preenchimento de contêiner e margens líquidas de importação.
-                        </p>
-                    </div>
+            <PageHeader
+                title="Pesquisa de Importação"
+                subtitle="Simule custos, ocupação e viabilidade por produto antes de iniciar a operação."
+            />
+
+            {/* ── 1. Controles e ocupação do contêiner ── */}
+            <div className="rounded-lg border border-border bg-card p-4 shadow-2xs">
+                <div className="flex flex-wrap items-center justify-between gap-3">
 
                     {/* Top Controls Bar */}
-                    <div className="flex items-stretch sm:items-center gap-2.5 flex-wrap shrink-0 w-full md:w-auto">
+                    <div className="flex w-full flex-wrap items-stretch gap-2.5 sm:items-center md:w-auto">
                         {/* Container Type Select */}
                         <div className="flex items-center gap-1.5 bg-muted/40 p-1 rounded-lg border border-border">
                             <span className="text-[11px] font-medium text-muted-foreground px-1.5 hidden sm:inline">Container:</span>
@@ -902,14 +890,12 @@ export default function QuickPurchasePage() {
                                             Parâmetros de câmbio, frete e despesas que baseiam os cálculos em tempo real.
                                         </SheetDescription>
                                     </div>
-                                    <span className={cn(
-                                        "text-[10px] px-2 py-0.5 rounded-full font-bold uppercase tracking-wider",
-                                        isDirty 
-                                            ? "bg-amber-500/15 text-amber-800 dark:text-amber-300 border border-amber-500/30" 
-                                            : "bg-emerald-500/15 text-emerald-800 dark:text-emerald-300 border border-emerald-500/30"
-                                    )}>
+                                    <TagBadge
+                                        color={isDirty ? "#d97706" : "#059669"}
+                                        className="font-semibold uppercase tracking-[0.1em]"
+                                    >
                                         {isDirty ? "Pendência" : "Sincronizado"}
-                                    </span>
+                                    </TagBadge>
                                 </div>
 
                                 <div className="p-4 sm:p-6 space-y-6 flex-1 overflow-y-auto">
@@ -1074,7 +1060,7 @@ export default function QuickPurchasePage() {
                                         size="sm"
                                         disabled={savingPremissas}
                                         onClick={handleSavePremissas}
-                                        className="min-h-11 sm:min-h-0 sm:h-8 px-4 text-xs font-semibold bg-zinc-900 text-white hover:bg-zinc-800 dark:bg-white dark:text-zinc-950 rounded-lg shadow-2xs gap-1.5 cursor-pointer"
+                                        className="min-h-11 sm:min-h-0 sm:h-8 px-4 text-xs font-semibold shadow-2xs"
                                     >
                                         <Save className="w-3.5 h-3.5" />
                                         <span>{savingPremissas ? 'Salvando...' : 'Salvar no Banco'}</span>
@@ -1087,7 +1073,7 @@ export default function QuickPurchasePage() {
                         <Button
                             size="sm"
                             onClick={handleAddItem}
-                            className="min-h-11 md:min-h-0 md:h-8 px-3.5 text-xs font-semibold bg-zinc-900 text-white hover:bg-zinc-800 dark:bg-white dark:text-zinc-950 dark:hover:bg-zinc-100 rounded-lg shadow-2xs gap-1.5 cursor-pointer"
+                            className="min-h-11 md:min-h-0 md:h-8 px-3.5 text-xs font-semibold shadow-2xs"
                         >
                             <Plus className="w-3.5 h-3.5" />
                             <span>Adicionar Produto</span>
@@ -1149,15 +1135,15 @@ export default function QuickPurchasePage() {
                 {/* ── LEFT COLUMN (5 cols) - Gestor de Produtos ── */}
                 <div className="lg:col-span-5 space-y-4">
                     
-                    <div className="bg-card border border-border rounded-xl p-4 shadow-2xs flex items-center justify-between">
+                    <div className="flex items-center justify-between rounded-lg border border-border bg-card p-4 shadow-2xs">
                         <div className="flex items-center gap-2">
                             <h3 className="text-xs font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
                                 <Package className="w-3.5 h-3.5 text-primary" />
                                 <span>Produtos da Simulação</span>
                             </h3>
-                            <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded-full bg-zinc-100 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-300 border border-border">
+                            <TagBadge color="#64748b" className="font-mono font-semibold">
                                 {items.length}
-                            </span>
+                            </TagBadge>
                         </div>
 
                         <div className="flex items-center gap-2">
@@ -1194,7 +1180,7 @@ export default function QuickPurchasePage() {
                             const itemCbmTotal = ((item.quantity || 0) / (item.carton_quantity || 1)) * (item.carton_cbm || 0);
 
                             return (
-                                <div key={item.id} className="bg-card border border-border rounded-xl shadow-2xs overflow-hidden transition-all">
+                                <div key={item.id} className="overflow-hidden rounded-lg border border-border bg-card shadow-2xs transition-all">
                                     
                                     {/* Card Header Accordion Bar */}
                                     <div 
@@ -1210,16 +1196,16 @@ export default function QuickPurchasePage() {
                                                 {item.product_name || "Novo Produto"}
                                             </span>
                                             {item.supplier && (
-                                                <span className="text-[10px] bg-muted text-muted-foreground px-1.5 py-0.2 rounded border border-border truncate max-w-[90px]">
+                                                <TagBadge color="#64748b" className="max-w-[90px] truncate">
                                                     {item.supplier}
-                                                </span>
+                                                </TagBadge>
                                             )}
                                         </div>
 
                                         <div className="flex items-center gap-2 shrink-0">
-                                            <span className="text-[10px] font-mono font-medium text-muted-foreground bg-card border border-border rounded px-2 py-0.5">
+                                            <TagBadge color="#64748b" className="font-mono font-medium">
                                                 {item.quantity?.toLocaleString('pt-BR') || 0} un · {itemCbmTotal.toFixed(2)} m³
-                                            </span>
+                                            </TagBadge>
                                             <button 
                                                 type="button"
                                                 onClick={(e) => {
@@ -1300,9 +1286,9 @@ export default function QuickPurchasePage() {
                                                 <div className="flex items-center justify-between">
                                                     <Label className="text-[11px] font-medium text-foreground">Embalagem Master Carton (CTN)</Label>
                                                     {item.carton_cbm ? (
-                                                        <span className="text-[10px] font-mono font-bold text-muted-foreground bg-muted px-1.5 py-0.2 rounded border border-border">
+                                                        <TagBadge color="#64748b" className="font-mono font-semibold">
                                                             CBM Unit: {item.carton_cbm.toFixed(3)} m³
-                                                        </span>
+                                                        </TagBadge>
                                                     ) : null}
                                                 </div>
 
@@ -1378,7 +1364,7 @@ export default function QuickPurchasePage() {
                                                         className={cn(
                                                             "h-7 text-xs font-semibold rounded-lg border transition-all cursor-pointer",
                                                             item.is_auto_quantity !== false
-                                                                ? "bg-zinc-900 text-white border-zinc-900 dark:bg-white dark:text-zinc-950 shadow-2xs"
+                                                                ? "border-primary bg-primary text-primary-foreground shadow-2xs"
                                                                 : "bg-card text-muted-foreground border-border hover:bg-muted"
                                                         )}
                                                     >
@@ -1390,7 +1376,7 @@ export default function QuickPurchasePage() {
                                                         className={cn(
                                                             "h-7 text-xs font-semibold rounded-lg border transition-all cursor-pointer",
                                                             item.is_auto_quantity === false
-                                                                ? "bg-zinc-900 text-white border-zinc-900 dark:bg-white dark:text-zinc-950 shadow-2xs"
+                                                                ? "border-primary bg-primary text-primary-foreground shadow-2xs"
                                                                 : "bg-card text-muted-foreground border-border hover:bg-muted"
                                                         )}
                                                     >
@@ -1439,10 +1425,10 @@ export default function QuickPurchasePage() {
                         })}
 
                         {items.length === 0 && (
-                            <div className="bg-card border-2 border-dashed border-border rounded-xl p-12 text-center text-muted-foreground space-y-3">
+                            <div className="space-y-3 rounded-lg border-2 border-dashed border-border bg-card p-12 text-center text-muted-foreground">
                                 <Package className="w-8 h-8 mx-auto text-muted-foreground/40" />
                                 <p className="text-xs font-medium">Nenhum produto cadastrado na simulação.</p>
-                                <Button size="sm" onClick={handleAddItem} className="min-h-11 sm:min-h-0 sm:h-8 text-xs font-semibold bg-zinc-900 text-white rounded-lg cursor-pointer">
+                                <Button size="sm" onClick={handleAddItem} className="min-h-11 sm:min-h-0 sm:h-8 text-xs font-semibold">
                                     <Plus className="w-3.5 h-3.5 mr-1" />
                                     Adicionar Primeiro Produto
                                 </Button>
@@ -1456,62 +1442,32 @@ export default function QuickPurchasePage() {
                 <div className="lg:col-span-7 space-y-4">
                     
                     {/* Top 4 KPI Metric Cards */}
-                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-                        {/* 1. FOB Total */}
-                        <div className="bg-card border border-border rounded-xl p-4 shadow-2xs">
-                            <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground block mb-1">
-                                FOB Total (USD)
-                            </span>
-                            <div className="text-lg font-bold font-display tabular-nums text-foreground">
-                                ${(simData?.total_fob || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-                            </div>
-                            <span className="text-[10px] text-muted-foreground font-mono mt-0.5 block">
-                                Carga de fábrica
-                            </span>
-                        </div>
-
-                        {/* 2. Frete & Seguro */}
-                        <div className="bg-card border border-border rounded-xl p-4 shadow-2xs">
-                            <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground block mb-1">
-                                Frete & Seguro (R$)
-                            </span>
-                            <div className="text-lg font-bold font-display tabular-nums text-foreground">
-                                R$ {(simData?.total_freight || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-                            </div>
-                            <span className="text-[10px] text-muted-foreground font-mono mt-0.5 block">
-                                Câmbio R$ {premissas.exchange_rate.toFixed(2)}
-                            </span>
-                        </div>
-
-                        {/* 3. Impostos & Taxas */}
-                        <div className="bg-card border border-border rounded-xl p-4 shadow-2xs">
-                            <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground block mb-1">
-                                Impostos & DI (R$)
-                            </span>
-                            <div className="text-lg font-bold font-display tabular-nums text-foreground">
-                                R$ {(simData?.total_taxes || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-                            </div>
-                            <span className="text-[10px] text-muted-foreground font-mono mt-0.5 block">
-                                II, IPI, PIS, COFINS, ICMS
-                            </span>
-                        </div>
-
-                        {/* 4. Custo Total Final */}
-                        <div className="bg-card border border-emerald-500/30 rounded-xl p-4 shadow-2xs bg-emerald-500/[0.03]">
-                            <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-700 dark:text-emerald-400 block mb-1">
-                                Custo Final (R$)
-                            </span>
-                            <div className="text-lg font-bold font-display tabular-nums text-emerald-900 dark:text-emerald-200">
-                                R$ {(simData?.final_total_cost || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-                            </div>
-                            <span className="text-[10px] font-bold font-mono text-emerald-600 block mt-0.5">
-                                Custo Total Carga
-                            </span>
-                        </div>
-                    </div>
+                    <KpiGrid className="mb-0" cols={4}>
+                        <KpiCard
+                            title="FOB Total (USD)"
+                            value={`$${(simData?.total_fob || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`}
+                            subtitle="Carga de fábrica"
+                        />
+                        <KpiCard
+                            title="Frete & Seguro (R$)"
+                            value={`R$ ${(simData?.total_freight || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`}
+                            subtitle={`Câmbio R$ ${premissas.exchange_rate.toFixed(2)}`}
+                        />
+                        <KpiCard
+                            title="Impostos & DI (R$)"
+                            value={`R$ ${(simData?.total_taxes || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`}
+                            subtitle="II, IPI, PIS, COFINS, ICMS"
+                        />
+                        <KpiCard
+                            title="Custo Final (R$)"
+                            value={`R$ ${(simData?.final_total_cost || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`}
+                            subtitle="Custo total da carga"
+                            className="border-emerald-500/30 bg-emerald-500/[0.03]"
+                        />
+                    </KpiGrid>
 
                     {/* Breakdown Header */}
-                    <div className="bg-card border border-border rounded-xl p-4 shadow-2xs flex items-center justify-between">
+                    <div className="flex items-center justify-between rounded-lg border border-border bg-card p-4 shadow-2xs">
                         <div className="flex items-center gap-2">
                             <TrendingUp className="w-4 h-4 text-primary" />
                             <h3 className="text-xs font-bold uppercase tracking-wider text-foreground font-display">
@@ -1519,10 +1475,10 @@ export default function QuickPurchasePage() {
                             </h3>
                         </div>
                         {isPending && (
-                            <span className="text-[11px] font-bold text-primary animate-pulse flex items-center gap-1.5 bg-primary/10 px-2.5 py-0.5 rounded-full">
+                            <TagBadge color="#2563eb" className="animate-pulse font-semibold">
                                 <span className="w-2 h-2 rounded-full bg-primary animate-bounce" />
                                 Recalculando...
-                            </span>
+                            </TagBadge>
                         )}
                     </div>
 
@@ -1534,7 +1490,7 @@ export default function QuickPurchasePage() {
                             const isProfitable = margin > 0
 
                             return (
-                                <div key={resItem.id} className="bg-card border border-border rounded-xl shadow-2xs overflow-hidden">
+                                <div key={resItem.id} className="overflow-hidden rounded-lg border border-border bg-card shadow-2xs">
                                     
                                     {/* SKU Result Header */}
                                     <div className="p-3.5 bg-muted/20 border-b border-border flex items-center justify-between">
@@ -1545,9 +1501,8 @@ export default function QuickPurchasePage() {
                                                 </h4>
                                                 <ProductDetailsSheet item={resItem} />
                                             </div>
-                                            <div className="flex items-center gap-2 text-[10px] text-muted-foreground font-mono mt-0.5">
-                                                <span>NCM: {resItem.ncm_code || '---'}</span>
-                                                <span>•</span>
+                                            <div className="mt-1 flex items-center gap-2 text-[10px] font-mono text-muted-foreground">
+                                                <TagBadge color="#64748b" className="font-mono">NCM {resItem.ncm_code || '---'}</TagBadge>
                                                 <span>{resItem.quantity?.toLocaleString('pt-BR')} un</span>
                                             </div>
                                         </div>
@@ -1581,22 +1536,15 @@ export default function QuickPurchasePage() {
 
                                         <div>
                                             <span className="text-[10px] font-medium text-muted-foreground uppercase block mb-0.5">Margem % s/ Difal</span>
-                                            <span className={cn(
-                                                "font-bold font-mono text-xs px-2 py-0.5 rounded border inline-block",
-                                                isProfitable 
-                                                    ? "bg-emerald-500/10 border-emerald-500/30 text-emerald-800 dark:text-emerald-300" 
-                                                    : "bg-rose-500/10 border-rose-500/30 text-rose-700 dark:text-rose-400"
-                                            )}>
-                                                {(marginPct * 100).toFixed(1)}%
-                                            </span>
+                                            <MarginBadge value={marginPct * 100} />
                                         </div>
 
                                         <div>
                                             <span className="text-[10px] font-medium text-muted-foreground uppercase block mb-0.5">Impostos Alíquotas</span>
-                                            <div className="text-[10px] font-mono text-muted-foreground flex items-center gap-1 flex-wrap mt-0.5">
-                                                <span className="bg-muted px-1 rounded">II {(resItem.ii_tax_rate * 100).toFixed(0)}%</span>
-                                                <span className="bg-muted px-1 rounded">IPI {(resItem.ipi_tax_rate * 100).toFixed(0)}%</span>
-                                                <span className="bg-muted px-1 rounded">PIS/COF {((resItem.pis_tax_rate + resItem.cofins_tax_rate) * 100).toFixed(1)}%</span>
+                                            <div className="mt-0.5 flex flex-wrap items-center gap-1 font-mono text-[10px] text-muted-foreground">
+                                                <TagBadge color="#64748b" className="font-mono">II {(resItem.ii_tax_rate * 100).toFixed(0)}%</TagBadge>
+                                                <TagBadge color="#64748b" className="font-mono">IPI {(resItem.ipi_tax_rate * 100).toFixed(0)}%</TagBadge>
+                                                <TagBadge color="#64748b" className="font-mono">PIS/COF {((resItem.pis_tax_rate + resItem.cofins_tax_rate) * 100).toFixed(1)}%</TagBadge>
                                             </div>
                                         </div>
                                     </div>
@@ -1610,6 +1558,6 @@ export default function QuickPurchasePage() {
 
             </div>
 
-        </div>
+        </PageShell>
     )
 }

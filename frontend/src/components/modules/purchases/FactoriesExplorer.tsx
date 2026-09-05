@@ -37,6 +37,8 @@ import {
 } from "lucide-react"
 import { toast } from "sonner"
 import { cn } from "@/lib/utils"
+import { KpiCard, KpiGrid } from "@/components/layout/page"
+import { TagBadge } from "@/components/ui/tag-badge"
 import {
     AlertDialog,
     AlertDialogAction,
@@ -142,57 +144,38 @@ export function FactoriesExplorer({ initialTab = "products", hideHeader = false 
     }, [factories])
 
     return (
-        <div className={cn("text-foreground space-y-5", !hideHeader && "min-h-dvh bg-[#FDFDFD] p-3 sm:p-6 lg:p-8 space-y-6 pb-[calc(4rem+env(safe-area-inset-bottom))]")}>
+        <div className={cn("text-foreground space-y-6", !hideHeader && "min-h-dvh bg-background p-3 sm:p-6 lg:p-8 pb-[calc(4rem+env(safe-area-inset-bottom))]")}>
             
             {/* ── 1. Top Summary KPI Cards (Pareto 2.0) ── */}
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-                <div className="bg-card border border-border/80 rounded-xl p-4 shadow-2xs">
-                    <div className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
-                        <Factory className="w-3.5 h-3.5 text-primary" />
-                        <span>Fábricas de Produto</span>
-                    </div>
-                    <div className="text-xl font-bold font-display text-foreground mt-1 tabular-nums">
-                        {factories.length}
-                    </div>
-                    <div className="text-[10px] text-muted-foreground mt-0.5 font-medium">Parceiros ativos</div>
-                </div>
-
-                <div className="bg-card border border-border/80 rounded-xl p-4 shadow-2xs">
-                    <div className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
-                        <Wrench className="w-3.5 h-3.5 text-amber-600" />
-                        <span>Fábricas de Moldes</span>
-                    </div>
-                    <div className="text-xl font-bold font-display text-foreground mt-1 tabular-nums">
-                        {moldFactories.length}
-                    </div>
-                    <div className="text-[10px] text-muted-foreground mt-0.5 font-medium">Ferramentarias cadastradas</div>
-                </div>
-
-                <div className="bg-card border border-border/80 rounded-xl p-4 shadow-2xs">
-                    <div className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
-                        <Ship className="w-3.5 h-3.5 text-blue-600" />
-                        <span>Portos de Origem</span>
-                    </div>
-                    <div className="text-xl font-bold font-display text-foreground mt-1 tabular-nums">
-                        {uniquePorts}
-                    </div>
-                    <div className="text-[10px] text-muted-foreground mt-0.5 font-medium">Ningbo, Shanghai, etc.</div>
-                </div>
-
-                <div className="bg-card border border-border/80 rounded-xl p-4 shadow-2xs">
-                    <div className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
-                        <Landmark className="w-3.5 h-3.5 text-emerald-600" />
-                        <span>Bancos Mapeados</span>
-                    </div>
-                    <div className="text-xl font-bold font-display text-foreground mt-1 tabular-nums">
-                        {banksMapped}
-                    </div>
-                    <div className="text-[10px] text-muted-foreground mt-0.5 font-medium">Com SWIFT / BIC ativo</div>
-                </div>
-            </div>
+            <KpiGrid className="mb-0" cols={4}>
+                <KpiCard
+                    title="Fábricas de produto"
+                    value={factories.length}
+                    subtitle="Parceiros ativos"
+                    badge={<TagBadge color="#2563eb">Produtos</TagBadge>}
+                />
+                <KpiCard
+                    title="Fábricas de moldes"
+                    value={moldFactories.length}
+                    subtitle="Ferramentarias cadastradas"
+                    badge={<TagBadge color="#d97706">Moldes</TagBadge>}
+                />
+                <KpiCard
+                    title="Portos de origem"
+                    value={uniquePorts}
+                    subtitle="Ningbo, Shanghai, etc."
+                    badge={<TagBadge color="#0284c7">Portos</TagBadge>}
+                />
+                <KpiCard
+                    title="Bancos mapeados"
+                    value={banksMapped}
+                    subtitle="Com SWIFT / BIC ativo"
+                    badge={<TagBadge color="#059669">SWIFT</TagBadge>}
+                />
+            </KpiGrid>
 
             {/* ── 2. Toolbar & Controls ── */}
-            <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 bg-card border border-border rounded-xl p-3.5 shadow-2xs">
+            <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 bg-card border border-border rounded-lg p-3.5 shadow-2xs">
                 <div className="flex items-center gap-2.5 flex-wrap flex-1">
                     <div className="relative min-w-[240px] max-w-sm">
                         <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
@@ -239,7 +222,7 @@ export function FactoriesExplorer({ initialTab = "products", hideHeader = false 
                     {isLoadingFactories ? (
                         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
                             {[1, 2, 3, 4, 5, 6].map(i => (
-                                <div key={i} className="bg-card border border-border rounded-xl p-5 shadow-2xs animate-pulse space-y-3">
+                                <div key={i} className="bg-card border border-border rounded-lg p-5 shadow-2xs animate-pulse space-y-3">
                                     <div className="h-4 bg-muted rounded w-2/3" />
                                     <div className="h-3 bg-muted rounded w-1/2" />
                                     <div className="h-16 bg-muted/60 rounded" />
@@ -251,7 +234,7 @@ export function FactoriesExplorer({ initialTab = "products", hideHeader = false 
                             {factories.map((factory) => (
                                 <div 
                                     key={factory.id} 
-                                    className="bg-card border border-border rounded-xl p-5 shadow-2xs hover:border-border/80 transition-all flex flex-col justify-between group"
+                                    className="bg-card border border-border rounded-lg p-5 shadow-2xs hover:border-border/80 transition-all flex flex-col justify-between group"
                                 >
                                     <div>
                                         {/* Card Top Title & Port Badge */}
@@ -275,10 +258,10 @@ export function FactoriesExplorer({ initialTab = "products", hideHeader = false 
                                             </div>
 
                                             {factory.port_of_loading && (
-                                                <span className="text-[10px] font-mono font-medium bg-blue-500/10 text-blue-700 dark:text-blue-300 border border-blue-500/20 px-2 py-0.5 rounded-full shrink-0 flex items-center gap-1">
+                                                <TagBadge color="#2563eb" className="font-mono">
                                                     <Ship className="w-2.5 h-2.5" />
                                                     {factory.port_of_loading}
-                                                </span>
+                                                </TagBadge>
                                             )}
                                         </div>
 
@@ -315,9 +298,9 @@ export function FactoriesExplorer({ initialTab = "products", hideHeader = false 
                                                         Conta & SWIFT
                                                     </span>
                                                     {factory.swift_code && (
-                                                        <span className="text-[9px] font-mono font-bold bg-muted px-1.5 py-0.2 rounded border border-border">
+                                                        <TagBadge color="#64748b" className="font-mono font-semibold">
                                                             {factory.swift_code}
-                                                        </span>
+                                                        </TagBadge>
                                                     )}
                                                 </div>
                                                 <div className="text-foreground font-medium truncate">
@@ -387,7 +370,7 @@ export function FactoriesExplorer({ initialTab = "products", hideHeader = false 
                             ))}
 
                             {factories.length === 0 && (
-                                <div className="col-span-full bg-card border-2 border-dashed border-border rounded-xl p-12 text-center text-muted-foreground space-y-3">
+                                <div className="col-span-full bg-card border-2 border-dashed border-border rounded-lg p-12 text-center text-muted-foreground space-y-3">
                                     <Factory className="w-9 h-9 mx-auto text-muted-foreground/40" />
                                     <div>
                                         <p className="text-sm font-semibold text-foreground">Nenhuma fábrica encontrada</p>
@@ -415,7 +398,7 @@ export function FactoriesExplorer({ initialTab = "products", hideHeader = false 
                     {isLoadingMolds ? (
                         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
                             {[1, 2, 3].map(i => (
-                                <div key={i} className="bg-card border border-border rounded-xl p-5 shadow-2xs animate-pulse space-y-3">
+                                <div key={i} className="bg-card border border-border rounded-lg p-5 shadow-2xs animate-pulse space-y-3">
                                     <div className="h-4 bg-muted rounded w-2/3" />
                                     <div className="h-3 bg-muted rounded w-1/2" />
                                     <div className="h-16 bg-muted/60 rounded" />
@@ -427,7 +410,7 @@ export function FactoriesExplorer({ initialTab = "products", hideHeader = false 
                             {moldFactories.map((mold) => (
                                 <div 
                                     key={mold.id} 
-                                    className="bg-card border border-border rounded-xl p-5 shadow-2xs hover:border-border/80 transition-all flex flex-col justify-between group"
+                                    className="bg-card border border-border rounded-lg p-5 shadow-2xs hover:border-border/80 transition-all flex flex-col justify-between group"
                                 >
                                     <div>
                                         {/* Card Top Title & Port Badge */}
@@ -451,10 +434,10 @@ export function FactoriesExplorer({ initialTab = "products", hideHeader = false 
                                             </div>
 
                                             {mold.port_of_loading && (
-                                                <span className="text-[10px] font-mono font-medium bg-blue-500/10 text-blue-700 dark:text-blue-300 border border-blue-500/20 px-2 py-0.5 rounded-full shrink-0 flex items-center gap-1">
+                                                <TagBadge color="#2563eb" className="font-mono">
                                                     <Ship className="w-2.5 h-2.5" />
                                                     {mold.port_of_loading}
-                                                </span>
+                                                </TagBadge>
                                             )}
                                         </div>
 
@@ -493,9 +476,9 @@ export function FactoriesExplorer({ initialTab = "products", hideHeader = false 
                                                         Conta & SWIFT
                                                     </span>
                                                     {mold.swift_code && (
-                                                        <span className="text-[9px] font-mono font-bold bg-muted px-1.5 py-0.2 rounded border border-border">
+                                                        <TagBadge color="#64748b" className="font-mono font-semibold">
                                                             {mold.swift_code}
-                                                        </span>
+                                                        </TagBadge>
                                                     )}
                                                 </div>
                                                 <div className="text-foreground font-medium truncate">
@@ -565,7 +548,7 @@ export function FactoriesExplorer({ initialTab = "products", hideHeader = false 
                             ))}
 
                             {moldFactories.length === 0 && (
-                                <div className="col-span-full bg-card border-2 border-dashed border-border rounded-xl p-12 text-center text-muted-foreground space-y-3">
+                                <div className="col-span-full bg-card border-2 border-dashed border-border rounded-lg p-12 text-center text-muted-foreground space-y-3">
                                     <Wrench className="w-9 h-9 mx-auto text-muted-foreground/40" />
                                     <div>
                                         <p className="text-sm font-semibold text-foreground">Nenhum molde encontrado</p>

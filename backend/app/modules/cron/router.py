@@ -19,7 +19,8 @@ CRON_SECRET = os.getenv("CRON_SECRET", "")
 
 def _require_cron_secret(x_cron_secret: Optional[str]):
     """Validate the cron secret header."""
-    if not CRON_SECRET:
+    cron_secret = os.getenv("CRON_SECRET") or CRON_SECRET
+    if not cron_secret:
         raise HTTPException(
             status_code=500,
             detail="CRON_SECRET not configured on this server."
@@ -29,9 +30,9 @@ def _require_cron_secret(x_cron_secret: Optional[str]):
             status_code=403,
             detail="Forbidden. X-Cron-Secret header is missing."
         )
-    if x_cron_secret != CRON_SECRET:
+    if x_cron_secret != cron_secret:
         # For security, we don't show the expected secret, but we show the lengths in internal logs
-        print(f"[Cron] Secret mismatch. Header length: {len(x_cron_secret)}, Expected length: {len(CRON_SECRET)}")
+        print(f"[Cron] Secret mismatch. Header length: {len(x_cron_secret)}, Expected length: {len(cron_secret)}")
         raise HTTPException(
             status_code=403,
             detail="Forbidden. Invalid X-Cron-Secret header value."

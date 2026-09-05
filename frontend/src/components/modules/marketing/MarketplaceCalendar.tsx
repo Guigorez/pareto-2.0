@@ -1,13 +1,14 @@
 "use client";
 
 import { marketplaceEvents } from "@/data/marketplace-calendar";
+import { TagBadge } from "@/components/ui/tag-badge";
 
-const colors: Record<string, string> = {
-  Shopee: "bg-orange-500/10 text-orange-600 dark:text-orange-400 border-orange-500/20",
-  Magalu: "bg-blue-500/10 text-blue-600 dark:text-blue-400 border-blue-500/20",
-  "Mercado Livre": "bg-amber-500/10 text-amber-700 dark:text-amber-400 border-amber-500/20",
-  Amazon: "bg-zinc-500/10 text-zinc-700 dark:text-zinc-300 border-zinc-500/20",
-  Todos: "bg-purple-500/10 text-purple-600 dark:text-purple-400 border-purple-500/20",
+const MARKETPLACE_TAG_COLORS: Record<string, string> = {
+  Shopee: "#f97316",
+  Magalu: "#3b82f6",
+  "Mercado Livre": "#fb923c",
+  Amazon: "#94a3b8",
+  Todos: "#8b5cf6",
 };
 
 export function MarketplaceCalendar({
@@ -74,12 +75,12 @@ export function MarketplaceCalendar({
                   </p>
                   <div className="mt-1 flex flex-wrap gap-1">
                     {marketplaces.map((marketplace) => (
-                      <span
+                      <TagBadge
                         key={marketplace}
-                        className={`rounded-full px-2 py-0.5 text-[10px] font-medium border ${colors[marketplace] || "bg-muted text-muted-foreground border-border"}`}
+                        color={MARKETPLACE_TAG_COLORS[marketplace] ?? "#94a3b8"}
                       >
                         {marketplace}
-                      </span>
+                      </TagBadge>
                     ))}
                   </div>
                 </div>

@@ -18,6 +18,7 @@ import {
 
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
+import { TagBadge } from "@/components/ui/tag-badge"
 import {
   Select,
   SelectContent,
@@ -316,13 +317,9 @@ export default function AssistenciaWorkspace() {
                 <SelectItem value="all">Todas etiquetas</SelectItem>
                 {tags.map((tag) => (
                   <SelectItem key={tag.name} value={tag.name}>
-                    <div className="flex items-center gap-2 text-xs">
-                      <span
-                        className="size-2 shrink-0 rounded-full"
-                        style={{ backgroundColor: tag.color }}
-                      />
-                      <span>{tag.name}</span>
-                    </div>
+                    <TagBadge color={tag.color} className="text-xs">
+                      {tag.name}
+                    </TagBadge>
                   </SelectItem>
                 ))}
               </SelectContent>
@@ -526,7 +523,9 @@ export default function AssistenciaWorkspace() {
                   <SelectItem value="all">Todas etiquetas</SelectItem>
                   {tags.map((t) => (
                     <SelectItem key={t.name} value={t.name}>
-                      {t.name}
+                      <TagBadge color={t.color} className="text-xs">
+                        {t.name}
+                      </TagBadge>
                     </SelectItem>
                   ))}
                 </SelectContent>

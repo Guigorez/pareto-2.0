@@ -10,6 +10,7 @@ import {
 } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
+import { TagBadge } from "@/components/ui/tag-badge"
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -217,16 +218,9 @@ export function TicketTable({
                         {ticket.tags.map((tag) => {
                           const color = tagColorMap.get(tag.toLowerCase()) || "#64748b"
                           return (
-                            <span
-                              key={tag}
-                              className="inline-flex items-center gap-1 rounded-md border border-border/80 bg-muted/40 px-1.5 py-0.5 text-[9px] font-medium text-foreground"
-                            >
-                              <span
-                                className="size-1.5 rounded-full shrink-0"
-                                style={{ backgroundColor: color }}
-                              />
-                              <span className="truncate max-w-[90px]">{tag}</span>
-                            </span>
+                            <TagBadge key={tag} color={color} className="max-w-[90px] text-[9px]">
+                              <span className="truncate">{tag}</span>
+                            </TagBadge>
                           )
                         })}
                       </div>

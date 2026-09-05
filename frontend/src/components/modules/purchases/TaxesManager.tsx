@@ -11,10 +11,10 @@ import {
 } from '@/api/purchase';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
+import { DataTableShell } from '@/components/layout/page';
+import { TagBadge } from '@/components/ui/tag-badge';
 import { toast } from 'sonner';
-import {
-    Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter
-} from '@/components/ui/dialog';
+import { Dialog, DialogContent, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 
 /**
  * TaxesManager
@@ -149,116 +149,133 @@ export default function TaxesManager() {
     const fmtBrl = (v: number) => new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(v);
 
     return (
-        <div className="w-full bg-white rounded-xl overflow-hidden border border-slate-100 shadow-sm">
-            {/* Toolbar */}
-            <div className="flex items-center justify-between px-4 py-3 border-b border-slate-100 bg-slate-50/30">
-                <div className="flex items-center gap-4">
-                    <h2 className="text-[14px] font-bold tracking-tight text-slate-900 flex items-center gap-2">
-                        <Scale size={16} className="text-slate-400" />
-                        Gerenciamento de Taxas
-                    </h2>
-                    <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded bg-slate-50 text-slate-400 border border-slate-100">
-                        {loading ? '...' : `${ncms.length} NCMs · ${fees.length} FAIXAS`}
-                    </span>
-                </div>
-                <div className="flex items-center gap-3">
-                    <div className="relative group">
-                        <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" size={14} />
-                        <input
-                            type="text"
+        <>
+        <DataTableShell
+            title={
+                <span className="flex items-center gap-2">
+                    <Scale className="size-4 text-muted-foreground" />
+                    Impostos por NCM
+                </span>
+            }
+            count={
+                <TagBadge color="#64748b" className="font-mono font-medium">
+                    {loading ? 'Carregando' : `${ncms.length} NCMs · ${fees.length} faixas`}
+                </TagBadge>
+            }
+            toolbar={
+                <div className="flex w-full flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                    <div className="relative w-full sm:max-w-sm">
+                        <Search className="pointer-events-none absolute left-3 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" />
+                        <Input
+                            type="search"
                             value={search}
-                            onChange={(e) => setSearch(e.target.value)}
+                            onChange={(event) => setSearch(event.target.value)}
                             placeholder="Buscar NCM ou descrição..."
-                            className="h-9 pl-9 pr-10 text-[12px] rounded-lg border border-slate-200 outline-none w-[260px] transition-all focus:border-slate-400 focus:ring-4 focus:ring-slate-50 placeholder:text-slate-400"
+                            className="h-8 w-full pl-8 pr-8 text-xs"
                         />
-                        <kbd className="absolute right-3 top-1/2 -translate-y-1/2 text-[10px] font-mono font-bold px-1.5 py-0.5 rounded border border-slate-200 bg-slate-50 text-slate-400 group-focus-within:border-slate-300">
-                            /
-                        </kbd>
+                        {search && (
+                            <Button
+                                type="button"
+                                variant="ghost"
+                                size="icon-xs"
+                                onClick={() => setSearch('')}
+                                className="absolute right-1 top-1/2 -translate-y-1/2 text-muted-foreground"
+                                aria-label="Limpar busca"
+                            >
+                                <X />
+                            </Button>
+                        )}
                     </div>
-                    <button 
-                        onClick={openAdd}
-                        className="h-9 px-4 text-[11px] font-bold uppercase tracking-widest text-slate-600 bg-white border border-slate-200 rounded-lg hover:border-slate-400 hover:text-slate-900 transition-all shadow-sm flex items-center gap-2 whitespace-nowrap"
-                    >
-                        <Plus size={14} />
+                    <Button type="button" onClick={openAdd} className="w-full sm:w-auto">
+                        <Plus />
                         Novo NCM
-                    </button>
+                    </Button>
                 </div>
-            </div>
+            }
+        >
 
             {/* Split Layout */}
-            <div className="grid grid-cols-12">
+            <div className="grid min-w-[760px] grid-cols-12">
                 {/* Left: NCM Table (8 cols) */}
-                <div className="col-span-12 lg:col-span-8 border-r border-slate-100">
-                    <div className="px-4 py-2 border-b border-slate-100 bg-slate-50/30">
-                        <span className="text-[10px] font-bold uppercase tracking-[0.2em] text-slate-400">Regras de Imposto por NCM</span>
+                <div className="col-span-8 border-r border-border">
+                    <div className="px-4 py-2.5 border-b border-border bg-muted/20">
+                        <span className="text-[10px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">Regras de imposto por NCM</span>
                     </div>
 
                     {/* Column Headers */}
-                    <div className="grid grid-cols-12 px-4 py-2.5 border-b border-slate-100 bg-slate-50/20">
-                        <div className="col-span-2 text-[10px] font-bold uppercase tracking-[0.2em] text-slate-400">NCM</div>
-                        <div className="col-span-3 text-[10px] font-bold uppercase tracking-[0.2em] text-slate-400">Descrição</div>
-                        <div className="col-span-1 text-[10px] font-bold uppercase tracking-[0.2em] text-slate-400 text-right">II</div>
-                        <div className="col-span-1 text-[10px] font-bold uppercase tracking-[0.2em] text-slate-400 text-right">IPI</div>
-                        <div className="col-span-1 text-[10px] font-bold uppercase tracking-[0.2em] text-slate-400 text-right">PIS</div>
-                        <div className="col-span-1 text-[10px] font-bold uppercase tracking-[0.2em] text-slate-400 text-right">COFINS</div>
-                        <div className="col-span-1 text-[10px] font-bold uppercase tracking-[0.2em] text-slate-400 text-right">ICMS</div>
-                        <div className="col-span-2 text-[10px] font-bold uppercase tracking-[0.2em] text-slate-400 text-center">Ações</div>
+                    <div className="grid grid-cols-12 px-4 py-2.5 border-b border-border bg-muted/10">
+                        <div className="col-span-2 text-[10px] font-semibold uppercase tracking-[0.12em] text-muted-foreground">NCM</div>
+                        <div className="col-span-3 text-[10px] font-semibold uppercase tracking-[0.12em] text-muted-foreground">Descrição</div>
+                        <div className="col-span-1 text-right text-[10px] font-semibold uppercase tracking-[0.12em] text-muted-foreground">II</div>
+                        <div className="col-span-1 text-right text-[10px] font-semibold uppercase tracking-[0.12em] text-muted-foreground">IPI</div>
+                        <div className="col-span-1 text-right text-[10px] font-semibold uppercase tracking-[0.12em] text-muted-foreground">PIS</div>
+                        <div className="col-span-1 text-right text-[10px] font-semibold uppercase tracking-[0.12em] text-muted-foreground">COFINS</div>
+                        <div className="col-span-1 text-right text-[10px] font-semibold uppercase tracking-[0.12em] text-muted-foreground">ICMS</div>
+                        <div className="col-span-2 text-center text-[10px] font-semibold uppercase tracking-[0.12em] text-muted-foreground">Ações</div>
                     </div>
 
                     {/* Data Rows */}
                     <div className="max-h-[70vh] overflow-y-auto">
                         {loading ? (
                             <div className="py-20 text-center flex flex-col items-center gap-3">
-                                <div className="w-6 h-6 border-2 border-slate-200 border-t-slate-400 rounded-full animate-spin" />
-                                <span className="text-[12px] text-slate-400 font-mono">Sincronizando dados...</span>
+                                <div className="size-6 animate-spin rounded-full border-2 border-muted border-t-muted-foreground" />
+                                <span className="font-mono text-xs text-muted-foreground">Sincronizando dados...</span>
                             </div>
                         ) : filteredNcms.length === 0 ? (
-                            <div className="py-16 text-center text-[12px] text-slate-400 flex flex-col items-center gap-2">
-                                <Search size={24} className="text-slate-200 mb-2" />
+                            <div className="flex flex-col items-center gap-2 py-16 text-center text-xs text-muted-foreground">
+                                <Search size={24} className="mb-2 text-muted-foreground/40" />
                                 Nenhum NCM encontrado para "{search}"
                             </div>
                         ) : (
                             filteredNcms.map(ncm => (
                                 <div
                                     key={ncm.id}
-                                    className="grid grid-cols-12 items-center px-4 py-3 border-b border-slate-50 hover:bg-slate-50/50 transition-colors group"
+                                    className="group grid grid-cols-12 items-center border-b border-border px-4 py-3 transition-colors hover:bg-muted/30"
                                 >
-                                    <div className="col-span-2 text-[13px] font-mono font-bold text-slate-800">
-                                        {ncm.ncm_code}
+                                    <div className="col-span-2">
+                                        <TagBadge color="#64748b" className="font-mono font-medium">
+                                            {ncm.ncm_code}
+                                        </TagBadge>
                                     </div>
-                                    <div className="col-span-3 text-[12px] text-slate-500 truncate pr-4">
+                                    <div className="col-span-3 truncate pr-4 text-xs text-muted-foreground">
                                         {ncm.description || '-'}
                                     </div>
-                                    <div className="col-span-1 text-right text-[12px] font-mono text-slate-600">
+                                    <div className="col-span-1 text-right font-mono text-xs tabular-nums text-muted-foreground">
                                         {(ncm.ii_rate * 100).toFixed(2)}%
                                     </div>
-                                    <div className="col-span-1 text-right text-[12px] font-mono text-slate-600">
+                                    <div className="col-span-1 text-right font-mono text-xs tabular-nums text-muted-foreground">
                                         {(ncm.ipi_rate * 100).toFixed(2)}%
                                     </div>
-                                    <div className="col-span-1 text-right text-[12px] font-mono text-slate-600">
+                                    <div className="col-span-1 text-right font-mono text-xs tabular-nums text-muted-foreground">
                                         {(ncm.pis_rate * 100).toFixed(2)}%
                                     </div>
-                                    <div className="col-span-1 text-right text-[12px] font-mono text-slate-600">
+                                    <div className="col-span-1 text-right font-mono text-xs tabular-nums text-muted-foreground">
                                         {(ncm.cofins_rate * 100).toFixed(2)}%
                                     </div>
-                                    <div className="col-span-1 text-right text-[12px] font-mono font-bold text-slate-900">
+                                    <div className="col-span-1 text-right font-mono text-xs font-semibold tabular-nums text-foreground">
                                         {(ncm.icms_rate * 100).toFixed(2)}%
                                     </div>
-                                    <div className="col-span-2 flex justify-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
-                                        <button 
+                                    <div className="col-span-2 flex justify-center gap-1 opacity-0 transition-opacity group-hover:opacity-100">
+                                        <Button
+                                            type="button"
+                                            variant="ghost"
+                                            size="icon-xs"
                                             onClick={() => openEdit(ncm)}
-                                            className="h-7 w-7 rounded-md flex items-center justify-center text-slate-400 hover:text-slate-900 hover:bg-slate-100 transition-colors"
+                                            className="text-muted-foreground"
                                             title="Editar taxas"
                                         >
-                                            <Edit2 size={14} />
-                                        </button>
-                                        <button 
+                                            <Edit2 />
+                                        </Button>
+                                        <Button
+                                            type="button"
+                                            variant="ghost"
+                                            size="icon-xs"
                                             onClick={() => openDeleteNcm(ncm.ncm_code)}
-                                            className="h-7 w-7 rounded-md flex items-center justify-center text-slate-400 hover:text-red-600 hover:bg-red-50 transition-colors"
+                                            className="text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
                                             title="Excluir NCM"
                                         >
-                                            <Trash2 size={14} />
-                                        </button>
+                                            <Trash2 />
+                                        </Button>
                                     </div>
                                 </div>
                             ))
@@ -267,31 +284,31 @@ export default function TaxesManager() {
                 </div>
 
                 {/* Right: SISCOMEX Sidebar (4 cols) */}
-                <div className="col-span-12 lg:col-span-4 bg-slate-50/30 flex flex-col">
-                    <div className="px-4 py-2 border-b border-slate-100 bg-slate-50/30">
-                        <span className="text-[10px] font-bold uppercase tracking-[0.2em] text-slate-400">Escala SISCOMEX</span>
+                <aside className="col-span-4 flex flex-col bg-muted/10">
+                    <div className="border-b border-border bg-muted/20 px-4 py-2.5">
+                        <span className="text-[10px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">Escala SISCOMEX</span>
                     </div>
                     
-                    <div className="p-6 border-b border-slate-100">
+                    <div className="border-b border-border p-4">
                         <div className="space-y-0">
                             {loading ? (
                                 Array(5).fill(0).map((_, i) => (
-                                    <div key={i} className="h-10 border-b border-slate-100 animate-pulse bg-slate-100/50 mb-1 rounded" />
+                                    <div key={i} className="mb-1 h-10 animate-pulse rounded-md border-b border-border bg-muted/40" />
                                 ))
                             ) : fees.length === 0 ? (
-                                <div className="py-4 text-[11px] text-slate-400 italic">Nenhuma faixa encontrada.</div>
+                                <div className="py-4 text-xs italic text-muted-foreground">Nenhuma faixa encontrada.</div>
                             ) : (
                                 fees.map(fee => (
-                                    <div key={fee.num_ncms} className="flex items-center justify-between py-2 border-b border-slate-100 last:border-0 hover:bg-white/50 px-2 -mx-2 rounded transition-colors group">
+                                    <div key={fee.num_ncms} className="group -mx-1 flex items-center justify-between rounded-md border-b border-border px-1 py-2 last:border-0 transition-colors hover:bg-card">
                                         <div className="flex items-center gap-2">
-                                            <span className="text-[12px] font-mono font-bold text-slate-700">{fee.num_ncms}</span>
-                                            <span className="text-[11px] text-slate-400 uppercase tracking-tighter">NCM{fee.num_ncms > 1 ? 's' : ''}</span>
+                                            <TagBadge color="#64748b" className="font-mono">{fee.num_ncms}</TagBadge>
+                                            <span className="text-[11px] uppercase tracking-tight text-muted-foreground">NCM{fee.num_ncms > 1 ? 's' : ''}</span>
                                         </div>
                                         <div className="flex items-center gap-2">
-                                            <span className="text-[12px] font-mono font-bold text-slate-800">
+                                            <span className="font-mono text-xs font-semibold tabular-nums text-foreground">
                                                 {fmtBrl(fee.value)}
                                             </span>
-                                            <ChevronRight size={12} className="text-slate-300 opacity-0 group-hover:opacity-100 transition-opacity" />
+                                            <ChevronRight size={12} className="text-muted-foreground/50 opacity-0 transition-opacity group-hover:opacity-100" />
                                         </div>
                                     </div>
                                 ))
@@ -300,49 +317,50 @@ export default function TaxesManager() {
                     </div>
 
                     {/* Info & Legal */}
-                    <div className="p-6 mt-auto">
-                        <div className="flex items-center gap-2 mb-3">
-                            <Info size={14} className="text-slate-400" />
-                            <h3 className="text-[10px] font-bold uppercase tracking-[0.2em] text-slate-500">Referência Legal</h3>
+                    <div className="mt-auto p-4">
+                        <div className="mb-3 flex items-center gap-2">
+                            <Info size={14} className="text-muted-foreground" />
+                            <h3 className="text-[10px] font-semibold uppercase tracking-[0.12em] text-muted-foreground">Referência legal</h3>
                         </div>
-                        <p className="text-[11px] text-slate-500 leading-relaxed">
-                            Conforme <span className="text-slate-700 font-medium">Portaria ME nº 4.131/2021</span>. 
+                        <p className="text-[11px] leading-relaxed text-muted-foreground">
+                            Conforme <span className="font-medium text-foreground">Portaria ME nº 4.131/2021</span>.
                             O cálculo considera o número de adições (NCMs únicos) na DI.
                         </p>
-                        <div className="mt-4 p-4 rounded-lg border border-slate-100 bg-white shadow-sm space-y-3">
+                        <div className="mt-4 space-y-3 rounded-lg border border-border bg-card p-4 shadow-2xs">
                             <div className="flex items-center justify-between text-[11px]">
-                                <span className="text-slate-400 uppercase tracking-tight font-bold">Base (1 NCM)</span>
-                                <span className="font-mono font-bold text-slate-800">R$ 214,50</span>
+                                <span className="font-medium uppercase tracking-tight text-muted-foreground">Base (1 NCM)</span>
+                                <span className="font-mono font-semibold tabular-nums text-foreground">R$ 214,50</span>
                             </div>
                             <div className="flex items-center justify-between text-[11px]">
-                                <span className="text-slate-400 uppercase tracking-tight font-bold">Base (2 NCMs)</span>
-                                <span className="font-mono font-bold text-slate-800">R$ 244,00</span>
+                                <span className="font-medium uppercase tracking-tight text-muted-foreground">Base (2 NCMs)</span>
+                                <span className="font-mono font-semibold tabular-nums text-foreground">R$ 244,00</span>
                             </div>
-                            <div className="flex items-center justify-between text-[11px] pt-3 border-t border-slate-50">
-                                <span className="text-slate-400 uppercase tracking-tight font-bold">Adicional</span>
+                            <div className="flex items-center justify-between border-t border-border pt-3 text-[11px]">
+                                <span className="font-medium uppercase tracking-tight text-muted-foreground">Adicional</span>
                                 <div className="text-right">
-                                    <span className="font-mono font-bold text-slate-900 block">R$ 23,60</span>
-                                    <span className="text-[9px] text-slate-400">por NCM adicional</span>
+                                    <span className="block font-mono font-semibold tabular-nums text-foreground">R$ 23,60</span>
+                                    <span className="text-[9px] text-muted-foreground">por NCM adicional</span>
                                 </div>
                             </div>
                         </div>
                         
-                        <div className="mt-6 flex items-start gap-3 p-3 bg-slate-900 rounded-lg text-white">
-                            <AlertCircle size={16} className="text-slate-400 shrink-0 mt-0.5" />
+                        <div className="mt-4 flex items-start gap-3 rounded-lg border border-amber-200 bg-amber-50/70 p-3 text-amber-950">
+                            <AlertCircle size={16} className="mt-0.5 shrink-0 text-amber-700" />
                             <div className="space-y-1">
-                                <span className="text-[10px] font-bold uppercase tracking-widest text-slate-400">Automação Ativa</span>
-                                <p className="text-[11px] text-slate-300 leading-tight">
+                                <span className="text-[10px] font-semibold uppercase tracking-[0.12em] text-amber-800">Automação ativa</span>
+                                <p className="text-[11px] leading-tight text-amber-900/80">
                                     Estes parâmetros são aplicados instantaneamente em todas as simulações de compra.
                                 </p>
                             </div>
                         </div>
                     </div>
-                </div>
+                </aside>
             </div>
 
+        </DataTableShell>
             {/* Modal de Cadastro/Edição */}
             <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
-                <DialogContent className="w-full max-w-[460px] bg-white border border-slate-200 rounded-lg shadow-lg overflow-hidden p-0 gap-0">
+                <DialogContent className="w-full max-w-[460px] overflow-hidden gap-0 rounded-lg border-border bg-card p-0 shadow-lg">
                     <DialogTitle className="sr-only">
                         {editingNcm ? 'Editar Regras NCM' : 'Novo Registro NCM'}
                     </DialogTitle>
@@ -352,110 +370,112 @@ export default function TaxesManager() {
                     
                     {/* Title area — clean, no background */}
                     <div className="px-6 pt-6 pb-4">
-                        <h2 className="text-[14px] font-bold tracking-tight text-slate-900">
+                        <h2 className="text-sm font-semibold tracking-tight text-foreground">
                             {editingNcm ? 'Editar Regras NCM' : 'Novo Registro NCM'}
                         </h2>
-                        <p className="text-[11px] text-slate-400 mt-1">
+                        <p className="mt-1 text-[11px] text-muted-foreground">
                             {editingNcm ? `Ajustando parâmetros para ${editingNcm.ncm_code}` : 'Configure as taxas padrão para um novo NCM.'}
                         </p>
                     </div>
 
                     {/* Divider */}
-                    <div className="border-t border-slate-100" />
+                    <div className="border-t border-border" />
 
                     {/* Fields */}
                     <div className="px-6 py-5 space-y-5">
                         <div className="grid grid-cols-2 gap-4">
                             <div>
-                                <label className="block text-[10px] font-bold uppercase tracking-[0.2em] text-slate-400 mb-2">Código NCM *</label>
+                                <label className="mb-2 block text-[10px] font-semibold uppercase tracking-[0.12em] text-muted-foreground">Código NCM *</label>
                                 <input
                                     placeholder="0000.00.00"
                                     value={formData.ncm_code}
                                     onChange={e => setFormData({ ...formData, ncm_code: e.target.value })}
-                                    className="h-9 px-3 w-full text-[12px] rounded-lg border border-slate-200 outline-none focus:border-slate-400 focus:ring-4 focus:ring-slate-50 placeholder:text-slate-300 bg-white transition-all font-mono"
+                                    className="h-9 w-full rounded-lg border border-input bg-background px-3 font-mono text-xs text-foreground outline-none transition-colors placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/30"
                                 />
                             </div>
                             <div>
-                                <label className="block text-[10px] font-bold uppercase tracking-[0.2em] text-slate-400 mb-2">Descrição Curta</label>
+                                <label className="mb-2 block text-[10px] font-semibold uppercase tracking-[0.12em] text-muted-foreground">Descrição curta</label>
                                 <input
                                     placeholder="Ex: Air Fryer"
                                     value={formData.description}
                                     onChange={e => setFormData({ ...formData, description: e.target.value })}
-                                    className="h-9 px-3 w-full text-[12px] rounded-lg border border-slate-200 outline-none focus:border-slate-400 focus:ring-4 focus:ring-slate-50 placeholder:text-slate-300 bg-white transition-all"
+                                    className="h-9 w-full rounded-lg border border-input bg-background px-3 text-xs text-foreground outline-none transition-colors placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/30"
                                 />
                             </div>
                         </div>
 
                         <div className="grid grid-cols-3 gap-4">
                             <div>
-                                <label className="block text-[10px] font-bold uppercase tracking-[0.2em] text-slate-400 mb-2">II (%)</label>
+                                <label className="mb-2 block text-[10px] font-semibold uppercase tracking-[0.12em] text-muted-foreground">II (%)</label>
                                 <input 
                                     type="number" 
                                     value={Number(formData.ii_rate) === 0 ? '' : formData.ii_rate} 
                                     placeholder="0"
                                     onChange={e => setFormData({ ...formData, ii_rate: e.target.value })} 
-                                    className="h-9 px-3 w-full text-[12px] rounded-lg border border-slate-200 outline-none focus:border-slate-400 focus:ring-4 focus:ring-slate-50 placeholder:text-slate-300 bg-white transition-all font-mono"
+                                    className="h-9 w-full rounded-lg border border-input bg-background px-3 font-mono text-xs text-foreground outline-none transition-colors placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/30"
                                 />
                             </div>
                             <div>
-                                <label className="block text-[10px] font-bold uppercase tracking-[0.2em] text-slate-400 mb-2">IPI (%)</label>
+                                <label className="mb-2 block text-[10px] font-semibold uppercase tracking-[0.12em] text-muted-foreground">IPI (%)</label>
                                 <input 
                                     type="number" 
                                     value={Number(formData.ipi_rate) === 0 ? '' : formData.ipi_rate} 
                                     placeholder="0"
                                     onChange={e => setFormData({ ...formData, ipi_rate: e.target.value })} 
-                                    className="h-9 px-3 w-full text-[12px] rounded-lg border border-slate-200 outline-none focus:border-slate-400 focus:ring-4 focus:ring-slate-50 placeholder:text-slate-300 bg-white transition-all font-mono"
+                                    className="h-9 w-full rounded-lg border border-input bg-background px-3 font-mono text-xs text-foreground outline-none transition-colors placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/30"
                                 />
                             </div>
                             <div>
-                                <label className="block text-[10px] font-bold uppercase tracking-[0.2em] text-slate-400 mb-2">PIS (%)</label>
+                                <label className="mb-2 block text-[10px] font-semibold uppercase tracking-[0.12em] text-muted-foreground">PIS (%)</label>
                                 <input 
                                     type="number" 
                                     value={Number(formData.pis_rate) === 0 ? '' : formData.pis_rate} 
                                     placeholder="0"
                                     onChange={e => setFormData({ ...formData, pis_rate: e.target.value })} 
-                                    className="h-9 px-3 w-full text-[12px] rounded-lg border border-slate-200 outline-none focus:border-slate-400 focus:ring-4 focus:ring-slate-50 placeholder:text-slate-300 bg-white transition-all font-mono"
+                                    className="h-9 w-full rounded-lg border border-input bg-background px-3 font-mono text-xs text-foreground outline-none transition-colors placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/30"
                                 />
                             </div>
                             <div>
-                                <label className="block text-[10px] font-bold uppercase tracking-[0.2em] text-slate-400 mb-2">COFINS (%)</label>
+                                <label className="mb-2 block text-[10px] font-semibold uppercase tracking-[0.12em] text-muted-foreground">COFINS (%)</label>
                                 <input 
                                     type="number" 
                                     value={Number(formData.cofins_rate) === 0 ? '' : formData.cofins_rate} 
                                     placeholder="0"
                                     onChange={e => setFormData({ ...formData, cofins_rate: e.target.value })} 
-                                    className="h-9 px-3 w-full text-[12px] rounded-lg border border-slate-200 outline-none focus:border-slate-400 focus:ring-4 focus:ring-slate-50 placeholder:text-slate-300 bg-white transition-all font-mono"
+                                    className="h-9 w-full rounded-lg border border-input bg-background px-3 font-mono text-xs text-foreground outline-none transition-colors placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/30"
                                 />
                             </div>
                             <div className="col-span-2">
-                                <label className="block text-[10px] font-bold uppercase tracking-[0.2em] text-slate-900 mb-2">ICMS (%)</label>
+                                <label className="mb-2 block text-[10px] font-semibold uppercase tracking-[0.12em] text-foreground">ICMS (%)</label>
                                 <input 
                                     type="number" 
                                     value={Number(formData.icms_rate) === 0 ? '' : formData.icms_rate} 
                                     placeholder="0"
                                     onChange={e => setFormData({ ...formData, icms_rate: e.target.value })} 
-                                    className="h-9 px-3 w-full text-[12px] rounded-lg border border-slate-400 outline-none focus:border-slate-600 focus:ring-4 focus:ring-slate-100 placeholder:text-slate-300 bg-white transition-all font-mono font-bold text-slate-900"
+                                    className="h-9 w-full rounded-lg border border-input bg-background px-3 font-mono text-xs font-semibold text-foreground outline-none transition-colors placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/30"
                                 />
                             </div>
                         </div>
                     </div>
 
                     {/* Footer */}
-                    <div className="border-t border-slate-100" />
+                    <div className="border-t border-border" />
                     <div className="flex items-center justify-end gap-3 px-6 py-4">
-                        <button 
+                        <Button
+                            type="button"
+                            variant="ghost"
+                            size="sm"
                             onClick={() => setIsDialogOpen(false)}
-                            className="text-[11px] font-medium text-slate-400 hover:text-slate-700 transition-colors"
                         >
                             Cancelar
-                        </button>
-                        <button 
+                        </Button>
+                        <Button
+                            type="button"
                             onClick={handleSaveNcm}
-                            className="h-9 px-4 text-[11px] font-bold uppercase tracking-widest text-slate-600 bg-white border border-slate-200 rounded-lg hover:border-slate-400 hover:text-slate-900 transition-all shadow-sm flex items-center gap-2"
                         >
                             {editingNcm ? (
                                 <>
-                                    <Save size={14} />
+                                    <Save />
                                     Salvar
                                 </>
                             ) : (
@@ -464,45 +484,49 @@ export default function TaxesManager() {
                                     Criar NCM
                                 </>
                             )}
-                        </button>
+                        </Button>
                     </div>
                 </DialogContent>
             </Dialog>
 
             {/* Modal de Exclusão */}
             <Dialog open={isDeleteDialogOpen} onOpenChange={setIsDeleteDialogOpen}>
-                <DialogContent className="w-full max-w-[400px] bg-white border border-slate-200 rounded-lg shadow-lg overflow-hidden p-0 gap-0">
+                <DialogContent className="w-full max-w-[400px] overflow-hidden gap-0 rounded-lg border-border bg-card p-0 shadow-lg">
                     <DialogTitle className="sr-only">Confirmar Exclusão</DialogTitle>
                     <DialogDescription className="sr-only">Confirmar exclusão do NCM {ncmToDelete}</DialogDescription>
                     
                     <div className="px-6 pt-6 pb-4">
-                        <h2 className="text-[14px] font-bold tracking-tight text-slate-900">
+                        <h2 className="text-sm font-semibold tracking-tight text-foreground">
                             Excluir NCM
                         </h2>
-                        <p className="text-[11px] text-slate-400 mt-1">
-                            Tem certeza que deseja excluir o NCM <span className="font-mono font-bold text-slate-600">{ncmToDelete}</span>? Esta ação não poderá ser desfeita.
+                        <p className="mt-1 text-[11px] text-muted-foreground">
+                            Tem certeza que deseja excluir o NCM <span className="font-mono font-semibold text-foreground">{ncmToDelete}</span>? Esta ação não poderá ser desfeita.
                         </p>
                     </div>
 
-                    <div className="border-t border-slate-100" />
+                    <div className="border-t border-border" />
                     
                     <div className="flex items-center justify-end gap-3 px-6 py-4">
-                        <button 
+                        <Button
+                            type="button"
+                            variant="ghost"
+                            size="sm"
                             onClick={() => setIsDeleteDialogOpen(false)}
-                            className="text-[11px] font-medium text-slate-400 hover:text-slate-700 transition-colors"
                         >
                             Cancelar
-                        </button>
-                        <button 
+                        </Button>
+                        <Button
+                            type="button"
+                            variant="destructive"
+                            size="sm"
                             onClick={handleConfirmDelete}
-                            className="h-9 px-4 text-[11px] font-bold uppercase tracking-widest text-red-600 bg-white border border-slate-200 rounded-lg hover:border-red-600 hover:text-red-700 hover:bg-red-50 transition-all shadow-sm flex items-center gap-2"
                         >
-                            <Trash2 size={14} />
+                            <Trash2 />
                             Excluir
-                        </button>
+                        </Button>
                     </div>
                 </DialogContent>
             </Dialog>
-        </div>
+        </>
     );
 }

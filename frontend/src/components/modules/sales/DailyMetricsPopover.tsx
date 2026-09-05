@@ -22,7 +22,7 @@ export function DailyMetricsPopover({ row, day, saveDailyField }: DailyMetricsPo
         variant="ghost" 
         size="sm"
         onClick={() => setIsOpen(!isOpen)}
-        className="w-full h-7 px-2 text-[10px] uppercase font-bold text-slate-500 bg-white hover:bg-slate-100 hover:text-slate-900 border border-slate-200 transition-colors"
+        className="w-full h-7 px-2 text-[10px] uppercase font-bold text-muted-foreground bg-card hover:bg-muted hover:text-foreground border border-border transition-colors shadow-2xs"
       >
         <Settings2 className="h-3 w-3 mr-1.5" />
         {isOpen ? 'Fechar' : 'Editar'}
@@ -31,7 +31,7 @@ export function DailyMetricsPopover({ row, day, saveDailyField }: DailyMetricsPo
 
       <div className={cn("grid transition-all duration-300 ease-in-out", isOpen ? "grid-rows-[1fr] opacity-100 mt-2" : "grid-rows-[0fr] opacity-0 mt-0")}>
         <div className="overflow-hidden">
-          <div className="p-2 bg-white border border-slate-200 rounded-md shadow-sm space-y-3">
+          <div className="p-2.5 bg-card border border-border rounded-xl shadow-xs space-y-2.5">
               <DailyInputCell
                   serverValue={day.spent}
                   type="spent"

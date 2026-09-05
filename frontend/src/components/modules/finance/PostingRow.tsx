@@ -24,6 +24,7 @@ import {
     DropdownMenuSeparator,
 } from "@/components/ui/dropdown-menu";
 import { cn } from "@/lib/utils";
+import { TagBadge } from "@/components/ui/tag-badge";
 
 interface PostingRowProps {
     posting: FinancialPosting;
@@ -75,6 +76,15 @@ export function PostingRow({
     }
 
     const categoryDisplayName = posting.category_name || (posting as { category?: { name?: string } }).category?.name;
+    const statusColor = status.label === "Pago"
+        ? "#059669"
+        : status.label === "Vencido"
+            ? "#f43f5e"
+            : status.label === "Pagar hoje"
+                ? "#d97706"
+                : status.label === "Próximo"
+                    ? "#2563eb"
+                    : "#64748b";
 
     return (
         <TableRow
@@ -91,7 +101,7 @@ export function PostingRow({
                         checked={isSelected}
                         onCheckedChange={() => onToggleSelect(posting.id)}
                         onClick={(e) => e.stopPropagation()}
-                        className="w-4 h-4 rounded-md border-border data-[state=checked]:bg-zinc-900 data-[state=checked]:text-white dark:data-[state=checked]:bg-white dark:data-[state=checked]:text-zinc-950"
+                        className="size-4 rounded-md border-border data-[state=checked]:bg-primary data-[state=checked]:text-primary-foreground"
                     />
                 </div>
             </TableCell>
@@ -133,10 +143,10 @@ export function PostingRow({
                                 {posting.title.replace(/\s\(\d+\/\d+\)$/, "")}
                             </span>
                             {categoryDisplayName && (
-                                <div className="flex items-center gap-1 text-[10px] text-muted-foreground mt-0.5 font-medium">
-                                    <Tag className="w-2.5 h-2.5" />
+                                <TagBadge color="#64748b" className="mt-0.5 max-w-full font-medium">
+                                    <Tag className="size-2.5" />
                                     <span className="truncate">{categoryDisplayName}</span>
-                                </div>
+                                </TagBadge>
                             )}
                         </div>
                     </div>
@@ -155,15 +165,10 @@ export function PostingRow({
             {/* Status Badge */}
             {visibleColumns.status && (
                 <TableCell className="px-4 py-3.5 whitespace-nowrap">
-                    <div className={cn(
-                        "inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold border shadow-2xs",
-                        status.bg || "bg-muted/50 border-border"
-                    )}>
+                    <TagBadge color={statusColor} className="gap-1.5 text-[11px] font-semibold">
                         <span className={cn("w-1.5 h-1.5 rounded-full shrink-0", status.indicator)} />
-                        <span className={cn(status.color)}>
-                            {status.label}
-                        </span>
-                    </div>
+                        {status.label}
+                    </TagBadge>
                 </TableCell>
             )}
 
