@@ -69,23 +69,11 @@ import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
 import { TagBadge, TagBadgeButton } from "@/components/ui/tag-badge";
 import { cn } from "@/lib/utils";
+import { TreasuryAccountCard, BankAccount } from "@/components/modules/finance/TreasuryAccountCard";
 
 const formatCurrency = (value: number) => {
     return new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(value);
 };
-
-interface BankAccount {
-  id: number;
-  bankId?: string;
-  bankName: string;
-  accountNumber: string;
-  balance: number;
-  color: string;
-  logo: string;
-  logoUrl?: string;
-  brand: string;
-  description?: string;
-}
 
 interface MetricOverrides {
   bankBalance?: number | null;
@@ -110,8 +98,8 @@ const AVAILABLE_BANKS = [
 ];
 
 const INITIAL_BANK_ACCOUNTS: BankAccount[] = [
-  { id: 1, bankId: 'santander', bankName: 'Santander', accountNumber: '•••• •••• •••• 7788', balance: 180000, color: '#c00000', logo: '', logoUrl: '/logos/santander.svg', brand: 'Mastercard', description: 'Conta Matriz' },
-  { id: 2, bankId: 'caixa', bankName: 'Caixa Econômica', accountNumber: '•••• •••• •••• 9876', balance: 15000, color: '#004f93', logo: '', logoUrl: '/logos/caixa.svg', brand: 'Elo', description: 'Reserva Operacional' },
+  { id: 1, bankId: 'santander', bankName: 'Santander', accountNumber: '•••• •••• •••• 7788', balance: 180000, color: '#c00000', logo: '', logoUrl: '/logos/santander.svg', description: 'Conta Matriz' },
+  { id: 2, bankId: 'caixa', bankName: 'Caixa Econômica', accountNumber: '•••• •••• •••• 9876', balance: 15000, color: '#004f93', logo: '', logoUrl: '/logos/caixa.svg', description: 'Reserva Operacional' },
 ];
 
 const CONTAINER_ACTIVE_STATUSES = ['fabricacao', 'estufagem', 'embarcado', 'transporte', 'aduana'];
@@ -181,84 +169,7 @@ function GrowthBadge({ deltaPct, inverse = false }: { deltaPct: number; inverse?
         </TagBadge>
     );
 }
-
-/* ── Realistic Card Subcomponents ── */
-
-function RealisticEmvChip() {
-    return (
-        <div className="relative w-10 h-7.5 rounded-[5px] bg-gradient-to-br from-[#f8e79b] via-[#e5b342] to-[#ab7c1c] p-[1.5px] shadow-[0_2px_4px_rgba(0,0,0,0.5),inset_0_1px_1px_rgba(255,255,255,0.7)] border border-[#a47619] shrink-0">
-            <div className="w-full h-full rounded-[3px] border border-[#835c0d]/50 relative overflow-hidden flex flex-col justify-between bg-gradient-to-tr from-[#d49e29]/40 to-[#ffefa8]/40">
-                {/* Horizontal dividing line */}
-                <div className="absolute inset-x-0 top-1/2 -translate-y-1/2 h-[1px] bg-[#75530b]/60 shadow-[0_0.5px_0_rgba(255,255,255,0.3)]" />
-                {/* Vertical left and right lines */}
-                <div className="absolute left-[30%] top-0 bottom-0 w-[1px] bg-[#75530b]/60 shadow-[0.5px_0_0_rgba(255,255,255,0.3)]" />
-                <div className="absolute right-[30%] top-0 bottom-0 w-[1px] bg-[#75530b]/60 shadow-[0.5px_0_0_rgba(255,255,255,0.3)]" />
-                {/* Center contact pad */}
-                <div className="absolute left-[30%] right-[30%] top-[25%] bottom-[25%] rounded-[2px] border border-[#75530b]/60 bg-gradient-to-br from-[#ffe594]/60 to-[#bf8a20]/60" />
-            </div>
-        </div>
-    );
-}
-
-function ContactlessWaveIcon({ className = "w-4 h-4 text-white/80" }: { className?: string }) {
-    return (
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" className={className}>
-            <path d="M8.5 16.5a6 6 0 0 1 0-9" />
-            <path d="M12 19a10 10 0 0 0 0-14" />
-            <path d="M15.5 21.5a14 14 0 0 0 0-19" />
-        </svg>
-    );
-}
-
-function CardBrandBadge({ brand }: { brand?: string }) {
-    const b = (brand || "mastercard").toLowerCase();
-
-    if (b.includes("visa")) {
-        return (
-            <div className="flex items-center">
-                <Image 
-                    src="/logos/visa.svg" 
-                    alt="Visa" 
-                    width={48} 
-                    height={20} 
-                    unoptimized 
-                    className="h-4.5 w-auto object-contain brightness-0 invert drop-shadow-[0_1px_3px_rgba(0,0,0,0.8)]" 
-                />
-            </div>
-        );
-    }
-
-    if (b.includes("elo")) {
-        return (
-            <div className="flex items-center">
-                <Image 
-                    src="/logos/elo.svg" 
-                    alt="Elo" 
-                    width={36} 
-                    height={36} 
-                    unoptimized 
-                    className="h-6 w-auto object-contain rounded-[4px] drop-shadow-[0_2px_4px_rgba(0,0,0,0.6)]" 
-                />
-            </div>
-        );
-    }
-
-    // Default: Official Mastercard SVG Logo from /logos/mastercard.svg
-    return (
-        <div className="flex items-center">
-            <Image 
-                src="/logos/mastercard.svg" 
-                alt="Mastercard" 
-                width={48} 
-                height={34} 
-                unoptimized 
-                className="h-7 w-auto object-contain drop-shadow-[0_2px_5px_rgba(0,0,0,0.6)]" 
-            />
-        </div>
-    );
-}
-
-export default function FinanceDashboardPage() {
+        export default function FinanceDashboardPage() {
     const { data: postings, isLoading } = usePostings({ limit: 1000 });
     const { data: inventoryItems } = useInventory(500);
     const { data: importOperations } = useQuery({
@@ -1009,189 +920,20 @@ export default function FinanceDashboardPage() {
                    ═════════════════════════════════════════════════════════════════════ */}
                 <div className="lg:col-span-4 space-y-6">
                     
-                    {/* ── 1. My Card / Conta Bancária Ativa (Fiel a Cartão Real com SVGs) ── */}
-                    <div className="bg-card border border-border rounded-lg p-5 shadow-2xs space-y-4">
-                        <div className="flex items-center justify-between">
-                            <div>
-                                <h3 className="font-bold text-sm text-foreground font-display flex items-center gap-1.5">
-                                    <CreditCard className="w-4 h-4 text-primary" />
-                                    <span>Tesouraria & Contas</span>
-                                </h3>
-                                <p className="text-[11px] text-muted-foreground">Cartão e conta em foco</p>
-                            </div>
+                    {/* ── 1. Tesouraria & Contas Bancárias (Hero Card Premium) ── */}
+                    <TreasuryAccountCard
+                        accounts={accounts}
+                        activeAccountIdx={activeAccountIdx}
+                        onSelectAccount={setActiveAccountIdx}
+                        showBalances={showBalances}
+                        totalBankBalance={currentBankBalance}
+                        onAddAccount={() => { setFormData({}); setIsAddOpen(true); }}
+                        onEditAccount={openEdit}
+                        onAdjustBalance={openAdjust}
+                        formatCurrency={formatCurrency}
+                    />
 
-                            <Button 
-                                variant="outline"
-                                size="sm"
-                                onClick={() => { setFormData({}); setIsAddOpen(true); }}
-                                className="h-7 px-2.5 text-[11px] font-semibold bg-background border-border hover:bg-muted text-foreground rounded-lg shadow-2xs gap-1 cursor-pointer"
-                            >
-                                <Plus className="w-3 h-3" />
-                                <span>Nova Conta</span>
-                            </Button>
-                        </div>
-
-                        {/* Authentic Bank Card UI */}
-                        {currentAccount && (
-                            <div className="relative group select-none">
-                                <div 
-                                    className="w-full aspect-[1.586/1] rounded-2xl p-5 text-white flex flex-col justify-between shadow-lg relative overflow-hidden transition-all duration-300 border border-white/15"
-                                    style={{
-                                        background: `linear-gradient(135deg, ${currentAccount.color || '#18181b'} 0%, #1e1e24 45%, #111115 100%)`,
-                                    }}
-                                >
-                                    {/* Holographic light reflections & textures */}
-                                    <div className="absolute inset-0 bg-gradient-to-tr from-white/[0.08] via-transparent to-black/30 pointer-events-none" />
-                                    <div className="absolute -right-16 -top-16 w-56 h-56 bg-white/[0.07] rounded-full blur-2xl pointer-events-none" />
-                                    <div className="absolute -left-16 -bottom-16 w-48 h-48 bg-black/40 rounded-full blur-xl pointer-events-none" />
-                                    <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top_right,rgba(255,255,255,0.12),transparent_60%)] pointer-events-none" />
-
-                                    {/* ── Top Row: Bank Info + Contactless NFC ── */}
-                                    <div className="flex items-start justify-between relative z-10">
-                                        <div className="flex items-center gap-2.5">
-                                            <div className="w-8 h-8 rounded-lg bg-white flex items-center justify-center p-1.5 shadow-sm border border-white/20 shrink-0">
-                                                {currentAccount.logoUrl ? (
-                                                    <Image 
-                                                        src={currentAccount.logoUrl} 
-                                                        alt={currentAccount.bankName} 
-                                                        width={32} 
-                                                        height={32} 
-                                                        unoptimized 
-                                                        className="w-full h-full object-contain" 
-                                                    />
-                                                ) : (
-                                                    <span className="font-bold text-xs text-zinc-900">{currentAccount.logo || 'B'}</span>
-                                                )}
-                                            </div>
-                                            <div>
-                                                <span className="font-bold text-sm tracking-tight block text-white drop-shadow-xs">
-                                                    {currentAccount.bankName}
-                                                </span>
-                                                <span className="text-[10px] text-white/70 font-medium tracking-wider uppercase font-mono">
-                                                    {currentAccount.description || 'Conta Corrente'}
-                                                </span>
-                                            </div>
-                                        </div>
-
-                                        <div className="flex items-center gap-2">
-                                            <ContactlessWaveIcon className="w-4.5 h-4.5 text-white/80 rotate-90 drop-shadow-xs" />
-                                            <span className="text-[9px] font-mono font-bold tracking-widest text-white/80 uppercase px-1.5 py-0.5 rounded bg-white/10 border border-white/15 backdrop-blur-xs">
-                                                DEBIT
-                                            </span>
-                                        </div>
-                                    </div>
-
-                                    {/* ── Middle Row: EMV Chip & Formatted Card Number ── */}
-                                    <div className="relative z-10 flex items-center gap-3.5 my-auto">
-                                        <RealisticEmvChip />
-                                        <div className="font-mono text-base sm:text-lg tracking-[0.22em] font-semibold text-white/95 drop-shadow-[0_1px_3px_rgba(0,0,0,0.8)] tabular-nums">
-                                            {currentAccount.accountNumber || '•••• •••• •••• 7788'}
-                                        </div>
-                                    </div>
-
-                                    {/* ── Bottom Row: Holder Name, Valid Thru & Brand Logo ── */}
-                                    <div className="flex items-end justify-between relative z-10 pt-1">
-                                        <div className="space-y-0.5">
-                                            <div className="text-[7.5px] text-white/60 uppercase tracking-widest font-bold font-mono">
-                                                TITULAR
-                                            </div>
-                                            <div className="text-xs font-bold uppercase tracking-wider text-white font-mono drop-shadow-xs">
-                                                PARETO GLOBAL
-                                            </div>
-                                        </div>
-
-                                        <div className="flex items-center gap-3.5">
-                                            <div className="text-right font-mono">
-                                                <div className="text-[7px] text-white/60 uppercase tracking-widest leading-none">VALID THRU</div>
-                                                <div className="text-[11px] font-bold text-white/90 leading-tight drop-shadow-xs">12/29</div>
-                                            </div>
-
-                                            <CardBrandBadge brand={currentAccount.brand} />
-                                        </div>
-                                    </div>
-                                </div>
-
-                                {/* Account Switcher */}
-                                {accounts.length > 1 && (
-                                    <div className="flex items-center justify-between mt-3 px-1">
-                                        <button 
-                                            onClick={() => setActiveAccountIdx(prev => (prev > 0 ? prev - 1 : accounts.length - 1))}
-                                            className="text-xs text-muted-foreground hover:text-foreground flex items-center gap-1 cursor-pointer font-medium transition-colors"
-                                        >
-                                            <ChevronLeft className="w-3.5 h-3.5" />
-                                            <span>Anterior</span>
-                                        </button>
-
-                                        <div className="flex items-center gap-1.5">
-                                            {accounts.map((acc, idx) => (
-                                                <button 
-                                                    key={acc.id} 
-                                                    onClick={() => setActiveAccountIdx(idx)}
-                                                    className={cn(
-                                                        "h-1.5 rounded-full transition-all cursor-pointer",
-                                                        activeAccountIdx === idx ? "bg-zinc-900 dark:bg-white w-5" : "bg-muted-foreground/30 hover:bg-muted-foreground/60 w-1.5"
-                                                    )}
-                                                />
-                                            ))}
-                                        </div>
-
-                                        <button 
-                                            onClick={() => setActiveAccountIdx(prev => (prev < accounts.length - 1 ? prev + 1 : 0))}
-                                            className="text-xs text-muted-foreground hover:text-foreground flex items-center gap-1 cursor-pointer font-medium transition-colors"
-                                        >
-                                            <span>Próximo</span>
-                                            <ChevronRight className="w-3.5 h-3.5" />
-                                        </button>
-                                    </div>
-                                )}
-                            </div>
-                        )}
-
-                        {/* Balance */}
-                        <div className="text-center pt-3 pb-1 border-t border-border space-y-0.5">
-                            <span className="text-[10px] text-muted-foreground font-bold uppercase tracking-wider">
-                                Saldo da Conta Ativa
-                            </span>
-                            <div className="text-2xl font-bold font-display text-foreground tabular-nums">
-                                {showBalances ? formatCurrency(currentAccount?.balance || 0) : 'R$ ••••••••'}
-                            </div>
-                        </div>
-
-                        {/* Quick Actions */}
-                        <div className="grid grid-cols-3 gap-2 pt-1">
-                            <Button 
-                                variant="outline"
-                                size="sm"
-                                onClick={() => openAdjust(currentAccount)}
-                                className="h-8 text-xs font-semibold bg-background border-border hover:bg-muted text-foreground rounded-lg shadow-2xs gap-1 cursor-pointer"
-                            >
-                                <DollarSign className="w-3.5 h-3.5 text-emerald-600" />
-                                <span>Ajustar</span>
-                            </Button>
-
-                            <Button 
-                                variant="outline"
-                                size="sm"
-                                onClick={() => openEdit(currentAccount)}
-                                className="h-8 text-xs font-semibold bg-background border-border hover:bg-muted text-foreground rounded-lg shadow-2xs gap-1 cursor-pointer"
-                            >
-                                <Edit2 className="w-3.5 h-3.5 text-muted-foreground" />
-                                <span>Editar</span>
-                            </Button>
-
-                            <Link href="/financeiro/lancamentos?create=true" className="w-full">
-                                <Button 
-                                    size="sm"
-                                    className="h-8 w-full text-xs font-semibold shadow-2xs"
-                                >
-                                    <Plus className="w-3.5 h-3.5" />
-                                    <span>Lançar</span>
-                                </Button>
-                            </Link>
-                        </div>
-                    </div>
-
-                    {/* ── 2. Mini Asset Breakdown (5 Pilares de Patrimônio - Diretamente Abaixo do Cartão) ── */}
+                    {/* ── 2. Mini Asset Breakdown (5 Pilares de Patrimônio) ── */}
                     <div className="bg-card border border-border rounded-lg p-5 shadow-2xs space-y-3.5">
                         <div className="flex items-center justify-between pb-3 border-b border-border">
                             <div>
@@ -1416,19 +1158,7 @@ export default function FinanceDashboardPage() {
                             </Select>
                         </div>
 
-                        <div className="space-y-1.5">
-                            <Label htmlFor="brandSelect" className="text-[11px] font-medium text-foreground">Bandeira do Cartão</Label>
-                            <Select value={formData.brand || 'Mastercard'} onValueChange={(val) => setFormData({...formData, brand: val})}>
-                                <SelectTrigger id="brandSelect" className="h-8 text-xs bg-background border-border shadow-2xs w-full rounded-lg">
-                                    <SelectValue />
-                                </SelectTrigger>
-                                <SelectContent usePortal={false} className="bg-card border-border shadow-md rounded-lg">
-                                    <SelectItem value="Mastercard" className="text-xs">Mastercard</SelectItem>
-                                    <SelectItem value="Visa" className="text-xs">Visa</SelectItem>
-                                    <SelectItem value="Elo" className="text-xs">Elo</SelectItem>
-                                </SelectContent>
-                            </Select>
-                        </div>
+                        
 
                         <div className="space-y-1.5">
                             <Label htmlFor="accountNumber" className="text-[11px] font-medium text-foreground">Identificador / 4 últimos dígitos</Label>
@@ -1483,19 +1213,7 @@ export default function FinanceDashboardPage() {
                             </Select>
                         </div>
 
-                        <div className="space-y-1.5">
-                            <Label htmlFor="editBrandSelect" className="text-[11px] font-medium text-foreground">Bandeira do Cartão</Label>
-                            <Select value={formData.brand || selectedAccount?.brand || 'Mastercard'} onValueChange={(val) => setFormData({...formData, brand: val})}>
-                                <SelectTrigger id="editBrandSelect" className="h-8 text-xs bg-background border-border shadow-2xs w-full rounded-lg">
-                                    <SelectValue />
-                                </SelectTrigger>
-                                <SelectContent usePortal={false} className="bg-card border-border shadow-md rounded-lg">
-                                    <SelectItem value="Mastercard" className="text-xs">Mastercard</SelectItem>
-                                    <SelectItem value="Visa" className="text-xs">Visa</SelectItem>
-                                    <SelectItem value="Elo" className="text-xs">Elo</SelectItem>
-                                </SelectContent>
-                            </Select>
-                        </div>
+                        
 
                         <div className="space-y-1.5">
                             <Label htmlFor="edit-accountNumber" className="text-[11px] font-medium text-foreground">Número do Cartão / Conta</Label>

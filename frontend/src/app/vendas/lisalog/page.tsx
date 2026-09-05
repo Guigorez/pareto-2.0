@@ -12,18 +12,13 @@ import {
   AlertTriangle, 
   Search, 
   X, 
-  Boxes, 
-  ShieldCheck, 
   Sparkles, 
-  Layers, 
-  FileText, 
-  Tag
+  ShieldCheck,
 } from "lucide-react";
 import { useExportEtiquetas } from "@/hooks/use-etiquetas";
 import { useUserContext } from "@/context/UserContext";
 import { toast } from "sonner";
 import * as ExcelJS from "exceljs";
-import LisaLogPage from "./LisaLogPage";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
@@ -45,7 +40,6 @@ export default function EtiquetasPage() {
   } | null>(null);
 
   const [pillTab, setPillTab] = useState<"upload" | "divergence" | "gap">("upload");
-  const [mainTab, setMainTab] = useState<"validacao" | "logistica">("validacao");
   const [isDownloading, setIsDownloading] = useState(false);
   const [searchTableQuery, setSearchTableQuery] = useState("");
 
@@ -202,44 +196,11 @@ export default function EtiquetasPage() {
       
       {/* ── 1. Top Header Executivo ── */}
       <PageHeader
-        title="LisaLog & Auditoria de Etiquetas"
-        actions={
-          <div className="flex w-full items-center gap-0.5 rounded-lg border border-border bg-muted/40 p-0.5 lg:w-auto">
-            <button
-              type="button"
-              onClick={() => setMainTab("validacao")}
-              className={cn(
-                "flex min-h-10 flex-1 items-center justify-center gap-2 px-2.5 text-xs font-medium rounded-md transition-colors cursor-pointer lg:min-h-8 lg:flex-none lg:px-3",
-                mainTab === "validacao"
-                  ? "bg-card text-foreground shadow-2xs"
-                  : "text-muted-foreground hover:text-foreground"
-              )}
-            >
-              <Tag className="w-3.5 h-3.5" />
-              <span>Validação & Auditoria</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setMainTab("logistica")}
-              className={cn(
-                "flex min-h-10 flex-1 items-center justify-center gap-2 px-2.5 text-xs font-medium rounded-md transition-colors cursor-pointer lg:min-h-8 lg:flex-none lg:px-3",
-                mainTab === "logistica"
-                  ? "bg-card text-foreground shadow-2xs"
-                  : "text-muted-foreground hover:text-foreground"
-              )}
-            >
-              <Boxes className="w-3.5 h-3.5" />
-              <span>Extrato LisaLog & Custos</span>
-            </button>
-          </div>
-        }
+        title="Validação & Auditoria de Etiquetas"
       />
 
-      {/* ── 2. Conteúdo da Aba Ativa ── */}
-      <div className="animate-in fade-in duration-300">
-        {mainTab === "validacao" ? (
-          <div className="space-y-6">
+      {/* ── 2. Conteúdo Principal ── */}
+      <div className="animate-in fade-in duration-300 space-y-6">
             
             {/* Upload Dropzone & Painel de Métricas */}
             <div className="bg-card border border-border rounded-lg shadow-2xs overflow-hidden flex flex-col md:flex-row">
@@ -712,11 +673,6 @@ export default function EtiquetasPage() {
                 </div>
               </div>
             )}
-
-          </div>
-        ) : (
-          <LisaLogPage />
-        )}
       </div>
 
     </PageShell>
