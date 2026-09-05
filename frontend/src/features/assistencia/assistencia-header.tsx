@@ -1,17 +1,9 @@
 "use client"
 
-import {
-  AlertCircle,
-  Clock,
-  Package,
-  Plus,
-  Tag,
-  Wrench,
-} from "lucide-react"
-
+import { Plus, Tag } from "lucide-react"
 import { Button } from "@/components/ui/button"
-import { cn } from "@/lib/utils"
-
+import { PageHeader, KpiCard, KpiGrid } from "@/components/layout/page"
+import { TagBadge } from "@/components/ui/tag-badge"
 import { isTicketOverdue } from "./assistencia-config"
 import type { AssistenciaTicket } from "./types"
 
@@ -21,71 +13,29 @@ interface AssistenciaHeaderProps {
   onOpenTagManager: () => void
 }
 
-export function AssistenciaHeader({
-  tickets,
-  onOpenCreate,
-  onOpenTagManager,
-}: AssistenciaHeaderProps) {
-  const total = tickets.length
-  const onBench = tickets.filter((t) => t.status === "bancada").length
-  const overdueCount = tickets.filter((t) => isTicketOverdue(t)).length
+export function AssistenciaHeader({ tickets, onOpenCreate, onOpenTagManager }: AssistenciaHeaderProps) {
+  const onBench = tickets.filter((ticket) => ticket.status === "bancada").length
+  const overdue = tickets.filter(isTicketOverdue).length
 
   return (
-    <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-      {/* ── Título ── */}
-      <div>
-        <h1 className="font-display text-xl font-bold tracking-tight text-foreground">
-          Assistência Técnica & RMA
-        </h1>
-      </div>
-
-        {/* ── KPIs Rápidos & Botões de Ação ── */}
-        <div className="flex flex-wrap items-center gap-2.5">
-          {/* Métricas rápidas */}
-          <div className="flex items-center gap-1.5 rounded-lg border border-border bg-muted/20 p-1">
-            <span className="inline-flex items-center gap-1 px-2 py-0.5 font-mono text-[11px] text-muted-foreground">
-              <Package className="size-3" />
-              <strong className="text-foreground">{total}</strong> total
-            </span>
-            <span className="h-3 w-px bg-border" />
-            <span className="inline-flex items-center gap-1 px-2 py-0.5 font-mono text-[11px] text-muted-foreground">
-              <Wrench className="size-3 text-amber-600" />
-              <strong className="text-amber-700 dark:text-amber-400">{onBench}</strong> na bancada
-            </span>
-            {overdueCount > 0 && (
-              <>
-                <span className="h-3 w-px bg-border" />
-                <span className="inline-flex items-center gap-1 px-2 py-0.5 font-mono text-[11px] font-bold text-rose-600 dark:text-rose-400">
-                  <AlertCircle className="size-3" />
-                  {overdueCount} atrasado{overdueCount > 1 ? "s" : ""}
-                </span>
-              </>
-            )}
-          </div>
-
-          {/* Botão Etiquetas */}
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={onOpenTagManager}
-            className="h-9 gap-1.5 text-xs font-medium cursor-pointer border-border"
-          >
-            <Tag className="size-3.5 text-muted-foreground" />
-            <span>Etiquetas</span>
+    <div>
+      <PageHeader
+        title="Assistência Técnica & RMA"
+        actions={<>
+          <Button variant="outline" size="action" onClick={onOpenTagManager}>
+            <Tag className="size-3.5" /> Etiquetas
           </Button>
-
-          {/* Botão Novo Atendimento */}
-          <Button
-            type="button"
-            size="sm"
-            onClick={onOpenCreate}
-            className="h-9 gap-1.5 text-xs font-semibold cursor-pointer shadow-2xs"
-          >
-            <Plus className="size-4" />
-            <span>Novo Atendimento</span>
+          <Button size="action" onClick={onOpenCreate}>
+            <Plus className="size-3.5" /> Novo Atendimento
           </Button>
-        </div>
+        </>}
+      />
+      <KpiGrid cols={3} className="mb-0 sm:mb-0 grid-cols-2 [&>*:last-child]:col-span-2 sm:[&>*:last-child]:col-span-1">
+        <KpiCard title="Atendimentos" value={tickets.length} subtitle="Total registrado na assistência" />
+        <KpiCard title="Na bancada" value={onBench} subtitle="Atendimentos em diagnóstico e reparo" />
+        <KpiCard title="Atrasados" value={overdue} subtitle="Atendimentos fora do prazo"
+          badge={overdue > 0 ? <TagBadge color="#e11d48">Atenção</TagBadge> : undefined} />
+      </KpiGrid>
     </div>
   )
 }

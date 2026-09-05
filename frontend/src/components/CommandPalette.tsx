@@ -64,9 +64,9 @@ const CANONICAL_NAVIGATION_PAGES: StaticPage[] = flattenNavigationItems(NAVIGATI
 
 const ADDITIONAL_STATIC_PAGES: StaticPage[] = [
     // Abas Compras
-    { id: 'tab_purchases_ops', title: 'Operações (Aba)', subtitle: 'Suprimentos & Importação', url: '/compras', icon: Container, color: 'text-blue-400', synonyms: ['operações', 'ops'], permission: 'Compras / Importação' },
-    { id: 'tab_purchases_taxes', title: 'Impostos (Aba)', subtitle: 'Suprimentos & Importação', url: '/compras?tab=taxes', icon: FileText, color: 'text-blue-400', synonyms: ['impostos', 'taxes', 'tributos'], permission: 'Compras / Importação' },
-    { id: 'tab_purchases_catalog', title: 'Catálogo (Aba)', subtitle: 'Suprimentos & Importação', url: '/compras?tab=catalog', icon: Package, color: 'text-blue-400', synonyms: ['catálogo', 'catalog', 'fornecedores'], permission: 'Compras / Importação' },
+    { id: 'tab_purchases_ops', title: 'Operações (Aba)', subtitle: 'Importações', url: '/compras', icon: Container, color: 'text-blue-400', synonyms: ['operações', 'ops'], permission: 'Compras / Importação' },
+    { id: 'tab_purchases_taxes', title: 'Impostos (Aba)', subtitle: 'Importações', url: '/compras?tab=taxes', icon: FileText, color: 'text-blue-400', synonyms: ['impostos', 'taxes', 'tributos'], permission: 'Compras / Importação' },
+    { id: 'tab_purchases_catalog', title: 'Catálogo (Aba)', subtitle: 'Importações', url: '/compras?tab=catalog', icon: Package, color: 'text-blue-400', synonyms: ['catálogo', 'catalog', 'fornecedores'], permission: 'Compras / Importação' },
     
     // Abas Configurações
     { id: 'tab_settings_profile', title: 'Meu Perfil (Aba)', subtitle: 'Administração', url: '/configuracoes?tab=perfil', icon: Settings, color: 'text-slate-400', synonyms: ['perfil', 'conta'], permission: 'Sistema / Configuração' },

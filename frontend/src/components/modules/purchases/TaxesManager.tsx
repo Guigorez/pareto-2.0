@@ -171,7 +171,7 @@ export default function TaxesManager() {
                             value={search}
                             onChange={(event) => setSearch(event.target.value)}
                             placeholder="Buscar NCM ou descrição..."
-                            className="h-8 w-full pl-8 pr-8 text-xs"
+                            className="h-11 w-full pl-8 pr-8 text-sm sm:h-10 sm:text-xs"
                         />
                         {search && (
                             <Button
@@ -186,7 +186,7 @@ export default function TaxesManager() {
                             </Button>
                         )}
                     </div>
-                    <Button type="button" onClick={openAdd} className="w-full sm:w-auto">
+                    <Button type="button" size="action" onClick={openAdd} className="w-full sm:w-auto">
                         <Plus />
                         Novo NCM
                     </Button>
@@ -390,7 +390,7 @@ export default function TaxesManager() {
                                     placeholder="0000.00.00"
                                     value={formData.ncm_code}
                                     onChange={e => setFormData({ ...formData, ncm_code: e.target.value })}
-                                    className="h-9 w-full rounded-lg border border-input bg-background px-3 font-mono text-xs text-foreground outline-none transition-colors placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/30"
+                                    className="h-11 w-full rounded-lg border border-input bg-background px-3 font-mono text-sm text-foreground outline-none transition-colors placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/30 sm:h-10 sm:text-xs"
                                 />
                             </div>
                             <div>
@@ -399,7 +399,7 @@ export default function TaxesManager() {
                                     placeholder="Ex: Air Fryer"
                                     value={formData.description}
                                     onChange={e => setFormData({ ...formData, description: e.target.value })}
-                                    className="h-9 w-full rounded-lg border border-input bg-background px-3 text-xs text-foreground outline-none transition-colors placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/30"
+                                    className="h-11 w-full rounded-lg border border-input bg-background px-3 text-sm text-foreground outline-none transition-colors placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/30 sm:h-10 sm:text-xs"
                                 />
                             </div>
                         </div>
@@ -412,7 +412,7 @@ export default function TaxesManager() {
                                     value={Number(formData.ii_rate) === 0 ? '' : formData.ii_rate} 
                                     placeholder="0"
                                     onChange={e => setFormData({ ...formData, ii_rate: e.target.value })} 
-                                    className="h-9 w-full rounded-lg border border-input bg-background px-3 font-mono text-xs text-foreground outline-none transition-colors placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/30"
+                                    className="h-11 w-full rounded-lg border border-input bg-background px-3 font-mono text-sm text-foreground outline-none transition-colors placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/30 sm:h-10 sm:text-xs"
                                 />
                             </div>
                             <div>
@@ -422,7 +422,7 @@ export default function TaxesManager() {
                                     value={Number(formData.ipi_rate) === 0 ? '' : formData.ipi_rate} 
                                     placeholder="0"
                                     onChange={e => setFormData({ ...formData, ipi_rate: e.target.value })} 
-                                    className="h-9 w-full rounded-lg border border-input bg-background px-3 font-mono text-xs text-foreground outline-none transition-colors placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/30"
+                                    className="h-11 w-full rounded-lg border border-input bg-background px-3 font-mono text-sm text-foreground outline-none transition-colors placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/30 sm:h-10 sm:text-xs"
                                 />
                             </div>
                             <div>
@@ -432,7 +432,7 @@ export default function TaxesManager() {
                                     value={Number(formData.pis_rate) === 0 ? '' : formData.pis_rate} 
                                     placeholder="0"
                                     onChange={e => setFormData({ ...formData, pis_rate: e.target.value })} 
-                                    className="h-9 w-full rounded-lg border border-input bg-background px-3 font-mono text-xs text-foreground outline-none transition-colors placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/30"
+                                    className="h-11 w-full rounded-lg border border-input bg-background px-3 font-mono text-sm text-foreground outline-none transition-colors placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/30 sm:h-10 sm:text-xs"
                                 />
                             </div>
                             <div>
@@ -442,7 +442,7 @@ export default function TaxesManager() {
                                     value={Number(formData.cofins_rate) === 0 ? '' : formData.cofins_rate} 
                                     placeholder="0"
                                     onChange={e => setFormData({ ...formData, cofins_rate: e.target.value })} 
-                                    className="h-9 w-full rounded-lg border border-input bg-background px-3 font-mono text-xs text-foreground outline-none transition-colors placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/30"
+                                    className="h-11 w-full rounded-lg border border-input bg-background px-3 font-mono text-sm text-foreground outline-none transition-colors placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/30 sm:h-10 sm:text-xs"
                                 />
                             </div>
                             <div className="col-span-2">
@@ -452,7 +452,7 @@ export default function TaxesManager() {
                                     value={Number(formData.icms_rate) === 0 ? '' : formData.icms_rate} 
                                     placeholder="0"
                                     onChange={e => setFormData({ ...formData, icms_rate: e.target.value })} 
-                                    className="h-9 w-full rounded-lg border border-input bg-background px-3 font-mono text-xs font-semibold text-foreground outline-none transition-colors placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/30"
+                                    className="h-11 w-full rounded-lg border border-input bg-background px-3 font-mono text-sm font-semibold text-foreground outline-none transition-colors placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/30 sm:h-10 sm:text-xs"
                                 />
                             </div>
                         </div>
@@ -464,7 +464,7 @@ export default function TaxesManager() {
                         <Button
                             type="button"
                             variant="ghost"
-                            size="sm"
+                            size="action"
                             onClick={() => setIsDialogOpen(false)}
                         >
                             Cancelar
@@ -510,7 +510,7 @@ export default function TaxesManager() {
                         <Button
                             type="button"
                             variant="ghost"
-                            size="sm"
+                            size="action"
                             onClick={() => setIsDeleteDialogOpen(false)}
                         >
                             Cancelar
@@ -518,7 +518,7 @@ export default function TaxesManager() {
                         <Button
                             type="button"
                             variant="destructive"
-                            size="sm"
+                            size="action"
                             onClick={handleConfirmDelete}
                         >
                             <Trash2 />

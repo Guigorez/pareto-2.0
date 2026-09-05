@@ -414,7 +414,7 @@ export function PurchasesExplorer({ operations, onRefresh, companySlug, isLoadin
             <div className="w-full space-y-6">
 
                 {/* ── 1. Top Header Bar (Padrão Pareto 2.0) ── */}
-                <PageHeader title="Gestão de Importação" />
+                <PageHeader title="Operações" />
 
                 {/* ── 2. Top KPI Cards Grid (Macro Stats) ── */}
                 <KpiGrid className="mb-0" cols={4}>

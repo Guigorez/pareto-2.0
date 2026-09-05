@@ -156,7 +156,7 @@ export default function MarketplacePage() {
   const totalGaps = gapUnmatchedRecords.length + gapUnmatchedSales.length;
 
   return (
-    <PageShell className="space-y-6">
+    <PageShell className="space-y-8">
       
       {/* ── 1. Top Header Executivo ── */}
       <PageHeader
@@ -168,6 +168,7 @@ export default function MarketplacePage() {
               <SmartMonthPicker
                 value={selectedDate}
                 onChange={(d) => setSelectedDate(d)}
+                appearance="action"
               />
             </div>
           </div>
@@ -180,7 +181,7 @@ export default function MarketplacePage() {
           type="button"
           onClick={() => setInnerTab("consolidation")}
           className={cn(
-            "flex items-center gap-2 px-4 py-2 text-xs font-semibold rounded-lg transition-all cursor-pointer",
+            "flex min-h-11 items-center gap-2 px-4 text-xs font-semibold rounded-lg transition-all cursor-pointer",
             innerTab === "consolidation"
               ? "bg-card text-foreground shadow-2xs"
               : "text-muted-foreground hover:text-foreground"
@@ -194,7 +195,7 @@ export default function MarketplacePage() {
           type="button"
           onClick={() => setInnerTab("summary")}
           className={cn(
-            "flex items-center gap-2 px-4 py-2 text-xs font-semibold rounded-lg transition-all cursor-pointer",
+            "flex min-h-11 items-center gap-2 px-4 text-xs font-semibold rounded-lg transition-all cursor-pointer",
             innerTab === "summary"
               ? "bg-card text-foreground shadow-2xs"
               : "text-muted-foreground hover:text-foreground"
@@ -398,10 +399,10 @@ export default function MarketplacePage() {
                     Arquivo: {lastResult.original_filename}
                   </span>
                   <Button
-                    size="sm"
+                    size="action"
                     disabled={isConfirming || !canConfirmMarketplace}
                     onClick={handleConsolidate}
-                    className="h-7 px-3 text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg shadow-2xs gap-1.5 cursor-pointer"
+                    className="px-3 text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg shadow-2xs gap-1.5 cursor-pointer"
                   >
                     {isConfirming ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <ShieldCheck className="w-3.5 h-3.5" />}
                     <span>Confirmar Consolidação</span>
@@ -428,7 +429,7 @@ export default function MarketplacePage() {
                     <button 
                       onClick={() => setPillTab("upload")}
                       className={cn(
-                        "px-3 py-1.5 text-xs font-semibold rounded-md transition-all flex items-center gap-1.5 cursor-pointer",
+                        "flex min-h-10 items-center gap-1.5 px-3 text-xs font-semibold rounded-md transition-all cursor-pointer",
                         pillTab === "upload"
                           ? "bg-card text-foreground shadow-2xs"
                           : "text-muted-foreground hover:text-foreground"
@@ -441,7 +442,7 @@ export default function MarketplacePage() {
                     <button 
                       onClick={() => setPillTab("divergence")}
                       className={cn(
-                        "px-3 py-1.5 text-xs font-semibold rounded-md transition-all flex items-center gap-1.5 cursor-pointer",
+                        "flex min-h-10 items-center gap-1.5 px-3 text-xs font-semibold rounded-md transition-all cursor-pointer",
                         pillTab === "divergence"
                           ? "bg-card text-foreground shadow-2xs"
                           : "text-muted-foreground hover:text-foreground"
@@ -454,7 +455,7 @@ export default function MarketplacePage() {
                     <button 
                       onClick={() => setPillTab("gap")}
                       className={cn(
-                        "px-3 py-1.5 text-xs font-semibold rounded-md transition-all flex items-center gap-1.5 cursor-pointer",
+                        "flex min-h-10 items-center gap-1.5 px-3 text-xs font-semibold rounded-md transition-all cursor-pointer",
                         pillTab === "gap"
                           ? "bg-rose-600 text-white shadow-2xs"
                           : "text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/30"
@@ -472,7 +473,7 @@ export default function MarketplacePage() {
                         placeholder="Filtrar produtos..."
                         value={searchTableQuery}
                         onChange={(e) => setSearchTableQuery(e.target.value)}
-                        className="h-7 w-48 pl-7 pr-7 text-xs bg-background border-border shadow-2xs"
+                        className="h-11 sm:h-10 w-48 pl-7 pr-7 text-xs bg-background border-border shadow-2xs"
                       />
                       {searchTableQuery && (
                         <button onClick={() => setSearchTableQuery("")} className="absolute right-2 top-1.5 text-muted-foreground hover:text-foreground">

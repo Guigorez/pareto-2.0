@@ -420,7 +420,7 @@ export function MultiOperationGantt({
                         type="button"
                         onClick={() => setShowInactive(!showInactive)}
                         className={cn(
-                            "h-7.5 px-2.5 rounded-lg border text-xs font-medium flex items-center gap-1.5 cursor-pointer transition-all shadow-2xs",
+                            "h-11 min-h-11 px-3 rounded-lg border text-xs font-medium flex items-center gap-1.5 cursor-pointer transition-all shadow-2xs",
                             showInactive 
                                 ? "bg-primary/10 text-primary border-primary/30 font-semibold" 
                                 : "bg-card border-border hover:bg-muted text-muted-foreground hover:text-foreground"
@@ -437,7 +437,7 @@ export function MultiOperationGantt({
                             type="button"
                             onClick={() => setTimeScale('week')}
                             className={cn(
-                                "px-2.5 py-1 rounded-md font-medium transition-all cursor-pointer text-xs",
+                                "min-h-10 px-3 py-2 rounded-md font-medium transition-all cursor-pointer text-xs",
                                 timeScale === 'week' ? "bg-card text-foreground font-semibold shadow-2xs" : "text-muted-foreground hover:text-foreground"
                             )}
                         >
@@ -447,7 +447,7 @@ export function MultiOperationGantt({
                             type="button"
                             onClick={() => setTimeScale('month')}
                             className={cn(
-                                "px-2.5 py-1 rounded-md font-medium transition-all cursor-pointer text-xs",
+                                "min-h-10 px-3 py-2 rounded-md font-medium transition-all cursor-pointer text-xs",
                                 timeScale === 'month' ? "bg-card text-foreground font-semibold shadow-2xs" : "text-muted-foreground hover:text-foreground"
                             )}
                         >
@@ -457,7 +457,7 @@ export function MultiOperationGantt({
                             type="button"
                             onClick={() => setTimeScale('year')}
                             className={cn(
-                                "px-2.5 py-1 rounded-md font-medium transition-all cursor-pointer text-xs",
+                                "min-h-10 px-3 py-2 rounded-md font-medium transition-all cursor-pointer text-xs",
                                 timeScale === 'year' ? "bg-card text-foreground font-semibold shadow-2xs" : "text-muted-foreground hover:text-foreground"
                             )}
                         >
@@ -467,7 +467,7 @@ export function MultiOperationGantt({
                             type="button"
                             onClick={() => setTimeScale('full')}
                             className={cn(
-                                "px-2.5 py-1 rounded-md font-medium transition-all cursor-pointer text-xs",
+                                "min-h-10 px-3 py-2 rounded-md font-medium transition-all cursor-pointer text-xs",
                                 timeScale === 'full' ? "bg-card text-foreground font-semibold shadow-2xs" : "text-muted-foreground hover:text-foreground"
                             )}
                         >
@@ -479,7 +479,7 @@ export function MultiOperationGantt({
                         <button
                             type="button"
                             onClick={onAddOperation}
-                            className="h-7.5 px-3 rounded-lg bg-zinc-900 text-white hover:bg-zinc-800 dark:bg-white dark:text-zinc-950 dark:hover:bg-zinc-100 text-xs font-semibold flex items-center gap-1.5 shadow-2xs cursor-pointer transition-colors"
+                            className="h-11 min-h-11 px-3 rounded-lg bg-zinc-900 text-white hover:bg-zinc-800 dark:bg-white dark:text-zinc-950 dark:hover:bg-zinc-100 text-xs font-semibold flex items-center gap-1.5 shadow-2xs cursor-pointer transition-colors"
                         >
                             <Plus className="w-3.5 h-3.5" />
                             <span>Nova Operação</span>

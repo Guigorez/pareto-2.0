@@ -1,3 +1,5 @@
+'use client'
+
 import React, { useState, Fragment } from "react"
 import { ProductChannelStats } from "@/types/dashboard"
 import { Loader2, ChevronDown, ChevronUp } from "lucide-react"

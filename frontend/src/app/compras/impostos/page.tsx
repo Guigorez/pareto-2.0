@@ -17,7 +17,7 @@ export default function ImportTaxesPage() {
     const router = useRouter();
 
     return (
-        <PageShell className="space-y-6">
+        <PageShell className="space-y-5 sm:space-y-6">
             <PageHeader
                 title="Impostos & Compliance"
                 subtitle="Parâmetros tributários, regras de NCM e escala SISCOMEX."
@@ -25,7 +25,7 @@ export default function ImportTaxesPage() {
                     <Button
                         type="button"
                         variant="outline"
-                        size="sm"
+                        size="action"
                         onClick={() => router.push('/compras')}
                     >
                         <ChevronLeft />

@@ -333,7 +333,7 @@ export function PostingList({
                                 setSearchTerm(e.target.value);
                                 setCurrentPage(1);
                             }}
-                            className="h-8 pl-8 pr-7 text-xs bg-card border border-border rounded-lg placeholder:text-muted-foreground text-foreground shadow-none w-full font-medium"
+                            className="h-11 sm:h-10 pl-8 pr-7 text-xs bg-card border border-border rounded-lg placeholder:text-muted-foreground text-foreground shadow-none w-full font-medium"
                         />
                         {searchTerm && (
                             <button
@@ -352,7 +352,7 @@ export function PostingList({
                                 type="button"
                                 onClick={() => { onTabChange('payable'); setCurrentPage(1); }}
                                 className={cn(
-                                    "px-3 py-1 text-xs font-semibold rounded-md transition-all cursor-pointer",
+                                    "flex min-h-10 items-center px-3 text-xs font-semibold rounded-md transition-all cursor-pointer",
                                     activeTab === 'payable'
                                         ? "bg-card text-foreground shadow-2xs"
                                         : "text-muted-foreground hover:text-foreground"
@@ -364,7 +364,7 @@ export function PostingList({
                                 type="button"
                                 onClick={() => { onTabChange('receivable'); setCurrentPage(1); }}
                                 className={cn(
-                                    "px-3 py-1 text-xs font-semibold rounded-md transition-all cursor-pointer",
+                                    "flex min-h-10 items-center px-3 text-xs font-semibold rounded-md transition-all cursor-pointer",
                                     activeTab === 'receivable'
                                         ? "bg-card text-foreground shadow-2xs"
                                         : "text-muted-foreground hover:text-foreground"
@@ -376,7 +376,7 @@ export function PostingList({
                                 type="button"
                                 onClick={() => { onTabChange('all'); setCurrentPage(1); }}
                                 className={cn(
-                                    "px-3 py-1 text-xs font-semibold rounded-md transition-all cursor-pointer",
+                                    "flex min-h-10 items-center px-3 text-xs font-semibold rounded-md transition-all cursor-pointer",
                                     activeTab === 'all'
                                         ? "bg-card text-foreground shadow-2xs"
                                         : "text-muted-foreground hover:text-foreground"
@@ -444,10 +444,10 @@ export function PostingList({
                 <div className="flex items-center gap-2.5">
                     {onOpenCategories && canManageCategories && (
                         <Button 
-                            size="sm"
+                            size="action"
                             variant="outline"
                             onClick={onOpenCategories}
-                            className="h-8 gap-1.5 px-3 text-xs font-medium bg-card border border-border shadow-2xs text-foreground hover:bg-muted/40 rounded-lg cursor-pointer"
+                            className="gap-1.5 px-3 text-xs font-medium bg-card border border-border shadow-2xs text-foreground hover:bg-muted/40 rounded-lg cursor-pointer"
                         >
                             <FolderTree className="w-3.5 h-3.5 text-muted-foreground" />
                             <span>Categorias</span>
@@ -457,11 +457,11 @@ export function PostingList({
                     {/* COLUNAS SELECTOR DROPDOWN */}
                     <div className="relative">
                         <Button 
-                            size="sm"
+                            size="action"
                             variant="outline"
                             onClick={() => setIsColumnsDropdownOpen(!isColumnsDropdownOpen)}
                             className={cn(
-                                "h-8 gap-1.5 px-3 text-xs font-medium bg-card border border-border shadow-2xs text-foreground hover:bg-muted/40 rounded-lg cursor-pointer",
+                                "gap-1.5 px-3 text-xs font-medium bg-card border border-border shadow-2xs text-foreground hover:bg-muted/40 rounded-lg cursor-pointer",
                                 isColumnsDropdownOpen && "bg-muted/60"
                             )}
                         >
@@ -501,9 +501,9 @@ export function PostingList({
 
                     {onOpenCreate && canManageFinance && (
                         <Button
-                            size="sm"
+                            size="action"
                             onClick={onOpenCreate}
-                            className="h-8 px-3.5 gap-1.5 text-xs font-semibold shadow-2xs"
+                            className="px-3.5 gap-1.5 text-xs font-semibold shadow-2xs"
                         >
                             <Plus className="w-3.5 h-3.5" />
                             <span>Novo Lançamento</span>

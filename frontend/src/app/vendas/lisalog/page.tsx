@@ -22,7 +22,7 @@ import * as ExcelJS from "exceljs";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
-import { PageShell, PageHeader } from "@/components/layout/page";
+import { PageShell, PageHeader, KpiCard, KpiGrid } from "@/components/layout/page";
 import { TagBadge } from "@/components/ui/tag-badge";
 
 export default function EtiquetasPage() {
@@ -192,7 +192,7 @@ export default function EtiquetasPage() {
   }, [lastResult, searchTableQuery]);
 
   return (
-    <PageShell className="space-y-6">
+    <PageShell className="space-y-5 sm:space-y-6">
       
       {/* ── 1. Top Header Executivo ── */}
       <PageHeader
@@ -211,8 +211,17 @@ export default function EtiquetasPage() {
                 onDragLeave={() => setIsDragOver(false)}
                 onDrop={handleDrop}
                 onClick={() => !isExporting && inputRef.current?.click()}
+                role="button"
+                tabIndex={isExporting ? -1 : 0}
+                aria-label="Importar planilha de envio"
+                aria-disabled={isExporting}
+                onKeyDown={(event) => {
+                  if (!isExporting && (event.key === "Enter" || event.key === " ")) {
+                    event.preventDefault(); inputRef.current?.click();
+                  }
+                }}
                 className={cn(
-                  "md:w-1/3 p-5 sm:p-8 flex flex-col items-center justify-center border-b md:border-b-0 md:border-r border-border border-dashed transition-all cursor-pointer",
+                  "md:w-1/3 p-4 sm:p-6 flex flex-col items-center justify-center border-b md:border-b-0 md:border-r border-border border-dashed transition-all cursor-pointer",
                   isDragOver ? "bg-muted/70" : "bg-muted/20 hover:bg-muted/40",
                   isExporting && "opacity-50 cursor-not-allowed"
                 )}
@@ -252,7 +261,7 @@ export default function EtiquetasPage() {
                       "w-2 h-2 rounded-full",
                       lastResult ? "bg-emerald-500 animate-pulse" : "bg-zinc-300 dark:bg-zinc-700"
                     )} />
-                    <h3 className="font-bold text-xs text-foreground font-display">
+                    <h3 className="text-sm font-semibold tracking-tight text-foreground font-display">
                       {lastResult ? "Planilha de Envio Validada com Sucesso" : "Aguardando Envio de Planilha..."}
                     </h3>
                   </div>
@@ -263,56 +272,29 @@ export default function EtiquetasPage() {
                   )}
                 </div>
 
-                <div className="p-4 grid grid-cols-2 gap-3 sm:grid-cols-4 sm:gap-4 sm:p-6 items-center">
-                  {/* Total de Pedidos */}
-                  <div className="space-y-1">
-                    <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">Total Pedidos</p>
-                    <p className="text-xl font-bold font-display text-foreground tabular-nums sm:text-2xl">
-                      {lastResult?.totalRecords ?? "—"}
-                    </p>
-                  </div>
-
-                  {/* Pedidos Repetidos */}
-                  <div className="space-y-1">
-                    <p className="text-[10px] font-bold uppercase tracking-wider text-amber-600 dark:text-amber-400">Repetidos</p>
-                    <p className="text-xl font-bold font-display text-amber-600 dark:text-amber-400 tabular-nums sm:text-2xl">
-                      {lastResult ? (lastResult.duplicateIds.length + lastResult.recycledIds.length) : "—"}
-                    </p>
-                  </div>
-
-                  {/* Com Divergências */}
-                  <div className="space-y-1">
-                    <p className="text-[10px] font-bold uppercase tracking-wider text-orange-600 dark:text-orange-400">Divergentes</p>
-                    <p className="text-xl font-bold font-display text-orange-600 dark:text-orange-400 tabular-nums sm:text-2xl">
-                      {lastResult ? (() => {
-                        const validStatuses = ['READY_TO_SHIP', 'invoice_pending', 'approved', 'APPROVED', 'PRINTED', 'SHIPPED', 'INVOICED'];
-                        return lastResult.records.filter(r => {
-                          const mktp = (r['Mktp Envio'] || '').trim();
-                          return mktp === '' || !validStatuses.includes(mktp);
-                        }).length;
-                      })() : "—"}
-                    </p>
-                  </div>
-
-                  {/* Não Encontrados */}
-                  <div className="space-y-1">
-                    <p className="text-[10px] font-bold uppercase tracking-wider text-rose-600 dark:text-rose-400">Não no ERP</p>
-                    <p className="text-xl font-bold font-display text-rose-600 dark:text-rose-400 tabular-nums sm:text-2xl">
-                      {lastResult?.missingIds.length ?? "—"}
-                    </p>
-                  </div>
+                <div className="p-4 sm:p-6">
+                  <KpiGrid className="mb-0 sm:mb-0">
+                    <KpiCard title="Total Pedidos" value={lastResult?.totalRecords ?? "—"} subtitle="Registros identificados" />
+                    <KpiCard title="Repetidos" value={lastResult ? lastResult.duplicateIds.length + lastResult.recycledIds.length : "—"}
+                      subtitle="Duplicados ou reciclados" />
+                    <KpiCard title="Divergentes" value={lastResult ? lastResult.records.filter(record => {
+                      const validStatuses = ['READY_TO_SHIP', 'invoice_pending', 'approved', 'APPROVED', 'PRINTED', 'SHIPPED', 'INVOICED'];
+                      return !validStatuses.includes((record['Mktp Envio'] || '').trim());
+                    }).length : "—"} subtitle="Status fora do esperado" />
+                    <KpiCard title="Não no ERP" value={lastResult?.missingIds.length ?? "—"} subtitle="Pedidos não encontrados" />
+                  </KpiGrid>
                 </div>
 
                 {lastResult && (
-                  <div className="px-6 py-3 border-t border-border bg-muted/10 flex items-center justify-between text-xs">
+                  <div className="px-4 sm:px-6 py-3 border-t border-border bg-muted/20 flex flex-wrap items-center justify-between gap-3 text-xs">
                     <span className="text-muted-foreground text-[11px]">
                       Conferência finalizada com {lastResult.totalRecords} itens processados.
                     </span>
                     <Button
-                      size="touch"
+                      size="action"
                       disabled={isDownloading}
                       onClick={handleDownload}
-                      className="h-11 px-3 text-xs font-semibold bg-zinc-900 text-white dark:bg-white dark:text-zinc-950 hover:bg-zinc-800 rounded-lg shadow-2xs gap-1.5 cursor-pointer sm:h-7"
+                      className="w-full sm:w-auto shadow-2xs"
                     >
                       {isDownloading ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Download className="w-3.5 h-3.5" />}
                       <span>Baixar Planilha Formatada (Excel)</span>
@@ -327,15 +309,15 @@ export default function EtiquetasPage() {
               <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
                 
                 {/* Left (8 cols): Data Viewer with Sub-Tabs */}
-                <div className="lg:col-span-8 bg-card border border-border rounded-lg overflow-hidden shadow-2xs flex flex-col">
+                <div className="min-w-0 lg:col-span-8 bg-card border border-border rounded-lg overflow-hidden shadow-2xs flex flex-col">
                   
                   {/* Toolbar */}
-                  <div className="p-3 border-b border-border bg-muted/20 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                    <div className="flex items-center gap-0.5 rounded-md border border-border bg-muted/40 p-0.5">
+                  <div className="p-4 border-b border-border bg-muted/20 flex flex-wrap items-center justify-between gap-3">
+                    <div className="flex max-w-full flex-wrap items-center gap-1 rounded-lg border border-border bg-muted/40 p-1">
                       <button 
                         onClick={() => setPillTab("upload")}
                         className={cn(
-                          "px-3 py-1.5 text-xs font-medium rounded-md transition-colors flex items-center gap-1.5 cursor-pointer",
+                          "min-h-11 md:min-h-0 md:h-7.5 px-3 py-1 text-xs font-medium rounded-md transition-colors flex items-center gap-1.5 cursor-pointer",
                           pillTab === "upload"
                             ? "bg-card text-foreground shadow-2xs"
                             : "text-muted-foreground hover:text-foreground"
@@ -348,7 +330,7 @@ export default function EtiquetasPage() {
                       <button 
                         onClick={() => setPillTab("divergence")}
                         className={cn(
-                          "px-3 py-1.5 text-xs font-medium rounded-md transition-colors flex items-center gap-1.5 cursor-pointer",
+                          "min-h-11 md:min-h-0 md:h-7.5 px-3 py-1 text-xs font-medium rounded-md transition-colors flex items-center gap-1.5 cursor-pointer",
                           pillTab === "divergence"
                             ? "bg-card text-foreground shadow-2xs"
                             : "text-muted-foreground hover:text-foreground"
@@ -361,7 +343,7 @@ export default function EtiquetasPage() {
                       <button 
                         onClick={() => setPillTab("gap")}
                         className={cn(
-                          "px-3 py-1.5 text-xs font-medium rounded-md transition-colors flex items-center gap-1.5 cursor-pointer",
+                          "min-h-11 md:min-h-0 md:h-7.5 px-3 py-1 text-xs font-medium rounded-md transition-colors flex items-center gap-1.5 cursor-pointer",
                           pillTab === "gap"
                             ? "bg-card text-foreground shadow-2xs"
                             : "text-muted-foreground hover:text-foreground"
@@ -374,15 +356,16 @@ export default function EtiquetasPage() {
 
                     {pillTab === "upload" && (
                       <div className="relative">
-                        <Search className="w-3.5 h-3.5 absolute left-2.5 top-2 text-muted-foreground" />
+                        <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
                         <Input
                           placeholder="Filtrar por cliente, pedido ou canal..."
                           value={searchTableQuery}
                           onChange={(e) => setSearchTableQuery(e.target.value)}
-                          className="h-7 w-56 pl-7 pr-7 text-xs bg-background border-border shadow-2xs"
+                          className="h-11 md:h-10 w-full sm:w-72 pl-9 pr-10 text-xs"
+                          aria-label="Filtrar pedidos da auditoria"
                         />
                         {searchTableQuery && (
-                          <button onClick={() => setSearchTableQuery("")} className="absolute right-2 top-1.5 text-muted-foreground hover:text-foreground">
+                          <button onClick={() => setSearchTableQuery("")} aria-label="Limpar busca da auditoria" className="absolute right-1 top-1/2 -translate-y-1/2 size-8 flex items-center justify-center text-muted-foreground hover:text-foreground">
                             <X className="w-3 h-3" />
                           </button>
                         )}
@@ -391,12 +374,12 @@ export default function EtiquetasPage() {
                   </div>
 
                   {/* Content Tables */}
-                  <div className="overflow-x-auto max-h-[520px]">
+                  <div className="overflow-x-auto max-h-[520px] [&_th:first-child]:sm:pl-6 [&_td:first-child]:sm:pl-6 [&_th:last-child]:sm:pr-6 [&_td:last-child]:sm:pr-6">
                     
                     {/* 1. Auditoria Geral */}
                     {pillTab === "upload" && (
                       <table className="w-full text-left text-xs whitespace-nowrap">
-                        <thead className="bg-muted/40 text-muted-foreground font-bold uppercase tracking-wider text-[10px] border-b border-border sticky top-0 bg-card z-10">
+                        <thead className="bg-muted/40 text-muted-foreground font-medium text-xs border-b border-border sticky top-0 bg-card z-10">
                           <tr>
                             <th className="px-4 py-3 font-semibold text-center w-16">Número</th>
                             <th className="px-4 py-3 font-semibold text-center">Origem / Canal</th>
@@ -450,7 +433,7 @@ export default function EtiquetasPage() {
 
                       return (
                         <table className="w-full text-left text-xs whitespace-nowrap">
-                          <thead className="bg-amber-500/10 text-amber-700 dark:text-amber-300 font-bold uppercase tracking-wider text-[10px] border-b border-amber-500/20 sticky top-0 bg-card z-10">
+                          <thead className="bg-amber-500/10 text-amber-700 dark:text-amber-300 font-medium text-xs border-b border-amber-500/20 sticky top-0 bg-card z-10">
                             <tr>
                               <th className="px-4 py-3 font-semibold w-1/4">Tipo de Repetição</th>
                               <th className="px-4 py-3 font-semibold">Identificador / Descrição do Pedido</th>
@@ -526,7 +509,7 @@ export default function EtiquetasPage() {
 
                       return (
                         <table className="w-full text-left text-xs whitespace-nowrap">
-                          <thead className="bg-rose-500/10 text-rose-700 dark:text-rose-300 font-bold uppercase tracking-wider text-[10px] border-b border-rose-500/20 sticky top-0 bg-card z-10">
+                          <thead className="bg-rose-500/10 text-rose-700 dark:text-rose-300 font-medium text-xs border-b border-rose-500/20 sticky top-0 bg-card z-10">
                             <tr>
                               <th className="px-4 py-3 font-semibold w-1/4">Tipo de Lacuna</th>
                               <th className="px-4 py-3 font-semibold w-1/4">Status no Canal</th>
@@ -579,10 +562,10 @@ export default function EtiquetasPage() {
                 </div>
 
                 {/* Right (4 cols): Health Panel */}
-                <div className="lg:col-span-4 space-y-4">
-                  <div className="bg-card border border-border rounded-lg p-5 shadow-2xs space-y-5">
+                <div className="min-w-0 lg:col-span-4 space-y-4">
+                  <div className="bg-card border border-border rounded-lg p-4 sm:p-6 shadow-2xs space-y-5">
                     <div className="flex items-center justify-between pb-3 border-b border-border">
-                      <h3 className="font-bold text-xs uppercase tracking-wider text-foreground flex items-center gap-2">
+                      <h3 className="font-semibold text-sm tracking-tight text-foreground flex items-center gap-2">
                         <ShieldCheck className="w-4 h-4 text-emerald-600" />
                         <span>Saúde da Expedição</span>
                       </h3>

@@ -375,15 +375,15 @@ function EditorForm({ item, boardId, initialStatus, initialScope, allowedScopes,
       {/* ── Dialog/Sheet Header: Amarelo suave quando for privada ── */}
       <div
         className={cn(
-          "border-b px-4 py-4 transition-colors duration-300 sm:px-6 sm:py-4.5",
+          "shrink-0 border-b px-4 py-4 transition-colors duration-300 sm:px-6 sm:py-4.5",
           isPrivate
             ? "border-amber-200/90 bg-amber-100/75 dark:border-amber-900/60 dark:bg-amber-950/40"
-            : "border-border bg-slate-50/60 dark:bg-muted/20",
+            : "border-border bg-muted/20",
         )}
       >
-        <SheetHeader>
-          <div className="flex items-start justify-between gap-3 pr-8 sm:items-center sm:gap-4 sm:pr-6">
-            <div className="min-w-0">
+        <SheetHeader className="p-0">
+          <div className="flex flex-wrap items-start justify-between gap-3 pr-11 sm:items-center sm:gap-4">
+            <div className="min-w-0 flex-1 basis-56">
               <SheetTitle
                 className={cn(
                   "font-display text-sm font-semibold tracking-tight truncate transition-colors",
@@ -394,7 +394,7 @@ function EditorForm({ item, boardId, initialStatus, initialScope, allowedScopes,
               </SheetTitle>
               <SheetDescription
                 className={cn(
-                  "mt-0.5 text-xs truncate transition-colors",
+                  "mt-0.5 text-xs transition-colors",
                   isPrivate ? "text-amber-800/80 dark:text-amber-300/80" : "text-muted-foreground",
                 )}
               >
@@ -439,7 +439,7 @@ function EditorForm({ item, boardId, initialStatus, initialScope, allowedScopes,
       ) : null}
 
       {/* ── Form Body ── */}
-      <div className="flex-1 space-y-4 overflow-y-auto bg-card px-4 py-4 sm:px-6 sm:py-5">
+      <div className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain bg-card px-4 py-4 sm:px-6 sm:py-5">
         {/* Título */}
         <div className="space-y-1.5">
           <Label htmlFor="work-title" className="text-xs font-medium text-foreground">
@@ -452,7 +452,7 @@ function EditorForm({ item, boardId, initialStatus, initialScope, allowedScopes,
             onChange={(event) => setTitle(event.target.value)}
             placeholder="Ex.: Aprovar orçamento de fornecedor"
             autoFocus
-            className="h-11 w-full rounded-lg border border-border bg-card px-3 text-sm text-foreground outline-none transition-colors focus:border-ring focus:ring-1 focus:ring-ring/30 placeholder:text-muted-foreground/50 sm:h-9 sm:text-xs"
+            className="h-11 w-full rounded-lg border border-border bg-card px-3 text-sm text-foreground outline-none transition-colors focus:border-ring focus:ring-1 focus:ring-ring/30 placeholder:text-muted-foreground/50 sm:h-10 sm:text-xs"
           />
           <p className="text-[11px] text-muted-foreground">Comece com um verbo e descreva uma entrega observável.</p>
         </div>
@@ -510,11 +510,11 @@ function EditorForm({ item, boardId, initialStatus, initialScope, allowedScopes,
         {item ? <TaskChecklistPanel taskId={item.id} expectedVersion={contextQuery.data?.task_version ?? item.version} canEdit={canEditItem} dependencies={contextQuery.data?.dependencies} /> : null}
 
         {/* Etapa & Prioridade */}
-        <div className="grid grid-cols-2 gap-3.5">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <div className="space-y-1.5">
             <Label className="text-xs font-medium text-foreground">Etapa</Label>
             <Select value={status} onValueChange={(value) => setStatus(value as WorkItemStatus)} disabled={isReadOnly}>
-              <SelectTrigger className="h-9 w-full rounded-lg border border-border bg-card px-3 text-xs text-foreground outline-none transition-colors focus:border-ring focus:ring-1 focus:ring-ring/30">
+              <SelectTrigger className="h-10 w-full rounded-lg border border-border bg-card px-3 text-xs text-foreground outline-none transition-colors focus:border-ring focus:ring-1 focus:ring-ring/30">
                 <SelectValue placeholder="Selecione a etapa">
                   <span className="truncate text-xs text-foreground">{WORKFLOW_COLUMNS.find((c) => c.id === status)?.label ?? (status === "blocked" ? "Bloqueada" : status)}</span>
                 </SelectValue>
@@ -532,7 +532,7 @@ function EditorForm({ item, boardId, initialStatus, initialScope, allowedScopes,
           <div className="space-y-1.5">
             <Label className="text-xs font-medium text-foreground">Prioridade</Label>
             <Select value={priority} onValueChange={(value) => setPriority(value as WorkItemPriority)} disabled={isReadOnly}>
-              <SelectTrigger className="h-9 w-full rounded-lg border border-border bg-card px-3 text-xs text-foreground outline-none transition-colors focus:border-ring focus:ring-1 focus:ring-ring/30">
+              <SelectTrigger className="h-10 w-full rounded-lg border border-border bg-card px-3 text-xs text-foreground outline-none transition-colors focus:border-ring focus:ring-1 focus:ring-ring/30">
                 <SelectValue placeholder="Selecione a prioridade">
                   <div className="flex items-center gap-2">
                     <span className={cn("size-2 shrink-0 rounded-full", PRIORITY_META[priority].dotClassName)} />
@@ -573,7 +573,7 @@ function EditorForm({ item, boardId, initialStatus, initialScope, allowedScopes,
                 }
               }}
             >
-              <SelectTrigger className="h-9 w-full rounded-lg border border-border bg-card px-3 text-xs text-foreground outline-none transition-colors focus:border-ring focus:ring-1 focus:ring-ring/30">
+              <SelectTrigger className="h-10 w-full rounded-lg border border-border bg-card px-3 text-xs text-foreground outline-none transition-colors focus:border-ring focus:ring-1 focus:ring-ring/30">
                 <SelectValue placeholder={canUseGeneral ? "Geral (Toda a empresa)" : "Escolha uma equipe"} />
               </SelectTrigger>
               <SelectContent>
@@ -596,7 +596,7 @@ function EditorForm({ item, boardId, initialStatus, initialScope, allowedScopes,
             onValueChange={(value) => setResponsibilityId(value === "none" ? "" : value)}
             disabled={isReadOnly || responsibilitiesQuery.isLoading}
           >
-            <SelectTrigger className="h-9 w-full rounded-lg border border-border bg-card px-3 text-xs text-foreground outline-none transition-colors focus:border-ring focus:ring-1 focus:ring-ring/30">
+            <SelectTrigger className="h-10 w-full rounded-lg border border-border bg-card px-3 text-xs text-foreground outline-none transition-colors focus:border-ring focus:ring-1 focus:ring-ring/30">
               <SelectValue placeholder="Sem responsabilidade" />
             </SelectTrigger>
             <SelectContent>
@@ -635,7 +635,7 @@ function EditorForm({ item, boardId, initialStatus, initialScope, allowedScopes,
 
           {(requiresEvidence || status === "waiting_third_party") && (
             <div className="space-y-2.5 pt-1">
-              <div className="grid grid-cols-2 gap-2.5">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <div className="space-y-1">
                   <Label className="text-[11px] text-muted-foreground">Entidade / Terceiro</Label>
                   <Input
@@ -643,7 +643,7 @@ function EditorForm({ item, boardId, initialStatus, initialScope, allowedScopes,
                     value={waitingThirdPartyEntity}
                     disabled={isReadOnly}
                     onChange={(e) => setWaitingThirdPartyEntity(e.target.value)}
-                    className="h-8 text-xs"
+                    className="h-10 text-xs"
                   />
                 </div>
                 <div className="space-y-1">
@@ -653,7 +653,7 @@ function EditorForm({ item, boardId, initialStatus, initialScope, allowedScopes,
                     value={evidenceProtocol}
                     disabled={isReadOnly}
                     onChange={(e) => setEvidenceProtocol(e.target.value)}
-                    className="h-8 text-xs font-mono"
+                    className="h-10 text-xs font-mono"
                   />
                 </div>
               </div>
@@ -665,7 +665,7 @@ function EditorForm({ item, boardId, initialStatus, initialScope, allowedScopes,
                   value={evidenceUrl}
                   disabled={isReadOnly}
                   onChange={(e) => setEvidenceUrl(e.target.value)}
-                  className="h-8 text-xs"
+                  className="h-10 text-xs"
                 />
               </div>
 
@@ -698,7 +698,7 @@ function EditorForm({ item, boardId, initialStatus, initialScope, allowedScopes,
             value={dueDate}
             disabled={isReadOnly}
             onChange={(event) => setDueDate(event.target.value)}
-            className="h-9 w-full rounded-lg border border-border bg-card px-3 text-xs font-mono text-foreground outline-none transition-colors focus:border-ring focus:ring-1 focus:ring-ring/30"
+            className="h-10 w-full rounded-lg border border-border bg-card px-3 text-xs font-mono text-foreground outline-none transition-colors focus:border-ring focus:ring-1 focus:ring-ring/30"
           />
         </div>
 
@@ -721,7 +721,7 @@ function EditorForm({ item, boardId, initialStatus, initialScope, allowedScopes,
                 }
               }}
               placeholder="Digite uma etiqueta e pressione Enter"
-              className="h-9 min-w-0 flex-1 rounded-lg border border-border bg-card px-3 text-xs text-foreground outline-none transition-colors focus:border-ring focus:ring-1 focus:ring-ring/30 placeholder:text-muted-foreground/50"
+              className="h-10 min-w-0 flex-1 rounded-lg border border-border bg-card px-3 text-xs text-foreground outline-none transition-colors focus:border-ring focus:ring-1 focus:ring-ring/30 placeholder:text-muted-foreground/50"
             />
         <Button
               type="button"
@@ -729,7 +729,7 @@ function EditorForm({ item, boardId, initialStatus, initialScope, allowedScopes,
               size="icon"
               onClick={addTag}
               disabled={isReadOnly || !tagInput.trim()}
-              className="size-9 shrink-0 rounded-lg border-border"
+              className="size-11 sm:size-10 shrink-0 rounded-lg border-border"
               aria-label="Adicionar etiqueta"
             >
               <Plus className="size-3.5" />
@@ -840,7 +840,7 @@ function EditorForm({ item, boardId, initialStatus, initialScope, allowedScopes,
             onValueChange={(value) => setSupervisorId(value === "none" ? "" : value)}
             disabled={!canAssign}
           >
-            <SelectTrigger className="h-9 w-full rounded-lg border border-border bg-card px-3 text-xs text-foreground outline-none transition-colors focus:border-ring focus:ring-1 focus:ring-ring/30">
+            <SelectTrigger className="h-10 w-full rounded-lg border border-border bg-card px-3 text-xs text-foreground outline-none transition-colors focus:border-ring focus:ring-1 focus:ring-ring/30">
               <SelectValue placeholder="Sem supervisor" />
             </SelectTrigger>
             <SelectContent>
@@ -1055,7 +1055,7 @@ function EditorForm({ item, boardId, initialStatus, initialScope, allowedScopes,
       </div>
 
       {/* ── Footer ── */}
-      <SheetFooter className="flex-row items-center justify-between border-t border-border bg-slate-50/60 px-4 py-3.5 dark:bg-muted/20 sm:px-6">
+      <SheetFooter className="shrink-0 flex-row flex-wrap items-center justify-between border-t border-border bg-muted/20 px-4 py-3.5 sm:px-6">
         {item && !isReadOnly ? (
           <Button
             type="button"
@@ -1073,17 +1073,17 @@ function EditorForm({ item, boardId, initialStatus, initialScope, allowedScopes,
           <Button
             type="button"
             variant="outline"
-            size="touch"
+            size="action"
             onClick={() => onOpenChange(false)}
-            className="h-11 px-3 text-xs sm:h-8"
+            className="px-3"
           >
             Cancelar
           </Button>
           <Button
             type="submit"
-            size="touch"
+            size="action"
             disabled={isSaving || isReadOnly}
-            className="h-11 px-3.5 gap-1.5 text-xs font-medium cursor-pointer shadow-2xs sm:h-8"
+            className="px-3.5 shadow-2xs"
           >
             {isSaving ? <Loader2 className="size-3.5 animate-spin" /> : null}
             {item ? (isReadOnly ? "Somente visualização" : "Salvar Alterações") : "Criar Tarefa"}

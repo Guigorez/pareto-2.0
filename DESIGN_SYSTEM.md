@@ -1,3 +1,5 @@
+> Atualização de 05/09/2026: para medidas de controles, KPIs, tabelas e recuos, consultar [a referência atual do frontend](docs/FRONTEND_VISUAL_BASELINE.md), extraída de Vendas. Os exemplos históricos abaixo não substituem essas medidas.
+
 # Diretrizes de Design & Sistema Visual — Pareto 2.0
 
 > **Documento Oficial de Padronização Visual do Sistema**  
