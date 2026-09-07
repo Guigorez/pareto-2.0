@@ -54,6 +54,7 @@ import { Checkbox } from '@/components/ui/checkbox'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog'
 import { ResponsibilityChecklistTemplateEditor } from './ResponsibilityChecklistTemplateEditor'
 import {
   RESPONSIBILITY_PRESETS,
@@ -520,6 +521,12 @@ export function OrganizationAccessSettings() {
 
   const [functionFormOpen, setFunctionFormOpen] = useState(false)
   const [responsibilityFormOpen, setResponsibilityFormOpen] = useState(false)
+  const [newTeamOpen, setNewTeamOpen] = useState(false)
+  const [newTeamName, setNewTeamName] = useState('')
+  const [newTeamDesc, setNewTeamDesc] = useState('')
+  const [creatingTeam, setCreatingTeam] = useState(false)
+  const [memberFilter, setMemberFilter] = useState('')
+  const [teamFilter, setTeamFilter] = useState('')
   const [selectedResponsibilityPresetId, setSelectedResponsibilityPresetId] = useState<string>()
   const [recommendedCatalogPending, setRecommendedCatalogPending] = useState(false)
   const [matrixApplyPending, setMatrixApplyPending] = useState(false)
@@ -537,6 +544,26 @@ export function OrganizationAccessSettings() {
     teamAuthority: 'execution',
     responsibilityIds: [],
   })
+
+  const handleCreateTeamSubmit = async (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!newTeamName.trim()) return
+    setCreatingTeam(true)
+    try {
+      await createTeam.mutateAsync({
+        name: newTeamName.trim(),
+        description: newTeamDesc.trim(),
+      })
+      toast.success('Equipe criada com sucesso')
+      setNewTeamName('')
+      setNewTeamDesc('')
+      setNewTeamOpen(false)
+    } catch {
+      toast.error('Não foi possível criar a equipe')
+    } finally {
+      setCreatingTeam(false)
+    }
+  }
   const [functionDraft, setFunctionDraft] = useState({ name: '' })
   const [responsibilityDraft, setResponsibilityDraft] = useState({
     name: '',
@@ -1066,71 +1093,175 @@ export function OrganizationAccessSettings() {
       )}
 
       <Tabs defaultValue="people" className="space-y-4">
-        <TabsList className="w-full justify-start overflow-x-auto sm:w-fit">
-          <TabsTrigger value="people" className="gap-1.5"><Users className="size-3.5" /> Pessoas</TabsTrigger>
-          <TabsTrigger value="functions" className="gap-1.5"><BriefcaseBusiness className="size-3.5" /> Funções</TabsTrigger>
-          <TabsTrigger value="responsibilities" className="gap-1.5"><UserRoundCog className="size-3.5" /> Responsabilidades</TabsTrigger>
-          <TabsTrigger value="coverage" className="gap-1.5"><Clock3 className="size-3.5" /> Coberturas</TabsTrigger>
-        </TabsList>
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <TabsList className="h-9 p-1 bg-muted/30 border border-border/80 rounded-lg flex overflow-x-auto no-scrollbar">
+            <TabsTrigger value="people" className="gap-1.5 text-xs">
+              <Users className="size-3.5" /> Pessoas
+              <span className="ml-1 px-1.5 py-0.2 rounded-full text-[10px] font-mono bg-muted text-muted-foreground">
+                {members.length}
+              </span>
+            </TabsTrigger>
+            <TabsTrigger value="teams" className="gap-1.5 text-xs">
+              <BriefcaseBusiness className="size-3.5" /> Equipes
+              <span className="ml-1 px-1.5 py-0.2 rounded-full text-[10px] font-mono bg-muted text-muted-foreground">
+                {teams.length}
+              </span>
+            </TabsTrigger>
+            <TabsTrigger value="responsibilities" className="gap-1.5 text-xs">
+              <UserRoundCog className="size-3.5" /> Responsabilidades
+              <span className="ml-1 px-1.5 py-0.2 rounded-full text-[10px] font-mono bg-muted text-muted-foreground">
+                {responsibilities.length}
+              </span>
+            </TabsTrigger>
+            <TabsTrigger value="coverage" className="gap-1.5 text-xs">
+              <Clock3 className="size-3.5" /> Coberturas
+              {coveragePlans.length > 0 && (
+                <span className="ml-1 px-1.5 py-0.2 rounded-full text-[10px] font-mono bg-muted text-muted-foreground">
+                  {coveragePlans.length}
+                </span>
+              )}
+            </TabsTrigger>
+          </TabsList>
+
+          <div className="flex items-center gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => setNewTeamOpen(true)}
+              className="h-8 text-xs gap-1.5"
+            >
+              <Plus className="size-3.5" /> Nova Equipe
+            </Button>
+          </div>
+        </div>
 
         <TabsContent value="people" className="space-y-4">
-          <Card>
-            <CardHeader>
-              <CardTitle className="text-base">Pessoas cadastradas</CardTitle>
-              <CardDescription>Selecione uma pessoa para definir equipes, autoridade e responsabilidades. A função profissional continua sendo apenas descritiva.</CardDescription>
-            </CardHeader>
-            <CardContent className="p-0">
-              <div className="divide-y divide-border/70">
-                {members.map((member) => {
-                  const selected = selectedMemberId === member.id
-                  const overview = overviewQuery.data
-                  const memberTeams = overview?.team_memberships.filter((m) => m.user_id === member.id && m.is_active) || []
-                  const memberFunctions = overview?.function_assignments.filter((f) => f.user_id === member.id && f.is_active) || []
-                  const memberPrimaryFunction = memberFunctions.find((f) => f.is_primary) || memberFunctions[0]
-                  const primaryFunctionName = memberPrimaryFunction ? functions.find((fn) => fn.id === memberPrimaryFunction.function_id)?.name : null
-                  const memberResps = overview?.responsibility_assignments.filter((r) => r.user_id === member.id && r.is_active) || []
+          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+            <div>
+              <h3 className="text-sm font-semibold text-foreground">Gestão de Pessoas & Acessos</h3>
+              <p className="text-xs text-muted-foreground mt-0.5">
+                Selecione uma pessoa para inspecionar equipes, autoridade e responsabilidades operacionais.
+              </p>
+            </div>
+            <div className="relative w-full sm:w-64 shrink-0">
+              <Search className="w-3.5 h-3.5 absolute left-2.5 top-1/2 -translate-y-1/2 text-muted-foreground/60" />
+              <Input
+                value={memberFilter}
+                onChange={(e) => setMemberFilter(e.target.value)}
+                placeholder="Buscar por nome, email ou cargo..."
+                className="h-8 pl-8 text-xs bg-muted/20 border-border/80"
+              />
+            </div>
+          </div>
 
-                  return (
-                    <div key={member.id} className={cn('flex flex-col sm:flex-row sm:items-center gap-3 px-6 py-3.5 transition-colors', selected && 'bg-primary/[0.04]')}>
-                      <div className="flex items-center gap-3 min-w-0 flex-1">
-                        <div className="flex size-9 shrink-0 items-center justify-center rounded-full bg-primary/10 text-xs font-bold text-primary">{initials(member.full_name)}</div>
-                        <div className="min-w-0 flex-1 space-y-1">
-                          <div className="flex flex-wrap items-center gap-2">
-                            <p className="truncate text-sm font-semibold">{member.full_name || member.email}</p>
-                            {primaryFunctionName && (
-                              <Badge variant="outline" className="text-[10px] font-medium border-primary/30 text-primary bg-primary/5 py-0 px-1.5 h-4">
-                                {primaryFunctionName}
-                              </Badge>
-                            )}
+          <Card className="rounded-xl border border-border bg-card shadow-2xs overflow-hidden">
+            <CardContent className="p-0">
+              <div className="divide-y divide-border/60">
+                {members
+                  .filter((m) => {
+                    if (!memberFilter.trim()) return true
+                    const q = memberFilter.toLowerCase().trim()
+                    return (
+                      (m.full_name || '').toLowerCase().includes(q) ||
+                      (m.email || '').toLowerCase().includes(q) ||
+                      (m.nickname || '').toLowerCase().includes(q)
+                    )
+                  })
+                  .map((member) => {
+                    const selected = selectedMemberId === member.id
+                    const overview = overviewQuery.data
+                    const memberTeams = overview?.team_memberships.filter((m) => m.user_id === member.id && m.is_active) || []
+                    const memberFunctions = overview?.function_assignments.filter((f) => f.user_id === member.id && f.is_active) || []
+                    const memberPrimaryFunction = memberFunctions.find((f) => f.is_primary) || memberFunctions[0]
+                    const primaryFunctionName = memberPrimaryFunction ? functions.find((fn) => fn.id === memberPrimaryFunction.function_id)?.name : null
+                    const memberResps = overview?.responsibility_assignments.filter((r) => r.user_id === member.id && r.is_active) || []
+
+                    return (
+                      <div
+                        key={member.id}
+                        className={cn(
+                          'flex flex-col sm:flex-row sm:items-center gap-3 px-5 py-3.5 transition-colors',
+                          selected ? 'bg-primary/[0.04]' : 'hover:bg-muted/30',
+                        )}
+                      >
+                        <div className="flex items-center gap-3 min-w-0 flex-1">
+                          <div className="flex size-9 shrink-0 items-center justify-center rounded-full bg-muted border border-border text-xs font-mono font-bold text-foreground">
+                            {initials(member.full_name)}
                           </div>
-                          <div className="flex flex-wrap items-center gap-1.5">
-                            <span className="truncate text-[11px] text-muted-foreground mr-1">{member.nickname || member.email}</span>
-                            {memberTeams.map((membership) => {
-                              const team = teams.find((t) => t.id === membership.team_id)
-                              const label = authorityLevelLabels[membership.authority_level || 'execution']
-                              return (
-                                <Badge key={membership.id} variant="secondary" className="text-[10px] font-normal py-0 px-1.5 h-4 gap-1">
-                                  <Users className="size-2.5 text-muted-foreground" />
-                                  {team?.name || `Equipe #${membership.team_id}`} · {label}
+                          <div className="min-w-0 flex-1 space-y-1">
+                            <div className="flex flex-wrap items-center gap-2">
+                              <p className="truncate text-xs font-semibold text-foreground">
+                                {member.full_name || member.email}
+                              </p>
+                              {primaryFunctionName && (
+                                <Badge variant="outline" className="text-[10px] font-medium border-border bg-muted/30 text-foreground py-0 px-1.5 h-4">
+                                  {primaryFunctionName}
                                 </Badge>
-                              )
-                            })}
-                            {memberResps.length > 0 && (
-                              <Badge variant="outline" className="text-[10px] font-normal text-muted-foreground py-0 px-1.5 h-4">
-                                <GitBranch className="size-2.5 mr-1" />
-                                {memberResps.length} {memberResps.length === 1 ? 'responsabilidade' : 'responsabilidades'}
-                              </Badge>
-                            )}
+                              )}
+                              <span className="inline-flex items-center px-1.5 py-0.2 rounded-full text-[9px] font-medium bg-emerald-500/10 text-emerald-600 border border-emerald-500/20">
+                                Ativo
+                              </span>
+                            </div>
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              <span className="truncate text-[11px] text-muted-foreground mr-1">
+                                @{member.nickname || member.email.split('@')[0]}
+                              </span>
+                              {memberTeams.map((membership) => {
+                                const team = teams.find((t) => t.id === membership.team_id)
+                                const label = authorityLevelLabels[membership.authority_level || 'execution']
+                                return (
+                                  <Badge key={membership.id} variant="secondary" className="text-[10px] font-normal py-0 px-1.5 h-4 gap-1">
+                                    <Users className="size-2.5 text-muted-foreground" />
+                                    {team?.name || `Equipe #${membership.team_id}`} · {label}
+                                  </Badge>
+                                )
+                              })}
+                            </div>
                           </div>
                         </div>
+
+                        {/* Coluna de Access Scope (Badges estilo Imagem 8) */}
+                        <div className="flex items-center gap-1.5 flex-wrap max-w-xs shrink-0">
+                          {memberResps.slice(0, 2).map((r) => {
+                            const resp = responsibilities.find((item) => item.id === r.responsibility_id)
+                            return (
+                              <span
+                                key={r.id}
+                                className="inline-flex items-center text-[10px] font-mono px-2 py-0.5 rounded-md bg-muted/40 text-foreground border border-border/70 truncate max-w-[130px]"
+                                title={resp?.name}
+                              >
+                                {resp?.name || `Resp #${r.responsibility_id}`}
+                              </span>
+                            )
+                          })}
+                          {memberResps.length > 2 && (
+                            <span className="inline-flex items-center text-[10px] font-mono px-1.5 py-0.5 rounded-md bg-muted/40 text-muted-foreground border border-border/70">
+                              +{memberResps.length - 2}
+                            </span>
+                          )}
+                          {memberResps.length === 0 && (
+                            <span className="text-[11px] text-muted-foreground">Sem responsabilidades</span>
+                          )}
+                        </div>
+
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant={selected ? 'default' : 'outline'}
+                          className="gap-1.5 shrink-0 h-8 text-xs font-medium"
+                          onClick={() => setSelectedMemberId(member.id)}
+                        >
+                          <UserPlus className="size-3.5" /> {selected ? 'Configurando' : 'Configurar'}
+                        </Button>
                       </div>
-                      <Button type="button" size="sm" variant={selected ? 'secondary' : 'outline'} className="gap-1.5 shrink-0 self-end sm:self-center" onClick={() => setSelectedMemberId(member.id)}>
-                        <UserPlus className="size-3.5" /> {selected ? 'Selecionada' : 'Configurar'}
-                      </Button>
-                    </div>
-                  )
-                })}
-                {members.length === 0 && <div className="p-8 text-center text-xs text-muted-foreground">Nenhuma pessoa cadastrada.</div>}
+                    )
+                  })}
+                {members.length === 0 && (
+                  <div className="p-8 text-center text-xs text-muted-foreground">
+                    Nenhuma pessoa cadastrada.
+                  </div>
+                )}
               </div>
             </CardContent>
           </Card>
@@ -1244,6 +1375,121 @@ export function OrganizationAccessSettings() {
               </CardContent>
             </Card>
           )}
+        </TabsContent>
+
+        {/* ── Aba Equipes (Team Management - Grid 2 Colunas) ── */}
+        <TabsContent value="teams" className="space-y-4">
+          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+            <div>
+              <h3 className="text-sm font-semibold text-foreground">Gestão de Equipes (Team Management)</h3>
+              <p className="text-xs text-muted-foreground mt-0.5">
+                Organize seu workspace em equipes para colaboração, fluxos operacionais e delegação de autoridade.
+              </p>
+            </div>
+            <div className="flex items-center gap-2">
+              <div className="relative w-full sm:w-56 shrink-0">
+                <Search className="w-3.5 h-3.5 absolute left-2.5 top-1/2 -translate-y-1/2 text-muted-foreground/60" />
+                <Input
+                  value={teamFilter}
+                  onChange={(e) => setTeamFilter(e.target.value)}
+                  placeholder="Buscar equipe..."
+                  className="h-8 pl-8 text-xs bg-muted/20 border-border/80"
+                />
+              </div>
+              <Button
+                type="button"
+                size="sm"
+                onClick={() => setNewTeamOpen(true)}
+                className="h-8 text-xs gap-1.5 shrink-0"
+              >
+                <Plus className="size-3.5" /> Criar Equipe
+              </Button>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            {teams
+              .filter((t) => !teamFilter || t.name.toLowerCase().includes(teamFilter.toLowerCase()))
+              .map((team) => {
+                const teamMemberships =
+                  overviewQuery.data?.team_memberships.filter((m) => m.team_id === team.id && m.is_active) || []
+                const teamMembers = teamMemberships
+                  .map((m) => members.find((mem) => mem.id === m.user_id))
+                  .filter(Boolean)
+                const leaderMembership =
+                  teamMemberships.find(
+                    (m) => m.authority_level === 'director' || m.authority_level === 'management',
+                  ) || teamMemberships[0]
+                const leader = leaderMembership ? members.find((mem) => mem.id === leaderMembership.user_id) : null
+
+                return (
+                  <Card
+                    key={team.id}
+                    className="rounded-xl border border-border bg-card shadow-2xs hover:border-foreground/30 transition-all p-5 space-y-4"
+                  >
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="space-y-1">
+                        <h4 className="text-sm font-semibold text-foreground tracking-tight">{team.name}</h4>
+                        <p className="text-xs text-muted-foreground line-clamp-2 min-h-[32px]">
+                          {team.description || 'Equipe operacional e gestão de fluxos no Pareto ERP.'}
+                        </p>
+                      </div>
+                      <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-medium bg-emerald-500/10 text-emerald-600 border border-emerald-500/20 shrink-0">
+                        Ativo
+                      </span>
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-3 pt-3 border-t border-border/60 text-xs">
+                      <div>
+                        <span className="text-[10px] font-mono text-muted-foreground uppercase block">
+                          Liderança
+                        </span>
+                        <div className="flex items-center gap-1.5 mt-1 truncate">
+                          <div className="w-4 h-4 rounded-full bg-muted text-[9px] font-mono font-bold flex items-center justify-center shrink-0 border border-border">
+                            {leader ? initials(leader.full_name) : '—'}
+                          </div>
+                          <span className="font-medium text-foreground truncate text-xs">
+                            {leader?.full_name || 'A definir'}
+                          </span>
+                        </div>
+                      </div>
+
+                      <div>
+                        <span className="text-[10px] font-mono text-muted-foreground uppercase block">
+                          Integrantes
+                        </span>
+                        <div className="flex items-center gap-1 mt-1">
+                          <div className="flex -space-x-1.5 overflow-hidden">
+                            {teamMembers.slice(0, 3).map((tm, idx) => (
+                              <div
+                                key={idx}
+                                className="inline-block h-5 w-5 rounded-full ring-1 ring-background bg-muted text-[9px] font-mono font-bold flex items-center justify-center text-foreground"
+                                title={tm?.full_name ? tm.full_name : undefined}
+                              >
+                                {initials(tm?.full_name || '')}
+                              </div>
+                            ))}
+                          </div>
+                          {teamMembers.length > 3 && (
+                            <span className="text-[10px] font-mono font-medium text-muted-foreground">
+                              +{teamMembers.length - 3}
+                            </span>
+                          )}
+                          <span className="text-[11px] text-muted-foreground ml-1">
+                            ({teamMembers.length})
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+                  </Card>
+                )
+              })}
+            {teams.length === 0 && (
+              <div className="col-span-2 p-8 text-center text-xs text-muted-foreground border border-dashed border-border rounded-xl">
+                Nenhuma equipe cadastrada ainda. Clique em &quot;Criar Equipe&quot; para começar.
+              </div>
+            )}
+          </div>
         </TabsContent>
 
         <TabsContent value="functions" className="space-y-4">
@@ -1460,6 +1706,62 @@ export function OrganizationAccessSettings() {
           </Card>
         </TabsContent>
       </Tabs>
+
+      {/* ── Dialog para Criar Nova Equipe ── */}
+      <Dialog open={newTeamOpen} onOpenChange={setNewTeamOpen}>
+        <DialogContent className="sm:max-w-[425px] rounded-xl border-border bg-card p-5">
+          <DialogHeader>
+            <DialogTitle className="text-sm font-semibold tracking-tight">Criar Nova Equipe</DialogTitle>
+          </DialogHeader>
+          <form onSubmit={handleCreateTeamSubmit} className="space-y-4 mt-2">
+            <div className="space-y-1.5">
+              <Label htmlFor="team_name" className="text-xs font-medium text-foreground">
+                Nome da Equipe
+              </Label>
+              <Input
+                id="team_name"
+                value={newTeamName}
+                onChange={(e) => setNewTeamName(e.target.value)}
+                placeholder="Ex: Comercial Sul"
+                className="h-9 text-xs bg-muted/20 border-border/80"
+                required
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="team_desc" className="text-xs font-medium text-foreground">
+                Descrição / Atribuições
+              </Label>
+              <Input
+                id="team_desc"
+                value={newTeamDesc}
+                onChange={(e) => setNewTeamDesc(e.target.value)}
+                placeholder="Ex: Responsável pelas operações comerciais da região sul"
+                className="h-9 text-xs bg-muted/20 border-border/80"
+              />
+            </div>
+            <DialogFooter className="gap-2 pt-2">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => setNewTeamOpen(false)}
+                className="h-8 text-xs"
+              >
+                Cancelar
+              </Button>
+              <Button
+                type="submit"
+                size="sm"
+                disabled={creatingTeam || !newTeamName.trim()}
+                className="h-8 text-xs font-medium"
+              >
+                {creatingTeam ? <Loader2 className="h-3.5 w-3.5 animate-spin mr-1.5" /> : <Plus className="h-3.5 w-3.5 mr-1.5" />}
+                Criar Equipe
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
     </div>
   )
 }

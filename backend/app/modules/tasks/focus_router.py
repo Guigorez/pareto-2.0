@@ -8,7 +8,12 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.exc import IntegrityError
 
 from app.core.dependencies import get_tenant_db, resolve_task_actor
-from app.modules.tasks import focus_copilot, focus_service, service as task_service
+from app.modules.tasks import focus_copilot, focus_service, resource_service, service as task_service
+from app.modules.tasks.execution_schemas import (
+    TaskExecutionContextResponse,
+    TaskResourceLinkCreate,
+    TaskResourceLinkResponse,
+)
 from app.modules.tasks.focus_schemas import (
     BlockCommand,
     FocusCommand,
@@ -475,3 +480,90 @@ async def activity_feed(
         limit,
         event_type,
     )
+
+
+@router.post("/{task_id}/resource-links", response_model=TaskResourceLinkResponse)
+async def create_resource_link(
+    task_id: int,
+    payload: TaskResourceLinkCreate,
+    request: Request,
+    db: AsyncSession = Depends(get_tenant_db),
+):
+    actor = await resolve_task_actor(request, db)
+    try:
+        return await resource_service.create_resource_link(
+            db, request.state.company["id"], actor, task_id, payload
+        )
+    except LookupError as exc:
+        raise HTTPException(status_code=404, detail=str(exc))
+    except PermissionError as exc:
+        raise HTTPException(status_code=403, detail=str(exc))
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+
+
+@router.delete("/{task_id}/resource-links/{link_id}")
+async def delete_resource_link(
+    task_id: int,
+    link_id: int,
+    request: Request,
+    db: AsyncSession = Depends(get_tenant_db),
+):
+    actor = await resolve_task_actor(request, db)
+    try:
+        await resource_service.delete_resource_link(
+            db, request.state.company["id"], actor, task_id, link_id
+        )
+        return {"ok": True, "deleted_id": link_id}
+    except LookupError as exc:
+        raise HTTPException(status_code=404, detail=str(exc))
+    except PermissionError as exc:
+        raise HTTPException(status_code=403, detail=str(exc))
+
+
+@router.get("/{task_id}/resource-links", response_model=list[TaskResourceLinkResponse])
+async def list_resource_links(
+    task_id: int,
+    request: Request,
+    db: AsyncSession = Depends(get_tenant_db),
+):
+    actor = await resolve_task_actor(request, db)
+    try:
+        return await resource_service.list_resource_links(
+            db, request.state.company["id"], actor, task_id
+        )
+    except LookupError as exc:
+        raise HTTPException(status_code=404, detail=str(exc))
+
+
+@router.get("/{task_id}/execution-context", response_model=TaskExecutionContextResponse)
+async def task_execution_context(
+    task_id: int,
+    request: Request,
+    db: AsyncSession = Depends(get_tenant_db),
+):
+    """Return the complete typed execution context with operational facts and findings."""
+    actor = await resolve_task_actor(request, db)
+    try:
+        return await resource_service.get_task_execution_context(
+            db, request.state.company["id"], actor, task_id
+        )
+    except LookupError as exc:
+        raise HTTPException(status_code=404, detail=str(exc))
+
+
+@router.post("/{task_id}/execution-checks", response_model=TaskExecutionContextResponse)
+async def task_execution_checks(
+    task_id: int,
+    request: Request,
+    db: AsyncSession = Depends(get_tenant_db),
+):
+    """Rerun deterministic domain checks and return the refreshed execution context."""
+    actor = await resolve_task_actor(request, db)
+    try:
+        return await resource_service.get_task_execution_context(
+            db, request.state.company["id"], actor, task_id
+        )
+    except LookupError as exc:
+        raise HTTPException(status_code=404, detail=str(exc))
+

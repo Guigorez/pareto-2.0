@@ -1,8 +1,8 @@
 
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import List, Literal, Optional
 
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_serializer, field_validator
 
 
 # --- NCM Tax ---
@@ -384,6 +384,7 @@ class OperationNoteCreate(BaseModel):
     content: str = Field(min_length=1, max_length=4000)
     category: OperationNoteCategory = "geral"
     mentions: str = "[]"
+    client_id: Optional[str] = Field(default=None, max_length=100)
 
     @field_validator("content")
     @classmethod
@@ -407,18 +408,34 @@ class OperationNoteCreate(BaseModel):
         return json.dumps([str(user_id) for user_id in mentions])
 
 class OperationNoteResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
     id: int
     operation_id: int
     author_id: str
     author_name: str
+    author_avatar: Optional[str] = None
     content: str
     category: OperationNoteCategory = "geral"
     mentions: str
     created_at: datetime
     edited_at: Optional[datetime] = None
-    
-    class Config:
-        from_attributes = True
+    client_id: Optional[str] = None
+
+    @field_serializer("created_at", "edited_at")
+    def serialize_dt(self, dt: Optional[datetime]) -> Optional[str]:
+        if dt is None:
+            return None
+        if dt.tzinfo is None:
+            dt = dt.replace(tzinfo=timezone.utc)
+        else:
+            dt = dt.astimezone(timezone.utc)
+        return dt.isoformat().replace("+00:00", "Z")
+
+
+class OperationNoteCountsResponse(BaseModel):
+    total: int
+    categories: dict[str, int]
 
 
 class OperationChatRealtimeSession(BaseModel):

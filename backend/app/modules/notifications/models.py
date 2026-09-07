@@ -22,5 +22,6 @@ class Notification(SQLModel, table=True):
     entity_type: Optional[str] = Field(default=None, description="operation | order | task")
     entity_id: Optional[int] = Field(default=None, description="ID of the related entity")
     url: Optional[str] = Field(default=None, description="Link to navigate on click")
+    user_id: Optional[str] = Field(default=None, index=True, description="Target user ID from BetterAuth/Clerk (NULL for company broadcast)")
     is_read: bool = Field(default=False)
     created_at: datetime = Field(default_factory=utcnow)

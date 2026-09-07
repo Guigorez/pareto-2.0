@@ -85,7 +85,7 @@ function MonthPicker({ value, options, onChange }: {
                 <Button
                     variant="outline"
                     size="sm"
-                    className="min-h-11 sm:h-8 w-full sm:w-auto gap-2 px-3 text-xs font-medium bg-card border border-border hover:bg-muted/40 shadow-2xs text-foreground rounded-lg cursor-pointer min-w-[155px] justify-between"
+                    className="min-h-11 sm:h-9 w-full sm:w-auto gap-2 px-3 text-xs font-medium bg-card border border-border hover:bg-muted/40 shadow-2xs text-foreground rounded-lg cursor-pointer min-w-[155px] justify-between"
                 >
                     <div className="flex items-center gap-1.5 truncate">
                         <Calendar className="w-3.5 h-3.5 text-primary shrink-0" />
@@ -102,21 +102,24 @@ function MonthPicker({ value, options, onChange }: {
                     {options.map(m => {
                         const isSelected = m === value
                         return (
-                            <button
+                            <Button
+                                type="button"
+                                variant="ghost"
+                                size="menu"
                                 key={m}
                                 onClick={() => {
                                     onChange(m)
                                     setOpen(false)
                                 }}
                                 className={cn(
-                                    "flex w-full items-center justify-between px-2.5 py-1.5 rounded-md text-xs transition-colors cursor-pointer text-left",
+                                    "text-xs transition-colors cursor-pointer text-left",
                                     isSelected
                                         ? "bg-muted text-foreground font-semibold"
                                         : "text-muted-foreground hover:bg-muted/50 hover:text-foreground"
                                 )}
                             >
                                 <span>{formatLabel(m)}</span>
-                            </button>
+                            </Button>
                         )
                     })}
                 </div>
@@ -622,7 +625,7 @@ export default function GoalsPage() {
                                     <Button
                                         size="sm"
                                         variant="outline"
-                                        className="min-h-11 sm:h-8 w-full sm:w-auto gap-1.5 px-3 text-xs font-medium bg-card border border-border shadow-2xs text-foreground hover:bg-muted/40 rounded-lg cursor-pointer"
+                                        className="min-h-11 sm:h-9 w-full sm:w-auto gap-1.5 px-3 text-xs font-medium bg-card border border-border shadow-2xs text-foreground hover:bg-muted/40 rounded-lg cursor-pointer"
                                     >
                                         <History className="w-3.5 h-3.5 text-primary" />
                                         Histórico
@@ -700,7 +703,7 @@ export default function GoalsPage() {
                                 <Button
                                     size="sm"
                                     variant="outline"
-                                    className="min-h-11 sm:h-8 w-full sm:w-auto gap-1.5 px-3 text-xs font-medium bg-card border border-border shadow-2xs text-foreground hover:bg-muted/40 rounded-lg cursor-pointer"
+                                    className="min-h-11 sm:h-9 w-full sm:w-auto gap-1.5 px-3 text-xs font-medium bg-card border border-border shadow-2xs text-foreground hover:bg-muted/40 rounded-lg cursor-pointer"
                                 >
                                     <Download className="w-3.5 h-3.5 text-primary" />
                                     Puxar do S&OP
@@ -713,7 +716,7 @@ export default function GoalsPage() {
                             variant="outline"
                             onClick={() => setAddDialogOpen(true)}
                             disabled={isLoading || periods.length === 0}
-                            className="min-h-11 sm:h-8 w-full sm:w-auto gap-1.5 px-3 text-xs font-medium bg-card border border-border hover:bg-muted/40 shadow-2xs text-foreground rounded-lg cursor-pointer"
+                            className="min-h-11 sm:h-9 w-full sm:w-auto gap-1.5 px-3 text-xs font-medium bg-card border border-border hover:bg-muted/40 shadow-2xs text-foreground rounded-lg cursor-pointer"
                         >
                             <Plus className="w-3.5 h-3.5 text-primary" />
                             Adicionar Produto
@@ -726,7 +729,7 @@ export default function GoalsPage() {
                                 onClick={() => handleSave("active")}
                                 disabled={!hasChanges || isSaving || products.length === 0}
                                 className={cn(
-                                    "min-h-11 sm:h-8 w-full sm:w-auto gap-1.5 px-3.5 text-xs font-medium bg-card border border-border shadow-2xs rounded-lg cursor-pointer transition-all",
+                                    "min-h-11 sm:h-9 w-full sm:w-auto gap-1.5 px-3.5 text-xs font-medium bg-card border border-border shadow-2xs rounded-lg cursor-pointer transition-all",
                                     hasChanges
                                         ? "border-emerald-500/40 text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 hover:bg-emerald-500/20 shadow-xs"
                                         : "text-muted-foreground hover:text-foreground hover:bg-muted/40 disabled:opacity-50"
@@ -876,7 +879,7 @@ export default function GoalsPage() {
                                             <Button
                                                 disabled={periods.length === 0}
                                                 variant="outline"
-                                                className="min-h-11 sm:h-8 gap-1.5 px-3.5 text-xs font-medium bg-card border border-border shadow-2xs text-foreground hover:bg-muted/40 rounded-lg cursor-pointer"
+                                                className="min-h-11 sm:h-9 gap-1.5 px-3.5 text-xs font-medium bg-card border border-border shadow-2xs text-foreground hover:bg-muted/40 rounded-lg cursor-pointer"
                                             >
                                                 <Download className="w-3.5 h-3.5 text-primary" /> Puxar do S&OP
                                             </Button>
@@ -886,7 +889,7 @@ export default function GoalsPage() {
                                         onClick={() => setAddDialogOpen(true)}
                                         disabled={periods.length === 0}
                                         variant="outline"
-                                        className="min-h-11 sm:h-8 gap-1.5 px-3.5 text-xs font-medium bg-card border border-border shadow-2xs text-foreground hover:bg-muted/40 rounded-lg cursor-pointer"
+                                        className="min-h-11 sm:h-9 gap-1.5 px-3.5 text-xs font-medium bg-card border border-border shadow-2xs text-foreground hover:bg-muted/40 rounded-lg cursor-pointer"
                                     >
                                         <Plus className="w-3.5 h-3.5 text-primary" /> Adicionar Produto
                                     </Button>

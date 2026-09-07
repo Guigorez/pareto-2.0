@@ -45,6 +45,7 @@ interface DbUser {
 interface ProfileUpdate {
   name?: string
   nickname?: string
+  email?: string
   language?: string
   currency?: string
   timezone?: string
@@ -137,41 +138,54 @@ export function UserProvider({ children }: { children: React.ReactNode }) {
 
   const updateProfile = useCallback(async (id: string, data: ProfileUpdate) => {
     if (!user) return;
-    try {
-      if ((data.name && data.name !== currentUser?.name) || 
-          (data.nickname && data.nickname !== currentUser?.nickname) ||
-          (data.language && data.language !== currentUser?.language) ||
-          (data.currency && data.currency !== currentUser?.currency) ||
-          (data.timezone && data.timezone !== currentUser?.timezone) ||
-          (data.favoritePages !== undefined)) {
-        try {
-          const newMetadata = {
-            ...user.unsafeMetadata,
-          } as Record<string, unknown>;
-          if (data.name) newMetadata.name = data.name;
-          if (data.nickname) newMetadata.nickname = data.nickname;
-          if (data.language) newMetadata.language = data.language;
-          if (data.currency) newMetadata.currency = data.currency;
-          if (data.timezone) newMetadata.timezone = data.timezone;
-          if (data.favoritePages !== undefined) newMetadata.favoritePages = data.favoritePages;
-          
-          await user.update({
-            unsafeMetadata: newMetadata
-          });
-        } catch (err) {
-          console.error('Erro ao atualizar metadata do usuário:', err);
-          toast.error("Erro ao atualizar o nome no servidor.");
-        }
+    let clerkAttempted = false;
+    let clerkSuccess = true;
+    let internalAttempted = false;
+    let internalSuccess = true;
+
+    if ((data.name && data.name !== currentUser?.name) || 
+        (data.nickname && data.nickname !== currentUser?.nickname) ||
+        (data.language && data.language !== currentUser?.language) ||
+        (data.currency && data.currency !== currentUser?.currency) ||
+        (data.timezone && data.timezone !== currentUser?.timezone) ||
+        (data.favoritePages !== undefined)) {
+      clerkAttempted = true;
+      try {
+        const newMetadata = {
+          ...user.unsafeMetadata,
+        } as Record<string, unknown>;
+        if (data.name) newMetadata.name = data.name;
+        if (data.nickname) newMetadata.nickname = data.nickname;
+        if (data.language) newMetadata.language = data.language;
+        if (data.currency) newMetadata.currency = data.currency;
+        if (data.timezone) newMetadata.timezone = data.timezone;
+        if (data.favoritePages !== undefined) newMetadata.favoritePages = data.favoritePages;
+        
+        await user.update({
+          unsafeMetadata: newMetadata
+        });
+      } catch (err) {
+        console.error('Erro ao atualizar metadata do usuário:', err);
+        clerkSuccess = false;
       }
-      
-      if (data.avatar && data.avatar.startsWith('data:image')) {
+    }
+    
+    if (data.avatar && data.avatar.startsWith('data:image')) {
+      clerkAttempted = true;
+      try {
         const res = await fetch(data.avatar);
         const blob = await res.blob();
         const file = new File([blob], "avatar.png", { type: blob.type });
         await user.setProfileImage({ file });
+      } catch (err) {
+        console.error('Erro ao atualizar imagem no Clerk:', err);
+        clerkSuccess = false;
       }
+    }
 
-      // Sincroniza o perfil com a nossa base interna para exibir corretamente na tabela de Membros
+    // Sincroniza o perfil com a nossa base interna para exibir corretamente na tabela de Membros e chat
+    if (data.name !== undefined || data.nickname !== undefined || data.avatar !== undefined) {
+      internalAttempted = true;
       try {
         const targetId = currentUser?.db_id || id;
         const token = await getToken();
@@ -187,10 +201,19 @@ export function UserProvider({ children }: { children: React.ReactNode }) {
         });
       } catch (err) {
         console.error('Falha ao sincronizar perfil interno:', err);
+        internalSuccess = false;
       }
-    } catch (error) {
-      console.error("Error updating profile", error);
-      toast.error("Erro ao atualizar o perfil no servidor.");
+    }
+
+    if (clerkAttempted && !clerkSuccess && internalAttempted && !internalSuccess) {
+      toast.error("Erro ao atualizar o perfil no servidor e no provedor de autenticação.");
+      throw new Error("Falha ao salvar no provedor de autenticação e no banco interno.");
+    } else if (internalAttempted && !internalSuccess) {
+      toast.warning("Perfil salvo na autenticação, mas falhou ao sincronizar no banco interno.");
+      throw new Error("Falha ao sincronizar com o banco interno.");
+    } else if (clerkAttempted && !clerkSuccess) {
+      toast.warning("Perfil salvo no banco interno, mas falhou ao atualizar na autenticação.");
+      throw new Error("Falha ao sincronizar com a autenticação.");
     }
   }, [currentUser, getToken, user])
 

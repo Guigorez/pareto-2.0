@@ -111,6 +111,15 @@ class RealtimeHub:
         if not stale:
             return
 
+        for ws in stale:
+            try:
+                if hasattr(ws, "close"):
+                    close_coro = ws.close(code=1011)
+                    if asyncio.iscoroutine(close_coro):
+                        asyncio.create_task(close_coro)
+            except Exception:
+                pass
+
         async with self._lock:
             current = self._channels.get(channel)
             if current is None:

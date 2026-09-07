@@ -465,7 +465,7 @@ export default function CalendarWorkspace() {
               variant="outline"
               size="touch"
               onClick={() => setSyncIntegrationsOpen(true)}
-              className="gap-2 border-border bg-card text-xs font-medium shadow-2xs hover:bg-muted/30 cursor-pointer md:h-8 md:min-h-0 md:px-3 md:py-2"
+              className="gap-2 border-border bg-card text-xs font-medium shadow-2xs hover:bg-muted/30 cursor-pointer md:h-9 md:min-h-0 md:px-3 md:py-2"
             >
               <RefreshCw className="size-3.5 text-primary" />
               <span>Sincronizar Teams & Google</span>
@@ -477,7 +477,7 @@ export default function CalendarWorkspace() {
                 setNewEventDate(selectedDate)
                 setCreateEventOpen(true)
               }}
-              className="gap-1.5 text-xs font-semibold shadow-2xs cursor-pointer md:h-8 md:min-h-0 md:px-3 md:py-2"
+              className="gap-1.5 text-xs font-semibold shadow-2xs cursor-pointer md:h-9 md:min-h-0 md:px-3 md:py-2"
             >
               <Plus className="size-4" />
               <span>Novo Evento</span>
@@ -521,7 +521,7 @@ export default function CalendarWorkspace() {
                 variant="outline"
                 size="touch"
                 onClick={handleGoToday}
-                className="text-xs font-medium cursor-pointer border-border md:h-8 md:min-h-0 md:px-3 md:py-2"
+                className="text-xs font-medium cursor-pointer border-border md:h-9 md:min-h-0 md:px-3 md:py-2"
               >
                 Hoje
               </Button>
@@ -536,19 +536,21 @@ export default function CalendarWorkspace() {
                   ["month", "Mês"],
                 ] as const
               ).map(([val, label]) => (
-                <button
+                <Button
                   key={val}
                   type="button"
+                  variant="ghost"
+                  size="segmented"
                   onClick={() => setView(val)}
                   className={cn(
-                    "min-h-11 flex-1 rounded-md px-3 py-1 text-xs font-medium transition-colors cursor-pointer md:min-h-8 md:flex-none",
+                    "flex-1 font-medium transition-colors cursor-pointer md:flex-none",
                     view === val
                       ? "bg-card text-foreground shadow-2xs font-semibold"
                       : "text-muted-foreground hover:text-foreground",
                   )}
                 >
                   {label}
-                </button>
+                </Button>
               ))}
             </div>
           </div>
@@ -1193,7 +1195,7 @@ export default function CalendarWorkspace() {
 
       {/* ── DIALOG DE NOVO EVENTO / REUNIÃO (TEAMS & GOOGLE MEET) ── */}
       <Dialog open={createEventOpen} onOpenChange={setCreateEventOpen}>
-        <DialogContent className="w-full max-w-[440px] p-0 overflow-hidden border-border bg-card text-foreground rounded-2xl shadow-2xl gap-0">
+        <DialogContent showCloseButton={false} className="w-full max-w-[440px] p-0 overflow-hidden border-border bg-card text-foreground rounded-2xl shadow-2xl gap-0">
           <DialogHeader className="sr-only">
             <DialogTitle>Novo Evento ou Reunião</DialogTitle>
             <DialogDescription>Agende um compromisso corporativo</DialogDescription>
@@ -1206,20 +1208,17 @@ export default function CalendarWorkspace() {
                 {/* Platform Icon */}
                 <div
                   className={cn(
-                    "size-10 rounded-xl flex items-center justify-center shrink-0 shadow-2xs transition-colors",
-                    newEventPlatform === "microsoft_teams"
-                      ? "bg-indigo-600 text-white shadow-indigo-500/20"
-                      : newEventPlatform === "google_meet"
-                      ? "bg-blue-600 text-white shadow-blue-500/20"
-                      : "bg-purple-600 text-white shadow-purple-500/20"
+                    "size-10 rounded-xl flex items-center justify-center shrink-0 border border-border/80 bg-muted/40 shadow-2xs transition-colors",
+                    newEventPlatform === "microsoft_teams" && "border-indigo-500/30 bg-indigo-500/10",
+                    newEventPlatform === "google_meet" && "border-blue-500/30 bg-blue-500/10",
                   )}
                 >
                   {newEventPlatform === "microsoft_teams" ? (
-                    <img src="/logos/microsoft-teams.svg" alt="Teams" className="size-5 brightness-0 invert" />
+                    <img src="/logos/microsoft-teams.svg" alt="Teams" className="size-5.5 object-contain" />
                   ) : newEventPlatform === "google_meet" ? (
-                    <img src="/logos/google-meet.svg" alt="Meet" className="size-5 brightness-0 invert" />
+                    <img src="/logos/google-meet.svg" alt="Meet" className="size-5.5 object-contain" />
                   ) : (
-                    <CalendarIcon className="size-5 text-white" />
+                    <CalendarIcon className="size-5 text-muted-foreground" />
                   )}
                 </div>
 
@@ -1280,7 +1279,7 @@ export default function CalendarWorkspace() {
                 type="date"
                 value={newEventDate}
                 onChange={(e) => setNewEventDate(e.target.value)}
-                className="h-7 text-xs font-medium rounded-lg border border-border/80 bg-muted/30 px-2 py-1 w-auto font-sans shadow-2xs"
+                className="h-8 text-xs font-medium rounded-lg border border-border/80 bg-muted/30 px-2.5 py-1 w-auto font-sans shadow-2xs cursor-pointer focus-visible:bg-card"
               />
             </div>
 
@@ -1295,16 +1294,16 @@ export default function CalendarWorkspace() {
                   type="time"
                   value={newEventStartTime}
                   onChange={(e) => setNewEventStartTime(e.target.value)}
-                  className="h-7 w-18 px-1.5 font-mono text-xs rounded-lg border border-border/80 bg-muted/30 shadow-2xs"
+                  className="h-8 w-24 px-2 font-mono text-xs rounded-lg border border-border/80 bg-muted/30 shadow-2xs cursor-pointer focus-visible:bg-card"
                 />
-                <span className="text-muted-foreground text-[10px]">às</span>
+                <span className="text-muted-foreground text-xs font-sans">às</span>
                 <Input
                   type="time"
                   value={newEventEndTime}
                   onChange={(e) => setNewEventEndTime(e.target.value)}
-                  className="h-7 w-18 px-1.5 font-mono text-xs rounded-lg border border-border/80 bg-muted/30 shadow-2xs"
+                  className="h-8 w-24 px-2 font-mono text-xs rounded-lg border border-border/80 bg-muted/30 shadow-2xs cursor-pointer focus-visible:bg-card"
                 />
-                <span className="text-muted-foreground text-[11px] font-sans">
+                <span className="text-muted-foreground text-[11px] font-sans shrink-0">
                   ({createDurationText})
                 </span>
               </div>
@@ -1316,7 +1315,7 @@ export default function CalendarWorkspace() {
                 <Link2 className="size-3.5" />
                 <span>Plataforma</span>
               </div>
-              <div className="flex items-center gap-1 rounded-xl border border-border bg-card p-0.5 shadow-2xs">
+              <div className="inline-flex items-center gap-1 rounded-xl border border-border/80 bg-muted/40 p-1 shadow-2xs">
                 {[
                   { key: "microsoft_teams" as VideoPlatform, label: "Teams", icon: "/logos/microsoft-teams.svg" },
                   { key: "google_meet" as VideoPlatform, label: "Meet", icon: "/logos/google-meet.svg" },
@@ -1329,24 +1328,20 @@ export default function CalendarWorkspace() {
                       type="button"
                       onClick={() => setNewEventPlatform(item.key)}
                       className={cn(
-                        "inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-semibold rounded-lg transition-all cursor-pointer",
+                        "inline-flex items-center gap-1.5 px-3 py-1.5 text-xs rounded-lg transition-all cursor-pointer",
                         isSelected
-                          ? item.key === "microsoft_teams"
-                            ? "bg-indigo-600 text-white shadow-2xs"
-                            : item.key === "google_meet"
-                            ? "bg-blue-600 text-white shadow-2xs"
-                            : "bg-primary text-primary-foreground shadow-2xs"
-                          : "text-muted-foreground hover:text-foreground hover:bg-muted/40"
+                          ? "bg-card text-foreground font-semibold shadow-2xs border border-border/60"
+                          : "text-muted-foreground hover:text-foreground hover:bg-card/40 font-medium"
                       )}
                     >
                       {item.icon ? (
                         <img
                           src={item.icon}
                           alt={item.label}
-                          className={cn("size-3.5 object-contain", isSelected && "brightness-0 invert")}
+                          className={cn("size-3.5 object-contain transition-opacity", !isSelected && "opacity-70")}
                         />
                       ) : (
-                        <CalendarIcon className="size-3.5" />
+                        <CalendarIcon className={cn("size-3.5 transition-colors", isSelected ? "text-foreground" : "text-muted-foreground")} />
                       )}
                       <span>{item.label}</span>
                     </button>

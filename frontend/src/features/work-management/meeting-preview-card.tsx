@@ -1,4 +1,4 @@
-﻿"use client"
+"use client"
 
 import { useState, useMemo } from "react"
 import {
@@ -155,7 +155,7 @@ export function MeetingPreviewCard({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="w-full max-w-[420px] p-0 overflow-hidden border-border bg-card text-foreground rounded-2xl shadow-2xl gap-0">
+      <DialogContent showCloseButton={false} className="w-full max-w-[420px] p-0 overflow-hidden border-border bg-card text-foreground rounded-2xl shadow-2xl gap-0">
         <DialogHeader className="sr-only">
           <DialogTitle>{entryData.title}</DialogTitle>
           <DialogDescription>Detalhes da reunião e controle de presença</DialogDescription>
@@ -167,20 +167,17 @@ export function MeetingPreviewCard({
             <div className="flex items-center gap-3 min-w-0">
               <div
                 className={cn(
-                  "size-10 rounded-xl flex items-center justify-center shrink-0 shadow-2xs transition-colors",
-                  isTeams
-                    ? "bg-indigo-600 text-white shadow-indigo-500/20"
-                    : isMeet
-                    ? "bg-blue-600 text-white shadow-blue-500/20"
-                    : "bg-purple-600 text-white shadow-purple-500/20"
+                  "size-10 rounded-xl flex items-center justify-center shrink-0 border border-border/80 bg-muted/40 shadow-2xs transition-colors",
+                  isTeams && "border-indigo-500/30 bg-indigo-500/10",
+                  isMeet && "border-blue-500/30 bg-blue-500/10",
                 )}
               >
                 {isTeams ? (
-                  <img src="/logos/microsoft-teams.svg" alt="Teams" className="size-5 brightness-0 invert" />
+                  <img src="/logos/microsoft-teams.svg" alt="Teams" className="size-5.5 object-contain" />
                 ) : isMeet ? (
-                  <img src="/logos/google-meet.svg" alt="Meet" className="size-5 brightness-0 invert" />
+                  <img src="/logos/google-meet.svg" alt="Meet" className="size-5.5 object-contain" />
                 ) : (
-                  <CalendarIcon className="size-5 text-white" />
+                  <CalendarIcon className="size-5 text-muted-foreground" />
                 )}
               </div>
 
@@ -217,8 +214,9 @@ export function MeetingPreviewCard({
                 size="icon"
                 onClick={() => onOpenChange(false)}
                 className="size-7 rounded-lg text-muted-foreground hover:text-foreground cursor-pointer"
+                aria-label="Fechar"
               >
-                <ChevronUp className="size-4" />
+                <X className="size-4" />
               </Button>
             </div>
           </div>

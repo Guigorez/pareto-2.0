@@ -227,20 +227,27 @@ class FinanceService:
         start_date: Optional[date] = None,
         end_date: Optional[date] = None,
         offset: int = 0,
-        limit: int = 50
+        limit: int = 50,
+        date_basis: Optional[str] = "due_date"
     ) -> List[FinancialPosting]:
+        date_col = FinancialPosting.due_date
+        if date_basis == "competence_date":
+            date_col = FinancialPosting.competence_date
+        elif date_basis == "payment_date":
+            date_col = FinancialPosting.payment_date
+
         query = select(FinancialPosting).where(
             FinancialPosting.company_id == company_id
-        ).order_by(desc(FinancialPosting.due_date))
+        ).order_by(desc(date_col))
         
         if status:
             query = query.where(FinancialPosting.status == status)
         if type:
             query = query.where(FinancialPosting.type == type)
         if start_date:
-            query = query.where(FinancialPosting.due_date >= start_date)
+            query = query.where(date_col >= start_date)
         if end_date:
-            query = query.where(FinancialPosting.due_date <= end_date)
+            query = query.where(date_col <= end_date)
             
         result = await session.execute(query.offset(offset).limit(limit))
         postings = list(result.scalars().all())

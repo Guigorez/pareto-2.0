@@ -477,7 +477,7 @@ export function PurchasesExplorer({ operations, onRefresh, companySlug, isLoadin
                                         setSearchTerm(e.target.value)
                                         setCurrentPage(1)
                                     }}
-                                    className="h-11 pl-8.5 pr-7 text-sm bg-card border border-border rounded-md placeholder:text-muted-foreground text-foreground shadow-none w-full sm:h-8 sm:text-xs"
+                                    className="h-11 pl-8.5 pr-7 text-sm bg-card border border-border rounded-md placeholder:text-muted-foreground text-foreground shadow-none w-full sm:h-9 sm:text-xs"
                                 />
                                 {searchTerm && (
                                     <button
@@ -499,7 +499,7 @@ export function PurchasesExplorer({ operations, onRefresh, companySlug, isLoadin
                                     <Button
                                         variant="outline"
                                         size="touch"
-                                        className="h-11 gap-1.5 px-3 text-xs font-medium bg-card border border-border shadow-none text-foreground hover:bg-muted/40 rounded-md cursor-pointer sm:h-8"
+                                        className="h-11 gap-1.5 px-3 text-xs font-medium bg-card border border-border shadow-none text-foreground hover:bg-muted/40 rounded-md cursor-pointer sm:h-9"
                                     >
                                         <Calendar className="w-3.5 h-3.5 text-muted-foreground" />
                                         <span>{selectedYear === 'all' ? 'Todos os Anos' : selectedYear}</span>
@@ -534,7 +534,7 @@ export function PurchasesExplorer({ operations, onRefresh, companySlug, isLoadin
                                     <Button
                                         variant="outline"
                                         size="touch"
-                                        className="h-11 gap-1.5 px-3 text-xs font-medium bg-card border border-border shadow-none text-foreground hover:bg-muted/40 rounded-md cursor-pointer sm:h-8"
+                                        className="h-11 gap-1.5 px-3 text-xs font-medium bg-card border border-border shadow-none text-foreground hover:bg-muted/40 rounded-md cursor-pointer sm:h-9"
                                     >
                                         <Filter className="w-3.5 h-3.5 text-muted-foreground" />
                                         <span>{statusFilter === 'all' ? 'Todos os Status' : STATUS_CONFIG[statusFilter]?.label || statusFilter}</span>
@@ -573,7 +573,7 @@ export function PurchasesExplorer({ operations, onRefresh, companySlug, isLoadin
                                 size="touch"
                                 variant="outline"
                                 onClick={() => setIsSyncSOPModalOpen(true)}
-                                className="h-11 flex-1 gap-1.5 px-3 text-xs font-semibold bg-purple-50/80 hover:bg-purple-100/90 text-purple-700 border border-purple-200/80 shadow-2xs rounded-lg cursor-pointer dark:bg-purple-950/40 dark:text-purple-300 dark:border-purple-800 sm:h-8 sm:flex-none"
+                                className="h-11 flex-1 gap-1.5 px-3 text-xs font-semibold bg-purple-50/80 hover:bg-purple-100/90 text-purple-700 border border-purple-200/80 shadow-2xs rounded-lg cursor-pointer dark:bg-purple-950/40 dark:text-purple-300 dark:border-purple-800 sm:h-9 sm:flex-none"
                             >
                                 <Sparkles className="w-3.5 h-3.5 text-purple-600 dark:text-purple-400" />
                                 <span>Sincronizar S&OP</span>
@@ -582,7 +582,7 @@ export function PurchasesExplorer({ operations, onRefresh, companySlug, isLoadin
                             <Button
                                 size="touch"
                                 onClick={() => setIsCreateModalOpen(true)}
-                                className="h-11 flex-1 gap-1.5 px-3 text-xs font-semibold bg-zinc-900 text-white hover:bg-zinc-800 dark:bg-white dark:text-zinc-950 dark:hover:bg-zinc-100 rounded-lg shadow-2xs cursor-pointer sm:h-8 sm:flex-none"
+                                className="h-11 flex-1 gap-1.5 px-3 text-xs font-semibold bg-zinc-900 text-white hover:bg-zinc-800 dark:bg-white dark:text-zinc-950 dark:hover:bg-zinc-100 rounded-lg shadow-2xs cursor-pointer sm:h-9 sm:flex-none"
                             >
                                 <Plus className="w-3.5 h-3.5" />
                                 <span>Nova Operação</span>

@@ -4,6 +4,7 @@ import { useState, useMemo, useRef, ElementType } from "react"
 import { ImportOperation } from "@/api/purchase"
 import { cn } from "@/lib/utils"
 import { TagBadge } from "@/components/ui/tag-badge"
+import { Button } from "@/components/ui/button"
 import { 
     Calendar as CalendarIcon, 
     Ship, 
@@ -416,11 +417,13 @@ export function MultiOperationGantt({
                 <div className="flex items-center gap-2.5 flex-wrap">
                     
                     {/* Active vs All Inactive Switch */}
-                    <button
+                    <Button
                         type="button"
+                        variant="outline"
+                        size="action"
                         onClick={() => setShowInactive(!showInactive)}
                         className={cn(
-                            "h-11 min-h-11 px-3 rounded-lg border text-xs font-medium flex items-center gap-1.5 cursor-pointer transition-all shadow-2xs",
+                            "px-3 border text-xs font-medium flex items-center gap-1.5 cursor-pointer transition-all shadow-2xs",
                             showInactive 
                                 ? "bg-primary/10 text-primary border-primary/30 font-semibold" 
                                 : "bg-card border-border hover:bg-muted text-muted-foreground hover:text-foreground"
@@ -429,61 +432,70 @@ export function MultiOperationGantt({
                     >
                         {showInactive ? <Eye className="w-3.5 h-3.5" /> : <EyeOff className="w-3.5 h-3.5" />}
                         <span>{showInactive ? 'Ver Todos (com inativos)' : 'Apenas Ativos'}</span>
-                    </button>
+                    </Button>
 
                     {/* Time Scale Segmented Controls */}
                     <div className="flex items-center p-0.5 rounded-lg bg-muted/40 border border-border text-xs">
-                        <button
+                        <Button
                             type="button"
+                            variant="ghost"
+                            size="segmented"
                             onClick={() => setTimeScale('week')}
                             className={cn(
-                                "min-h-10 px-3 py-2 rounded-md font-medium transition-all cursor-pointer text-xs",
+                                "font-medium transition-all cursor-pointer text-xs",
                                 timeScale === 'week' ? "bg-card text-foreground font-semibold shadow-2xs" : "text-muted-foreground hover:text-foreground"
                             )}
                         >
                             1 Sem
-                        </button>
-                        <button
+                        </Button>
+                        <Button
                             type="button"
+                            variant="ghost"
+                            size="segmented"
                             onClick={() => setTimeScale('month')}
                             className={cn(
-                                "min-h-10 px-3 py-2 rounded-md font-medium transition-all cursor-pointer text-xs",
+                                "font-medium transition-all cursor-pointer text-xs",
                                 timeScale === 'month' ? "bg-card text-foreground font-semibold shadow-2xs" : "text-muted-foreground hover:text-foreground"
                             )}
                         >
                             1 Mês
-                        </button>
-                        <button
+                        </Button>
+                        <Button
                             type="button"
+                            variant="ghost"
+                            size="segmented"
                             onClick={() => setTimeScale('year')}
                             className={cn(
-                                "min-h-10 px-3 py-2 rounded-md font-medium transition-all cursor-pointer text-xs",
+                                "font-medium transition-all cursor-pointer text-xs",
                                 timeScale === 'year' ? "bg-card text-foreground font-semibold shadow-2xs" : "text-muted-foreground hover:text-foreground"
                             )}
                         >
                             1 Ano
-                        </button>
-                        <button
+                        </Button>
+                        <Button
                             type="button"
+                            variant="ghost"
+                            size="segmented"
                             onClick={() => setTimeScale('full')}
                             className={cn(
-                                "min-h-10 px-3 py-2 rounded-md font-medium transition-all cursor-pointer text-xs",
+                                "font-medium transition-all cursor-pointer text-xs",
                                 timeScale === 'full' ? "bg-card text-foreground font-semibold shadow-2xs" : "text-muted-foreground hover:text-foreground"
                             )}
                         >
                             Completo
-                        </button>
+                        </Button>
                     </div>
 
                     {onAddOperation && (
-                        <button
+                        <Button
                             type="button"
+                            size="action"
                             onClick={onAddOperation}
-                            className="h-11 min-h-11 px-3 rounded-lg bg-zinc-900 text-white hover:bg-zinc-800 dark:bg-white dark:text-zinc-950 dark:hover:bg-zinc-100 text-xs font-semibold flex items-center gap-1.5 shadow-2xs cursor-pointer transition-colors"
+                            className="px-3 rounded-lg bg-zinc-900 text-white hover:bg-zinc-800 dark:bg-white dark:text-zinc-950 dark:hover:bg-zinc-100 text-xs font-semibold flex items-center gap-1.5 shadow-2xs cursor-pointer transition-colors"
                         >
                             <Plus className="w-3.5 h-3.5" />
                             <span>Nova Operação</span>
-                        </button>
+                        </Button>
                     )}
                 </div>
             </div>

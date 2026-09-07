@@ -23,9 +23,15 @@ const buttonVariants = cva(
       },
       size: {
         default: "h-8 px-3.5 py-1.5 text-xs has-[>svg]:px-3",
-        action: "h-11 min-h-11 gap-1.5 px-3 py-2 text-xs",
+        // Standard desktop action height is 36px. Keep these controls touch-friendly
+        // on narrow screens; dedicated `touch` remains available when the target
+        // must stay 44px at every breakpoint.
+        action: "h-9 min-h-9 max-sm:h-11 max-sm:min-h-11 gap-1.5 px-3 py-2 text-xs",
         field: "h-10 px-3 py-2 text-xs",
         touch: "min-h-11 min-w-11 px-4 py-2.5 text-sm has-[>svg]:px-3.5",
+        segmented: "h-8 min-h-8 max-sm:h-11 max-sm:min-h-11 rounded-md px-3 py-1 text-xs has-[>svg]:px-2.5",
+        filter: "h-8 min-h-8 max-sm:h-11 max-sm:min-h-11 rounded-lg px-2.5 py-1 text-xs",
+        menu: "h-9 min-h-9 w-full justify-between rounded-lg px-3 py-2 text-xs",
         xs: "h-6 gap-1 rounded-md px-2 text-xs has-[>svg]:px-1.5 [&_svg:not([class*='size-'])]:size-3",
         sm: "h-7.5 rounded-lg gap-1.5 px-2.5 text-xs has-[>svg]:px-2",
         lg: "h-9 rounded-lg px-4 text-sm has-[>svg]:px-3.5",

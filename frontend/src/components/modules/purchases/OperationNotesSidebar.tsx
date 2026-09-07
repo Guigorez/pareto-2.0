@@ -29,8 +29,11 @@ import {
     deleteOperationNote,
     getMentionableUsers,
     getOperationNotes,
+    getOperationNotesCounts,
+    getOperationNotesWithMeta,
     type OperationNote,
     type OperationNoteCategory,
+    type OperationNoteCounts,
     updateOperationNote,
 } from '@/api/purchase';
 import {
@@ -42,6 +45,7 @@ import { useUserContext } from '@/context/UserContext';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
+import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import {
     AlertDialog,
     AlertDialogAction,
@@ -57,10 +61,13 @@ interface UserItem {
     id: string;
     name: string;
     email: string;
+    avatar?: string | null;
+    nickname?: string | null;
 }
 
 interface OperationNotesSidebarProps {
     operationId: number;
+    className?: string;
 }
 
 interface CategoryConfig {
@@ -131,7 +138,7 @@ const DATE_FORMATTER = new Intl.DateTimeFormat('pt-BR', {
 
 function sortNotes(notes: OperationNote[]): OperationNote[] {
     return [...notes].sort(
-        (left, right) => new Date(left.created_at).getTime() - new Date(right.created_at).getTime(),
+        (left, right) => new Date(left.created_at).getTime() - new Date(right.created_at).getTime() || left.id - right.id,
     );
 }
 
@@ -141,6 +148,136 @@ function upsertNote(notes: OperationNote[], incoming: OperationNote): OperationN
     const next = [...notes];
     next[existingIndex] = incoming;
     return next;
+}
+
+export function reconcileSnapshot(
+    existingNotes: OperationNote[],
+    incomingNotes: OperationNote[],
+    deletedIds: Set<number>,
+    options?: { isAuthoritativeRange?: boolean; rangeMinId?: number },
+): OperationNote[] {
+    const map = new Map<number, OperationNote>();
+    for (const n of existingNotes) {
+        if (!deletedIds.has(n.id)) {
+            map.set(n.id, n);
+        }
+    }
+
+    const incomingIds = new Set<number>();
+    for (const inc of incomingNotes) {
+        if (deletedIds.has(inc.id)) continue;
+        incomingIds.add(inc.id);
+        const existing = map.get(inc.id);
+        if (!existing) {
+            map.set(inc.id, inc);
+        } else {
+            // Coordinate timestamps: do not allow older snapshot to overwrite newer edit
+            const existingTime = new Date(existing.edited_at || existing.created_at).getTime();
+            const incomingTime = new Date(inc.edited_at || inc.created_at).getTime();
+            if (incomingTime >= existingTime) {
+                map.set(inc.id, inc);
+            }
+        }
+    }
+
+    // Authoritative range sync: if notes loaded in client memory within [rangeMinId, ...] are missing
+    // from the authoritative snapshot, they were deleted on the server while offline!
+    if (options?.isAuthoritativeRange && options.rangeMinId !== undefined) {
+        for (const [id] of map.entries()) {
+            if (id >= options.rangeMinId && !incomingIds.has(id)) {
+                map.delete(id);
+                deletedIds.add(id);
+            }
+        }
+    }
+
+    return Array.from(map.values()).sort(
+        (a, b) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime() || a.id - b.id,
+    );
+}
+
+export interface UserMentionToken {
+    id: string;
+    name: string;
+    email?: string;
+    token: string;
+}
+
+export function formatMentionToken(user: UserItem, allUsers: UserItem[]): string {
+    const homonyms = allUsers.filter(
+        (u) => u.name.trim().toLowerCase() === user.name.trim().toLowerCase(),
+    );
+    if (homonyms.length > 1 && user.email) {
+        return `@${user.name} (${user.email})`;
+    }
+    return `@${user.name}`;
+}
+
+export function resolveMentionedUserIds(
+    content: string,
+    availableUsers: UserItem[],
+    explicitMentions: UserMentionToken[] = [],
+): string[] {
+    if (!content || !availableUsers.length) return [];
+    const matchedIds = new Set<string>();
+    let remaining = content;
+
+    // 1. Match explicit mention tokens selected from dropdown
+    for (const exp of explicitMentions) {
+        if (remaining.includes(exp.token) || (exp.email && remaining.includes(exp.email))) {
+            matchedIds.add(exp.id);
+            remaining = remaining.split(exp.token).join(' ');
+        }
+    }
+
+    // 2. Match email-qualified manual mentions: @Name (email@example.com)
+    const emailQualifiedRegex = /@([^()]+)\s+\(([a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,})\)/g;
+    let eqMatch: RegExpExecArray | null;
+    while ((eqMatch = emailQualifiedRegex.exec(content)) !== null) {
+        const email = eqMatch[2].toLowerCase();
+        const found = availableUsers.find((u) => u.email.toLowerCase() === email);
+        if (found) {
+            matchedIds.add(found.id);
+            remaining = remaining.replace(eqMatch[0], ' ');
+        }
+    }
+
+    // 3. Match plain @Name, sorted descending by name length to prioritize longer names (e.g. "@Ana Paula" over "@Ana")
+    const sorted = [...availableUsers].sort((a, b) => b.name.length - a.name.length);
+    for (const user of sorted) {
+        const escapedName = user.name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        const regex = new RegExp(`@${escapedName}(?=[\\s.,!?;:]|$)`, 'gi');
+        if (regex.test(remaining)) {
+            const sameNameUsers = availableUsers.filter(
+                (u) => u.name.trim().toLowerCase() === user.name.trim().toLowerCase(),
+            );
+            if (sameNameUsers.length === 1) {
+                matchedIds.add(user.id);
+                remaining = remaining.replace(regex, ' ');
+            } else {
+                // Ambiguous homonym typed manually without selection or email: do NOT pick arbitrarily!
+                remaining = remaining.replace(regex, ' ');
+            }
+        }
+    }
+
+    return Array.from(matchedIds);
+}
+
+interface OperationDraft {
+    version: number;
+    text: string;
+    category: OperationNoteCategory;
+    mentions: UserMentionToken[];
+}
+
+interface PendingAttempt {
+    clientId: string;
+    operationId: number;
+    attemptVersion: number;
+    content: string;
+    category: OperationNoteCategory;
+    mentions: string[];
 }
 
 function getAvatarColor(name: string): string {
@@ -224,7 +361,7 @@ function MessageContent({ note, mine }: { note: OperationNote; mine: boolean }) 
     );
 }
 
-export function OperationNotesSidebar({ operationId }: OperationNotesSidebarProps) {
+export function OperationNotesSidebar({ operationId, className }: OperationNotesSidebarProps) {
     const { currentUser } = useUserContext();
     const { user: clerkUser } = useUser();
     const [notes, setNotes] = useState<OperationNote[]>([]);
@@ -244,6 +381,27 @@ export function OperationNotesSidebar({ operationId }: OperationNotesSidebarProp
     const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
     const [isDeleting, setIsDeleting] = useState(false);
 
+    const [hasMore, setHasMore] = useState(false);
+    const [oldestId, setOldestId] = useState<number | null>(null);
+    const [isLoadingOlder, setIsLoadingOlder] = useState(false);
+    const [categoryCounts, setCategoryCounts] = useState<OperationNoteCounts>({
+        total: 0,
+        categories: { geral: 0, logistica: 0, financeiro: 0, documentos: 0, urgente: 0 },
+    });
+    const mountEpochRef = useRef(Date.now());
+    const contextSeqRef = useRef(0);
+    const activeContextTokenRef = useRef<string>('');
+    const deletedNoteIdsRef = useRef<Set<number>>(new Set());
+    const draftsByOperationRef = useRef<Map<number, OperationDraft>>(new Map());
+    const selectedMentionsRef = useRef<UserMentionToken[]>([]);
+    const editMentionsRef = useRef<UserMentionToken[]>([]);
+    const prevOperationIdRef = useRef(operationId);
+    const pendingAttemptRef = useRef<PendingAttempt | null>(null);
+
+    const getContextToken = useCallback(() => {
+        return `${operationId}:${filterCategory}:${mountEpochRef.current}:${contextSeqRef.current}`;
+    }, [operationId, filterCategory]);
+
     const inputRef = useRef<HTMLTextAreaElement>(null);
     const editInputRef = useRef<HTMLTextAreaElement>(null);
     const feedRef = useRef<HTMLDivElement>(null);
@@ -260,55 +418,211 @@ export function OperationNotesSidebar({ operationId }: OperationNotesSidebarProp
         });
     }, []);
 
+    const loadCounts = useCallback(async () => {
+        const token = getContextToken();
+        try {
+            const counts = await getOperationNotesCounts(operationId);
+            if (activeContextTokenRef.current !== token) return;
+            setCategoryCounts(counts);
+        } catch (err) {
+            if (activeContextTokenRef.current !== token) return;
+            console.error('Error loading note counts', err);
+        }
+    }, [operationId, getContextToken]);
+
     const handleRealtimeEvent = useCallback((event: OperationChatRealtimeEvent) => {
         if (event.operation_id !== operationId) return;
         if (event.type === 'message.deleted') {
+            deletedNoteIdsRef.current.add(event.message_id);
             setNotes((current) => current.filter((note) => note.id !== event.message_id));
+            void loadCounts();
             return;
         }
 
+        if (deletedNoteIdsRef.current.has(event.message.id)) return;
+
         setNotes((current) => upsertNote(current, event.message));
+        void loadCounts();
         if (event.type === 'message.created' && stickToBottomRef.current) {
             scrollToBottom();
         }
-    }, [operationId, scrollToBottom]);
-
-    const { status, reconnect } = useOperationChatRealtime(
-        operationId,
-        handleRealtimeEvent,
-    );
-    const connectionCopy = getConnectionCopy(status);
+    }, [operationId, scrollToBottom, loadCounts]);
 
     const loadNotes = useCallback(async (silent = false) => {
+        const token = getContextToken();
         if (!silent) setLoading(true);
         try {
-            const noteData = await getOperationNotes(operationId);
-            setNotes(sortNotes(noteData));
+            const result = await getOperationNotesWithMeta(operationId, {
+                limit: 50,
+                category: filterCategory === 'all' ? undefined : filterCategory,
+            });
+            if (activeContextTokenRef.current !== token) return;
+            const validNotes = result.notes.filter((n) => !deletedNoteIdsRef.current.has(n.id));
+            setNotes(sortNotes(validNotes));
+            setHasMore(result.hasMore);
+            setOldestId(result.oldestId);
             if (!silent) scrollToBottom('auto');
         } catch (error) {
+            if (activeContextTokenRef.current !== token) return;
             if (!silent) {
                 console.error('Error loading operation conversation', error);
                 toast.error('Não foi possível carregar a conversa. Tente novamente.');
             }
         } finally {
-            if (!silent) setLoading(false);
+            if (activeContextTokenRef.current === token && !silent) setLoading(false);
         }
-    }, [operationId, scrollToBottom]);
+    }, [operationId, filterCategory, getContextToken, scrollToBottom]);
+
+    const handleReconnect = useCallback(async () => {
+        const token = getContextToken();
+        try {
+            const feed = feedRef.current;
+            let anchorNoteId: number | null = null;
+            let anchorOffsetTop = 0;
+            const isNearBottom = feed ? feed.scrollHeight - feed.scrollTop - feed.clientHeight < 80 : true;
+
+            if (feed && !isNearBottom) {
+                const noteElements = feed.querySelectorAll<HTMLElement>('[data-note-id]');
+                const feedRect = feed.getBoundingClientRect();
+                for (const el of Array.from(noteElements)) {
+                    const rect = el.getBoundingClientRect();
+                    if (rect.bottom >= feedRect.top + 10) {
+                        anchorNoteId = Number(el.getAttribute('data-note-id'));
+                        anchorOffsetTop = rect.top - feedRect.top;
+                        break;
+                    }
+                }
+            }
+
+            // Authoritative range snapshot: fetch from minimum loaded ID currently in memory
+            const minLoadedId = notes.length > 0 ? notes[0].id : undefined;
+            let allFetched: OperationNote[] = [];
+            let currentSinceId = minLoadedId;
+            let hasMorePages = true;
+
+            while (hasMorePages) {
+                const result = await getOperationNotesWithMeta(operationId, {
+                    limit: 100,
+                    since_id: currentSinceId,
+                    category: filterCategory === 'all' ? undefined : filterCategory,
+                });
+
+                if (activeContextTokenRef.current !== token) return;
+
+                allFetched = [...allFetched, ...result.notes];
+                if (result.hasMore && result.notes.length > 0) {
+                    const newestId = result.notes[result.notes.length - 1].id;
+                    currentSinceId = newestId + 1;
+                } else {
+                    hasMorePages = false;
+                }
+            }
+
+            if (activeContextTokenRef.current !== token) return;
+
+            setNotes((current) => {
+                return reconcileSnapshot(
+                    current,
+                    allFetched,
+                    deletedNoteIdsRef.current,
+                    {
+                        isAuthoritativeRange: minLoadedId !== undefined,
+                        rangeMinId: minLoadedId,
+                    },
+                );
+            });
+
+            void loadCounts();
+
+            // Restore scroll position preserving reading anchor
+            requestAnimationFrame(() => {
+                if (feed) {
+                    if (isNearBottom) {
+                        scrollToBottom('auto');
+                    } else if (anchorNoteId !== null) {
+                        const anchorEl = feed.querySelector<HTMLElement>(`[data-note-id="${anchorNoteId}"]`);
+                        if (anchorEl) {
+                            const feedRect = feed.getBoundingClientRect();
+                            const currentOffset = anchorEl.getBoundingClientRect().top - feedRect.top;
+                            feed.scrollTop += (currentOffset - anchorOffsetTop);
+                        }
+                    }
+                }
+            });
+        } catch (err) {
+            if (activeContextTokenRef.current !== token) return;
+            console.error('Failed to sync notes after reconnect', err);
+        }
+    }, [operationId, filterCategory, notes, getContextToken, loadCounts, scrollToBottom]);
+
+    const { status, reconnect } = useOperationChatRealtime(
+        operationId,
+        handleRealtimeEvent,
+        handleReconnect,
+    );
+    const connectionCopy = getConnectionCopy(status);
+
+    const loadOlderNotes = useCallback(async () => {
+        const token = getContextToken();
+        if (isLoadingOlder || !hasMore || oldestId === null) return;
+        setIsLoadingOlder(true);
+        const feed = feedRef.current;
+        const prevScrollHeight = feed?.scrollHeight ?? 0;
+        const prevScrollTop = feed?.scrollTop ?? 0;
+
+        try {
+            const result = await getOperationNotesWithMeta(operationId, {
+                limit: 50,
+                before_id: oldestId,
+                category: filterCategory === 'all' ? undefined : filterCategory,
+            });
+
+            if (activeContextTokenRef.current !== token) return;
+
+            setNotes((current) => {
+                const existingIds = new Set(current.map((n) => n.id));
+                const newNotes = result.notes.filter(
+                    (n) => !existingIds.has(n.id) && !deletedNoteIdsRef.current.has(n.id),
+                );
+                return sortNotes([...newNotes, ...current]);
+            });
+            setHasMore(result.hasMore);
+            setOldestId(result.oldestId);
+
+            requestAnimationFrame(() => {
+                if (feed) {
+                    feed.scrollTop = feed.scrollHeight - prevScrollHeight + prevScrollTop;
+                }
+            });
+        } catch (err) {
+            if (activeContextTokenRef.current !== token) return;
+            console.error('Failed to load older notes', err);
+            toast.error('Não foi possível carregar mensagens anteriores.');
+        } finally {
+            if (activeContextTokenRef.current === token) {
+                setIsLoadingOlder(false);
+            }
+        }
+    }, [isLoadingOlder, hasMore, oldestId, operationId, filterCategory, getContextToken]);
 
     useEffect(() => {
         void Promise.all([
             loadNotes(),
+            loadCounts(),
             getMentionableUsers().then(setUsers),
         ]).catch((error) => console.error('Error loading operation chat data', error));
-    }, [loadNotes]);
+    }, [loadNotes, loadCounts]);
 
     useEffect(() => {
         if (status === 'connected') return;
         const fallback = setInterval(() => {
-            if (document.visibilityState === 'visible') void loadNotes(true);
+            if (document.visibilityState === 'visible') {
+                void loadNotes(true);
+                void loadCounts();
+            }
         }, 15_000);
         return () => clearInterval(fallback);
-    }, [loadNotes, status]);
+    }, [loadNotes, loadCounts, status]);
 
     useEffect(() => {
         if (!editingNoteId) return;
@@ -345,13 +659,6 @@ export function OperationNotesSidebar({ operationId }: OperationNotesSidebarProp
         return () => clearInterval(timer);
     }, [editingNoteId, notes]);
 
-    const noteCounts = useMemo(() => {
-        const counts = new Map<OperationNoteCategory, number>();
-        CATEGORIES.forEach((category) => counts.set(category.id, 0));
-        notes.forEach((note) => counts.set(note.category, (counts.get(note.category) ?? 0) + 1));
-        return counts;
-    }, [notes]);
-
     const displayedNotes = useMemo(() => (
         filterCategory === 'all'
             ? notes
@@ -367,21 +674,15 @@ export function OperationNotesSidebar({ operationId }: OperationNotesSidebarProp
         ));
     }, [mentionSearch, users]);
 
-    const isCurrentUser = useCallback((note: OperationNote) => Boolean(
-        (currentUser?.id && (note.author_id === currentUser.id || note.author_id === currentUser.db_id))
-        || (clerkUser?.id && note.author_id === clerkUser.id)
-        || (currentUser?.email && note.author_id === currentUser.email)
-        || (
-            currentUser?.name
-            && note.author_name.toLocaleLowerCase('pt-BR').trim()
-                === currentUser.name.toLocaleLowerCase('pt-BR').trim()
-        )
-        || (
-            clerkUser?.fullName
-            && note.author_name.toLocaleLowerCase('pt-BR').trim()
-                === clerkUser.fullName.toLocaleLowerCase('pt-BR').trim()
-        )
-    ), [clerkUser, currentUser]);
+    const isCurrentUser = useCallback((note: OperationNote) => {
+        const authorId = note.author_id;
+        if (!authorId) return false;
+        return Boolean(
+            (currentUser?.db_id && authorId === currentUser.db_id)
+            || (currentUser?.id && authorId === currentUser.id)
+            || (clerkUser?.id && authorId === clerkUser.id)
+        );
+    }, [currentUser?.db_id, currentUser?.id, clerkUser?.id]);
 
     const startEditing = (note: OperationNote) => {
         const remaining = Math.max(
@@ -398,45 +699,86 @@ export function OperationNotesSidebar({ operationId }: OperationNotesSidebarProp
         setEditingNoteId(note.id);
         setEditContent(note.content);
         setEditRemainingSeconds(remaining);
+
+        // Hydrate existing mentions for edit mode
+        try {
+            const rawMentions: string[] = JSON.parse(note.mentions || '[]');
+            const existingTokens: UserMentionToken[] = [];
+            for (const uid of rawMentions) {
+                const u = users.find((user) => user.id === String(uid));
+                if (u) {
+                    existingTokens.push({
+                        id: u.id,
+                        name: u.name,
+                        email: u.email,
+                        token: formatMentionToken(u, users),
+                    });
+                } else {
+                    existingTokens.push({
+                        id: String(uid),
+                        name: '',
+                        token: '',
+                    });
+                }
+            }
+            editMentionsRef.current = existingTokens;
+        } catch {
+            editMentionsRef.current = [];
+        }
+
         requestAnimationFrame(() => editInputRef.current?.focus());
     };
 
     const saveEdit = async () => {
+        const token = getContextToken();
         const target = notes.find((note) => note.id === editingNoteId);
         if (!target || !editContent.trim() || isUpdating) return;
         setIsUpdating(true);
+        const editMentionedIds = resolveMentionedUserIds(editContent, users, editMentionsRef.current);
         try {
             const updated = await updateOperationNote(
                 operationId,
                 target.id,
                 editContent,
-                target.mentions,
+                JSON.stringify(editMentionedIds),
                 target.category,
             );
+            if (activeContextTokenRef.current !== token) return;
             setNotes((current) => upsertNote(current, updated));
             setEditingNoteId(null);
             setEditContent('');
+            editMentionsRef.current = [];
             toast.success('Mensagem atualizada.');
         } catch {
+            if (activeContextTokenRef.current !== token) return;
             toast.error('Não foi possível editar a mensagem. Verifique o prazo e tente novamente.');
         } finally {
-            setIsUpdating(false);
+            if (activeContextTokenRef.current === token) {
+                setIsUpdating(false);
+            }
         }
     };
 
     const confirmDelete = async () => {
+        const token = getContextToken();
         if (noteToDelete === null) return;
         setIsDeleting(true);
         try {
             await deleteOperationNote(operationId, noteToDelete);
+            if (activeContextTokenRef.current !== token) return;
+            deletedNoteIdsRef.current.add(noteToDelete);
             setNotes((current) => current.filter((note) => note.id !== noteToDelete));
+            void loadCounts();
             toast.success('Mensagem excluída.');
         } catch {
+            if (activeContextTokenRef.current !== token) return;
             toast.error('Não foi possível excluir a mensagem. Tente novamente.');
         } finally {
-            setIsDeleting(false);
-            setIsDeleteDialogOpen(false);
-            setNoteToDelete(null);
+            if (activeContextTokenRef.current === token) {
+                setIsDeleting(false);
+                setIsDeleteDialogOpen(false);
+                setNoteToDelete(null);
+            }
         }
     };
 
@@ -457,32 +799,137 @@ export function OperationNotesSidebar({ operationId }: OperationNotesSidebarProp
         if (!content || isSubmitting) return;
 
         setIsSubmitting(true);
-        const mentionedIds = users
-            .filter((user) => content.includes(`@${user.name}`))
-            .map((user) => user.id);
+        const token = getContextToken();
+        const originOperationId = operationId;
+
+        const mentionedIds = resolveMentionedUserIds(content, users, selectedMentionsRef.current);
+
+        const currentDraft = draftsByOperationRef.current.get(originOperationId) || {
+            version: 1,
+            text: content,
+            category: composeCategory,
+            mentions: selectedMentionsRef.current,
+        };
+        const attemptVersion = currentDraft.version;
+
+        const isRetry = (
+            pendingAttemptRef.current !== null
+            && pendingAttemptRef.current.operationId === originOperationId
+            && pendingAttemptRef.current.content === content
+            && pendingAttemptRef.current.category === composeCategory
+            && JSON.stringify(pendingAttemptRef.current.mentions) === JSON.stringify(mentionedIds)
+        );
+
+        const clientId = isRetry
+            ? pendingAttemptRef.current!.clientId
+            : (
+                typeof crypto !== 'undefined' && crypto.randomUUID
+                    ? crypto.randomUUID()
+                    : `msg-${Date.now()}-${Math.random().toString(36).slice(2)}`
+            );
+
+        pendingAttemptRef.current = {
+            clientId,
+            operationId: originOperationId,
+            attemptVersion,
+            content,
+            category: composeCategory,
+            mentions: mentionedIds,
+        };
+
         try {
             const created = await createOperationNote(
-                operationId,
+                originOperationId,
                 content,
                 JSON.stringify(mentionedIds),
                 composeCategory,
+                clientId,
             );
-            setNotes((current) => upsertNote(current, created));
-            setInputValue('');
+            pendingAttemptRef.current = null;
+
+            // Only insert into notes if the user is still in the same operation context
+            if (activeContextTokenRef.current === token && operationId === originOperationId) {
+                setNotes((current) => upsertNote(current, created));
+                void loadCounts();
+                stickToBottomRef.current = true;
+                scrollToBottom();
+            }
+
+            // Only clear the draft of origin operation if user hasn't typed newer text while in-flight
+            const latestDraft = draftsByOperationRef.current.get(originOperationId);
+            if (latestDraft && latestDraft.version === attemptVersion) {
+                draftsByOperationRef.current.delete(originOperationId);
+                if (operationId === originOperationId) {
+                    setInputValue((current) => (current.trim() === content ? '' : current));
+                    selectedMentionsRef.current = [];
+                }
+            }
+
             setMentionSearch(null);
-            stickToBottomRef.current = true;
-            scrollToBottom();
         } catch {
-            toast.error('Não foi possível enviar. Sua mensagem foi mantida para tentar novamente.');
+            if (activeContextTokenRef.current === token) {
+                toast.error('Não foi possível enviar. Sua mensagem foi mantida para tentar novamente.');
+            }
         } finally {
-            setIsSubmitting(false);
+            if (activeContextTokenRef.current === token) {
+                setIsSubmitting(false);
+            }
         }
     };
+
+    // Coordinate context lifecycle and invalidation
+    useEffect(() => {
+        contextSeqRef.current += 1;
+        const nextToken = `${operationId}:${filterCategory}:${mountEpochRef.current}:${contextSeqRef.current}`;
+        activeContextTokenRef.current = nextToken;
+        deletedNoteIdsRef.current.clear();
+
+        return () => {
+            activeContextTokenRef.current = '';
+        };
+    }, [operationId, filterCategory]);
+
+    // Preserve versioned drafts across operations
+    useEffect(() => {
+        if (prevOperationIdRef.current !== operationId) {
+            const prevDraft = draftsByOperationRef.current.get(prevOperationIdRef.current) || {
+                version: 0,
+                text: '',
+                category: 'geral' as OperationNoteCategory,
+                mentions: [],
+            };
+            prevDraft.text = inputValue;
+            prevDraft.category = composeCategory;
+            prevDraft.mentions = selectedMentionsRef.current;
+            draftsByOperationRef.current.set(prevOperationIdRef.current, prevDraft);
+
+            prevOperationIdRef.current = operationId;
+
+            const nextDraft = draftsByOperationRef.current.get(operationId);
+            setInputValue(nextDraft?.text ?? '');
+            selectedMentionsRef.current = nextDraft?.mentions ?? [];
+            setMentionSearch(null);
+            setMentionCursor(null);
+        }
+    }, [operationId, inputValue, composeCategory]);
 
     const handleInputChange = (event: React.ChangeEvent<HTMLTextAreaElement>) => {
         const value = event.target.value;
         const cursorPosition = event.target.selectionStart;
         setInputValue(value);
+
+        const currentDraft = draftsByOperationRef.current.get(operationId) || {
+            version: 0,
+            text: '',
+            category: composeCategory,
+            mentions: [],
+        };
+        currentDraft.version += 1;
+        currentDraft.text = value;
+        currentDraft.category = composeCategory;
+        currentDraft.mentions = selectedMentionsRef.current;
+        draftsByOperationRef.current.set(operationId, currentDraft);
+
         const match = value.slice(0, cursorPosition).match(/@([\p{L}\p{N}._-]*)$/u);
         if (!match) {
             setMentionSearch(null);
@@ -498,8 +945,29 @@ export function OperationNotesSidebar({ operationId }: OperationNotesSidebarProp
 
     const selectMention = (user: UserItem) => {
         if (!mentionCursor) return;
-        const nextValue = `${inputValue.slice(0, mentionCursor.start)}@${user.name} ${inputValue.slice(mentionCursor.end)}`;
+        const token = formatMentionToken(user, users);
+        const nextValue = `${inputValue.slice(0, mentionCursor.start)}${token} ${inputValue.slice(mentionCursor.end)}`;
+
+        // Explicitly track selected mention with ID and token
+        selectedMentionsRef.current = [
+            ...selectedMentionsRef.current.filter((m) => m.token !== token && m.id !== user.id),
+            { id: user.id, name: user.name, email: user.email, token },
+        ];
+
         setInputValue(nextValue);
+
+        const currentDraft = draftsByOperationRef.current.get(operationId) || {
+            version: 0,
+            text: '',
+            category: composeCategory,
+            mentions: [],
+        };
+        currentDraft.version += 1;
+        currentDraft.text = nextValue;
+        currentDraft.category = composeCategory;
+        currentDraft.mentions = selectedMentionsRef.current;
+        draftsByOperationRef.current.set(operationId, currentDraft);
+
         setMentionSearch(null);
         setMentionCursor(null);
         requestAnimationFrame(() => inputRef.current?.focus());
@@ -520,8 +988,10 @@ export function OperationNotesSidebar({ operationId }: OperationNotesSidebarProp
         stickToBottomRef.current = feed.scrollHeight - feed.scrollTop - feed.clientHeight < 80;
     };
 
+    const totalCount = categoryCounts.total > 0 ? categoryCounts.total : notes.length;
+
     return (
-        <section className="flex h-full min-h-[560px] flex-col overflow-hidden rounded-2xl border border-border bg-card text-foreground shadow-sm">
+        <section className={cn("flex h-full min-h-[560px] flex-col overflow-hidden rounded-2xl border border-border bg-card text-foreground shadow-sm", className)}>
             <header className="flex shrink-0 items-center justify-between gap-3 border-b border-border bg-card px-4 py-3.5">
                 <div className="flex min-w-0 items-center gap-3">
                     <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-zinc-900 text-white shadow-sm dark:bg-white dark:text-zinc-950">
@@ -563,10 +1033,10 @@ export function OperationNotesSidebar({ operationId }: OperationNotesSidebarProp
                         </button>
                     ) : null}
                     <span
-                        aria-label={`${notes.length} mensagens`}
+                        aria-label={`${totalCount} mensagens`}
                         className="rounded-full border border-border bg-muted/60 px-2.5 py-1 text-[11px] font-semibold tabular-nums text-muted-foreground"
                     >
-                        {notes.length}
+                        {totalCount}
                     </span>
                 </div>
             </header>
@@ -586,11 +1056,12 @@ export function OperationNotesSidebar({ operationId }: OperationNotesSidebarProp
                     onClick={() => setFilterCategory('all')}
                     type="button"
                 >
-                    Todas <span className="ml-1 tabular-nums opacity-70">{notes.length}</span>
+                    Todas <span className="ml-1 tabular-nums opacity-70">{totalCount}</span>
                 </button>
                 {CATEGORIES.map((category) => {
                     const Icon = category.icon;
                     const active = filterCategory === category.id;
+                    const catCount = categoryCounts.categories[category.id] ?? notes.filter((n) => n.category === category.id).length;
                     return (
                         <button
                             aria-pressed={active}
@@ -606,7 +1077,7 @@ export function OperationNotesSidebar({ operationId }: OperationNotesSidebarProp
                         >
                             <Icon aria-hidden="true" className="h-3 w-3" />
                             {category.label}
-                            <span className="tabular-nums opacity-70">{noteCounts.get(category.id)}</span>
+                            <span className="tabular-nums opacity-70">{catCount}</span>
                         </button>
                     );
                 })}
@@ -617,6 +1088,27 @@ export function OperationNotesSidebar({ operationId }: OperationNotesSidebarProp
                 onScroll={handleFeedScroll}
                 ref={feedRef}
             >
+                {hasMore ? (
+                    <div className="flex justify-center pb-3">
+                        <Button
+                            className="h-7 text-[11px] text-muted-foreground hover:text-foreground"
+                            disabled={isLoadingOlder}
+                            onClick={() => void loadOlderNotes()}
+                            size="sm"
+                            type="button"
+                            variant="ghost"
+                        >
+                            {isLoadingOlder ? (
+                                <>
+                                    <Loader2 aria-hidden="true" className="mr-1.5 h-3 w-3 motion-safe:animate-spin" />
+                                    Carregando mensagens anteriores…
+                                </>
+                            ) : (
+                                'Carregar mensagens anteriores'
+                            )}
+                        </Button>
+                    </div>
+                ) : null}
                 {loading ? (
                     <div className="flex h-full flex-col items-center justify-center gap-2 text-muted-foreground" role="status">
                         <Loader2 aria-hidden="true" className="h-5 w-5 motion-safe:animate-spin" />
@@ -666,18 +1158,27 @@ export function OperationNotesSidebar({ operationId }: OperationNotesSidebarProp
 
                                     <li
                                         className={cn('group flex gap-2.5', mine ? 'justify-end pl-8' : 'justify-start pr-8')}
+                                        data-note-id={note.id}
                                         style={{ contentVisibility: 'auto', containIntrinsicSize: '0 80px' }}
                                     >
                                         {!mine ? (
-                                            <span
-                                                aria-hidden="true"
-                                                className={cn(
-                                                    'mt-1 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-[10px] font-bold shadow-sm',
-                                                    getAvatarColor(authorName),
-                                                )}
-                                            >
-                                                {authorName.charAt(0).toLocaleUpperCase('pt-BR')}
-                                            </span>
+                                            <Avatar size="sm" className="mt-1 h-7 w-7 shrink-0 rounded-lg shadow-sm">
+                                                {note.author_avatar ? (
+                                                    <AvatarImage
+                                                        alt={authorName}
+                                                        className="h-full w-full rounded-lg object-cover"
+                                                        src={note.author_avatar}
+                                                    />
+                                                ) : null}
+                                                <AvatarFallback
+                                                    className={cn(
+                                                        'h-full w-full rounded-lg text-[10px] font-bold text-white',
+                                                        getAvatarColor(authorName),
+                                                    )}
+                                                >
+                                                    {authorName.charAt(0).toLocaleUpperCase('pt-BR')}
+                                                </AvatarFallback>
+                                            </Avatar>
                                         ) : null}
 
                                         <div className={cn('min-w-0 max-w-[82%]', mine && 'items-end')}>
@@ -842,14 +1343,30 @@ export function OperationNotesSidebar({ operationId }: OperationNotesSidebarProp
                                 role="option"
                                 type="button"
                             >
-                                <span className={cn(
-                                    'flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-[10px] font-bold',
-                                    getAvatarColor(user.name),
-                                )}>
-                                    {user.name.charAt(0).toLocaleUpperCase('pt-BR')}
-                                </span>
+                                <Avatar size="sm" className="h-7 w-7 shrink-0 rounded-lg">
+                                    {user.avatar ? (
+                                        <AvatarImage
+                                            alt={user.name}
+                                            className="h-full w-full rounded-lg object-cover"
+                                            src={user.avatar}
+                                        />
+                                    ) : null}
+                                    <AvatarFallback
+                                        className={cn(
+                                            'h-full w-full rounded-lg text-[10px] font-bold text-white',
+                                            getAvatarColor(user.name),
+                                        )}
+                                    >
+                                        {user.name.charAt(0).toLocaleUpperCase('pt-BR')}
+                                    </AvatarFallback>
+                                </Avatar>
                                 <span className="min-w-0 flex-1">
-                                    <span className="block truncate font-semibold">{user.name}</span>
+                                    <span className="flex items-center gap-1.5 truncate">
+                                        <span className="truncate font-semibold">{user.name}</span>
+                                        {user.nickname ? (
+                                            <span className="rounded bg-muted px-1 py-0.5 text-[9px] text-muted-foreground">@{user.nickname}</span>
+                                        ) : null}
+                                    </span>
                                     <span className="block truncate text-[10px] text-muted-foreground">{user.email}</span>
                                 </span>
                             </button>

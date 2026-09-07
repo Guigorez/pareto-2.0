@@ -378,7 +378,7 @@ export default function MyDayWorkspace() {
               </Button>
             </div>
             {!dateIsToday ? (
-              <Button variant="outline" size="touch" onClick={() => setDate(localDateKey())} className="gap-1 text-xs cursor-pointer border-border md:h-8 md:min-h-0 md:px-3 md:py-2">
+              <Button variant="outline" size="touch" onClick={() => setDate(localDateKey())} className="gap-1 text-xs cursor-pointer border-border md:h-9 md:min-h-0 md:px-3 md:py-2">
                 <RotateCcw className="size-3" /> Hoje
               </Button>
             ) : null}
@@ -392,7 +392,7 @@ export default function MyDayWorkspace() {
           <span className="inline-flex items-center gap-2">
             <CircleAlert className="size-4" /> Não foi possível carregar seu plano do dia.
           </span>
-          <Button variant="outline" size="touch" onClick={() => stateQuery.refetch()} className="md:h-8 md:min-h-0 md:px-3 md:py-2 md:text-xs">
+          <Button variant="outline" size="touch" onClick={() => stateQuery.refetch()} className="md:h-9 md:min-h-0 md:px-3 md:py-2 md:text-xs">
             Tentar novamente
           </Button>
         </div>

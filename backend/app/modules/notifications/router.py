@@ -11,7 +11,7 @@ from typing import Optional
 
 from fastapi import APIRouter, Depends, Request
 from pydantic import BaseModel
-from sqlalchemy import select, update
+from sqlalchemy import or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.dependencies import get_tenant_db as get_async_session
@@ -27,6 +27,7 @@ class NotificationCreate(BaseModel):
     entity_type: Optional[str] = None
     entity_id: Optional[int] = None
     url: Optional[str] = None
+    user_id: Optional[str] = None
 
 
 @router.get("")
@@ -34,10 +35,17 @@ async def list_notifications(
     request: Request,
     db: AsyncSession = Depends(get_async_session),
 ):
-    """Return all notifications, unread first, limited to 50."""
-    stmt = select(Notification).where(
-        Notification.company_id == request.state.company["id"]
-    ).order_by(
+    """Return notifications for the current user and company broadcast, unread first."""
+    user = getattr(request.state, "user", None)
+    user_id = str(user.get("id")) if user and user.get("id") else None
+
+    filters = [Notification.company_id == request.state.company["id"]]
+    if user_id:
+        filters.append(or_(Notification.user_id == user_id, Notification.user_id.is_(None)))
+    else:
+        filters.append(Notification.user_id.is_(None))
+
+    stmt = select(Notification).where(*filters).order_by(
         Notification.is_read.asc(),       # unread first
         Notification.created_at.desc()    # newest first
     ).limit(50)
@@ -69,13 +77,22 @@ async def mark_read(
     request: Request,
     db: AsyncSession = Depends(get_async_session),
 ):
-    """Mark a single notification as read."""
+    """Mark a single notification as read for the user or company."""
+    user = getattr(request.state, "user", None)
+    user_id = str(user.get("id")) if user and user.get("id") else None
+
+    filters = [
+        Notification.id == notification_id,
+        Notification.company_id == request.state.company["id"],
+    ]
+    if user_id:
+        filters.append(or_(Notification.user_id == user_id, Notification.user_id.is_(None)))
+    else:
+        filters.append(Notification.user_id.is_(None))
+
     stmt = (
         update(Notification)
-        .where(
-            Notification.id == notification_id,
-            Notification.company_id == request.state.company["id"],
-        )
+        .where(*filters)
         .values(is_read=True)
     )
     await db.execute(stmt)
@@ -88,10 +105,17 @@ async def mark_all_read(
     request: Request,
     db: AsyncSession = Depends(get_async_session),
 ):
-    """Mark all notifications as read."""
-    stmt = update(Notification).where(
-        Notification.company_id == request.state.company["id"]
-    ).values(is_read=True)
+    """Mark all notifications as read for current user and company broadcast."""
+    user = getattr(request.state, "user", None)
+    user_id = str(user.get("id")) if user and user.get("id") else None
+
+    filters = [Notification.company_id == request.state.company["id"]]
+    if user_id:
+        filters.append(or_(Notification.user_id == user_id, Notification.user_id.is_(None)))
+    else:
+        filters.append(Notification.user_id.is_(None))
+
+    stmt = update(Notification).where(*filters).values(is_read=True)
     await db.execute(stmt)
     await db.commit()
     return {"ok": True}
