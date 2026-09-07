@@ -2,6 +2,14 @@
 
 Monorepo poliglota do Pareto, com frontend Next.js e backend FastAPI.
 
+## Reforma Pareto 3.0
+
+O [Centro de operações](PARETO_3_0_CENTRO_DE_OPERACOES.md) reúne o escopo,
+as decisões, os achados e o histórico da reforma. Antes de iniciar trabalho,
+leia também o [plano da primeira leva](docs/PARETO_3_0_LEVA_01.md) e as
+[instruções para agentes](AGENTS.md). A versão 3.0 está em planejamento;
+documentação de uma proposta não significa funcionalidade implementada.
+
 ## Estrutura
 
 - `frontend/`: aplicação web Next.js e TypeScript.
