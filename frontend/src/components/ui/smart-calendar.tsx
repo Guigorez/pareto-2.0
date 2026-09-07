@@ -6,6 +6,7 @@ import { DayPicker, useNavigation, DateRange } from "react-day-picker";
 import { Calendar as CalendarIcon, ChevronDown, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight } from "lucide-react";
 import { ptBR } from "date-fns/locale";
 import { subDays, format, isSameDay, addYears, subYears, addMonths, subMonths, startOfMonth, endOfMonth, startOfYear, endOfYear } from "date-fns";
+import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
 const calendarStyles = `
@@ -203,9 +204,10 @@ export function SmartDatePicker({ value, onChange, defaultPreset = "Mês atual",
 export interface SmartSingleDatePickerProps {
   value?: Date;
   onChange?: (date: Date | undefined) => void;
+  appearance?: "default" | "action";
 }
 
-export function SmartSingleDatePicker({ value, onChange }: SmartSingleDatePickerProps) {
+export function SmartSingleDatePicker({ value, onChange, appearance = "default" }: SmartSingleDatePickerProps) {
   const [internalDate, setInternalDate] = useState<Date | undefined>(new Date());
   const [month, setMonth] = useState<Date>(value || internalDate || new Date());
 
@@ -233,12 +235,19 @@ export function SmartSingleDatePicker({ value, onChange }: SmartSingleDatePicker
       <style>{calendarStyles}</style>
       <Popover>
         <PopoverTrigger asChild>
-          <div className="flex flex-row bg-slate-100 dark:bg-white/[0.04] border border-slate-200 dark:border-white/[0.08] rounded-md p-0.5 items-center cursor-pointer shadow-sm dark:shadow-lg w-fit">
+          {appearance === "action" ? (
+            <Button type="button" variant="outline" size="action" className="shadow-2xs">
+              <CalendarIcon className="size-3.5" />
+              <span>{displayString}</span>
+            </Button>
+          ) : (
+            <div className="flex flex-row bg-slate-100 dark:bg-white/[0.04] border border-slate-200 dark:border-white/[0.08] rounded-md p-0.5 items-center cursor-pointer shadow-sm dark:shadow-lg w-fit">
             <button className="px-4 py-1.5 rounded text-[10px] font-mono uppercase tracking-wider transition-all flex items-center justify-center gap-1.5 whitespace-nowrap bg-white dark:bg-[#0a0a0a] text-slate-900 dark:text-[#ededed] shadow-sm font-semibold">
               <CalendarIcon className="w-3 h-3 text-slate-500 dark:opacity-60" />
               <span>{displayString}</span>
             </button>
           </div>
+          )}
         </PopoverTrigger>
 
         <PopoverContent
@@ -282,9 +291,10 @@ export function SmartSingleDatePicker({ value, onChange }: SmartSingleDatePicker
 export interface SmartMonthPickerProps {
   value?: Date;
   onChange?: (date: Date) => void;
+  appearance?: "default" | "action";
 }
 
-export function SmartMonthPicker({ value, onChange }: SmartMonthPickerProps) {
+export function SmartMonthPicker({ value, onChange, appearance = "default" }: SmartMonthPickerProps) {
   const [internalDate, setInternalDate] = useState<Date>(new Date());
   const [displayYear, setDisplayYear] = useState<number>((value || internalDate).getFullYear());
 
@@ -313,12 +323,19 @@ export function SmartMonthPicker({ value, onChange }: SmartMonthPickerProps) {
     <>
       <Popover>
         <PopoverTrigger asChild>
-          <div className="flex flex-row bg-slate-100 dark:bg-white/[0.04] border border-slate-200 dark:border-white/[0.08] rounded-md p-0.5 items-center cursor-pointer shadow-sm dark:shadow-lg w-fit">
+          {appearance === "action" ? (
+            <Button type="button" variant="outline" size="action" className="shadow-2xs">
+              <CalendarIcon className="size-3.5" />
+              <span>{displayString}</span>
+            </Button>
+          ) : (
+            <div className="flex flex-row bg-slate-100 dark:bg-white/[0.04] border border-slate-200 dark:border-white/[0.08] rounded-md p-0.5 items-center cursor-pointer shadow-sm dark:shadow-lg w-fit">
             <button className="px-4 py-1.5 rounded text-[10px] font-mono uppercase tracking-wider transition-all flex items-center justify-center gap-1.5 whitespace-nowrap bg-white dark:bg-[#0a0a0a] text-slate-900 dark:text-[#ededed] shadow-sm font-semibold">
               <CalendarIcon className="w-3 h-3 text-slate-500 dark:opacity-60" />
               <span>{displayString}</span>
             </button>
           </div>
+          )}
         </PopoverTrigger>
 
         <PopoverContent

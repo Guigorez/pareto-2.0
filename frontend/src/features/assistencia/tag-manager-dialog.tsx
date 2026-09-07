@@ -46,9 +46,9 @@ export function TagManagerDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-md bg-card border-border">
-        <DialogHeader>
-          <DialogTitle className="flex items-center gap-2 text-base font-bold">
+      <DialogContent className="sm:max-w-md bg-card border-border p-4 sm:p-6 gap-4">
+        <DialogHeader className="pr-8">
+          <DialogTitle className="flex items-center gap-2 text-sm font-semibold">
             <Tag className="size-4 text-primary" />
             <span>Gerenciar Etiquetas</span>
           </DialogTitle>
@@ -58,7 +58,7 @@ export function TagManagerDialog({
         </DialogHeader>
 
         {/* Formulário de Criação */}
-        <form onSubmit={handleCreate} className="space-y-3 rounded-lg border border-border bg-muted/20 p-3">
+        <form onSubmit={handleCreate} className="space-y-3 rounded-lg border border-border bg-muted/20 p-4">
           <div className="space-y-1.5">
             <Label htmlFor="tag-name" className="text-xs">
               Nova etiqueta
@@ -69,9 +69,9 @@ export function TagManagerDialog({
                 value={newTagName}
                 onChange={(e) => setNewTagName(e.target.value)}
                 placeholder="Ex: Troca Imediata, Defeito de Lote..."
-                className="h-8 text-xs bg-card"
+                className="h-11 md:h-10 text-xs bg-card"
               />
-              <Button type="submit" size="sm" className="h-8 gap-1 text-xs cursor-pointer">
+              <Button type="submit" size="field" className="min-h-11 md:min-h-10 gap-1">
                 <Plus className="size-3.5" /> Adicionar
               </Button>
             </div>
@@ -80,12 +80,13 @@ export function TagManagerDialog({
           {/* Seletor de Cores */}
           <div className="space-y-1">
             <span className="text-[11px] text-muted-foreground">Cor da etiqueta:</span>
-            <div className="flex items-center gap-2 pt-1">
+            <div className="flex flex-wrap items-center gap-2 pt-1">
               {DEFAULT_TAG_PALETTE.map((color) => (
                 <button
                   key={color}
                   type="button"
                   onClick={() => setSelectedColor(color)}
+                  aria-pressed={selectedColor === color}
                   className={cn(
                     "size-5 rounded-full border-2 transition-transform cursor-pointer",
                     selectedColor === color

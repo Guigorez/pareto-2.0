@@ -1051,10 +1051,10 @@ export default function SalesPage() {
                         <Popover open={calendarOpen} onOpenChange={setCalendarOpen}>
                             <PopoverTrigger asChild>
                                 <Button
-                                    size="sm"
+                                    size="action"
                                     variant="outline"
                                     className={cn(
-                                         "col-span-2 sm:col-span-1 min-h-11 sm:h-8 w-full sm:w-auto justify-start gap-2 px-3 text-xs font-medium bg-card border border-border shadow-2xs text-foreground hover:bg-muted/40 rounded-lg",
+                                         "col-span-2 sm:col-span-1 w-full sm:w-auto justify-start gap-2 shadow-2xs",
                                         isComparing && "border-primary/50 ring-1 ring-primary/20 bg-primary/[0.03]"
                                     )}
                                 >
@@ -1283,8 +1283,8 @@ export default function SalesPage() {
                             <DropdownMenuTrigger asChild>
                                 <Button 
                                     variant="outline"
-                                    size="sm"
-                                    className="min-h-11 sm:h-8 w-full sm:w-auto gap-1.5 px-3 text-xs font-medium text-foreground bg-card border border-border hover:bg-muted/40 shadow-2xs rounded-lg cursor-pointer"
+                                    size="action"
+                                    className="w-full sm:w-auto shadow-2xs"
                                 >
                                     <EyeOff className="w-3.5 h-3.5 text-primary" />
                                     Ocultar Gráficos
@@ -1342,8 +1342,8 @@ export default function SalesPage() {
                             <DropdownMenuTrigger asChild>
                                 <Button 
                                     variant="outline"
-                                    size="sm"
-                                     className="min-h-11 sm:h-8 w-full sm:w-auto gap-1.5 px-3 text-xs font-medium text-foreground bg-card border border-border hover:bg-muted/40 shadow-2xs rounded-lg"
+                                    size="action"
+                                     className="w-full sm:w-auto shadow-2xs"
                                 >
                                     <FolderUp className="w-3.5 h-3.5 text-primary" />
                                     Exportar Relatório

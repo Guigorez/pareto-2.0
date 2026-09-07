@@ -3,6 +3,7 @@
 import { memo } from "react"
 import { ArrowDownRight, ArrowUpRight } from "lucide-react"
 import { formatCurrency, formatCurrencyWithCents, formatNumber } from "@/lib/utils"
+import { KpiCard, KpiGrid } from "@/components/layout/page/KpiCard"
 
 export interface SalesGrowth {
     isPositive: boolean
@@ -76,81 +77,33 @@ export const SalesKpiGrid = memo(function SalesKpiGrid({
     ticketGrowth,
 }: SalesKpiGridProps) {
     return (
-        <div className="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-4 gap-2 sm:gap-3.5 w-full items-stretch mb-5 sm:mb-6">
-            <div className="flex flex-col justify-between bg-card border border-border rounded-lg overflow-hidden shadow-2xs">
-                <div className="px-3 py-2 sm:px-4 sm:py-2.5 bg-muted/20 border-b border-border flex items-start justify-between gap-1 shrink-0">
-                    <span className="text-[11px] sm:text-xs leading-tight font-medium text-muted-foreground">Faturamento Total</span>
-                    <GrowthBadge growth={revenueGrowth} comparisonLabel={comparisonLabel} />
-                </div>
-                <div className="p-3 sm:p-4 flex-1 flex flex-col justify-between">
-                    <div className="text-lg sm:text-2xl font-bold tracking-tight text-foreground font-display tabular-nums break-words">
-                        {formatCurrencyWithCents(revenue)}
-                    </div>
-                    <p className="text-[11px] text-muted-foreground mt-1.5 font-mono">{firstCardSubtitle}</p>
-                </div>
-            </div>
-
-            <div className="flex flex-col justify-between bg-card border border-border rounded-lg overflow-hidden shadow-2xs">
-                <div className="px-3 py-2 sm:px-4 sm:py-2.5 bg-muted/20 border-b border-border flex items-start justify-between gap-1 shrink-0">
-                    <span className="text-[11px] sm:text-xs leading-tight font-medium text-muted-foreground">Pedidos Consolidados</span>
-                    <GrowthBadge growth={ordersGrowth} comparisonLabel={comparisonLabel} />
-                </div>
-                <div className="p-3 sm:p-4 flex-1 flex flex-col justify-between">
-                    <div className="text-lg sm:text-2xl font-bold tracking-tight text-foreground font-display tabular-nums break-words">
-                        {formatNumber(currentOrders)} <span className="text-sm font-normal text-muted-foreground">ped.</span>
-                    </div>
-                    {isComparing ? (
-                        <p className="text-[11px] text-muted-foreground mt-1.5 font-mono">
-                            vs. {formatNumber(prevKpisOrders)} ped. ({comparisonLabel})
-                        </p>
-                    ) : (
-                        <p className="text-[11px] text-muted-foreground mt-1.5 font-mono">
-                            {dateFilter === 'hoje' || dateFilter === 'ontem' ? 'Média do mês: ' : 'Média: '}
-                            {avgOrdersPerDay || 0} ped./dia
-                        </p>
-                    )}
-                </div>
-            </div>
-
-            <div className="flex flex-col justify-between bg-card border border-border rounded-lg overflow-hidden shadow-2xs">
-                <div className="px-3 py-2 sm:px-4 sm:py-2.5 bg-muted/20 border-b border-border flex items-start justify-between gap-1 shrink-0">
-                    <span className="text-[11px] sm:text-xs leading-tight font-medium text-muted-foreground">Ticket Médio</span>
-                    <GrowthBadge growth={ticketGrowth} comparisonLabel={comparisonLabel} />
-                </div>
-                <div className="p-3 sm:p-4 flex-1 flex flex-col justify-between">
-                    <div className="text-lg sm:text-2xl font-bold tracking-tight text-foreground font-display tabular-nums break-words">
-                        {formatCurrencyWithCents(avgTicket)}
-                    </div>
-                    {isComparing ? (
-                        <p className="text-[11px] text-muted-foreground mt-1.5 font-mono">
-                            vs. {formatCurrency(prevAvgTicket)} ({comparisonLabel})
-                        </p>
-                    ) : (
-                        <p className="text-[11px] text-muted-foreground mt-1.5 font-mono">Por pedido pago</p>
-                    )}
-                </div>
-            </div>
-
-            <div className="flex flex-col justify-between bg-card border border-border rounded-lg overflow-hidden shadow-2xs">
-                <div className="px-3 py-2 sm:px-4 sm:py-2.5 bg-muted/20 border-b border-border flex items-start justify-between gap-1 shrink-0">
-                    <span className="text-[11px] sm:text-xs leading-tight font-medium text-muted-foreground">Margem Líquida</span>
-                    <GrowthBadge growth={marginGrowth} comparisonLabel={comparisonLabel} />
-                </div>
-                <div className="p-3 sm:p-4 flex-1 flex flex-col justify-between">
-                    <div className="text-lg sm:text-2xl font-bold tracking-tight text-foreground font-display tabular-nums break-words">
-                        {currentMargin.toFixed(1)}%
-                    </div>
-                    {isComparing ? (
-                        <p className="text-[11px] text-muted-foreground mt-1.5 font-mono">
-                            vs. {prevMargin.toFixed(1)}% ({comparisonLabel})
-                        </p>
-                    ) : (
-                        <p className="text-[11px] text-muted-foreground mt-1.5 font-mono">
-                            Lucro líq: {formatCurrency(netProfitCalc)}
-                        </p>
-                    )}
-                </div>
-            </div>
-        </div>
+        <KpiGrid>
+            <KpiCard
+                title="Faturamento Total"
+                value={formatCurrencyWithCents(revenue)}
+                badge={<GrowthBadge growth={revenueGrowth} comparisonLabel={comparisonLabel} />}
+                subtitle={firstCardSubtitle}
+            />
+            <KpiCard
+                title="Pedidos Consolidados"
+                value={<>{formatNumber(currentOrders)} <span className="text-sm font-normal text-muted-foreground">ped.</span></>}
+                badge={<GrowthBadge growth={ordersGrowth} comparisonLabel={comparisonLabel} />}
+                subtitle={isComparing
+                    ? <>vs. {formatNumber(prevKpisOrders)} ped. ({comparisonLabel})</>
+                    : <>{dateFilter === 'hoje' || dateFilter === 'ontem' ? 'Média do mês: ' : 'Média: '}{avgOrdersPerDay || 0} ped./dia</>}
+            />
+            <KpiCard
+                title="Ticket Médio"
+                value={formatCurrencyWithCents(avgTicket)}
+                badge={<GrowthBadge growth={ticketGrowth} comparisonLabel={comparisonLabel} />}
+                subtitle={isComparing ? <>vs. {formatCurrency(prevAvgTicket)} ({comparisonLabel})</> : 'Por pedido pago'}
+            />
+            <KpiCard
+                title="Margem Líquida"
+                value={`${currentMargin.toFixed(1)}%`}
+                badge={<GrowthBadge growth={marginGrowth} comparisonLabel={comparisonLabel} />}
+                subtitle={isComparing ? <>vs. {prevMargin.toFixed(1)}% ({comparisonLabel})</> : <>Lucro líq: {formatCurrency(netProfitCalc)}</>}
+            />
+        </KpiGrid>
     )
 })

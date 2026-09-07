@@ -177,7 +177,7 @@ export default function RevenueCalculatorPage() {
       
       {/* ── 1. Top Header Executivo ── */}
       <PageHeader
-        title="Viabilidade Econômica & Margem"
+        title="Margem Rápida"
         actions={
           <div className="flex items-center gap-2 flex-wrap text-xs">
             <div className="px-3 py-1.5 bg-muted/40 border border-border rounded-lg flex items-center gap-2 shadow-2xs">

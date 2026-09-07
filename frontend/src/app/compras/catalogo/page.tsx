@@ -20,7 +20,7 @@ function CatalogContent() {
     }
 
     return (
-        <PageShell className="space-y-6">
+        <PageShell className="space-y-5 sm:space-y-6">
             {/* Top Navigation Header */}
             <PageHeader
                 title="Catálogos"
@@ -28,8 +28,9 @@ function CatalogContent() {
                     <div className="flex w-full items-center gap-0.5 rounded-lg border border-border bg-muted/40 p-0.5 shrink-0 lg:w-auto">
                         <button
                             onClick={() => handleTabChange('produtos')}
+                            aria-pressed={currentTab === 'produtos'}
                             className={cn(
-                                "flex min-h-9 flex-1 items-center justify-center gap-2 px-3 py-1.5 text-xs font-medium rounded-md transition-colors cursor-pointer lg:flex-none",
+                                "flex min-h-11 flex-1 items-center justify-center gap-2 px-3 py-2 text-xs font-medium rounded-md transition-colors cursor-pointer lg:flex-none",
                                 currentTab === 'produtos'
                                     ? "bg-card text-foreground shadow-2xs"
                                     : "text-muted-foreground hover:text-foreground"
@@ -41,8 +42,9 @@ function CatalogContent() {
 
                         <button
                             onClick={() => handleTabChange('fabricas')}
+                            aria-pressed={currentTab === 'fabricas'}
                             className={cn(
-                                "flex min-h-9 flex-1 items-center justify-center gap-2 px-3 py-1.5 text-xs font-medium rounded-md transition-colors cursor-pointer lg:flex-none",
+                                "flex min-h-11 flex-1 items-center justify-center gap-2 px-3 py-2 text-xs font-medium rounded-md transition-colors cursor-pointer lg:flex-none",
                                 currentTab === 'fabricas'
                                     ? "bg-card text-foreground shadow-2xs"
                                     : "text-muted-foreground hover:text-foreground"
@@ -54,8 +56,9 @@ function CatalogContent() {
 
                         <button
                             onClick={() => handleTabChange('moldes')}
+                            aria-pressed={currentTab === 'moldes'}
                             className={cn(
-                                "flex min-h-9 flex-1 items-center justify-center gap-2 px-3 py-1.5 text-xs font-medium rounded-md transition-colors cursor-pointer lg:flex-none",
+                                "flex min-h-11 flex-1 items-center justify-center gap-2 px-3 py-2 text-xs font-medium rounded-md transition-colors cursor-pointer lg:flex-none",
                                 currentTab === 'moldes'
                                     ? "bg-card text-foreground shadow-2xs"
                                     : "text-muted-foreground hover:text-foreground"

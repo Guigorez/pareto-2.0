@@ -9,6 +9,7 @@ import {
   Wrench,
 } from "lucide-react"
 
+import { DataTableShell } from "@/components/layout/page"
 import { Button } from "@/components/ui/button"
 import { TagBadge } from "@/components/ui/tag-badge"
 import {
@@ -66,7 +67,7 @@ export function TicketTable({
 
   if (tickets.length === 0) {
     return (
-      <div className="flex flex-col items-center justify-center rounded-xl border border-border bg-card p-12 text-center shadow-2xs">
+      <div className="flex flex-col items-center justify-center rounded-lg border border-border bg-card p-12 text-center shadow-2xs">
         <Package className="size-10 text-muted-foreground/50 mb-3" />
         <h3 className="text-sm font-semibold text-foreground">Nenhum atendimento encontrado</h3>
         <p className="mt-1 text-xs text-muted-foreground max-w-sm leading-relaxed">
@@ -77,11 +78,11 @@ export function TicketTable({
   }
 
   return (
-    <div className="overflow-hidden rounded-xl border border-border bg-card shadow-2xs">
+    <DataTableShell title="Atendimentos de Assistência" count={`${tickets.length} atendimentos`}>
       <div className="overflow-x-auto">
-        <Table>
+        <Table className="[&_th]:px-4 [&_td]:px-4 [&_th:first-child]:sm:pl-6 [&_td:first-child]:sm:pl-6 [&_th:last-child]:sm:pr-6 [&_td:last-child]:sm:pr-6">
           <TableHeader>
-            <TableRow className="border-b border-border bg-muted/30 hover:bg-muted/30">
+            <TableRow className="border-b border-border bg-card hover:bg-card">
               <TableHead className="min-w-[260px] text-xs font-semibold text-foreground">
                 SKU & Peça / Produto
               </TableHead>
@@ -270,6 +271,6 @@ export function TicketTable({
           </TableBody>
         </Table>
       </div>
-    </div>
+    </DataTableShell>
   )
 }

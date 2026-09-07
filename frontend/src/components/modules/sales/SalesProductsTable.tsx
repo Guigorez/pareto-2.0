@@ -1,6 +1,5 @@
 'use client'
 
-import dynamic from 'next/dynamic'
 import Image from 'next/image'
 import { memo, Fragment, useEffect, useMemo, useState } from 'react'
 import { format } from 'date-fns'
@@ -18,18 +17,7 @@ import {
     DropdownMenuItem,
     DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
-
-const ProductChannelBreakdown = dynamic(
-    () => import('@/components/modules/sales/ProductChannelBreakdown').then((module) => module.ProductChannelBreakdown),
-    {
-        ssr: false,
-        loading: () => (
-            <div className="p-4 text-xs text-muted-foreground">
-                Carregando detalhamento por canal...
-            </div>
-        ),
-    },
-)
+import { ProductChannelBreakdown } from '@/components/modules/sales/ProductChannelBreakdown'
 
 type ProductSortKey = 'product_name' | 'total_revenue' | 'items' | 'acos' | 'tacos' | 'margin_percent'
 

@@ -30,7 +30,7 @@ export function DataTableShell({
             )}
         >
             {/* Standard Card Header */}
-            <div className="px-4 py-3 sm:px-6 sm:py-3.5 flex items-center justify-between gap-3 border-b border-border bg-muted/20">
+            <div className="px-4 py-3 sm:px-6 sm:py-4 flex items-center justify-between gap-3 border-b border-border bg-muted/20">
                 <h3 className="text-sm font-semibold text-foreground tracking-tight">
                     {title}
                 </h3>
@@ -43,7 +43,7 @@ export function DataTableShell({
 
             {/* Optional Search / Filter Toolbar */}
             {toolbar && (
-                <div className="p-3 sm:p-4 border-b border-border bg-card flex items-center justify-between gap-3 flex-wrap">
+                <div className="p-4 border-b border-border bg-card flex items-center justify-between gap-4 flex-wrap">
                     {toolbar}
                 </div>
             )}
@@ -55,7 +55,7 @@ export function DataTableShell({
 
             {/* Optional Footer / Pagination */}
             {footer && (
-                <div className="px-5 py-4 border-t border-border flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-muted-foreground bg-card">
+                <div className="px-4 py-3 sm:px-6 border-t border-border flex flex-col sm:flex-row items-stretch sm:items-center justify-between flex-wrap gap-3 sm:gap-4 text-xs text-muted-foreground bg-card">
                     {footer}
                 </div>
             )}

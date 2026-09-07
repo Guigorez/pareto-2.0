@@ -23,7 +23,7 @@ export function KpiCard({
             data-slot="kpi-card"
             onClick={onClick}
             className={cn(
-                "flex flex-col justify-between bg-card border border-border rounded-lg overflow-hidden shadow-2xs",
+                "min-w-0 flex flex-col justify-between bg-card border border-border rounded-lg overflow-hidden shadow-2xs",
                 onClick && "cursor-pointer hover:border-primary/40 transition-colors",
                 className
             )}
@@ -32,7 +32,7 @@ export function KpiCard({
                 <span className="text-[11px] sm:text-xs leading-tight font-medium text-muted-foreground">
                     {title}
                 </span>
-                {badge && <div className="shrink-0">{badge}</div>}
+                {badge && <div className="flex shrink-0 items-center">{badge}</div>}
             </div>
 
             <div className="p-3 sm:p-4 flex-1 flex flex-col justify-between">

@@ -1,6 +1,7 @@
 "use client"
 
 import React from "react"
+import { PageHeader } from "@/components/layout/page/PageHeader"
 
 interface TasksHeaderProps {
   title?: string
@@ -15,14 +16,6 @@ export function TasksHeader({
   actions,
 }: TasksHeaderProps) {
   return (
-    <div className="flex flex-col justify-between gap-4 md:flex-row md:items-center">
-      <div>
-        <h1 className="font-display text-xl font-bold tracking-tight text-foreground">
-          {title}
-        </h1>
-      </div>
-
-      {actions ? <div className="flex shrink-0 flex-wrap items-center gap-2">{actions}</div> : null}
-    </div>
+    <PageHeader title={title} actions={actions} className="mb-0 sm:mb-0" />
   )
 }

@@ -23,6 +23,8 @@ const buttonVariants = cva(
       },
       size: {
         default: "h-8 px-3.5 py-1.5 text-xs has-[>svg]:px-3",
+        action: "h-11 min-h-11 gap-1.5 px-3 py-2 text-xs",
+        field: "h-10 px-3 py-2 text-xs",
         touch: "min-h-11 min-w-11 px-4 py-2.5 text-sm has-[>svg]:px-3.5",
         xs: "h-6 gap-1 rounded-md px-2 text-xs has-[>svg]:px-1.5 [&_svg:not([class*='size-'])]:size-3",
         sm: "h-7.5 rounded-lg gap-1.5 px-2.5 text-xs has-[>svg]:px-2",

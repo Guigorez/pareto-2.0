@@ -183,7 +183,7 @@ export function FactoriesExplorer({ initialTab = "products", hideHeader = false 
                             placeholder="Buscar fornecedor, shipper, porto..." 
                             value={search}
                             onChange={(e) => setSearch(e.target.value)}
-                            className="h-8 pl-8 pr-7 text-xs bg-background border-border shadow-2xs font-medium"
+                            className="h-11 pl-8 pr-7 text-sm bg-background border-border shadow-2xs font-medium sm:h-10 sm:text-xs"
                         />
                         {search && (
                             <button 
@@ -209,7 +209,8 @@ export function FactoriesExplorer({ initialTab = "products", hideHeader = false 
                         }
                         setIsFormOpen(true)
                     }}
-                    className="h-8 px-3.5 text-xs font-semibold bg-zinc-900 text-white hover:bg-zinc-800 dark:bg-white dark:text-zinc-950 dark:hover:bg-zinc-100 rounded-lg shadow-2xs gap-1.5 cursor-pointer shrink-0"
+                    size="action"
+                    className="px-3.5 text-xs font-semibold bg-zinc-900 text-white hover:bg-zinc-800 dark:bg-white dark:text-zinc-950 dark:hover:bg-zinc-100 rounded-lg shadow-2xs gap-1.5 cursor-pointer shrink-0"
                 >
                     <Plus className="w-3.5 h-3.5" />
                     <span>{activeTab === "products" ? "Nova Fábrica" : "Novo Molde"}</span>
@@ -379,9 +380,9 @@ export function FactoriesExplorer({ initialTab = "products", hideHeader = false 
                                         </p>
                                     </div>
                                     <Button 
-                                        size="sm" 
+                                        size="action"
                                         onClick={() => { setEditingFactory(null); setIsFormOpen(true); }}
-                                        className="h-8 text-xs font-semibold bg-zinc-900 text-white rounded-lg cursor-pointer"
+                                        className="text-xs font-semibold bg-zinc-900 text-white rounded-lg cursor-pointer"
                                     >
                                         <Plus className="w-3.5 h-3.5 mr-1" />
                                         Cadastrar Fábrica
@@ -557,9 +558,9 @@ export function FactoriesExplorer({ initialTab = "products", hideHeader = false 
                                         </p>
                                     </div>
                                     <Button 
-                                        size="sm" 
+                                        size="action"
                                         onClick={() => { setEditingMold(null); setIsFormOpen(true); }}
-                                        className="h-8 text-xs font-semibold bg-zinc-900 text-white rounded-lg cursor-pointer"
+                                        className="text-xs font-semibold bg-zinc-900 text-white rounded-lg cursor-pointer"
                                     >
                                         <Plus className="w-3.5 h-3.5 mr-1" />
                                         Cadastrar Molde

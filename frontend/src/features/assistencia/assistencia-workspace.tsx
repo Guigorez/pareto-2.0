@@ -16,6 +16,7 @@ import {
   Wrench,
 } from "lucide-react"
 
+import { PageShell } from "@/components/layout/page"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { TagBadge } from "@/components/ui/tag-badge"
@@ -219,7 +220,7 @@ export default function AssistenciaWorkspace() {
   }
 
   return (
-    <div className="min-h-dvh space-y-4 p-3 text-foreground sm:space-y-6 sm:p-6 lg:p-8">
+    <PageShell className="space-y-5 sm:space-y-6">
       {/* ── 1. Cabeçalho Executivo Unificado ── */}
       <AssistenciaHeader
         tickets={tickets}
@@ -228,7 +229,7 @@ export default function AssistenciaWorkspace() {
       />
 
       {/* ── 2. Toolbar de Filtros, Busca e Seletor de Visualização (Padrão Pareto 2.0) ── */}
-      <div className="flex flex-col gap-3 rounded-xl border border-border bg-card p-3 shadow-2xs md:flex-row md:flex-wrap md:items-center md:justify-between md:p-4">
+      <div className="flex flex-col gap-3 rounded-lg border border-border bg-card p-4 shadow-2xs md:flex-row md:flex-wrap md:items-center md:justify-between md:p-4">
         <div className="flex min-w-0 flex-1 flex-col gap-2.5 md:flex-row md:flex-wrap md:items-center">
           {/* Busca textual */}
           <div className="relative w-full md:w-72">
@@ -237,7 +238,8 @@ export default function AssistenciaWorkspace() {
               value={filters.search}
               onChange={(e) => updateFilter("search", e.target.value)}
               placeholder="Buscar SKU, produto, cliente, pedido..."
-              className="h-9 w-full rounded-lg border border-border bg-card pl-9 text-xs text-foreground outline-none transition-colors focus:border-ring focus:ring-1 focus:ring-ring/30 placeholder:text-muted-foreground/50"
+              aria-label="Buscar atendimento"
+              className="h-11 md:h-10 w-full rounded-lg border border-border bg-card pl-9 text-xs text-foreground outline-none transition-colors focus:border-ring focus:ring-1 focus:ring-ring/30 placeholder:text-muted-foreground/50"
             />
           </div>
 
@@ -247,7 +249,7 @@ export default function AssistenciaWorkspace() {
               value={filters.status}
               onValueChange={(val) => updateFilter("status", val as AssistenciaFilters["status"])}
             >
-              <SelectTrigger className="h-9 w-38 rounded-lg border border-border bg-card px-3 text-xs text-foreground">
+              <SelectTrigger className="h-11 md:h-10 w-38 rounded-lg border border-border bg-card px-3 text-xs text-foreground">
                 <SelectValue placeholder="Todas as etapas">
                   {filters.status === "all" ? (
                     "Todas as etapas"
@@ -286,7 +288,7 @@ export default function AssistenciaWorkspace() {
               value={filters.technician}
               onValueChange={(val) => updateFilter("technician", val)}
             >
-              <SelectTrigger className="h-9 w-38 rounded-lg border border-border bg-card px-3 text-xs text-foreground">
+              <SelectTrigger className="h-11 md:h-10 w-38 rounded-lg border border-border bg-card px-3 text-xs text-foreground">
                 <SelectValue placeholder="Técnico">
                   {filters.technician === "all" ? "Todos os técnicos" : filters.technician}
                 </SelectValue>
@@ -308,7 +310,7 @@ export default function AssistenciaWorkspace() {
               value={filters.tag}
               onValueChange={(val) => updateFilter("tag", val)}
             >
-              <SelectTrigger className="h-9 w-36 rounded-lg border border-border bg-card px-3 text-xs text-foreground">
+              <SelectTrigger className="h-11 md:h-10 w-36 rounded-lg border border-border bg-card px-3 text-xs text-foreground">
                 <SelectValue placeholder="Etiquetas">
                   {filters.tag === "all" ? "Todas etiquetas" : filters.tag}
                 </SelectValue>
@@ -333,7 +335,8 @@ export default function AssistenciaWorkspace() {
               variant={filters.hideFinalized ? "secondary" : "outline"}
               size="sm"
               onClick={() => updateFilter("hideFinalized", !filters.hideFinalized)}
-              className="h-9 gap-1.5 border-border text-xs cursor-pointer"
+              aria-pressed={filters.hideFinalized}
+              className="h-11 md:h-10 gap-1.5 border-border text-xs cursor-pointer"
             >
               <Check className={cn("size-3.5", filters.hideFinalized ? "text-primary" : "opacity-40")} />
               <span>Ocultar concluídos</span>
@@ -344,8 +347,9 @@ export default function AssistenciaWorkspace() {
               variant={filters.overdueOnly ? "secondary" : "outline"}
               size="sm"
               onClick={() => updateFilter("overdueOnly", !filters.overdueOnly)}
+              aria-pressed={filters.overdueOnly}
               className={cn(
-                "h-9 gap-1.5 border-border text-xs cursor-pointer",
+                "h-11 md:h-10 gap-1.5 border-border text-xs cursor-pointer",
                 filters.overdueOnly && "border-rose-300 text-rose-700 dark:text-rose-300 bg-rose-50/50 dark:bg-rose-950/30",
               )}
             >
@@ -361,7 +365,7 @@ export default function AssistenciaWorkspace() {
               variant="ghost"
               size="sm"
               onClick={() => setFilters(DEFAULT_FILTERS)}
-              className="h-9 gap-1 text-xs text-muted-foreground hover:text-foreground cursor-pointer"
+              className="h-11 md:h-10 gap-1 text-xs text-muted-foreground hover:text-foreground cursor-pointer"
             >
               <FilterX className="size-3.5" /> Limpar ({activeFilterCount})
             </Button>
@@ -374,7 +378,7 @@ export default function AssistenciaWorkspace() {
               variant={activeFilterCount > 0 ? "secondary" : "outline"}
               size="sm"
               onClick={() => setMobileFiltersOpen(true)}
-              className="h-9 flex-1 gap-1.5 text-xs cursor-pointer border-border"
+              className="h-11 md:h-10 flex-1 gap-1.5 text-xs cursor-pointer border-border"
             >
               <Filter className="size-3.5" /> Filtros
               {activeFilterCount > 0 ? ` (${activeFilterCount})` : ""}
@@ -383,7 +387,7 @@ export default function AssistenciaWorkspace() {
         </div>
 
         {/* ── Seletor de Modo de Visualização (Quadro / Tabela / Lista) ── */}
-        <div className="flex items-center gap-1 self-end rounded-lg border border-border bg-muted/40 p-1 md:self-auto shadow-2xs">
+        <div className="flex w-full items-center gap-1 md:w-auto rounded-lg border border-border bg-muted/40 p-1 md:self-auto shadow-2xs">
           {VIEW_OPTIONS.map((opt) => {
             const Icon = opt.icon
             const isActive = view === opt.id
@@ -392,8 +396,9 @@ export default function AssistenciaWorkspace() {
                 key={opt.id}
                 type="button"
                 onClick={() => setView(opt.id)}
+                aria-pressed={isActive}
                 className={cn(
-                  "flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-semibold transition-all cursor-pointer",
+                  "flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-md px-3 py-1 text-xs font-medium transition-colors cursor-pointer md:h-7.5 md:min-h-0 md:flex-none",
                   isActive
                     ? "bg-card text-foreground shadow-xs font-bold"
                     : "text-muted-foreground hover:text-foreground",
@@ -464,8 +469,8 @@ export default function AssistenciaWorkspace() {
 
       {/* ── 6. Sheet de Filtros Mobile ── */}
       <Sheet open={mobileFiltersOpen} onOpenChange={setMobileFiltersOpen}>
-        <SheetContent side="bottom" className="rounded-t-2xl border-t border-border bg-card p-5 space-y-4">
-          <SheetHeader className="text-left">
+        <SheetContent side="bottom" className="max-h-[88dvh] rounded-t-xl border-t border-border bg-card p-4 gap-4">
+          <SheetHeader className="p-0 pr-11 text-left">
             <SheetTitle className="text-base font-bold">Filtrar Atendimentos</SheetTitle>
           </SheetHeader>
 
@@ -476,7 +481,7 @@ export default function AssistenciaWorkspace() {
                 value={filters.status}
                 onValueChange={(val) => updateFilter("status", val as AssistenciaFilters["status"])}
               >
-                <SelectTrigger className="h-9 w-full text-xs">
+                <SelectTrigger className="h-11 md:h-10 w-full text-xs">
                   <SelectValue placeholder="Todas as etapas" />
                 </SelectTrigger>
                 <SelectContent>
@@ -496,7 +501,7 @@ export default function AssistenciaWorkspace() {
                 value={filters.technician}
                 onValueChange={(val) => updateFilter("technician", val)}
               >
-                <SelectTrigger className="h-9 w-full text-xs">
+                <SelectTrigger className="h-11 md:h-10 w-full text-xs">
                   <SelectValue placeholder="Todos os técnicos" />
                 </SelectTrigger>
                 <SelectContent>
@@ -516,7 +521,7 @@ export default function AssistenciaWorkspace() {
                 value={filters.tag}
                 onValueChange={(val) => updateFilter("tag", val)}
               >
-                <SelectTrigger className="h-9 w-full text-xs">
+                <SelectTrigger className="h-11 md:h-10 w-full text-xs">
                   <SelectValue placeholder="Todas etiquetas" />
                 </SelectTrigger>
                 <SelectContent>
@@ -536,8 +541,9 @@ export default function AssistenciaWorkspace() {
               <Button
                 type="button"
                 variant={filters.hideFinalized ? "secondary" : "outline"}
-                size="sm"
+                size="action"
                 onClick={() => updateFilter("hideFinalized", !filters.hideFinalized)}
+              aria-pressed={filters.hideFinalized}
                 className="justify-between text-xs"
               >
                 <span>Ocultar concluídos</span>
@@ -547,8 +553,9 @@ export default function AssistenciaWorkspace() {
               <Button
                 type="button"
                 variant={filters.overdueOnly ? "secondary" : "outline"}
-                size="sm"
+                size="action"
                 onClick={() => updateFilter("overdueOnly", !filters.overdueOnly)}
+              aria-pressed={filters.overdueOnly}
                 className="justify-between text-xs"
               >
                 <span>Apenas atrasados</span>
@@ -560,7 +567,7 @@ export default function AssistenciaWorkspace() {
               <Button
                 type="button"
                 variant="outline"
-                size="sm"
+                size="action"
                 onClick={() => setFilters(DEFAULT_FILTERS)}
                 className="flex-1 text-xs"
               >
@@ -568,7 +575,7 @@ export default function AssistenciaWorkspace() {
               </Button>
               <Button
                 type="button"
-                size="sm"
+                size="action"
                 onClick={() => setMobileFiltersOpen(false)}
                 className="flex-1 text-xs"
               >
@@ -578,6 +585,6 @@ export default function AssistenciaWorkspace() {
           </div>
         </SheetContent>
       </Sheet>
-    </div>
+    </PageShell>
   )
 }

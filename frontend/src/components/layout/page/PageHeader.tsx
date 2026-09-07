@@ -14,7 +14,7 @@ export function PageHeader({ title, subtitle, actions, className }: PageHeaderPr
             "flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4 flex-wrap mb-5 sm:mb-6",
             className
         )}>
-            <div>
+            <div className="min-w-0">
                 <h1 className="text-2xl font-bold tracking-tight text-foreground font-display">
                     {title}
                 </h1>
@@ -26,7 +26,10 @@ export function PageHeader({ title, subtitle, actions, className }: PageHeaderPr
             </div>
 
             {actions && (
-                <div className="flex items-center gap-2 flex-wrap sm:flex-nowrap">
+                <div
+                    data-slot="page-actions"
+                    className="flex min-w-0 items-center gap-2 flex-wrap sm:flex-nowrap [&_[data-slot=button]:not([data-size^=icon]):not([data-size=xs])]:min-h-11 [&_[data-slot=select-trigger]]:min-h-11"
+                >
                     {actions}
                 </div>
             )}

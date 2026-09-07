@@ -604,7 +604,7 @@ export default function GoalsPage() {
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4 flex-wrap mb-5 sm:mb-6">
                     <div>
                         <h1 className="text-2xl font-bold tracking-tight text-foreground font-display">
-                            Metas de Vendas
+                            Metas de Venda
                         </h1>
                     </div>
 

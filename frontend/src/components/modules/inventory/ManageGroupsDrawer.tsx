@@ -126,11 +126,11 @@ export function ManageGroupsDrawer({ open, onOpenChange }: Props) {
                 onClick={() => onOpenChange(false)}
             />
             
-            <div className={`relative w-[450px] max-w-full bg-card border-l border-border h-full shadow-2xl flex flex-col transition-transform duration-300 text-card-foreground ${open ? 'translate-x-0' : 'translate-x-full'}`}>
-                <div className="px-6 py-5 border-b border-border flex items-center justify-between bg-muted/20">
+            <div className={`relative w-[450px] max-w-full bg-card border-l border-border h-dvh max-h-dvh shadow-2xl flex flex-col transition-transform duration-300 text-card-foreground ${open ? 'translate-x-0' : 'translate-x-full'}`}>
+                <div className="shrink-0 px-4 sm:px-6 py-4 border-b border-border flex items-center justify-between bg-muted/20">
                     {selectedGroupId ? (
                         <div className="flex items-center gap-3 flex-1 min-w-0 pr-4">
-                            <button onClick={() => { setIsEditingName(false); setSelectedGroupId(null) }} className="w-8 h-8 flex items-center justify-center rounded-md hover:bg-muted text-muted-foreground hover:text-foreground transition-colors shrink-0 cursor-pointer">
+                            <button onClick={() => { setIsEditingName(false); setSelectedGroupId(null) }} className="size-11 sm:size-8 flex items-center justify-center rounded-md hover:bg-muted text-muted-foreground hover:text-foreground transition-colors shrink-0 cursor-pointer">
                                 <ChevronLeft className="w-5 h-5" />
                             </button>
                             {isEditingName ? (
@@ -138,26 +138,26 @@ export function ManageGroupsDrawer({ open, onOpenChange }: Props) {
                                     <Input 
                                         value={editName}
                                         onChange={e => setEditName(e.target.value)}
-                                        className="h-8 text-xs bg-background"
+                                        className="h-11 md:h-10 text-xs bg-card"
                                         autoFocus
                                         onKeyDown={(e) => {
                                             if (e.key === 'Enter') handleSaveName()
                                             if (e.key === 'Escape') setIsEditingName(false)
                                         }}
                                     />
-                                    <Button size="sm" className="h-8 shrink-0 text-xs" onClick={handleSaveName} disabled={updateGroupMutation.isPending}>Salvar</Button>
+                                    <Button size="sm" className="h-11 md:h-10 shrink-0 text-xs" onClick={handleSaveName} disabled={updateGroupMutation.isPending}>Salvar</Button>
                                 </div>
                             ) : (
                                 <div className="flex items-center justify-between flex-1 min-w-0">
                                     <div className="min-w-0">
-                                        <h2 className="text-base font-bold text-foreground truncate" title={selectedGroup?.name}>{selectedGroup?.name}</h2>
+                                        <h2 className="text-sm font-semibold font-display text-foreground truncate" title={selectedGroup?.name}>{selectedGroup?.name}</h2>
                                         <p className="text-xs text-muted-foreground">Detalhes do grupo</p>
                                     </div>
                                     <div className="flex items-center gap-1 shrink-0 ml-2">
-                                        <button onClick={() => { setIsEditingName(true); setEditName(selectedGroup?.name || '') }} className="w-8 h-8 flex items-center justify-center rounded-md hover:bg-muted text-muted-foreground hover:text-foreground transition-colors cursor-pointer">
+                                        <button onClick={() => { setIsEditingName(true); setEditName(selectedGroup?.name || '') }} className="size-11 sm:size-8 flex items-center justify-center rounded-md hover:bg-muted text-muted-foreground hover:text-foreground transition-colors cursor-pointer">
                                             <Pencil className="w-3.5 h-3.5" />
                                         </button>
-                                        <button onClick={handleDeleteGroup} disabled={deleteGroupMutation.isPending} className="w-8 h-8 flex items-center justify-center rounded-md hover:bg-rose-500/10 text-muted-foreground hover:text-rose-600 dark:hover:text-rose-400 transition-colors cursor-pointer">
+                                        <button onClick={handleDeleteGroup} disabled={deleteGroupMutation.isPending} className="size-11 sm:size-8 flex items-center justify-center rounded-md hover:bg-rose-500/10 text-muted-foreground hover:text-rose-600 dark:hover:text-rose-400 transition-colors cursor-pointer">
                                             <Trash2 className="w-3.5 h-3.5" />
                                         </button>
                                     </div>
@@ -166,16 +166,16 @@ export function ManageGroupsDrawer({ open, onOpenChange }: Props) {
                         </div>
                     ) : (
                         <div>
-                            <h2 className="text-base font-bold text-foreground">Grupos Comerciais</h2>
+                            <h2 className="text-sm font-semibold font-display text-foreground">Grupos Comerciais</h2>
                             <p className="text-xs text-muted-foreground">Gerencie agrupamentos de SKUs</p>
                         </div>
                     )}
-                    <button onClick={() => onOpenChange(false)} className="w-8 h-8 flex items-center justify-center rounded-md hover:bg-muted text-muted-foreground hover:text-foreground transition-colors cursor-pointer">
+                    <button aria-label="Fechar grupos" onClick={() => onOpenChange(false)} className="size-11 sm:size-8 flex items-center justify-center rounded-md hover:bg-muted text-muted-foreground hover:text-foreground transition-colors cursor-pointer">
                         <X className="w-4 h-4" />
                     </button>
                 </div>
                 
-                <div className="flex-1 overflow-y-auto p-6 space-y-6">
+                <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-4 sm:px-6 sm:py-5 space-y-4">
                     {!selectedGroupId ? (
                         <>
                             <div className="flex gap-2">
@@ -183,9 +183,9 @@ export function ManageGroupsDrawer({ open, onOpenChange }: Props) {
                                     placeholder="Nome do novo grupo" 
                                     value={newGroupName} 
                                     onChange={(e) => setNewGroupName(e.target.value)}
-                                    className="flex-1 h-8 text-xs bg-background"
+                                    className="flex-1 h-11 md:h-10 text-xs bg-card"
                                 />
-                                <Button size="sm" onClick={handleCreateGroup} disabled={createGroupMutation.isPending || !newGroupName.trim()} className="h-8 px-3 text-xs">
+                                <Button size="sm" onClick={handleCreateGroup} disabled={createGroupMutation.isPending || !newGroupName.trim()} className="h-11 md:h-10 px-3 text-xs">
                                     <Plus className="w-3.5 h-3.5 mr-1" /> Criar
                                 </Button>
                             </div>
@@ -226,12 +226,12 @@ export function ManageGroupsDrawer({ open, onOpenChange }: Props) {
                                         key={`shopee-id-${selectedGroupId}`}
                                         placeholder="Ex: 22598098387"
                                         defaultValue={selectedGroup?.shopee_product_id || ''}
-                                        className="h-8 text-xs bg-background"
+                                        className="h-11 md:h-10 text-xs bg-card"
                                     />
                                     <Button 
                                         variant="outline" 
                                         size="sm"
-                                        className="h-8 text-xs"
+                                        className="h-11 md:h-10 text-xs"
                                         onClick={() => {
                                             const val = (document.getElementById(`shopee-id-${selectedGroupId}`) as HTMLInputElement)?.value
                                             updateGroupMutation.mutate({
@@ -253,7 +253,7 @@ export function ManageGroupsDrawer({ open, onOpenChange }: Props) {
                                     <h3 className="font-semibold text-xs text-foreground uppercase tracking-wider">SKUs Vinculados</h3>
                                     <Popover open={groupSearchOpen} onOpenChange={setGroupSearchOpen}>
                                         <PopoverTrigger asChild>
-                                            <Button variant="outline" size="sm" className="h-8 text-xs gap-1">
+                                            <Button variant="outline" size="sm" className="h-11 md:h-10 text-xs gap-1">
                                                 <Plus className="h-3 w-3" />
                                                 Vincular SKU
                                             </Button>

@@ -184,11 +184,11 @@ export function TicketEditor({
       <Sheet open={open} onOpenChange={onOpenChange}>
         <SheetContent
           side="right"
-          className="w-full sm:max-w-xl md:max-w-2xl bg-card border-border p-0 flex flex-col h-full"
+          className="w-full sm:max-w-xl md:max-w-2xl bg-card border-border p-0 gap-0 flex flex-col h-full overflow-hidden"
         >
           {/* ── Header do Drawer ── */}
-          <SheetHeader className="p-5 border-b border-border bg-muted/15 space-y-2">
-            <div className="flex items-center justify-between gap-3">
+          <SheetHeader className="shrink-0 px-4 py-4 sm:px-6 border-b border-border bg-muted/20 gap-2">
+            <div className="flex items-center justify-between gap-3 pr-11">
               <div className="flex items-center gap-2 flex-wrap">
                 <span className="inline-flex items-center gap-1.5 rounded-full border border-border bg-card px-2.5 py-0.5 font-mono text-[10px] font-bold text-foreground shadow-2xs">
                   <Package className="size-3 text-muted-foreground" />
@@ -217,7 +217,7 @@ export function TicketEditor({
               )}
             </div>
 
-            <SheetTitle className="text-lg font-bold text-foreground tracking-tight">
+            <SheetTitle className="text-sm font-semibold font-display text-foreground tracking-tight">
               {isEditing ? (ticket?.product_sku || "Editar Atendimento") : "Registrar Entrada em Assistência"}
             </SheetTitle>
             <SheetDescription className="text-xs text-muted-foreground">
@@ -228,11 +228,11 @@ export function TicketEditor({
           </SheetHeader>
 
           {/* ── Corpo do Formulário com Scroll ── */}
-          <form id="ticket-editor-form" onSubmit={handleSubmit} className="flex-1 overflow-y-auto p-5 space-y-6">
+          <form id="ticket-editor-form" onSubmit={handleSubmit} className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-4 sm:px-6 sm:py-5 space-y-4">
             {/* ── Transição Rápida de Etapas ── */}
             <div className="space-y-1.5">
               <Label className="text-xs font-semibold text-foreground">Etapa do Fluxo</Label>
-              <div className="grid grid-cols-2 sm:grid-cols-5 gap-1.5 p-1 rounded-xl border border-border bg-muted/20">
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-1.5 p-1 rounded-lg border border-border bg-muted/20">
                 {ASSISTENCIA_COLUMNS.map((col) => {
                   const isActive = status === col.id
                   return (
@@ -240,8 +240,9 @@ export function TicketEditor({
                       key={col.id}
                       type="button"
                       onClick={() => setStatus(col.id)}
+                      aria-pressed={isActive}
                       className={cn(
-                        "flex items-center justify-center gap-1.5 px-2.5 py-2 rounded-lg text-xs font-semibold transition-all cursor-pointer",
+                        "flex min-h-11 sm:min-h-10 items-center justify-center gap-1.5 px-2.5 py-2 rounded-md text-xs font-semibold transition-all cursor-pointer",
                         isActive
                           ? "bg-card text-foreground shadow-xs border border-border font-bold"
                           : "text-muted-foreground hover:text-foreground hover:bg-muted/40",
@@ -387,7 +388,7 @@ export function TicketEditor({
                   {selectedTags.length} selecionada(s)
                 </span>
               </div>
-              <div className="flex flex-wrap items-center gap-1.5 p-2 rounded-xl border border-border bg-muted/15 min-h-[42px]">
+              <div className="flex flex-wrap items-center gap-1.5 p-2 rounded-lg border border-border bg-muted/15 min-h-[42px]">
                 {tags.length > 0 ? (
                   tags.map((tag) => {
                     const isSelected = selectedTags.includes(tag.name)
@@ -421,7 +422,7 @@ export function TicketEditor({
               <Label className="text-xs font-semibold text-foreground">
                 Diagnóstico Técnico & Observações
               </Label>
-              <div className="rounded-xl border border-border overflow-hidden shadow-2xs bg-card">
+              <div className="rounded-lg border border-border overflow-hidden shadow-2xs bg-card">
                 <RichTextEditor
                   value={notes}
                   onChange={setNotes}
@@ -433,11 +434,11 @@ export function TicketEditor({
           </form>
 
           {/* ── Footer do Drawer ── */}
-          <SheetFooter className="p-4 border-t border-border bg-card flex flex-row items-center justify-end gap-2">
+          <SheetFooter className="shrink-0 px-4 py-3.5 sm:px-6 border-t border-border bg-muted/20 flex flex-row flex-wrap items-center justify-end gap-2">
             <Button
               type="button"
               variant="outline"
-              size="sm"
+              size="action"
               className="text-xs cursor-pointer"
               onClick={() => onOpenChange(false)}
               disabled={isSubmitting}
@@ -447,7 +448,7 @@ export function TicketEditor({
             <Button
               form="ticket-editor-form"
               type="submit"
-              size="sm"
+              size="action"
               className="text-xs gap-1.5 cursor-pointer"
               disabled={isSubmitting || !sku.trim()}
             >

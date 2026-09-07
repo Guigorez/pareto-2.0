@@ -161,7 +161,7 @@ export default function FinancePostingsPage() {
     };
 
     return (
-        <PageShell className="space-y-6">
+        <PageShell className="space-y-8">
             
             {/* ── 1. Top Header Executivo ── */}
             <PageHeader
@@ -184,6 +184,7 @@ export default function FinancePostingsPage() {
                             <SmartMonthPicker
                                 value={selectedMonth}
                                 onChange={(d) => setSelectedMonth(d)}
+                                appearance="action"
                             />
 
                             <Button
@@ -201,9 +202,9 @@ export default function FinancePostingsPage() {
                         <div className="relative">
                             <Button
                                 variant="outline"
-                                size="sm"
+                                size="action"
                                 onClick={() => setIsCategoryDropdownOpen(!isCategoryDropdownOpen)}
-                                className="h-8 px-3 text-xs font-medium bg-background border-border hover:bg-muted text-foreground rounded-lg shadow-2xs gap-1.5 cursor-pointer"
+                                className="px-3 text-xs font-medium bg-background border-border hover:bg-muted text-foreground rounded-lg shadow-2xs gap-1.5 cursor-pointer"
                             >
                                 <Tag className="w-3.5 h-3.5 text-muted-foreground" />
                                 <span>Categorias</span>
@@ -246,14 +247,14 @@ export default function FinancePostingsPage() {
 
                         {/* Primary New Posting Button */}
                         <Button
-                            size="sm"
+                            size="action"
                             onClick={() => {
                                 setIsCreateOpen(true);
                                 const params = new URLSearchParams(searchParams.toString());
                                 params.set("create", "true");
                                 router.push(`${window.location.pathname}?${params.toString()}`, { scroll: false });
                             }}
-                            className="h-8 px-3.5 gap-1.5 text-xs font-semibold shadow-2xs"
+                            className="px-3.5 gap-1.5 text-xs font-semibold shadow-2xs"
                         >
                             <Plus className="w-3.5 h-3.5" />
                             <span>Novo Lançamento</span>

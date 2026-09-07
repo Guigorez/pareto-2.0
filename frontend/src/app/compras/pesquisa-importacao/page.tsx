@@ -834,7 +834,7 @@ export default function QuickPurchasePage() {
         <PageShell className="space-y-6">
             
             <PageHeader
-                title="Pesquisa de Importação"
+                title="Pesquisa Rápida"
                 subtitle="Simule custos, ocupação e viabilidade por produto antes de iniciar a operação."
             />
 

@@ -15,7 +15,6 @@ import {
     MoreHorizontal, 
     ChevronLeft, 
     ChevronRight,
-    Check
 } from "lucide-react"
 import { cn } from "@/lib/utils"
 
@@ -23,6 +22,9 @@ import { useInventory } from "@/hooks/use-inventory"
 import { useProductProfileCatalog } from "@/hooks/use-product-profile"
 import { ManageGroupsDrawer } from "@/components/modules/inventory/ManageGroupsDrawer"
 import { Button } from "@/components/ui/button"
+import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuCheckboxItem } from "@/components/ui/dropdown-menu"
+import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from "@/components/ui/select"
+import { Switch } from "@/components/ui/switch"
 import { Input } from "@/components/ui/input"
 import { PageShell, PageHeader, KpiGrid, KpiCard, DataTableShell } from "@/components/layout/page"
 
@@ -59,7 +61,6 @@ export default function InventoryPage() {
     // Pagination, Selection & Sorting State
     const [currentPage, setCurrentPage] = useState(1)
     const [pageSize, setPageSize] = useState(10)
-    const [isPageSizeDropdownOpen, setIsPageSizeDropdownOpen] = useState(false)
     type SortField = 'name' | 'group' | 'stock' | 'cost' | 'cmv' | 'status'
     const [sortField, setSortField] = useState<SortField>('name')
     const [sortDirection, setSortDirection] = useState<'asc' | 'desc'>('asc')
@@ -191,60 +192,38 @@ export default function InventoryPage() {
                 actions={
                     <>
                         <Button 
-                            size="sm"
+                            size="action"
                             variant="outline"
                             onClick={() => setIsDrawerOpen(true)}
-                            className="min-h-11 sm:h-8 gap-1.5 px-3 text-xs font-medium bg-card border border-border shadow-2xs text-foreground hover:bg-muted/40 rounded-lg cursor-pointer"
+                            className="shadow-2xs"
                         >
                             <FolderTree className="w-3.5 h-3.5 text-muted-foreground" />
                             Gerenciar Grupos
                         </Button>
 
-                        {/* COLUNAS SELECTOR DROPDOWN */}
-                        <div className="relative">
-                            <Button 
-                                size="sm"
-                                variant="outline"
-                                onClick={() => setIsColumnsDropdownOpen(!isColumnsDropdownOpen)}
-                                className={cn(
-                                    "min-h-11 sm:h-8 gap-1.5 px-3 text-xs font-medium bg-card border border-border shadow-2xs text-foreground hover:bg-muted/40 rounded-lg cursor-pointer",
-                                    isColumnsDropdownOpen && "bg-muted/60"
-                                )}
-                            >
-                                <Columns3 className="w-3.5 h-3.5 text-muted-foreground" />
-                                Colunas
-                            </Button>
-
-                            {isColumnsDropdownOpen && (
-                                <>
-                                    <div 
-                                        className="fixed inset-0 z-20" 
-                                        onClick={() => setIsColumnsDropdownOpen(false)} 
-                                    />
-                                    <div className="absolute right-0 mt-1.5 w-44 bg-popover border border-border rounded-lg shadow-xl p-1.5 z-30 animate-in fade-in zoom-in-95 duration-150 text-popover-foreground">
-                                        {[
-                                            { key: 'product', label: 'Produto / SKU' },
-                                            { key: 'group', label: 'Grupo' },
-                                            { key: 'stock', label: 'Saldo Físico' },
-                                            { key: 'cost', label: 'Custo' },
-                                            { key: 'cmv', label: 'CMV' },
-                                            { key: 'status', label: 'Saúde' },
-                                        ].map(col => (
-                                            <button
-                                                key={col.key}
-                                                onClick={() => toggleColumn(col.key)}
-                                                className="w-full flex items-center justify-between px-3 py-2 text-xs font-medium text-popover-foreground hover:bg-muted rounded-md transition-colors select-none cursor-pointer"
-                                            >
-                                                <span>{col.label}</span>
-                                                {visibleColumns[col.key] && (
-                                                    <Check className="w-3.5 h-3.5 text-foreground stroke-[2.5]" />
-                                                )}
-                                            </button>
-                                        ))}
-                                    </div>
-                                </>
-                            )}
-                        </div>
+                        <DropdownMenu open={isColumnsDropdownOpen} onOpenChange={setIsColumnsDropdownOpen}>
+                            <DropdownMenuTrigger asChild>
+                                <Button size="action" variant="outline" className="shadow-2xs">
+                                    <Columns3 className="size-3.5" /> Colunas
+                                </Button>
+                            </DropdownMenuTrigger>
+                            <DropdownMenuContent align="end" className="w-48">
+                                {[
+                                    { key: 'product', label: 'Produto / SKU' },
+                                    { key: 'group', label: 'Grupo' },
+                                    { key: 'stock', label: 'Saldo Físico' },
+                                    { key: 'cost', label: 'Custo' },
+                                    { key: 'cmv', label: 'CMV' },
+                                    { key: 'status', label: 'Saúde' },
+                                ].map(col => (
+                                    <DropdownMenuCheckboxItem key={col.key} checked={visibleColumns[col.key]}
+                                        onCheckedChange={() => toggleColumn(col.key)} onSelect={event => event.preventDefault()}
+                                        className="text-xs">
+                                        {col.label}
+                                    </DropdownMenuCheckboxItem>
+                                ))}
+                            </DropdownMenuContent>
+                        </DropdownMenu>
                     </>
                 }
             />
@@ -287,20 +266,17 @@ export default function InventoryPage() {
                                     setSearchTerm(e.target.value)
                                     setCurrentPage(1)
                                 }}
-                                className="h-8 px-3 text-xs bg-background border border-border rounded-lg placeholder:text-muted-foreground text-foreground shadow-none w-full"
+                                className="h-11 md:h-10 text-xs"
+                                aria-label="Filtrar produtos"
                             />
                         </div>
 
                         {/* PRODUTOS OCULTOS - TOGGLE */}
-                        <label className="flex items-center gap-2 cursor-pointer group">
-                            <div className="relative">
-                                <input type="checkbox" className="sr-only" checked={showHidden} onChange={(e) => {
-                                    setShowHidden(e.target.checked)
-                                    setCurrentPage(1)
-                                }} />
-                                <div className={`block w-8 h-4.5 rounded-full transition-colors ${showHidden ? 'bg-primary' : 'bg-muted'}`}></div>
-                                <div className={`absolute left-0.5 top-0.5 bg-background w-3.5 h-3.5 rounded-full transition-transform ${showHidden ? 'translate-x-3.5' : 'translate-x-0'}`}></div>
-                            </div>
+                        <label className="flex min-h-11 md:min-h-10 items-center gap-2 cursor-pointer group">
+                            <Switch checked={showHidden} onCheckedChange={(checked) => {
+                                setShowHidden(checked)
+                                setCurrentPage(1)
+                            }} aria-label="Mostrar produtos ocultos" />
                             <span className="text-xs text-muted-foreground group-hover:text-foreground transition-colors flex items-center gap-1">
                                 {showHidden ? <Eye className="w-3.5 h-3.5" /> : <EyeOff className="w-3.5 h-3.5" />}
                                 Ocultos
@@ -313,48 +289,17 @@ export default function InventoryPage() {
                         {/* Rows per page */}
                         <div className="flex items-center gap-2">
                             <span>Rows per page</span>
-                            <div className="relative">
-                                <button 
-                                    type="button"
-                                    onClick={() => setIsPageSizeDropdownOpen(!isPageSizeDropdownOpen)}
-                                    className={cn(
-                                        "border px-2.5 py-1 rounded-md text-xs font-semibold flex items-center gap-1.5 transition-colors shadow-2xs cursor-pointer",
-                                        isPageSizeDropdownOpen 
-                                            ? "border-primary/40 bg-muted text-foreground" 
-                                            : "border-border bg-card text-foreground hover:bg-muted/50"
-                                    )}
-                                >
-                                    <span>{pageSize}</span>
-                                </button>
-
-                                {isPageSizeDropdownOpen && (
-                                    <>
-                                        <div 
-                                            className="fixed inset-0 z-20" 
-                                            onClick={() => setIsPageSizeDropdownOpen(false)} 
-                                        />
-                                        <div className="absolute left-0 bottom-full mb-1.5 w-24 bg-popover border border-border rounded-lg shadow-xl p-1 z-30 animate-in fade-in zoom-in-95 duration-150 text-popover-foreground">
-                                            {[5, 10, 25, 50].map((size) => (
-                                                <button
-                                                    key={size}
-                                                    type="button"
-                                                    onClick={() => {
-                                                        setPageSize(size)
-                                                        setCurrentPage(1)
-                                                        setIsPageSizeDropdownOpen(false)
-                                                    }}
-                                                    className="w-full flex items-center justify-between px-3 py-1.5 text-xs font-medium text-popover-foreground hover:bg-muted rounded-md transition-colors select-none cursor-pointer"
-                                                >
-                                                    <span>{size}</span>
-                                                    {pageSize === size && (
-                                                        <Check className="w-3.5 h-3.5 text-foreground stroke-[2.5]" />
-                                                    )}
-                                                </button>
-                                            ))}
-                                        </div>
-                                    </>
-                                )}
-                            </div>
+                            <Select value={String(pageSize)} onValueChange={(value) => {
+                                setPageSize(Number(value))
+                                setCurrentPage(1)
+                            }}>
+                                <SelectTrigger aria-label="Linhas por página" className="h-11 w-auto min-w-16 text-xs">
+                                    <SelectValue />
+                                </SelectTrigger>
+                                <SelectContent side="top">
+                                    {[5, 10, 25, 50].map(size => <SelectItem key={size} value={String(size)}>{size}</SelectItem>)}
+                                </SelectContent>
+                            </Select>
                         </div>
 
                         {/* Pagination info and buttons */}
@@ -372,7 +317,7 @@ export default function InventoryPage() {
                                 <button
                                     onClick={() => setCurrentPage(prev => Math.max(prev - 1, 1))}
                                     disabled={pageForDisplay === 1}
-                                    className="w-7 h-7 flex items-center justify-center rounded-lg border border-border hover:bg-muted text-foreground disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+                                    className="size-11 sm:size-[26px] flex items-center justify-center rounded-md border border-border hover:bg-muted text-foreground disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
                                     aria-label="Página anterior"
                                 >
                                     <ChevronLeft className="w-3.5 h-3.5" />
@@ -390,8 +335,9 @@ export default function InventoryPage() {
                                                 {showEllipsis && <span className="px-1 text-muted-foreground">...</span>}
                                                 <button
                                                     onClick={() => setCurrentPage(page)}
+                                                    aria-current={pageForDisplay === page ? "page" : undefined}
                                                     className={cn(
-                                                        "w-7 h-7 flex items-center justify-center rounded-lg text-xs font-medium transition-colors",
+                                                        "size-11 sm:size-[26px] flex items-center justify-center rounded-md text-xs font-medium transition-colors",
                                                         pageForDisplay === page
                                                             ? "border border-border bg-muted text-foreground font-bold"
                                                             : "border border-transparent hover:bg-muted text-muted-foreground hover:text-foreground"
@@ -407,7 +353,7 @@ export default function InventoryPage() {
                                 <button
                                     onClick={() => setCurrentPage(prev => Math.min(prev + 1, totalPages))}
                                     disabled={pageForDisplay >= totalPages}
-                                    className="w-7 h-7 flex items-center justify-center rounded-lg border border-border hover:bg-muted text-foreground disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+                                    className="size-11 sm:size-[26px] flex items-center justify-center rounded-md border border-border hover:bg-muted text-foreground disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
                                     aria-label="Próxima página"
                                 >
                                     <ChevronRight className="w-3.5 h-3.5" />
