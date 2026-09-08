@@ -33,13 +33,17 @@ type ServerEvent = OperationChatRealtimeEvent | {
 };
 
 const HEARTBEAT_INTERVAL_MS = 25_000;
+const PONG_TIMEOUT_MS = 10_000;
+const AUTH_TIMEOUT_MS = 8_000;
 const MAX_RECONNECT_DELAY_MS = 15_000;
 
 export function useOperationChatRealtime(
     operationId: number,
     onEvent: (event: OperationChatRealtimeEvent) => void,
+    onReconnect?: () => void,
 ) {
     const eventHandlerRef = useRef(onEvent);
+    const onReconnectRef = useRef(onReconnect);
     const [status, setStatus] = useState<OperationChatConnectionStatus>('connecting');
     const [onlineCount, setOnlineCount] = useState(0);
     const [reconnectNonce, setReconnectNonce] = useState(0);
@@ -47,6 +51,10 @@ export function useOperationChatRealtime(
     useEffect(() => {
         eventHandlerRef.current = onEvent;
     }, [onEvent]);
+
+    useEffect(() => {
+        onReconnectRef.current = onReconnect;
+    }, [onReconnect]);
 
     useEffect(() => {
         if (!operationId) {
@@ -59,15 +67,21 @@ export function useOperationChatRealtime(
         let socket: WebSocket | null = null;
         let reconnectTimer: ReturnType<typeof setTimeout> | null = null;
         let heartbeatTimer: ReturnType<typeof setInterval> | null = null;
+        let pongTimeoutTimer: ReturnType<typeof setTimeout> | null = null;
+        let authTimeoutTimer: ReturnType<typeof setTimeout> | null = null;
 
-        const clearHeartbeat = () => {
+        const clearTimers = () => {
             if (heartbeatTimer) clearInterval(heartbeatTimer);
             heartbeatTimer = null;
+            if (pongTimeoutTimer) clearTimeout(pongTimeoutTimer);
+            pongTimeoutTimer = null;
+            if (authTimeoutTimer) clearTimeout(authTimeoutTimer);
+            authTimeoutTimer = null;
         };
 
         const scheduleReconnect = () => {
             if (disposed || reconnectTimer) return;
-            clearHeartbeat();
+            clearTimers();
             setOnlineCount(0);
 
             if (document.visibilityState !== 'visible') {
@@ -104,6 +118,14 @@ export function useOperationChatRealtime(
                 if (disposed) return;
 
                 socket = new WebSocket(getOperationChatRealtimeUrl(operationId));
+
+                // Auth timeout
+                authTimeoutTimer = setTimeout(() => {
+                    if (socket && socket.readyState !== WebSocket.CLOSED) {
+                        socket.close(4408, 'Authentication timed out');
+                    }
+                }, AUTH_TIMEOUT_MS);
+
                 socket.addEventListener('open', () => {
                     socket?.send(JSON.stringify({
                         type: 'authenticate',
@@ -119,14 +141,38 @@ export function useOperationChatRealtime(
                         return;
                     }
 
+                    if (payload.type === 'pong') {
+                        if (pongTimeoutTimer) {
+                            clearTimeout(pongTimeoutTimer);
+                            pongTimeoutTimer = null;
+                        }
+                        return;
+                    }
+
                     if (payload.type === 'connection.ready') {
+                        if (authTimeoutTimer) {
+                            clearTimeout(authTimeoutTimer);
+                            authTimeoutTimer = null;
+                        }
+                        const wasReconnecting = reconnectAttempt > 0;
                         reconnectAttempt = 0;
                         setStatus('connected');
                         setOnlineCount(payload.online_count ?? 1);
-                        clearHeartbeat();
+                        clearTimers();
+
+                        // Notify onReconnect if this was a recovery
+                        if (wasReconnecting) {
+                            onReconnectRef.current?.();
+                        }
+
                         heartbeatTimer = setInterval(() => {
                             if (socket?.readyState === WebSocket.OPEN) {
                                 socket.send(JSON.stringify({ type: 'ping' }));
+                                if (pongTimeoutTimer) clearTimeout(pongTimeoutTimer);
+                                pongTimeoutTimer = setTimeout(() => {
+                                    // Pong not received within timeout - kill dead connection
+                                    socket?.close(4408, 'Heartbeat pong timeout');
+                                }, PONG_TIMEOUT_MS);
                             }
                         }, HEARTBEAT_INTERVAL_MS);
                         return;
@@ -158,22 +204,27 @@ export function useOperationChatRealtime(
                 socket.addEventListener('close', () => {
                     socket = null;
                     connecting = false;
+                    clearTimers();
                     scheduleReconnect();
                 });
             } catch {
                 connecting = false;
+                clearTimers();
                 scheduleReconnect();
             }
         };
 
         const handleVisibilityChange = () => {
-            if (
-                document.visibilityState === 'visible'
-                && (!socket || socket.readyState === WebSocket.CLOSED)
-            ) {
-                if (reconnectTimer) clearTimeout(reconnectTimer);
-                reconnectTimer = null;
-                void connect();
+            if (document.visibilityState === 'visible') {
+                if (!socket || socket.readyState === WebSocket.CLOSED) {
+                    if (reconnectTimer) clearTimeout(reconnectTimer);
+                    reconnectTimer = null;
+                    void connect();
+                } else if (socket.readyState === WebSocket.OPEN) {
+                    // Send immediate ping and sync
+                    socket.send(JSON.stringify({ type: 'ping' }));
+                    onReconnectRef.current?.();
+                }
             }
         };
 
@@ -184,7 +235,7 @@ export function useOperationChatRealtime(
             disposed = true;
             document.removeEventListener('visibilitychange', handleVisibilityChange);
             if (reconnectTimer) clearTimeout(reconnectTimer);
-            clearHeartbeat();
+            clearTimers();
             socket?.close(1000, 'Component unmounted');
         };
     }, [operationId, reconnectNonce]);

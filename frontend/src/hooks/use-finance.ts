@@ -41,6 +41,7 @@ const fetchPostings = async (filters: PostingFilters) => {
     if (filters.type) params.append("type", filters.type);
     if (filters.start_date) params.append("start_date", filters.start_date);
     if (filters.end_date) params.append("end_date", filters.end_date);
+    if (filters.date_basis) params.append("date_basis", filters.date_basis);
     if (filters.offset) params.append("offset", filters.offset.toString());
     if (filters.limit) params.append("limit", filters.limit.toString());
 

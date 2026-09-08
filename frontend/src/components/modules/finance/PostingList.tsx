@@ -333,7 +333,7 @@ export function PostingList({
                                 setSearchTerm(e.target.value);
                                 setCurrentPage(1);
                             }}
-                            className="h-11 sm:h-10 pl-8 pr-7 text-xs bg-card border border-border rounded-lg placeholder:text-muted-foreground text-foreground shadow-none w-full font-medium"
+                            className="h-11 sm:h-9 pl-8 pr-7 text-xs bg-card border border-border rounded-lg placeholder:text-muted-foreground text-foreground shadow-none w-full font-medium"
                         />
                         {searchTerm && (
                             <button
@@ -348,95 +348,109 @@ export function PostingList({
                     {/* Segmented Type Toggle [A Pagar / A Receber / Todos] */}
                     {onTabChange && (
                         <div className="flex items-center gap-1 bg-muted/40 p-0.5 rounded-lg border border-border">
-                            <button
+                            <Button
                                 type="button"
+                                variant="ghost"
+                                size="segmented"
                                 onClick={() => { onTabChange('payable'); setCurrentPage(1); }}
                                 className={cn(
-                                    "flex min-h-10 items-center px-3 text-xs font-semibold rounded-md transition-all cursor-pointer",
+                                    "font-semibold transition-all cursor-pointer",
                                     activeTab === 'payable'
                                         ? "bg-card text-foreground shadow-2xs"
                                         : "text-muted-foreground hover:text-foreground"
                                 )}
                             >
                                 A Pagar
-                            </button>
-                            <button
+                            </Button>
+                            <Button
                                 type="button"
+                                variant="ghost"
+                                size="segmented"
                                 onClick={() => { onTabChange('receivable'); setCurrentPage(1); }}
                                 className={cn(
-                                    "flex min-h-10 items-center px-3 text-xs font-semibold rounded-md transition-all cursor-pointer",
+                                    "font-semibold transition-all cursor-pointer",
                                     activeTab === 'receivable'
                                         ? "bg-card text-foreground shadow-2xs"
                                         : "text-muted-foreground hover:text-foreground"
                                 )}
                             >
                                 A Receber
-                            </button>
-                            <button
+                            </Button>
+                            <Button
                                 type="button"
+                                variant="ghost"
+                                size="segmented"
                                 onClick={() => { onTabChange('all'); setCurrentPage(1); }}
                                 className={cn(
-                                    "flex min-h-10 items-center px-3 text-xs font-semibold rounded-md transition-all cursor-pointer",
+                                    "font-semibold transition-all cursor-pointer",
                                     activeTab === 'all'
                                         ? "bg-card text-foreground shadow-2xs"
                                         : "text-muted-foreground hover:text-foreground"
                                 )}
                             >
                                 Todos
-                            </button>
+                            </Button>
                         </div>
                     )}
 
                     {/* Quick Status Filter Pills */}
                     <div className="flex items-center gap-1">
-                        <button
+                        <Button
                             type="button"
+                            variant="ghost"
+                            size="filter"
                             onClick={() => { setStatusFilter('all'); setCurrentPage(1); }}
                             className={cn(
-                                "px-2.5 py-1 rounded-lg text-xs font-medium transition-colors cursor-pointer border",
+                                "font-medium transition-colors cursor-pointer border",
                                 statusFilter === 'all'
                                     ? "bg-primary text-primary-foreground border-primary shadow-2xs"
                                     : "bg-card border-border text-muted-foreground hover:text-foreground"
                             )}
                         >
                             Todos
-                        </button>
-                        <button
+                        </Button>
+                        <Button
                             type="button"
+                            variant="ghost"
+                            size="filter"
                             onClick={() => { setStatusFilter('pending'); setCurrentPage(1); }}
                             className={cn(
-                                "px-2.5 py-1 rounded-lg text-xs font-medium transition-colors cursor-pointer border",
+                                "font-medium transition-colors cursor-pointer border",
                                 statusFilter === 'pending'
                                     ? "bg-primary text-primary-foreground border-primary shadow-2xs"
                                     : "bg-card border-border text-muted-foreground hover:text-foreground"
                             )}
                         >
                             Pendentes
-                        </button>
-                        <button
+                        </Button>
+                        <Button
                             type="button"
+                            variant="ghost"
+                            size="filter"
                             onClick={() => { setStatusFilter('overdue'); setCurrentPage(1); }}
                             className={cn(
-                                "px-2.5 py-1 rounded-lg text-xs font-medium transition-colors cursor-pointer border",
+                                "font-medium transition-colors cursor-pointer border",
                                 statusFilter === 'overdue'
                                     ? "bg-rose-600 text-white border-transparent shadow-2xs"
                                     : "bg-card border-border text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/30"
                             )}
                         >
                             Vencidos
-                        </button>
-                        <button
+                        </Button>
+                        <Button
                             type="button"
+                            variant="ghost"
+                            size="filter"
                             onClick={() => { setStatusFilter('paid'); setCurrentPage(1); }}
                             className={cn(
-                                "px-2.5 py-1 rounded-lg text-xs font-medium transition-colors cursor-pointer border",
+                                "font-medium transition-colors cursor-pointer border",
                                 statusFilter === 'paid'
                                     ? "bg-emerald-600 text-white border-transparent shadow-2xs"
                                     : "bg-card border-border text-emerald-600 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-950/30"
                             )}
                         >
                             Pagos
-                        </button>
+                        </Button>
                     </div>
                 </div>
 

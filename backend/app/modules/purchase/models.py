@@ -1,8 +1,7 @@
-
 from datetime import datetime
 from typing import List, Optional
 
-from sqlalchemy import Column, Index, JSON, Text
+from sqlalchemy import Column, Index, JSON, Text, UniqueConstraint
 from sqlmodel import Field, Relationship, SQLModel
 
 from app.core.time import utcnow
@@ -432,6 +431,15 @@ class OperationNote(SQLModel, table=True):
     mentions: str = Field(default="[]", sa_type=Text, description="JSON array of mentioned user IDs")
     created_at: datetime = Field(default_factory=utcnow)
     edited_at: Optional[datetime] = Field(default=None)
+    client_id: Optional[str] = Field(default=None, index=True, max_length=100, description="Client idempotency key")
+    __table_args__ = (
+        UniqueConstraint(
+            "operation_id",
+            "author_id",
+            "client_id",
+            name="uq_purchase_operation_notes_op_author_client",
+        ),
+    )
 
 # --- Supplier / Factory ---
 class SupplierFactoryBase(SQLModel):

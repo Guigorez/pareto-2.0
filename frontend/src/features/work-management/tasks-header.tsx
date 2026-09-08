@@ -16,6 +16,10 @@ export function TasksHeader({
   actions,
 }: TasksHeaderProps) {
   return (
-    <PageHeader title={title} actions={actions} className="mb-0 sm:mb-0" />
+    <PageHeader
+      title={title}
+      actions={actions}
+      className="mb-0 sm:mb-0 [&_[data-slot=button]:not([data-size^=icon]):not([data-size=xs])]:min-h-0 [&_[data-slot=select-trigger]]:min-h-0"
+    />
   )
 }

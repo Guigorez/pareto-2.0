@@ -10,6 +10,7 @@ from app.modules.tasks.models import (
     TaskChecklistTemplate,
     TaskChecklistTemplateItem,
     TaskDependency,
+    TaskResourceLink,
 )
 from app.modules.tasks.router import router
 
@@ -20,6 +21,7 @@ __all__ = [
     "TaskChecklistTemplate",
     "TaskChecklistTemplateItem",
     "TaskDependency",
+    "TaskResourceLink",
     "CalendarEvent",
     "router",
 ]

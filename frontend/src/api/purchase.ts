@@ -356,11 +356,18 @@ export interface OperationNote {
     operation_id: number;
     author_id: string;
     author_name: string;
+    author_avatar?: string | null;
     content: string;
     category: OperationNoteCategory;
     mentions: string;
     created_at: string;
     edited_at: string | null;
+    client_id?: string | null;
+}
+
+export interface OperationNoteCounts {
+    total: number;
+    categories: Record<OperationNoteCategory, number>;
 }
 
 export interface OperationChatRealtimeSession {
@@ -528,13 +535,81 @@ export async function deleteOperation(id: number, headers?: Record<string, strin
 
 // --- Operation Notes ---
 
-export async function getOperationNotes(operationId: number, headers?: Record<string, string>): Promise<OperationNote[]> {
-    const response = await api.get(`/purchase/operations/${operationId}/notes`, { headers });
+export interface GetOperationNotesOptions {
+    limit?: number;
+    before_id?: number;
+    since_id?: number;
+    category?: string;
+}
+
+export interface GetOperationNotesResult {
+    notes: OperationNote[];
+    hasMore: boolean;
+    oldestId: number | null;
+}
+
+export async function getOperationNotes(
+    operationId: number,
+    options?: GetOperationNotesOptions,
+    headers?: Record<string, string>,
+): Promise<OperationNote[]> {
+    const params = new URLSearchParams();
+    if (options?.limit) params.set('limit', String(options.limit));
+    if (options?.before_id) params.set('before_id', String(options.before_id));
+    if (options?.since_id !== undefined) params.set('since_id', String(options.since_id));
+    if (options?.category && options.category !== 'all') params.set('category', options.category);
+
+    const queryString = params.toString() ? `?${params.toString()}` : '';
+    const response = await api.get<OperationNote[]>(`/purchase/operations/${operationId}/notes${queryString}`, { headers });
     return response.data;
 }
 
-export async function createOperationNote(operationId: number, content: string, mentions: string = "[]", category: OperationNoteCategory = 'geral', headers?: Record<string, string>): Promise<OperationNote> {
-    const response = await api.post(`/purchase/operations/${operationId}/notes`, { content, mentions, category }, { headers });
+export async function getOperationNotesWithMeta(
+    operationId: number,
+    options?: GetOperationNotesOptions,
+    headers?: Record<string, string>,
+): Promise<GetOperationNotesResult> {
+    const params = new URLSearchParams();
+    if (options?.limit) params.set('limit', String(options.limit));
+    if (options?.before_id) params.set('before_id', String(options.before_id));
+    if (options?.since_id !== undefined) params.set('since_id', String(options.since_id));
+    if (options?.category && options.category !== 'all') params.set('category', options.category);
+
+    const queryString = params.toString() ? `?${params.toString()}` : '';
+    const response = await api.get<OperationNote[]>(`/purchase/operations/${operationId}/notes${queryString}`, { headers });
+    const hasMore = response.headers['x-has-more'] === 'true';
+    const oldestIdHeader = response.headers['x-oldest-id'];
+    const oldestId = oldestIdHeader ? Number(oldestIdHeader) : (response.data.length > 0 ? response.data[0].id : null);
+
+    return {
+        notes: response.data,
+        hasMore,
+        oldestId,
+    };
+}
+
+export async function getOperationNotesCounts(
+    operationId: number,
+    headers?: Record<string, string>,
+): Promise<OperationNoteCounts> {
+    const response = await api.get<OperationNoteCounts>(`/purchase/operations/${operationId}/notes/counts`, { headers });
+    return response.data;
+}
+
+export async function createOperationNote(
+    operationId: number,
+    content: string,
+    mentions: string = "[]",
+    category: OperationNoteCategory = 'geral',
+    clientId?: string,
+    headers?: Record<string, string>,
+): Promise<OperationNote> {
+    const response = await api.post(`/purchase/operations/${operationId}/notes`, {
+        content,
+        mentions,
+        category,
+        client_id: clientId,
+    }, { headers });
     return response.data;
 }
 
@@ -560,7 +635,7 @@ export function getOperationChatRealtimeUrl(operationId: number): string {
     return `${websocketBase}/purchase/operations/${operationId}/notes/ws`;
 }
 
-export async function getMentionableUsers(headers?: Record<string, string>): Promise<{ id: string, name: string, email: string }[]> {
+export async function getMentionableUsers(headers?: Record<string, string>): Promise<{ id: string, name: string, email: string, avatar?: string | null, nickname?: string | null }[]> {
     const response = await api.get(`/purchase/operations/users/mentionable`, { headers });
     return response.data;
 }

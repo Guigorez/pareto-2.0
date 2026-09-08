@@ -109,7 +109,14 @@ app.add_middleware(
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
-    expose_headers=["X-Total-Records", "X-Process-Time", "X-Request-ID"],
+    expose_headers=[
+        "X-Total-Records",
+        "X-Process-Time",
+        "X-Request-ID",
+        "X-Has-More",
+        "X-Oldest-Id",
+        "X-Newest-Id",
+    ],
 )
 
 # 3. Request correlation for logs, Sentry and audit events

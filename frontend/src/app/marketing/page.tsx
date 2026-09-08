@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import Link from "next/link";
 import dynamic from "next/dynamic";
 import {
   Bar,
@@ -32,6 +33,7 @@ import {
   Search,
   ShoppingBag,
   ShoppingCart,
+  Sparkles,
   TrendingDown,
 } from "lucide-react";
 import {
@@ -738,6 +740,17 @@ export default function MarketingPage() {
           </div>
 
           <div className="grid grid-cols-2 sm:flex sm:items-center gap-2 w-full sm:w-auto">
+            <Link href="/marketing/sandbox-modal" className="col-span-2 sm:col-span-1">
+              <Button
+                size="sm"
+                variant="outline"
+                className="w-full sm:w-auto min-h-11 sm:h-8 gap-1.5 px-3 text-xs font-semibold bg-primary/10 hover:bg-primary/20 text-primary border border-primary/25 shadow-2xs rounded-lg cursor-pointer"
+              >
+                <Sparkles className="w-3.5 h-3.5" />
+                <span>Sandbox Novo Modal IA</span>
+              </Button>
+            </Link>
+
             <Popover open={calendarOpen} onOpenChange={setCalendarOpen}>
               <PopoverTrigger asChild>
                 <Button

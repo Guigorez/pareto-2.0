@@ -1,9 +1,9 @@
 "use client";
 
-import { useState, useMemo } from "react";
+import { useState, useMemo, useEffect } from "react";
 import { PostingList } from "@/components/modules/finance/PostingList";
 import { PostingDetailModal } from "@/components/modules/finance/PostingDetailModal";
-import { usePostings } from "@/hooks/use-finance";
+import { usePostings, usePosting } from "@/hooks/use-finance";
 import { FinancialPosting } from "@/types/finance";
 import { useSearchParams, useRouter } from "next/navigation";
 import { CreatePostingSheet } from "@/components/modules/finance/CreatePostingSheet";
@@ -49,21 +49,47 @@ export default function FinancePostingsPage() {
     const [categoryModalMode, setCategoryModalMode] = useState<"create" | "list">("list");
     const [isCategoryDropdownOpen, setIsCategoryDropdownOpen] = useState(false);
 
-    // Selected Month & Type Filter
-    const [selectedMonth, setSelectedMonth] = useState<Date>(() => startOfMonth(new Date()));
-    const [activeTab, setActiveTab] = useState<"payable" | "receivable" | "all">("payable");
-
     const searchParams = useSearchParams();
     const router = useRouter();
 
+    const fromTaskId = searchParams.get("from_task_id");
+    const postingIdParam = searchParams.get("posting_id");
+    const startDateParam = searchParams.get("start_date");
+    const endDateParam = searchParams.get("end_date");
+    const dateBasisParam = searchParams.get("date_basis") as "due_date" | "competence_date" | "payment_date" | null;
+
+    const [isCustomRangeActive, setIsCustomRangeActive] = useState<boolean>(Boolean(startDateParam && endDateParam));
+
+    // Selected Month & Type Filter
+    const [selectedMonth, setSelectedMonth] = useState<Date>(() => {
+        if (startDateParam) {
+            const parsed = new Date(startDateParam + "T00:00:00");
+            if (!isNaN(parsed.getTime())) {
+                return startOfMonth(parsed);
+            }
+        }
+        return startOfMonth(new Date());
+    });
+    const [activeTab, setActiveTab] = useState<"payable" | "receivable" | "all">("payable");
+
+    const dateBasisLabel = dateBasisParam === "competence_date"
+        ? "Competência"
+        : dateBasisParam === "payment_date"
+            ? "Liquidação"
+            : "Vencimento";
+
     const dateRange = useMemo(() => {
+        if (isCustomRangeActive && startDateParam && endDateParam) {
+            return { start_date: startDateParam, end_date: endDateParam };
+        }
         const start = format(startOfMonth(selectedMonth), "yyyy-MM-dd");
         const end = format(endOfMonth(selectedMonth), "yyyy-MM-dd");
         return { start_date: start, end_date: end };
-    }, [selectedMonth]);
+    }, [isCustomRangeActive, selectedMonth, startDateParam, endDateParam]);
 
     const { data: monthPostings = [], isLoading, error } = usePostings({
         ...dateRange,
+        date_basis: dateBasisParam || "due_date",
         limit: 2000,
     });
 
@@ -131,6 +157,22 @@ export default function FinancePostingsPage() {
         };
     }, [monthPostings]);
 
+    const parsedPostingId = useMemo(() => {
+        if (!postingIdParam) return null;
+        const val = parseInt(postingIdParam, 10);
+        return isNaN(val) ? null : val;
+    }, [postingIdParam]);
+
+    const isPostingInMonth = useMemo(() => {
+        if (!parsedPostingId) return false;
+        return monthPostings.some(p => p.id === parsedPostingId);
+    }, [parsedPostingId, monthPostings]);
+
+    const { data: individualPosting } = usePosting(
+        parsedPostingId || 0,
+        Boolean(parsedPostingId && !isPostingInMonth && !isLoading)
+    );
+
     const isCreateOpenFromUrl = searchParams.get("create") === "true";
 
     const handleSelectPosting = (posting: FinancialPosting) => {
@@ -143,6 +185,20 @@ export default function FinancePostingsPage() {
         setIsEditOpen(true);
     };
 
+    const handleCloseDetail = (open: boolean) => {
+        setIsDetailOpen(open);
+        if (!open) {
+            setSelectedPosting(null);
+            if (postingIdParam) {
+                const params = new URLSearchParams(searchParams.toString());
+                params.delete("posting_id");
+                const newQuery = params.toString();
+                const newUrl = newQuery ? `${window.location.pathname}?${newQuery}` : window.location.pathname;
+                window.history.replaceState(null, "", newUrl);
+            }
+        }
+    };
+
     const handleCloseCreate = (open: boolean) => {
         setIsCreateOpen(open);
         if (!open) {
@@ -153,16 +209,67 @@ export default function FinancePostingsPage() {
     };
 
     const handlePrevMonth = () => {
+        setIsCustomRangeActive(false);
         setSelectedMonth(prev => subMonths(prev, 1));
     };
 
     const handleNextMonth = () => {
+        setIsCustomRangeActive(false);
         setSelectedMonth(prev => addMonths(prev, 1));
     };
+
+    // Auto-align month if start_date changes in URL
+    useEffect(() => {
+        if (startDateParam) {
+            const parsed = new Date(startDateParam + "T00:00:00");
+            if (!isNaN(parsed.getTime())) {
+                setSelectedMonth(startOfMonth(parsed));
+            }
+        }
+    }, [startDateParam]);
+
+    // Auto-open posting detail if posting_id parameter is passed
+    useEffect(() => {
+        if (parsedPostingId && !selectedPosting && !isDetailOpen && !isEditOpen) {
+            const found = monthPostings.find(p => p.id === parsedPostingId);
+            if (found) {
+                setSelectedPosting(found);
+                setIsDetailOpen(true);
+            } else if (individualPosting) {
+                setSelectedPosting(individualPosting);
+                setIsDetailOpen(true);
+            }
+        }
+    }, [parsedPostingId, monthPostings, individualPosting, selectedPosting, isDetailOpen, isEditOpen]);
 
     return (
         <PageShell className="space-y-8">
             
+            {/* Contextual navigation banner when returning from a task */}
+            {fromTaskId && (
+                <div className="flex items-center justify-between p-3.5 px-4 bg-primary/10 border border-primary/25 rounded-xl text-sm flex-wrap gap-3">
+                    <div className="flex items-center gap-2.5 flex-wrap">
+                        <AlertCircle className="h-4 w-4 text-primary shrink-0" />
+                        <span className="text-foreground">
+                            Conferindo lançamento vinculado à tarefa <strong>#{fromTaskId}</strong>.
+                        </span>
+                        {isCustomRangeActive && startDateParam && endDateParam && (
+                            <span className="text-xs font-medium px-2 py-0.5 rounded-md bg-primary/20 text-primary border border-primary/30">
+                                Recorte ativo da tarefa: {startDateParam} até {endDateParam} ({dateBasisLabel})
+                            </span>
+                        )}
+                    </div>
+                    <Button
+                        variant="outline"
+                        size="sm"
+                        className="h-8 text-xs bg-background hover:bg-muted font-medium cursor-pointer"
+                        onClick={() => router.push(`/tarefas?task_id=${fromTaskId}`)}
+                    >
+                        ← Voltar à Tarefa #{fromTaskId}
+                    </Button>
+                </div>
+            )}
+
             {/* ── 1. Top Header Executivo ── */}
             <PageHeader
                 title="Gestão de Lançamentos"
@@ -183,7 +290,10 @@ export default function FinancePostingsPage() {
                             
                             <SmartMonthPicker
                                 value={selectedMonth}
-                                onChange={(d) => setSelectedMonth(d)}
+                                onChange={(d) => {
+                                    setIsCustomRangeActive(false);
+                                    setSelectedMonth(d);
+                                }}
                                 appearance="action"
                             />
 
@@ -321,7 +431,7 @@ export default function FinancePostingsPage() {
             <PostingDetailModal
                 posting={selectedPosting}
                 open={isDetailOpen}
-                onOpenChange={setIsDetailOpen}
+                onOpenChange={handleCloseDetail}
             />
 
             <CreatePostingSheet

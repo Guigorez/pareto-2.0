@@ -405,6 +405,7 @@ async def submit_task_review(
             actor_id=actor["id"],
             actor_role=actor["role"],
             actor_teams=actor["team_ids"],
+            actor_is_superuser=actor.get("is_superuser", False),
             organization_access=actor.get("organization_access"),
         )
     except PermissionError as exc:
@@ -510,6 +511,7 @@ async def decide_task_approval(
             decision.reason,
             actor_id=actor["id"],
             actor_role=actor["role"],
+            actor_is_superuser=actor.get("is_superuser", False),
             organization_access=actor.get("organization_access"),
         )
     except PermissionError as exc:

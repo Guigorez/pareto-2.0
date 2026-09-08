@@ -4,14 +4,20 @@ import { Fragment, useState } from "react"
 import { keepPreviousData, useQuery } from "@tanstack/react-query"
 import {
   Bot,
+  Check,
   CheckCircle2,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
+  ChevronUp,
   CircleAlert,
   Clock3,
+  Copy,
   Database,
   Filter,
   RefreshCw,
+  RotateCcw,
+  Search,
   ShieldAlert,
   UserRound,
   XCircle,
@@ -19,6 +25,7 @@ import {
 
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
+import { Input } from "@/components/ui/input"
 import {
   Table,
   TableBody,
@@ -30,6 +37,8 @@ import {
 import { PERMISSIONS } from "@/config/permissions"
 import { useRBAC } from "@/hooks/useRBAC"
 import api from "@/services/api"
+import { toast } from "sonner"
+import { cn } from "@/lib/utils"
 
 type JsonObject = Record<string, unknown>
 
@@ -89,18 +98,30 @@ function formatJson(value: JsonObject | null) {
 
 function outcomeMeta(outcome: AuditEvent["outcome"]) {
   if (outcome === "success") {
-    return { label: "Sucesso", variant: "secondary" as const, icon: CheckCircle2 }
+    return {
+      label: "Sucesso",
+      className: "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20",
+      icon: CheckCircle2,
+    }
   }
   if (outcome === "denied") {
-    return { label: "Negado", variant: "destructive" as const, icon: ShieldAlert }
+    return {
+      label: "Negado",
+      className: "bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/20",
+      icon: ShieldAlert,
+    }
   }
-  return { label: "Falhou", variant: "destructive" as const, icon: XCircle }
+  return {
+    label: "Falhou",
+    className: "bg-rose-500/10 text-rose-600 dark:text-rose-400 border-rose-500/20",
+    icon: XCircle,
+  }
 }
 
 function actorMeta(actorType: string) {
-  if (actorType === "agent") return { label: "Agente", icon: Bot }
+  if (actorType === "agent") return { label: "Agente IA", icon: Bot }
   if (actorType === "system" || actorType === "cron") {
-    return { label: actorType === "cron" ? "Rotina" : "Sistema", icon: Database }
+    return { label: actorType === "cron" ? "Rotina Cron" : "Sistema", icon: Database }
   }
   return { label: actorType === "integration" ? "Integração" : "Usuário", icon: UserRound }
 }
@@ -112,6 +133,9 @@ export function AuditSettings() {
   const [beforeId, setBeforeId] = useState<number | undefined>()
   const [cursorHistory, setCursorHistory] = useState<Array<number | undefined>>([])
   const [expandedId, setExpandedId] = useState<number | null>(null)
+  const [copiedId, setCopiedId] = useState<string | null>(null)
+
+  const hasActiveFilters = Object.values(filters).some(Boolean)
 
   const eventsQuery = useQuery({
     queryKey: ["audit-events", filters, beforeId],
@@ -135,6 +159,20 @@ export function AuditSettings() {
     setExpandedId(null)
   }
 
+  const resetFilters = () => {
+    setFilters(initialFilters)
+    setBeforeId(undefined)
+    setCursorHistory([])
+    setExpandedId(null)
+  }
+
+  const handleCopyRequestId = (requestId: string) => {
+    navigator.clipboard.writeText(requestId)
+    setCopiedId(requestId)
+    toast.success("Request ID copiado para a área de transferência.")
+    setTimeout(() => setCopiedId(null), 2000)
+  }
+
   const goNext = () => {
     const nextCursor = eventsQuery.data?.next_cursor
     if (nextCursor == null) return
@@ -153,13 +191,13 @@ export function AuditSettings() {
 
   if (!canView) {
     return (
-      <section className="rounded-xl border border-amber-200 bg-amber-50/70 p-5 text-amber-950 shadow-2xs">
+      <section className="rounded-xl border border-amber-500/20 bg-amber-500/5 p-5 text-foreground shadow-2xs">
         <div className="flex items-start gap-3">
-          <ShieldAlert className="mt-0.5 size-5 shrink-0 text-amber-600" />
+          <ShieldAlert className="mt-0.5 size-5 shrink-0 text-amber-600 dark:text-amber-400" />
           <div>
-            <h2 className="font-semibold">Auditoria restrita</h2>
-            <p className="mt-1 text-sm text-amber-800">
-              Esta área exige a permissão Sistema / Auditoria. Solicite acesso a um administrador.
+            <h2 className="font-semibold text-sm">Acesso à Auditoria Restrito</h2>
+            <p className="mt-1 text-xs text-muted-foreground leading-relaxed">
+              Esta área exige a permissão Sistema / Auditoria. Solicite acesso ao administrador da sua organização.
             </p>
           </div>
         </div>
@@ -171,16 +209,18 @@ export function AuditSettings() {
 
   return (
     <section className="space-y-5 rounded-xl border border-border bg-card p-5 shadow-2xs">
-      <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <div className="flex items-center gap-2.5">
-            <h2 className="text-lg font-bold tracking-tight">Auditoria do sistema</h2>
-            <Badge variant="secondary" className="gap-1.5">
+            <h2 className="text-base font-bold tracking-tight text-foreground">
+              Auditoria do Sistema
+            </h2>
+            <Badge variant="outline" className="gap-1.5 text-[10px] font-mono border-muted-foreground/30">
               <ShieldAlert className="size-3" /> SOMENTE LEITURA
             </Badge>
           </div>
-          <p className="mt-1 max-w-2xl text-sm text-muted-foreground">
-            Consulte quem alterou dados importantes, o resultado da ação e a requisição que originou o evento.
+          <p className="mt-1 text-xs text-muted-foreground">
+            Trilha de auditoria imutável registrando alterações em entidades sensíveis, origens de chamada e atores.
           </p>
         </div>
         <Button
@@ -189,93 +229,134 @@ export function AuditSettings() {
           size="sm"
           onClick={() => eventsQuery.refetch()}
           disabled={eventsQuery.isFetching}
+          className="gap-2 h-9 shrink-0"
         >
-          <RefreshCw className={eventsQuery.isFetching ? "animate-spin" : ""} /> Atualizar
+          <RefreshCw className={cn("size-3.5", eventsQuery.isFetching && "animate-spin")} />
+          Atualizar
         </Button>
       </div>
 
-      <div className="grid gap-3 rounded-lg border border-border bg-muted/20 p-3 sm:grid-cols-2 lg:grid-cols-4">
-        <label className="space-y-1.5 text-xs font-medium">
-          Ação
-          <input
-            value={filters.action}
-            onChange={(event) => updateFilter("action", event.target.value)}
-            placeholder="ex.: finance.posting_updated"
-            className="h-8 w-full rounded-md border border-input bg-background px-2.5 text-xs font-normal outline-none focus-visible:ring-2 focus-visible:ring-ring"
-          />
-        </label>
-        <label className="space-y-1.5 text-xs font-medium">
-          Ator
-          <select
-            value={filters.actor_type}
-            onChange={(event) => updateFilter("actor_type", event.target.value)}
-            className="h-8 w-full rounded-md border border-input bg-background px-2.5 text-xs font-normal outline-none focus-visible:ring-2 focus-visible:ring-ring"
-          >
-            <option value="">Todos os atores</option>
-            <option value="user">Usuário</option>
-            <option value="agent">Agente</option>
-            <option value="system">Sistema</option>
-            <option value="cron">Rotina</option>
-            <option value="integration">Integração</option>
-          </select>
-        </label>
-        <label className="space-y-1.5 text-xs font-medium">
-          Resultado
-          <select
-            value={filters.outcome}
-            onChange={(event) => updateFilter("outcome", event.target.value)}
-            className="h-8 w-full rounded-md border border-input bg-background px-2.5 text-xs font-normal outline-none focus-visible:ring-2 focus-visible:ring-ring"
-          >
-            <option value="">Todos os resultados</option>
-            <option value="success">Sucesso</option>
-            <option value="denied">Negado</option>
-            <option value="failed">Falhou</option>
-          </select>
-        </label>
-        <label className="space-y-1.5 text-xs font-medium">
-          Request ID
-          <input
-            value={filters.request_id}
-            onChange={(event) => updateFilter("request_id", event.target.value)}
-            placeholder="cole um request_id"
-            className="h-8 w-full rounded-md border border-input bg-background px-2.5 text-xs font-normal outline-none focus-visible:ring-2 focus-visible:ring-ring"
-          />
-        </label>
+      {/* Structured Filter Bar */}
+      <div className="rounded-xl border border-border bg-muted/20 p-3.5 space-y-3">
+        <div className="flex items-center justify-between">
+          <span className="text-xs font-semibold text-foreground flex items-center gap-1.5">
+            <Filter className="size-3.5 text-muted-foreground" />
+            Filtros de Trilha
+          </span>
+          {hasActiveFilters && (
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={resetFilters}
+              className="h-7 text-xs text-muted-foreground hover:text-foreground gap-1 px-2"
+            >
+              <RotateCcw className="size-3" />
+              Limpar filtros
+            </Button>
+          )}
+        </div>
+
+        <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="space-y-1">
+            <label className="text-[11px] font-medium text-muted-foreground">
+              Ação
+            </label>
+            <Input
+              value={filters.action}
+              onChange={(event) => updateFilter("action", event.target.value)}
+              placeholder="ex: finance.posting_updated"
+              className="h-8.5 text-xs bg-background"
+            />
+          </div>
+
+          <div className="space-y-1">
+            <label className="text-[11px] font-medium text-muted-foreground">
+              Tipo de Ator
+            </label>
+            <select
+              value={filters.actor_type}
+              onChange={(event) => updateFilter("actor_type", event.target.value)}
+              className="h-8.5 w-full rounded-md border border-input bg-background px-2.5 text-xs outline-none focus-visible:ring-2 focus-visible:ring-ring text-foreground"
+            >
+              <option value="">Todos os atores</option>
+              <option value="user">Usuário</option>
+              <option value="agent">Agente IA</option>
+              <option value="system">Sistema</option>
+              <option value="cron">Rotina Cron</option>
+              <option value="integration">Integração</option>
+            </select>
+          </div>
+
+          <div className="space-y-1">
+            <label className="text-[11px] font-medium text-muted-foreground">
+              Resultado
+            </label>
+            <select
+              value={filters.outcome}
+              onChange={(event) => updateFilter("outcome", event.target.value)}
+              className="h-8.5 w-full rounded-md border border-input bg-background px-2.5 text-xs outline-none focus-visible:ring-2 focus-visible:ring-ring text-foreground"
+            >
+              <option value="">Todos os resultados</option>
+              <option value="success">Sucesso</option>
+              <option value="denied">Negado</option>
+              <option value="failed">Falhou</option>
+            </select>
+          </div>
+
+          <div className="space-y-1">
+            <label className="text-[11px] font-medium text-muted-foreground">
+              Request ID
+            </label>
+            <Input
+              value={filters.request_id}
+              onChange={(event) => updateFilter("request_id", event.target.value)}
+              placeholder="UUID ou ID da requisição"
+              className="h-8.5 text-xs font-mono bg-background"
+            />
+          </div>
+        </div>
       </div>
 
       {eventsQuery.isError ? (
-        <div className="flex items-center justify-between gap-3 rounded-lg border border-rose-200 bg-rose-50 p-4 text-sm text-rose-800">
-          <span className="inline-flex items-center gap-2">
-            <CircleAlert className="size-4" /> Não foi possível carregar a auditoria.
+        <div className="flex items-center justify-between gap-3 rounded-xl border border-destructive/20 bg-destructive/5 p-4 text-sm text-foreground">
+          <span className="inline-flex items-center gap-2 text-destructive">
+            <CircleAlert className="size-4" /> Não foi possível carregar a lista de eventos.
           </span>
           <Button type="button" variant="outline" size="sm" onClick={() => eventsQuery.refetch()}>
             Tentar novamente
           </Button>
         </div>
       ) : (
-        <div className="overflow-hidden rounded-lg border border-border">
+        <div className="overflow-hidden rounded-xl border border-border">
           <Table>
             <TableHeader>
               <TableRow className="bg-muted/30 hover:bg-muted/30">
-                <TableHead>Ação</TableHead>
+                <TableHead className="w-[220px]">Ação / Evento</TableHead>
                 <TableHead>Ator</TableHead>
                 <TableHead>Entidade</TableHead>
                 <TableHead>Resultado</TableHead>
                 <TableHead>Quando</TableHead>
-                <TableHead>Request ID</TableHead>
+                <TableHead className="text-right">Request ID</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {eventsQuery.isPending ? (
                 <TableRow>
-                  <TableCell colSpan={6} className="h-24 text-center text-muted-foreground">
-                    Carregando eventos…
+                  <TableCell colSpan={6} className="h-32 text-center text-muted-foreground">
+                    <div className="flex flex-col items-center justify-center gap-2">
+                      <RefreshCw className="size-4 animate-spin text-muted-foreground" />
+                      <span className="text-xs">Carregando eventos de auditoria...</span>
+                    </div>
                   </TableCell>
                 </TableRow>
               ) : events.length === 0 ? (
                 <TableRow>
-                  <TableCell colSpan={6} className="h-24 text-center text-muted-foreground">
-                    Nenhum evento encontrado com esses filtros.
+                  <TableCell colSpan={6} className="h-32 text-center text-muted-foreground">
+                    <div className="flex flex-col items-center justify-center gap-1">
+                      <Search className="size-5 text-muted-foreground/60 mb-1" />
+                      <p className="text-xs font-medium text-foreground">Nenhum evento encontrado</p>
+                      <p className="text-[11px]">Tente redefinir os filtros acima.</p>
+                    </div>
                   </TableCell>
                 </TableRow>
               ) : (
@@ -285,76 +366,111 @@ export function AuditSettings() {
                   const OutcomeIcon = outcome.icon
                   const ActorIcon = actor.icon
                   const expanded = expandedId === event.id
+                  const isCopied = copiedId === event.request_id
+
                   return (
                     <Fragment key={event.id}>
-                      <TableRow>
+                      <TableRow className={cn("transition-colors", expanded && "bg-muted/30")}>
                         <TableCell>
                           <button
                             type="button"
                             onClick={() => setExpandedId(expanded ? null : event.id)}
-                            className="text-left font-semibold text-foreground hover:text-primary"
+                            className="group flex items-center gap-1.5 text-left font-semibold text-foreground hover:text-primary transition-colors"
                             aria-expanded={expanded}
                           >
-                            <span className="block">{event.action}</span>
-                            <span className="text-[11px] font-normal text-muted-foreground">
-                              {expanded ? "Ocultar detalhes" : "Ver detalhes"}
-                            </span>
+                            {expanded ? (
+                              <ChevronUp className="size-3.5 text-muted-foreground shrink-0" />
+                            ) : (
+                              <ChevronDown className="size-3.5 text-muted-foreground shrink-0 group-hover:text-primary" />
+                            )}
+                            <div>
+                              <span className="block text-xs font-mono text-foreground group-hover:text-primary">
+                                {event.action}
+                              </span>
+                              <span className="text-[10px] font-normal text-muted-foreground">
+                                {expanded ? "Ocultar detalhes" : "Ver payload e diff"}
+                              </span>
+                            </div>
                           </button>
                         </TableCell>
                         <TableCell>
-                          <span className="inline-flex items-center gap-1.5">
+                          <span className="inline-flex items-center gap-1.5 text-xs font-medium text-foreground">
                             <ActorIcon className="size-3.5 text-muted-foreground" />
                             <span>{event.actor_name_snapshot || actor.label}</span>
                           </span>
                           {event.actor_id && (
-                            <span className="mt-0.5 block text-[11px] text-muted-foreground">{event.actor_id}</span>
+                            <span className="mt-0.5 block text-[10px] font-mono text-muted-foreground">{event.actor_id}</span>
                           )}
                         </TableCell>
                         <TableCell>
-                          <span className="block font-medium">{event.entity_type}</span>
+                          <span className="block text-xs font-medium text-foreground">{event.entity_type}</span>
                           <span className="text-[11px] text-muted-foreground">
                             {event.entity_label_snapshot || event.entity_id || "—"}
                           </span>
                         </TableCell>
                         <TableCell>
-                          <Badge variant={outcome.variant}>
-                            <OutcomeIcon /> {outcome.label}
+                          <Badge variant="outline" className={cn("gap-1 text-[11px] font-medium", outcome.className)}>
+                            <OutcomeIcon className="size-3" /> {outcome.label}
                           </Badge>
                         </TableCell>
                         <TableCell>
-                          <span className="inline-flex items-center gap-1.5 text-muted-foreground">
-                            <Clock3 className="size-3.5" /> {formatDate(event.occurred_at)}
+                          <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground font-mono tabular-nums">
+                            <Clock3 className="size-3 text-muted-foreground" /> {formatDate(event.occurred_at)}
                           </span>
                         </TableCell>
-                        <TableCell className="max-w-[180px] truncate font-mono text-[11px] text-muted-foreground">
-                          {event.request_id || "—"}
+                        <TableCell className="text-right">
+                          {event.request_id ? (
+                            <button
+                              type="button"
+                              onClick={() => handleCopyRequestId(event.request_id!)}
+                              title="Copiar Request ID"
+                              className="inline-flex items-center gap-1.5 font-mono text-[11px] text-muted-foreground hover:text-foreground transition-colors group py-0.5 px-1.5 rounded hover:bg-muted"
+                            >
+                              <span className="max-w-[120px] truncate">{event.request_id}</span>
+                              {isCopied ? (
+                                <Check className="size-3 text-emerald-500" />
+                              ) : (
+                                <Copy className="size-3 opacity-40 group-hover:opacity-100 transition-opacity" />
+                              )}
+                            </button>
+                          ) : (
+                            <span className="text-xs text-muted-foreground">—</span>
+                          )}
                         </TableCell>
                       </TableRow>
+
                       {expanded && (
-                        <TableRow className="bg-muted/10 hover:bg-muted/10">
-                          <TableCell colSpan={6} className="whitespace-normal">
+                        <TableRow className="bg-muted/15 hover:bg-muted/15 border-t-0">
+                          <TableCell colSpan={6} className="p-4 whitespace-normal">
                             <div className="grid gap-4 text-xs lg:grid-cols-3">
-                              <div>
-                                <p className="mb-1 font-semibold">Alterações</p>
-                                <pre className="max-h-52 overflow-auto rounded-md bg-muted p-2 text-[11px] leading-relaxed">
+                              <div className="space-y-1.5">
+                                <p className="text-xs font-semibold text-foreground">Alterações Registradas (Diff)</p>
+                                <pre className="max-h-56 overflow-auto rounded-lg border border-border bg-background p-3 text-[11px] leading-relaxed font-mono text-foreground">
                                   {formatJson(event.changes)}
                                 </pre>
                               </div>
-                              <div>
-                                <p className="mb-1 font-semibold">Metadados</p>
-                                <pre className="max-h-52 overflow-auto rounded-md bg-muted p-2 text-[11px] leading-relaxed">
+
+                              <div className="space-y-1.5">
+                                <p className="text-xs font-semibold text-foreground">Metadados de Contexto</p>
+                                <pre className="max-h-56 overflow-auto rounded-lg border border-border bg-background p-3 text-[11px] leading-relaxed font-mono text-foreground">
                                   {formatJson(event.metadata)}
                                 </pre>
                               </div>
-                              <div className="space-y-2">
+
+                              <div className="space-y-3 rounded-lg border border-border bg-background p-3.5">
                                 <div>
-                                  <p className="font-semibold">Motivo</p>
-                                  <p className="mt-1 text-muted-foreground">{event.reason || "Não informado"}</p>
+                                  <p className="text-xs font-semibold text-foreground">Motivo / Justificativa</p>
+                                  <p className="mt-1 text-xs text-muted-foreground">
+                                    {event.reason || "Nenhum motivo informado"}
+                                  </p>
                                 </div>
-                                <div>
-                                  <p className="font-semibold">Deploy / origem</p>
-                                  <p className="mt-1 text-muted-foreground">
-                                    {event.deployment_sha || "—"} · {event.source_client}
+                                <div className="border-t border-border pt-2.5">
+                                  <p className="text-xs font-semibold text-foreground">Deploy & Origem</p>
+                                  <p className="mt-1 text-xs text-muted-foreground font-mono">
+                                    SHA: {event.deployment_sha || "—"}
+                                  </p>
+                                  <p className="mt-0.5 text-xs text-muted-foreground">
+                                    Cliente: {event.source_client}
                                   </p>
                                 </div>
                               </div>
@@ -371,19 +487,34 @@ export function AuditSettings() {
         </div>
       )}
 
-      <div className="flex items-center justify-between gap-3 border-t border-border pt-3">
+      <div className="flex flex-col sm:flex-row items-center justify-between gap-3 border-t border-border pt-3">
         <div className="inline-flex items-center gap-2 text-xs text-muted-foreground">
           <Filter className="size-3.5" /> Mostrando até 50 eventos por página
         </div>
         <div className="flex items-center gap-2">
-          <Button type="button" variant="outline" size="sm" onClick={goPrevious} disabled={cursorHistory.length === 0 || eventsQuery.isFetching}>
-            <ChevronLeft /> Anteriores
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={goPrevious}
+            disabled={cursorHistory.length === 0 || eventsQuery.isFetching}
+            className="gap-1.5 h-8 text-xs"
+          >
+            <ChevronLeft className="size-3.5" /> Anteriores
           </Button>
-          <Button type="button" variant="outline" size="sm" onClick={goNext} disabled={!eventsQuery.data?.next_cursor || eventsQuery.isFetching}>
-            Mais antigos <ChevronRight />
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={goNext}
+            disabled={!eventsQuery.data?.next_cursor || eventsQuery.isFetching}
+            className="gap-1.5 h-8 text-xs"
+          >
+            Mais antigos <ChevronRight className="size-3.5" />
           </Button>
         </div>
       </div>
     </section>
   )
 }
+
