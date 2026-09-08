@@ -1,9 +1,44 @@
 import math
+import json
+
+def round_excel(val: float, decimals: int = 2) -> float:
+    factor = 10 ** decimals
+    return math.floor(val * factor + 0.5) / factor
 
 def calculate_siscomex(num_items: int) -> float:
     if num_items <= 1: return 214.50
     elif num_items == 2: return 246.00
     return 246.00 + ((num_items - 2) * 31.50)
+
+def resolve_channel_commission_rules(
+    channel_key: str,
+    sale_price: float,
+    parsed_rules_by_channel: dict,
+    default_comm_rate: float,
+    default_fixed_fee: float,
+) -> tuple[float, float, float]:
+    """
+    Given channel_key ('shopee', 'mercado_livre', 'amazon', 'magalu'),
+    item sale price, and pre-parsed rules dict:
+    Resolves (commission_rate, fixed_fee, pix_subsidy_rate).
+    If no rule matches or no rules exist, returns (default_comm_rate, default_fixed_fee, 0.0).
+    """
+    rules = parsed_rules_by_channel.get(channel_key.lower()) if parsed_rules_by_channel else None
+    if not rules or sale_price <= 0:
+        return default_comm_rate, default_fixed_fee, 0.0
+
+    for rule in rules:
+        min_p = rule.get("minPrice")
+        max_p = rule.get("maxPrice")
+        above_min = (min_p is None or sale_price >= (float(min_p) - 1e-5))
+        below_max = (max_p is None or sale_price <= (float(max_p) + 1e-5))
+        if above_min and below_max:
+            comm_pct = (float(rule.get("percent", 0.0)) / 100.0) if rule.get("percent") is not None else default_comm_rate
+            fixed = float(rule.get("fixedFee", 0.0)) if rule.get("fixedFee") is not None else default_fixed_fee
+            pix_sub = (float(rule.get("pixSubsidyPercent", 0.0)) / 100.0) if rule.get("pixSubsidyPercent") is not None else 0.0
+            return comm_pct, fixed, pix_sub
+
+    return default_comm_rate, default_fixed_fee, 0.0
 
 def calculate_operation_math(all_items: list, op, configs: dict, usd_rate: float, definitive_total: float = 0.0) -> None:
     # Normalize numeric fields of all items to prevent TypeError / NoneType crashes
@@ -75,25 +110,104 @@ def calculate_operation_math(all_items: list, op, configs: dict, usd_rate: float
             ('icms_fixed_cost', 0.0),
             ('extra_cost', 0.0),
             ('advisory_fee', 0.0),
+            ('national_transport_cost', 0.0),
         ]:
             val = getattr(op, attr, None)
             if val is None:
                 setattr(op, attr, default)
+
+    def get_cfg_rate(key: str, default: float) -> float:
+        val = configs.get(key)
+        if val is None:
+            return default
+        try:
+            f = float(val)
+            return f / 100.0 if f > 1.0 else f
+        except:
+            return default
 
     def get_cfg_float(key: str, default: float) -> float:
         val = configs.get(key)
         try: return float(val) if val is not None else default
         except: return default
 
-    cfg_difal = get_cfg_float('difal_rate', 0.14)
-    cfg_icms_venda = get_cfg_float('icms_venda_rate', 0.01)
-    cfg_pis_cofins = get_cfg_float('pis_cofins_rate', 0.0925)
-    cfg_shopee = get_cfg_float('shopee_rate', 0.14)
-    cfg_shopee_fixed = get_cfg_float('shopee_fixed_cost', 26.0)
-    cfg_shopee_coupon = get_cfg_float('shopee_coupon_rate', 0.05)
-    cfg_inland_freight = get_cfg_float('inland_freight_rate', 0.06)
-    cfg_other_sales = get_cfg_float('other_sales_cost', 20.00)
+    cfg_difal = get_cfg_rate('difal_rate', 0.14)
+    cfg_icms_venda = get_cfg_rate('icms_venda_rate', 0.01)
+    cfg_pis_cofins = get_cfg_rate('pis_cofins_rate', 0.0925)
+    cfg_inland_freight = get_cfg_rate('inland_freight_rate', 0.06)
+
+    # Multichannel Marketplace Configurations
+    # 1. Shopee
+    shopee_comm = get_cfg_rate('marketplace_SHOPEE_commission', 0.14)
+    shopee_coupon = get_cfg_rate('marketplace_SHOPEE_coupon', 0.05)
+    shopee_freight = get_cfg_rate('marketplace_SHOPEE_freight', 0.00)
+    shopee_fixed = get_cfg_float('marketplace_SHOPEE_fixed_cost', get_cfg_float('shopee_fixed_cost', 26.00))
+    shopee_share = get_cfg_rate('marketplace_SHOPEE_share', 0.60)
+
+    # 2. Mercado Livre
+    ml_comm = get_cfg_rate('marketplace_ML_commission', 0.16)
+    ml_coupon = get_cfg_rate('marketplace_ML_coupon', 0.00)
+    ml_freight = get_cfg_rate('marketplace_ML_freight', 0.12)
+    ml_fixed = get_cfg_float('marketplace_ML_fixed_cost', 0.00)
+    ml_share = get_cfg_rate('marketplace_ML_share', 0.30)
+
+    # 3. Amazon
+    amazon_comm = get_cfg_rate('marketplace_AMAZON_commission', 0.12)
+    amazon_coupon = get_cfg_rate('marketplace_AMAZON_coupon', 0.00)
+    amazon_freight = get_cfg_rate('marketplace_AMAZON_freight', 0.14)
+    amazon_fixed = get_cfg_float('marketplace_AMAZON_fixed_cost', 0.00)
+    amazon_share = get_cfg_rate('marketplace_AMAZON_share', 0.05)
+
+    # 4. Magalu
+    magalu_comm = get_cfg_rate('marketplace_MAGALU_commission', 0.13)
+    magalu_coupon = get_cfg_rate('marketplace_MAGALU_coupon', 0.00)
+    magalu_freight = get_cfg_rate('marketplace_MAGALU_freight', 0.12)
+    magalu_fixed = get_cfg_float('marketplace_MAGALU_fixed_cost', 0.00)
+    magalu_share = get_cfg_rate('marketplace_MAGALU_share', 0.05)
+
+    # Legacy variables for compatibility
+    cfg_shopee = shopee_comm
+    cfg_shopee_fixed = shopee_fixed
+    cfg_shopee_coupon = shopee_coupon
+    cfg_other_sales = shopee_fixed
+
+    channels_def = [
+        {"key": "shopee", "name": "Shopee", "commission": shopee_comm, "coupon": shopee_coupon, "freight": shopee_freight, "fixed": shopee_fixed, "share": shopee_share},
+        {"key": "mercado_livre", "name": "Mercado Livre", "commission": ml_comm, "coupon": ml_coupon, "freight": ml_freight, "fixed": ml_fixed, "share": ml_share},
+        {"key": "amazon", "name": "Amazon", "commission": amazon_comm, "coupon": amazon_coupon, "freight": amazon_freight, "fixed": amazon_fixed, "share": amazon_share},
+        {"key": "magalu", "name": "Magalu", "commission": magalu_comm, "coupon": magalu_coupon, "freight": magalu_freight, "fixed": magalu_fixed, "share": magalu_share},
+    ]
+    total_share = sum(ch["share"] for ch in channels_def)
+    if total_share <= 0:
+        total_share = 1.0
+
+    ponderado_comm = sum(ch["share"] * ch["commission"] for ch in channels_def) / total_share
+    ponderado_coupon = sum(ch["share"] * ch["coupon"] for ch in channels_def) / total_share
+    ponderado_freight = sum(ch["share"] * ch["freight"] for ch in channels_def) / total_share
+    ponderado_fixed = sum(ch["share"] * ch["fixed"] for ch in channels_def) / total_share
     
+    # Parse marketplace commission tier rules from configs
+    parsed_rules_by_channel = {}
+    if configs:
+        channel_name_aliases = {
+            "shopee": "shopee",
+            "ml": "mercado_livre",
+            "mercado_livre": "mercado_livre",
+            "mercadolivre": "mercado_livre",
+            "amazon": "amazon",
+            "magalu": "magalu",
+        }
+        for k, v in configs.items():
+            if k.startswith("marketplace_") and k.endswith("_commission_rules") and v:
+                mkt_raw = k[len("marketplace_"):-len("_commission_rules")].lower()
+                canonical = channel_name_aliases.get(mkt_raw, mkt_raw)
+                try:
+                    parsed = json.loads(v) if isinstance(v, str) else v
+                    if isinstance(parsed, list):
+                        parsed_rules_by_channel[canonical] = parsed
+                except Exception:
+                    pass
+
     # usd_rate is passed as an argument, but we override it if op.exchange_rate is set and valid
     if op and getattr(op, "exchange_rate", 0) > 0:
         usd_rate = op.exchange_rate
@@ -132,11 +246,11 @@ def calculate_operation_math(all_items: list, op, configs: dict, usd_rate: float
                 item.unit_fob = v_fob / v_qty
             item.total_fob = v_fob
         else:
-            item.total_fob = item.unit_fob * item.quantity
+            item.total_fob = round_excel(item.unit_fob * item.quantity, 2)
     
         item.unit_exw = item.unit_fob * 0.30
-        item.total_exw = round(item.unit_exw * item.quantity, 2)
-        item.fob_30_percent = round(item.total_fob * 0.30, 2)
+        item.total_exw = round_excel(item.unit_exw * item.quantity, 2)
+        item.fob_30_percent = round_excel(item.total_fob * 0.30, 2)
         item.fob_70_percent = item.total_fob - item.fob_30_percent
         item.payment_exw = item.total_exw * usd_rate
         item.payment_est = item.total_fob * usd_rate
@@ -183,12 +297,13 @@ def calculate_operation_math(all_items: list, op, configs: dict, usd_rate: float
         if not getattr(op, 'merchant_marine_tax', 0) or op.merchant_marine_tax == 0:
             op.merchant_marine_tax = (total_freight_brl + total_insurance_brl) * 0.08
     
-        # Brazil Man follows Premissas!F22: agent, AFRMM, storage, Siscomex,
-        # broker, and other customs expenses. Other-cost fields stay separate.
+        # Brazil Man follows Premissas!F23: agent, AFRMM, storage, Siscomex,
+        # broker, other customs expenses, and national transport.
         total_handling_fees = (
             op.freight_agent_fee + op.merchant_marine_tax + op.storage_fee +
             op.siscomex_value + op.customs_broker_fee + op.li_licensing_fee +
-            getattr(op, 'other_customs_expenses', 0.0)
+            getattr(op, 'other_customs_expenses', 0.0) +
+            getattr(op, 'national_transport_cost', 0.0)
         )
 
         # Process any custom dynamic costs configured by the user
@@ -309,72 +424,141 @@ def calculate_operation_math(all_items: list, op, configs: dict, usd_rate: float
         item.difal_venda_cost = item.sale_price * cfg_difal
         item.icms_venda_cost = item.sale_price * cfg_icms_venda
         item.pis_cofins_venda_cost = (item.sale_price - item.difal_venda_cost - item.icms_venda_cost) * cfg_pis_cofins
-        # Allow user manual override or compute via default formulas:
-        # C.SHOPEE = SALE_PRICE * 14%
-        # CUPOM SHOPEE = SALE_PRICE * 5%
-        # OUTROS = R$ 20.00
-        if not getattr(item, 'shopee_cost', None) or item.shopee_cost == 0:
-            item.shopee_cost = round(item.sale_price * cfg_shopee, 2)
-        if not getattr(item, 'shopee_coupon_cost', None) or item.shopee_coupon_cost == 0:
-            item.shopee_coupon_cost = round(item.sale_price * cfg_shopee_coupon, 2)
-        if not getattr(item, 'other_sales_cost', None) or item.other_sales_cost == 0:
-            item.other_sales_cost = cfg_other_sales
-
-        item.inland_freight_cost = item.sale_price * cfg_inland_freight * 0.0925
-        item.difal_cost = item.difal_venda_cost
-        gross_weight_g = item.unit_gross_weight * 1000 if item.unit_gross_weight < 100 else item.unit_gross_weight
-        if item.sale_price > 79:
-            if gross_weight_g < 501:
-                marketplace_shipping = 26.95
-            elif gross_weight_g < 1001:
-                marketplace_shipping = 29.95
-            elif gross_weight_g < 2001:
-                marketplace_shipping = 34.95
-            elif gross_weight_g < 5001:
-                marketplace_shipping = 42.45
-            elif gross_weight_g < 9001:
-                marketplace_shipping = 55.45
-            else:
-                marketplace_shipping = 79.95
-        else:
-            marketplace_shipping = 0.0
-        item.our_price = (math.floor((((item.sale_price - marketplace_shipping) * 0.9) / 5) + 0.5) * 5) - 0.1 if item.sale_price > 0 else 0.0
-
-        effective_shopee_fixed = cfg_shopee_fixed if item.sale_price >= 199 else 0.0
-        item.shopee_fixed_cost = effective_shopee_fixed
-        sales_taxes_unit = (
-            item.difal_venda_cost + item.icms_venda_cost + item.pis_cofins_venda_cost +
-            item.shopee_cost + item.shopee_fixed_cost + item.shopee_coupon_cost + item.other_sales_cost
-        )
-        item.unit_final_cost = item.unit_import_cost + sales_taxes_unit
-        
-        # Profitability
-        item.markup = (item.sale_price / item.unit_final_cost) if item.unit_final_cost > 0 else 0
-        item.margin_contribution = item.sale_price - item.unit_final_cost
-        item.margin_contribution_percent = (item.margin_contribution / item.sale_price) if item.sale_price > 0 else 0
-        
-        # MC Neto (after fixed taxes that might not be in MC)
-        icms_acre = item.icms_value / item.quantity if item.quantity > 0 else 0
-        pis_cofins_acre = (item.pis_value + item.cofins_value) / item.quantity if item.quantity > 0 else 0
-        pis_cofins_venda_shopee_acre = item.shopee_cost * 0.0925
-        frete_interno_acre = item.inland_freight_cost
         # Preserve user manual input for ipi_acre_cost if it is already set (non-zero), otherwise default to IPI/QTT
         if getattr(item, 'ipi_acre_cost', None) is not None and item.ipi_acre_cost != 0.0:
             ipi_acre = item.ipi_acre_cost
         else:
             ipi_acre = item.ipi_value / item.quantity if item.quantity > 0 else 0.0
-            
+
+        icms_acre = item.icms_value / item.quantity if item.quantity > 0 else 0
+        pis_cofins_acre = (item.pis_value + item.cofins_value) / item.quantity if item.quantity > 0 else 0
+        frete_interno_acre = item.inland_freight_cost
+
         item.icms_acre_cost = icms_acre
         item.pis_cofins_acre_cost = pis_cofins_acre
-        item.pis_cofins_shopee_cost = pis_cofins_venda_shopee_acre
         item.ipi_acre_cost = ipi_acre
-        
-        item.margin_net = item.margin_contribution + icms_acre + pis_cofins_acre + ipi_acre + pis_cofins_venda_shopee_acre + frete_interno_acre
-        item.margin_net_percent = (item.margin_net / item.sale_price) if item.sale_price > 0 else 0
-        
-        # MC Sem Difal
-        item.margin_no_difal = item.margin_net + item.difal_cost
-        item.margin_no_difal_percent = (item.margin_no_difal / item.sale_price) if item.sale_price > 0 else 0
+
+        # Compute individual marketplace channels
+        channel_metrics_dict = {}
+        for ch in channels_def:
+            ckey = ch["key"]
+            ch_comm_rate, ch_fixed_fee, ch_pix_subsidy = resolve_channel_commission_rules(
+                channel_key=ckey,
+                sale_price=item.sale_price,
+                parsed_rules_by_channel=parsed_rules_by_channel,
+                default_comm_rate=ch["commission"],
+                default_fixed_fee=ch["fixed"],
+            )
+
+            c_comm_rate = ch_comm_rate + ch_pix_subsidy
+            c_fixed = ch_fixed_fee
+            c_coupon_rate = ch["coupon"]
+            c_freight_rate = ch["freight"]
+
+            c_comm = round(item.sale_price * c_comm_rate, 2)
+            c_coupon = round(item.sale_price * c_coupon_rate, 2)
+            c_freight = round(item.sale_price * c_freight_rate, 2)
+
+            c_marketplace_total = c_comm + c_coupon + c_freight + c_fixed
+            c_sales_taxes = item.difal_venda_cost + item.icms_venda_cost + item.pis_cofins_venda_cost + c_marketplace_total
+            c_unit_final = item.unit_import_cost + c_sales_taxes
+            c_markup = (item.sale_price / c_unit_final) if c_unit_final > 0 else 0.0
+            c_mc = item.sale_price - c_unit_final
+            c_mc_pct = (c_mc / item.sale_price) if item.sale_price > 0 else 0.0
+            c_pis_cofins_comm_acre = c_comm * 0.0925
+            c_mc_neto = c_mc + icms_acre + pis_cofins_acre + ipi_acre + c_pis_cofins_comm_acre + frete_interno_acre
+            c_mc_neto_pct = (c_mc_neto / item.sale_price) if item.sale_price > 0 else 0.0
+            c_mc_no_difal = c_mc_neto + item.difal_cost
+            c_mc_no_difal_pct = (c_mc_no_difal / item.sale_price) if item.sale_price > 0 else 0.0
+
+            channel_metrics_dict[ckey] = {
+                "channel_key": ckey,
+                "channel_name": ch["name"],
+                "commission_rate": round(c_comm_rate, 4),
+                "coupon_rate": round(c_coupon_rate, 4),
+                "freight_rate": round(c_freight_rate, 4),
+                "fixed_cost": round(c_fixed, 2),
+                "share": ch["share"],
+                "commission_cost": round(c_comm, 2),
+                "coupon_cost": round(c_coupon, 2),
+                "freight_cost": round(c_freight, 2),
+                "total_channel_cost": round(c_marketplace_total, 2),
+                "sales_taxes_unit": round(c_sales_taxes, 2),
+                "unit_final_cost": round(c_unit_final, 2),
+                "markup": round(c_markup, 4),
+                "margin_contribution": round(c_mc, 2),
+                "margin_contribution_percent": round(c_mc_pct, 4),
+                "margin_net": round(c_mc_neto, 2),
+                "margin_net_percent": round(c_mc_neto_pct, 4),
+                "margin_no_difal": round(c_mc_no_difal, 2),
+                "margin_no_difal_percent": round(c_mc_no_difal_pct, 4),
+            }
+
+        # Weighted Mix (Ponderado)
+        w_comm = sum(channel_metrics_dict[ch["key"]]["commission_cost"] * (ch["share"] / total_share) for ch in channels_def)
+        w_coupon = sum(channel_metrics_dict[ch["key"]]["coupon_cost"] * (ch["share"] / total_share) for ch in channels_def)
+        w_freight = sum(channel_metrics_dict[ch["key"]]["freight_cost"] * (ch["share"] / total_share) for ch in channels_def)
+        w_fixed = sum(channel_metrics_dict[ch["key"]]["fixed_cost"] * (ch["share"] / total_share) for ch in channels_def)
+        w_marketplace_total = w_comm + w_coupon + w_freight + w_fixed
+        w_sales_taxes = item.difal_venda_cost + item.icms_venda_cost + item.pis_cofins_venda_cost + w_marketplace_total
+        w_unit_final = item.unit_import_cost + w_sales_taxes
+        w_markup = (item.sale_price / w_unit_final) if w_unit_final > 0 else 0.0
+        w_mc = item.sale_price - w_unit_final
+        w_mc_pct = (w_mc / item.sale_price) if item.sale_price > 0 else 0.0
+        w_pis_cofins_comm_acre = w_comm * 0.0925
+        w_mc_neto = w_mc + icms_acre + pis_cofins_acre + ipi_acre + w_pis_cofins_comm_acre + frete_interno_acre
+        w_mc_neto_pct = (w_mc_neto / item.sale_price) if item.sale_price > 0 else 0.0
+        w_mc_no_difal = w_mc_neto + item.difal_cost
+        w_mc_no_difal_pct = (w_mc_no_difal / item.sale_price) if item.sale_price > 0 else 0.0
+
+        ponderado_comm_rate = sum(channel_metrics_dict[ch["key"]]["commission_rate"] * (ch["share"] / total_share) for ch in channels_def)
+        ponderado_coupon_rate = sum(channel_metrics_dict[ch["key"]]["coupon_rate"] * (ch["share"] / total_share) for ch in channels_def)
+        ponderado_freight_rate = sum(channel_metrics_dict[ch["key"]]["freight_rate"] * (ch["share"] / total_share) for ch in channels_def)
+        ponderado_fixed_cost = sum(channel_metrics_dict[ch["key"]]["fixed_cost"] * (ch["share"] / total_share) for ch in channels_def)
+
+        channel_metrics_dict["ponderado"] = {
+            "channel_key": "ponderado",
+            "channel_name": "Mix Ponderado",
+            "commission_rate": round(ponderado_comm_rate, 4),
+            "coupon_rate": round(ponderado_coupon_rate, 4),
+            "freight_rate": round(ponderado_freight_rate, 4),
+            "fixed_cost": round(ponderado_fixed_cost, 2),
+            "share": 1.0,
+            "commission_cost": round(w_comm, 2),
+            "coupon_cost": round(w_coupon, 2),
+            "freight_cost": round(w_freight, 2),
+            "total_channel_cost": round(w_marketplace_total, 2),
+            "sales_taxes_unit": round(w_sales_taxes, 2),
+            "unit_final_cost": round(w_unit_final, 2),
+            "markup": round(w_markup, 4),
+            "margin_contribution": round(w_mc, 2),
+            "margin_contribution_percent": round(w_mc_pct, 4),
+            "margin_net": round(w_mc_neto, 2),
+            "margin_net_percent": round(w_mc_neto_pct, 4),
+            "margin_no_difal": round(w_mc_no_difal, 2),
+            "margin_no_difal_percent": round(w_mc_no_difal_pct, 4),
+        }
+
+        item.channel_metrics = channel_metrics_dict
+
+        # Backward compatibility Shopee values
+        shopee_m = channel_metrics_dict["shopee"]
+        item.shopee_cost = shopee_m["commission_cost"]
+        item.shopee_coupon_cost = shopee_m["coupon_cost"]
+        item.shopee_fixed_cost = shopee_m["fixed_cost"]
+        item.other_sales_cost = shopee_m["fixed_cost"]
+        item.pis_cofins_shopee_cost = shopee_m["commission_cost"] * 0.0925
+        pis_cofins_venda_shopee_acre = w_pis_cofins_comm_acre
+
+        # Primary metrics default to Ponderado
+        item.unit_final_cost = round(w_unit_final, 2)
+        item.markup = round(w_markup, 4)
+        item.margin_contribution = round(w_mc, 2)
+        item.margin_contribution_percent = round(w_mc_pct, 4)
+        item.margin_net = round(w_mc_neto, 2)
+        item.margin_net_percent = round(w_mc_neto_pct, 4)
+        item.margin_no_difal = round(w_mc_no_difal, 2)
+        item.margin_no_difal_percent = round(w_mc_no_difal_pct, 4)
         
         # Analytic Simulation Columns (Mixers 2027 Definitiva)
         cbm_ratio_base = (item.total_cbm / cbm_base_to_use) if cbm_base_to_use > 0 else 0.0
@@ -403,9 +587,9 @@ def calculate_operation_math(all_items: list, op, configs: dict, usd_rate: float
         frete_cbm_base = cbm_ratio_base * total_freight_brl
         seguro_cbm_base = cbm_ratio_base * total_insurance_brl
         thc_cbm_base = cbm_ratio_base * total_thc_brl
-        siscomex_cbm_base = cbm_ratio_base * (op.siscomex_value if op else 0.0)
+        siscomex_cbm_base = 0.0 # Premissas!F6 is empty in template; Siscomex is already inside handling_cbm_base (Premissas!F23)
         handling_cbm_base = cbm_ratio_base * total_handling_fees
-        extra_cbm_base = cbm_ratio_base * (getattr(op, 'inspection_fee', 0.0) if op else 0.0)
+        extra_cbm_base = cbm_ratio_base * op_extra_cost_brl
         coaching_cbm_base = cbm_ratio_base * (op.advisory_fee if op else 0.0)
         
         # CO uses fob_total = UNIT_FOB * QTT * Dolar (no ceiling, unlike total_payment)
@@ -433,10 +617,7 @@ def calculate_operation_math(all_items: list, op, configs: dict, usd_rate: float
             
         recup_unit_cbm_base = (icms_cbm_base + pis_cbm_base + cofins_cbm_base + ipi_cbm_base) / item.quantity if item.quantity > 0 else 0.0
         
-        sales_taxes_unit = (
-            item.difal_venda_cost + item.icms_venda_cost + item.pis_cofins_venda_cost +
-            item.shopee_cost + item.shopee_fixed_cost + item.shopee_coupon_cost + item.other_sales_cost
-        )
+        sales_taxes_unit = w_sales_taxes
         
         if item.sale_price > 0:
             item.mc_cbm_com_difal_percent = (
@@ -451,33 +632,70 @@ def calculate_operation_math(all_items: list, op, configs: dict, usd_rate: float
             item.mc_sem_prejuizo_percent = 0.0
     
         # Variant Logic
-        if item.voltage_mode == "dual":
-            # Ensure variants are loaded
-            if not item.variants and item.id:
-                 # This shouldn't happen with selectinload but safety first
-                 pass
-            
+        if getattr(item, "variants", None):
             for v in item.variants:
+                if (not v.fob_unit_price or v.fob_unit_price <= 0) and item.unit_fob > 0:
+                    v.fob_unit_price = item.unit_fob
+                if (not v.selling_price or v.selling_price <= 0) and item.sale_price > 0:
+                    v.selling_price = item.sale_price
+                if (not v.quantity or v.quantity <= 0) and item.quantity > 0:
+                    v.quantity = item.quantity
+
                 non_fob_total_cost = item.final_total_cost - (item.total_fob * usd_rate)
                 v_unit_non_fob = non_fob_total_cost / item.quantity if item.quantity > 0 else 0
-                v.unit_import_cost = (v.fob_unit_price * usd_rate) + v_unit_non_fob
-                v_price = v.selling_price if v.selling_price > 0 else item.sale_price
+                v_fob = v.fob_unit_price if (v.fob_unit_price and v.fob_unit_price > 0) else item.unit_fob
+                v.unit_import_cost = (v_fob * usd_rate) + v_unit_non_fob
+                v_price = v.selling_price if (v.selling_price and v.selling_price > 0) else item.sale_price
                 v_difal_venda_cost = v_price * cfg_difal
                 v_icms_venda_cost = v_price * cfg_icms_venda
                 v_pis_cofins_venda_cost = (v_price - v_difal_venda_cost - v_icms_venda_cost) * cfg_pis_cofins
-                v_shopee_cost = v_price * cfg_shopee
-                v_shopee_coupon_cost = v_price * cfg_shopee_coupon
                 v_inland_freight_cost = v_price * cfg_inland_freight * 0.0925
-                v_effective_shopee_fixed = cfg_shopee_fixed if v_price >= 199 else 0.0
-                v_shopee_cost = v_price * cfg_shopee
+
+                # Variant weighted channel calculations with dynamic rules
+                v_channel_metrics = {}
+                for ch in channels_def:
+                    v_ckey = ch["key"]
+                    v_comm_rate, v_fixed_fee, v_pix_sub = resolve_channel_commission_rules(
+                        channel_key=v_ckey,
+                        sale_price=v_price,
+                        parsed_rules_by_channel=parsed_rules_by_channel,
+                        default_comm_rate=ch["commission"],
+                        default_fixed_fee=ch["fixed"],
+                    )
+                    v_c_comm = round(v_price * (v_comm_rate + v_pix_sub), 2)
+                    v_c_coupon = round(v_price * ch["coupon"], 2)
+                    v_c_freight = round(v_price * ch["freight"], 2)
+                    v_c_fixed = v_fixed_fee
+
+                    v_channel_metrics[v_ckey] = {
+                        "commission_cost": v_c_comm,
+                        "coupon_cost": v_c_coupon,
+                        "freight_cost": v_c_freight,
+                        "fixed_cost": v_c_fixed,
+                    }
+
+                try:
+                    shopee_vm = v_channel_metrics.get("shopee", {})
+                    v.shopee_cost = shopee_vm.get("commission_cost", 0.0)
+                    v.shopee_coupon_cost = shopee_vm.get("coupon_cost", 0.0)
+                    v.shopee_fixed_cost = shopee_vm.get("fixed_cost", 0.0)
+                    v.other_sales_cost = shopee_vm.get("fixed_cost", 0.0)
+                except (AttributeError, ValueError):
+                    pass
+
+                v_w_comm = sum(v_channel_metrics[ch["key"]]["commission_cost"] * (ch["share"] / total_share) for ch in channels_def)
+                v_w_coupon = sum(v_channel_metrics[ch["key"]]["coupon_cost"] * (ch["share"] / total_share) for ch in channels_def)
+                v_w_freight = sum(v_channel_metrics[ch["key"]]["freight_cost"] * (ch["share"] / total_share) for ch in channels_def)
+                v_w_fixed = sum(v_channel_metrics[ch["key"]]["fixed_cost"] * (ch["share"] / total_share) for ch in channels_def)
+                v_w_marketplace_total = v_w_comm + v_w_coupon + v_w_freight + v_w_fixed
+
                 v_sales_taxes_unit = (
-                    v_difal_venda_cost + v_icms_venda_cost + v_pis_cofins_venda_cost +
-                    v_shopee_cost + v_effective_shopee_fixed + v_shopee_coupon_cost + cfg_other_sales
+                    v_difal_venda_cost + v_icms_venda_cost + v_pis_cofins_venda_cost + v_w_marketplace_total
                 )
                 v.unit_final_cost = v.unit_import_cost + v_sales_taxes_unit
                 v.margin_contribution = v_price - v.unit_final_cost
                 v.margin_contribution_percent = v.margin_contribution / v_price if v_price > 0 else 0
-                v_pis_cofins_venda_shopee_acre = v_shopee_cost * 0.0925
+                v_pis_cofins_venda_comm_acre = v_w_comm * 0.0925
                 v_frete_interno_acre = v_inland_freight_cost
                 
                 if getattr(v, 'ipi_acre_cost', None) is not None and v.ipi_acre_cost != 0.0:
@@ -486,7 +704,7 @@ def calculate_operation_math(all_items: list, op, configs: dict, usd_rate: float
                     # Fallback to the item's IPI / QTT if variant doesn't have it
                     v_ipi_acre = item.ipi_value / item.quantity if item.quantity > 0 else 0.0
                     
-                v.margin_net = v.margin_contribution + icms_acre + pis_cofins_acre + v_pis_cofins_venda_shopee_acre + v_frete_interno_acre + v_ipi_acre
+                v.margin_net = v.margin_contribution + icms_acre + pis_cofins_acre + v_pis_cofins_venda_comm_acre + v_frete_interno_acre + v_ipi_acre
                 v.margin_net_percent = v.margin_net / v_price if v_price > 0 else 0
                 v.margin_no_difal = v.margin_net + v_difal_venda_cost
                 v.margin_no_difal_percent = v.margin_no_difal / v_price if v_price > 0 else 0

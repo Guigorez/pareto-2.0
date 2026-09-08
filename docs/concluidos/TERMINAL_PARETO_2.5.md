@@ -1,6 +1,6 @@
 # Terminal Pareto 2.5 — Handoff de projeto
 
-**Consolidado em:** 07/09/2026 (America/Bahia)  
+**Consolidado em:** 08/09/2026 (America/Bahia)
 **Finalidade:** permitir que qualquer pessoa ou agente retome o Pareto sem depender do histórico deste chat.
 
 ## Visão do produto
@@ -47,7 +47,8 @@ Eles nunca devem fazer merge, deploy, migration, alteração de credenciais ou f
 - página administrativa e permissão Sistema / Auditoria;
 - cobertura de múltiplas mutações: tarefas, calendário, financeiro, compras, estoque, vendas, anúncios, Microsoft, organização e configuração;
 - evento independente security.access_denied para respostas 403;
-- testes direcionados de auditoria, autorização e observabilidade.
+- testes direcionados de auditoria, autorização e observabilidade;
+- segregação estrita da permissão Sistema / Observabilidade, com remoção do alias provisório que redirecionava para Sistema / Auditoria.
 
 Referências: docs/PARETO_AUDIT_SPEC.md, docs/PARETO_RELEASE_CHECKLIST.md, backend/app/modules/audit/ e backend/tests/test_audit_foundation.py.
 
@@ -60,7 +61,7 @@ Referências: docs/PARETO_AUDIT_SPEC.md, docs/PARETO_RELEASE_CHECKLIST.md, backe
 - artifacts com relatório e retenção de 30 dias;
 - issue deduplicada [SRE] Pareto incident inbox;
 - sanitização para PII, tokens e telemetria não confiável;
-- testes do observador e do checkpoint Jules.
+- testes do observador e do checkpoint Jules com bloqueio de arquivos > 5MB, caches e modelos pesados.
 
 Na auditoria de 03/09, Guardian #75 confirmou backend HTTP 200 e Sentry sem grupos não resolvidos. O estado crítico daquele ciclo ocorreu porque o CI estava vermelho e gerou a issue #84.
 
@@ -72,7 +73,10 @@ Referências: docs/concluidos/SRE_GUARDIAN.md, docs/concluidos/SRE_GUARDIAN_HAND
 - capability sales.sync para acionamento manual;
 - auditoria do enfileiramento manual;
 - workflow .github/workflows/erp_sync.yml com concorrência serializada;
-- testes comprovando que venda cancelada deixa de compor receita e que status terminais não contaminam métricas de estoque.
+- testes comprovando que venda cancelada deixa de compor receita e que status terminais não contaminam métricas de estoque;
+- persistência de histórico e telemetria de reconciliação na tabela `sync_runs` com rota `GET /api/v1/cron/sync/runs`;
+- lock distribuído atômico na tabela `sync_locks` com lease/TTL e auto-recuperação contra concorrência dupla de cron e API;
+- eliminação de falsa normalidade: falhas parciais por empresa registram status `partial` e gravam erros detalhados.
 
 Em 03/09, ERP Sync #660 terminou com sucesso. Isso prova que o endpoint respondeu; não substitui validar uma venda cancelada/reembolsada real em produção.
 
@@ -122,7 +126,7 @@ Antes de retomar qualquer frente transversal, fotografe git status, revise por d
 1. Confirmar se .env, backend/.env e frontend/.env.local seguem rastreados.
 2. Se sim, rotacionar credenciais, removê-los do índice sem apagar cópias locais e avaliar limpeza de histórico.
 3. Ignorar caches e modelos. A auditoria anterior encontrou forecast-lab/.hf_cache com model.safetensors de 1,32 GB não ignorado.
-4. Endurecer scripts/jules_checkpoint.py para rejeitar arquivos grandes, caches e caminhos sensíveis antes de criar/pushar checkpoint.
+4. [x] **Concluído (08/09/2026)**: Endurecer `scripts/jules_checkpoint.py` para rejeitar arquivos grandes (> 5MB), caches (`.hf_cache`, `node_modules`, `.venv`, `venv`) e caminhos sensíveis/pesos de modelos (`.safetensors`, `.ckpt`, `.pt`, `.pth`, `.bin`, `.onnx`, `.dump`, `.weights`) tanto no staging quanto na working tree antes de criar/pushar checkpoint. Validado em `scripts/tests/test_jules_checkpoint.py`.
 5. Separar e commitar a árvore atual por domínio funcional.
 
 ### P1 — gates de qualidade
@@ -137,7 +141,12 @@ No commit candidato, executar:
     npm run build
     git diff --check
 
-Na auditoria anterior, CI falhou por .env rastreado, OpenAPI desatualizado, lint e whitespace. Não presuma que ainda está igual ou já está corrigido: revalide no commit que será publicado.
+**Status de validação (08/09/2026):**
+- `uv run python scripts/project.py openapi`: APROVADO (schema sincronizado com backend/openapi e frontend).
+- `uv run pytest`: APROVADO em auditoria, autorização, sync locks/runs e jules checkpoint.
+- `npm run typecheck`: APROVADO (zero erros).
+- `npx eslint --quiet`: APROVADO (zero erros).
+- `git diff --check`: APROVADO (limpo, sem erros de whitespace/CRLF em arquivos novos).
 
 ### P1 — fechar Pareto Auditor
 
@@ -146,7 +155,7 @@ Na auditoria anterior, CI falhou por .env rastreado, OpenAPI desatualizado, lint
 - testar filtros, paginação e request_id;
 - decidir se router de reembolsos será montado ou removido;
 - migrar/descontinuar /members, /roles e /teams, ou documentar a compatibilidade dos modelos globais legados;
-- conceder Sistema / Observabilidade explicitamente e remover o alias temporário para Sistema / Auditoria;
+- [x] **Concluído (08/09/2026)**: Conceder `Sistema / Observabilidade` explicitamente e remover o alias temporário para `Sistema / Auditoria` (`backend/app/core/permissions.py` e `backend/tests/test_organization_authorization.py` validados);
 - ampliar eventos nas operações de maior impacto ainda descobertas: LisaLog, marketplaces, fábricas/moldes, foco/My Day, compras e forecasting antes de publicar esse módulo;
 - definir retenção/arquivamento para audit_events.
 
@@ -155,9 +164,9 @@ Na auditoria anterior, CI falhou por .env rastreado, OpenAPI desatualizado, lint
 - disparar ERP Sync manualmente;
 - escolher uma venda real cancelada, reembolsada, devolvida ou estornada e comprovar que ela deixa de ficar ativa no Pareto;
 - registrar duração, empresas, falhas e itens corrigidos;
-- criar sync_runs para histórico persistente;
-- implementar lock distribuído;
-- devolver falhas por empresa de forma confiável: HTTP 200 do cron não prova que todas foram processadas;
+- [x] **Concluído (08/09/2026)**: Criar `sync_runs` para histórico persistente (tabela `SyncRun`, migration Alembic `20260908000000_create_sync_runs_and_locks.py` e endpoint `GET /api/v1/cron/sync/runs`);
+- [x] **Concluído (08/09/2026)**: Implementar lock distribuído (tabela `SyncLock`, módulo `backend/app/core/sync_lock.py` com aquisição atômica, lease/TTL e auto-reclaim de locks órfãos);
+- [x] **Concluído (08/09/2026)**: Devolver falhas por empresa de forma confiável: HTTP 200 do cron não mascara falhas parciais; `scheduler.py` registra status `partial`, tempo de execução e stack trace de erros por empresa em `sync_runs`;
 - garantir que X-Cron-Secret não aparece em logs públicos.
 
 ### P1 — fechar Guardian, Jules e Antigravity

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import contextlib
 from datetime import timedelta
 import json
 from types import SimpleNamespace
@@ -954,3 +955,226 @@ async def test_legacy_prefixed_notes_filtering_and_counts() -> None:
 
     await engine.dispose()
 
+
+@pytest.mark.asyncio
+async def test_realtime_two_clients_message_and_presence_broadcast() -> None:
+    engine, session_factory = await _setup_sqlite_engine()
+
+    async with session_factory() as session:
+        session.add(Company(id=1, name="Animoshop", slug="animoshop", erp_server="srv", erp_database="db", erp_user="u", erp_password="p", schema_name="public"))
+        session.add(ImportOperation(id=1100, company_id=1, name="Op Multi Client"))
+        await session.execute(
+            text("INSERT INTO \"user\" (id, name, email, is_active) VALUES ('client_a', 'Client A', 'a@test.com', 1), ('client_b', 'Client B', 'b@test.com', 1)")
+        )
+        await session.execute(
+            text("INSERT INTO \"user_companies\" (user_id, company_id) VALUES ('client_a', 1), ('client_b', 1)")
+        )
+        cap = AccessCapability(key="procurement.view", resource="procurement", action="view")
+        session.add(cap)
+        await session.flush()
+        role = AccessRole(company_id=1, name="Role Compras", slug="role_compras", default_scope="company")
+        session.add(role)
+        await session.flush()
+        session.add(AccessRoleCapability(role_id=role.id, capability_id=cap.id))
+        session.add(UserAccessRoleAssignment(company_id=1, user_id="client_a", role_id=role.id))
+        session.add(UserAccessRoleAssignment(company_id=1, user_id="client_b", role_id=role.id))
+        await session.commit()
+
+    ticket_a = create_realtime_ticket(
+        channel=OPERATION_CHAT_CHANNEL,
+        company_id=1,
+        resource_id=1100,
+        user_id="client_a",
+    )
+    ticket_b = create_realtime_ticket(
+        channel=OPERATION_CHAT_CHANNEL,
+        company_id=1,
+        resource_id=1100,
+        user_id="client_b",
+    )
+
+    class ClientWS:
+        def __init__(self, ticket: str):
+            self.ticket = ticket
+            self.headers = {"origin": "http://localhost:3000"}
+            self.sent: list[dict[str, Any]] = []
+            self.closed = False
+            self.close_code = None
+            self.incoming_queue: asyncio.Queue[dict[str, Any]] = asyncio.Queue()
+            self.incoming_queue.put_nowait({"type": "authenticate", "ticket": self.ticket})
+
+        async def accept(self):
+            pass
+
+        async def send_json(self, data: dict[str, Any]):
+            self.sent.append(data)
+
+        async def close(self, code: int = 1000):
+            self.closed = True
+            self.close_code = code
+
+        async def receive_json(self):
+            if self.closed:
+                raise asyncio.CancelledError()
+            try:
+                return await self.incoming_queue.get()
+            except asyncio.CancelledError:
+                raise
+
+    ws_a = ClientWS(ticket_a)
+    ws_b = ClientWS(ticket_b)
+
+    with patch("app.modules.purchase.router_operation._websocket_origin_allowed", return_value=True):
+        with patch("app.modules.purchase.router_operation.async_session_factory", session_factory):
+            with patch("app.modules.purchase.router_operation.require_procurement_capability", return_value={"role": "admin"}):
+                # 1. Connect Client A
+                task_a = asyncio.create_task(operation_notes_websocket(ws_a, 1100))  # type: ignore[arg-type]
+                await asyncio.sleep(0.05)
+                assert any(e.get("type") == "connection.ready" and e.get("online_count") == 1 for e in ws_a.sent)
+
+                # 2. Connect Client B
+                task_b = asyncio.create_task(operation_notes_websocket(ws_b, 1100))  # type: ignore[arg-type]
+                await asyncio.sleep(0.05)
+                assert any(e.get("type") == "connection.ready" and e.get("online_count") == 2 for e in ws_b.sent)
+                assert any(e.get("type") == "presence.updated" and e.get("online_count") == 2 for e in ws_a.sent)
+
+                # 3. Client A sends a note via create_note API
+                req_a = MockRequest(
+                    user={"id": "client_a", "name": "Client A", "is_superuser": True},
+                    company={"id": 1, "slug": "animoshop"},
+                )
+                payload = OperationNoteCreate(
+                    content="Mensagem de teste em tempo real de A para B",
+                    category="geral",
+                    mentions="[]",
+                    client_id="chat-live-token-1",
+                )
+                async with session_factory() as session:
+                    await create_note(1100, payload, req_a, session)  # type: ignore[arg-type]
+                    await session.commit()
+
+                await asyncio.sleep(0.05)
+
+                # 4. Verify Client B received message.created in real-time
+                b_created_events = [e for e in ws_b.sent if e.get("type") == "message.created"]
+                assert len(b_created_events) == 1
+                assert b_created_events[0]["message"]["content"] == "Mensagem de teste em tempo real de A para B"
+                assert b_created_events[0]["message"]["author_name"] == "Client A"
+
+                # 5. Client A also receives the message.created event
+                a_created_events = [e for e in ws_a.sent if e.get("type") == "message.created"]
+                assert len(a_created_events) == 1
+
+                # 6. Client A disconnects
+                ws_a.closed = True
+                task_a.cancel()
+                with contextlib.suppress(asyncio.CancelledError):
+                    await task_a
+
+                await asyncio.sleep(0.05)
+
+                # 7. Client B receives presence.updated with online_count = 1
+                b_presence_events = [e for e in ws_b.sent if e.get("type") == "presence.updated"]
+                assert any(e.get("online_count") == 1 for e in b_presence_events)
+
+                # Teardown Client B
+                ws_b.closed = True
+                task_b.cancel()
+                with contextlib.suppress(asyncio.CancelledError):
+                    await task_b
+
+    await engine.dispose()
+
+
+@pytest.mark.asyncio
+async def test_migration_resolves_duplicate_client_ids_without_data_loss() -> None:
+    engine = create_async_engine(
+        "sqlite+aiosqlite:///:memory:",
+        poolclass=StaticPool,
+        connect_args={"check_same_thread": False},
+    )
+
+    async with engine.begin() as conn:
+        await conn.execute(
+            text(
+                """
+                CREATE TABLE purchase_operation_notes (
+                    id INTEGER PRIMARY KEY,
+                    operation_id INTEGER NOT NULL,
+                    author_id TEXT NOT NULL,
+                    author_name TEXT NOT NULL,
+                    content TEXT NOT NULL,
+                    category TEXT NOT NULL DEFAULT 'geral',
+                    mentions TEXT NOT NULL DEFAULT '[]',
+                    created_at TIMESTAMP NOT NULL,
+                    client_id TEXT
+                )
+                """
+            )
+        )
+        # Insert duplicate rows as they existed before the unique constraint migration
+        await conn.execute(
+            text(
+                "INSERT INTO purchase_operation_notes (id, operation_id, author_id, author_name, content, category, mentions, created_at, client_id) "
+                "VALUES (101, 1200, 'u_mig', 'Mig User', 'Nota 1', 'geral', '[]', '2026-09-01 10:00:00', 'dup-token')"
+            )
+        )
+        await conn.execute(
+            text(
+                "INSERT INTO purchase_operation_notes (id, operation_id, author_id, author_name, content, category, mentions, created_at, client_id) "
+                "VALUES (102, 1200, 'u_mig', 'Mig User', 'Nota 2 duplicada', 'geral', '[]', '2026-09-01 10:01:00', 'dup-token')"
+            )
+        )
+        await conn.execute(
+            text(
+                "INSERT INTO purchase_operation_notes (id, operation_id, author_id, author_name, content, category, mentions, created_at, client_id) "
+                "VALUES (103, 1200, 'u_mig', 'Mig User', 'Nota 3 única', 'geral', '[]', '2026-09-01 10:02:00', 'unique-token')"
+            )
+        )
+
+        # Execute migration de-duplication SQL (from 20260906200000_add_unique_operation_note_client_id.py)
+        await conn.execute(
+            text(
+                """
+                UPDATE purchase_operation_notes
+                SET client_id = client_id || '-dup-' || id
+                WHERE id IN (
+                    SELECT id FROM (
+                        SELECT id, ROW_NUMBER() OVER (
+                            PARTITION BY operation_id, author_id, client_id
+                            ORDER BY id
+                        ) as rn
+                        FROM purchase_operation_notes
+                        WHERE client_id IS NOT NULL
+                    ) t
+                    WHERE t.rn > 1
+                )
+                """
+            )
+        )
+
+        # 1. Row 101 maintains original token
+        res101 = (await conn.execute(text("SELECT client_id FROM purchase_operation_notes WHERE id = 101"))).scalar()
+        assert res101 == "dup-token"
+
+        # 2. Row 102 received suffix '-dup-102'
+        res102 = (await conn.execute(text("SELECT client_id FROM purchase_operation_notes WHERE id = 102"))).scalar()
+        assert res102 == "dup-token-dup-102"
+
+        # 3. Row 103 was untouched
+        res103 = (await conn.execute(text("SELECT client_id FROM purchase_operation_notes WHERE id = 103"))).scalar()
+        assert res103 == "unique-token"
+
+        # 4. Total count is 3 (no message was deleted)
+        total = (await conn.execute(text("SELECT count(*) FROM purchase_operation_notes WHERE operation_id = 1200"))).scalar()
+        assert total == 3
+
+        # 5. Unique constraint/index creation succeeds now without collision
+        await conn.execute(
+            text(
+                "CREATE UNIQUE INDEX uq_purchase_operation_notes_op_author_client "
+                "ON purchase_operation_notes(operation_id, author_id, client_id)"
+            )
+        )
+
+    await engine.dispose()

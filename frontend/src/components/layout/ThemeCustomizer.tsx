@@ -6,7 +6,6 @@ import {
   Palette,
   Shuffle,
   RotateCcw,
-  Check,
   ChevronDown,
   Sun,
   Moon,
@@ -15,16 +14,19 @@ import {
   Ban,
 } from "lucide-react";
 import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from "@/components/ui/popover";
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetFooter,
+  SheetHeader,
+  SheetTitle,
+  SheetTrigger,
+} from "@/components/ui/sheet";
 import {
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
-  SelectValue,
 } from "@/components/ui/select";
 import {
   useThemeCustomizer,
@@ -68,10 +70,10 @@ function SegmentedControl<T extends string>({
             type="button"
             onClick={() => onChange(opt.value)}
             className={cn(
-              "flex items-center justify-center h-8 px-2 text-xs rounded-md transition-colors cursor-pointer select-none outline-none focus:outline-none focus-visible:outline-none focus:ring-0 focus-visible:ring-0",
+              "flex items-center justify-center h-8 px-2 text-xs rounded-md transition-all cursor-pointer select-none outline-none focus:outline-none focus-visible:outline-none focus:ring-0 focus-visible:ring-0 border",
               isSelected
-                ? "bg-card text-foreground border border-border shadow-xs font-semibold"
-                : "bg-transparent text-muted-foreground hover:text-foreground hover:bg-muted/50 border border-transparent font-medium"
+                ? "bg-card text-foreground border-border shadow-2xs font-semibold"
+                : "bg-transparent text-muted-foreground hover:text-foreground hover:bg-muted/40 border-border/60 font-medium"
             )}
           >
             {opt.label}
@@ -84,7 +86,7 @@ function SegmentedControl<T extends string>({
 
 export function ThemeCustomizer() {
   const [open, setOpen] = useState(false);
-  const { theme, resolvedTheme, setTheme } = useTheme();
+  const { theme, setTheme } = useTheme();
   const {
     config,
     setThemeColor,
@@ -109,8 +111,8 @@ export function ThemeCustomizer() {
     CHART_PALETTES[0];
 
   return (
-    <Popover open={open} onOpenChange={setOpen}>
-      <PopoverTrigger asChild>
+    <Sheet open={open} onOpenChange={setOpen}>
+      <SheetTrigger asChild>
         <button
           className={cn(
             "flex h-8 w-8 items-center justify-center rounded-lg text-muted-foreground hover:text-foreground hover:bg-muted/60 transition-colors cursor-pointer",
@@ -121,22 +123,24 @@ export function ThemeCustomizer() {
         >
           <Palette className="h-4 w-4" />
         </button>
-      </PopoverTrigger>
+      </SheetTrigger>
 
-      <PopoverContent
-        align="end"
-        sideOffset={8}
-        className="w-[340px] max-h-[85vh] overflow-y-auto p-5 rounded-2xl bg-card border border-border/80 shadow-2xl space-y-5 custom-scrollbar text-foreground"
+      <SheetContent
+        side="right"
+        className="w-full sm:w-[360px] sm:max-w-[400px] p-0 flex flex-col gap-0 bg-card border-l border-border text-foreground shadow-2xl h-dvh max-h-dvh"
       >
         {/* Header */}
-        <div className="space-y-1">
-          <h3 className="text-base font-semibold leading-none tracking-tight">
+        <SheetHeader className="px-5 py-4 border-b border-border/80 shrink-0 text-left">
+          <SheetTitle className="text-base font-semibold leading-none tracking-tight font-display">
             Personalizar
-          </h3>
-          <p className="text-xs text-muted-foreground">
+          </SheetTitle>
+          <SheetDescription className="text-xs text-muted-foreground mt-1">
             Ajuste a aparência e estilo do painel.
-          </p>
-        </div>
+          </SheetDescription>
+        </SheetHeader>
+
+        {/* Scrollable controls */}
+        <div className="flex-1 overflow-y-auto overscroll-contain px-5 py-4 space-y-5 custom-scrollbar">
 
         {/* 1. Theme Color */}
         <div className="space-y-1.5">
@@ -404,12 +408,14 @@ export function ThemeCustomizer() {
           />
         </div>
 
-        {/* Action Buttons */}
-        <div className="pt-2 flex items-center justify-between gap-2.5">
+        </div>
+
+        {/* Action Buttons Footer */}
+        <SheetFooter className="p-4 border-t border-border/80 shrink-0 bg-muted/20 flex flex-row items-center justify-between gap-2.5 sm:space-x-0">
           <button
             type="button"
             onClick={randomize}
-            className="flex-1 inline-flex items-center justify-center gap-2 h-9 px-3 text-xs font-semibold rounded-md border border-border bg-card hover:bg-muted/40 text-foreground transition-all cursor-pointer shadow-2xs active:scale-[0.98] outline-none"
+            className="flex-1 inline-flex items-center justify-center gap-2 h-9 px-3 text-xs font-semibold rounded-md border border-border bg-card hover:bg-muted/50 text-foreground transition-all cursor-pointer shadow-2xs active:scale-[0.98] outline-none"
           >
             <Shuffle className="w-3.5 h-3.5 text-muted-foreground" />
             <span>Aleatório</span>
@@ -417,13 +423,13 @@ export function ThemeCustomizer() {
           <button
             type="button"
             onClick={resetToDefault}
-            className="flex-1 inline-flex items-center justify-center gap-2 h-9 px-3 text-xs font-semibold rounded-lg bg-primary text-primary-foreground hover:bg-primary/90 transition-all cursor-pointer shadow-2xs active:scale-[0.98] outline-none"
+            className="flex-1 inline-flex items-center justify-center gap-2 h-9 px-3 text-xs font-semibold rounded-md bg-foreground text-background hover:bg-foreground/90 transition-all cursor-pointer shadow-2xs active:scale-[0.98] outline-none"
           >
             <RotateCcw className="w-3.5 h-3.5 opacity-80" />
             <span>Restaurar</span>
           </button>
-        </div>
-      </PopoverContent>
-    </Popover>
+        </SheetFooter>
+      </SheetContent>
+    </Sheet>
   );
 }

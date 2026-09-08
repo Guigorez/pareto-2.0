@@ -1,9 +1,10 @@
 'use client';
 
-import React, { Suspense, useState, useEffect, useCallback } from 'react';
+import React, { Suspense, useState, useEffect, useCallback, useMemo } from 'react';
 import { useSearchParams, useRouter } from 'next/navigation';
 import { 
     getOrders, 
+    getOperations,
     getOperation, 
     updateOperation, 
     PurchaseOrder, 
@@ -35,12 +36,16 @@ import {
     Calendar,
     Target,
     Activity,
-    Check,
     Lock
 } from 'lucide-react';
-import Image from 'next/image';
 import { Button } from '@/components/ui/button';
+import { Spinner } from '@/components/ui/spinner';
+import { EmptyState } from '@/components/ui/empty-state';
+import { UnderlineTabs } from '@/components/ui/tabs';
+import { NumberTicker } from '@/components/ui/number-ticker';
 import { MarginBadge } from '@/components/ui/margin-badge';
+import { ProductThumbnail } from '@/components/ui/product-thumbnail';
+import { StatusDot } from '@/components/ui/status-dot';
 import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator } from '@/components/ui/dropdown-menu';
 import { AddProductDialog } from '@/components/modules/purchases/AddProductDialog';
 import { EditDispatchDialog } from '@/components/modules/purchases/EditDispatchDialog';
@@ -161,9 +166,6 @@ function PlanningContent() {
     const [downloadingReport, setDownloadingReport] = useState<string | null>(null);
     const [changingCalculationMode, setChangingCalculationMode] = useState(false);
 
-    const fmtBrl = (v: number) => new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL', minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(v);
-    const fmtUsd = (v: number) => new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(v);
-
     const handleTabChange = (newTab: string) => {
         const params = new URLSearchParams(searchParams.toString());
         if (newTab === 'overview') {
@@ -222,6 +224,13 @@ function PlanningContent() {
             if (!grouped.has(key)) {
                 const clone = JSON.parse(JSON.stringify(item));
                 clone.product_name = displayName;
+                if (clone.variants) {
+                    clone.variants.forEach((v: Record<string, unknown>) => {
+                        if ((v.margin_no_difal_percent === undefined || v.margin_no_difal_percent === null || v.margin_no_difal_percent === 0) && item.margin_no_difal_percent) {
+                            v.margin_no_difal_percent = item.margin_no_difal_percent;
+                        }
+                    });
+                }
                 grouped.set(key, clone);
             } else {
                 const g = grouped.get(key)!;
@@ -237,8 +246,15 @@ function PlanningContent() {
                         const existV = g.variants!.find(gv => gv.voltage === v.voltage);
                         if (existV) {
                             existV.quantity = (existV.quantity || 0) + (v.quantity || 0);
+                            if ((existV.margin_no_difal_percent === undefined || existV.margin_no_difal_percent === null || existV.margin_no_difal_percent === 0) && v.margin_no_difal_percent) {
+                                existV.margin_no_difal_percent = v.margin_no_difal_percent;
+                            }
                         } else {
-                            g.variants!.push(JSON.parse(JSON.stringify(v)));
+                            const vClone = JSON.parse(JSON.stringify(v));
+                            if ((vClone.margin_no_difal_percent === undefined || vClone.margin_no_difal_percent === null || vClone.margin_no_difal_percent === 0) && item.margin_no_difal_percent) {
+                                vClone.margin_no_difal_percent = item.margin_no_difal_percent;
+                            }
+                            g.variants!.push(vClone);
                         }
                     });
                 }
@@ -283,6 +299,23 @@ function PlanningContent() {
                 setOrders(data);
                 const found = data.find(o => o.id === parseInt(orderId));
                 setActiveOrder(found || data[data.length - 1]);
+                const opId = found?.operation_id || data[data.length - 1]?.operation_id;
+                if (opId) {
+                    try {
+                        const costsPromise = getDefinitiveCosts(opId).catch((error) => {
+                            console.error("Failed to fetch definitive costs", error);
+                            return null;
+                        });
+                        const [op, costs] = await Promise.all([
+                            getOperation(opId),
+                            costsPromise,
+                        ]);
+                        setActiveOperation(op);
+                        setDefinitiveCosts(costs);
+                    } catch (e) {
+                        console.error("Failed to fetch operation or definitive costs for order", e);
+                    }
+                }
             } else if (operationId) {
                 const parsedOperationId = parseInt(operationId);
                 const costsPromise = getDefinitiveCosts(parsedOperationId).catch((error) => {
@@ -295,6 +328,18 @@ function PlanningContent() {
                 ]);
                 applyOperationSnapshot(op);
                 setDefinitiveCosts(costs);
+            } else {
+                const allOps = await getOperations();
+                if (allOps && allOps.length > 0) {
+                    const firstOp = allOps[0];
+                    const costsPromise = getDefinitiveCosts(firstOp.id).catch(() => null);
+                    const [op, costs] = await Promise.all([
+                        getOperation(firstOp.id),
+                        costsPromise,
+                    ]);
+                    applyOperationSnapshot(op);
+                    setDefinitiveCosts(costs);
+                }
             }
         } catch (err) {
             console.error(err);
@@ -313,12 +358,57 @@ function PlanningContent() {
             const detail = (event as CustomEvent<boolean>).detail;
             setSavingPremissas(Boolean(detail));
         };
+        const handleCostsUpdated = (event: Event) => {
+            const updated = (event as CustomEvent<DefinitiveCost>).detail;
+            if (updated) {
+                setDefinitiveCosts(updated);
+            }
+        };
         window.addEventListener('operation-saving-status', handleSaveStatus);
-        return () => window.removeEventListener('operation-saving-status', handleSaveStatus);
+        window.addEventListener('operation-definitive-costs-updated', handleCostsUpdated);
+        return () => {
+            window.removeEventListener('operation-saving-status', handleSaveStatus);
+            window.removeEventListener('operation-definitive-costs-updated', handleCostsUpdated);
+        };
     }, []);
+
+    const hasDefinitiveCosts = useMemo(() => {
+        if (!definitiveCosts) return false;
+        const dynamicTotal = Object.values(definitiveCosts.dynamic_costs || {}).reduce((acc, val) => acc + (Number(val) || 0), 0);
+        const standardTotal = 
+            (Number(definitiveCosts.ii_value) || 0) +
+            (Number(definitiveCosts.ipi_value) || 0) +
+            (Number(definitiveCosts.pis_value) || 0) +
+            (Number(definitiveCosts.cofins_value) || 0) +
+            (Number(definitiveCosts.siscomex_value) || 0) +
+            (Number(definitiveCosts.icms_value) || 0) +
+            (Number(definitiveCosts.afrmm_value) || 0) +
+            (Number(definitiveCosts.armazenagem_dtc) || 0) +
+            (Number(definitiveCosts.armazenagem_clif) || 0) +
+            (Number(definitiveCosts.transporte_dtc) || 0) +
+            (Number(definitiveCosts.scanner_ioa) || 0) +
+            (Number(definitiveCosts.honorarios_despacho) || 0) +
+            (Number(definitiveCosts.emissao_li) || 0) +
+            (Number(definitiveCosts.taxa_li) || 0) +
+            (Number(definitiveCosts.sda_value) || 0) +
+            (Number(definitiveCosts.transporte_value) || 0) +
+            (Number(definitiveCosts.tarifas_bancarias) || 0) +
+            (Number(definitiveCosts.inmetro_value) || 0) +
+            (Number(definitiveCosts.recebimento_lisa) || 0) +
+            (Number(definitiveCosts.inspecao_qima) || 0) +
+            (Number(definitiveCosts.produtos_pi) || 0) +
+            (Number(definitiveCosts.produtos_mold) || 0) +
+            (Number(definitiveCosts.frete_gnh_value) || 0);
+        return (dynamicTotal + standardTotal) > 0;
+    }, [definitiveCosts]);
 
     async function handleCalculationModeChange(mode: string) {
         if (!activeOperation || changingCalculationMode || activeOperation.calculation_mode === mode) return;
+
+        if (mode === 'preco_definitivo' && !hasDefinitiveCosts) {
+            toast.error('Não é possível ativar o Preço Definitivo: nenhum custo definitivo cadastrado.');
+            return;
+        }
 
         const previousOperation = activeOperation;
         const previousOrders = orders;
@@ -330,12 +420,13 @@ function PlanningContent() {
             const updatedOperation = await updateOperation(activeOperation.id, { calculation_mode: mode });
             applyOperationSnapshot(updatedOperation);
             toast.success('Base de cálculo atualizada!');
-        } catch (error) {
+        } catch (error: unknown) {
             setActiveOperation(previousOperation);
             setOrders(previousOrders);
             setActiveOrder(previousActiveOrder);
             console.error(error);
-            toast.error('Erro ao atualizar base de cálculo');
+            const msg = (error as { response?: { data?: { detail?: string } } })?.response?.data?.detail || 'Erro ao atualizar base de cálculo';
+            toast.error(msg);
         } finally {
             setChangingCalculationMode(false);
         }
@@ -386,7 +477,7 @@ function PlanningContent() {
         return (
             <div className="w-full min-h-[400px] flex items-center justify-center bg-card rounded-xl border border-border">
                 <div className="text-center space-y-3 text-muted-foreground">
-                    <div className="rounded-full h-8 w-8 border-2 border-primary border-t-transparent animate-spin mx-auto" />
+                    <Spinner size="lg" className="mx-auto" />
                     <p className="text-xs font-medium">Carregando planejamento da operação...</p>
                 </div>
             </div>
@@ -450,7 +541,7 @@ function PlanningContent() {
                             {/* Mode Pill Badge */}
                             {isDefinitiveMode ? (
                                 <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30 flex items-center gap-1.5 shadow-2xs">
-                                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
+                                    <StatusDot variant="online" ping size="sm" />
                                     VALORES REAIS
                                 </span>
                             ) : (
@@ -465,7 +556,7 @@ function PlanningContent() {
                         <div className="flex items-center gap-1.5 text-xs text-muted-foreground mt-1 flex-wrap">
                             <MapPin className="w-3.5 h-3.5 text-muted-foreground/70 shrink-0" />
                             <span>
-                                {suppliersText} · Origem: Ningbo (CN) ➔ {activeOperation?.dispatch_port || 'Porto de Entrada (BR)'} · Destino: {activeOperation?.dispatch_destination || 'CD Lisa'}
+                                {suppliersText} · Origem: Ningbo (CN) ➔ {activeOperation?.dispatch_port || 'Porto de Entrada (BR)'} · Destino: {activeOperation?.dispatch_destination || 'Não informado'}
                             </span>
                         </div>
                     </div>
@@ -477,8 +568,8 @@ function PlanningContent() {
                             <DropdownMenuTrigger asChild>
                                 <Button
                                     variant="outline"
-                                    size="sm"
-                                    className="h-8 px-3 text-xs font-medium bg-white border border-border hover:bg-muted/40 text-foreground gap-1.5 shadow-2xs rounded-lg cursor-pointer"
+                                    size="action"
+                                    className="bg-card border border-border hover:bg-muted/40 text-foreground shadow-2xs cursor-pointer"
                                 >
                                     <Download className="w-3.5 h-3.5 text-muted-foreground" />
                                     <span>Relatórios XLSX</span>
@@ -508,9 +599,9 @@ function PlanningContent() {
                         {/* Edit Dispatch / Operation */}
                         <Button
                             variant="outline"
-                            size="sm"
+                            size="action"
                             onClick={() => setIsDispatchDialogOpen(true)}
-                            className="h-8 px-3 text-xs font-medium bg-white border border-border hover:bg-muted/40 text-foreground gap-1.5 shadow-2xs rounded-lg cursor-pointer"
+                            className="bg-card border border-border hover:bg-muted/40 text-foreground shadow-2xs cursor-pointer"
                         >
                             <Edit2 className="w-3.5 h-3.5 text-muted-foreground" />
                             <span>Editar Despacho</span>
@@ -519,29 +610,29 @@ function PlanningContent() {
                         {/* Primary Button */}
                         {currentTab === 'premissas' ? (
                             <Button
-                                size="sm"
+                                size="action"
                                 onClick={() => window.dispatchEvent(new CustomEvent('operation-trigger-save'))}
                                 disabled={savingPremissas}
-                                className="h-8 px-3.5 text-xs font-semibold bg-zinc-900 text-white hover:bg-zinc-800 dark:bg-white dark:text-zinc-950 dark:hover:bg-zinc-100 rounded-lg shadow-2xs gap-1.5 cursor-pointer"
+                                className="bg-zinc-900 text-white hover:bg-zinc-800 dark:bg-white dark:text-zinc-950 dark:hover:bg-zinc-100 shadow-2xs cursor-pointer"
                             >
                                 {savingPremissas ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Save className="w-3.5 h-3.5" />}
                                 <span>{savingPremissas ? 'Salvando...' : 'Salvar Premissas'}</span>
                             </Button>
                         ) : isDefinitiveMode ? (
                             <Button
-                                size="sm"
+                                size="action"
                                 disabled
                                 title="Carga consolidada no modo Preço Definitivo. Para adicionar novos produtos, alterne para o modo Premissas."
-                                className="h-8 px-3.5 text-xs font-semibold bg-emerald-500/10 text-emerald-800 dark:text-emerald-300 border border-emerald-500/30 rounded-lg shadow-2xs gap-1.5 cursor-not-allowed opacity-80"
+                                className="bg-emerald-500/10 text-emerald-800 dark:text-emerald-300 border border-emerald-500/30 shadow-2xs cursor-not-allowed opacity-80"
                             >
                                 <Lock className="w-3.5 h-3.5 text-emerald-600" />
                                 <span>Carga Consolidada</span>
                             </Button>
                         ) : (
                             <Button
-                                size="sm"
+                                size="action"
                                 onClick={() => setIsAddProductOpen(true)}
-                                className="h-8 px-3.5 text-xs font-semibold bg-zinc-900 text-white hover:bg-zinc-800 dark:bg-white dark:text-zinc-950 dark:hover:bg-zinc-100 rounded-lg shadow-2xs gap-1.5 cursor-pointer transition-all"
+                                className="bg-zinc-900 text-white hover:bg-zinc-800 dark:bg-white dark:text-zinc-950 dark:hover:bg-zinc-100 shadow-2xs cursor-pointer transition-all"
                             >
                                 <Plus className="w-3.5 h-3.5" />
                                 <span>Adicionar Produto</span>
@@ -572,7 +663,7 @@ function PlanningContent() {
                             "text-base font-bold font-display tabular-nums mt-0.5",
                             isDefinitiveMode ? "text-emerald-900 dark:text-emerald-200" : "text-foreground"
                         )}>
-                            {fmtUsd(total_products_value)}
+                            <NumberTicker value={total_products_value} prefix="$ " decimals={2} duration={600} />
                         </div>
                     </div>
 
@@ -596,7 +687,7 @@ function PlanningContent() {
                             "text-base font-bold font-display tabular-nums mt-0.5",
                             isDefinitiveMode ? "text-emerald-800 dark:text-emerald-300" : "text-foreground"
                         )}>
-                            {fmtBrl(totalCost)}
+                            <NumberTicker value={totalCost} prefix="R$ " decimals={2} duration={650} />
                         </div>
                     </div>
 
@@ -605,7 +696,7 @@ function PlanningContent() {
                         <span className="text-[10px] font-semibold tracking-wider text-muted-foreground uppercase">Ocupação Container</span>
                         <div className="text-xs font-mono font-semibold text-foreground mt-1 flex items-center gap-1.5">
                             <span className={cn("font-bold", isDefinitiveMode ? "text-emerald-600" : "text-primary")}>
-                                {((total_cbm / 64) * 100).toFixed(0)}%
+                                <NumberTicker value={Math.round((total_cbm / 64) * 100)} suffix="%" duration={500} />
                             </span>
                             <span className="text-muted-foreground font-normal">· {total_cbm.toFixed(1)} / 64 m³</span>
                         </div>
@@ -620,108 +711,86 @@ function PlanningContent() {
                         </div>
                     </div>
 
-                    {/* 5. Despachante / Assessor */}
+                    {/* 5. Cia. Despachante */}
                     <div>
-                        <span className="text-[10px] font-semibold tracking-wider text-muted-foreground uppercase">
-                            Operador Logístico
-                        </span>
-                        <div className="text-xs font-semibold text-foreground mt-1 flex items-center gap-1.5 truncate" title={activeOperation?.dispatch_company || 'Lisa Logistics'}>
-                            <div className="w-4 h-4 rounded-full bg-zinc-800 text-white flex items-center justify-center text-[9px] font-bold shrink-0">
-                                {(activeOperation?.dispatch_company || 'Lisa Logistics').charAt(0).toUpperCase()}
+                        <span className="text-[10px] font-semibold tracking-wider text-muted-foreground uppercase">Despachante</span>
+                        {activeOperation?.dispatch_company ? (
+                            <div className="text-xs font-semibold text-foreground mt-1 flex items-center gap-1.5 truncate" title={activeOperation.dispatch_company}>
+                                <div className="w-4 h-4 rounded-full bg-zinc-800 text-white flex items-center justify-center text-[9px] font-bold shrink-0">
+                                    {activeOperation.dispatch_company.trim().charAt(0).toUpperCase()}
+                                </div>
+                                <span className="truncate">{activeOperation.dispatch_company}</span>
                             </div>
-                            <span className="truncate">{activeOperation?.dispatch_company || 'Lisa Logistics'}</span>
-                        </div>
+                        ) : (
+                            <div className="text-xs font-medium text-muted-foreground mt-1">
+                                Não informado
+                            </div>
+                        )}
                     </div>
 
                 </div>
             </div>
 
-            {/* ── 3. Sub-Navigation Tabs (Underline Tab Bar) ── */}
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-border mb-4">
-                <div className="flex items-center gap-6 overflow-x-auto -mb-px">
-                    {TABS.map((tab) => {
-                        const isActive = (currentTab === tab.id) || (currentTab === 'overview' && tab.id === 'overview');
-                        const Icon = tab.icon;
-                        return (
-                            <button
-                                key={tab.id}
-                                type="button"
-                                onClick={() => handleTabChange(tab.id)}
-                                className={cn(
-                                    "flex items-center gap-2 py-3 text-xs font-medium transition-all cursor-pointer whitespace-nowrap border-b-2",
-                                    isActive
-                                        ? isDefinitiveMode 
-                                            ? "border-emerald-600 text-emerald-700 dark:text-emerald-300 font-semibold"
-                                            : "border-primary text-primary font-semibold"
-                                        : "border-transparent text-muted-foreground hover:text-foreground hover:border-border/60"
-                                )}
-                            >
-                                <Icon className={cn(
-                                    "w-4 h-4", 
-                                    isActive 
-                                        ? isDefinitiveMode ? "text-emerald-600" : "text-primary" 
-                                        : "text-muted-foreground"
-                                )} />
-                                <span>{tab.label}</span>
-                                {tab.count !== null && tab.count > 0 && (
-                                    <span className={cn(
-                                        "px-1.5 py-0.2 text-[10px] font-mono font-bold rounded-full transition-colors",
-                                        isActive 
-                                            ? isDefinitiveMode ? "bg-emerald-500/20 text-emerald-700" : "bg-primary/10 text-primary" 
-                                            : "bg-muted text-muted-foreground"
-                                    )}>
-                                        {tab.count}
-                                    </span>
-                                )}
-                            </button>
-                        );
-                    })}
-                </div>
-
-                {/* Base de Cálculo Segmented Toggle */}
-                {currentTab === 'overview' && activeOperation && (
-                    <div className="flex items-center gap-2 py-2 self-end sm:self-auto">
-                        <span className="text-[11px] text-muted-foreground font-medium hidden sm:inline">Base de Cálculo:</span>
-                        <div className={cn(
-                            "flex items-center p-0.5 rounded-lg border transition-all",
-                            isDefinitiveMode ? "bg-emerald-500/10 border-emerald-500/30" : "bg-muted/30 border-border"
-                        )}>
-                            <button
-                                type="button"
-                                onClick={() => handleCalculationModeChange('premissas')}
-                                disabled={changingCalculationMode}
-                                aria-pressed={!isDefinitiveMode}
-                                className={cn(
-                                    "px-2.5 py-1 text-[11px] font-medium rounded-md transition-all cursor-pointer flex items-center gap-1.5",
-                                    changingCalculationMode && "cursor-wait opacity-70",
-                                    !isDefinitiveMode
-                                        ? "bg-zinc-900 text-white dark:bg-white dark:text-zinc-950 shadow-2xs font-semibold"
-                                        : "text-muted-foreground hover:text-foreground"
-                                )}
-                            >
-                                <SlidersHorizontal className="w-3 h-3" />
-                                <span>Premissas</span>
-                            </button>
-                            <button
-                                type="button"
-                                onClick={() => handleCalculationModeChange('preco_definitivo')}
-                                disabled={changingCalculationMode}
-                                aria-pressed={isDefinitiveMode}
-                                className={cn(
-                                    "px-2.5 py-1 text-[11px] font-medium rounded-md transition-all cursor-pointer flex items-center gap-1.5",
-                                    changingCalculationMode && "cursor-wait opacity-70",
-                                    isDefinitiveMode
-                                        ? "bg-emerald-600 text-white shadow-2xs font-bold ring-2 ring-emerald-500/20"
-                                        : "text-muted-foreground hover:text-foreground"
-                                )}
-                            >
-                                {isDefinitiveMode && <Check className="w-3 h-3" />}
-                                <span>Preço Definitivo</span>
-                            </button>
+            {/* ── 3. Sub-Navigation Tabs (Underline Tab Bar com Indicador Deslizante) ── */}
+            <UnderlineTabs
+                tabs={TABS}
+                activeTab={currentTab || 'overview'}
+                onTabChange={handleTabChange}
+                activeColorClass={isDefinitiveMode ? "text-emerald-700 dark:text-emerald-300" : undefined}
+                indicatorClassName={isDefinitiveMode ? "bg-emerald-600" : undefined}
+                actions={
+                    currentTab === 'overview' && activeOperation ? (
+                        <div className="flex items-center gap-2 pb-2 sm:pb-0 sm:self-center">
+                            <span className="text-xs text-muted-foreground font-medium hidden sm:inline whitespace-nowrap">
+                                Base de Cálculo:
+                            </span>
+                            <div className={cn(
+                                "inline-flex items-center h-8 p-1 rounded-lg border transition-all gap-1 shadow-2xs",
+                                isDefinitiveMode ? "bg-emerald-500/10 border-emerald-500/30" : "bg-muted/40 border-border"
+                            )}>
+                                <button
+                                    type="button"
+                                    onClick={() => handleCalculationModeChange('premissas')}
+                                    disabled={changingCalculationMode}
+                                    aria-pressed={!isDefinitiveMode}
+                                    className={cn(
+                                        "h-6 px-2.5 text-xs font-medium rounded-md transition-all cursor-pointer inline-flex items-center justify-center gap-1.5 whitespace-nowrap active:scale-95 select-none",
+                                        changingCalculationMode && "cursor-wait opacity-70",
+                                        !isDefinitiveMode
+                                            ? "bg-card text-foreground font-semibold shadow-2xs border border-border/50"
+                                            : "text-muted-foreground hover:text-foreground"
+                                    )}
+                                >
+                                    <SlidersHorizontal className="w-3.5 h-3.5 shrink-0" />
+                                    <span>Premissas</span>
+                                </button>
+                                <button
+                                    type="button"
+                                    onClick={() => handleCalculationModeChange('preco_definitivo')}
+                                    disabled={changingCalculationMode || !hasDefinitiveCosts}
+                                    aria-pressed={isDefinitiveMode}
+                                    title={!hasDefinitiveCosts ? "Bloqueado: Preencha e salve os custos na aba Preço Definitivo para habilitar esta base de cálculo." : undefined}
+                                    className={cn(
+                                        "h-6 px-2.5 text-xs font-medium rounded-md transition-all inline-flex items-center justify-center gap-1.5 whitespace-nowrap active:scale-95 select-none",
+                                        changingCalculationMode && "cursor-wait opacity-70",
+                                        !hasDefinitiveCosts
+                                            ? "opacity-40 cursor-not-allowed text-muted-foreground hover:text-muted-foreground"
+                                            : "cursor-pointer",
+                                        isDefinitiveMode && hasDefinitiveCosts
+                                            ? "bg-emerald-600 text-white font-semibold shadow-2xs"
+                                            : !isDefinitiveMode && hasDefinitiveCosts
+                                            ? "text-muted-foreground hover:text-foreground"
+                                            : ""
+                                    )}
+                                >
+                                    <Lock className="w-3.5 h-3.5 shrink-0" />
+                                    <span>Preço Definitivo</span>
+                                </button>
+                            </div>
                         </div>
-                    </div>
-                )}
-            </div>
+                    ) : null
+                }
+            />
 
             {/* ── Mode Notice Banner (Visual Cue Strip) ── */}
             {currentTab === 'overview' && (
@@ -773,7 +842,7 @@ function PlanningContent() {
             <div className="w-full">
                 
                 {currentTab === 'overview' && (
-                    <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
+                    <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch animate-in fade-in-50 duration-200">
                         
                         {/* ── Left Column (2/3 width - 8 cols) ── */}
                         <div className="lg:col-span-8 space-y-6">
@@ -904,16 +973,22 @@ function PlanningContent() {
                                 {/* Table Rows */}
                                 <div className="divide-y divide-border">
                                     {(!activeOrder?.items || activeOrder.items.length === 0) ? (
-                                        <div className="p-12 text-center text-muted-foreground">
-                                            <Package className="w-8 h-8 mx-auto mb-2 text-muted-foreground/40" />
-                                            <p className="text-xs font-medium">Nenhum produto cadastrado neste pedido.</p>
-                                            <button
-                                                onClick={() => setIsAddProductOpen(true)}
-                                                className="mt-2 text-xs text-primary hover:underline font-semibold cursor-pointer"
-                                            >
-                                                + Adicionar Primeiro Produto
-                                            </button>
-                                        </div>
+                                        <EmptyState
+                                            icon={<Package className="size-6" />}
+                                            title="Nenhum produto cadastrado neste pedido"
+                                            description="Adicione itens do catálogo ou insira novos produtos diretamente na ordem."
+                                            action={
+                                                <Button
+                                                    size="sm"
+                                                    variant="soft"
+                                                    onClick={() => setIsAddProductOpen(true)}
+                                                    className="gap-1.5"
+                                                >
+                                                    <Plus className="size-3.5" />
+                                                    Adicionar Primeiro Produto
+                                                </Button>
+                                            }
+                                        />
                                     ) : (
                                         activeOrder.items.map((item, idx) => {
                                             return (
@@ -922,18 +997,11 @@ function PlanningContent() {
                                                     className="p-3.5 hover:bg-muted/20 transition-colors flex items-center gap-3.5 text-xs group"
                                                 >
                                                     {/* Thumbnail */}
-                                                    <div className="w-12 h-11 bg-muted/40 rounded-lg border border-border overflow-hidden relative shrink-0 flex items-center justify-center">
-                                                        {item.photo_url ? (
-                                                            <Image 
-                                                                src={item.photo_url} 
-                                                                alt={item.product_name || "Product"} 
-                                                                fill 
-                                                                className="object-cover"
-                                                            />
-                                                        ) : (
-                                                            <Package className="w-4 h-4 text-muted-foreground/50" />
-                                                        )}
-                                                    </div>
+                                                    <ProductThumbnail
+                                                        src={item.photo_url}
+                                                        alt={item.product_name || "Product"}
+                                                        size="lg"
+                                                    />
 
                                                     {/* Product Info & Margin Chips */}
                                                     <div className="flex-1 min-w-0 pr-2">
@@ -948,20 +1016,25 @@ function PlanningContent() {
                                                         {item.variants && item.variants.length > 0 ? (
                                                             <div className="flex items-center gap-1.5 mt-1 flex-wrap">
                                                                 <span className="text-[10px] text-muted-foreground font-medium">MC s/ Difal:</span>
-                                                                {[...item.variants].sort((a, b) => (a.voltage || '').localeCompare(b.voltage || '')).map((v, i) => (
-                                                                    <MarginBadge
-                                                                        key={i}
-                                                                        value={(v.margin_no_difal_percent || 0) * 100}
-                                                                    >
-                                                                        {v.voltage}: <strong>{((v.margin_no_difal_percent || 0) * 100).toFixed(1)}%</strong>
-                                                                    </MarginBadge>
-                                                                ))}
+                                                                {[...item.variants].sort((a, b) => (a.voltage || '').localeCompare(b.voltage || '')).map((v, i) => {
+                                                                    const marginVal = ((v.margin_no_difal_percent !== undefined && v.margin_no_difal_percent !== null && v.margin_no_difal_percent !== 0)
+                                                                        ? v.margin_no_difal_percent
+                                                                        : (item.margin_no_difal_percent || 0)) * 100;
+                                                                    return (
+                                                                        <MarginBadge
+                                                                            key={i}
+                                                                            value={marginVal}
+                                                                        >
+                                                                            {v.voltage}: <strong>{marginVal.toFixed(1)}%</strong>
+                                                                        </MarginBadge>
+                                                                    );
+                                                                })}
                                                             </div>
-                                                        ) : item.mc_cbm_sem_difal_percent !== undefined ? (
+                                                        ) : (item.margin_no_difal_percent !== undefined && item.margin_no_difal_percent !== null) ? (
                                                             <div className="flex items-center gap-1.5 mt-1">
                                                                 <span className="text-[10px] text-muted-foreground font-medium">MC s/ Difal:</span>
-                                                                <MarginBadge value={(item.mc_cbm_sem_difal_percent || 0) * 100}>
-                                                                    <strong>{((item.mc_cbm_sem_difal_percent || 0) * 100).toFixed(1)}%</strong>
+                                                                <MarginBadge value={(item.margin_no_difal_percent || 0) * 100}>
+                                                                    <strong>{((item.margin_no_difal_percent || 0) * 100).toFixed(1)}%</strong>
                                                                 </MarginBadge>
                                                             </div>
                                                         ) : null}

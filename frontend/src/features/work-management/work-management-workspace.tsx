@@ -272,7 +272,7 @@ export default function WorkManagementWorkspace() {
         description="Priorize com clareza, acompanhe o trabalho em andamento e elimine impedimentos operacionais."
         statusLabel="FLUXO ATIVO"
         actions={
-          <div className="flex w-full items-center justify-end gap-2 md:w-auto">
+          <div data-slot="page-actions" className="flex w-full items-center justify-end gap-2 md:w-auto">
             {canManageTags ? (
               <Button variant="outline" size="action" onClick={() => setTagDialogOpen(true)} className="shadow-2xs">
                 <Tag className="size-3.5" /> Etiqueta
@@ -307,7 +307,7 @@ export default function WorkManagementWorkspace() {
       />
 
       {/* ── 2. Toolbar de Filtros e Busca (Padrão Pareto 2.0) ── */}
-      <div className="flex flex-col gap-3 rounded-lg border border-border bg-card p-4 shadow-2xs md:flex-row md:flex-wrap md:items-center md:justify-between md:p-4">
+      <div data-slot="table-toolbar" className="flex flex-col gap-3 rounded-lg border border-border bg-card p-4 shadow-2xs md:flex-row md:flex-wrap md:items-center md:justify-between md:p-4">
         <div className="flex min-w-0 flex-1 flex-col gap-2.5 md:flex-row md:flex-wrap md:items-center">
           {/* Busca textual */}
           <div className="relative w-full md:w-72">
@@ -316,7 +316,7 @@ export default function WorkManagementWorkspace() {
               value={filters.search}
               onChange={(event) => updateFilter("search", event.target.value)}
               placeholder="Buscar trabalho, projeto ou etiqueta..."
-              className="h-11 w-full rounded-lg border border-border bg-card pl-9 text-sm text-foreground outline-none transition-colors focus:border-ring focus:ring-1 focus:ring-ring/30 placeholder:text-muted-foreground/50 md:h-10 md:text-xs"
+              className="w-full rounded-md border border-border bg-card pl-9 text-xs text-foreground outline-none transition-colors focus:border-ring focus:ring-1 focus:ring-ring/30 placeholder:text-muted-foreground/50"
               aria-label="Buscar trabalho"
             />
           </div>
@@ -327,6 +327,7 @@ export default function WorkManagementWorkspace() {
               <button
                 key={scope}
                 type="button"
+                data-slot="tabs-trigger"
                 aria-pressed={filters.scope === scope}
                 onClick={() => updateFilter("scope", scope)}
                 className={cn(
@@ -344,7 +345,7 @@ export default function WorkManagementWorkspace() {
           {/* Filtro de Prioridade */}
           <div className="hidden md:block">
             <Select value={filters.priority} onValueChange={(value) => updateFilter("priority", value as WorkFilters["priority"])}>
-            <SelectTrigger className="h-10 w-36 rounded-lg border border-border bg-card px-3 text-xs text-foreground outline-none transition-colors focus:border-ring focus:ring-1 focus:ring-ring/30">
+            <SelectTrigger className="w-36 rounded-md border border-border bg-card px-3 text-xs text-foreground outline-none transition-colors focus:border-ring focus:ring-1 focus:ring-ring/30">
               <SelectValue placeholder="Prioridades">
                 {filters.priority === "all" ? (
                   <span className="truncate text-xs text-foreground">
@@ -375,7 +376,7 @@ export default function WorkManagementWorkspace() {
           {/* Filtro de Etiquetas */}
           <div className="hidden md:block">
             <Select value={filters.tag} onValueChange={(value) => updateFilter("tag", value)}>
-            <SelectTrigger className="h-10 w-40 rounded-lg border border-border bg-card px-3 text-xs text-foreground outline-none transition-colors focus:border-ring focus:ring-1 focus:ring-ring/30">
+            <SelectTrigger className="w-40 rounded-md border border-border bg-card px-3 text-xs text-foreground outline-none transition-colors focus:border-ring focus:ring-1 focus:ring-ring/30">
               <SelectValue placeholder="Etiquetas">
                 <span className="truncate text-xs text-foreground">
                   {filters.tag === "all" ? "Etiquetas" : filters.tag}
@@ -397,7 +398,7 @@ export default function WorkManagementWorkspace() {
           <div className="hidden items-center gap-2 md:flex">
             <Button
               variant={filters.ownership === "mine" ? "secondary" : "outline"}
-              size="field"
+              size="action"
               onClick={() => updateFilter("ownership", filters.ownership === "mine" ? "all" : "mine")}
               aria-pressed={filters.ownership === "mine"}
             >
@@ -407,7 +408,7 @@ export default function WorkManagementWorkspace() {
             </Button>
             <Button
               variant={filters.hideCompleted ? "secondary" : "outline"}
-              size="field"
+              size="action"
               onClick={() => updateFilter("hideCompleted", !filters.hideCompleted)}
               aria-pressed={filters.hideCompleted}
             >
@@ -418,7 +419,7 @@ export default function WorkManagementWorkspace() {
 
           {/* Limpar Filtros */}
           {activeFilterCount > 0 ? (
-            <Button variant="ghost" size="field" onClick={() => setFilters(DEFAULT_FILTERS)} className="gap-1 text-muted-foreground hover:text-foreground">
+            <Button variant="ghost" size="action" onClick={() => setFilters(DEFAULT_FILTERS)} className="gap-1 text-muted-foreground hover:text-foreground">
               <FilterX className="size-3.5" /> Limpar ({activeFilterCount})
             </Button>
           ) : null}
@@ -426,15 +427,15 @@ export default function WorkManagementWorkspace() {
           <div className="flex gap-2 md:hidden">
             <Button
               variant={activeFilterCount > 0 ? "secondary" : "outline"}
-              size="touch"
+              size="action"
               onClick={() => setFiltersOpen(true)}
-              className="flex-1 justify-center gap-2 border-border text-sm"
+              className="flex-1 justify-center gap-2 border-border text-xs"
             >
               <Filter className="size-4" />
               Filtros{activeFilterCount > 0 ? ` (${activeFilterCount})` : ""}
             </Button>
             {activeFilterCount > 0 ? (
-              <Button variant="ghost" size="touch" onClick={() => setFilters(DEFAULT_FILTERS)} className="gap-1 text-sm text-muted-foreground">
+              <Button variant="ghost" size="action" onClick={() => setFilters(DEFAULT_FILTERS)} className="gap-1 text-xs text-muted-foreground">
                 <FilterX className="size-4" /> Limpar
               </Button>
             ) : null}
@@ -451,6 +452,7 @@ export default function WorkManagementWorkspace() {
                 <button
                   key={option.id}
                   type="button"
+                  data-slot="tabs-trigger"
                   onClick={() => setView(option.id)}
                   className={cn(
                     "inline-flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-medium transition-colors cursor-pointer md:h-7.5 md:min-h-0 md:flex-none",

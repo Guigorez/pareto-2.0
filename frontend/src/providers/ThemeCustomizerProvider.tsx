@@ -333,10 +333,14 @@ export function ThemeCustomizerProvider({ children }: { children: React.ReactNod
       root.style.setProperty(`--chart-${idx + 1}`, color);
     });
 
-    // 4. Scale class on root
+    // 4. Scale class on root (never use CSS zoom to prevent viewport clipping and coordinate distortion)
+    root.style.removeProperty("zoom");
     root.classList.remove("scale-xs", "scale-lg");
-    if (config.scale === "xs") root.classList.add("scale-xs");
-    if (config.scale === "lg") root.classList.add("scale-lg");
+    if (config.scale === "xs") {
+      root.classList.add("scale-xs");
+    } else if (config.scale === "lg") {
+      root.classList.add("scale-lg");
+    }
 
     // 5. Body fonts — sepia forces serif editorial font when user hasn't customized
     const body = document.body;
@@ -405,6 +409,10 @@ export function ThemeCustomizerProvider({ children }: { children: React.ReactNod
   const resetToDefault = () => {
     setConfig(DEFAULT_CONFIG);
     setTheme("light");
+    if (typeof document !== "undefined") {
+      document.documentElement.style.removeProperty("zoom");
+      document.documentElement.classList.remove("scale-xs", "scale-lg");
+    }
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(DEFAULT_CONFIG));
     } catch (e) {

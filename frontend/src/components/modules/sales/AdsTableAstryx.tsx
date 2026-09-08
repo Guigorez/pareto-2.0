@@ -14,17 +14,18 @@ import {
   DropdownMenuSubContent,
   DropdownMenuPortal,
   DropdownMenuSeparator,
+  DropdownMenuActionHeader,
 } from "@/components/ui/dropdown-menu";
 import {
   Calendar,
-  Check,
   ChevronDown,
-  ChevronLeft,
   ChevronRight,
   ChevronsUpDown,
+  History,
   MoreHorizontal,
   Package,
   Plus,
+  RotateCcw,
   Search,
   Sparkles,
   Trash2,
@@ -34,6 +35,8 @@ import { ManageDecisionsModal } from "@/components/modules/sales/ManageDecisions
 import { AiDecisionSuggestionsModal } from "@/components/modules/marketing/AiDecisionSuggestionsModal";
 import { useDecisionTags } from "@/hooks/use-decision-tags";
 import { DecisionTagSelector } from "@/components/modules/sales/DecisionTagSelector";
+import { ProductThumbnail } from "@/components/ui/product-thumbnail";
+import { DataTablePagination } from "@/components/ui/pagination";
 import { getMonday } from "./ads-utils";
 
 export interface AdsItem extends Record<string, unknown> {
@@ -120,7 +123,6 @@ export default function AdsTableAstryx({
   // Pagination & selection state
   const [currentPage, setCurrentPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
-  const [isPageSizeDropdownOpen, setIsPageSizeDropdownOpen] = useState(false);
   const [selectedRows, setSelectedRows] = useState<string[]>([]);
 
   const { tags } = useDecisionTags();
@@ -182,7 +184,7 @@ export default function AdsTableAstryx({
   return (
     <div className="bg-card border border-border rounded-lg overflow-hidden shadow-2xs">
       {/* Top Toolbar */}
-      <div className="px-5 py-4 border-b border-border flex flex-wrap items-center justify-between gap-3.5 bg-card">
+      <div data-slot="table-toolbar" className="px-5 py-4 border-b border-border flex flex-wrap items-center justify-between gap-3.5 bg-card">
         {/* Left: Search input & Week Dropdown */}
         <div className="flex flex-wrap items-center gap-3">
           <div className="w-64 sm:w-80">
@@ -193,177 +195,227 @@ export default function AdsTableAstryx({
                 setFilters((prev) => ({ ...prev, product: e.target.value }));
                 setCurrentPage(1);
               }}
-              className="h-8 px-3 text-xs bg-background border border-border rounded-lg placeholder:text-muted-foreground text-foreground shadow-none w-full"
+              className="px-3 text-xs bg-card border border-border rounded-lg placeholder:text-muted-foreground text-foreground shadow-2xs w-full"
             />
           </div>
 
           {/* Week selector */}
           <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button
-                variant="outline"
-                size="sm"
-                className="h-8 gap-1.5 px-3 text-xs font-semibold bg-card border border-border shadow-2xs text-foreground hover:bg-muted/40 rounded-lg cursor-pointer"
-              >
-                <Calendar className="w-3.5 h-3.5 text-muted-foreground" />
-                {`${currentMonday.toLocaleDateString("pt-BR")} - ${weekEnd.toLocaleDateString("pt-BR")}`}
-                <ChevronDown className="w-3.5 h-3.5 text-muted-foreground ml-0.5" />
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent>
-              {(() => {
-                const todayMonday = getMonday(new Date());
-                const formatRange = (monday: Date) => {
-                  const sunday = new Date(monday);
-                  sunday.setDate(sunday.getDate() + 6);
-                  return `${monday.toLocaleDateString("pt-BR")} - ${sunday.toLocaleDateString("pt-BR")}`;
-                };
+            {(() => {
+              const todayMonday = getMonday(new Date());
+              const isCurrentWeekSelected = currentMonday.getTime() === todayMonday.getTime();
+              const formatRange = (monday: Date) => {
+                const sunday = new Date(monday);
+                sunday.setDate(sunday.getDate() + 6);
+                return `${monday.toLocaleDateString("pt-BR")} – ${sunday.toLocaleDateString("pt-BR")}`;
+              };
 
-                const dates = [
-                  new Date(todayMonday.getTime() - 7 * 3 * 24 * 60 * 60 * 1000), // -3
-                  new Date(todayMonday.getTime() - 7 * 2 * 24 * 60 * 60 * 1000), // -2
-                  new Date(todayMonday.getTime() - 7 * 1 * 24 * 60 * 60 * 1000), // -1
-                  todayMonday, // atual
-                  new Date(todayMonday.getTime() + 7 * 1 * 24 * 60 * 60 * 1000), // +1
-                ];
+              const dates = [
+                { date: new Date(todayMonday.getTime() - 7 * 3 * 24 * 60 * 60 * 1000), label: "-3 sem", isCurrent: false },
+                { date: new Date(todayMonday.getTime() - 7 * 2 * 24 * 60 * 60 * 1000), label: "-2 sem", isCurrent: false },
+                { date: new Date(todayMonday.getTime() - 7 * 1 * 24 * 60 * 60 * 1000), label: "Passada", isCurrent: false },
+                { date: todayMonday, label: "Atual", isCurrent: true },
+                { date: new Date(todayMonday.getTime() + 7 * 1 * 24 * 60 * 60 * 1000), label: "+1 sem", isCurrent: false },
+              ];
 
-                const historyDates = Array.from(
-                  { length: 52 },
-                  (_, i) =>
-                    new Date(
-                      todayMonday.getTime() - 7 * (i + 4) * 24 * 60 * 60 * 1000,
-                    ),
-                );
+              const historyDates = Array.from(
+                { length: 52 },
+                (_, i) =>
+                  new Date(
+                    todayMonday.getTime() - 7 * (i + 4) * 24 * 60 * 60 * 1000,
+                  ),
+              );
 
-                const groupedHistory: Record<number, Record<string, Date[]>> =
-                  {};
-                historyDates.forEach((date) => {
-                  const year = date.getFullYear();
-                  const month = date.toLocaleDateString("pt-BR", {
-                    month: "long",
-                  });
-                  const monthCap =
-                    month.charAt(0).toUpperCase() + month.slice(1);
-
-                  if (!groupedHistory[year]) groupedHistory[year] = {};
-                  if (!groupedHistory[year][monthCap])
-                    groupedHistory[year][monthCap] = [];
-                  groupedHistory[year][monthCap].push(date);
+              const groupedHistory: Record<number, Record<string, Date[]>> = {};
+              historyDates.forEach((date) => {
+                const year = date.getFullYear();
+                const month = date.toLocaleDateString("pt-BR", {
+                  month: "long",
                 });
+                const monthCap =
+                  month.charAt(0).toUpperCase() + month.slice(1);
 
-                return (
-                  <>
-                    {dates.map((date, idx) => (
-                      <DropdownMenuItem
-                        key={idx}
-                        onClick={() => onSelectWeek && onSelectWeek(date)}
-                      >
-                        <span
-                          style={{
-                            fontWeight:
-                              currentMonday.getTime() === date.getTime()
-                                ? "bold"
-                                : "normal",
-                          }}
-                        >
-                          {formatRange(date)}
+                if (!groupedHistory[year]) groupedHistory[year] = {};
+                if (!groupedHistory[year][monthCap])
+                  groupedHistory[year][monthCap] = [];
+                groupedHistory[year][monthCap].push(date);
+              });
+
+              return (
+                <>
+                  <DropdownMenuTrigger asChild>
+                    <Button
+                      variant="outline"
+                      size="action"
+                      className={cn(
+                        "gap-2 px-2.5 text-xs font-medium border rounded-lg cursor-pointer transition-colors shrink-0 shadow-2xs",
+                        isCurrentWeekSelected
+                          ? "bg-card border-border text-foreground hover:bg-muted/40"
+                          : "bg-amber-500/10 border-amber-500/25 text-amber-900 dark:text-amber-200 hover:bg-amber-500/15"
+                      )}
+                    >
+                      <Calendar className="w-3.5 h-3.5 text-muted-foreground shrink-0" />
+                      <span className="font-mono text-xs font-semibold tabular-nums">
+                        {`${currentMonday.toLocaleDateString("pt-BR")} – ${weekEnd.toLocaleDateString("pt-BR")}`}
+                      </span>
+                      {isCurrentWeekSelected ? (
+                        <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[10px] font-medium bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
+                          <span className="size-1.5 rounded-full bg-emerald-500 animate-pulse" />
+                          Atual
                         </span>
-                      </DropdownMenuItem>
-                    ))}
-                    <DropdownMenuSeparator />
+                      ) : (
+                        <span className="inline-flex items-center px-1.5 py-0.5 rounded-full text-[10px] font-medium bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-500/25">
+                          Histórico
+                        </span>
+                      )}
+                      <ChevronDown className="w-3.5 h-3.5 text-muted-foreground/80 shrink-0" />
+                    </Button>
+                  </DropdownMenuTrigger>
+
+                  <DropdownMenuContent align="start" className="w-[310px] p-1.5">
+                    <DropdownMenuActionHeader className="px-2 py-1.5 text-[11px] font-semibold tracking-wider uppercase text-muted-foreground flex items-center justify-between border-b border-border/60 mb-1">
+                      <span className="flex items-center gap-1.5">
+                        <Calendar className="w-3.5 h-3.5 text-primary" />
+                        Período de Análise
+                      </span>
+                      {!isCurrentWeekSelected && (
+                        <button
+                          type="button"
+                          onClick={() => onSelectWeek && onSelectWeek(todayMonday)}
+                          className="flex items-center gap-1 text-[11px] font-medium text-primary hover:underline cursor-pointer normal-case tracking-normal"
+                        >
+                          <RotateCcw className="w-3 h-3" />
+                          Ir para Atual
+                        </button>
+                      )}
+                    </DropdownMenuActionHeader>
+
+                    <div className="space-y-0.5">
+                      {dates.map(({ date, label, isCurrent }, idx) => {
+                        const isSelected = currentMonday.getTime() === date.getTime();
+                        return (
+                          <DropdownMenuItem
+                            key={idx}
+                            onClick={() => onSelectWeek && onSelectWeek(date)}
+                            data-selected={isSelected}
+                            className={cn(
+                              "flex items-center justify-between gap-3 px-2.5 py-1.5 rounded-lg cursor-pointer transition-colors font-mono text-xs tabular-nums",
+                              isSelected
+                                ? "bg-muted text-foreground font-semibold"
+                                : "text-foreground hover:bg-muted/50"
+                            )}
+                          >
+                            <span className="font-medium text-foreground tracking-tight">
+                              {formatRange(date)}
+                            </span>
+
+                            <div className="flex items-center gap-2 shrink-0">
+                              <span
+                                className={cn(
+                                  "inline-flex items-center justify-center text-[10px] font-sans font-medium px-1.5 py-0.5 rounded",
+                                  isCurrent
+                                    ? "bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border border-emerald-500/20"
+                                    : "bg-muted text-muted-foreground border border-border/60"
+                                )}
+                              >
+                                {label}
+                              </span>
+                            </div>
+                          </DropdownMenuItem>
+                        );
+                      })}
+                    </div>
+
+                    <DropdownMenuSeparator className="my-1.5" />
+
                     <DropdownMenuSub>
-                      <DropdownMenuSubTrigger>Histórico</DropdownMenuSubTrigger>
+                      <DropdownMenuSubTrigger className="gap-2 text-xs py-2 px-2.5 font-sans">
+                        <History className="w-3.5 h-3.5 text-muted-foreground shrink-0" />
+                        <span className="flex-1 text-left font-medium">Histórico Completo</span>
+                      </DropdownMenuSubTrigger>
                       <DropdownMenuPortal>
-                        <DropdownMenuSubContent>
-                          {Object.entries(groupedHistory).map(
-                            ([year, months]) => (
-                              <DropdownMenuSub key={year}>
-                                <DropdownMenuSubTrigger>
-                                  {year}
-                                </DropdownMenuSubTrigger>
-                                <DropdownMenuPortal>
-                                  <DropdownMenuSubContent>
-                                    {Object.entries(months).map(
-                                      ([month, monthDates]) => (
-                                        <DropdownMenuSub key={month}>
-                                          <DropdownMenuSubTrigger>
-                                            {month}
-                                          </DropdownMenuSubTrigger>
-                                          <DropdownMenuPortal>
-                                            <DropdownMenuSubContent>
-                                              {monthDates.map((date, idx) => (
-                                                <DropdownMenuItem
-                                                  key={idx}
-                                                  onClick={() =>
-                                                    onSelectWeek &&
-                                                    onSelectWeek(date)
-                                                  }
-                                                >
-                                                  <span
-                                                    style={{
-                                                      fontWeight:
-                                                        currentMonday.getTime() ===
-                                                        date.getTime()
-                                                          ? "bold"
-                                                          : "normal",
-                                                    }}
-                                                  >
-                                                    {formatRange(date)}
-                                                  </span>
-                                                </DropdownMenuItem>
-                                              ))}
-                                            </DropdownMenuSubContent>
-                                          </DropdownMenuPortal>
-                                        </DropdownMenuSub>
-                                      ),
-                                    )}
-                                  </DropdownMenuSubContent>
-                                </DropdownMenuPortal>
-                              </DropdownMenuSub>
-                            ),
-                          )}
+                        <DropdownMenuSubContent className="w-36 p-1">
+                          {Object.entries(groupedHistory).map(([year, months]) => (
+                            <DropdownMenuSub key={year}>
+                              <DropdownMenuSubTrigger className="text-xs py-1.5 font-mono">
+                                {year}
+                              </DropdownMenuSubTrigger>
+                              <DropdownMenuPortal>
+                                <DropdownMenuSubContent className="w-36 p-1 max-h-80 overflow-y-auto">
+                                  {Object.entries(months).map(([month, monthDates]) => (
+                                    <DropdownMenuSub key={month}>
+                                      <DropdownMenuSubTrigger className="text-xs py-1.5">
+                                        {month}
+                                      </DropdownMenuSubTrigger>
+                                      <DropdownMenuPortal>
+                                        <DropdownMenuSubContent className="w-56 p-1 max-h-80 overflow-y-auto">
+                                          {monthDates.map((date, idx) => {
+                                            const isSelected = currentMonday.getTime() === date.getTime();
+                                            return (
+                                              <DropdownMenuItem
+                                                key={idx}
+                                                onClick={() => onSelectWeek && onSelectWeek(date)}
+                                                className={cn(
+                                                  "flex items-center justify-between px-2.5 py-1.5 text-xs font-mono tabular-nums cursor-pointer rounded-md",
+                                                  isSelected
+                                                    ? "bg-muted text-foreground font-semibold"
+                                                    : "text-foreground hover:bg-muted/50"
+                                                )}
+                                              >
+                                                <span>{formatRange(date)}</span>
+                                              </DropdownMenuItem>
+                                            );
+                                          })}
+                                        </DropdownMenuSubContent>
+                                      </DropdownMenuPortal>
+                                    </DropdownMenuSub>
+                                  ))}
+                                </DropdownMenuSubContent>
+                              </DropdownMenuPortal>
+                            </DropdownMenuSub>
+                          ))}
                         </DropdownMenuSubContent>
                       </DropdownMenuPortal>
                     </DropdownMenuSub>
-                  </>
-                );
-              })()}
-            </DropdownMenuContent>
+                  </DropdownMenuContent>
+                </>
+              );
+            })()}
           </DropdownMenu>
         </div>
 
         {/* Right Actions */}
         <div className="flex items-center gap-2">
           <Button
-            size="sm"
+            size="action"
             variant="outline"
             onClick={() => setIsAiModalOpen(true)}
-            className="h-8 gap-1.5 px-3 text-xs font-semibold bg-primary/10 hover:bg-primary/20 text-primary border border-primary/20 shadow-2xs rounded-lg cursor-pointer"
+            className="gap-1.5 px-3 text-xs font-semibold bg-primary/10 hover:bg-primary/20 text-primary border border-primary/20 shadow-2xs rounded-lg cursor-pointer"
           >
             <Sparkles className="w-3.5 h-3.5 text-primary" />
             Análise
           </Button>
           <Button
-            size="sm"
+            size="action"
             variant="outline"
             onClick={() => setIsDecisionsModalOpen(true)}
-            className="h-8 gap-1.5 px-3 text-xs font-medium bg-card border border-border shadow-2xs text-foreground hover:bg-muted/40 rounded-lg cursor-pointer"
+            className="gap-1.5 px-3 text-xs font-medium bg-card border border-border shadow-2xs text-foreground hover:bg-muted/40 rounded-lg cursor-pointer"
           >
             Ação
           </Button>
           <Button
-            size="sm"
+            size="action"
             variant="outline"
             onClick={onImportCsv}
-            className="h-8 gap-1.5 px-3 text-xs font-medium bg-card border border-border shadow-2xs text-foreground hover:bg-muted/40 rounded-lg cursor-pointer"
+            className="gap-1.5 px-3 text-xs font-medium bg-card border border-border shadow-2xs text-foreground hover:bg-muted/40 rounded-lg cursor-pointer"
           >
             Importar
           </Button>
           <Button
-            size="sm"
+            size="action"
             variant="outline"
             onClick={onExportExcel}
-            className="h-8 gap-1.5 px-3 text-xs font-medium bg-card border border-border shadow-2xs text-foreground hover:bg-muted/40 rounded-lg cursor-pointer"
+            className="gap-1.5 px-3 text-xs font-medium bg-card border border-border shadow-2xs text-foreground hover:bg-muted/40 rounded-lg cursor-pointer"
           >
             Exportar
           </Button>
@@ -371,9 +423,9 @@ export default function AdsTableAstryx({
           <div className="relative">
             <div className="flex items-center">
               <Button
-                size="sm"
+                size="action"
                 onClick={onNewPlan}
-                className="h-8 gap-1.5 px-3 text-xs font-semibold bg-foreground text-background hover:bg-foreground/90 rounded-lg shadow-2xs cursor-pointer"
+                className="gap-1.5 px-3 text-xs font-semibold bg-foreground text-background hover:bg-foreground/90 rounded-lg shadow-2xs cursor-pointer"
               >
                 <Plus className="w-3.5 h-3.5" />
                 Novo Planejamento
@@ -492,22 +544,11 @@ export default function AdsTableAstryx({
                         </button>
 
                         {/* Product Thumbnail */}
-                        <div className="shrink-0">
-                          <div className="w-11 h-11 rounded-lg overflow-hidden bg-card border border-border shadow-2xs flex items-center justify-center">
-                            {item.image_url ? (
-                              <img
-                                src={item.image_url as string}
-                                alt={item.product as string}
-                                className="w-full h-full object-contain p-0.5"
-                                onError={(e) => {
-                                  (e.currentTarget as HTMLElement).style.display = "none";
-                                }}
-                              />
-                            ) : (
-                              <Package className="w-5 h-5 text-muted-foreground" />
-                            )}
-                          </div>
-                        </div>
+                        <ProductThumbnail
+                          src={item.image_url as string}
+                          alt={item.product as string}
+                          size="lg"
+                        />
 
                         {/* Name */}
                         <div className="min-w-0 max-w-[240px] sm:max-w-[340px]">
@@ -622,119 +663,21 @@ export default function AdsTableAstryx({
         </table>
       </div>
 
-      {/* Bottom Pagination Toolbar (Matching Inventory Table) */}
-      <div className="px-4 py-3 border-t border-border flex flex-wrap items-center justify-between gap-3 text-xs text-muted-foreground bg-card">
-        {/* Rows per page */}
-        <div className="flex items-center gap-2">
-          <span>Rows per page</span>
-          <div className="relative">
-            <button
-              type="button"
-              onClick={() => setIsPageSizeDropdownOpen(!isPageSizeDropdownOpen)}
-              className={cn(
-                "border px-2.5 py-1 rounded-md text-xs font-semibold flex items-center gap-1.5 transition-colors shadow-2xs cursor-pointer",
-                isPageSizeDropdownOpen
-                  ? "border-foreground/40 bg-muted text-foreground"
-                  : "border-border bg-card text-foreground hover:bg-muted/50",
-              )}
-            >
-              <span>{pageSize}</span>
-            </button>
-
-            {isPageSizeDropdownOpen && (
-              <>
-                <div
-                  className="fixed inset-0 z-20"
-                  onClick={() => setIsPageSizeDropdownOpen(false)}
-                />
-                <div className="absolute left-0 bottom-full mb-1.5 w-24 bg-popover border border-border rounded-lg shadow-xl p-1 z-30 animate-in fade-in zoom-in-95 duration-150 text-popover-foreground">
-                  {[5, 10, 25, 50].map((size) => (
-                    <button
-                      key={size}
-                      type="button"
-                      onClick={() => {
-                        setPageSize(size);
-                        setCurrentPage(1);
-                        setIsPageSizeDropdownOpen(false);
-                      }}
-                      className="w-full flex items-center justify-between px-3 py-1.5 text-xs font-medium text-popover-foreground hover:bg-muted rounded-md transition-colors select-none cursor-pointer"
-                    >
-                      <span>{size}</span>
-                      {pageSize === size && (
-                        <Check className="w-3.5 h-3.5 text-foreground stroke-[2.5]" />
-                      )}
-                    </button>
-                  ))}
-                </div>
-              </>
-            )}
-          </div>
-        </div>
-
-        {/* Pagination info and buttons */}
-        <div className="flex items-center gap-3">
-          <span>
-            {totalItems > 0
-              ? `${startIndex + 1} - ${Math.min(startIndex + pageSize, totalItems)} of ${totalItems}`
-              : "0 of 0"}
-          </span>
-
-          <div className="flex items-center gap-1">
-            {/* Prev button */}
-            <button
-              onClick={() => setCurrentPage((prev) => Math.max(prev - 1, 1))}
-              disabled={currentPage === 1}
-              className="w-7 h-7 flex items-center justify-center rounded-lg border border-border hover:bg-muted/50 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
-              aria-label="Página anterior"
-            >
-              <ChevronLeft className="w-3.5 h-3.5" />
-            </button>
-
-            {/* Page numbers */}
-            {Array.from({ length: totalPages }, (_, i) => i + 1)
-              .filter(
-                (page) =>
-                  page === 1 ||
-                  page === totalPages ||
-                  Math.abs(page - currentPage) <= 1,
-              )
-              .map((page, idx, arr) => {
-                const prev = arr[idx - 1];
-                const showEllipsis = prev && page - prev > 1;
-
-                return (
-                  <React.Fragment key={page}>
-                    {showEllipsis && (
-                      <span className="px-1 text-muted-foreground">...</span>
-                    )}
-                    <button
-                      onClick={() => setCurrentPage(page)}
-                      className={cn(
-                        "w-7 h-7 flex items-center justify-center rounded-lg text-xs font-medium transition-colors",
-                        currentPage === page
-                          ? "border border-border bg-muted text-foreground font-bold"
-                          : "border border-transparent hover:bg-muted/50 text-muted-foreground",
-                      )}
-                    >
-                      {page}
-                    </button>
-                  </React.Fragment>
-                );
-              })}
-
-            {/* Next button */}
-            <button
-              onClick={() =>
-                setCurrentPage((prev) => Math.min(prev + 1, totalPages))
-              }
-              disabled={currentPage >= totalPages}
-              className="w-7 h-7 flex items-center justify-center rounded-lg border border-border hover:bg-muted/50 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
-              aria-label="Próxima página"
-            >
-              <ChevronRight className="w-3.5 h-3.5" />
-            </button>
-          </div>
-        </div>
+      {/* Bottom Pagination Toolbar */}
+      <div className="px-5 py-4 border-t border-border bg-card">
+        <DataTablePagination
+          currentPage={currentPage}
+          totalPages={totalPages}
+          onPageChange={setCurrentPage}
+          totalItems={totalItems}
+          pageSize={pageSize}
+          pageSizeOptions={[5, 10, 25, 50]}
+          onPageSizeChange={(size) => {
+            setPageSize(size);
+            setCurrentPage(1);
+          }}
+          itemLabel="campanhas"
+        />
       </div>
 
       {/* Modals */}

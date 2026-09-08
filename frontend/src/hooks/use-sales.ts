@@ -8,6 +8,7 @@ import { getSandboxDashboard, getSandboxSync } from "@/data/sandbox-data"
 interface UseSalesParams {
     startDate?: Date
     endDate?: Date
+    includeProducts?: boolean
     enabled?: boolean
 }
 
@@ -48,8 +49,14 @@ export function useSyncStatus() {
 export function useSalesDashboard(params?: UseSalesParams) {
     const { scenario } = useSandbox()
 
+    const serializedParams = params ? {
+        startDate: params.startDate ? format(params.startDate, 'yyyy-MM-dd') : undefined,
+        endDate: params.endDate ? format(params.endDate, 'yyyy-MM-dd') : undefined,
+        includeProducts: params.includeProducts ?? true,
+    } : undefined
+
     return useQuery<DashboardResponse>({
-        queryKey: ['sales-dashboard', scenario !== 'off' ? `sandbox-${scenario}` : params],
+        queryKey: ['sales-dashboard', scenario !== 'off' ? `sandbox-${scenario}` : serializedParams],
         enabled: params?.enabled ?? true,
         placeholderData: scenario === 'skeleton' ? undefined : keepPreviousData,
         staleTime: scenario !== 'off' ? Infinity : 60 * 1000,
@@ -66,6 +73,7 @@ export function useSalesDashboard(params?: UseSalesParams) {
             const queryParams = new URLSearchParams()
             if (params?.startDate) queryParams.append('start_date', format(params.startDate, 'yyyy-MM-dd'))
             if (params?.endDate) queryParams.append('end_date', format(params.endDate, 'yyyy-MM-dd'))
+            if (params?.includeProducts !== undefined) queryParams.append('include_products', String(params.includeProducts))
 
             const response = await api.get(`/sales/dashboard?${queryParams.toString()}`)
             return response.data

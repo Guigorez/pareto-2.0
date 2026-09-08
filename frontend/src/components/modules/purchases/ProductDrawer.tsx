@@ -297,6 +297,60 @@ export function ProductDrawer({ container, allContainers = [], open, onClose, on
                                 )}
                             </div>
 
+                            {/* Multichannel Performance Card */}
+                            {viewingItem.channel_metrics && Object.keys(viewingItem.channel_metrics).length > 0 && (
+                                <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3 mb-3">
+                                    <div className="flex items-center justify-between mb-2">
+                                        <span className="text-[11px] font-bold text-slate-700 uppercase tracking-wider">
+                                            Performance por Marketplace
+                                        </span>
+                                        <span className="text-[10px] text-slate-400">4 canais + ponderado</span>
+                                    </div>
+                                    <div className="grid grid-cols-1 gap-1.5">
+                                        {['ponderado', 'shopee', 'mercado_livre', 'amazon', 'magalu'].map(ckey => {
+                                            const m = viewingItem.channel_metrics?.[ckey];
+                                            if (!m) return null;
+                                            const isPonderado = ckey === 'ponderado';
+                                            return (
+                                                <div
+                                                    key={ckey}
+                                                    className={cn(
+                                                        "flex items-center justify-between px-2.5 py-1.5 rounded-lg text-xs",
+                                                        isPonderado
+                                                            ? "bg-indigo-50/80 border border-indigo-200/80 font-bold text-indigo-950"
+                                                            : "bg-white border border-slate-100 text-slate-700"
+                                                    )}
+                                                >
+                                                    <div className="flex items-center gap-1.5">
+                                                        <span className={cn(
+                                                            "w-2 h-2 rounded-full",
+                                                            ckey === 'ponderado' ? "bg-indigo-600" :
+                                                            ckey === 'shopee' ? "bg-orange-500" :
+                                                            ckey === 'mercado_livre' ? "bg-yellow-500" :
+                                                            ckey === 'amazon' ? "bg-sky-600" : "bg-blue-600"
+                                                        )} />
+                                                        <span className="font-semibold">{m.channel_name}</span>
+                                                        <span className="text-[10px] text-slate-400">
+                                                            ({isPonderado ? 'Geral' : `${(m.share * 100).toFixed(0)}%`})
+                                                        </span>
+                                                    </div>
+                                                    <div className="flex items-center gap-3 font-mono">
+                                                        <span className="text-slate-500">Custo: R$ {m.unit_final_cost.toFixed(2)}</span>
+                                                        <span className={cn(
+                                                            "font-bold",
+                                                            m.margin_net_percent >= 0.20 ? "text-emerald-700" :
+                                                            m.margin_net_percent >= 0.10 ? "text-amber-700" : "text-red-700"
+                                                        )}>
+                                                            MC Neto: {(m.margin_net_percent * 100).toFixed(2)}%
+                                                        </span>
+                                                    </div>
+                                                </div>
+                                            );
+                                        })}
+                                    </div>
+                                </div>
+                            )}
+
                             {/* Raw Data List for Validation */}
                             <div className="space-y-1">
                                 {(() => {
@@ -385,17 +439,16 @@ export function ProductDrawer({ container, allContainers = [], open, onClose, on
                                         { label: 'DIFAL VENDA', value: viewingItem.difal_venda_cost },
                                         { label: 'ICMS VENDA', value: viewingItem.icms_venda_cost },
                                         { label: 'PIS/COFINS VENDA', value: viewingItem.pis_cofins_venda_cost },
-                                        { label: 'C.SHOPEE', value: viewingItem.shopee_cost },
-                                        { label: 'FIXO SHOPEE', value: viewingItem.shopee_fixed_cost },
-                                        { label: 'CUPOM SHOPEE', value: viewingItem.shopee_coupon_cost },
-                                        { label: 'OUTROS', value: viewingItem.other_sales_cost },
+                                        { label: 'COMISSÃO CANAIS (Ponderado)', value: viewingItem.channel_metrics?.['ponderado']?.commission_cost ?? viewingItem.shopee_cost },
+                                        { label: 'FRETE CANAIS (Ponderado)', value: viewingItem.channel_metrics?.['ponderado']?.freight_cost ?? 0 },
+                                        { label: 'CUSTO FIXO CANAIS (Ponderado)', value: viewingItem.channel_metrics?.['ponderado']?.fixed_cost ?? viewingItem.other_sales_cost },
                                         { label: 'UNIT COST FINAL', value: viewingItem.unit_final_cost },
                                         { label: 'MARKUP', value: viewingItem.markup },
                                         { label: 'MC', value: viewingItem.margin_contribution },
                                         { label: '% MC', value: viewingItem.margin_contribution_percent },
                                         { label: 'ICMS ACRE', value: viewingItem.icms_acre_cost },
                                         { label: 'PIS/COFINS ACRE', value: viewingItem.pis_cofins_acre_cost },
-                                        { label: 'PIS/COFINS Venda Shopee', value: viewingItem.pis_cofins_shopee_cost },
+                                        { label: 'PIS/COFINS Venda Marketplace', value: viewingItem.pis_cofins_shopee_cost },
                                         { label: 'Frete Interno', value: viewingItem.inland_freight_cost },
                                         { _section: 'Viabilidade' },
                                         { label: 'IPI ACRE', value: viewingItem.ipi_acre_cost },

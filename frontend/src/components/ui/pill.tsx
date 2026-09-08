@@ -1,49 +1,30 @@
-import { forwardRef, type ReactNode, type ButtonHTMLAttributes } from "react";
+import * as React from "react";
 import { cn } from "@/lib/utils";
 
-export interface PillProps extends ButtonHTMLAttributes<HTMLButtonElement> {
-  icon?: ReactNode;
+export interface PillProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
+  icon?: React.ReactNode;
   label: string;
 }
 
-const Pill = forwardRef<HTMLButtonElement, PillProps>(
-  ({ icon, label, className, style, ...props }, ref) => {
+const Pill = React.forwardRef<HTMLButtonElement, PillProps>(
+  ({ icon, label, className, type = "button", ...props }, ref) => {
     return (
       <button
         ref={ref}
-        style={{
-          display: "flex",
-          alignItems: "center",
-          gap: "6px",
-          padding: "4px 8px",
-          fontSize: "12px",
-          lineHeight: "16px",
-          color: "#374151",
-          backgroundColor: "#fff",
-          border: "1px solid #e5e7eb",
-          borderRadius: "6px",
-          boxShadow: "0 1px 2px rgba(0,0,0,0.05)",
-          cursor: "pointer",
-          transition: "background-color 0.15s",
-          ...style,
-        }}
-        onMouseEnter={(e) => {
-          (e.currentTarget as HTMLButtonElement).style.backgroundColor = "#f9fafb";
-          props.onMouseEnter?.(e);
-        }}
-        onMouseLeave={(e) => {
-          (e.currentTarget as HTMLButtonElement).style.backgroundColor = "#fff";
-          props.onMouseLeave?.(e);
-        }}
-        className={className}
+        type={type}
+        data-slot="pill"
+        className={cn(
+          "inline-flex items-center gap-1.5 px-2 py-1 text-xs leading-none font-medium text-foreground bg-card hover:bg-muted/60 border border-border rounded-md shadow-2xs cursor-pointer transition-colors select-none disabled:opacity-50 disabled:cursor-not-allowed",
+          className
+        )}
         {...props}
       >
         {icon && (
-          <span style={{ width: "14px", height: "14px", color: "#6b7280", display: "flex", flexShrink: 0 }}>
+          <span className="size-3.5 text-muted-foreground flex shrink-0 items-center justify-center">
             {icon}
           </span>
         )}
-        {label}
+        <span>{label}</span>
       </button>
     );
   }

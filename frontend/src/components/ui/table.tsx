@@ -3,6 +3,8 @@
 import * as React from "react"
 
 import { cn } from "@/lib/utils"
+import { Skeleton } from "@/components/ui/skeleton"
+import { EmptyState } from "@/components/ui/empty-state"
 
 function Table({ className, ...props }: React.ComponentProps<"table">) {
   return (
@@ -91,6 +93,60 @@ function TableCell({ className, ...props }: React.ComponentProps<"td">) {
   )
 }
 
+function TableSkeleton({
+  columns = 5,
+  rows = 5,
+  className,
+}: {
+  columns?: number
+  rows?: number
+  className?: string
+}) {
+  return (
+    <>
+      {Array.from({ length: rows }).map((_, rIdx) => (
+        <TableRow key={rIdx} className={cn("hover:bg-transparent", className)}>
+          {Array.from({ length: columns }).map((_, cIdx) => (
+            <TableCell key={cIdx} className="py-3 px-3">
+              <Skeleton className="h-4 w-full max-w-[160px]" />
+            </TableCell>
+          ))}
+        </TableRow>
+      ))}
+    </>
+  )
+}
+
+function TableEmpty({
+  colSpan,
+  title = "Nenhum registro encontrado",
+  description = "Tente ajustar seus filtros de busca.",
+  icon,
+  action,
+  className,
+}: {
+  colSpan: number
+  title?: string
+  description?: string
+  icon?: React.ReactNode
+  action?: React.ReactNode
+  className?: string
+}) {
+  return (
+    <TableRow className="hover:bg-transparent">
+      <TableCell colSpan={colSpan} className={cn("p-8 text-center", className)}>
+        <EmptyState
+          size="sm"
+          title={title}
+          description={description}
+          icon={icon}
+          action={action}
+        />
+      </TableCell>
+    </TableRow>
+  )
+}
+
 function TableCaption({
   className,
   ...props
@@ -113,4 +169,6 @@ export {
   TableRow,
   TableCell,
   TableCaption,
+  TableSkeleton,
+  TableEmpty,
 }

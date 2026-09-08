@@ -62,10 +62,10 @@ export interface ImportOperation {
     updated_at: string;
 
     // Dispatch Fields
-    dispatch_company?: string;
-    dispatch_assessor?: string;
-    dispatch_port?: string;
-    dispatch_destination?: string;
+    dispatch_company?: string | null;
+    dispatch_assessor?: string | null;
+    dispatch_port?: string | null;
+    dispatch_destination?: string | null;
 
     // Global Premissas
     exchange_rate: number;
@@ -148,6 +148,29 @@ export interface PurchaseItemVariant {
     margin_no_difal: number;
     margin_no_difal_percent: number;
     sku?: string;
+}
+
+export interface ChannelMetric {
+    channel_key: string;
+    channel_name: string;
+    commission_rate: number;
+    coupon_rate: number;
+    freight_rate: number;
+    fixed_cost: number;
+    share: number;
+    commission_cost: number;
+    coupon_cost: number;
+    freight_cost: number;
+    total_channel_cost: number;
+    sales_taxes_unit: number;
+    unit_final_cost: number;
+    markup: number;
+    margin_contribution: number;
+    margin_contribution_percent: number;
+    margin_net: number;
+    margin_net_percent: number;
+    margin_no_difal: number;
+    margin_no_difal_percent: number;
 }
 
 export interface PurchaseItemVariantCreate {
@@ -297,6 +320,9 @@ export interface PurchaseItem {
     mc_cbm_com_difal_percent?: number;
     mc_cbm_sem_difal_percent?: number;
     mc_sem_prejuizo_percent?: number;
+
+    // Multichannel Marketplace Simulation & Metrics
+    channel_metrics?: Record<string, ChannelMetric>;
 
     // Voltage
     voltage_mode: string; // "single" | "dual"

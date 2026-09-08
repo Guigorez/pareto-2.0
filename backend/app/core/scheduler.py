@@ -70,73 +70,174 @@ def get_next_sync_time(now: Optional[datetime] = None) -> datetime:
 
 async def sync_sales_all_companies(
     sync_type: Literal["delta", "full"] = "delta",
-    target_date: Optional[datetime.date] = None
+    target_date: Optional[datetime.date] = None,
+    triggered_by: str = "scheduler",
 ):
-    """Wrapper to sync sales for all active companies."""
+    """Wrapper to sync sales for all active companies with distributed lock and sync_runs persistence."""
+    import json
     from app.core.sync_engine import sync_sales_from_erp
-    
-    log.info("sync_all_companies_started", task="sales")
-    
-    async for db in get_async_session():
-        try:
-            # Get all active companies
-            result = await db.execute(text("SELECT * FROM companies")) # Assuming they are all active
-            companies = result.fetchall()
-            
-            # Map column names if needed or just use index
-            # But safer to use Dict
-            columns = result.keys()
-            company_dicts = [dict(zip(columns, row)) for row in companies]
-            
-            for company in company_dicts:
-                # Set company context
-                token = company_context.set(company)
+    from app.core.sync_lock import (
+        SyncLockAcquisitionError,
+        acquire_sync_lock,
+        record_sync_run_finish,
+        record_sync_run_start,
+    )
+
+    log.info("sync_all_companies_started", task="sales", sync_type=sync_type)
+
+    lock_key = f"sync_sales_{sync_type}"
+    try:
+        async with acquire_sync_lock(lock_key, ttl_seconds=600):
+            run_id = await record_sync_run_start(
+                sync_type=sync_type,
+                triggered_by=triggered_by,
+                metadata={"target_date": str(target_date) if target_date else None},
+            )
+
+            total_records = 0
+            company_details = {}
+            has_failures = False
+            has_successes = False
+
+            async for db in get_async_session():
                 try:
-                    log.info("sync_company_started", company_slug=company["slug"], task="sales")
-                    await sync_sales_from_erp(company["id"], sync_type=sync_type, target_date=target_date)
+                    result = await db.execute(text("SELECT * FROM companies"))
+                    companies = result.fetchall()
+                    columns = result.keys()
+                    company_dicts = [dict(zip(columns, row)) for row in companies]
+
+                    for company in company_dicts:
+                        token = company_context.set(company)
+                        c_slug = company.get("slug") or f"company_{company['id']}"
+                        try:
+                            log.info("sync_company_started", company_slug=c_slug, task="sales")
+                            upserted = await sync_sales_from_erp(
+                                company["id"], sync_type=sync_type, target_date=target_date
+                            )
+                            total_records += (upserted or 0)
+                            company_details[c_slug] = {"status": "success", "records": upserted or 0}
+                            has_successes = True
+                        except Exception as e:
+                            has_failures = True
+                            err_msg = str(e)
+                            company_details[c_slug] = {"status": "failed", "error": err_msg}
+                            log.error("sync_company_error", company_slug=c_slug, task="sales", error=err_msg)
+                        finally:
+                            company_context.reset(token)
+
                 except Exception as e:
-                    log.error("sync_company_error", company_slug=company["slug"], task="sales", error=str(e))
-                finally:
-                    company_context.reset(token)
-                    
-        except Exception as e:
-            log.error("sync_all_companies_error", task="sales", error=str(e))
-        break
+                    has_failures = True
+                    log.error("sync_all_companies_error", task="sales", error=str(e))
+                break
+
+            if has_failures and has_successes:
+                run_status = "partial"
+            elif has_failures:
+                run_status = "failed"
+            else:
+                run_status = "success"
+
+            failed_errors = {
+                c: d["error"] for c, d in company_details.items() if d["status"] == "failed"
+            }
+            await record_sync_run_finish(
+                run_id=run_id,
+                status=run_status,
+                records_synced=total_records,
+                records_failed=len(failed_errors),
+                error_detail=json.dumps(failed_errors) if failed_errors else None,
+                additional_metadata={"companies": company_details},
+            )
+            return {"status": run_status, "records_synced": total_records, "companies": company_details}
+
+    except SyncLockAcquisitionError as e:
+        log.warning("sync_sales_all_skipped_locked", error=str(e), lock_key=lock_key)
+        return {"status": "skipped", "reason": "lock_held", "detail": str(e)}
 
 
-async def resync_recent_all_companies(months: int = 2):
+async def resync_recent_all_companies(months: int = 2, triggered_by: str = "scheduler"):
     """
     Re-sync recent months for all active companies, including cancelled orders.
-    Called by the daily external reconciliation schedule.
+    Protected by distributed lock and persisted via sync_runs.
     """
+    import json
     from app.core.sync_engine import resync_recent_sales
+    from app.core.sync_lock import (
+        SyncLockAcquisitionError,
+        acquire_sync_lock,
+        record_sync_run_finish,
+        record_sync_run_start,
+    )
 
     log.info("resync_recent_all_companies_started", months=months)
+    lock_key = "sync_reconcile_recent"
 
-    async for db in get_async_session():
-        try:
-            result = await db.execute(text("SELECT * FROM companies"))
-            companies = result.fetchall()
-            columns = result.keys()
-            company_dicts = [dict(zip(columns, row)) for row in companies]
+    try:
+        async with acquire_sync_lock(lock_key, ttl_seconds=900):
+            run_id = await record_sync_run_start(
+                sync_type="reconcile",
+                triggered_by=triggered_by,
+                metadata={"months": months},
+            )
 
-            for company in company_dicts:
-                token = company_context.set(company)
+            total_records = 0
+            company_details = {}
+            has_failures = False
+            has_successes = False
+
+            async for db in get_async_session():
                 try:
-                    log.info("resync_recent_company_started", company_slug=company["slug"])
-                    await resync_recent_sales(company["id"], months=months)
-                except Exception as e:
-                    log.error(
-                        "resync_recent_company_error",
-                        company_slug=company["slug"],
-                        error=str(e),
-                    )
-                finally:
-                    company_context.reset(token)
+                    result = await db.execute(text("SELECT * FROM companies"))
+                    companies = result.fetchall()
+                    columns = result.keys()
+                    company_dicts = [dict(zip(columns, row)) for row in companies]
 
-        except Exception as e:
-            log.error("resync_recent_all_companies_error", error=str(e))
-        break
+                    for company in company_dicts:
+                        token = company_context.set(company)
+                        c_slug = company.get("slug") or f"company_{company['id']}"
+                        try:
+                            log.info("resync_recent_company_started", company_slug=c_slug)
+                            upserted = await resync_recent_sales(company["id"], months=months)
+                            total_records += (upserted or 0)
+                            company_details[c_slug] = {"status": "success", "records": upserted or 0}
+                            has_successes = True
+                        except Exception as e:
+                            has_failures = True
+                            err_msg = str(e)
+                            company_details[c_slug] = {"status": "failed", "error": err_msg}
+                            log.error("resync_recent_company_error", company_slug=c_slug, error=err_msg)
+                        finally:
+                            company_context.reset(token)
+
+                except Exception as e:
+                    has_failures = True
+                    log.error("resync_recent_all_companies_error", error=str(e))
+                break
+
+            if has_failures and has_successes:
+                run_status = "partial"
+            elif has_failures:
+                run_status = "failed"
+            else:
+                run_status = "success"
+
+            failed_errors = {
+                c: d["error"] for c, d in company_details.items() if d["status"] == "failed"
+            }
+            await record_sync_run_finish(
+                run_id=run_id,
+                status=run_status,
+                records_synced=total_records,
+                records_failed=len(failed_errors),
+                error_detail=json.dumps(failed_errors) if failed_errors else None,
+                additional_metadata={"companies": company_details},
+            )
+            return {"status": run_status, "records_synced": total_records, "companies": company_details}
+
+    except SyncLockAcquisitionError as e:
+        log.warning("resync_recent_skipped_locked", error=str(e), lock_key=lock_key)
+        return {"status": "skipped", "reason": "lock_held", "detail": str(e)}
+
 
 
 async def sync_inventory_all_companies():
@@ -278,6 +379,54 @@ async def audit_inventory_health_all_companies(
 
         except Exception as e:
             log.error("inventory_health_audit_all_companies_error", error=str(e))
+        break
+
+
+async def audit_shadow_forecast_all_companies(lookback_days: int = 90) -> None:
+    """Run shadow mode accuracy evaluation and drift monitoring across all active companies."""
+    from app.modules.forecasting.accuracy_monitor import ForecastAccuracyMonitor
+
+    log.info("shadow_accuracy_audit_all_companies_started")
+    monitor = ForecastAccuracyMonitor()
+
+    async for db in get_async_session():
+        try:
+            result = await db.execute(
+                text("SELECT id, slug, is_active FROM companies WHERE is_active = true")
+            )
+            companies = [dict(zip(result.keys(), row)) for row in result.fetchall()]
+
+            for company in companies:
+                token = company_context.set(company)
+                try:
+                    log.info(
+                        "shadow_accuracy_audit_company_started",
+                        company_slug=company.get("slug"),
+                    )
+                    report = await monitor.evaluate_shadow_accuracy(
+                        db,
+                        company_id=company["id"],
+                        lookback_days=lookback_days,
+                    )
+                    log.info(
+                        "shadow_accuracy_audit_company_completed",
+                        company_slug=company.get("slug"),
+                        points_evaluated=report.total_points_evaluated,
+                        realized_wape=report.realized_wape,
+                        realized_bias=report.realized_bias,
+                        drift_detected=report.drift_detected,
+                        drift_severity=report.drift_severity,
+                    )
+                except Exception as e:
+                    log.error(
+                        "shadow_accuracy_audit_company_error",
+                        company_slug=company.get("slug"),
+                        error=str(e),
+                    )
+                finally:
+                    company_context.reset(token)
+        except Exception as e:
+            log.error("shadow_accuracy_audit_all_companies_fatal_error", error=str(e))
         break
 
 

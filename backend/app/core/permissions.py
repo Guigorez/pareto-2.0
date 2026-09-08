@@ -31,9 +31,4 @@ class PermissionsRegistry(str, Enum):
 PERMISSION_ALIASES: dict[str, tuple[str, ...]] = {
     PermissionsRegistry.PAGE_TASKS.value: ('Geral / Trabalho',),
     PermissionsRegistry.PAGE_MARKETING_ADS.value: ('Marketing / Dashboard',),
-    # Temporary migration path: existing audit administrators keep access to
-    # the technical console until the new resource is assigned explicitly.
-    PermissionsRegistry.PAGE_SYSTEM_OBSERVABILITY.value: (
-        PermissionsRegistry.PAGE_SYSTEM_AUDIT.value,
-    ),
 }

@@ -679,6 +679,47 @@ async def test_consolidate_supplier_orders_route(
 
 
 @pytest.mark.asyncio
+async def test_consolidate_supplier_orders_route_with_budget_ceiling(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    fake = AsyncMock(return_value=_sample_run(horizon=4))
+    monkeypatch.setattr(forecast_service, "forecast_from_repository", fake)
+
+    item = ForecastRecommendationRequest(
+        sku="SKU-BUDGET-ROUTE",
+        start_date="2026-01-01",
+        end_date="2026-03-31",
+        horizon=4,
+        current_stock=5,
+        lead_time_periods=2,
+        cost_price=100.0,
+        master_box_qty=6.0,
+        supplier_id="FAB-BUDGET",
+    )
+
+    payload = SupplierOrderConsolidationRequest(
+        items=[item],
+        supplier_id="FAB-BUDGET",
+        min_order_value=10000.0,
+        budget_ceiling=5000.0,
+    )
+
+    res = await consolidate_supplier_order_endpoint(
+        payload,
+        _request_context({"id": 42}),
+        object(),
+    )
+
+    assert isinstance(res, SupplierOrderConsolidationResponse)
+    assert res.budget_ceiling == 5000.0
+    assert res.budget_exceeded is False
+    for top_up in res.top_up_suggestions:
+        # Every suggested addition must be rounded to master_box_qty (6)
+        assert top_up["top_up_quantity"] % 6 == 0
+        assert "caixas master de 6 un" in top_up["reason"]
+
+
+@pytest.mark.asyncio
 async def test_simulate_promotional_scenario_endpoint(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:

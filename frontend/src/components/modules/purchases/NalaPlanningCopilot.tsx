@@ -451,9 +451,9 @@ export function NalaPlanningTriggerButton({
   return (
     <Button
       onClick={onClick}
-      size="sm"
+      size="action"
       disabled={isLoading}
-      className={`h-8 px-3.5 text-xs font-bold shadow-sm rounded-lg gap-1.5 cursor-pointer transition-all border ${
+      className={`px-3.5 text-xs font-bold shadow-2xs gap-1.5 cursor-pointer transition-all border ${
         hasActiveProposal
           ? "bg-purple-700 hover:bg-purple-800 text-white border-purple-400 ring-2 ring-purple-400/50"
           : "bg-gradient-to-r from-purple-700 to-indigo-600 hover:from-purple-800 hover:to-indigo-700 text-white border-purple-400/30"

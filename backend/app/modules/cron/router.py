@@ -154,6 +154,28 @@ async def sync_status(
     return await get_sync_status()
 
 
+@router.get("/sync/runs")
+async def list_sync_runs(
+    limit: int = Query(20, ge=1, le=100),
+    x_cron_secret: Optional[str] = Header(None),
+):
+    """
+    Returns recent sync run logs from sync_runs table.
+    Protected by X-Cron-Secret header.
+    """
+    _require_cron_secret(x_cron_secret)
+    from sqlalchemy import desc, select
+    from app.core.database import async_session_factory
+    from app.modules.sales.models import SyncRun
+
+    async with async_session_factory() as session:
+        stmt = select(SyncRun).order_by(desc(SyncRun.started_at)).limit(limit)
+        result = await session.execute(stmt)
+        runs = result.scalars().all()
+        return [run.model_dump() for run in runs]
+
+
+
 @router.post("/ads/safety-profile/rebuild")
 async def trigger_ads_safety_rebuild(
     background_tasks: BackgroundTasks,
@@ -252,6 +274,27 @@ async def trigger_inventory_health_audit_cron(
         "status": "accepted",
         "message": "Auditoria proativa de saude de estoque iniciada em background para todas as empresas.",
     }
+
+
+@router.post("/forecast/shadow-accuracy-audit")
+async def trigger_shadow_accuracy_audit_cron(
+    background_tasks: BackgroundTasks,
+    lookback_days: int = Query(default=90, ge=7, le=365),
+    x_cron_secret: Optional[str] = Header(None),
+):
+    """
+    Executa a auditoria de acurácia realizada (shadow mode) e detecção de drift
+    para todas as empresas, atualizando actual_value e gerando alertas de drift.
+    """
+    _require_cron_secret(x_cron_secret)
+    from app.core.scheduler import audit_shadow_forecast_all_companies
+
+    background_tasks.add_task(audit_shadow_forecast_all_companies, lookback_days)
+    return {
+        "status": "accepted",
+        "message": "Auditoria de acuracia e drift de forecasting iniciada em background para todas as empresas.",
+    }
+
 
 
 

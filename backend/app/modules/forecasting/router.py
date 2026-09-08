@@ -36,9 +36,12 @@ from .api_schemas import (
     PromotionalScenarioPeriodDetail,
     PromotionalScenarioRequest,
     PromotionalScenarioResponse,
+    ShadowAccuracyAuditResponse,
+    SkuAccuracyMetric,
     SupplierOrderConsolidationRequest,
     SupplierOrderConsolidationResponse,
 )
+from .accuracy_monitor import ForecastAccuracyMonitor
 from .decision_engine import (
     InventoryPolicy,
     consolidate_supplier_orders,
@@ -232,6 +235,8 @@ async def create_purchase_recommendation(
             min_supplier_order_value=payload.min_supplier_order_value,
             cbm_per_unit=payload.cbm_per_unit,
             weight_kg_per_unit=payload.weight_kg_per_unit,
+            master_box_qty=payload.master_box_qty,
+            max_coverage_periods=payload.max_coverage_periods,
         )
         recommendation = forecast_service.recommend_purchase(
             run,
@@ -497,6 +502,8 @@ async def consolidate_supplier_order_endpoint(
         container_type=payload.container_type,
         container_cbm_capacity=payload.container_cbm_capacity,
         container_weight_capacity_kg=payload.container_weight_capacity_kg,
+        budget_ceiling=payload.budget_ceiling,
+        max_coverage_periods=payload.max_coverage_periods,
     )
 
     return SupplierOrderConsolidationResponse.model_validate(
@@ -512,6 +519,8 @@ async def consolidate_supplier_order_endpoint(
             "total_cbm": consolidated.total_cbm,
             "total_weight_kg": consolidated.total_weight_kg,
             "containers_required": consolidated.containers_required,
+            "budget_ceiling": consolidated.budget_ceiling,
+            "budget_exceeded": consolidated.budget_exceeded,
             "top_up_suggestions": list(consolidated.top_up_suggestions),
             "metadata": {
                 **consolidated.metadata,
@@ -929,14 +938,54 @@ async def simulate_promotional_scenario(
     inc_units = max(promo_tot - base_tot, 0.0)
     pct_inc = (inc_units / base_tot * 100.0) if base_tot > 0 else 0.0
 
+    # Pricing premisses for margin impact (Gate 6)
+    base_price = (
+        payload.selling_price
+        if payload.selling_price > 0.0
+        else (payload.cost_price * 1.5 if payload.cost_price > 0.0 else 0.0)
+    )
+    cost_price = payload.cost_price
+
+    # Simulate inventory balance and detect stockout risk period-by-period
     timeline: list[PromotionalScenarioPeriodDetail] = []
+    running_stock = float(payload.current_stock)
+    inbound_schedule = list(payload.inbound_by_period) + [0.0] * max(
+        0, payload.horizon - len(payload.inbound_by_period)
+    )
+    stockout_risk_flag = False
+    stockout_week_index: int | None = None
+
+    estimated_revenue_promo = 0.0
+    estimated_margin_promo = 0.0
+
     for i in range(payload.horizon):
         bp = float(base_res.point_forecast[i])
         pp = float(promo_res.point_forecast[i])
-        has_promo = any(
-            p.period_start <= i < p.period_start + p.duration_periods
-            for p in promotions
+        active_p = next(
+            (
+                p
+                for p in promotions
+                if p.period_start <= i < p.period_start + p.duration_periods
+            ),
+            None,
         )
+        has_promo = active_p is not None
+        discount = active_p.discount_percentage if active_p else 0.0
+        effective_price = base_price * (1.0 - discount)
+
+        # Financial tracking
+        estimated_revenue_promo += pp * effective_price
+        estimated_margin_promo += pp * (effective_price - cost_price)
+
+        # Inventory balance
+        running_stock += float(inbound_schedule[i])
+        running_stock -= pp
+        is_stockout_period = running_stock <= 0.0
+
+        if is_stockout_period and not stockout_risk_flag:
+            stockout_risk_flag = True
+            stockout_week_index = i
+
         timeline.append(
             PromotionalScenarioPeriodDetail(
                 period_index=i,
@@ -945,8 +994,14 @@ async def simulate_promotional_scenario(
                 promo_demand=round(pp, 1),
                 lift_factor=round(pp / bp, 2) if bp > 0 else 1.0,
                 has_active_promotion=has_promo,
+                projected_ending_stock=round(max(0.0, running_stock), 1),
+                is_stockout=is_stockout_period,
             )
         )
+
+    estimated_revenue_base = float(base_tot * base_price)
+    estimated_margin_base = float(base_tot * (base_price - cost_price))
+    margin_impact = float(estimated_margin_promo - estimated_margin_base)
 
     inc_order_units = max(
         promo_rec.suggested_quantity - base_rec.suggested_quantity, 0.0
@@ -968,6 +1023,13 @@ async def simulate_promotional_scenario(
         base_cbm=round(base_rec.cbm_total, 2),
         promo_cbm=round(promo_rec.cbm_total, 2),
         incremental_cbm=round(inc_cbm, 2),
+        estimated_revenue_base=round(estimated_revenue_base, 2),
+        estimated_revenue_promo=round(estimated_revenue_promo, 2),
+        estimated_margin_base=round(estimated_margin_base, 2),
+        estimated_margin_promo=round(estimated_margin_promo, 2),
+        margin_impact=round(margin_impact, 2),
+        stockout_risk_flag=stockout_risk_flag,
+        stockout_week_index=stockout_week_index,
         promotions_applied=[p.name for p in promotions],
         timeline=timeline,
     )
@@ -1016,6 +1078,67 @@ async def get_sku_price_elasticity(
     )
 
 
+@router.get(
+    "/analytics/shadow-accuracy",
+    response_model=ShadowAccuracyAuditResponse,
+    summary="Auditoria de acurácia realizada (shadow mode) e drift de modelos",
+)
+async def get_shadow_accuracy_audit(
+    request: Request,
+    lookback_days: int = Query(default=90, ge=7, le=365),
+    session: AsyncSession = Depends(get_tenant_db),
+) -> ShadowAccuracyAuditResponse:
+    await require_procurement_capability(request, session, "procurement.orders_manage")
+    company_id = _company_id(request)
+    monitor = ForecastAccuracyMonitor()
+    report = await monitor.evaluate_shadow_accuracy(
+        session, company_id=company_id, lookback_days=lookback_days
+    )
+    return ShadowAccuracyAuditResponse(
+        company_id=report.company_id,
+        evaluated_at=report.evaluated_at.isoformat(),
+        total_points_evaluated=report.total_points_evaluated,
+        total_forecast_units=report.total_forecast_units,
+        total_actual_units=report.total_actual_units,
+        realized_wape=report.realized_wape,
+        realized_bias=report.realized_bias,
+        realized_mae=report.realized_mae,
+        quantile_coverage_80=report.quantile_coverage_80,
+        drift_detected=report.drift_detected,
+        drift_severity=report.drift_severity,
+        drift_summary=report.drift_summary,
+        sku_metrics=[
+            SkuAccuracyMetric(
+                sku=m.sku,
+                points_count=m.points_count,
+                actual_units=m.actual_units,
+                forecast_units=m.forecast_units,
+                wape=m.wape,
+                bias=m.bias,
+                mae=m.mae,
+                drift_status=m.drift_status,
+            )
+            for m in report.sku_metrics
+        ],
+        active_drift_alerts_created=report.active_drift_alerts_created,
+    )
+
+
+@router.post(
+    "/analytics/shadow-accuracy/audit",
+    response_model=ShadowAccuracyAuditResponse,
+    summary="Dispara auditoria de acurácia realizada e detecção de drift sob demanda",
+)
+async def run_shadow_accuracy_audit_endpoint(
+    request: Request,
+    lookback_days: int = Query(default=90, ge=7, le=365),
+    session: AsyncSession = Depends(get_tenant_db),
+) -> ShadowAccuracyAuditResponse:
+    return await get_shadow_accuracy_audit(
+        request, lookback_days=lookback_days, session=session
+    )
+
+
 __all__ = [
     "acknowledge_inventory_alert",
     "compare_forecast",
@@ -1024,12 +1147,15 @@ __all__ = [
     "create_purchase_recommendation",
     "create_forecast",
     "forecast_service",
+    "get_shadow_accuracy_audit",
     "get_sku_price_elasticity",
     "list_forecast_providers",
     "list_forecast_runs_for_sku",
     "list_inventory_alerts",
     "review_purchase_decision",
     "router",
+    "run_shadow_accuracy_audit_endpoint",
     "scan_inventory_health",
     "simulate_promotional_scenario",
 ]
+

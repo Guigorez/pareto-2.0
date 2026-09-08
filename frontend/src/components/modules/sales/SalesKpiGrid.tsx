@@ -81,12 +81,19 @@ export const SalesKpiGrid = memo(function SalesKpiGrid({
             <KpiCard
                 title="Faturamento Total"
                 value={formatCurrencyWithCents(revenue)}
+                numericValue={revenue}
+                prefix="R$ "
+                decimals={2}
+                duration={600}
                 badge={<GrowthBadge growth={revenueGrowth} comparisonLabel={comparisonLabel} />}
                 subtitle={firstCardSubtitle}
             />
             <KpiCard
                 title="Pedidos Consolidados"
                 value={<>{formatNumber(currentOrders)} <span className="text-sm font-normal text-muted-foreground">ped.</span></>}
+                numericValue={currentOrders}
+                suffix=" ped."
+                duration={500}
                 badge={<GrowthBadge growth={ordersGrowth} comparisonLabel={comparisonLabel} />}
                 subtitle={isComparing
                     ? <>vs. {formatNumber(prevKpisOrders)} ped. ({comparisonLabel})</>
@@ -95,12 +102,20 @@ export const SalesKpiGrid = memo(function SalesKpiGrid({
             <KpiCard
                 title="Ticket Médio"
                 value={formatCurrencyWithCents(avgTicket)}
+                numericValue={avgTicket}
+                prefix="R$ "
+                decimals={2}
+                duration={550}
                 badge={<GrowthBadge growth={ticketGrowth} comparisonLabel={comparisonLabel} />}
                 subtitle={isComparing ? <>vs. {formatCurrency(prevAvgTicket)} ({comparisonLabel})</> : 'Por pedido pago'}
             />
             <KpiCard
                 title="Margem Líquida"
                 value={`${currentMargin.toFixed(1)}%`}
+                numericValue={currentMargin}
+                decimals={1}
+                suffix="%"
+                duration={600}
                 badge={<GrowthBadge growth={marginGrowth} comparisonLabel={comparisonLabel} />}
                 subtitle={isComparing ? <>vs. {prevMargin.toFixed(1)}% ({comparisonLabel})</> : <>Lucro líq: {formatCurrency(netProfitCalc)}</>}
             />

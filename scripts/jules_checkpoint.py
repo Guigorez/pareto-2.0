@@ -56,6 +56,30 @@ def _git(args: list[str], *, env: dict[str, str] | None = None) -> subprocess.Co
     return result
 
 
+MAX_CHECKPOINT_FILE_SIZE = 5_000_000  # 5 MB
+
+BLOCKED_EXTENSIONS = (
+    ".safetensors",
+    ".ckpt",
+    ".pt",
+    ".pth",
+    ".h5",
+    ".bin",
+    ".onnx",
+    ".dump",
+    ".weights",
+)
+
+BLOCKED_DIR_PATTERNS = (
+    ".hf_cache",
+    ".cache",
+    "node_modules",
+    ".venv",
+    "venv",
+    "postgres_data",
+)
+
+
 def is_sensitive_path(path: str) -> bool:
     """Return whether a path is too risky for unattended publication."""
 
@@ -72,7 +96,14 @@ def is_sensitive_path(path: str) -> bool:
         return True
     if name in {"credentials.json", "service-account.json", "serviceaccount.json"}:
         return True
-    return "/secrets/" in f"/{normalized}/"
+    if "/secrets/" in f"/{normalized}/":
+        return True
+    if any(name.endswith(ext) for ext in BLOCKED_EXTENSIONS):
+        return True
+    parts = set(normalized.split("/"))
+    if any(blocked in parts for blocked in BLOCKED_DIR_PATTERNS):
+        return True
+    return False
 
 
 def find_secret_indicators(text: str) -> list[str]:
@@ -100,11 +131,33 @@ def _staged_text(path: str, env: dict[str, str]) -> str:
     return result.stdout.decode("utf-8", errors="ignore")
 
 
+def _staged_file_size(path: str, env: dict[str, str]) -> int:
+    result = subprocess.run(
+        ["git", "cat-file", "-s", f":{path}"],
+        cwd=ROOT,
+        env=env,
+        check=False,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+    )
+    if result.returncode == 0:
+        raw = result.stdout.decode("utf-8", errors="ignore").strip()
+        if raw.isdigit():
+            return int(raw)
+    return 0
+
+
 def _scan_staged(paths: list[str], env: dict[str, str]) -> list[str]:
     findings: list[str] = []
     for path in paths:
         if is_sensitive_path(path):
-            findings.append(f"arquivo sensível: {path}")
+            findings.append(f"arquivo sensível ou bloqueado: {path}")
+            continue
+        file_size = _staged_file_size(path, env)
+        if file_size > MAX_CHECKPOINT_FILE_SIZE:
+            findings.append(
+                f"arquivo excede tamanho máximo ({file_size} bytes > {MAX_CHECKPOINT_FILE_SIZE} bytes): {path}"
+            )
             continue
         indicators = find_secret_indicators(_staged_text(path, env))
         findings.extend(f"{indicator}: {path}" for indicator in indicators)
@@ -181,12 +234,18 @@ def _scan_working_tree(paths: list[str]) -> list[str]:
     findings: list[str] = []
     for path in paths:
         if is_sensitive_path(path):
-            findings.append(f"arquivo sensível: {path}")
+            findings.append(f"arquivo sensível ou bloqueado: {path}")
             continue
         candidate = (ROOT / path).resolve()
         if not candidate.is_relative_to(ROOT) or not candidate.is_file():
             continue
-        if candidate.stat().st_size > 2_000_000:
+        file_size = candidate.stat().st_size
+        if file_size > MAX_CHECKPOINT_FILE_SIZE:
+            findings.append(
+                f"arquivo excede tamanho máximo ({file_size} bytes > {MAX_CHECKPOINT_FILE_SIZE} bytes): {path}"
+            )
+            continue
+        if file_size > 2_000_000:
             continue
         indicators = find_secret_indicators(candidate.read_bytes().decode("utf-8", errors="ignore"))
         findings.extend(f"{indicator}: {path}" for indicator in indicators)

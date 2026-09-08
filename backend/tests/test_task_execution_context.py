@@ -4,6 +4,7 @@ import asyncio
 from datetime import date, datetime, timedelta
 from decimal import Decimal
 import pytest
+from unittest.mock import patch
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 from sqlalchemy.pool import StaticPool
 
@@ -12,10 +13,15 @@ from app.core.time import utcnow
 from sqlmodel import select
 from app.modules.finance.models import FinancialCategory, FinancialPosting
 from app.modules.organization.authorization import CapabilityGrant, EffectiveAccess
+from app.modules.purchase.models import ImportOperation, PurchaseOrder
 from app.modules.tasks.adapters.finance_adapter import (
     actor_can_view_finance,
     resolve_financial_period,
     resolve_financial_posting,
+)
+from app.modules.tasks.adapters.procurement_adapter import (
+    actor_can_view_purchases,
+    resolve_purchase_operation,
 )
 from app.modules.tasks.execution_schemas import TaskResourceLinkCreate
 from app.modules.tasks.focus_models import (
@@ -39,6 +45,7 @@ from app.modules.tasks.models import (
     TaskResourceLink,
 )
 from app.modules.tasks.resource_service import (
+    apply_execution_proposal,
     create_resource_link,
     delete_resource_link,
     get_task_execution_context,
@@ -90,6 +97,8 @@ async def _create_test_session_factory():
         await conn.run_sync(DailyPlan.__table__.create)
         await conn.run_sync(DailyPlanItem.__table__.create)
         await conn.run_sync(FocusSession.__table__.create)
+        await conn.run_sync(ImportOperation.__table__.create)
+        await conn.run_sync(PurchaseOrder.__table__.create)
     return engine, async_sessionmaker(engine, expire_on_commit=False)
 
 
@@ -1672,5 +1681,356 @@ async def _t03_autonomous_activity_observability_on_failure(caplog: pytest.LogCa
                     )
     finally:
         await engine.dispose()
+
+
+def test_procurement_adapter_and_findings() -> None:
+    """Fase 5: Procurement adapter resolves facts and findings for linked purchase operations."""
+    asyncio.run(_procurement_adapter_and_findings())
+
+
+async def _procurement_adapter_and_findings() -> None:
+    engine, session_factory = await _create_test_session_factory()
+    try:
+        async with session_factory() as session:
+            session.add(_make_company(id=1, name="Animoshop", slug="animoshop"))
+
+            # Create an import operation with changes_requested
+            op1 = ImportOperation(
+                id=10,
+                company_id=1,
+                name="Importação Maquinário",
+                approval_status="changes_requested",
+                review_notes="Favor revisar alíquotas de ICMS antes de prosseguir.",
+                container_type="40_hc",
+                exchange_rate=5.50,
+            )
+            session.add(op1)
+
+            # Create an import operation pending approval (in_review)
+            op2 = ImportOperation(
+                id=20,
+                company_id=1,
+                name="Importação Embalagens",
+                approval_status="in_review",
+                submitted_by="carlos@empresa.com",
+                submitted_at=utcnow(),
+                container_type="20_dry",
+                exchange_rate=5.60,
+            )
+            session.add(op2)
+
+            # Create an approved operation missing landed cost
+            op3 = ImportOperation(
+                id=30,
+                company_id=1,
+                name="Importação Aprovada Sem Landed",
+                approval_status="approved",
+                approved_total_fob=50000.0,
+                approved_total_landed_cost=None,
+                container_type="40_hc",
+                exchange_rate=5.50,
+            )
+            session.add(op3)
+
+            await session.commit()
+
+        # Actor without purchases capability
+        actor_no_purchases = {
+            "id": "user-no-purchases",
+            "role": "user",
+            "team_ids": [],
+            "is_superuser": False,
+            "organization_access": EffectiveAccess(
+                "user-no-purchases", 1, [CapabilityGrant("tasks.create"), CapabilityGrant("tasks.edit")]
+            ),
+        }
+
+        # Actor with purchases capability
+        actor_with_purchases = {
+            "id": "carlos-buyer",
+            "role": "user",
+            "team_ids": [],
+            "is_superuser": False,
+            "organization_access": EffectiveAccess(
+                "carlos-buyer", 1, [
+                    CapabilityGrant("tasks.create"),
+                    CapabilityGrant("tasks.edit"),
+                    CapabilityGrant("purchases.view"),
+                ]
+            ),
+        }
+
+        # 1. Check access denied when actor lacks purchases.view
+        async with session_factory() as session:
+            fact_denied, findings_denied = await resolve_purchase_operation(
+                session, 1, actor_no_purchases, "10"
+            )
+            assert fact_denied.access_granted is False
+            assert "Acesso restrito" in fact_denied.summary_text
+            assert len(findings_denied) == 0
+
+        # 2. Check operation with changes_requested (critical finding) + no containers (info)
+        async with session_factory() as session:
+            fact_op1, findings_op1 = await resolve_purchase_operation(
+                session, 1, actor_with_purchases, "10", task_id=100
+            )
+            assert fact_op1.access_granted is True
+            assert fact_op1.metrics["container_count"] == 0
+            codes = {f.code for f in findings_op1}
+            assert "OPERATION_CHANGES_REQUESTED" in codes
+            assert "OPERATION_NO_CONTAINERS" in codes
+            crit_finding = next(f for f in findings_op1 if f.code == "OPERATION_CHANGES_REQUESTED")
+            assert crit_finding.severity == "critical"
+            assert "revisar alíquotas de ICMS" in crit_finding.message
+            assert "from_task_id=100" in crit_finding.deep_link
+
+        # 3. Check operation in_review
+        async with session_factory() as session:
+            fact_op2, findings_op2 = await resolve_purchase_operation(
+                session, 1, actor_with_purchases, "20"
+            )
+            assert fact_op2.access_granted is True
+            codes = {f.code for f in findings_op2}
+            assert "OPERATION_PENDING_APPROVAL" in codes
+
+        # 4. Check approved operation missing landed cost
+        async with session_factory() as session:
+            fact_op3, findings_op3 = await resolve_purchase_operation(
+                session, 1, actor_with_purchases, "30"
+            )
+            assert fact_op3.access_granted is True
+            codes = {f.code for f in findings_op3}
+            assert "LANDED_COST_MISSING" in codes
+
+        # 5. Link purchase_operation to a Task and verify get_task_execution_context
+        async with session_factory() as session:
+            task = await create_task(
+                session, 1, TaskCreate(title="Conferência de Compras"), actor_id=actor_with_purchases["id"]
+            )
+            await create_resource_link(
+                session, 1, actor_with_purchases, task.id,
+                TaskResourceLinkCreate(
+                    resource_type="purchase_operation",
+                    resource_id="10",
+                    purpose="verification",
+                )
+            )
+            await session.commit()
+            task_id = task.id
+
+        async with session_factory() as session:
+            ctx = await get_task_execution_context(session, 1, actor_with_purchases, task_id)
+            assert len(ctx.operational_facts) == 1
+            assert ctx.operational_facts[0].resource_type == "purchase_operation"
+            assert ctx.pending_summary["critical"] >= 1
+            assert ctx.next_action is not None
+            assert ctx.next_action.code == "resolve_critical_inconsistency"
+            assert "/compras/operacoes" in (ctx.next_action.navigation_url or "")
+    finally:
+        await engine.dispose()
+
+
+def test_execution_proposals_and_application() -> None:
+    """Fase 4: Execution proposals are generated deterministically and applied with audit trail."""
+    asyncio.run(_execution_proposals_and_application())
+
+
+async def _execution_proposals_and_application() -> None:
+    engine, session_factory = await _create_test_session_factory()
+    try:
+        async with session_factory() as session:
+            session.add(_make_company(id=1, name="Animoshop", slug="animoshop"))
+
+            # Create operation in_review
+            op = ImportOperation(
+                id=40,
+                company_id=1,
+                name="Importação Teste Proposta",
+                approval_status="in_review",
+                submitted_by="analista@empresa.com",
+                submitted_at=utcnow(),
+                container_type="40_hc",
+                exchange_rate=5.50,
+            )
+            session.add(op)
+            await session.commit()
+
+        actor_manager = {
+            "id": "manager-1",
+            "role": "user",
+            "team_ids": [],
+            "is_superuser": False,
+            "organization_access": EffectiveAccess(
+                "manager-1", 1, [
+                    CapabilityGrant("tasks.create"),
+                    CapabilityGrant("tasks.edit"),
+                    CapabilityGrant("purchases.view"),
+                ]
+            ),
+        }
+
+        actor_viewer = {
+            "id": "viewer-2",
+            "role": "user",
+            "team_ids": [],
+            "is_superuser": False,
+            "organization_access": EffectiveAccess(
+                "viewer-2", 1, [CapabilityGrant("tasks.view"), CapabilityGrant("purchases.view")]
+            ),
+        }
+
+        async with session_factory() as session:
+            task = await create_task(
+                session, 1, TaskCreate(title="Tarefa com Propostas"), actor_id=actor_manager["id"]
+            )
+            await create_resource_link(
+                session, 1, actor_manager, task.id,
+                TaskResourceLinkCreate(
+                    resource_type="purchase_operation",
+                    resource_id="40",
+                )
+            )
+            await session.commit()
+            task_id = task.id
+
+        # 1. Fetch context and verify generated proposals
+        async with session_factory() as session:
+            ctx = await get_task_execution_context(session, 1, actor_manager, task_id)
+            assert len(ctx.proposals) > 0
+            proposal = next(p for p in ctx.proposals if p.finding_code == "OPERATION_PENDING_APPROVAL")
+            assert proposal.action_type == "create_subtask"
+            assert "Aprovação formal" in proposal.payload["title"]
+
+        # 2. Applying proposal as viewer must fail (permission check)
+        async with session_factory() as session:
+            with pytest.raises(PermissionError, match="permissão para aplicar propostas"):
+                await apply_execution_proposal(
+                    session, 1, actor_viewer, task_id, proposal.id
+                )
+
+        # 3. Applying invalid proposal ID must fail (LookupError)
+        async with session_factory() as session:
+            with pytest.raises(LookupError, match="não encontrada"):
+                await apply_execution_proposal(
+                    session, 1, actor_manager, task_id, "prop-nonexistent-999"
+                )
+
+        # 4. Applying create_subtask proposal successfully
+        async with session_factory() as session:
+            apply_res = await apply_execution_proposal(
+                session, 1, actor_manager, task_id, proposal.id
+            )
+            await session.commit()
+            assert apply_res.success is True
+            assert apply_res.created_task_id is not None
+
+            # Verify subtask was created and dependency was established
+            subtask = await session.get(Task, apply_res.created_task_id)
+            assert subtask is not None
+            assert "Aprovação formal" in subtask.title
+
+            deps_res = await session.execute(
+                select(TaskDependency).where(
+                    TaskDependency.task_id == task_id,
+                    TaskDependency.depends_on_task_id == apply_res.created_task_id,
+                )
+            )
+            dep = deps_res.scalars().first()
+            assert dep is not None
+            assert dep.dependency_type == "blocks"
+
+            # Verify TaskActivity was recorded
+            activity_res = await session.execute(
+                select(TaskActivity).where(
+                    TaskActivity.task_id == task_id,
+                    TaskActivity.event_type == "execution_proposal_applied",
+                )
+            )
+            act = activity_res.scalars().first()
+            assert act is not None
+            assert proposal.id in act.payload
+    finally:
+        await engine.dispose()
+
+
+def test_focus_router_apply_proposal_endpoint() -> None:
+    """Fase 4: focus_router.apply_execution_proposal endpoint handles requests correctly."""
+    asyncio.run(_focus_router_apply_proposal_endpoint())
+
+
+async def _focus_router_apply_proposal_endpoint() -> None:
+    from types import SimpleNamespace
+    from app.modules.tasks.focus_router import apply_execution_proposal as router_apply_proposal
+    from app.modules.tasks.execution_schemas import ApplyProposalRequest
+
+    engine, session_factory = await _create_test_session_factory()
+    try:
+        async with session_factory() as session:
+            session.add(_make_company(id=1, name="Animoshop", slug="animoshop"))
+            op = ImportOperation(
+                id=50,
+                company_id=1,
+                name="Importação Router Test",
+                approval_status="in_review",
+                submitted_by="user@test.com",
+                submitted_at=utcnow(),
+                container_type="40_hc",
+                exchange_rate=5.50,
+            )
+            session.add(op)
+            await session.commit()
+
+        actor_manager = {
+            "id": "manager-1",
+            "role": "user",
+            "team_ids": [],
+            "is_superuser": False,
+            "organization_access": EffectiveAccess(
+                "manager-1", 1, [
+                    CapabilityGrant("tasks.create"),
+                    CapabilityGrant("tasks.edit"),
+                    CapabilityGrant("purchases.view"),
+                ]
+            ),
+        }
+
+        async with session_factory() as session:
+            task = await create_task(session, 1, TaskCreate(title="Tarefa Router"), actor_id=actor_manager["id"])
+            await create_resource_link(
+                session, 1, actor_manager, task.id,
+                TaskResourceLinkCreate(
+                    resource_type="purchase_operation",
+                    resource_id="50",
+                )
+            )
+            await session.commit()
+            task_id = task.id
+
+        mock_request = SimpleNamespace(
+            state=SimpleNamespace(
+                company={"id": 1, "slug": "animoshop"},
+                user={"id": "manager-1", "role": "user", "is_superuser": False},
+                organization_access=actor_manager["organization_access"],
+            )
+        )
+
+        async with session_factory() as session:
+            with patch("app.modules.tasks.focus_router.resolve_task_actor", return_value=actor_manager):
+                res = await router_apply_proposal(
+                    task_id=task_id,
+                    proposal_id=f"prop-subtask-approval-{task_id}",
+                    payload=ApplyProposalRequest(parameters={"title": "Subtarefa criada via router"}),
+                    request=mock_request,
+                    db=session,
+                )
+                await session.commit()
+                assert res.success is True
+                assert res.created_task_id is not None
+                sub = await session.get(Task, res.created_task_id)
+                assert sub.title == "Subtarefa criada via router"
+    finally:
+        await engine.dispose()
+
+
 
 

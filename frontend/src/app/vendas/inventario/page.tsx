@@ -2,19 +2,14 @@
 
 import { Fragment, useState, useMemo } from "react"
 import Link from "next/link"
-import Image from "next/image"
 import { 
-    Loader2, 
     AlertCircle, 
     Eye, 
     EyeOff, 
     FolderTree, 
-    Package, 
     Columns3, 
     ChevronsUpDown, 
     MoreHorizontal, 
-    ChevronLeft, 
-    ChevronRight,
 } from "lucide-react"
 import { cn } from "@/lib/utils"
 
@@ -22,11 +17,15 @@ import { useInventory } from "@/hooks/use-inventory"
 import { useProductProfileCatalog } from "@/hooks/use-product-profile"
 import { ManageGroupsDrawer } from "@/components/modules/inventory/ManageGroupsDrawer"
 import { Button } from "@/components/ui/button"
+import { Spinner } from "@/components/ui/spinner"
+import { Badge } from "@/components/ui/badge"
+import { EmptyState } from "@/components/ui/empty-state"
 import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuCheckboxItem } from "@/components/ui/dropdown-menu"
-import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from "@/components/ui/select"
 import { Switch } from "@/components/ui/switch"
 import { Input } from "@/components/ui/input"
+import { ProductThumbnail } from "@/components/ui/product-thumbnail"
 import { PageShell, PageHeader, KpiGrid, KpiCard, DataTableShell } from "@/components/layout/page"
+import { DataTablePagination } from "@/components/ui/pagination"
 
 export default function InventoryPage() {
     const { data: inventoryItems, isLoading: isInvLoading, error: invError } = useInventory(2000)
@@ -169,15 +168,15 @@ export default function InventoryPage() {
     if (isLoading) {
         return (
             <div className="flex flex-col items-center justify-center h-64 gap-4">
-                <Loader2 className="w-8 h-8 animate-spin text-blue-500" />
-                <p className="text-slate-500 font-mono text-sm">Sincronizando inventário...</p>
+                <Spinner size="lg" variant="primary" />
+                <p className="text-muted-foreground font-mono text-sm">Sincronizando inventário...</p>
             </div>
         )
     }
 
     if (error) {
         return (
-            <div className="flex flex-col items-center justify-center h-64 gap-4 text-rose-500">
+            <div className="flex flex-col items-center justify-center h-64 gap-4 text-destructive">
                 <AlertCircle className="w-8 h-8" />
                 <p className="font-mono text-sm">Erro ao carregar inventário.</p>
             </div>
@@ -185,7 +184,7 @@ export default function InventoryPage() {
     }
 
     return (
-        <PageShell>
+        <PageShell className="animate-page-enter">
             {/* Header */}
             <PageHeader
                 title="Inventário & Estratégia"
@@ -233,21 +232,30 @@ export default function InventoryPage() {
                 <KpiCard
                     title="Catálogo Ativo"
                     value={fmt(totalSkus)}
+                    numericValue={totalSkus}
                     subtitle="SKUs cadastrados"
                 />
                 <KpiCard
                     title="Volume Físico"
                     value={fmt(totalStockUnits)}
+                    numericValue={totalStockUnits}
                     subtitle="Unidades em estoque"
                 />
                 <KpiCard
                     title="CMV"
                     value={fmtMoney(totalStockValue)}
+                    numericValue={totalStockValue}
+                    prefix="R$ "
+                    decimals={2}
                     subtitle="Custo total em estoque"
                 />
                 <KpiCard
                     title="Vendas (30 dias)"
                     value={totalSalesRevenue > 0 ? fmtMoney(totalSalesRevenue) : `${fmt(totalSales30d)} un`}
+                    numericValue={totalSalesRevenue > 0 ? totalSalesRevenue : totalSales30d}
+                    prefix={totalSalesRevenue > 0 ? "R$ " : undefined}
+                    suffix={totalSalesRevenue > 0 ? undefined : " un"}
+                    decimals={totalSalesRevenue > 0 ? 2 : 0}
                     subtitle={totalSalesRevenue > 0 ? `${fmt(totalSales30d)} un vendidas` : 'Últimos 30 dias'}
                 />
             </KpiGrid>
@@ -256,6 +264,24 @@ export default function InventoryPage() {
             <DataTableShell
                 title="Catálogo de Produtos"
                 count={`${filteredProducts.length} ${filteredProducts.length === 1 ? 'produto encontrado' : 'produtos encontrados'}`}
+                isLoading={isLoading}
+                loadingCols={7}
+                loadingRows={8}
+                footer={
+                    <DataTablePagination
+                        currentPage={pageForDisplay}
+                        totalPages={totalPages}
+                        onPageChange={setCurrentPage}
+                        totalItems={sortedProducts.length}
+                        pageSize={pageSize}
+                        pageSizeOptions={[10, 25, 50, 100]}
+                        onPageSizeChange={(size) => {
+                            setPageSize(size)
+                            setCurrentPage(1)
+                        }}
+                        itemLabel="produtos"
+                    />
+                }
                 toolbar={
                     <>
                         <div className="w-full sm:w-80">
@@ -282,84 +308,6 @@ export default function InventoryPage() {
                                 Ocultos
                             </span>
                         </label>
-                    </>
-                }
-                footer={
-                    <>
-                        {/* Rows per page */}
-                        <div className="flex items-center gap-2">
-                            <span>Rows per page</span>
-                            <Select value={String(pageSize)} onValueChange={(value) => {
-                                setPageSize(Number(value))
-                                setCurrentPage(1)
-                            }}>
-                                <SelectTrigger aria-label="Linhas por página" className="h-11 w-auto min-w-16 text-xs">
-                                    <SelectValue />
-                                </SelectTrigger>
-                                <SelectContent side="top">
-                                    {[5, 10, 25, 50].map(size => <SelectItem key={size} value={String(size)}>{size}</SelectItem>)}
-                                </SelectContent>
-                            </Select>
-                        </div>
-
-                        {/* Pagination info and buttons */}
-                        <div className="flex items-center gap-3">
-                            <span>
-                                {filteredProducts.length > 0 ? (
-                                    `${startIndex + 1} - ${Math.min(startIndex + pageSize, filteredProducts.length)} of ${filteredProducts.length}`
-                                ) : (
-                                    "0 of 0"
-                                )}
-                            </span>
-
-                            <div className="flex items-center gap-1">
-                                {/* Prev button */}
-                                <button
-                                    onClick={() => setCurrentPage(prev => Math.max(prev - 1, 1))}
-                                    disabled={pageForDisplay === 1}
-                                    className="size-11 sm:size-[26px] flex items-center justify-center rounded-md border border-border hover:bg-muted text-foreground disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
-                                    aria-label="Página anterior"
-                                >
-                                    <ChevronLeft className="w-3.5 h-3.5" />
-                                </button>
-
-                                {/* Page numbers */}
-                                {Array.from({ length: totalPages }, (_, i) => i + 1)
-                                    .filter(page => page === 1 || page === totalPages || Math.abs(page - pageForDisplay) <= 1)
-                                    .map((page, idx, arr) => {
-                                        const prev = arr[idx - 1]
-                                        const showEllipsis = prev && page - prev > 1
-
-                                        return (
-                                            <Fragment key={page}>
-                                                {showEllipsis && <span className="px-1 text-muted-foreground">...</span>}
-                                                <button
-                                                    onClick={() => setCurrentPage(page)}
-                                                    aria-current={pageForDisplay === page ? "page" : undefined}
-                                                    className={cn(
-                                                        "size-11 sm:size-[26px] flex items-center justify-center rounded-md text-xs font-medium transition-colors",
-                                                        pageForDisplay === page
-                                                            ? "border border-border bg-muted text-foreground font-bold"
-                                                            : "border border-transparent hover:bg-muted text-muted-foreground hover:text-foreground"
-                                                    )}
-                                                >
-                                                    {page}
-                                                </button>
-                                            </Fragment>
-                                        )
-                                    })}
-
-                                {/* Next button */}
-                                <button
-                                    onClick={() => setCurrentPage(prev => Math.min(prev + 1, totalPages))}
-                                    disabled={pageForDisplay >= totalPages}
-                                    className="size-11 sm:size-[26px] flex items-center justify-center rounded-md border border-border hover:bg-muted text-foreground disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
-                                    aria-label="Próxima página"
-                                >
-                                    <ChevronRight className="w-3.5 h-3.5" />
-                                </button>
-                            </div>
-                        </div>
                     </>
                 }
             >
@@ -433,19 +381,14 @@ export default function InventoryPage() {
                                                         {/* Square Product Thumbnail */}
                                                         <Link 
                                                             href={`/operacoes/inventario/${encodeURIComponent(p.sku)}`}
-                                                            className="relative w-10 h-10 rounded-lg overflow-hidden bg-card border border-border shadow-2xs shrink-0 flex items-center justify-center group"
+                                                            className="shrink-0 group"
                                                         >
-                                                            {p.imageUrl ? (
-                                                                <Image
-                                                                    src={p.imageUrl} 
-                                                                    alt={p.name} 
-                                                                    fill
-                                                                    sizes="40px"
-                                                                    className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-200" 
-                                                                />
-                                                            ) : (
-                                                                <Package className="w-5 h-5 text-muted-foreground/60" />
-                                                            )}
+                                                            <ProductThumbnail
+                                                                src={p.imageUrl}
+                                                                alt={p.name}
+                                                                size="md"
+                                                                className="group-hover:scale-105 transition-transform duration-200"
+                                                            />
                                                         </Link>
 
                                                         {/* Name and SKU */}
@@ -499,21 +442,21 @@ export default function InventoryPage() {
                                             {visibleColumns.status && (
                                                 <td className="px-4 py-2.5 sm:py-3 text-center">
                                                     {p.status === 'Ruptura' ? (
-                                                        <span className="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-bold bg-rose-500/10 text-rose-700 dark:text-rose-400 border border-rose-500/25 shadow-2xs">
+                                                        <Badge variant="danger" size="sm">
                                                             Ruptura
-                                                        </span>
+                                                        </Badge>
                                                     ) : p.status === 'Alto Risco' ? (
-                                                        <span className="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-bold bg-amber-500/10 text-amber-700 dark:text-amber-400 border border-amber-500/25 shadow-2xs">
+                                                        <Badge variant="warning" size="sm">
                                                             Alto Risco
-                                                        </span>
+                                                        </Badge>
                                                     ) : p.status === 'Excesso' ? (
-                                                        <span className="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-bold bg-blue-500/10 text-blue-700 dark:text-blue-400 border border-blue-500/25 shadow-2xs">
+                                                        <Badge variant="info" size="sm">
                                                             Excesso
-                                                        </span>
+                                                        </Badge>
                                                     ) : (
-                                                        <span className="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-bold bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border border-emerald-500/25 shadow-2xs">
+                                                        <Badge variant="success" size="sm">
                                                             Equilibrado
-                                                        </span>
+                                                        </Badge>
                                                     )}
                                                 </td>
                                             )}
@@ -536,8 +479,12 @@ export default function InventoryPage() {
 
                             {filteredProducts.length === 0 && (
                                 <tr>
-                                    <td colSpan={1 + Object.values(visibleColumns).filter(Boolean).length} className="px-6 py-12 text-center text-muted-foreground text-xs font-mono">
-                                        Nenhum produto encontrado.
+                                    <td colSpan={1 + Object.values(visibleColumns).filter(Boolean).length} className="p-6">
+                                        <EmptyState
+                                            size="sm"
+                                            title="Nenhum produto encontrado"
+                                            description="Tente ajustar os filtros por grupo, status de estoque ou termo de pesquisa."
+                                        />
                                     </td>
                                 </tr>
                             )}

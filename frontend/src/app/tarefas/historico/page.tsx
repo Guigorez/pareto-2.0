@@ -3,7 +3,7 @@ import { TasksHeader } from "@/features/work-management/tasks-header"
 
 export default function TaskHistoryPage() {
   return (
-    <div className="space-y-4 animate-in fade-in duration-500 md:space-y-6">
+    <div className="space-y-4 animate-page-enter md:space-y-6">
       <TasksHeader
         activeTab="history"
         title="Histórico operacional"

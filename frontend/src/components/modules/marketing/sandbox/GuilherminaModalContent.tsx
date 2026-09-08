@@ -49,6 +49,7 @@ import {
   type MockAgentLog,
 } from "./mock-guilhermina-data";
 import { toast } from "sonner";
+import { exportGuilherminaNativePdf } from "@/lib/guilhermina-pdf";
 
 export type ModalVariant = "sheet" | "dialog";
 
@@ -367,7 +368,7 @@ export function GuilherminaModalContent({
       <div className="flex-1 overflow-y-auto p-6 flex flex-col">
         {/* ESTADO IDLE: SELETOR DE DATA E CONFIGURAÇÃO */}
         {stage === "idle" && (
-          <div className="flex flex-col gap-5 max-w-2xl mx-auto w-full my-auto">
+          <div className="flex flex-col gap-5 max-w-3xl mx-auto w-full pb-8">
             {/* Card Principal de Seleção de Data */}
             <div className="rounded-xl border border-border bg-card p-5 shadow-2xs space-y-4">
               <div className="flex items-center justify-between">
@@ -878,7 +879,41 @@ export function GuilherminaModalContent({
               <Button
                 size="sm"
                 variant="outline"
-                onClick={() => toast.info("Download de PDF hipotético iniciado")}
+                onClick={async () => {
+                  const toastId = toast.loading("Gerando PDF nativo...");
+                  try {
+                    await exportGuilherminaNativePdf(
+                      {
+                        status_conta: MOCK_REPORT_SUMMARY.status_conta,
+                        analise_global: MOCK_REPORT_SUMMARY.analise_global,
+                        analise_individual: MOCK_RECOMMENDATIONS.map((r) => ({
+                          produto: `${r.name} (${r.sku})`,
+                          status: r.status,
+                          leitura: r.leitura,
+                          comparacao_dia_anterior: r.comparacao_dia_anterior,
+                          acao_sugerida: r.reason,
+                          acao_marketing: r.acao_marketing,
+                          metricas: {
+                            investimento: r.spend,
+                            total_pedidos: r.orders,
+                            ads_pedidos: r.orders,
+                            carrinho: r.carrinho,
+                            acos: r.acos,
+                            tacos: r.tacos,
+                            ctr: r.ctr,
+                            margem: 19.5,
+                          },
+                        })),
+                      },
+                      "2026-09-07",
+                      "Guilhermina_Analise_Sandbox.pdf"
+                    );
+                    toast.success("PDF baixado com sucesso!", { id: toastId });
+                  } catch (e) {
+                    console.error(e);
+                    toast.error("Erro ao gerar PDF.", { id: toastId });
+                  }
+                }}
                 className="h-8 gap-1.5 px-3 text-xs font-medium bg-card border-border hover:bg-muted/50 rounded-lg cursor-pointer shadow-2xs"
               >
                 <FileText className="w-3.5 h-3.5" />

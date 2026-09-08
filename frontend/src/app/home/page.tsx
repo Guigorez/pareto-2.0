@@ -6,7 +6,10 @@ import { useSalesDashboard } from "@/hooks/use-sales"
 import { useInventory } from "@/hooks/use-inventory"
 import { useUserContext } from "@/context/UserContext"
 import { fetchHomeHub, HomeHubData } from "@/api/home"
-import { Loader2, RefreshCw } from "lucide-react"
+import { RefreshCw } from "lucide-react"
+import { Spinner } from "@/components/ui/spinner"
+import { Skeleton } from "@/components/ui/skeleton"
+import { Alert } from "@/components/ui/alert"
 import { Area, AreaChart, ResponsiveContainer, XAxis, YAxis, Tooltip, CartesianGrid } from "recharts"
 import { useThemeCustomizer } from "@/providers/ThemeCustomizerProvider"
 import { formatCurrency } from "@/lib/utils"
@@ -123,7 +126,7 @@ export default function Home() {
         if (isAnyLoading) {
             return (
                 <span className="flex items-center gap-1.5 text-muted-foreground font-medium">
-                    <Loader2 className="h-3 w-3 animate-spin" />
+                    <Spinner size="xs" color="muted" />
                     Atualizando painel
                 </span>
             )
@@ -140,7 +143,7 @@ export default function Home() {
         return (
             <div className="flex min-h-dvh w-full items-center justify-center px-4">
                 <div className="flex flex-col items-center gap-4">
-                    <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
+                    <Spinner size="lg" color="muted" />
                     <p className="text-sm font-medium text-muted-foreground">Carregando centro de inteligência...</p>
                 </div>
             </div>
@@ -148,7 +151,7 @@ export default function Home() {
     }
 
     return (
-        <div className="min-h-[85dvh] flex flex-col justify-center max-w-5xl mx-auto px-3 py-6 sm:px-4 sm:py-8 animate-in fade-in duration-700">
+        <div className="min-h-[85dvh] flex flex-col justify-center max-w-5xl mx-auto px-3 py-6 sm:px-4 sm:py-8 animate-page-enter">
             <div className="grid grid-cols-1 gap-12 items-center">
                 <div className="space-y-7 max-w-3xl mx-auto w-full sm:space-y-10">
                     
@@ -212,7 +215,7 @@ export default function Home() {
                         <div className={`overflow-hidden transition-all duration-500 ease-in-out ${activeLens === 'sales' ? 'max-h-[600px] opacity-100 mt-8 mb-12' : 'max-h-0 opacity-0 m-0'}`}>
                             {isSalesLoading && !salesData ? (
                                 <div className="p-8 bg-card border border-border shadow-2xs rounded-xl flex flex-col items-center justify-center gap-3">
-                                    <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
+                                    <Spinner size="md" color="muted" />
                                     <p className="text-xs text-muted-foreground">Carregando métricas de receita...</p>
                                 </div>
                             ) : isSalesError && !salesData ? (
@@ -233,7 +236,7 @@ export default function Home() {
                                                 disabled={isSalesFetching}
                                                 className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md border border-rose-300 dark:border-rose-800 text-rose-700 dark:text-rose-300 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors cursor-pointer disabled:opacity-50"
                                             >
-                                                <RefreshCw className={`h-3 w-3 ${isSalesFetching ? 'animate-spin' : ''}`} />
+                                                {isSalesFetching ? <Spinner size="xs" variant="current" /> : <RefreshCw className="h-3 w-3" />}
                                                 Tentar novamente
                                             </button>
                                         )}
@@ -243,18 +246,20 @@ export default function Home() {
                                 <div className="p-4 bg-card border border-border shadow-2xs rounded-xl text-left sm:p-6">
                                     {/* Aviso de dados anteriores / stale */}
                                     {isSalesError && (
-                                        <div className="flex items-center justify-between gap-2 px-3 py-2 mb-4 bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/40 rounded-lg text-xs text-amber-800 dark:text-amber-300">
-                                            <span>Falha ao atualizar dados mais recentes. Exibindo dados anteriores consultados.</span>
-                                            <button
-                                                type="button"
-                                                onClick={() => void refetchSales()}
-                                                disabled={isSalesFetching}
-                                                className="inline-flex items-center gap-1 font-medium underline hover:no-underline cursor-pointer disabled:opacity-50"
-                                            >
-                                                <RefreshCw className={`h-3 w-3 ${isSalesFetching ? 'animate-spin' : ''}`} />
-                                                Recarregar
-                                            </button>
-                                        </div>
+                                        <Alert variant="warning" size="compact" className="mb-4">
+                                            <div className="flex items-center justify-between gap-2 w-full">
+                                                <span>Falha ao atualizar dados mais recentes. Exibindo dados anteriores consultados.</span>
+                                                <button
+                                                    type="button"
+                                                    onClick={() => void refetchSales()}
+                                                    disabled={isSalesFetching}
+                                                    className="inline-flex items-center gap-1 font-medium underline hover:no-underline cursor-pointer disabled:opacity-50 shrink-0"
+                                                >
+                                                    {isSalesFetching ? <Spinner size="xs" variant="current" /> : <RefreshCw className="h-3 w-3" />}
+                                                    Recarregar
+                                                </button>
+                                            </div>
+                                        </Alert>
                                     )}
 
                                     <div className="flex justify-between items-end mb-6">
@@ -267,7 +272,7 @@ export default function Home() {
                                         <div className="text-right">
                                             <p className="text-[10px] text-muted-foreground font-mono uppercase tracking-widest">Vendas (Sessão)</p>
                                             {isHubLoading ? (
-                                                <span className="inline-block h-6 w-10 animate-pulse bg-muted rounded mt-1" />
+                                                <Skeleton className="inline-block h-6 w-10 mt-1" />
                                             ) : isHubError ? (
                                                 <span className="text-xs font-mono text-muted-foreground mt-1 block" title="Não foi possível carregar dados da sessão">
                                                     Indisponível
@@ -368,7 +373,7 @@ export default function Home() {
                         <div className={`overflow-hidden transition-all duration-500 ease-in-out ${activeLens === 'alerts' ? 'max-h-[500px] opacity-100 mt-8 mb-12' : 'max-h-0 opacity-0 m-0'}`}>
                             {isInventoryLoading && !inventoryData ? (
                                 <div className="p-8 bg-card border border-border shadow-2xs rounded-xl flex flex-col items-center justify-center gap-3">
-                                    <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
+                                    <Spinner size="md" color="muted" />
                                     <p className="text-xs text-muted-foreground">Carregando níveis de estoque...</p>
                                 </div>
                             ) : isInventoryError && !inventoryData ? (
@@ -389,7 +394,7 @@ export default function Home() {
                                                 disabled={isInventoryFetching}
                                                 className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md border border-rose-300 dark:border-rose-800 text-rose-700 dark:text-rose-300 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors cursor-pointer disabled:opacity-50"
                                             >
-                                                <RefreshCw className={`h-3 w-3 ${isInventoryFetching ? 'animate-spin' : ''}`} />
+                                                {isInventoryFetching ? <Spinner size="xs" variant="current" /> : <RefreshCw className="h-3 w-3" />}
                                                 Tentar novamente
                                             </button>
                                         )}
@@ -399,18 +404,20 @@ export default function Home() {
                                 <div className={`p-6 border shadow-2xs rounded-xl text-left ${stockAlerts.length > 0 ? 'bg-rose-50/50 border-rose-200 dark:bg-rose-950/20 dark:border-rose-900/40' : 'bg-card border-border'}`}>
                                     {/* Aviso de dados anteriores / stale */}
                                     {isInventoryError && (
-                                        <div className="flex items-center justify-between gap-2 px-3 py-2 mb-4 bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/40 rounded-lg text-xs text-amber-800 dark:text-amber-300">
-                                            <span>Falha ao atualizar dados de estoque. Exibindo dados anteriores consultados.</span>
-                                            <button
-                                                type="button"
-                                                onClick={() => void refetchInventory()}
-                                                disabled={isInventoryFetching}
-                                                className="inline-flex items-center gap-1 font-medium underline hover:no-underline cursor-pointer disabled:opacity-50"
-                                            >
-                                                <RefreshCw className={`h-3 w-3 ${isInventoryFetching ? 'animate-spin' : ''}`} />
-                                                Recarregar
-                                            </button>
-                                        </div>
+                                        <Alert variant="warning" size="compact" className="mb-4">
+                                            <div className="flex items-center justify-between gap-2 w-full">
+                                                <span>Falha ao atualizar dados de estoque. Exibindo dados anteriores consultados.</span>
+                                                <button
+                                                    type="button"
+                                                    onClick={() => void refetchInventory()}
+                                                    disabled={isInventoryFetching}
+                                                    className="inline-flex items-center gap-1 font-medium underline hover:no-underline cursor-pointer disabled:opacity-50 shrink-0"
+                                                >
+                                                    {isInventoryFetching ? <Spinner size="xs" variant="current" /> : <RefreshCw className="h-3 w-3" />}
+                                                    Recarregar
+                                                </button>
+                                            </div>
+                                        </Alert>
                                     )}
 
                                     <div className="space-y-3">

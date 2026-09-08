@@ -676,9 +676,9 @@ export default function SalesPage() {
     }, [])
 
     const { data, dataUpdatedAt, isLoading, isFetching, isPlaceholderData, error } = useSalesDashboard({ startDate, endDate })
-    const { data: prevData } = useSalesDashboard({ startDate: prevStartDate, endDate: prevEndDate })
+    const { data: prevData } = useSalesDashboard({ startDate: prevStartDate, endDate: prevEndDate, includeProducts: false })
     const shouldFetchMonthData = !MONTH_DATA_NOT_NEEDED_FILTERS.has(dateFilter)
-    const { data: monthData } = useSalesDashboard({ ...currentMonthRange, enabled: shouldFetchMonthData })
+    const { data: monthData } = useSalesDashboard({ ...currentMonthRange, enabled: shouldFetchMonthData, includeProducts: false })
 
     const handleExportImage = async () => {
         const element = document.getElementById('dashboard-content')
@@ -1032,7 +1032,7 @@ export default function SalesPage() {
             {/* Efeito de luz ambiente espelhado do Sandbox */}
             <div className="hidden dark:block absolute top-[-20%] left-[-10%] w-[800px] h-[800px] bg-background/[0.03] rounded-full blur-[120px] pointer-events-none z-0" />
             
-            <div id="dashboard-content" className="relative z-10 text-foreground animate-in fade-in duration-700 bg-transparent rounded-xl min-w-0 w-full mx-auto">
+            <div id="dashboard-content" className="relative z-10 text-foreground animate-page-enter bg-transparent rounded-xl min-w-0 w-full mx-auto">
             
                 {/* 1. Date Filter Bar & Title */}
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4 flex-wrap mb-5 sm:mb-6">
@@ -1047,7 +1047,7 @@ export default function SalesPage() {
                         )}
                     </div>
 
-                    <div className="grid grid-cols-2 sm:flex sm:items-center gap-2 w-full sm:w-auto">
+                    <div data-slot="page-actions" className="grid grid-cols-2 sm:flex sm:items-center gap-2 w-full sm:w-auto">
                         <Popover open={calendarOpen} onOpenChange={setCalendarOpen}>
                             <PopoverTrigger asChild>
                                 <Button

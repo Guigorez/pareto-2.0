@@ -70,6 +70,36 @@ class ExecutionAction(BaseModel):
     parameters: Optional[Dict[str, Any]] = None
 
 
+class ExecutionProposal(BaseModel):
+    """A deterministic, reviewable proposal derived from execution findings."""
+
+    id: str
+    task_id: int
+    finding_code: str
+    action_type: Literal["create_subtask", "add_checklist_item", "draft_message"]
+    title: str
+    description: str
+    payload: Dict[str, Any] = Field(default_factory=dict)
+    status: Literal["pending", "applied", "dismissed"] = "pending"
+
+
+class ApplyProposalRequest(BaseModel):
+    """Request payload to accept and apply an execution proposal."""
+
+    proposal_id: Optional[str] = None
+    parameters: Optional[Dict[str, Any]] = None
+
+
+class ApplyProposalResponse(BaseModel):
+    """Result of applying an execution proposal."""
+
+    success: bool
+    proposal_id: str
+    created_task_id: Optional[int] = None
+    created_checklist_id: Optional[int] = None
+    message: str
+
+
 class TaskEvidenceState(BaseModel):
     """Tripartite evidence state separating user, system and supervisor."""
 
@@ -90,8 +120,10 @@ class TaskExecutionContextResponse(BaseModel):
     resource_links: List[TaskResourceLinkResponse] = Field(default_factory=list)
     operational_facts: List[OperationalFactSummary] = Field(default_factory=list)
     findings: List[ExecutionFinding] = Field(default_factory=list)
+    proposals: List[ExecutionProposal] = Field(default_factory=list)
     pending_summary: Dict[str, int] = Field(default_factory=dict)
     next_action: Optional[ExecutionAction] = None
     checklist: List[TaskContextChecklistItem] = Field(default_factory=list)
     evidence_state: TaskEvidenceState
     is_stale: bool = False
+

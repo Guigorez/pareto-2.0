@@ -21,6 +21,8 @@ import {
 import { useTranslation } from '@/hooks/use-translation'
 import { PageShell } from '@/components/layout/page'
 import { Input } from '@/components/ui/input'
+import { UnderlineTabs } from '@/components/ui/tabs'
+import { StatusDot } from '@/components/ui/status-dot'
 
 import { ProfileSettings } from '@/components/modules/config/ProfileSettings'
 import { GeneralSettings } from '@/components/modules/config/GeneralSettings'
@@ -187,35 +189,23 @@ export default function SettingsPage() {
         {/* Indicador de Status do Workspace */}
         <div className="flex items-center gap-2">
           <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-medium bg-muted/40 text-muted-foreground border border-border">
-            <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
+            <StatusDot variant="online" ping size="sm" />
             Workspace Ativo · Pareto 2.0
           </span>
         </div>
       </div>
 
-      {/* ── Navegação Mobile Horizontal (Scroll suave) ── */}
+      {/* ── Navegação Mobile Horizontal (Underline Tabs Padrão Planejamento) ── */}
       <div className="lg:hidden">
-        <div className="flex items-center gap-1.5 overflow-x-auto pb-2 pt-1 no-scrollbar border-b border-border/40">
-          {allItems.map((item) => {
-            const isActive = activeTab === item.id
-            const Icon = item.icon
-            return (
-              <Link
-                key={item.id}
-                href={`/configuracoes?tab=${item.id}`}
-                className={cn(
-                  'flex items-center gap-1.5 whitespace-nowrap px-3 py-1.5 rounded-lg text-xs font-medium transition-all shrink-0',
-                  isActive
-                    ? 'bg-card text-foreground border border-border shadow-2xs font-semibold'
-                    : 'text-muted-foreground hover:text-foreground hover:bg-muted/40',
-                )}
-              >
-                <Icon className={cn('w-3.5 h-3.5', isActive ? 'text-foreground' : 'text-muted-foreground')} />
-                <span>{item.label}</span>
-              </Link>
-            )
-          })}
-        </div>
+        <UnderlineTabs
+          tabs={allItems.map((item) => ({
+            id: item.id,
+            label: item.label,
+            icon: item.icon,
+            href: `/configuracoes?tab=${item.id}`,
+          }))}
+          activeTab={activeTab}
+        />
       </div>
 
       {/* ── Layout em 2 Colunas: Sidebar de Configurações + Painel de Conteúdo ── */}
@@ -230,7 +220,7 @@ export default function SettingsPage() {
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Buscar ajuste..."
-                className="h-8 pl-8 text-xs bg-muted/30 border-border/70 rounded-lg placeholder:text-muted-foreground/50 focus-visible:bg-background"
+                className="h-9 min-h-9 pl-8 text-xs bg-muted/30 border-border/70 rounded-md placeholder:text-muted-foreground/50 focus-visible:bg-background"
               />
             </div>
 
@@ -297,7 +287,7 @@ export default function SettingsPage() {
 
         {/* Painel de Conteúdo Principal (9 cols) */}
         <main className="lg:col-span-9 space-y-6 min-w-0">
-          <div className="animate-in fade-in duration-200">
+          <div className="animate-page-enter">
             {renderContent()}
           </div>
         </main>

@@ -1,0 +1,838 @@
+"use client"
+
+import { useState } from "react"
+import { useRouter } from "next/navigation"
+import {
+  AlertCircle,
+  AlertTriangle,
+  ArrowRight,
+  CheckCircle2,
+  Clock,
+  DollarSign,
+  ExternalLink,
+  FileCheck2,
+  Layers,
+  Link2,
+  Loader2,
+  Plus,
+  RefreshCw,
+  ShieldCheck,
+  Sparkles,
+  Tag,
+  Trash2,
+} from "lucide-react"
+import { toast } from "sonner"
+
+import { Badge } from "@/components/ui/badge"
+import { Button } from "@/components/ui/button"
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "@/components/ui/dialog"
+import { Input } from "@/components/ui/input"
+import { Label } from "@/components/ui/label"
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select"
+import { cn } from "@/lib/utils"
+import type {
+  ExecutionFinding,
+  TaskResourceLinkCreate,
+  TaskResourceLinkResponse,
+} from "./types"
+import { useTaskExecutionContext } from "./use-task-execution"
+
+interface TaskExecutionPanelProps {
+  taskId: number
+  canEdit?: boolean
+  className?: string
+}
+
+function formatBRL(value: number | string | undefined | null): string {
+  if (value === undefined || value === null || value === "") return "R$ 0,00"
+  const num = typeof value === "string" ? parseFloat(value) : value
+  if (isNaN(num)) return "R$ 0,00"
+  return new Intl.NumberFormat("pt-BR", {
+    style: "currency",
+    currency: "BRL",
+  }).format(num)
+}
+
+function dateBasisLabel(basis?: string): string {
+  switch (basis) {
+    case "due_date":
+      return "Vencimento"
+    case "competence_date":
+      return "Competência"
+    case "payment_date":
+      return "Pagamento"
+    default:
+      return basis || "Vencimento"
+  }
+}
+
+function findingSeverityBadge(severity: ExecutionFinding["severity"]) {
+  switch (severity) {
+    case "critical":
+      return (
+        <Badge variant="destructive" className="text-[10px] uppercase font-bold tracking-wider">
+          Crítico
+        </Badge>
+      )
+    case "warning":
+      return (
+        <Badge
+          variant="outline"
+          className="border-amber-500/50 bg-amber-500/10 text-amber-600 dark:text-amber-400 text-[10px] uppercase font-bold tracking-wider"
+        >
+          Aviso
+        </Badge>
+      )
+    case "info":
+    default:
+      return (
+        <Badge
+          variant="outline"
+          className="border-blue-500/50 bg-blue-500/10 text-blue-600 dark:text-blue-400 text-[10px] uppercase font-bold tracking-wider"
+        >
+          Informativo
+        </Badge>
+      )
+  }
+}
+
+function findingStatusLabel(status: ExecutionFinding["status"]): string {
+  switch (status) {
+    case "confirmed":
+      return "Confirmado"
+    case "suspect":
+      return "Suspeito"
+    case "insufficient_info":
+      return "Dados insuficientes"
+    default:
+      return status
+  }
+}
+
+export function TaskExecutionPanel({ taskId, canEdit = true, className }: TaskExecutionPanelProps) {
+  const router = useRouter()
+  const {
+    context,
+    isLoading,
+    isError,
+    links,
+    runChecks,
+    isRunningChecks,
+    addLink,
+    isAddingLink,
+    removeLink,
+    isRemovingLink,
+    applyProposal,
+    isApplyingProposal,
+  } = useTaskExecutionContext(taskId)
+
+  const [isAddLinkOpen, setIsAddLinkOpen] = useState(false)
+  const [resourceType, setResourceType] = useState<"financial_period" | "financial_posting" | "purchase_operation">("financial_period")
+  const [startDate, setStartDate] = useState("")
+  const [endDate, setEndDate] = useState("")
+  const [dateBasis, setDateBasis] = useState<"due_date" | "competence_date" | "payment_date">("due_date")
+  const [postingId, setPostingId] = useState("")
+  const [operationId, setOperationId] = useState("")
+  const [purpose, setPurpose] = useState("verification")
+
+  const handleAddLinkSubmit = (e: React.FormEvent) => {
+    e.preventDefault()
+
+    if (resourceType === "financial_period") {
+      if (!startDate || !endDate) {
+        toast.error("Informe a data inicial e final do período.")
+        return
+      }
+      if (startDate > endDate) {
+        toast.error("A data inicial não pode ser posterior à data final.")
+        return
+      }
+
+      const payload: TaskResourceLinkCreate = {
+        resource_type: "financial_period",
+        purpose: purpose.trim() || "verification",
+        parameters: {
+          start_date: startDate,
+          end_date: endDate,
+          date_basis: dateBasis,
+        },
+      }
+
+      addLink(payload, {
+        onSuccess: () => {
+          setIsAddLinkOpen(false)
+          setStartDate("")
+          setEndDate("")
+        },
+      })
+    } else if (resourceType === "purchase_operation") {
+      if (!operationId.trim()) {
+        toast.error("Informe o ID da operação de compras.")
+        return
+      }
+
+      const payload: TaskResourceLinkCreate = {
+        resource_type: "purchase_operation",
+        resource_id: operationId.trim(),
+        purpose: purpose.trim() || "verification",
+      }
+
+      addLink(payload, {
+        onSuccess: () => {
+          setIsAddLinkOpen(false)
+          setOperationId("")
+        },
+      })
+    } else {
+      if (!postingId.trim()) {
+        toast.error("Informe o identificador do lançamento financeiro.")
+        return
+      }
+
+      const payload: TaskResourceLinkCreate = {
+        resource_type: "financial_posting",
+        resource_id: postingId.trim(),
+        purpose: purpose.trim() || "verification",
+        parameters: {
+          date_basis: dateBasis,
+        },
+      }
+
+      addLink(payload, {
+        onSuccess: () => {
+          setIsAddLinkOpen(false)
+          setPostingId("")
+        },
+      })
+    }
+  }
+
+  if (isLoading) {
+    return (
+      <div className={cn("flex flex-col items-center justify-center rounded-lg border border-border bg-card p-8 text-center", className)}>
+        <Loader2 className="size-6 animate-spin text-primary" />
+        <p className="mt-2 text-xs text-muted-foreground">Carregando contexto de execução e fatos operacionais...</p>
+      </div>
+    )
+  }
+
+  if (isError || !context) {
+    return (
+      <div className={cn("rounded-lg border border-border bg-card p-4 text-center", className)}>
+        <p className="text-xs text-muted-foreground">Não foi possível carregar o contexto de execução desta tarefa.</p>
+        <Button
+          variant="outline"
+          size="sm"
+          className="mt-2 h-7 text-xs"
+          onClick={() => runChecks()}
+          disabled={isRunningChecks}
+        >
+          Tentar novamente
+        </Button>
+      </div>
+    )
+  }
+
+  return (
+    <div className={cn("space-y-4", className)}>
+      {/* ── Barra Superior: Status & Botão de Reavaliação ── */}
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-card/60 p-3">
+        <div className="flex items-center gap-2">
+          <Layers className="size-4 text-primary shrink-0" />
+          <div className="min-w-0">
+            <h4 className="text-xs font-bold text-foreground">Assistência Operacional</h4>
+            <p className="text-[11px] text-muted-foreground truncate">
+              Regras determinísticas conectadas aos dados do negócio
+            </p>
+          </div>
+        </div>
+
+        <div className="flex items-center gap-2">
+          {context.is_stale ? (
+            <Badge
+              variant="outline"
+              className="border-amber-500/50 bg-amber-500/10 text-amber-600 dark:text-amber-400 gap-1 text-[11px]"
+            >
+              <AlertTriangle className="size-3" />
+              Dados Defasados
+            </Badge>
+          ) : (
+            <Badge
+              variant="outline"
+              className="border-emerald-500/50 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 gap-1 text-[11px]"
+            >
+              <CheckCircle2 className="size-3" />
+              Verificado
+            </Badge>
+          )}
+
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => runChecks()}
+            disabled={isRunningChecks}
+            className="h-8 gap-1.5 text-xs"
+          >
+            <RefreshCw className={cn("size-3.5", isRunningChecks && "animate-spin")} />
+            Reavaliar
+          </Button>
+        </div>
+      </div>
+
+      {/* ── Alerta de Staleness (se os dados mudaram após submissão) ── */}
+      {context.is_stale && (
+        <div className="flex items-start gap-2.5 rounded-lg border border-amber-500/30 bg-amber-500/5 p-3 text-xs text-amber-800 dark:text-amber-200">
+          <AlertTriangle className="size-4 shrink-0 text-amber-600 dark:text-amber-400 mt-0.5" />
+          <div className="space-y-1">
+            <p className="font-semibold">Os dados financeiros foram modificados após o envio</p>
+            <p className="text-[11px] opacity-90">
+              O snapshot operacional divergiu do momento da submissão. Uma nova reavaliação determinística é necessária para garantir que a revisão humana aprove informações íntegras.
+            </p>
+          </div>
+        </div>
+      )}
+
+      {/* ── Card de Destaque: Próxima Ação Determinística ── */}
+      {context.next_action && (
+        <div className="rounded-lg border border-primary/30 bg-primary/[0.03] p-3.5">
+          <div className="flex items-start justify-between gap-3">
+            <div className="space-y-1">
+              <span className="text-[10px] font-bold uppercase tracking-wider text-primary">
+                Próxima Ação Recomendada
+              </span>
+              <h5 className="text-xs font-semibold text-foreground">
+                {context.next_action.title}
+              </h5>
+            </div>
+            {context.next_action.is_executable ? (
+              <Badge variant="default" className="text-[10px] bg-primary text-primary-foreground shrink-0">
+                Executável
+              </Badge>
+            ) : (
+              <Badge variant="outline" className="border-rose-500/50 bg-rose-500/10 text-rose-600 text-[10px] shrink-0">
+                Bloqueada
+              </Badge>
+            )}
+          </div>
+
+          {!context.next_action.is_executable && context.next_action.blocked_reason && (
+            <div className="mt-2 flex items-start gap-1.5 rounded-md bg-rose-500/10 p-2 text-[11px] text-rose-700 dark:text-rose-300">
+              <AlertCircle className="size-3.5 shrink-0 mt-0.5" />
+              <span>{context.next_action.blocked_reason}</span>
+            </div>
+          )}
+
+          {context.next_action.is_executable && context.next_action.navigation_url && (
+            <div className="mt-3 flex justify-end">
+              <Button
+                type="button"
+                size="sm"
+                className="h-8 gap-1.5 text-xs"
+                onClick={() => router.push(context.next_action!.navigation_url!)}
+              >
+                <span>Avançar para Ação</span>
+                <ArrowRight className="size-3.5" />
+              </Button>
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* ── Bloco de Recursos Operacionais e Fatos ── */}
+      <div className="space-y-3 rounded-lg border border-border bg-card p-3.5">
+        <div className="flex items-center justify-between">
+          <div className="flex items-center gap-1.5">
+            <Link2 className="size-3.5 text-muted-foreground" />
+            <span className="text-xs font-bold uppercase tracking-wider text-foreground">
+              Recursos Vinculados ({links.length})
+            </span>
+          </div>
+
+          {canEdit && (
+            <Dialog open={isAddLinkOpen} onOpenChange={setIsAddLinkOpen}>
+              <DialogTrigger asChild>
+                <Button variant="outline" size="sm" className="h-7 gap-1 text-[11px]">
+                  <Plus className="size-3" />
+                  Vincular Recurso
+                </Button>
+              </DialogTrigger>
+              <DialogContent className="sm:max-w-md">
+                <form onSubmit={handleAddLinkSubmit}>
+                  <DialogHeader>
+                    <DialogTitle className="text-sm font-semibold">Vincular Recurso Operacional</DialogTitle>
+                    <DialogDescription className="text-xs text-muted-foreground">
+                      Conecte esta tarefa a dados reais do sistema para habilitar verificações determinísticas.
+                    </DialogDescription>
+                  </DialogHeader>
+
+                  <div className="space-y-3 py-3">
+                    <div className="space-y-1.5">
+                      <Label className="text-xs">Tipo de Recurso</Label>
+                      <Select
+                        value={resourceType}
+                        onValueChange={(val) => setResourceType(val as any)}
+                      >
+                        <SelectTrigger className="h-9 text-xs">
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="financial_period">Período Financeiro</SelectItem>
+                          <SelectItem value="financial_posting">Lançamento Específico</SelectItem>
+                          <SelectItem value="purchase_operation">Operação de Compras (Importação)</SelectItem>
+                        </SelectContent>
+                      </Select>
+                    </div>
+
+                    {resourceType === "financial_period" ? (
+                      <>
+                        <div className="grid grid-cols-2 gap-2">
+                          <div className="space-y-1.5">
+                            <Label className="text-xs">Data Inicial</Label>
+                            <Input
+                              type="date"
+                              value={startDate}
+                              onChange={(e) => setStartDate(e.target.value)}
+                              className="h-9 text-xs"
+                              required
+                            />
+                          </div>
+                          <div className="space-y-1.5">
+                            <Label className="text-xs">Data Final</Label>
+                            <Input
+                              type="date"
+                              value={endDate}
+                              onChange={(e) => setEndDate(e.target.value)}
+                              className="h-9 text-xs"
+                              required
+                            />
+                          </div>
+                        </div>
+
+                        <div className="space-y-1.5">
+                          <Label className="text-xs">Base Temporal</Label>
+                          <Select
+                            value={dateBasis}
+                            onValueChange={(val) => setDateBasis(val as any)}
+                          >
+                            <SelectTrigger className="h-9 text-xs">
+                              <SelectValue />
+                            </SelectTrigger>
+                            <SelectContent>
+                              <SelectItem value="due_date">Data de Vencimento</SelectItem>
+                              <SelectItem value="competence_date">Data de Competência</SelectItem>
+                              <SelectItem value="payment_date">Data de Pagamento</SelectItem>
+                            </SelectContent>
+                          </Select>
+                        </div>
+                      </>
+                    ) : resourceType === "purchase_operation" ? (
+                      <div className="space-y-1.5">
+                        <Label className="text-xs">ID da Operação de Compras (Importação)</Label>
+                        <Input
+                          type="text"
+                          placeholder="Ex.: 12 (ID numérico da pasta de importação)"
+                          value={operationId}
+                          onChange={(e) => setOperationId(e.target.value)}
+                          className="h-9 text-xs"
+                          required
+                        />
+                      </div>
+                    ) : (
+                      <div className="space-y-1.5">
+                        <Label className="text-xs">ID do Lançamento Financeiro</Label>
+                        <Input
+                          type="text"
+                          placeholder="Ex.: 1042"
+                          value={postingId}
+                          onChange={(e) => setPostingId(e.target.value)}
+                          className="h-9 text-xs"
+                          required
+                        />
+                      </div>
+                    )}
+
+                    <div className="space-y-1.5">
+                      <Label className="text-xs">Finalidade</Label>
+                      <Input
+                        type="text"
+                        placeholder="Ex.: Conferência mensal"
+                        value={purpose}
+                        onChange={(e) => setPurpose(e.target.value)}
+                        className="h-9 text-xs"
+                      />
+                    </div>
+                  </div>
+
+                  <DialogFooter>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => setIsAddLinkOpen(false)}
+                      className="h-8 text-xs"
+                    >
+                      Cancelar
+                    </Button>
+                    <Button
+                      type="submit"
+                      size="sm"
+                      disabled={isAddingLink}
+                      className="h-8 text-xs"
+                    >
+                      {isAddingLink ? <Loader2 className="size-3.5 animate-spin" /> : "Vincular"}
+                    </Button>
+                  </DialogFooter>
+                </form>
+              </DialogContent>
+            </Dialog>
+          )}
+        </div>
+
+        {/* Lista de Vínculos */}
+        {links.length === 0 ? (
+          <div className="rounded-md border border-dashed border-border p-4 text-center">
+            <p className="text-xs text-muted-foreground">
+              Nenhum recurso operacional vinculado. Vincule um período financeiro para executar checagens determinísticas.
+            </p>
+          </div>
+        ) : (
+          <div className="space-y-2">
+            {links.map((link: TaskResourceLinkResponse) => {
+              const isPeriod = link.resource_type === "financial_period"
+              const isPurchase = link.resource_type === "purchase_operation"
+              const params = link.parameters || {}
+
+              return (
+                <div
+                  key={link.id}
+                  className="flex items-center justify-between rounded-md border border-border bg-card/40 p-2.5 text-xs"
+                >
+                  <div className="space-y-0.5 min-w-0">
+                    <div className="flex items-center gap-2">
+                      <Badge variant="outline" className="text-[10px] font-semibold">
+                        {isPeriod
+                          ? "Período Financeiro"
+                          : isPurchase
+                          ? "Operação de Compras"
+                          : "Lançamento"}
+                      </Badge>
+                      <span className="font-medium text-foreground truncate">
+                        {isPeriod
+                          ? `${params.start_date || "—"} até ${params.end_date || "—"}`
+                          : isPurchase
+                          ? `Operação #${link.resource_id}`
+                          : `Lançamento #${link.resource_id}`}
+                      </span>
+                    </div>
+                    <p className="text-[11px] text-muted-foreground">
+                      {isPurchase ? (
+                        <span>Importação Procurement {link.purpose && `• ${link.purpose}`}</span>
+                      ) : (
+                        <>
+                          Base: <span className="font-semibold">{dateBasisLabel(params.date_basis as string)}</span>
+                          {link.purpose && ` • ${link.purpose}`}
+                        </>
+                      )}
+                    </p>
+                  </div>
+
+                  {canEdit && (
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon"
+                      className="size-7 text-muted-foreground hover:text-destructive"
+                      disabled={isRemovingLink}
+                      onClick={() => removeLink(link.id)}
+                      title="Remover vínculo"
+                    >
+                      <Trash2 className="size-3.5" />
+                    </Button>
+                  )}
+                </div>
+              )
+            })}
+          </div>
+        )}
+
+        {/* Fatos Operacionais do Domínio */}
+        {context.operational_facts && context.operational_facts.length > 0 && (
+          <div className="pt-2 border-t border-border/60 space-y-2">
+            <span className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+              Métricas Consolidadas
+            </span>
+
+            {context.operational_facts.map((fact, idx) => {
+              const m = fact.metrics || {}
+              if (!fact.access_granted) {
+                return (
+                  <div key={idx} className="rounded-md border border-amber-500/20 bg-amber-500/5 p-2.5 text-xs text-amber-700 dark:text-amber-300">
+                    <p className="font-medium">Acesso Restrito ao Domínio Operacional</p>
+                    <p className="text-[11px] opacity-80">{fact.summary_text}</p>
+                  </div>
+                )
+              }
+
+              const isPurchaseFact = fact.resource_type === "purchase_operation"
+
+              return (
+                <div key={idx} className="rounded-md border border-border/80 bg-muted/20 p-3 space-y-2">
+                  <div className="flex items-center justify-between">
+                    <p className="text-xs font-medium text-foreground">{fact.summary_text}</p>
+                    {m.is_partial && (
+                      <Badge variant="outline" className="border-amber-500/50 text-amber-600 text-[10px]">
+                        Amostra (&gt;1.000)
+                      </Badge>
+                    )}
+                  </div>
+
+                  {isPurchaseFact ? (
+                    <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 pt-1">
+                      <div className="rounded border border-border bg-card p-2">
+                        <span className="block text-[10px] uppercase font-semibold text-muted-foreground">Contêineres</span>
+                        <span className="text-xs font-bold text-foreground">{Number(m.container_count ?? 0)}</span>
+                      </div>
+                      <div className="rounded border border-border bg-card p-2">
+                        <span className="block text-[10px] uppercase font-semibold text-muted-foreground">Tipo / Câmbio</span>
+                        <span className="text-xs font-bold text-foreground">{String(m.container_type || "40_hc")} • R$ {String(m.exchange_rate || "1,00")}</span>
+                      </div>
+                      <div className="rounded border border-border bg-card p-2">
+                        <span className="block text-[10px] uppercase font-semibold text-muted-foreground">Total FOB</span>
+                        <span className="text-xs font-bold text-foreground">
+                          {m.approved_total_fob ? `$ ${Number(m.approved_total_fob).toLocaleString("pt-BR")}` : "—"}
+                        </span>
+                      </div>
+                      <div className="rounded border border-border bg-card p-2">
+                        <span className="block text-[10px] uppercase font-semibold text-muted-foreground">Landed Cost</span>
+                        <span className="text-xs font-bold text-foreground">
+                          {m.approved_total_landed_cost ? formatBRL(m.approved_total_landed_cost as any) : "Pendente"}
+                        </span>
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 pt-1">
+                      <div className="rounded border border-border bg-card p-2">
+                        <span className="block text-[10px] uppercase font-semibold text-muted-foreground">A Pagar</span>
+                        <span className="text-xs font-bold text-foreground">{formatBRL(m.payable_total as any)}</span>
+                      </div>
+                      <div className="rounded border border-border bg-card p-2">
+                        <span className="block text-[10px] uppercase font-semibold text-muted-foreground">A Receber</span>
+                        <span className="text-xs font-bold text-foreground">{formatBRL(m.receivable_total as any)}</span>
+                      </div>
+                      <div className="rounded border border-border bg-card p-2">
+                        <span className="block text-[10px] uppercase font-semibold text-muted-foreground">Lançamentos</span>
+                        <span className="text-xs font-bold text-foreground">{m.count ?? 0}</span>
+                      </div>
+                      <div className="rounded border border-border bg-card p-2">
+                        <span className="block text-[10px] uppercase font-semibold text-muted-foreground">Pendências</span>
+                        <span className="text-xs font-bold text-foreground">{m.pending_count ?? 0}</span>
+                      </div>
+                    </div>
+                  )}
+
+                  {fact.fingerprint && (
+                    <p className="text-[10px] font-mono text-muted-foreground/70 truncate">
+                      Hash do snapshot: {fact.fingerprint.slice(0, 24)}...
+                    </p>
+                  )}
+                </div>
+              )
+            })}
+          </div>
+        )}
+      </div>
+
+      {/* ── Propostas de Ação da Inteligência Operacional ── */}
+      {context.proposals && context.proposals.length > 0 && (
+        <div className="space-y-3 rounded-lg border border-primary/20 bg-primary/5 p-3.5">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-1.5">
+              <Sparkles className="size-3.5 text-primary" />
+              <span className="text-xs font-bold uppercase tracking-wider text-foreground">
+                Propostas de Ação Sugeridas ({context.proposals.length})
+              </span>
+            </div>
+            <Badge variant="outline" className="text-[10px] bg-background/60 text-primary border-primary/30">
+              Determinístico
+            </Badge>
+          </div>
+
+          <div className="space-y-2">
+            {context.proposals.map((prop) => (
+              <div
+                key={prop.id}
+                className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 rounded-md border border-border bg-card p-3 text-xs transition-colors hover:border-border/90"
+              >
+                <div className="space-y-1">
+                  <div className="flex items-center gap-2">
+                    <Badge variant="secondary" className="text-[10px] font-semibold">
+                      {prop.action_type === "create_subtask" ? "Criar Sub-tarefa" : "Critério de Checklist"}
+                    </Badge>
+                    <span className="font-semibold text-foreground">{prop.title}</span>
+                  </div>
+                  <p className="text-[11px] text-muted-foreground leading-relaxed">
+                    {prop.description}
+                  </p>
+                </div>
+
+                {canEdit && (
+                  <Button
+                    type="button"
+                    size="sm"
+                    onClick={() => applyProposal({ proposalId: prop.id, parameters: prop.payload })}
+                    disabled={isApplyingProposal}
+                    className="shrink-0 h-7 text-xs gap-1.5 font-medium cursor-pointer"
+                  >
+                    {isApplyingProposal ? (
+                      <Loader2 className="size-3 animate-spin" />
+                    ) : (
+                      <CheckCircle2 className="size-3" />
+                    )}
+                    <span>Aplicar Proposta</span>
+                  </Button>
+                )}
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* ── Bloco de Achados e Inconsistências ── */}
+      <div className="space-y-3 rounded-lg border border-border bg-card p-3.5">
+        <div className="flex items-center justify-between">
+          <div className="flex items-center gap-1.5">
+            <ShieldCheck className="size-3.5 text-muted-foreground" />
+            <span className="text-xs font-bold uppercase tracking-wider text-foreground">
+              Achados das Checagens ({context.findings.length})
+            </span>
+          </div>
+        </div>
+
+        {context.findings.length === 0 ? (
+          <div className="flex items-center gap-2 rounded-md border border-emerald-500/30 bg-emerald-500/5 p-3 text-xs text-emerald-800 dark:text-emerald-300">
+            <CheckCircle2 className="size-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
+            <div>
+              <p className="font-semibold">Nenhuma inconsistência detectada</p>
+              <p className="text-[11px] opacity-90">
+                Os dados operacionais atendem a todas as regras determinísticas ativas para o período.
+              </p>
+            </div>
+          </div>
+        ) : (
+          <div className="space-y-2.5">
+            {context.findings.map((finding, idx) => (
+              <div
+                key={`${finding.code}-${idx}`}
+                className="rounded-md border border-border bg-card/60 p-3 text-xs space-y-1.5 transition-colors hover:border-border/90"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    {findingSeverityBadge(finding.severity)}
+                    <span className="font-mono text-[10px] text-muted-foreground">
+                      {finding.code}
+                    </span>
+                    <span className="text-[10px] text-muted-foreground/80">
+                      ({findingStatusLabel(finding.status)})
+                    </span>
+                  </div>
+
+                  {finding.deep_link && (
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => router.push(finding.deep_link!)}
+                      className="h-6 gap-1 px-2 text-[11px] text-primary hover:text-primary cursor-pointer"
+                    >
+                      <span>Tratar no Financeiro</span>
+                      <ExternalLink className="size-3" />
+                    </Button>
+                  )}
+                </div>
+
+                <div>
+                  <h6 className="font-semibold text-foreground">{finding.title}</h6>
+                  <p className="mt-0.5 text-[11px] text-muted-foreground leading-relaxed">
+                    {finding.message}
+                  </p>
+                </div>
+
+                {finding.suggested_action && (
+                  <div className="pt-1 text-[11px] font-medium text-foreground/85 flex items-start gap-1">
+                    <span className="text-primary font-bold">Ação:</span>
+                    <span>{finding.suggested_action}</span>
+                  </div>
+                )}
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+
+      {/* ── Modelo Tripartite de Evidências ── */}
+      <div className="rounded-lg border border-border bg-card p-3.5 space-y-2.5">
+        <div className="flex items-center gap-1.5">
+          <FileCheck2 className="size-3.5 text-muted-foreground" />
+          <span className="text-xs font-bold uppercase tracking-wider text-foreground">
+            Modelo Tripartite de Evidências
+          </span>
+        </div>
+
+        <div className="grid gap-2 sm:grid-cols-3 text-xs">
+          {/* 1. Usuário */}
+          <div className="rounded border border-border/80 bg-muted/15 p-2.5 space-y-1">
+            <span className="block text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
+              1. Usuário / Executor
+            </span>
+            <p className="text-[11px] text-foreground font-medium">
+              {context.evidence_state.user_evidence && Object.keys(context.evidence_state.user_evidence).length > 0
+                ? "Evidências registradas"
+                : "Aguardando conclusão do executor"}
+            </p>
+          </div>
+
+          {/* 2. Sistema */}
+          <div className="rounded border border-border/80 bg-muted/15 p-2.5 space-y-1">
+            <span className="block text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
+              2. Observação do Sistema
+            </span>
+            <p className="text-[11px] text-foreground font-medium">
+              {context.operational_facts.length > 0
+                ? "Snapshot e hash calculados"
+                : "Sem fatos operacionais"}
+            </p>
+          </div>
+
+          {/* 3. Revisor */}
+          <div className="rounded border border-border/80 bg-muted/15 p-2.5 space-y-1">
+            <span className="block text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
+              3. Validação do Revisor
+            </span>
+            <p className="text-[11px] text-foreground font-medium">
+              {context.evidence_state.review_status?.state === "approved"
+                ? "Aprovado pela supervisão"
+                : context.evidence_state.review_status?.state === "changes_requested"
+                ? "Ajustes solicitados"
+                : "Pendente de submissão"}
+            </p>
+          </div>
+        </div>
+      </div>
+    </div>
+  )
+}

@@ -1,6 +1,6 @@
 
 from datetime import datetime, timezone
-from typing import List, Literal, Optional
+from typing import Any, Dict, List, Literal, Optional
 
 from pydantic import BaseModel, ConfigDict, Field, field_serializer, field_validator
 
@@ -157,7 +157,9 @@ class PurchaseItemBase(BaseModel):
     ipi_acre_cost: float = 0.0
     pis_cofins_acre_cost: float = 0.0
     difal_cost: float = 0.0
-    
+    # Multichannel Marketplace Simulation & Metrics
+    channel_metrics: Optional[Dict[str, Any]] = None
+
     is_spare_part: bool = False
     spare_parts_json: Optional[str] = None
 
@@ -452,6 +454,12 @@ class ImportOperationBase(BaseModel):
     container_type: Optional[str] = "40_hc"
     calculation_mode: str = "premissas"
     
+    # Dispatch Fields
+    dispatch_company: Optional[str] = None
+    dispatch_assessor: Optional[str] = None
+    dispatch_port: Optional[str] = None
+    dispatch_destination: Optional[str] = None
+    
     # Global Premissas
     exchange_rate: float = 1.0
     freight_value: float = 0.0
@@ -504,7 +512,12 @@ class ImportOperationCreate(ImportOperationBase):
 class ImportOperationUpdate(ImportOperationBase):
     # Allow all optional
     name: Optional[str] = None
+    container_type: Optional[str] = None
     calculation_mode: Optional[str] = None
+    dispatch_company: Optional[str] = None
+    dispatch_assessor: Optional[str] = None
+    dispatch_port: Optional[str] = None
+    dispatch_destination: Optional[str] = None
     custom_costs: Optional[List[dict]] = None
     exchange_rate: Optional[float] = None
     freight_value: Optional[float] = None

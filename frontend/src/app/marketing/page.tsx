@@ -14,6 +14,7 @@ import {
   YAxis,
 } from "recharts";
 import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
 import {
   DropdownMenu,
   DropdownMenuCheckboxItem,
@@ -71,7 +72,7 @@ const AdsWeeklyPlanner = dynamic(
   () => import("@/components/modules/sales/AdsWeeklyPlanner").then((module) => module.AdsWeeklyPlanner),
   {
     ssr: false,
-    loading: () => <div className="h-56 md:h-96 animate-pulse rounded-lg border border-border bg-muted/20" />,
+    loading: () => <Skeleton className="h-56 md:h-96 w-full rounded-lg border border-border" />,
   },
 );
 
@@ -724,7 +725,7 @@ export default function MarketingPage() {
 
       <div
         id="dashboard-content"
-        className="relative z-10 text-foreground animate-in fade-in duration-700 bg-transparent rounded-xl min-w-0 w-full mx-auto"
+        className="relative z-10 text-foreground animate-page-enter bg-transparent rounded-xl min-w-0 w-full mx-auto"
       >
         {/* 1. Date Filter Bar & Title */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4 flex-wrap mb-5 sm:mb-6">
@@ -739,12 +740,12 @@ export default function MarketingPage() {
             )}
           </div>
 
-          <div className="grid grid-cols-2 sm:flex sm:items-center gap-2 w-full sm:w-auto">
+          <div data-slot="page-actions" className="grid grid-cols-2 sm:flex sm:items-center gap-2 w-full sm:w-auto">
             <Link href="/marketing/sandbox-modal" className="col-span-2 sm:col-span-1">
               <Button
-                size="sm"
+                size="action"
                 variant="outline"
-                className="w-full sm:w-auto min-h-11 sm:h-8 gap-1.5 px-3 text-xs font-semibold bg-primary/10 hover:bg-primary/20 text-primary border border-primary/25 shadow-2xs rounded-lg cursor-pointer"
+                className="w-full sm:w-auto gap-1.5 px-3 text-xs font-semibold bg-primary/10 hover:bg-primary/20 text-primary border border-primary/25 shadow-2xs rounded-lg cursor-pointer"
               >
                 <Sparkles className="w-3.5 h-3.5" />
                 <span>Sandbox Novo Modal IA</span>
@@ -754,10 +755,10 @@ export default function MarketingPage() {
             <Popover open={calendarOpen} onOpenChange={setCalendarOpen}>
               <PopoverTrigger asChild>
                 <Button
-                  size="sm"
+                  size="action"
                   variant="outline"
                   className={cn(
-                    "col-span-2 sm:col-span-1 min-h-11 sm:h-8 w-full sm:w-auto justify-start gap-2 px-3 text-xs font-medium bg-card border border-border shadow-2xs text-foreground hover:bg-muted/40 rounded-lg cursor-pointer",
+                    "col-span-2 sm:col-span-1 w-full sm:w-auto justify-start gap-2 shadow-2xs",
                     isComparing && "border-primary/50 ring-1 ring-primary/20 bg-primary/[0.03]",
                   )}
                 >

@@ -147,6 +147,7 @@ export function OperationPrecoDefinitivo({ operationId, operation }: Props) {
             const { id, operation_id, ...body } = data as any;
             const updated = await upsertDefinitiveCosts(operationId, body);
             setData(updated);
+            window.dispatchEvent(new CustomEvent('operation-definitive-costs-updated', { detail: updated }));
             toast.success('Preço definitivo salvo com sucesso!');
         } catch {
             toast.error('Erro ao salvar preço definitivo');

@@ -227,6 +227,7 @@ def get_sales_dashboard(
     request: Request,
     start_date: Optional[date] = Query(None),
     end_date: Optional[date] = Query(None),
+    include_products: bool = Query(True, description="Se False, retorna apenas KPIs e séries sem processar lista de produtos (modo leve/comparativo)"),
     session: Session = Depends(get_tenant_db_sync),
 ):
     """
@@ -238,11 +239,22 @@ def get_sales_dashboard(
     if not start_date:
         start_date = end_date
 
+    company_id = request.state.company["id"]
+
+    # 0. Fast-path: Check dashboard cache
+    cached = AnalyticsService.get_cached_dashboard(
+        company_id=company_id,
+        start_date=start_date,
+        end_date=end_date,
+        include_products=include_products,
+    )
+    if cached is not None:
+        return cached
+
     if start_date != end_date:
         series_start = start_date
     else:
         series_start = end_date - timedelta(days=6)
-    company_id = request.state.company["id"]
 
     try:
         # 1. Fetch Sales within period
@@ -277,19 +289,24 @@ def get_sales_dashboard(
             sale_costs=series_sale_costs,
         )
         
-        # 3. Top Products and Totals (no limit filter)
-        top_products_data, total_rev_items, total_cost_items, channel_totals = AnalyticsService.get_top_products_v2(
-            session=session,
-            start_date=start_date,
-            end_date=end_date,
-            company_id=company_id,
-            top_n=1000,
-            exclude_air_fryer=False,
-            sales_data=sales_data,
-            inventory_indexes=inventory_indexes,
-        )
-
-        top_products_dicts = [p.model_dump() if hasattr(p, 'model_dump') else p for p in top_products_data]
+        # 3. Top Products and Totals (skipped in lightweight / comparison queries)
+        if include_products:
+            top_products_data, total_rev_items, total_cost_items, channel_totals = AnalyticsService.get_top_products_v2(
+                session=session,
+                start_date=start_date,
+                end_date=end_date,
+                company_id=company_id,
+                top_n=1000,
+                exclude_air_fryer=False,
+                sales_data=sales_data,
+                inventory_indexes=inventory_indexes,
+            )
+            top_products_dicts = [p.model_dump() if hasattr(p, 'model_dump') else p for p in top_products_data]
+        else:
+            top_products_dicts = []
+            total_rev_items = None
+            total_cost_items = None
+            channel_totals = None
         
         # 4. Final Aggregation
         result = SalesAnalyticsService.get_dashboard_metrics(
@@ -302,6 +319,16 @@ def get_sales_dashboard(
             channel_totals_override=channel_totals,
             sale_costs=current_sale_costs,
         )
+
+        # 5. Save to cache
+        AnalyticsService.set_cached_dashboard(
+            company_id=company_id,
+            start_date=start_date,
+            end_date=end_date,
+            data=result,
+            include_products=include_products,
+        )
+
         return result
     except Exception:
         log.exception(

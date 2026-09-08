@@ -185,6 +185,8 @@ class ForecastRecommendationRequest(ForecastRunRequest):
     min_supplier_order_value: float = Field(default=0.0, ge=0.0)
     cbm_per_unit: float = Field(default=0.0, ge=0.0)
     weight_kg_per_unit: float = Field(default=0.0, ge=0.0)
+    master_box_qty: float = Field(default=1.0, gt=0.0)
+    max_coverage_periods: int | None = Field(default=None, gt=0)
 
     @field_validator("inbound_by_period")
     @classmethod
@@ -293,6 +295,8 @@ class SupplierOrderConsolidationRequest(BaseModel):
     container_type: str = Field(default="40_hc", min_length=1)
     container_cbm_capacity: float | None = Field(default=None, gt=0.0)
     container_weight_capacity_kg: float | None = Field(default=None, gt=0.0)
+    budget_ceiling: float | None = Field(default=None, gt=0.0)
+    max_coverage_periods: int | None = Field(default=None, gt=0)
 
 
 class SupplierOrderConsolidationResponse(BaseModel):
@@ -311,6 +315,8 @@ class SupplierOrderConsolidationResponse(BaseModel):
     total_cbm: float = 0.0
     total_weight_kg: float = 0.0
     containers_required: int = 0
+    budget_ceiling: float | None = None
+    budget_exceeded: bool = False
     top_up_suggestions: list[dict[str, Any]]
     metadata: dict[str, Any] = Field(default_factory=dict)
 
@@ -433,6 +439,7 @@ class InventoryScanResponse(BaseModel):
     total_revenue_at_risk: float
     total_idle_capital_at_risk: float
     alerts_count: int
+    stale_skus_count: int = 0
 
 
 class PlannedPromotionPayload(BaseModel):
@@ -462,6 +469,8 @@ class PromotionalScenarioPeriodDetail(BaseModel):
     promo_demand: float
     lift_factor: float
     has_active_promotion: bool
+    projected_ending_stock: float = 0.0
+    is_stockout: bool = False
 
 
 class PromotionalScenarioRequest(BaseModel):
@@ -481,6 +490,7 @@ class PromotionalScenarioRequest(BaseModel):
     lead_time_weeks: int = Field(default=12, ge=0)
     service_level: float = Field(default=0.95, gt=0.0, lt=1.0)
     cost_price: float = Field(default=0.0, ge=0.0)
+    selling_price: float = Field(default=0.0, ge=0.0)
     cbm_per_unit: float = Field(default=0.0, ge=0.0)
     weight_kg_per_unit: float = Field(default=0.0, ge=0.0)
 
@@ -524,6 +534,13 @@ class PromotionalScenarioResponse(BaseModel):
     base_cbm: float
     promo_cbm: float
     incremental_cbm: float
+    estimated_revenue_base: float = 0.0
+    estimated_revenue_promo: float = 0.0
+    estimated_margin_base: float = 0.0
+    estimated_margin_promo: float = 0.0
+    margin_impact: float = 0.0
+    stockout_risk_flag: bool = False
+    stockout_week_index: int | None = None
     promotions_applied: list[str]
     timeline: list[PromotionalScenarioPeriodDetail]
 
@@ -541,6 +558,38 @@ class PriceElasticityResponse(BaseModel):
     mean_historical_price: float
     optimal_promotional_discount_pct: float
     interpretation: str
+
+
+class SkuAccuracyMetric(BaseModel):
+    """Realized accuracy metrics for one evaluated SKU in shadow mode."""
+
+    sku: str
+    points_count: int
+    actual_units: float
+    forecast_units: float
+    wape: float
+    bias: float
+    mae: float
+    drift_status: str
+
+
+class ShadowAccuracyAuditResponse(BaseModel):
+    """Realized out-of-sample accuracy evaluation and drift diagnostics."""
+
+    company_id: int
+    evaluated_at: str
+    total_points_evaluated: int
+    total_forecast_units: float
+    total_actual_units: float
+    realized_wape: float
+    realized_bias: float
+    realized_mae: float
+    quantile_coverage_80: float | None = None
+    drift_detected: bool
+    drift_severity: str
+    drift_summary: str
+    sku_metrics: list[SkuAccuracyMetric]
+    active_drift_alerts_created: int
 
 
 __all__ = [
@@ -566,4 +615,7 @@ __all__ = [
     "PromotionalScenarioRequest",
     "PromotionalScenarioResponse",
     "PriceElasticityResponse",
+    "SkuAccuracyMetric",
+    "ShadowAccuracyAuditResponse",
 ]
+

@@ -69,8 +69,8 @@ def _normalize_channel_for_config(raw_channel: str) -> str:
 
 
 class AnalyticsService:
-    # Simples cache em memória (TTL: 5 min)
-    _cache: OrderedDict[str, Tuple[float, Any]] = OrderedDict()
+    # Cache em memória (TTL default: 5 min, customizável por entrada)
+    _cache: OrderedDict[str, Tuple[float, Any, float]] = OrderedDict()
     _cache_lock = Lock()
     CACHE_TTL = 300  # segundos
     CACHE_MAX_ENTRIES = 100
@@ -82,8 +82,13 @@ class AnalyticsService:
             if cached_entry is None:
                 return None
 
-            timestamp, data = cached_entry
-            if time.time() - timestamp < cls.CACHE_TTL:
+            if len(cached_entry) == 3:
+                timestamp, data, ttl = cached_entry
+            else:
+                timestamp, data = cached_entry  # type: ignore[assignment]
+                ttl = float(cls.CACHE_TTL)
+
+            if time.time() - timestamp < ttl:
                 cls._cache[key] = cached_entry
                 return data
 
@@ -96,13 +101,52 @@ class AnalyticsService:
             cls._cache.clear()
 
     @classmethod
-    def _set_cached(cls, key: str, data: Any):
+    def _set_cached(cls, key: str, data: Any, ttl: Optional[float] = None):
         # Evict only the least recently used item instead of flushing all data.
         with cls._cache_lock:
             cls._cache.pop(key, None)
             while len(cls._cache) >= cls.CACHE_MAX_ENTRIES:
                 cls._cache.popitem(last=False)
-            cls._cache[key] = (time.time(), data)
+            effective_ttl = float(ttl) if ttl is not None else float(cls.CACHE_TTL)
+            cls._cache[key] = (time.time(), data, effective_ttl)
+
+    @classmethod
+    def get_dashboard_cache_key(
+        cls,
+        company_id: int,
+        start_date: date,
+        end_date: date,
+        include_products: bool = True,
+    ) -> str:
+        return f"dashboard_v1_{company_id}_{start_date}_{end_date}_{include_products}"
+
+    @classmethod
+    def get_cached_dashboard(
+        cls,
+        company_id: int,
+        start_date: date,
+        end_date: date,
+        include_products: bool = True,
+    ) -> Optional[Any]:
+        key = cls.get_dashboard_cache_key(company_id, start_date, end_date, include_products)
+        return cls._get_cached(key)
+
+    @classmethod
+    def set_cached_dashboard(
+        cls,
+        company_id: int,
+        start_date: date,
+        end_date: date,
+        data: Any,
+        include_products: bool = True,
+    ) -> None:
+        key = cls.get_dashboard_cache_key(company_id, start_date, end_date, include_products)
+        # Se for período histórico (encerrado antes de hoje), cache long de 24h
+        # já que dados passados não mudam até o próximo sync.
+        # Se for período aberto (hoje ou futuro), cache de 60s.
+        today = date.today()
+        ttl = 86400.0 if end_date < today else 60.0
+        cls._set_cached(key, data, ttl=ttl)
 
     @staticmethod
     def _get_financial_configs(session: Session, company_id: int) -> Dict[str, float]:

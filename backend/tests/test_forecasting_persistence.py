@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 
 import numpy as np
 import pytest
@@ -440,6 +440,8 @@ async def test_inventory_health_monitor_scan_and_alert_lifecycle() -> None:
         crit_alert = next(a for a in alerts_db if a.alert_type == "imminent_stockout")
         assert crit_alert.current_stock == 8.0
         assert crit_alert.inbound_stock == 5.0
+        assert summary.stale_skus_count == 0
+        assert crit_alert.data_confidence in {"high", "medium"}
         crit_alert.status = "acknowledged"
         crit_alert.acknowledged_by = "comprador_novoon"
         session.add(crit_alert)
@@ -447,5 +449,111 @@ async def test_inventory_health_monitor_scan_and_alert_lifecycle() -> None:
         await session.refresh(crit_alert)
         assert crit_alert.status == "acknowledged"
         assert crit_alert.acknowledged_by == "comprador_novoon"
+
+    await engine.dispose()
+
+
+@pytest.mark.asyncio
+async def test_inventory_health_monitor_detects_stale_snapshots() -> None:
+    from app.core.company import Company
+    from app.modules.finance.marketplace.models import MarketplaceSalesUpload
+    from app.modules.forecasting import (
+        ForecastAlertRecord,
+        InventoryHealthMonitor,
+    )
+    from app.modules.inventory.models import Inventory, InventoryItemHistory
+    from app.modules.purchase.models import ImportOperation, PurchaseItem, PurchaseOrder
+    from app.modules.sales.models import Sale, SaleItem
+
+    engine = create_async_engine("sqlite+aiosqlite:///:memory:")
+    async with engine.begin() as conn:
+        await conn.run_sync(
+            lambda sync_conn: SQLModel.metadata.create_all(
+                sync_conn,
+                tables=[
+                    Company.__table__,
+                    MarketplaceSalesUpload.__table__,
+                    Inventory.__table__,
+                    InventoryItemHistory.__table__,
+                    ImportOperation.__table__,
+                    PurchaseOrder.__table__,
+                    PurchaseItem.__table__,
+                    Sale.__table__,
+                    SaleItem.__table__,
+                    ForecastAlertRecord.__table__,
+                ],
+            )
+        )
+
+    sessions = async_sessionmaker(engine, class_=AsyncSession, expire_on_commit=False)
+
+    async with sessions() as session:
+        session.add(
+            Company(
+                id=3,
+                slug="test-stale",
+                name="Test Stale Co",
+                erp_server="localhost",
+                erp_database="test",
+                erp_user="user",
+                erp_password="pw",
+                schema_name="public",
+                is_active=True,
+            )
+        )
+        # Snapshot synced 72 hours ago (>48h stale threshold)
+        stale_time = datetime.now() - timedelta(hours=72)
+        session.add(
+            Inventory(
+                company_id=3,
+                material_id=9001,
+                sku="SKU-STALE-SNAP",
+                product_name="Produto com Snapshot Antigo",
+                quantity=0.0,
+                cost_price=50.0,
+                synced_at=stale_time,
+            )
+        )
+
+        today = date.today()
+        # Add past sales so demand exists and would trigger out_of_stock
+        for w in range(1, 10):
+            s_date = today - timedelta(days=w * 7)
+            sale = Sale(
+                company_id=3,
+                erp_order_id=9000 + w,
+                issue_date=s_date,
+                total_value=500.0,
+                channel="Mercado Livre",
+                status="faturado",
+            )
+            session.add(sale)
+            await session.flush()
+            session.add(
+                SaleItem(
+                    company_id=3,
+                    sale_id=sale.id,
+                    code="SKU-STALE-SNAP",
+                    quantity=5.0,
+                    price=100.0,
+                )
+            )
+
+        await session.commit()
+
+        monitor = InventoryHealthMonitor()
+        summary = await monitor.scan_company_inventory(
+            session,
+            company_id=3,
+            default_lead_time_days=84,
+            horizon_weeks=12,
+        )
+
+        assert summary.total_skus_scanned == 1
+        assert summary.stale_skus_count == 1
+        assert len(summary.alerts) == 1
+        alert = summary.alerts[0]
+        assert alert.data_confidence == "low"
+        assert "[AVISO: SNAPSHOT DEFASADO" in alert.suggested_action
 
     await engine.dispose()

@@ -80,9 +80,9 @@ export function CreateOperationDialog({ open, onOpenChange }: CreateOperationDia
                 container_type: containerType,
                 incoterms: incoterm,
                 exchange_rate: parsedFx,
-                dispatch_port: dispatchPort.trim() || 'Ningbo (CN)',
-                dispatch_destination: dispatchDestination.trim() || 'CD Lisa (BR)',
-                dispatch_company: dispatchCompany.trim() || 'Lisa Logistics',
+                dispatch_port: dispatchPort.trim() || undefined,
+                dispatch_destination: dispatchDestination.trim() || undefined,
+                dispatch_company: dispatchCompany.trim() || undefined,
                 description: description.trim(),
                 status: 'planning',
                 calculation_mode: 'premissas'
@@ -228,7 +228,7 @@ export function CreateOperationDialog({ open, onOpenChange }: CreateOperationDia
                             </Label>
                             <Input
                                 id="op-dest"
-                                placeholder="CD Lisa (BR)"
+                                placeholder="Ex: CD Itajaí (SC)"
                                 value={dispatchDestination}
                                 onChange={(e) => setDispatchDestination(e.target.value)}
                                 className="h-9 text-xs bg-card border-border rounded-lg placeholder:text-muted-foreground/60 shadow-2xs font-medium"
@@ -244,7 +244,7 @@ export function CreateOperationDialog({ open, onOpenChange }: CreateOperationDia
                             </Label>
                             <Input
                                 id="op-operator"
-                                placeholder="Lisa Logistics"
+                                placeholder="Ex: Allog, GNH, DHL"
                                 value={dispatchCompany}
                                 onChange={(e) => setDispatchCompany(e.target.value)}
                                 className="h-9 text-xs bg-card border-border rounded-lg placeholder:text-muted-foreground/60 shadow-2xs font-medium"

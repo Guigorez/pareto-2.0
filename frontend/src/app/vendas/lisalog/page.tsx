@@ -311,61 +311,86 @@ export default function EtiquetasPage() {
                 {/* Left (8 cols): Data Viewer with Sub-Tabs */}
                 <div className="min-w-0 lg:col-span-8 bg-card border border-border rounded-lg overflow-hidden shadow-2xs flex flex-col">
                   
-                  {/* Toolbar */}
-                  <div className="p-4 border-b border-border bg-muted/20 flex flex-wrap items-center justify-between gap-3">
-                    <div className="flex max-w-full flex-wrap items-center gap-1 rounded-lg border border-border bg-muted/40 p-1">
+                  {/* Toolbar & Underline Tabs (Padrão Planejamento) */}
+                  <div className="px-4 border-b border-border bg-card flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div className="flex items-center gap-6 overflow-x-auto -mb-px">
                       <button 
+                        type="button"
                         onClick={() => setPillTab("upload")}
                         className={cn(
-                          "min-h-11 md:min-h-0 md:h-7.5 px-3 py-1 text-xs font-medium rounded-md transition-colors flex items-center gap-1.5 cursor-pointer",
+                          "flex items-center gap-2 py-3 text-xs font-medium transition-all cursor-pointer whitespace-nowrap border-b-2",
                           pillTab === "upload"
-                            ? "bg-card text-foreground shadow-2xs"
-                            : "text-muted-foreground hover:text-foreground"
+                            ? "border-primary text-primary font-semibold"
+                            : "border-transparent text-muted-foreground hover:text-foreground hover:border-border/60"
                         )}
                       >
-                        <FileSpreadsheet className="w-3.5 h-3.5" />
-                        <span>Auditoria da Planilha ({lastResult.records.length})</span>
+                        <FileSpreadsheet className="w-4 h-4" />
+                        <span>Auditoria da Planilha</span>
+                        <span className={cn(
+                          "px-1.5 py-0.2 text-[10px] font-mono font-bold rounded-full transition-colors",
+                          pillTab === "upload" ? "bg-primary/10 text-primary" : "bg-muted text-muted-foreground"
+                        )}>
+                          {lastResult.records.length}
+                        </span>
                       </button>
 
                       <button 
+                        type="button"
                         onClick={() => setPillTab("divergence")}
                         className={cn(
-                          "min-h-11 md:min-h-0 md:h-7.5 px-3 py-1 text-xs font-medium rounded-md transition-colors flex items-center gap-1.5 cursor-pointer",
+                          "flex items-center gap-2 py-3 text-xs font-medium transition-all cursor-pointer whitespace-nowrap border-b-2",
                           pillTab === "divergence"
-                            ? "bg-card text-foreground shadow-2xs"
-                            : "text-muted-foreground hover:text-foreground"
+                            ? "border-primary text-primary font-semibold"
+                            : "border-transparent text-muted-foreground hover:text-foreground hover:border-border/60"
                         )}
                       >
-                        <CheckCircle2 className="w-3.5 h-3.5" />
-                        <span>Pedidos Repetidos ({lastResult.duplicateIds.length + lastResult.recycledIds.length})</span>
+                        <CheckCircle2 className="w-4 h-4" />
+                        <span>Pedidos Repetidos</span>
+                        {(lastResult.duplicateIds.length + lastResult.recycledIds.length) > 0 && (
+                          <span className={cn(
+                            "px-1.5 py-0.2 text-[10px] font-mono font-bold rounded-full transition-colors",
+                            pillTab === "divergence" ? "bg-primary/10 text-primary" : "bg-muted text-muted-foreground"
+                          )}>
+                            {lastResult.duplicateIds.length + lastResult.recycledIds.length}
+                          </span>
+                        )}
                       </button>
 
                       <button 
+                        type="button"
                         onClick={() => setPillTab("gap")}
                         className={cn(
-                          "min-h-11 md:min-h-0 md:h-7.5 px-3 py-1 text-xs font-medium rounded-md transition-colors flex items-center gap-1.5 cursor-pointer",
+                          "flex items-center gap-2 py-3 text-xs font-medium transition-all cursor-pointer whitespace-nowrap border-b-2",
                           pillTab === "gap"
-                            ? "bg-card text-foreground shadow-2xs"
-                            : "text-muted-foreground hover:text-foreground"
+                            ? "border-primary text-primary font-semibold"
+                            : "border-transparent text-muted-foreground hover:text-foreground hover:border-border/60"
                         )}
                       >
-                        <AlertTriangle className="w-3.5 h-3.5" />
-                        <span>Lacunas ({lastResult.missingIds.length})</span>
+                        <AlertTriangle className="w-4 h-4" />
+                        <span>Lacunas</span>
+                        {lastResult.missingIds.length > 0 && (
+                          <span className={cn(
+                            "px-1.5 py-0.2 text-[10px] font-mono font-bold rounded-full transition-colors",
+                            pillTab === "gap" ? "bg-rose-500/15 text-rose-600 dark:text-rose-400" : "bg-muted text-muted-foreground"
+                          )}>
+                            {lastResult.missingIds.length}
+                          </span>
+                        )}
                       </button>
                     </div>
 
                     {pillTab === "upload" && (
-                      <div className="relative">
+                      <div className="relative py-2 sm:py-0">
                         <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
                         <Input
                           placeholder="Filtrar por cliente, pedido ou canal..."
                           value={searchTableQuery}
                           onChange={(e) => setSearchTableQuery(e.target.value)}
-                          className="h-11 md:h-10 w-full sm:w-72 pl-9 pr-10 text-xs"
+                          className="h-9 min-h-9 max-sm:h-11 max-sm:min-h-11 w-full sm:w-72 pl-9 pr-10 text-xs shadow-2xs"
                           aria-label="Filtrar pedidos da auditoria"
                         />
                         {searchTableQuery && (
-                          <button onClick={() => setSearchTableQuery("")} aria-label="Limpar busca da auditoria" className="absolute right-1 top-1/2 -translate-y-1/2 size-8 flex items-center justify-center text-muted-foreground hover:text-foreground">
+                          <button onClick={() => setSearchTableQuery("")} aria-label="Limpar busca da auditoria" className="absolute right-1 top-1/2 -translate-y-1/2 size-8 flex items-center justify-center text-muted-foreground hover:text-foreground cursor-pointer">
                             <X className="w-3 h-3" />
                           </button>
                         )}

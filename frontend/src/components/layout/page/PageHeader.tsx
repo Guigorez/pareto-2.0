@@ -28,7 +28,7 @@ export function PageHeader({ title, subtitle, actions, className }: PageHeaderPr
             {actions && (
                 <div
                     data-slot="page-actions"
-                    className="flex min-w-0 items-center gap-2 flex-wrap sm:flex-nowrap [&_[data-slot=button]:not([data-size^=icon]):not([data-size=xs])]:min-h-9 [&_[data-slot=select-trigger]]:min-h-9"
+                    className="flex min-w-0 items-center gap-2 flex-wrap sm:flex-nowrap [&_[data-slot=button]:not([data-size^=icon]):not([data-size=xs])]:h-9 [&_[data-slot=button]:not([data-size^=icon]):not([data-size=xs])]:min-h-9 [&_[data-slot=button]:not([data-size^=icon]):not([data-size=xs])]:max-sm:h-11 [&_[data-slot=select-trigger]]:h-9 [&_[data-slot=select-trigger]]:min-h-9 [&_[data-slot=select-trigger]]:max-sm:h-11"
                 >
                     {actions}
                 </div>

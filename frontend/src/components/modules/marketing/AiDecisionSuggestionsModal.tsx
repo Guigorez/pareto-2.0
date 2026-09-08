@@ -42,6 +42,7 @@ import {
   Search,
   Clock,
   Layers,
+  Package,
   ArrowUpRight,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -305,6 +306,8 @@ export function AiDecisionSuggestionsModal({
   const [searchFilter, setSearchFilter] = useState("");
   const [decisionFilter, setDecisionFilter] = useState<string>("all");
   const [isExportingPdf, setIsExportingPdf] = useState(false);
+  const [targetAcos, setTargetAcos] = useState<number>(10);
+  const [strategyMode, setStrategyMode] = useState<"balanced" | "growth" | "margin">("balanced");
 
   // Date selector defaults to Yesterday
   const getYesterdayStr = () => {
@@ -421,16 +424,49 @@ export function AiDecisionSuggestionsModal({
     [grid, decisions]
   );
 
-  // ── Compute Active SKUs and Spend on selectedDate ──
+  // ── Compute Active SKUs, Valid Products and Spend on selectedDate ──
 
-  const { activeCount, dailySpend } = useMemo(() => {
-    if (!grid || !Array.isArray(grid) || !selectedDate) {
-      return { activeCount: 0, dailySpend: 0 };
-    }
-
-    const validProducts = grid.filter(
+  const validProducts = useMemo(() => {
+    if (!grid || !Array.isArray(grid)) return [];
+    return grid.filter(
       (p) => p && !p.__isGroupHeader && !p.isDailyRowContainer
     );
+  }, [grid]);
+
+  // Compute available dates with recorded spend from grid
+  const availableDatesWithSpend = useMemo(() => {
+    const datesMap = new Map<string, number>();
+    validProducts.forEach((p) => {
+      const nested = (p.originalRow as { marketplaces?: Array<{ days?: AiGridDay[] }> })?.marketplaces ?? p.marketplaces;
+      if (nested && Array.isArray(nested)) {
+        nested.forEach((m) => {
+          m.days?.forEach((d) => {
+            if (d.date && (d.spent ?? 0) > 0) {
+              datesMap.set(d.date, (datesMap.get(d.date) || 0) + (d.spent ?? 0));
+            }
+          });
+        });
+      }
+      if (p.days) {
+        p.days.forEach((d) => {
+          if (d.date && (d.spent ?? 0) > 0) {
+            datesMap.set(d.date, (datesMap.get(d.date) || 0) + (d.spent ?? 0));
+          }
+        });
+      }
+      if (p.date && (p.spent ?? 0) > 0) {
+        datesMap.set(p.date, (datesMap.get(p.date) || 0) + (p.spent ?? 0));
+      }
+    });
+    return Array.from(datesMap.entries())
+      .sort((a, b) => b[0].localeCompare(a[0]))
+      .map(([date, spend]) => ({ date, spend }));
+  }, [validProducts]);
+
+  const { activeCount, dailySpend } = useMemo(() => {
+    if (!selectedDate || validProducts.length === 0) {
+      return { activeCount: 0, dailySpend: 0 };
+    }
 
     let count = 0;
     let spend = 0;
@@ -444,7 +480,7 @@ export function AiDecisionSuggestionsModal({
     });
 
     return { activeCount: count, dailySpend: spend };
-  }, [grid, selectedDate]);
+  }, [validProducts, selectedDate]);
 
   // ── Agent log template script ──
 
@@ -509,7 +545,11 @@ export function AiDecisionSuggestionsModal({
     timeoutsRef.current = newTimeouts;
 
     try {
-      const response = await api.post("/sales/ads_agent/run", { date: selectedDate });
+      const response = await api.post("/sales/ads_agent/run", {
+        date: selectedDate,
+        target_acos: targetAcos,
+        strategy: strategyMode,
+      });
       const rawReport = response.data.report ?? response.data.response ?? response.data;
 
       // Cancel pending intermediate steps
@@ -591,7 +631,7 @@ export function AiDecisionSuggestionsModal({
       ]);
       setStage("error");
     }
-  }, [activeCount, dailySpend, selectedDate, generateLogTemplates, buildRecommendations]);
+  }, [activeCount, dailySpend, selectedDate, targetAcos, strategyMode, generateLogTemplates, buildRecommendations]);
 
   // ── Lifecycle ──
 
@@ -602,13 +642,17 @@ export function AiDecisionSuggestionsModal({
       setElapsedSeconds(0);
       setCurrentAgentIndex(0);
       setVisibleLogs([]);
-      setSelectedDate(getYesterdayStr());
+      if (availableDatesWithSpend.length > 0) {
+        setSelectedDate(availableDatesWithSpend[0].date);
+      } else {
+        setSelectedDate(getYesterdayStr());
+      }
     }
     return () => {
       if (timerRef.current) clearInterval(timerRef.current);
       timeoutsRef.current.forEach((t) => clearTimeout(t));
     };
-  }, [isOpen]);
+  }, [isOpen, availableDatesWithSpend]);
 
   useEffect(() => {
     if (logContainerRef.current) {
@@ -807,143 +851,368 @@ export function AiDecisionSuggestionsModal({
 
         {/* ── 3. BODY CONTENT (VARIÁVEL POR ESTADO) ── */}
         <div className="flex-1 overflow-y-auto p-6 flex flex-col">
-          {/* ESTADO IDLE: SELETOR DE DATA E ESCOPO */}
+          {/* ESTADO IDLE: SELETOR DE DATA, PARÂMETROS E ESCOPO */}
           {stage === "idle" && (
-            <div className="flex flex-col gap-5 max-w-2xl mx-auto w-full my-auto">
-              {/* Card Principal de Seleção de Data */}
-              <div className="rounded-xl border border-border bg-card p-5 shadow-2xs space-y-4">
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-2">
-                    <div className="w-8 h-8 rounded-lg bg-primary/10 text-primary flex items-center justify-center">
+            <div className="flex flex-col gap-5 max-w-4xl mx-auto w-full pb-8">
+              {/* Alerta de Investimento Zerado com Atalho para Última Data com Dados */}
+              {dailySpend === 0 && (
+                <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 dark:bg-amber-950/25 p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs shadow-2xs">
+                  <div className="flex items-start sm:items-center gap-2.5 text-amber-800 dark:text-amber-200">
+                    <AlertTriangle className="w-4 h-4 shrink-0 text-amber-600 dark:text-amber-400 mt-0.5 sm:mt-0" />
+                    <span>
+                      Nenhum investimento registrado em <strong>{formatDisplayDate(selectedDate)}</strong>.
+                      {availableDatesWithSpend.length > 0 && availableDatesWithSpend[0] && (
+                        <> Último dia com movimentação: <strong className="font-mono">{formatDisplayDate(availableDatesWithSpend[0].date)}</strong> ({formatCurrency(availableDatesWithSpend[0].spend)}).</>
+                      )}
+                    </span>
+                  </div>
+                  {availableDatesWithSpend.length > 0 && availableDatesWithSpend[0] && (
+                    <button
+                      type="button"
+                      onClick={() => setSelectedDate(availableDatesWithSpend[0].date)}
+                      className="self-start sm:self-auto shrink-0 px-3 py-1.5 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 text-amber-900 dark:text-amber-100 font-semibold text-xs border border-amber-500/30 transition-colors cursor-pointer"
+                    >
+                      Ir para {formatDisplayDate(availableDatesWithSpend[0].date)}
+                    </button>
+                  )}
+                </div>
+              )}
+
+              {/* Card Principal: Configuração de Escopo e Parâmetros */}
+              <div className="rounded-2xl border border-border bg-card p-5 shadow-2xs space-y-5">
+                <div className="flex items-start justify-between gap-4">
+                  <div className="flex items-center gap-3">
+                    <div className="w-9 h-9 rounded-xl bg-primary/10 text-primary flex items-center justify-center shrink-0">
                       <CalendarIcon className="w-4 h-4" />
                     </div>
                     <div>
                       <h3 className="text-sm font-semibold text-foreground">
-                        Data da Auditoria de Ads
+                        Escopo da Auditoria de Ads
                       </h3>
                       <p className="text-xs text-muted-foreground">
-                        Escolha o dia a ser consolidado pela Guilhermina IA.
+                        Defina o dia base e os parâmetros de inteligência para os 4 agentes Guilhermina.
                       </p>
                     </div>
                   </div>
-                  <span className="text-xs font-mono font-medium text-muted-foreground bg-muted/60 px-2 py-0.5 rounded-md border border-border">
-                    {activeCount} {activeCount === 1 ? "SKU na conta" : "SKUs na conta"}
-                  </span>
+                  <div className="flex items-center gap-2 shrink-0">
+                    <span className="text-xs font-mono font-medium text-foreground bg-muted/60 px-2.5 py-1 rounded-lg border border-border">
+                      {validProducts.length} {validProducts.length === 1 ? "SKU no catálogo" : "SKUs no catálogo"}
+                    </span>
+                    {activeCount > 0 && (
+                      <span className="text-xs font-mono font-medium text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 px-2.5 py-1 rounded-lg border border-emerald-500/20">
+                        {activeCount} com atividade
+                      </span>
+                    )}
+                  </div>
                 </div>
 
-                {/* Controles de Data e Atalhos Rápidos */}
-                <div className="flex flex-col sm:flex-row items-center justify-between gap-3 pt-2">
-                  {/* Date Navigator */}
-                  <div className="flex items-center gap-1.5 w-full sm:w-auto">
-                    <button
-                      type="button"
-                      onClick={() => navigateDate(-1)}
-                      className="h-8 w-8 rounded-lg flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-muted/60 border border-border bg-card shadow-2xs transition-colors cursor-pointer"
-                      title="Dia anterior"
-                    >
-                      <ChevronLeft className="w-4 h-4" />
-                    </button>
+                {/* Seleção de Data & Atalhos */}
+                <div className="space-y-1.5">
+                  <label className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider">
+                    Data de Referência
+                  </label>
+                  <div className="flex flex-col sm:flex-row items-center justify-between gap-3">
+                    {/* Date Navigator */}
+                    <div className="flex items-center gap-1.5 w-full sm:w-auto">
+                      <button
+                        type="button"
+                        onClick={() => navigateDate(-1)}
+                        className="h-8 w-8 rounded-lg flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-muted/60 border border-border bg-card shadow-2xs transition-colors cursor-pointer"
+                        title="Dia anterior"
+                      >
+                        <ChevronLeft className="w-4 h-4" />
+                      </button>
 
-                    <Popover open={isCalendarOpen} onOpenChange={setIsCalendarOpen}>
-                      <PopoverTrigger asChild>
+                      <Popover open={isCalendarOpen} onOpenChange={setIsCalendarOpen}>
+                        <PopoverTrigger asChild>
+                          <button
+                            type="button"
+                            className="flex-1 sm:flex-none flex items-center justify-center gap-2 px-3 h-8 rounded-lg bg-muted/40 hover:bg-muted/70 border border-border shadow-2xs transition-colors cursor-pointer"
+                          >
+                            <CalendarIcon className="w-3.5 h-3.5 text-muted-foreground" />
+                            <span className="text-xs font-mono font-semibold text-foreground tabular-nums">
+                              {formatDisplayDate(selectedDate)}
+                            </span>
+                          </button>
+                        </PopoverTrigger>
+                        <PopoverContent className="w-auto p-0 rounded-xl shadow-2xl border-border bg-card" align="start">
+                          <Calendar
+                            mode="single"
+                            selected={selectedDateObj}
+                            onSelect={(newDate) => {
+                              if (newDate) {
+                                setSelectedDate(toApiDate(newDate));
+                                setIsCalendarOpen(false);
+                              }
+                            }}
+                            disabled={(date) => date > new Date()}
+                            locale={ptBR}
+                            initialFocus
+                          />
+                        </PopoverContent>
+                      </Popover>
+
+                      <button
+                        type="button"
+                        onClick={() => navigateDate(1)}
+                        disabled={selectedDate >= toApiDate(new Date())}
+                        className="h-8 w-8 rounded-lg flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-muted/60 border border-border bg-card shadow-2xs disabled:opacity-30 transition-colors cursor-pointer"
+                        title="Próximo dia"
+                      >
+                        <ChevronRight className="w-4 h-4" />
+                      </button>
+                    </div>
+
+                    {/* Chips de Atalhos Rápidos */}
+                    <div className="flex items-center gap-1.5 w-full sm:w-auto overflow-x-auto">
+                      <button
+                        type="button"
+                        onClick={() => setPresetDate("ontem")}
+                        className={cn(
+                          "flex-1 sm:flex-none h-8 px-3 text-xs font-semibold rounded-lg shadow-2xs transition-all cursor-pointer whitespace-nowrap",
+                          selectedDate === getYesterdayStr()
+                            ? "bg-foreground text-background font-semibold"
+                            : "bg-card border border-border text-muted-foreground hover:text-foreground hover:bg-muted/40"
+                        )}
+                      >
+                        Ontem
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setPresetDate("anteontem")}
+                        className={cn(
+                          "flex-1 sm:flex-none h-8 px-3 text-xs font-semibold rounded-lg shadow-2xs transition-all cursor-pointer whitespace-nowrap",
+                          selectedDate === getAnteontemStr()
+                            ? "bg-foreground text-background font-semibold"
+                            : "bg-card border border-border text-muted-foreground hover:text-foreground hover:bg-muted/40"
+                        )}
+                      >
+                        Anteontem
+                      </button>
+                      {availableDatesWithSpend.length > 0 && availableDatesWithSpend[0] && (
                         <button
                           type="button"
-                          className="flex-1 sm:flex-none flex items-center justify-center gap-2 px-3 h-8 rounded-lg bg-muted/40 hover:bg-muted/70 border border-border shadow-2xs transition-colors cursor-pointer"
+                          onClick={() => setSelectedDate(availableDatesWithSpend[0].date)}
+                          className={cn(
+                            "flex-1 sm:flex-none h-8 px-3 text-xs font-semibold rounded-lg shadow-2xs transition-all cursor-pointer whitespace-nowrap",
+                            selectedDate === availableDatesWithSpend[0].date
+                              ? "bg-foreground text-background font-semibold"
+                              : "bg-card border border-border text-muted-foreground hover:text-foreground hover:bg-muted/40"
+                          )}
                         >
-                          <CalendarIcon className="w-3.5 h-3.5 text-muted-foreground" />
-                          <span className="text-xs font-mono font-semibold text-foreground tabular-nums">
-                            {formatDisplayDate(selectedDate)}
-                          </span>
+                          Último com dados ({formatDisplayDate(availableDatesWithSpend[0].date)})
                         </button>
-                      </PopoverTrigger>
-                      <PopoverContent className="w-auto p-0 rounded-xl shadow-2xl border-border bg-card" align="start">
-                        <Calendar
-                          mode="single"
-                          selected={selectedDateObj}
-                          onSelect={(newDate) => {
-                            if (newDate) {
-                              setSelectedDate(toApiDate(newDate));
-                              setIsCalendarOpen(false);
-                            }
-                          }}
-                          disabled={(date) => date > new Date()}
-                          locale={ptBR}
-                          initialFocus
-                        />
-                      </PopoverContent>
-                    </Popover>
-
-                    <button
-                      type="button"
-                      onClick={() => navigateDate(1)}
-                      disabled={selectedDate >= toApiDate(new Date())}
-                      className="h-8 w-8 rounded-lg flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-muted/60 border border-border bg-card shadow-2xs disabled:opacity-30 transition-colors cursor-pointer"
-                      title="Próximo dia"
-                    >
-                      <ChevronRight className="w-4 h-4" />
-                    </button>
-                  </div>
-
-                  {/* Chips de Atalhos Rápidos */}
-                  <div className="flex items-center gap-1.5 w-full sm:w-auto">
-                    <button
-                      type="button"
-                      onClick={() => setPresetDate("ontem")}
-                      className={cn(
-                        "flex-1 sm:flex-none h-8 px-3 text-xs font-semibold rounded-lg shadow-2xs transition-all cursor-pointer",
-                        selectedDate === getYesterdayStr()
-                          ? "bg-foreground text-background font-semibold"
-                          : "bg-card border border-border text-muted-foreground hover:text-foreground hover:bg-muted/40"
                       )}
-                    >
-                      Ontem
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setPresetDate("anteontem")}
-                      className={cn(
-                        "flex-1 sm:flex-none h-8 px-3 text-xs font-semibold rounded-lg shadow-2xs transition-all cursor-pointer",
-                        selectedDate === getAnteontemStr()
-                          ? "bg-foreground text-background font-semibold"
-                          : "bg-card border border-border text-muted-foreground hover:text-foreground hover:bg-muted/40"
-                      )}
-                    >
-                      Anteontem
-                    </button>
+                    </div>
                   </div>
                 </div>
 
-                <div className="p-3 bg-muted/30 rounded-lg border border-border/60 text-xs text-muted-foreground leading-relaxed">
-                  A Guilhermina auditará métricas de <strong className="text-foreground">ACOS, TACOS, margem líquida e carrinhos</strong> para o dia <strong className="text-foreground">{formatDisplayDate(selectedDate)}</strong> e sugerirá ações de escala ou corte para cada campanha.
+                {/* Parâmetros de Auditoria: ACOS e Diretriz */}
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-1 border-t border-border/60">
+                  {/* Meta de ACOS */}
+                  <div className="space-y-1.5">
+                    <div className="flex items-center justify-between">
+                      <label className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider flex items-center gap-1.5">
+                        <Target className="w-3 h-3 text-primary" />
+                        Meta de ACOS Alvo
+                      </label>
+                      <span className="text-xs font-mono font-bold text-foreground">
+                        ≤ {targetAcos}.0%
+                      </span>
+                    </div>
+                    <div className="grid grid-cols-4 gap-1.5">
+                      {[8, 10, 12, 15].map((val) => (
+                        <button
+                          key={val}
+                          type="button"
+                          onClick={() => setTargetAcos(val)}
+                          className={cn(
+                            "h-8 text-xs rounded-lg font-mono font-semibold transition-all cursor-pointer",
+                            targetAcos === val
+                              ? "bg-foreground text-background shadow-2xs"
+                              : "bg-card border border-border text-muted-foreground hover:text-foreground hover:bg-muted/40"
+                          )}
+                        >
+                          ≤ {val}%
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  {/* Diretriz Estratégica */}
+                  <div className="space-y-1.5">
+                    <label className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider flex items-center gap-1.5">
+                      <TrendingUp className="w-3 h-3 text-primary" />
+                      Diretriz da Otimização
+                    </label>
+                    <div className="grid grid-cols-3 gap-1.5">
+                      {[
+                        { id: "margin" as const, label: "Margem", desc: "Priorizar lucro" },
+                        { id: "balanced" as const, label: "Equilibrado", desc: "ACOS balanceado" },
+                        { id: "growth" as const, label: "Escala", desc: "Acelerar volume" },
+                      ].map((mode) => (
+                        <button
+                          key={mode.id}
+                          type="button"
+                          onClick={() => setStrategyMode(mode.id)}
+                          className={cn(
+                            "h-8 px-2 text-xs rounded-lg font-semibold transition-all cursor-pointer truncate",
+                            strategyMode === mode.id
+                              ? "bg-foreground text-background shadow-2xs"
+                              : "bg-card border border-border text-muted-foreground hover:text-foreground hover:bg-muted/40"
+                          )}
+                          title={mode.desc}
+                        >
+                          {mode.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
                 </div>
               </div>
 
-              {/* Mini KPIs do Escopo */}
-              <div className="grid grid-cols-3 gap-3">
-                <div className="p-3 rounded-xl border border-border bg-card shadow-2xs">
-                  <span className="text-[10px] font-medium text-muted-foreground uppercase block">
-                    SKUs Elegíveis
+              {/* 4 Mini KPIs do Escopo */}
+              <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+                <div className="p-3.5 rounded-xl border border-border bg-card shadow-2xs">
+                  <span className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider block">
+                    Catálogo Analisado
                   </span>
-                  <span className="text-lg font-bold text-foreground font-display tabular-nums mt-0.5 block">
-                    {activeCount} {activeCount === 1 ? "produto" : "produtos"}
+                  <span className="text-xl font-bold text-foreground font-display tabular-nums mt-0.5 block">
+                    {validProducts.length} <span className="text-xs font-normal text-muted-foreground">SKUs</span>
+                  </span>
+                  <span className="text-[11px] text-muted-foreground mt-0.5 block font-mono">
+                    {activeCount} com gasto no dia
                   </span>
                 </div>
-                <div className="p-3 rounded-xl border border-border bg-card shadow-2xs">
-                  <span className="text-[10px] font-medium text-muted-foreground uppercase block">
+
+                <div className="p-3.5 rounded-xl border border-border bg-card shadow-2xs">
+                  <span className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider block">
                     Investimento no Dia
                   </span>
-                  <span className="text-lg font-bold text-foreground font-display tabular-nums mt-0.5 block">
+                  <span className="text-xl font-bold text-foreground font-display tabular-nums mt-0.5 block">
                     {formatCurrency(dailySpend)}
                   </span>
+                  <span className="text-[11px] text-muted-foreground mt-0.5 block font-mono">
+                    {formatDisplayDate(selectedDate)}
+                  </span>
                 </div>
-                <div className="p-3 rounded-xl border border-border bg-card shadow-2xs">
-                  <span className="text-[10px] font-medium text-muted-foreground uppercase block">
+
+                <div className="p-3.5 rounded-xl border border-border bg-card shadow-2xs">
+                  <span className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider block">
                     Meta de ACOS
                   </span>
-                  <span className="text-lg font-bold text-emerald-600 dark:text-emerald-400 font-display tabular-nums mt-0.5 block">
-                    ≤ 10.0%
+                  <span className="text-xl font-bold text-foreground font-display tabular-nums mt-0.5 block">
+                    ≤ {targetAcos}.0%
+                  </span>
+                  <span className="text-[11px] text-muted-foreground mt-0.5 block">
+                    teto recomendado
                   </span>
                 </div>
+
+                <div className="p-3.5 rounded-xl border border-border bg-card shadow-2xs">
+                  <span className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider block">
+                    Diretriz Ativa
+                  </span>
+                  <span className="text-xl font-bold text-foreground font-display tabular-nums mt-0.5 block">
+                    {strategyMode === "balanced" ? "Equilibrado" : strategyMode === "growth" ? "Escala" : "Margem"}
+                  </span>
+                  <span className="text-[11px] text-muted-foreground mt-0.5 block">
+                    rebalanceamento IA
+                  </span>
+                </div>
+              </div>
+
+              {/* Lista Prévia dos Produtos no Escopo */}
+              <div className="rounded-2xl border border-border bg-card overflow-hidden shadow-2xs flex flex-col">
+                <div className="px-5 py-3.5 border-b border-border bg-muted/20 flex items-center justify-between">
+                  <div>
+                    <h4 className="text-xs font-semibold text-foreground flex items-center gap-2">
+                      <Package className="w-3.5 h-3.5 text-muted-foreground" />
+                      Produtos & Campanhas no Escopo ({validProducts.length})
+                    </h4>
+                    <p className="text-[11px] text-muted-foreground">
+                      Análise individual de ACOS, conversão e lances para o dia selecionado.
+                    </p>
+                  </div>
+                  <span className="text-[11px] font-mono text-muted-foreground">
+                    Data: {formatDisplayDate(selectedDate)}
+                  </span>
+                </div>
+
+                <div className="divide-y divide-border/60 max-h-[280px] overflow-y-auto">
+                  {validProducts.length === 0 ? (
+                    <div className="p-8 text-center text-xs text-muted-foreground">
+                      Nenhum produto cadastrado na tabela de Ads.
+                    </div>
+                  ) : (
+                    validProducts.map((p, idx) => {
+                      const id = p.id || p.product_sku || p.sku || `p-${idx}`;
+                      const name = p.product || p.product_name || p.name || "Produto";
+                      const sku = p.sku || p.product_sku || "—";
+                      const currentDecision = decisions[id] || p.decision || "Manter";
+                      
+                      const selectedDays = getGridDaysForDate(p, selectedDate);
+                      const itemSpend = selectedDays.reduce((total, d) => total + (d.spent ?? 0), 0);
+                      const itemOrders = selectedDays.reduce((total, d) => total + (d.orders_with_ads ?? d.total_orders ?? 0), 0);
+
+                      return (
+                        <div
+                          key={id}
+                          className="px-5 py-2.5 flex items-center justify-between gap-4 hover:bg-muted/30 transition-colors text-xs"
+                        >
+                          <div className="min-w-0 flex-1">
+                            <span className="font-semibold text-foreground truncate block">
+                              {name}
+                            </span>
+                            <span className="text-[10px] font-mono text-muted-foreground">
+                              SKU: {sku}
+                            </span>
+                          </div>
+
+                          <div className="flex items-center gap-4 shrink-0 text-right">
+                            <div className="text-right">
+                              <span className="font-mono font-semibold text-foreground block">
+                                {formatCurrency(itemSpend)}
+                              </span>
+                              <span className="text-[10px] font-mono text-muted-foreground">
+                                {itemOrders} {itemOrders === 1 ? "pedido" : "pedidos"}
+                              </span>
+                            </div>
+
+                            <span className={cn("px-2 py-0.5 rounded-md text-[10px] font-semibold border shadow-2xs", getDecisionBadge(currentDecision))}>
+                              {currentDecision}
+                            </span>
+                          </div>
+                        </div>
+                      );
+                    })
+                  )}
+                </div>
+              </div>
+
+              {/* Launch CTA Banner */}
+              <div className="p-4 rounded-2xl border border-primary/20 bg-primary/5 flex flex-col sm:flex-row items-center justify-between gap-4">
+                <div className="flex items-center gap-3">
+                  <div className="w-10 h-10 rounded-xl bg-primary/10 text-primary flex items-center justify-center shrink-0">
+                    <Sparkles className="w-5 h-5" />
+                  </div>
+                  <div>
+                    <h4 className="text-xs font-bold text-foreground">
+                      Pronto para iniciar auditoria completa
+                    </h4>
+                    <p className="text-[11px] text-muted-foreground mt-0.5">
+                      Os 4 agentes processarão lances, ACOS alvo de ≤ {targetAcos}% e diretriz {strategyMode === "balanced" ? "equilibrada" : strategyMode === "growth" ? "de escala" : "de margem"}.
+                    </p>
+                  </div>
+                </div>
+
+                <Button
+                  onClick={runAnalysis}
+                  className="w-full sm:w-auto h-9 px-5 text-xs font-semibold bg-foreground hover:bg-foreground/90 text-background rounded-xl shadow-2xs cursor-pointer gap-2 shrink-0"
+                >
+                  <Sparkles className="w-3.5 h-3.5" />
+                  Iniciar Auditoria Guilhermina IA
+                </Button>
               </div>
             </div>
           )}

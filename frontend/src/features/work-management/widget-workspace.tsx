@@ -3,6 +3,8 @@
 import Link from "next/link"
 import { useEffect, useMemo, useState } from "react"
 import {
+  AlertTriangle,
+  ArrowRight,
   ArrowUpRight,
   CalendarClock,
   CalendarDays,
@@ -26,6 +28,7 @@ import { cn } from "@/lib/utils"
 
 import { localDateKey } from "./my-day-api"
 import { useCompleteFocus, useMyDay, usePauseFocus, useQuickCapture, useStartFocus } from "./use-my-day"
+import { useTaskExecutionContext } from "./use-task-execution"
 import { formatDueDate, isOverdue, PRIORITY_META } from "./work-config"
 
 function formatElapsed(totalSeconds: number): string {
@@ -66,6 +69,12 @@ export default function WidgetWorkspace() {
   const activeTaskId = activeSession?.task_id
   const commitments = state?.next_items ?? []
   const busy = startMutation.isPending || pauseMutation.isPending || completeMutation.isPending || quickCaptureMutation.isPending
+
+  const {
+    context: activeContext,
+    runChecks: runActiveChecks,
+    isRunningChecks: isRunningActiveChecks,
+  } = useTaskExecutionContext(activeTaskId ?? null)
 
   useEffect(() => {
     if (!activeSession) return
@@ -162,6 +171,43 @@ export default function WidgetWorkspace() {
                 {completeMutation.isPending ? <Loader2 className="size-3.5 animate-spin" /> : <Check className="size-3.5" />} Concluir
               </Button>
             </div>
+
+            {activeContext?.next_action && (
+              <div className="mt-3 rounded-xl border border-white/10 bg-white/[0.04] p-3 text-xs">
+                <div className="flex items-center justify-between gap-1">
+                  <span className="text-[10px] font-bold uppercase tracking-wider text-blue-300 flex items-center gap-1">
+                    <Target className="size-3" /> Próximo Passo
+                  </span>
+                  {activeContext.is_stale ? (
+                    <span className="inline-flex items-center gap-0.5 text-[9px] font-semibold text-amber-300">
+                      <AlertTriangle className="size-2.5" /> Defasado
+                    </span>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => runActiveChecks()}
+                      disabled={isRunningActiveChecks}
+                      title="Reavaliar verificações operacionais"
+                      className="text-white/40 hover:text-white transition-colors p-0.5"
+                    >
+                      <RefreshCw className={cn("size-3", isRunningActiveChecks && "animate-spin text-blue-400")} />
+                    </button>
+                  )}
+                </div>
+                <p className="mt-1 font-medium text-white/90 text-[11px] leading-snug">
+                  {activeContext.next_action.title}
+                </p>
+                {activeContext.next_action.navigation_url && (
+                  <Link
+                    href={activeContext.next_action.navigation_url}
+                    className="mt-1.5 inline-flex items-center gap-1 text-[10px] text-blue-300 hover:text-blue-200"
+                  >
+                    <span>Tratar no módulo</span>
+                    <ArrowRight className="size-2.5" />
+                  </Link>
+                )}
+              </div>
+            )}
           </div>
         ) : (
           <div className="border-b border-white/8 px-4 py-4">

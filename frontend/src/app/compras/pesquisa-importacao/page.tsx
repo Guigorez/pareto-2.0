@@ -36,6 +36,7 @@ import { PageShell } from "@/components/layout/page/PageShell"
 import { PageHeader } from "@/components/layout/page/PageHeader"
 import { KpiCard, KpiGrid } from "@/components/layout/page/KpiCard"
 import { TagBadge } from "@/components/ui/tag-badge"
+import { StatusDot } from "@/components/ui/status-dot"
 
 interface ExtractedPurchaseData {
     exchange_rate?: number
@@ -843,12 +844,12 @@ export default function QuickPurchasePage() {
                 <div className="flex flex-wrap items-center justify-between gap-3">
 
                     {/* Top Controls Bar */}
-                    <div className="flex w-full flex-wrap items-stretch gap-2.5 sm:items-center md:w-auto">
+                    <div data-slot="page-actions" className="flex w-full flex-wrap items-stretch gap-2.5 sm:items-center md:w-auto">
                         {/* Container Type Select */}
                         <div className="flex items-center gap-1.5 bg-muted/40 p-1 rounded-lg border border-border">
                             <span className="text-[11px] font-medium text-muted-foreground px-1.5 hidden sm:inline">Container:</span>
                             <Select value={selectedContainerId} onValueChange={setSelectedContainerId}>
-                            <SelectTrigger className="min-h-11 md:min-h-0 md:h-7 text-xs bg-card border-border shadow-2xs font-semibold focus:ring-0 min-w-[130px]">
+                                <SelectTrigger className="text-xs bg-card border-border shadow-2xs font-semibold focus:ring-0 min-w-[130px]">
                                     <SelectValue placeholder="Selecione..." />
                                 </SelectTrigger>
                                 <SelectContent align="end">
@@ -869,13 +870,13 @@ export default function QuickPurchasePage() {
                             <SheetTrigger asChild>
                                 <Button 
                                     variant="outline" 
-                                    size="sm" 
-                                    className="min-h-11 md:min-h-0 md:h-8 px-3 text-xs font-medium bg-card border-border hover:bg-muted text-foreground gap-1.5 shadow-2xs rounded-lg cursor-pointer"
+                                    size="action" 
+                                    className="bg-card border-border hover:bg-muted text-foreground gap-1.5 shadow-2xs cursor-pointer"
                                 >
                                     <Settings2 className="w-3.5 h-3.5 text-muted-foreground" />
                                     <span>Premissas & Taxas</span>
                                     {isDirty && (
-                                        <span className="w-2 h-2 rounded-full bg-amber-500 animate-pulse" title="Alterações pendentes de salvar" />
+                                        <StatusDot variant="warning" ping size="sm" className="ml-0.5" />
                                     )}
                                 </Button>
                             </SheetTrigger>
@@ -1475,8 +1476,8 @@ export default function QuickPurchasePage() {
                             </h3>
                         </div>
                         {isPending && (
-                            <TagBadge color="#2563eb" className="animate-pulse font-semibold">
-                                <span className="w-2 h-2 rounded-full bg-primary animate-bounce" />
+                            <TagBadge color="#2563eb" className="font-semibold gap-1.5">
+                                <StatusDot variant="syncing" ping size="sm" />
                                 Recalculando...
                             </TagBadge>
                         )}

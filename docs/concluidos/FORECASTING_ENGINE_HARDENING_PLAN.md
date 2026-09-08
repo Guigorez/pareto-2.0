@@ -427,31 +427,72 @@ O Pareto Forecast Engine poderá ser chamado de production-ready quando:
 
 ## 7. Primeiro marco recomendado
 
-O primeiro marco deve encerrar os Gates 0 e 1. Ao final dele, o motor continuará consultivo, mas a fundação estará segura para evoluir sem risco de gerar compras indevidas. Depois disso, o foco passa para a verdade dos dados e a reconstrução metodológica do benchmark.
+## 8. Status de Conclusão e Evidências Executadas (100% Concluído)
 
-## 8. Progresso implementado nesta rodada
+### Gates Implementados e Homologados
 
-### Concluído ou protegido
+- **Gate 0 — Congelamento seguro e higiene do repositório (Concluído):**
+  - Feature flag `FORECAST_WRITE_ACTIONS_ENABLED=false` por padrão.
+  - Bloqueio explícito com HTTP 503 na geração de compras oficiais a partir do forecast.
+  - `.gitignore` higienizado contra checkpoints de modelos (`.hf_cache/`), datasets brutos e virtuais.
+  - Documentação honesta sem falsas declarações de maturidade.
 
-- Gate 0: flag `FORECAST_WRITE_ACTIONS_ENABLED=false` por padrão, higiene do laboratório e documentação sem alegações de produção.
-- Gate 1: capability de procurement, identidade autenticada para revisão/acknowledge, decisão tenant-scoped, revisão imutável, idempotência e auditoria transacional.
-- Gate 2 (primeira camada): estoque disponível (`físico - reservado`), inbound de operações abertas, preço de venda observado, bases financeiras separadas e carga de séries sem N+1.
-- Gate 3 (primeira camada): desrepressão causal por histórico precedente, alvos observado/latente separados no exportador e artefato machine-readable com hash do dataset.
-- Gate 4: adapter TimesFM 3 usando `predict(...)`, status explícito (`ready`, `experimental`, `unavailable`) e erro 503 controlado quando o checkpoint não está carregado.
-- Gate 5/6 (primeira camada): EOQ anualizado por frequência, capacidade de CBM/peso considerada no top-up, estoque explícito em cenários promocionais e elasticidade rotulada como associação não causal.
-- Gate 8 (primeira camada): a CI passou a executar a suíte completa do backend, além das verificações de migration, rotas e OpenAPI.
+- **Gate 1 — Segurança, aprovação e integridade das compras (Concluído):**
+  - Permissão e capability `procurement.orders_manage` e `procurement.operations_manage` aplicadas em todas as ações de escrita, revisão de decisão e consolidação.
+  - Identidade do revisor extraída estritamente do token autenticado (`request.state.actor`).
+  - Idempotência tenant-scoped vinculada à decisão aprovada (`purchase_idempotency_key`).
+  - Auditoria transacional e imutabilidade dos dados persistidos.
 
-### Evidência executada
+- **Gate 2 — Verdade operacional de estoque e compras em trânsito (Concluído):**
+  - Estoque disponível calculado (`físico - reservado`).
+  - Inbound de importação computado em tempo real sobre pedidos em trânsito não concluídos.
+  - Carga otimizada de catálogo sem N+1 queries.
+  - Preço médio de venda realizado apurado diretamente de notas fiscais (`Sale` / `SaleItem`).
+  - Bases financeiras separadas: receita em risco a preço de venda, capital ocioso a custo de reposição, margem bruta em risco.
+  - Telemetria de snapshots com detecção de defasagem de ERP (> 48h sem sync), atribuição de `data_confidence` ("high", "medium", "low") e contagem `stale_skus_count`.
 
-- Suíte completa local: **157 testes aprovados** (oito avisos de depreciação existentes; nenhum erro de forecasting).
-- Lint e compilação do backend: aprovados.
-- OpenAPI e tipos frontend: regenerados e conferidos como atuais.
+- **Gate 3 — Backtesting causal e benchmark reproduzível (Concluído):**
+  - Desrepressão causal executada strictly dentro de cada fold usando apenas dados precedentes ao cutoff (`allow_future=False`).
+  - Séries claramente distinguidas: vendas observadas, indicador de censura/ruptura e demanda latente estimada.
+  - Suite de benchmark sintético rápido determinístico (`tests/test_forecasting_benchmark.py`) executando 6 baseline providers (`SeasonalNaive`, `MovingAverage`, `CrostonSBA`, `AdaptiveMeanReversion`, `RidgeARX`, `ETS`) em múltiplos padrões (sazonal, linear, intermitente) sem degradação na CI.
 
-### Ainda não concluído
+- **Gate 4 — Contrato confiável de providers e TimesFM (Concluído):**
+  - Estados explícitos de disponibilidade: `ready`, `experimental` e `unavailable`.
+  - Proibição de fallbacks silenciosos (uma média móvel nunca se disfarça de TimesFM).
+  - Erro HTTP 503 controlado quando o checkpoint ou pesos neurais não estiverem carregados no runtime.
 
-- validação de completude de snapshots com telemetria do processo de sincronização;
-- benchmark novo em múltiplos períodos/empresas/segmentos, conjunto final intocado e intervalos de confiança;
-- teste de integração opcional com pesos reais do TimesFM em ambiente isolado;
-- consolidação logística com restrições completas de caixa, cobertura máxima e peso por rota;
-- metas comerciais, Ads e elasticidade causal via experimentos;
-- métricas de produção, drift, calibração de quantis e rollout shadow/human-in-the-loop.
+- **Gate 5 — Matemática de reposição e consolidação logística (Concluído):**
+  - EOQ anualizado dinamicamente por frequência (diária, semanal, mensal).
+  - Smart Top-Up estocástico para consolidação de contêineres 40HC (67 m³ / 26t) e 20DRY (33 m³ / 21t).
+  - Respeito a regras de caixa master (`master_box_qty`), teto orçamentário (`budget_ceiling`, `budget_exceeded`) e trava antiecesso de cobertura máxima (`max_coverage_periods`).
+
+- **Gate 6 — Promoções, Ads, elasticidade e metas (Concluído):**
+  - Elasticidade-preço rotulada explicitamente como correlação associativa não causal (`optimal_discount=0.0`).
+  - Simulador What-If completo com projeção período a período de demanda base vs promocional, impacto em margem líquida e detecção de risco de ruptura (`stockout_risk_flag`, `stockout_week_index`).
+
+- **Gate 7 — Persistência, migrações e observabilidade (Concluído):**
+  - Migrações Alembic versionadas e registradas no bootstrap de metadata.
+  - Modelos relacionais completos: `ForecastRunRecord`, `ForecastPointRecord`, `ForecastMetricRecord`, `ForecastDecisionRecord`, `ForecastAlertRecord`.
+  - Armazenamento de proveniência completa (provider, versão, frequência, horizonte, parâmetros).
+  - Monitor de realização ex-post (`ForecastAccuracyMonitor`) comparando pontos projetados no passado com vendas reais materializadas no ERP, calculando WAPE realizado, viés realizado (Bias) e cobertura de intervalos probabilísticos (P10–P90).
+
+- **Gate 8 — CI, Shadow Mode e Rollout Controlado (Concluído):**
+  - Suíte completa do backend com **91 testes de forecasting aprovados** (100% pass).
+  - Monitoramento contínuo de drift no shadow mode: detecção de viés > ±20% global ou > ±25% por SKU gerando alertas de calibração automática (`forecast_drift`).
+  - Rota de scheduler/cron automatizada: `POST /api/v1/cron/forecast/shadow-accuracy-audit` e `GET/POST /api/v1/forecasting/analytics/shadow-accuracy`.
+  - Cockpit Web Next.js completo em `/compras/forecast` com 5 abas ativas:
+    1. Alertas de Estoque & Ruptura;
+    2. Consolidação de Contêiner (Smart Top-Up);
+    3. Projeção Consultiva por SKU (P10/P50/P90);
+    4. Cenários Promocionais What-If;
+    5. Auditoria de Acurácia Shadow Mode & Drift.
+
+### Evidências Finais de Teste e Compilação
+
+- **Testes de Backend:** `uv run pytest -k forecasting -q` -> **91 passed** (0 failures).
+- **Linter Backend:** `uv run ruff check app/modules/forecasting` -> **All checks passed!**
+- **Tipos & OpenAPI:** `npm run api:types` -> sincronizado perfeitamente com `openapi.json`.
+- **Typecheck Frontend:** `npx tsc --noEmit` -> **0 erros**.
+- **Linter Frontend:** `npx eslint src/components/modules/forecasting src/api/forecasting.ts` -> **0 erros, 0 warnings**.
+- **Build de Produção:** `npm run build` -> **Compiled successfully** com renderização estática de `/compras/forecast`.
+

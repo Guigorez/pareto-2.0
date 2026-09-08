@@ -10,7 +10,7 @@ from pathlib import Path
 
 
 BACKEND_DIR = Path(__file__).resolve().parents[1]
-ALEMBIC_HEAD = "20260906200000"
+ALEMBIC_HEAD = "20260908120000"
 
 
 def test_migrate_bootstraps_empty_sqlite_database(tmp_path: Path) -> None:
@@ -72,6 +72,7 @@ def test_migrate_bootstraps_empty_sqlite_database(tmp_path: Path) -> None:
             "task_checklist_template_items",
             "microsoft_integrations",
             "dre_period_closings",
+            "task_resource_links",
         } <= tables
         assert {
             "forecast_runs",
@@ -151,6 +152,11 @@ def test_migrate_bootstraps_empty_sqlite_database(tmp_path: Path) -> None:
             "approved_total_fob",
             "approved_total_landed_cost",
         } <= operation_columns
+        purchase_item_columns = {
+            row[1]
+            for row in connection.execute("PRAGMA table_info('purchase_item')").fetchall()
+        }
+        assert "channel_metrics" in purchase_item_columns
 
 
 def test_migrate_upgrades_a_database_at_the_previous_head(tmp_path: Path) -> None:
