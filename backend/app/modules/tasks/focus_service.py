@@ -376,7 +376,7 @@ def _context_risks(task: Task, *, now: datetime) -> list[dict[str, str]]:
 
 
 def _focus_plan_response(plan: TaskFocusPlan, checklist: Optional[list[dict[str, Any]]] = None) -> dict:
-    if checklist is not None:
+    if checklist:
         completion_criteria = [
             {
                 "id": str(item.get("id") or f"crit-{idx + 1}"),

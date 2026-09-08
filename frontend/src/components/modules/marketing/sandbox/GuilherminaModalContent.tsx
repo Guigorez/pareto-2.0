@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useMemo, useEffect, useRef } from "react";
+import React, { useState, useMemo, useEffect, useRef, useCallback } from "react";
 import {
   Sparkles,
   ArrowRight,
@@ -119,10 +119,10 @@ export function GuilherminaModalContent({
   initialStage = "idle",
 }: GuilherminaModalContentProps) {
   const [stage, setStage] = useState<"idle" | "running" | "completed" | "error">(initialStage);
-  const [currentAgentIndex, setCurrentAgentIndex] = useState(0);
-  const [progressPct, setProgressPct] = useState(0);
-  const [elapsedSeconds, setElapsedSeconds] = useState(0);
-  const [visibleLogs, setVisibleLogs] = useState<MockAgentLog[]>([]);
+  const [currentAgentIndex, setCurrentAgentIndex] = useState(initialStage === "completed" ? 3 : 0);
+  const [progressPct, setProgressPct] = useState(initialStage === "completed" ? 100 : 0);
+  const [elapsedSeconds, setElapsedSeconds] = useState(initialStage === "completed" ? 6.8 : 0);
+  const [visibleLogs, setVisibleLogs] = useState<MockAgentLog[]>(initialStage === "completed" ? MOCK_AGENT_LOGS : []);
   const [selectedDate, setSelectedDate] = useState("2026-09-05");
   const [isCalendarOpen, setIsCalendarOpen] = useState(false);
   const [searchFilter, setSearchFilter] = useState("");
@@ -132,35 +132,7 @@ export function GuilherminaModalContent({
   const logContainerRef = useRef<HTMLDivElement>(null);
   const timerRef = useRef<NodeJS.Timeout | null>(null);
 
-  // Set initial state based on prop
-  useEffect(() => {
-    if (initialStage === "completed") {
-      setStage("completed");
-      setProgressPct(100);
-      setCurrentAgentIndex(3);
-      setVisibleLogs(MOCK_AGENT_LOGS);
-      setElapsedSeconds(6.8);
-    } else if (initialStage === "running") {
-      setStage("running");
-      runSimulatedAnalysis();
-    }
-  }, [initialStage]);
-
-  // Scroll logs to bottom
-  useEffect(() => {
-    if (logContainerRef.current) {
-      logContainerRef.current.scrollTop = logContainerRef.current.scrollHeight;
-    }
-  }, [visibleLogs]);
-
-  // Cleanup timer
-  useEffect(() => {
-    return () => {
-      if (timerRef.current) clearInterval(timerRef.current);
-    };
-  }, []);
-
-  const runSimulatedAnalysis = () => {
+  const runSimulatedAnalysis = useCallback(() => {
     setStage("running");
     setProgressPct(0);
     setCurrentAgentIndex(0);
@@ -192,7 +164,31 @@ export function GuilherminaModalContent({
         }
       }, delay);
     });
-  };
+  }, []);
+
+  // Run analysis if initial stage is running
+  useEffect(() => {
+    if (initialStage === "running") {
+      const timer = setTimeout(() => {
+        runSimulatedAnalysis();
+      }, 0);
+      return () => clearTimeout(timer);
+    }
+  }, [initialStage, runSimulatedAnalysis]);
+
+  // Scroll logs to bottom
+  useEffect(() => {
+    if (logContainerRef.current) {
+      logContainerRef.current.scrollTop = logContainerRef.current.scrollHeight;
+    }
+  }, [visibleLogs]);
+
+  // Cleanup timer
+  useEffect(() => {
+    return () => {
+      if (timerRef.current) clearInterval(timerRef.current);
+    };
+  }, []);
 
   const filteredRecommendations = useMemo(() => {
     return MOCK_RECOMMENDATIONS.filter((rec) => {

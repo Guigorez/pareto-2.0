@@ -179,7 +179,7 @@ export default function MarketingModalSandboxPage() {
               Janela Central com Superfície Única
             </h3>
             <p className="text-xs text-muted-foreground mt-1.5 leading-relaxed">
-              Mantém a abertura no centro da viewport, porém substitui o antigo visual "card-dentro-de-card" por uma superfície única elegante e limpa.
+              Mantém a abertura no centro da viewport, porém substitui o antigo visual &quot;card-dentro-de-card&quot; por uma superfície única elegante e limpa.
             </p>
 
             {/* Pontos Positivos */}

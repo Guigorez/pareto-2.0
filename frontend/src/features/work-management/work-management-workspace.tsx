@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useMemo, useState } from "react"
+import { useEffect, useMemo, useRef, useState } from "react"
 import {
   AlertCircle,
   Archive,
@@ -129,7 +129,7 @@ export default function WorkManagementWorkspace() {
   const [tagDialogOpen, setTagDialogOpen] = useState(false)
   const searchParams = useSearchParams()
   const taskIdParam = searchParams.get("task_id") || searchParams.get("selected_task_id")
-  const [openedInitialTaskId, setOpenedInitialTaskId] = useState<string | null>(null)
+  const openedInitialTaskIdRef = useRef<string | null>(null)
 
   useEffect(() => {
     const mediaQuery = window.matchMedia("(max-width: 767px)")
@@ -228,15 +228,18 @@ export default function WorkManagementWorkspace() {
   }
 
   useEffect(() => {
-    if (!taskIdParam || openedInitialTaskId === taskIdParam || !items.length) return
+    if (!taskIdParam || openedInitialTaskIdRef.current === taskIdParam || !items.length) return
     const numericId = parseInt(taskIdParam, 10)
     if (isNaN(numericId)) return
     const targetItem = items.find((i) => i.id === numericId)
     if (targetItem) {
-      setOpenedInitialTaskId(taskIdParam)
-      openItem(targetItem)
+      openedInitialTaskIdRef.current = taskIdParam
+      const timer = setTimeout(() => {
+        openItem(targetItem)
+      }, 0)
+      return () => clearTimeout(timer)
     }
-  }, [taskIdParam, openedInitialTaskId, items])
+  }, [taskIdParam, items])
 
   const moveItem = (item: WorkItem, status: WorkItemStatus) => {
     if (!canEditItem(item)) {

@@ -2363,7 +2363,7 @@ export interface paths {
         };
         /**
          * List Notifications
-         * @description Return all notifications, unread first, limited to 50.
+         * @description Return notifications for the current user and company broadcast, unread first.
          */
         get: operations["list_notifications_api_v1_notifications_get"];
         put?: never;
@@ -2390,7 +2390,7 @@ export interface paths {
         post?: never;
         /**
          * Mark All Read
-         * @description Mark all notifications as read.
+         * @description Mark all notifications as read for current user and company broadcast.
          */
         delete: operations["mark_all_read_api_v1_notifications_read_all_delete"];
         options?: never;
@@ -2413,7 +2413,7 @@ export interface paths {
         head?: never;
         /**
          * Mark Read
-         * @description Mark a single notification as read.
+         * @description Mark a single notification as read for the user or company.
          */
         patch: operations["mark_read_api_v1_notifications__notification_id__read_patch"];
         trace?: never;
@@ -3193,6 +3193,23 @@ export interface paths {
         put?: never;
         /** Create Note */
         post: operations["create_note_api_v1_purchase_operations__operation_id__notes_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/purchase/operations/{operation_id}/notes/counts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Notes Counts */
+        get: operations["get_notes_counts_api_v1_purchase_operations__operation_id__notes_counts_get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -5114,6 +5131,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/tasks/{task_id}/execution-checks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Task Execution Checks
+         * @description Rerun deterministic domain checks and return the refreshed execution context.
+         */
+        post: operations["task_execution_checks_api_v1_tasks__task_id__execution_checks_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/tasks/{task_id}/execution-context": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Task Execution Context
+         * @description Return the complete typed execution context with operational facts and findings.
+         */
+        get: operations["task_execution_context_api_v1_tasks__task_id__execution_context_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/tasks/{task_id}/focus-plan": {
         parameters: {
             query?: never;
@@ -5147,6 +5204,41 @@ export interface paths {
          */
         post: operations["suggest_focus_plan_api_v1_tasks__task_id__focus_plan_suggest_post"];
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/tasks/{task_id}/resource-links": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Resource Links */
+        get: operations["list_resource_links_api_v1_tasks__task_id__resource_links_get"];
+        put?: never;
+        /** Create Resource Link */
+        post: operations["create_resource_link_api_v1_tasks__task_id__resource_links_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/tasks/{task_id}/resource-links/{link_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Delete Resource Link */
+        delete: operations["delete_resource_link_api_v1_tasks__task_id__resource_links__link_id__delete"];
         options?: never;
         head?: never;
         patch?: never;
@@ -7141,6 +7233,56 @@ export interface components {
             /** Volume Change Percent */
             volume_change_percent: number;
         };
+        /**
+         * ExecutionAction
+         * @description A concrete executable or blocked action in the execution panel.
+         */
+        ExecutionAction: {
+            /** Blocked Reason */
+            blocked_reason?: string | null;
+            /** Code */
+            code: string;
+            /** Is Executable */
+            is_executable: boolean;
+            /** Navigation Url */
+            navigation_url?: string | null;
+            /** Parameters */
+            parameters?: {
+                [key: string]: unknown;
+            } | null;
+            /** Title */
+            title: string;
+        };
+        /**
+         * ExecutionFinding
+         * @description A deterministic verification result against linked operational data.
+         */
+        ExecutionFinding: {
+            /** Code */
+            code: string;
+            /** Deep Link */
+            deep_link?: string | null;
+            /** Message */
+            message: string;
+            /** Resource Id */
+            resource_id?: string | null;
+            /** Resource Type */
+            resource_type: string;
+            /**
+             * Severity
+             * @enum {string}
+             */
+            severity: "info" | "warning" | "critical";
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "confirmed" | "suspect" | "insufficient_info";
+            /** Suggested Action */
+            suggested_action?: string | null;
+            /** Title */
+            title: string;
+        };
         /** ExportPurchaseRequest */
         ExportPurchaseRequest: {
             /** Year */
@@ -9127,6 +9269,8 @@ export interface components {
             type: string;
             /** Url */
             url?: string | null;
+            /** User Id */
+            user_id?: string | null;
         };
         /** ObservabilityOverview */
         ObservabilityOverview: {
@@ -9185,6 +9329,15 @@ export interface components {
             /** Ticket */
             ticket: string;
         };
+        /** OperationNoteCountsResponse */
+        OperationNoteCountsResponse: {
+            /** Categories */
+            categories: {
+                [key: string]: number;
+            };
+            /** Total */
+            total: number;
+        };
         /** OperationNoteCreate */
         OperationNoteCreate: {
             /**
@@ -9193,6 +9346,8 @@ export interface components {
              * @enum {string}
              */
             category: "geral" | "logistica" | "financeiro" | "documentos" | "urgente";
+            /** Client Id */
+            client_id?: string | null;
             /** Content */
             content: string;
             /**
@@ -9203,6 +9358,8 @@ export interface components {
         };
         /** OperationNoteResponse */
         OperationNoteResponse: {
+            /** Author Avatar */
+            author_avatar?: string | null;
             /** Author Id */
             author_id: string;
             /** Author Name */
@@ -9213,13 +9370,12 @@ export interface components {
              * @enum {string}
              */
             category: "geral" | "logistica" | "financeiro" | "documentos" | "urgente";
+            /** Client Id */
+            client_id?: string | null;
             /** Content */
             content: string;
-            /**
-             * Created At
-             * Format: date-time
-             */
-            created_at: string;
+            /** Created At */
+            created_at: string | null;
             /** Edited At */
             edited_at?: string | null;
             /** Id */
@@ -9250,6 +9406,34 @@ export interface components {
              * @description Observações do solicitante para a revisão.
              */
             notes?: string | null;
+        };
+        /**
+         * OperationalFactSummary
+         * @description Aggregate factual snapshot from an authorized domain adapter.
+         */
+        OperationalFactSummary: {
+            /**
+             * Access Granted
+             * @default true
+             */
+            access_granted: boolean;
+            /** Error */
+            error?: string | null;
+            /** Fingerprint */
+            fingerprint: string;
+            /** Metrics */
+            metrics?: {
+                [key: string]: unknown;
+            };
+            /**
+             * Queried At
+             * Format: date-time
+             */
+            queried_at: string;
+            /** Resource Type */
+            resource_type: string;
+            /** Summary Text */
+            summary_text: string;
         };
         /** OrganizationFunctionCreate */
         OrganizationFunctionCreate: {
@@ -13008,6 +13192,67 @@ export interface components {
             /** Evidence Url */
             evidence_url?: string | null;
         };
+        /**
+         * TaskEvidenceState
+         * @description Tripartite evidence state separating user, system and supervisor.
+         */
+        TaskEvidenceState: {
+            /** Review Status */
+            review_status?: {
+                [key: string]: unknown;
+            };
+            /** System Observation */
+            system_observation?: {
+                [key: string]: unknown;
+            };
+            /** User Evidence */
+            user_evidence?: {
+                [key: string]: unknown;
+            };
+        };
+        /**
+         * TaskExecutionContextResponse
+         * @description Complete execution context for human and assisted task fulfillment.
+         */
+        TaskExecutionContextResponse: {
+            /** Checklist */
+            checklist?: components["schemas"]["TaskContextChecklistItem"][];
+            /** Company Id */
+            company_id: number;
+            /**
+             * Context Version
+             * @default 4.0-pilot
+             */
+            context_version: string;
+            evidence_state: components["schemas"]["TaskEvidenceState"];
+            /** Findings */
+            findings?: components["schemas"]["ExecutionFinding"][];
+            /**
+             * Generated At
+             * Format: date-time
+             */
+            generated_at: string;
+            /**
+             * Is Stale
+             * @default false
+             */
+            is_stale: boolean;
+            next_action?: components["schemas"]["ExecutionAction"] | null;
+            /** Objective */
+            objective: string;
+            /** Operational Facts */
+            operational_facts?: components["schemas"]["OperationalFactSummary"][];
+            /** Pending Summary */
+            pending_summary?: {
+                [key: string]: number;
+            };
+            /** Resource Links */
+            resource_links?: components["schemas"]["TaskResourceLinkResponse"][];
+            /** Task Id */
+            task_id: number;
+            /** Task Version */
+            task_version: number;
+        };
         /** TaskFocusPlanResponse */
         TaskFocusPlanResponse: {
             /** Completion Criteria */
@@ -13074,6 +13319,59 @@ export interface components {
             task_title: string;
             /** Team Id */
             team_id?: string | null;
+        };
+        /**
+         * TaskResourceLinkCreate
+         * @description Payload to attach an operational resource to a task.
+         */
+        TaskResourceLinkCreate: {
+            /** Parameters */
+            parameters?: {
+                [key: string]: unknown;
+            };
+            /**
+             * Purpose
+             * @default verification
+             */
+            purpose: string;
+            /** Resource Id */
+            resource_id?: string | null;
+            /** Resource Type */
+            resource_type: string;
+        };
+        /**
+         * TaskResourceLinkResponse
+         * @description Persisted operational resource link.
+         */
+        TaskResourceLinkResponse: {
+            /** Company Id */
+            company_id: number;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Created By */
+            created_by: string;
+            /** Id */
+            id: number;
+            /** Parameters */
+            parameters?: {
+                [key: string]: unknown;
+            };
+            /** Purpose */
+            purpose: string;
+            /** Resource Id */
+            resource_id?: string | null;
+            /** Resource Type */
+            resource_type: string;
+            /** Task Id */
+            task_id: number;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
         };
         /**
          * TaskResponse
@@ -16038,6 +16336,7 @@ export interface operations {
                 end_date?: string | null;
                 offset?: number;
                 limit?: number;
+                date_basis?: string | null;
             };
             header?: never;
             path?: never;
@@ -19971,7 +20270,15 @@ export interface operations {
     };
     list_notes_api_v1_purchase_operations__operation_id__notes_get: {
         parameters: {
-            query?: never;
+            query?: {
+                limit?: number;
+                /** @description Buscar notas anteriores a este ID */
+                before_id?: number | null;
+                /** @description Buscar notas a partir deste ID inclusive */
+                since_id?: number | null;
+                /** @description Filtrar por assunto */
+                category?: string | null;
+            };
             header?: never;
             path: {
                 operation_id: number;
@@ -20022,6 +20329,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["OperationNoteResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_notes_counts_api_v1_purchase_operations__operation_id__notes_counts_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                operation_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OperationNoteCountsResponse"];
                 };
             };
             /** @description Validation Error */
@@ -24078,6 +24416,68 @@ export interface operations {
             };
         };
     };
+    task_execution_checks_api_v1_tasks__task_id__execution_checks_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                task_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaskExecutionContextResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    task_execution_context_api_v1_tasks__task_id__execution_context_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                task_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaskExecutionContextResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     get_focus_plan_api_v1_tasks__task_id__focus_plan_get: {
         parameters: {
             query?: never;
@@ -24162,6 +24562,104 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["FocusCopilotSuggestionResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_resource_links_api_v1_tasks__task_id__resource_links_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                task_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaskResourceLinkResponse"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_resource_link_api_v1_tasks__task_id__resource_links_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                task_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TaskResourceLinkCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaskResourceLinkResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_resource_link_api_v1_tasks__task_id__resource_links__link_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                task_id: number;
+                link_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
                 };
             };
             /** @description Validation Error */

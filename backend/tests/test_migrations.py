@@ -1,4 +1,4 @@
-﻿"""Regression tests for migration bootstrap and Alembic URL handling."""
+"""Regression tests for migration bootstrap and Alembic URL handling."""
 
 from __future__ import annotations
 
@@ -10,7 +10,7 @@ from pathlib import Path
 
 
 BACKEND_DIR = Path(__file__).resolve().parents[1]
-ALEMBIC_HEAD = "20260903150000"
+ALEMBIC_HEAD = "20260906200000"
 
 
 def test_migrate_bootstraps_empty_sqlite_database(tmp_path: Path) -> None:
