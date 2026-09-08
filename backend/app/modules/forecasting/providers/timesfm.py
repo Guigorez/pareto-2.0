@@ -132,7 +132,10 @@ class TimesFMProvider(ForecastProvider):
                     "publish an unverified distribution."
                 )
         else:
-            q_matrix = np.column_stack([point_arr * q for q in quantile_levels])
+            raise ForecastProviderUnavailable(
+                "TimesFM checkpoint raw quantiles not available; refusing to "
+                "manufacture synthetic distribution."
+            )
 
         residuals = history - float(np.mean(history))
         return ForecastResult(

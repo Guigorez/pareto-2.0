@@ -5,6 +5,7 @@ CRUD operations for tasks and calendar events using async SQLAlchemy.
 """
 
 import json
+import logging
 from datetime import date, datetime, timedelta
 from typing import Any, List, Optional, cast
 
@@ -13,9 +14,11 @@ from sqlalchemy.exc import OperationalError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlmodel import select
 
+logger = logging.getLogger(__name__)
+
 from app.core.time import utcnow
 from app.modules.organization.authorization import EffectiveAccess
-from app.modules.tasks.focus_models import TaskActivity
+from app.modules.tasks.focus_models import TaskActivity, TaskFocusPlan
 from app.modules.organization.models import OperationalResponsibility
 from app.modules.tasks.models import (
     BoardColumn,
@@ -104,10 +107,10 @@ def validate_task_transition(current_status: str, next_status: str) -> None:
         )
 
 
-def _approval_snapshot(task: Task) -> str:
-    """Capture the business fields evaluated by a reviewer."""
+def _approval_snapshot(task: Task, operational_snapshot: Optional[dict] = None) -> str:
+    """Capture the business fields and operational evaluation evaluated by a reviewer."""
 
-    return serialize_json_field({
+    payload = {
         "task_id": task.id,
         "title": task.title,
         "description": task.description,
@@ -123,7 +126,11 @@ def _approval_snapshot(task: Task) -> str:
         "tags": deserialize_json_field(task.tags, []),
         "assignees": deserialize_json_field(task.assignees, []),
         "subtasks": deserialize_json_field(task.subtasks, []),
-    }) or "{}"
+    }
+    if operational_snapshot:
+        payload["operational_evaluation"] = operational_snapshot
+        payload["operational_fingerprint"] = operational_snapshot.get("operational_fingerprint", "")
+    return serialize_json_field(payload) or "{}"
 
 
 async def _get_approval_request(
@@ -1430,6 +1437,52 @@ async def get_redistribution_suggestions(
     return suggestions
 
 
+async def _record_autonomous_task_activity(
+    db: AsyncSession,
+    *,
+    company_id: int,
+    task_id: int,
+    actor_id: str,
+    event_type: str,
+    payload: Optional[str] = None,
+    source_client: str = "web",
+) -> bool:
+    """Record an audit event in an independent session so it survives a business transaction rollback."""
+    bind = getattr(db, "bind", None)
+    if bind is None:
+        try:
+            bind = db.get_bind()
+        except Exception:
+            bind = None
+
+    if bind is None:
+        logger.error(
+            "Falha de auditoria autônoma: bind de banco de dados não disponível para a tarefa %s (evento=%s, empresa=%s)",
+            task_id, event_type, company_id,
+        )
+        return False
+
+    try:
+        async with AsyncSession(bind=bind, expire_on_commit=False) as audit_session:
+            audit_session.add(TaskActivity(
+                company_id=company_id,
+                task_id=task_id,
+                actor_id=actor_id,
+                event_type=event_type,
+                source_client=source_client,
+                payload=payload,
+                created_at=utcnow(),
+            ))
+            await audit_session.commit()
+            return True
+    except Exception as exc:
+        logger.error(
+            "Falha ao persistir auditoria autônoma para a tarefa %s (evento=%s, empresa=%s): %s",
+            task_id, event_type, company_id, exc.__class__.__name__,
+        )
+        return False
+
+
 async def submit_task_for_review(
     db: AsyncSession,
     task_id: int,
@@ -1439,6 +1492,7 @@ async def submit_task_for_review(
     actor_team_id: Optional[str] = None,
     actor_role: Optional[str] = None,
     actor_teams: Optional[List[str]] = None,
+    actor_is_superuser: bool = False,
     organization_access: Optional[EffectiveAccess] = None,
 ) -> Optional[Task]:
     """Move a task into supervisory review without changing its Kanban lane."""
@@ -1468,6 +1522,21 @@ async def submit_task_for_review(
     task.approval_reason = None
     task.updated_at = now
     task.version = submitted_task_version
+
+    actor_dict = {
+        "id": actor_id,
+        "role": actor_role or "member",
+        "team_ids": actor_teams or [],
+        "is_superuser": bool(actor_is_superuser),
+        "organization_access": organization_access,
+    }
+    from app.modules.tasks.resource_service import capture_task_operational_snapshot
+    operational_snapshot = await capture_task_operational_snapshot(
+        db, company_id, actor_dict, task.id
+    )
+    if operational_snapshot and operational_snapshot.get("links_count", 0) == 0:
+        operational_snapshot = None
+
     request = ApprovalRequest(
         company_id=company_id,
         task_id=task.id,
@@ -1475,7 +1544,7 @@ async def submit_task_for_review(
         state="pending",
         requested_by=actor_id,
         requested_at=now,
-        snapshot=_approval_snapshot(task),
+        snapshot=_approval_snapshot(task, operational_snapshot=operational_snapshot),
         created_at=now,
         updated_at=now,
     )
@@ -1507,6 +1576,7 @@ async def decide_task_approval(
     *,
     actor_id: Optional[str],
     actor_role: Optional[str] = None,
+    actor_is_superuser: bool = False,
     organization_access: Optional[EffectiveAccess] = None,
 ) -> Optional[Task]:
     """Apply an explicit supervisory decision to a pending task review."""
@@ -1558,6 +1628,70 @@ async def decide_task_approval(
             raise ValueError("A tarefa não está aguardando uma decisão.")
         if decision == "changes_requested" and len(clean_reason or "") < 3:
             raise ValueError("Informe o motivo dos ajustes solicitados.")
+
+        if decision == "approve":
+            from app.modules.tasks.resource_service import capture_task_operational_snapshot
+            reviewer_actor = {
+                "id": actor_id,
+                "role": actor_role or "member",
+                "team_ids": [],
+                "is_superuser": bool(actor_is_superuser),
+                "organization_access": organization_access,
+            }
+            current_operational = await capture_task_operational_snapshot(
+                db, company_id, reviewer_actor, task.id
+            )
+            snapshot_data = deserialize_json_field(approval_request.snapshot, {})
+            snapshot_operational = snapshot_data.get("operational_evaluation")
+            snapshot_fingerprint = snapshot_data.get("operational_fingerprint") or (
+                snapshot_operational.get("operational_fingerprint") if isinstance(snapshot_operational, dict) else None
+            )
+
+            has_operational_resources = (
+                current_operational.get("links_count", 0) > 0
+                or snapshot_operational is not None
+            )
+
+            if has_operational_resources:
+                if not snapshot_fingerprint:
+                    raise TaskWorkflowConflict(
+                        "A solicitação de revisão possui vínculos operacionais que não foram verificados no momento do envio. Reenvie para revisão antes de aprovar."
+                    )
+                if current_operational.get("access_error"):
+                    raise TaskWorkflowConflict(
+                        f"Não foi possível revalidar os dados operacionais: {current_operational['access_error']}. "
+                        "A aprovação requer acesso válido aos recursos vinculados."
+                    )
+                # Check for partial evaluation (S03)
+                facts = current_operational.get("facts", [])
+                if any(isinstance(f, dict) and f.get("metrics", {}).get("is_partial") for f in facts):
+                    raise TaskWorkflowConflict(
+                        "A conferência operacional está parcial devido ao volume exceder o limite de 1.000 lançamentos. Estreite o período para conferência integral antes de aprovar."
+                    )
+                if current_operational.get("operational_fingerprint") != snapshot_fingerprint:
+                    try:
+                        await _record_autonomous_task_activity(
+                            db,
+                            company_id=company_id,
+                            task_id=task.id,
+                            actor_id=actor_id or "system",
+                            event_type="approval_blocked_data_stale",
+                            source_client="web",
+                            payload=serialize_json_field({
+                                "request_id": approval_request.id,
+                                "submitted_fingerprint": snapshot_fingerprint,
+                                "current_fingerprint": current_operational.get("operational_fingerprint"),
+                            }),
+                        )
+                    except Exception as audit_err:
+                        logger.error(
+                            "Falha ao acionar auditoria autônoma na recusa de aprovação (tarefa=%s): %s",
+                            task.id, audit_err.__class__.__name__,
+                        )
+                    raise TaskWorkflowConflict(
+                        "Os dados operacionais vinculados foram alterados após o envio para revisão. É necessária uma nova conferência antes da aprovação."
+                    )
+
         next_state = "approved" if decision == "approve" else "changes_requested"
         event_type = "task_approved" if decision == "approve" else "task_changes_requested"
     else:
@@ -2232,6 +2366,208 @@ async def delete_task_dependency(
     return True
 
 
+async def ensure_task_criteria_normalized(
+    db: AsyncSession,
+    company_id: int,
+    task: Task,
+) -> None:
+    """Ensure legacy JSON completion criteria and subtasks are normalized to TaskChecklistItem.
+
+    Idempotent: merges missing items without duplicating, reconciling mandatory requirements
+    and preserving known authorship/completion status. Handles distinct IDs with identical
+    titles without dropping criteria. Never treats a database error as a successful migration.
+    """
+    try:
+        existing_result = await db.execute(
+            select(TaskChecklistItem)
+            .where(
+                TaskChecklistItem.company_id == company_id,
+                TaskChecklistItem.task_id == task.id,
+            )
+            .order_by(TaskChecklistItem.position, TaskChecklistItem.id)
+        )
+        existing_items = list(existing_result.scalars().all())
+    except OperationalError as exc:
+        if "task_checklist_items" in str(exc).lower():
+            return
+        raise
+
+    matched_existing_ids: set[int] = set()
+    next_position = max((item.position for item in existing_items), default=-1) + 1
+    items_to_add: list[TaskChecklistItem] = []
+    now = utcnow()
+
+    def find_unmatched_existing(crit_raw_id: Any, title: str) -> Optional[TaskChecklistItem]:
+        if crit_raw_id is not None:
+            try:
+                int_id = int(crit_raw_id)
+                for it in existing_items:
+                    if it.id is not None and it.id == int_id and it.id not in matched_existing_ids:
+                        return it
+            except (ValueError, TypeError):
+                pass
+        for it in existing_items:
+            if it not in items_to_add and it.id not in matched_existing_ids and it.title.strip().casefold() == title.casefold():
+                return it
+        return None
+
+    # 1. Inspect TaskFocusPlan completion criteria
+    try:
+        plan_result = await db.execute(
+            select(TaskFocusPlan).where(
+                TaskFocusPlan.company_id == company_id,
+                TaskFocusPlan.task_id == task.id,
+            )
+        )
+        plan = plan_result.scalars().first()
+        if plan and plan.completion_criteria and plan.completion_criteria != "[]":
+            legacy_criteria = deserialize_json_field(plan.completion_criteria, [])
+            if isinstance(legacy_criteria, list):
+                for crit in legacy_criteria:
+                    if not isinstance(crit, dict):
+                        continue
+                    title = " ".join(str(crit.get("title") or "").split())
+                    if not title:
+                        continue
+                    required = bool(crit.get("required", True))
+                    completed = bool(crit.get("completed", False))
+                    completed_by = str(crit.get("completed_by")) if crit.get("completed_by") else None
+                    completed_at = None
+                    if crit.get("completed_at"):
+                        try:
+                            completed_at = datetime.fromisoformat(str(crit["completed_at"]))
+                        except (ValueError, TypeError):
+                            completed_at = None
+                    if completed and not completed_at:
+                        completed_at = now
+
+                    matched_item = find_unmatched_existing(crit.get("id"), title)
+                    if matched_item is not None:
+                        if matched_item.id is not None:
+                            matched_existing_ids.add(matched_item.id)
+                        changed = False
+                        # Reconcile required: mandatory status must never be lost
+                        if required and not matched_item.required:
+                            matched_item.required = True
+                            changed = True
+                        # Conservative treatment for completion: if legacy required item is pending, it must not be prematurely marked done
+                        if required and not completed and matched_item.completed:
+                            matched_item.completed = False
+                            matched_item.completed_by = None
+                            matched_item.completed_at = None
+                            changed = True
+                        elif completed and not matched_item.completed:
+                            matched_item.completed = True
+                            if completed_by:
+                                matched_item.completed_by = completed_by
+                            if completed_at:
+                                matched_item.completed_at = completed_at
+                            changed = True
+                        # Preserve known historical authorship and timestamps without fabricating
+                        if not matched_item.completed_by and completed_by:
+                            matched_item.completed_by = completed_by
+                            changed = True
+                        if not matched_item.completed_at and completed_at:
+                            matched_item.completed_at = completed_at
+                            changed = True
+                        if changed:
+                            matched_item.updated_at = now
+                            db.add(matched_item)
+                    else:
+                        new_item = TaskChecklistItem(
+                            company_id=company_id,
+                            task_id=task.id,
+                            title=title,
+                            position=next_position,
+                            required=required,
+                            completed=completed,
+                            completed_by=completed_by,
+                            completed_at=completed_at,
+                            created_at=now,
+                            updated_at=now,
+                        )
+                        items_to_add.append(new_item)
+                        existing_items.append(new_item)
+                        next_position += 1
+            # Mark legacy JSON criteria as migrated so renamed or deleted items are not resurrected
+            plan.completion_criteria = "[]"
+            plan.updated_at = now
+            db.add(plan)
+    except OperationalError as exc:
+        if "task_focus_plans" not in str(exc).lower():
+            raise
+
+    # 2. Inspect legacy subtasks on Task
+    legacy_subtasks = deserialize_json_field(task.subtasks, []) if getattr(task, "subtasks", None) else []
+    if isinstance(legacy_subtasks, list) and legacy_subtasks:
+        for subtask in legacy_subtasks:
+            if not isinstance(subtask, dict):
+                continue
+            title = " ".join(str(subtask.get("title") or "").split())
+            if not title:
+                continue
+            completed = bool(subtask.get("completed", False))
+            completed_by = str(subtask.get("completed_by")) if subtask.get("completed_by") else None
+            completed_at = None
+            if completed:
+                completed_at = now
+
+            matched_item = find_unmatched_existing(subtask.get("id"), title)
+            if matched_item is not None:
+                if matched_item.id is not None:
+                    matched_existing_ids.add(matched_item.id)
+                changed = False
+                if not matched_item.required:
+                    matched_item.required = True
+                    changed = True
+                if not completed and matched_item.completed:
+                    matched_item.completed = False
+                    matched_item.completed_by = None
+                    matched_item.completed_at = None
+                    changed = True
+                elif completed and not matched_item.completed:
+                    matched_item.completed = True
+                    if completed_by:
+                        matched_item.completed_by = completed_by
+                    if completed_at:
+                        matched_item.completed_at = completed_at
+                    changed = True
+                if not matched_item.completed_by and completed_by:
+                    matched_item.completed_by = completed_by
+                    changed = True
+                if not matched_item.completed_at and completed_at:
+                    matched_item.completed_at = completed_at
+                    changed = True
+                if changed:
+                    matched_item.updated_at = now
+                    db.add(matched_item)
+            else:
+                new_item = TaskChecklistItem(
+                    company_id=company_id,
+                    task_id=task.id,
+                    title=title,
+                    position=next_position,
+                    required=True,
+                    completed=completed,
+                    completed_by=completed_by,
+                    completed_at=completed_at,
+                    created_at=now,
+                    updated_at=now,
+                )
+                items_to_add.append(new_item)
+                existing_items.append(new_item)
+                next_position += 1
+        # Clear legacy subtasks once migrated
+        task.subtasks = "[]"
+        task.updated_at = now
+        db.add(task)
+
+    if items_to_add:
+        for item in items_to_add:
+            db.add(item)
+    await db.flush()
+
+
 async def assert_task_completion_ready(
     db: AsyncSession,
     company_id: int,
@@ -2239,7 +2575,10 @@ async def assert_task_completion_ready(
 ) -> None:
     """Enforce persisted checklist, evidence and prerequisite gates for completion."""
     task = await get_task_by_id(db, task_id, company_id)
-    if task and task.requires_evidence:
+    if not task:
+        return
+    await ensure_task_criteria_normalized(db, company_id, task)
+    if task.requires_evidence:
         has_evidence = bool(
             (task.evidence_text and task.evidence_text.strip())
             or (task.evidence_url and task.evidence_url.strip())

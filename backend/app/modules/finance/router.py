@@ -143,11 +143,12 @@ async def list_postings(
     end_date: Optional[date] = None,
     offset: int = 0,
     limit: int = 50,
+    date_basis: Optional[str] = "due_date",
     session: AsyncSession = Depends(get_async_session)
 ):
     company_id = request.state.company["id"]
     postings = await FinanceService.list_postings(
-        session, company_id, status, type, start_date, end_date, offset, limit
+        session, company_id, status, type, start_date, end_date, offset, limit, date_basis=date_basis
     )
     category_map = await FinanceService.get_category_map(session, company_id)
     return [_map_to_schema(p, category_map) for p in postings]

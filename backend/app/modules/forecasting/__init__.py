@@ -65,6 +65,14 @@ from .elasticity import (
     PriceElasticityResult,
     estimate_price_elasticity,
 )
+from .consultative import (
+    BacktestQualitySummary,
+    DemandForecastContract,
+    DemandObservationType,
+    ForecastReadinessStatus,
+    ForecastingConsultativeAdapter,
+    QuantileDistribution,
+)
 
 __all__ = [
     "ABC_XYZ_SERVICE_LEVEL_MAP",
@@ -119,4 +127,10 @@ __all__ = [
     "PlannedPromotion",
     "PriceElasticityResult",
     "estimate_price_elasticity",
+    "BacktestQualitySummary",
+    "DemandForecastContract",
+    "DemandObservationType",
+    "ForecastReadinessStatus",
+    "ForecastingConsultativeAdapter",
+    "QuantileDistribution",
 ]

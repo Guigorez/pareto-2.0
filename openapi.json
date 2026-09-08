@@ -4930,6 +4930,146 @@
         "title": "ElasticitySummary",
         "type": "object"
       },
+      "ExecutionAction": {
+        "description": "A concrete executable or blocked action in the execution panel.",
+        "properties": {
+          "blocked_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Blocked Reason"
+          },
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "is_executable": {
+            "title": "Is Executable",
+            "type": "boolean"
+          },
+          "navigation_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Navigation Url"
+          },
+          "parameters": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Parameters"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "title",
+          "is_executable"
+        ],
+        "title": "ExecutionAction",
+        "type": "object"
+      },
+      "ExecutionFinding": {
+        "description": "A deterministic verification result against linked operational data.",
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "deep_link": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Deep Link"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "resource_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Resource Id"
+          },
+          "resource_type": {
+            "title": "Resource Type",
+            "type": "string"
+          },
+          "severity": {
+            "enum": [
+              "info",
+              "warning",
+              "critical"
+            ],
+            "title": "Severity",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "confirmed",
+              "suspect",
+              "insufficient_info"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "suggested_action": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Suggested Action"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "severity",
+          "status",
+          "title",
+          "message",
+          "resource_type"
+        ],
+        "title": "ExecutionFinding",
+        "type": "object"
+      },
       "ExportPurchaseRequest": {
         "properties": {
           "year": {
@@ -9943,6 +10083,17 @@
               }
             ],
             "title": "Url"
+          },
+          "user_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "User Id"
           }
         },
         "required": [
@@ -10102,6 +10253,27 @@
         "title": "OperationChatRealtimeSession",
         "type": "object"
       },
+      "OperationNoteCountsResponse": {
+        "properties": {
+          "categories": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Categories",
+            "type": "object"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "total",
+          "categories"
+        ],
+        "title": "OperationNoteCountsResponse",
+        "type": "object"
+      },
       "OperationNoteCreate": {
         "properties": {
           "category": {
@@ -10115,6 +10287,18 @@
             ],
             "title": "Category",
             "type": "string"
+          },
+          "client_id": {
+            "anyOf": [
+              {
+                "maxLength": 100,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Client Id"
           },
           "content": {
             "maxLength": 4000,
@@ -10136,6 +10320,17 @@
       },
       "OperationNoteResponse": {
         "properties": {
+          "author_avatar": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Author Avatar"
+          },
           "author_id": {
             "title": "Author Id",
             "type": "string"
@@ -10156,19 +10351,35 @@
             "title": "Category",
             "type": "string"
           },
+          "client_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Client Id"
+          },
           "content": {
             "title": "Content",
             "type": "string"
           },
           "created_at": {
-            "format": "date-time",
-            "title": "Created At",
-            "type": "string"
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created At"
           },
           "edited_at": {
             "anyOf": [
               {
-                "format": "date-time",
                 "type": "string"
               },
               {
@@ -10251,6 +10462,57 @@
           }
         },
         "title": "OperationSubmitReviewRequest",
+        "type": "object"
+      },
+      "OperationalFactSummary": {
+        "description": "Aggregate factual snapshot from an authorized domain adapter.",
+        "properties": {
+          "access_granted": {
+            "default": true,
+            "title": "Access Granted",
+            "type": "boolean"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          },
+          "fingerprint": {
+            "title": "Fingerprint",
+            "type": "string"
+          },
+          "metrics": {
+            "additionalProperties": true,
+            "title": "Metrics",
+            "type": "object"
+          },
+          "queried_at": {
+            "format": "date-time",
+            "title": "Queried At",
+            "type": "string"
+          },
+          "resource_type": {
+            "title": "Resource Type",
+            "type": "string"
+          },
+          "summary_text": {
+            "title": "Summary Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "resource_type",
+          "queried_at",
+          "fingerprint",
+          "summary_text"
+        ],
+        "title": "OperationalFactSummary",
         "type": "object"
       },
       "OrganizationFunctionCreate": {
@@ -10422,72 +10684,6 @@
           "responsibility_assignments"
         ],
         "title": "OrganizationOverviewResponse",
-        "type": "object"
-      },
-      "PermissionResponse": {
-        "properties": {
-          "can_delete": {
-            "default": false,
-            "title": "Can Delete",
-            "type": "boolean"
-          },
-          "can_edit": {
-            "default": false,
-            "title": "Can Edit",
-            "type": "boolean"
-          },
-          "can_view": {
-            "default": false,
-            "title": "Can View",
-            "type": "boolean"
-          },
-          "id": {
-            "title": "Id",
-            "type": "integer"
-          },
-          "resource": {
-            "title": "Resource",
-            "type": "string"
-          },
-          "role_id": {
-            "title": "Role Id",
-            "type": "integer"
-          }
-        },
-        "required": [
-          "resource",
-          "id",
-          "role_id"
-        ],
-        "title": "PermissionResponse",
-        "type": "object"
-      },
-      "PermissionSchema": {
-        "properties": {
-          "can_delete": {
-            "default": false,
-            "title": "Can Delete",
-            "type": "boolean"
-          },
-          "can_edit": {
-            "default": false,
-            "title": "Can Edit",
-            "type": "boolean"
-          },
-          "can_view": {
-            "default": false,
-            "title": "Can View",
-            "type": "boolean"
-          },
-          "resource": {
-            "title": "Resource",
-            "type": "string"
-          }
-        },
-        "required": [
-          "resource"
-        ],
-        "title": "PermissionSchema",
         "type": "object"
       },
       "PlanItemCreate": {
@@ -15676,103 +15872,6 @@
         "title": "RoleAssignmentCreate",
         "type": "object"
       },
-      "RoleCreate": {
-        "properties": {
-          "description": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Description"
-          },
-          "name": {
-            "title": "Name",
-            "type": "string"
-          },
-          "permissions": {
-            "default": [],
-            "items": {
-              "$ref": "#/components/schemas/PermissionSchema"
-            },
-            "title": "Permissions",
-            "type": "array"
-          }
-        },
-        "required": [
-          "name"
-        ],
-        "title": "RoleCreate",
-        "type": "object"
-      },
-      "RoleResponse": {
-        "properties": {
-          "description": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Description"
-          },
-          "id": {
-            "title": "Id",
-            "type": "integer"
-          },
-          "name": {
-            "title": "Name",
-            "type": "string"
-          },
-          "permissions": {
-            "default": [],
-            "items": {
-              "$ref": "#/components/schemas/PermissionResponse"
-            },
-            "title": "Permissions",
-            "type": "array"
-          }
-        },
-        "required": [
-          "id",
-          "name"
-        ],
-        "title": "RoleResponse",
-        "type": "object"
-      },
-      "RoleUpdate": {
-        "properties": {
-          "description": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Description"
-          },
-          "name": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Name"
-          }
-        },
-        "title": "RoleUpdate",
-        "type": "object"
-      },
       "SOPBatchAdjustTargetsRequest": {
         "properties": {
           "end_month": {
@@ -19678,6 +19777,122 @@
         "title": "TaskEvidenceRegister",
         "type": "object"
       },
+      "TaskEvidenceState": {
+        "description": "Tripartite evidence state separating user, system and supervisor.",
+        "properties": {
+          "review_status": {
+            "additionalProperties": true,
+            "title": "Review Status",
+            "type": "object"
+          },
+          "system_observation": {
+            "additionalProperties": true,
+            "title": "System Observation",
+            "type": "object"
+          },
+          "user_evidence": {
+            "additionalProperties": true,
+            "title": "User Evidence",
+            "type": "object"
+          }
+        },
+        "title": "TaskEvidenceState",
+        "type": "object"
+      },
+      "TaskExecutionContextResponse": {
+        "description": "Complete execution context for human and assisted task fulfillment.",
+        "properties": {
+          "checklist": {
+            "items": {
+              "$ref": "#/components/schemas/TaskContextChecklistItem"
+            },
+            "title": "Checklist",
+            "type": "array"
+          },
+          "company_id": {
+            "title": "Company Id",
+            "type": "integer"
+          },
+          "context_version": {
+            "default": "4.0-pilot",
+            "title": "Context Version",
+            "type": "string"
+          },
+          "evidence_state": {
+            "$ref": "#/components/schemas/TaskEvidenceState"
+          },
+          "findings": {
+            "items": {
+              "$ref": "#/components/schemas/ExecutionFinding"
+            },
+            "title": "Findings",
+            "type": "array"
+          },
+          "generated_at": {
+            "format": "date-time",
+            "title": "Generated At",
+            "type": "string"
+          },
+          "is_stale": {
+            "default": false,
+            "title": "Is Stale",
+            "type": "boolean"
+          },
+          "next_action": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ExecutionAction"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "objective": {
+            "title": "Objective",
+            "type": "string"
+          },
+          "operational_facts": {
+            "items": {
+              "$ref": "#/components/schemas/OperationalFactSummary"
+            },
+            "title": "Operational Facts",
+            "type": "array"
+          },
+          "pending_summary": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Pending Summary",
+            "type": "object"
+          },
+          "resource_links": {
+            "items": {
+              "$ref": "#/components/schemas/TaskResourceLinkResponse"
+            },
+            "title": "Resource Links",
+            "type": "array"
+          },
+          "task_id": {
+            "title": "Task Id",
+            "type": "integer"
+          },
+          "task_version": {
+            "title": "Task Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "generated_at",
+          "task_id",
+          "task_version",
+          "company_id",
+          "objective",
+          "evidence_state"
+        ],
+        "title": "TaskExecutionContextResponse",
+        "type": "object"
+      },
       "TaskFocusPlanResponse": {
         "properties": {
           "completion_criteria": {
@@ -19881,6 +20096,112 @@
           "generated_at"
         ],
         "title": "TaskRedistributionSuggestionResponse",
+        "type": "object"
+      },
+      "TaskResourceLinkCreate": {
+        "description": "Payload to attach an operational resource to a task.",
+        "properties": {
+          "parameters": {
+            "additionalProperties": true,
+            "title": "Parameters",
+            "type": "object"
+          },
+          "purpose": {
+            "default": "verification",
+            "maxLength": 64,
+            "title": "Purpose",
+            "type": "string"
+          },
+          "resource_id": {
+            "anyOf": [
+              {
+                "maxLength": 128,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Resource Id"
+          },
+          "resource_type": {
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Resource Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "resource_type"
+        ],
+        "title": "TaskResourceLinkCreate",
+        "type": "object"
+      },
+      "TaskResourceLinkResponse": {
+        "description": "Persisted operational resource link.",
+        "properties": {
+          "company_id": {
+            "title": "Company Id",
+            "type": "integer"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "created_by": {
+            "title": "Created By",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "parameters": {
+            "additionalProperties": true,
+            "title": "Parameters",
+            "type": "object"
+          },
+          "purpose": {
+            "title": "Purpose",
+            "type": "string"
+          },
+          "resource_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Resource Id"
+          },
+          "resource_type": {
+            "title": "Resource Type",
+            "type": "string"
+          },
+          "task_id": {
+            "title": "Task Id",
+            "type": "integer"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "task_id",
+          "company_id",
+          "resource_type",
+          "purpose",
+          "created_by",
+          "created_at",
+          "updated_at"
+        ],
+        "title": "TaskResourceLinkResponse",
         "type": "object"
       },
       "TaskResponse": {
@@ -21894,6 +22215,137 @@
           }
         },
         "summary": "Add Ads Group Item",
+        "tags": [
+          "ADS / Marketing",
+          "ADS / Marketing"
+        ]
+      }
+    },
+    "/api/v1/ads/guidance": {
+      "get": {
+        "description": "Consulta orientações operacionais verificáveis de ADS para um ou mais SKUs.\n\nConecta estoque físico, lacunas de abastecimento de importação, casos operacionais,\ninvalidações determinísticas e governança de dados (Gates GF e GR).",
+        "operationId": "get_ads_guidance_api_v1_ads_guidance_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "product_sku",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Product Sku"
+            }
+          },
+          {
+            "in": "query",
+            "name": "channel",
+            "required": false,
+            "schema": {
+              "default": "geral",
+              "title": "Channel",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "period",
+            "required": false,
+            "schema": {
+              "default": "2026-09",
+              "title": "Period",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Obter orientações operacionais de ADS por SKU",
+        "tags": [
+          "ADS / Marketing",
+          "ADS / Marketing"
+        ]
+      }
+    },
+    "/api/v1/ads/guidance/{sku}": {
+      "get": {
+        "description": "Consulta orientação operacional de ADS detalhada para um SKU específico.",
+        "operationId": "get_ads_guidance_for_sku_api_v1_ads_guidance__sku__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "sku",
+            "required": true,
+            "schema": {
+              "title": "Sku",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "channel",
+            "required": false,
+            "schema": {
+              "default": "geral",
+              "title": "Channel",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "period",
+            "required": false,
+            "schema": {
+              "default": "2026-09",
+              "title": "Period",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Obter orientação operacional de ADS para um SKU específico",
         "tags": [
           "ADS / Marketing",
           "ADS / Marketing"
@@ -25655,6 +26107,23 @@
               "title": "Limit",
               "type": "integer"
             }
+          },
+          {
+            "in": "query",
+            "name": "date_basis",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": "due_date",
+              "title": "Date Basis"
+            }
           }
         ],
         "responses": {
@@ -28538,7 +29007,7 @@
     },
     "/api/v1/notifications": {
       "get": {
-        "description": "Return all notifications, unread first, limited to 50.",
+        "description": "Return notifications for the current user and company broadcast, unread first.",
         "operationId": "list_notifications_api_v1_notifications_get",
         "responses": {
           "200": {
@@ -28596,7 +29065,7 @@
     },
     "/api/v1/notifications/read-all": {
       "delete": {
-        "description": "Mark all notifications as read.",
+        "description": "Mark all notifications as read for current user and company broadcast.",
         "operationId": "mark_all_read_api_v1_notifications_read_all_delete",
         "responses": {
           "200": {
@@ -28616,7 +29085,7 @@
     },
     "/api/v1/notifications/{notification_id}/read": {
       "patch": {
-        "description": "Mark a single notification as read.",
+        "description": "Mark a single notification as read for the user or company.",
         "operationId": "mark_read_api_v1_notifications__notification_id__read_patch",
         "parameters": [
           {
@@ -31261,6 +31730,72 @@
               "title": "Operation Id",
               "type": "integer"
             }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 500,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Buscar notas anteriores a este ID",
+            "in": "query",
+            "name": "before_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Buscar notas anteriores a este ID",
+              "title": "Before Id"
+            }
+          },
+          {
+            "description": "Buscar notas a partir deste ID inclusive",
+            "in": "query",
+            "name": "since_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Buscar notas a partir deste ID inclusive",
+              "title": "Since Id"
+            }
+          },
+          {
+            "description": "Filtrar por assunto",
+            "in": "query",
+            "name": "category",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Filtrar por assunto",
+              "title": "Category"
+            }
           }
         ],
         "responses": {
@@ -31341,6 +31876,49 @@
           }
         },
         "summary": "Create Note",
+        "tags": [
+          "Purchase Operations",
+          "Purchase Operations"
+        ]
+      }
+    },
+    "/api/v1/purchase/operations/{operation_id}/notes/counts": {
+      "get": {
+        "operationId": "get_notes_counts_api_v1_purchase_operations__operation_id__notes_counts_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "operation_id",
+            "required": true,
+            "schema": {
+              "title": "Operation Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperationNoteCountsResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Notes Counts",
         "tags": [
           "Purchase Operations",
           "Purchase Operations"
@@ -32559,235 +33137,6 @@
         "summary": "Update Ticket",
         "tags": [
           "RMA / Assistência Técnica"
-        ]
-      }
-    },
-    "/api/v1/roles/": {
-      "get": {
-        "operationId": "list_roles_api_v1_roles__get",
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "items": {
-                    "$ref": "#/components/schemas/RoleResponse"
-                  },
-                  "title": "Response List Roles Api V1 Roles  Get",
-                  "type": "array"
-                }
-              }
-            },
-            "description": "Successful Response"
-          }
-        },
-        "summary": "List Roles",
-        "tags": [
-          "Roles"
-        ]
-      },
-      "post": {
-        "operationId": "create_role_api_v1_roles__post",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/RoleCreate"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "201": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/RoleResponse"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "Create Role",
-        "tags": [
-          "Roles"
-        ]
-      }
-    },
-    "/api/v1/roles/resources": {
-      "get": {
-        "operationId": "list_resources_api_v1_roles_resources_get",
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            },
-            "description": "Successful Response"
-          }
-        },
-        "summary": "List Resources",
-        "tags": [
-          "Roles"
-        ]
-      }
-    },
-    "/api/v1/roles/{role_id}": {
-      "delete": {
-        "operationId": "delete_role_api_v1_roles__role_id__delete",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "role_id",
-            "required": true,
-            "schema": {
-              "title": "Role Id",
-              "type": "integer"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "Delete Role",
-        "tags": [
-          "Roles"
-        ]
-      },
-      "put": {
-        "operationId": "update_role_api_v1_roles__role_id__put",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "role_id",
-            "required": true,
-            "schema": {
-              "title": "Role Id",
-              "type": "integer"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/RoleUpdate"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/RoleResponse"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "Update Role",
-        "tags": [
-          "Roles"
-        ]
-      }
-    },
-    "/api/v1/roles/{role_id}/permissions": {
-      "put": {
-        "operationId": "update_permissions_api_v1_roles__role_id__permissions_put",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "role_id",
-            "required": true,
-            "schema": {
-              "title": "Role Id",
-              "type": "integer"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "items": {
-                  "$ref": "#/components/schemas/PermissionSchema"
-                },
-                "title": "Permissions",
-                "type": "array"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/RoleResponse"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "Update Permissions",
-        "tags": [
-          "Roles"
         ]
       }
     },
@@ -37961,6 +38310,92 @@
         ]
       }
     },
+    "/api/v1/tasks/{task_id}/execution-checks": {
+      "post": {
+        "description": "Rerun deterministic domain checks and return the refreshed execution context.",
+        "operationId": "task_execution_checks_api_v1_tasks__task_id__execution_checks_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "task_id",
+            "required": true,
+            "schema": {
+              "title": "Task Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TaskExecutionContextResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Task Execution Checks",
+        "tags": [
+          "Tasks Focus"
+        ]
+      }
+    },
+    "/api/v1/tasks/{task_id}/execution-context": {
+      "get": {
+        "description": "Return the complete typed execution context with operational facts and findings.",
+        "operationId": "task_execution_context_api_v1_tasks__task_id__execution_context_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "task_id",
+            "required": true,
+            "schema": {
+              "title": "Task Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TaskExecutionContextResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Task Execution Context",
+        "tags": [
+          "Tasks Focus"
+        ]
+      }
+    },
     "/api/v1/tasks/{task_id}/focus-plan": {
       "get": {
         "operationId": "get_focus_plan_api_v1_tasks__task_id__focus_plan_get",
@@ -38091,6 +38526,151 @@
           }
         },
         "summary": "Suggest Focus Plan",
+        "tags": [
+          "Tasks Focus"
+        ]
+      }
+    },
+    "/api/v1/tasks/{task_id}/resource-links": {
+      "get": {
+        "operationId": "list_resource_links_api_v1_tasks__task_id__resource_links_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "task_id",
+            "required": true,
+            "schema": {
+              "title": "Task Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/TaskResourceLinkResponse"
+                  },
+                  "title": "Response List Resource Links Api V1 Tasks  Task Id  Resource Links Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Resource Links",
+        "tags": [
+          "Tasks Focus"
+        ]
+      },
+      "post": {
+        "operationId": "create_resource_link_api_v1_tasks__task_id__resource_links_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "task_id",
+            "required": true,
+            "schema": {
+              "title": "Task Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TaskResourceLinkCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TaskResourceLinkResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create Resource Link",
+        "tags": [
+          "Tasks Focus"
+        ]
+      }
+    },
+    "/api/v1/tasks/{task_id}/resource-links/{link_id}": {
+      "delete": {
+        "operationId": "delete_resource_link_api_v1_tasks__task_id__resource_links__link_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "task_id",
+            "required": true,
+            "schema": {
+              "title": "Task Id",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "link_id",
+            "required": true,
+            "schema": {
+              "title": "Link Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Delete Resource Link",
         "tags": [
           "Tasks Focus"
         ]

@@ -200,6 +200,7 @@ async def _context_checklist(
     task: Task,
 ) -> list[dict[str, Any]]:
     """Prefer normalized criteria and gracefully project legacy subtasks."""
+    await task_service.ensure_task_criteria_normalized(db, company_id, task)
 
     items: list[TaskChecklistItem] = []
     try:
@@ -374,13 +375,26 @@ def _context_risks(task: Task, *, now: datetime) -> list[dict[str, str]]:
     return risks
 
 
-def _focus_plan_response(plan: TaskFocusPlan) -> dict:
+def _focus_plan_response(plan: TaskFocusPlan, checklist: Optional[list[dict[str, Any]]] = None) -> dict:
+    if checklist:
+        completion_criteria = [
+            {
+                "id": str(item.get("id") or f"crit-{idx + 1}"),
+                "title": item.get("title", ""),
+                "completed": bool(item.get("completed", False)),
+                "required": bool(item.get("required", True)),
+            }
+            for idx, item in enumerate(checklist)
+        ]
+    else:
+        completion_criteria = task_service.deserialize_json_field(plan.completion_criteria, [])
+
     return {
         "id": plan.id,
         "task_id": plan.task_id,
         "objective": plan.objective,
         "next_action": plan.next_action,
-        "completion_criteria": task_service.deserialize_json_field(plan.completion_criteria, []),
+        "completion_criteria": completion_criteria,
         "evidence": task_service.deserialize_json_field(plan.evidence, []),
         "source": plan.source,
         "version": plan.version,
@@ -389,6 +403,108 @@ def _focus_plan_response(plan: TaskFocusPlan) -> dict:
         "created_at": plan.created_at,
         "updated_at": plan.updated_at,
     }
+
+
+async def _sync_focus_criteria_to_checklist(
+    db: AsyncSession,
+    company_id: int,
+    task_id: int,
+    actor_id: str,
+    raw_criteria: list,
+    source: str = "manual",
+) -> None:
+    """Synchronize criteria into canonical TaskChecklistItem rows."""
+    try:
+        existing_result = await db.execute(
+            select(TaskChecklistItem)
+            .where(
+                TaskChecklistItem.company_id == company_id,
+                TaskChecklistItem.task_id == task_id,
+            )
+            .order_by(TaskChecklistItem.position, TaskChecklistItem.id)
+        )
+        existing_items = list(existing_result.scalars().all())
+    except OperationalError:
+        return
+
+    now = utcnow()
+    existing_by_id = {item.id: item for item in existing_items if item.id is not None}
+    existing_by_title = {item.title.strip().casefold(): item for item in existing_items}
+    matched_ids = set()
+
+    for index, raw_item in enumerate(raw_criteria):
+        item_data = raw_item.model_dump() if hasattr(raw_item, "model_dump") else raw_item
+        if not isinstance(item_data, dict):
+            continue
+        title = " ".join(str(item_data.get("title") or "").split())
+        if not title:
+            continue
+        required = bool(item_data.get("required", True))
+        completed = bool(item_data.get("completed", False))
+
+        raw_id = item_data.get("id")
+        matched: Optional[TaskChecklistItem] = None
+        if raw_id is not None:
+            try:
+                int_id = int(raw_id)
+                if int_id in existing_by_id:
+                    matched = existing_by_id[int_id]
+            except (ValueError, TypeError):
+                pass
+
+        if not matched and title.casefold() in existing_by_title:
+            matched = existing_by_title[title.casefold()]
+
+        if matched:
+            matched.title = title
+            # Procedural requirements cannot be demoted to optional by sync
+            matched.required = bool(matched.required or required)
+            matched.position = index
+            if completed and not matched.completed:
+                matched.completed = True
+                matched.completed_by = item_data.get("completed_by") or (actor_id if source != "migration" else None)
+                matched.completed_at = now
+            elif not completed and matched.completed:
+                matched.completed = False
+                matched.completed_by = None
+                matched.completed_at = None
+            matched.updated_at = now
+            matched_ids.add(matched.id)
+        else:
+            historical_by = item_data.get("completed_by") or (actor_id if (completed and source != "migration") else None)
+            historical_at = None
+            if item_data.get("completed_at"):
+                try:
+                    historical_at = datetime.fromisoformat(str(item_data["completed_at"]))
+                except (ValueError, TypeError):
+                    historical_at = None
+            if completed and not historical_at:
+                historical_at = now
+
+            new_item = TaskChecklistItem(
+                company_id=company_id,
+                task_id=task_id,
+                title=title,
+                position=index,
+                required=required,
+                completed=completed,
+                completed_by=historical_by,
+                completed_at=historical_at,
+                created_at=now,
+                updated_at=now,
+            )
+            db.add(new_item)
+            await db.flush()
+            matched_ids.add(new_item.id)
+
+    # Protect required procedural criteria from silent removal
+    if source != "ai" and source != "migration":
+        for item in existing_items:
+            if item.id not in matched_ids:
+                if not item.required:
+                    await db.delete(item)
+
+    await db.flush()
 
 
 async def _get_focus_plan(
@@ -439,7 +555,15 @@ async def get_task_focus_plan(
     if not task:
         raise LookupError("Task not found")
     plan = await _ensure_focus_plan(db, company_id, actor["id"], task)
-    return _focus_plan_response(plan)
+    checklist = await _context_checklist(db, company_id, task)
+    if not checklist and plan.completion_criteria and plan.completion_criteria != "[]":
+        legacy = task_service.deserialize_json_field(plan.completion_criteria, [])
+        if legacy:
+            await _sync_focus_criteria_to_checklist(
+                db, company_id, task_id, actor["id"], legacy, source="migration"
+            )
+            checklist = await _context_checklist(db, company_id, task)
+    return _focus_plan_response(plan, checklist=checklist)
 
 
 async def update_task_focus_plan(
@@ -465,10 +589,14 @@ async def update_task_focus_plan(
     if "next_action" in changes:
         plan.next_action = " ".join(str(changes["next_action"] or "").split()) or None
     if "completion_criteria" in changes:
-        plan.completion_criteria = task_service.serialize_json_field([
+        raw_list = [
             criterion.model_dump() if hasattr(criterion, "model_dump") else criterion
             for criterion in (changes["completion_criteria"] or [])
-        ]) or "[]"
+        ]
+        plan.completion_criteria = task_service.serialize_json_field(raw_list) or "[]"
+        await _sync_focus_criteria_to_checklist(
+            db, company_id, task_id, actor["id"], raw_list, source=changes.get("source") or plan.source
+        )
     if "evidence" in changes:
         plan.evidence = task_service.serialize_json_field([
             item.model_dump(mode="json") if hasattr(item, "model_dump") else item
@@ -494,7 +622,9 @@ async def update_task_focus_plan(
     ))
     await db.flush()
     await db.refresh(plan)
-    return _focus_plan_response(plan)
+    checklist = await _context_checklist(db, company_id, task)
+    return _focus_plan_response(plan, checklist=checklist)
+
 
 
 async def get_focus_state(
@@ -538,6 +668,7 @@ async def get_focus_state(
         active_task = await _get_visible_task(db, company_id, active.task_id, actor)
         if active_task:
             focus_plan = await _ensure_focus_plan(db, company_id, actor["id"], active_task)
+            active_checklist = await _context_checklist(db, company_id, active_task)
             active_response = {
                 "id": active.id,
                 "task_id": active.task_id,
@@ -545,7 +676,7 @@ async def get_focus_state(
                 "elapsed_seconds": max(0, int((utcnow() - active.started_at).total_seconds())),
                 "source_client": active.source_client,
                 "task": task_service.task_to_response(active_task),
-                "focus_plan": _focus_plan_response(focus_plan),
+                "focus_plan": _focus_plan_response(focus_plan, checklist=active_checklist),
             }
 
     return {
@@ -975,15 +1106,6 @@ async def complete_focus(
     if task.status == "blocked":
         raise ValueError("Desbloqueie a tarefa antes de concluí-la.")
     await _assert_completion_ready(db, company_id, task_id)
-    focus_plan = await _get_focus_plan(db, company_id, task_id)
-    if focus_plan:
-        criteria = task_service.deserialize_json_field(focus_plan.completion_criteria, [])
-        open_required = [
-            item for item in criteria
-            if isinstance(item, dict) and item.get("required", True) and not item.get("completed", False)
-        ]
-        if open_required:
-            raise ValueError("Verifique todos os critérios obrigatórios antes de concluir o foco.")
     now = utcnow()
     old_status = task.status
     task_service.validate_task_transition(old_status, "done")
@@ -1379,7 +1501,7 @@ async def get_task_context(
         "generated_at": now,
         "task": task_service.task_to_response(task),
         "task_version": task.version,
-        "focus_plan": _focus_plan_response(plan) if plan else None,
+        "focus_plan": _focus_plan_response(plan, checklist=checklist) if plan else None,
         "next_action": _checklist_next_action(checklist) or _context_next_action(task, plan),
         "subtasks": subtasks,
         "checklist": checklist,

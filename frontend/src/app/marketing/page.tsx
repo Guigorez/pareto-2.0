@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import Link from "next/link";
 import dynamic from "next/dynamic";
 import {
   Bar,
@@ -32,6 +33,7 @@ import {
   Search,
   ShoppingBag,
   ShoppingCart,
+  Sparkles,
   TrendingDown,
 } from "lucide-react";
 import {
@@ -40,6 +42,7 @@ import {
 } from "@/hooks/use-ads";
 import { MarketplaceCalendar } from "@/components/modules/marketing/MarketplaceCalendar";
 import { GuilherminaExecutiveInsights } from "@/components/modules/marketing/GuilherminaExecutiveInsights";
+import { AdsGuidancePanel } from "@/components/modules/marketing/AdsGuidancePanel";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Calendar } from "@/components/ui/calendar";
 import { Switch } from "@/components/ui/switch";
@@ -737,6 +740,17 @@ export default function MarketingPage() {
           </div>
 
           <div className="grid grid-cols-2 sm:flex sm:items-center gap-2 w-full sm:w-auto">
+            <Link href="/marketing/sandbox-modal" className="col-span-2 sm:col-span-1">
+              <Button
+                size="sm"
+                variant="outline"
+                className="w-full sm:w-auto min-h-11 sm:h-8 gap-1.5 px-3 text-xs font-semibold bg-primary/10 hover:bg-primary/20 text-primary border border-primary/25 shadow-2xs rounded-lg cursor-pointer"
+              >
+                <Sparkles className="w-3.5 h-3.5" />
+                <span>Sandbox Novo Modal IA</span>
+              </Button>
+            </Link>
+
             <Popover open={calendarOpen} onOpenChange={setCalendarOpen}>
               <PopoverTrigger asChild>
                 <Button
@@ -1069,6 +1083,9 @@ export default function MarketingPage() {
             </div>
           </div>
         </div>
+
+        {/* Verifiable Operational ADS Guidance (L1-06) */}
+        <AdsGuidancePanel />
 
         {/* AI Executive Insights Banner */}
         <div className="mb-5 sm:mb-6">

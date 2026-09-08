@@ -124,6 +124,7 @@ export interface PostingFilters {
     type?: PostingType;
     start_date?: string;
     end_date?: string;
+    date_basis?: "due_date" | "competence_date" | "payment_date";
     offset?: number;
     limit?: number;
 }

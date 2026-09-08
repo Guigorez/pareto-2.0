@@ -91,7 +91,6 @@ app.state.limiter = limiter
 app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
 app.add_middleware(SlowAPIMiddleware)
 
-@app.get("/")
 @app.get("/api/v1/health")
 @app.get("/health")
 async def health_check():
@@ -110,7 +109,14 @@ app.add_middleware(
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
-    expose_headers=["X-Total-Records", "X-Process-Time", "X-Request-ID"],
+    expose_headers=[
+        "X-Total-Records",
+        "X-Process-Time",
+        "X-Request-ID",
+        "X-Has-More",
+        "X-Oldest-Id",
+        "X-Newest-Id",
+    ],
 )
 
 # 3. Request correlation for logs, Sentry and audit events

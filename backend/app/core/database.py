@@ -194,6 +194,7 @@ def register_sqlmodel_metadata() -> None:
     import app.modules.tasks.workflow_models  # noqa: F401
     import app.modules.organization.models  # noqa: F401
     import app.modules.audit.models  # noqa: F401
+    import app.modules.workflow.models  # noqa: F401
 
     import app.core.company  # noqa: F401
 

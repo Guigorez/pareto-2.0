@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useMemo, useState } from "react"
+import { useEffect, useMemo, useRef, useState } from "react"
 import {
   AlertCircle,
   Archive,
@@ -20,6 +20,7 @@ import {
 import { toast } from "sonner"
 
 import { Button } from "@/components/ui/button"
+import { useSearchParams } from "next/navigation"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { Input } from "@/components/ui/input"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
@@ -126,6 +127,9 @@ export default function WorkManagementWorkspace() {
   const [selectedBoardId, setSelectedBoardId] = useState<number | null>(null)
   const [boardDialogOpen, setBoardDialogOpen] = useState(false)
   const [tagDialogOpen, setTagDialogOpen] = useState(false)
+  const searchParams = useSearchParams()
+  const taskIdParam = searchParams.get("task_id") || searchParams.get("selected_task_id")
+  const openedInitialTaskIdRef = useRef<string | null>(null)
 
   useEffect(() => {
     const mediaQuery = window.matchMedia("(max-width: 767px)")
@@ -212,6 +216,30 @@ export default function WorkManagementWorkspace() {
     setEditorVersion((version) => version + 1)
     setEditorOpen(true)
   }
+
+  const handleEditorOpenChange = (open: boolean) => {
+    setEditorOpen(open)
+    if (!open && taskIdParam && typeof window !== "undefined") {
+      const url = new URL(window.location.href)
+      url.searchParams.delete("task_id")
+      url.searchParams.delete("selected_task_id")
+      window.history.replaceState({}, "", url.pathname + (url.search ? url.search : ""))
+    }
+  }
+
+  useEffect(() => {
+    if (!taskIdParam || openedInitialTaskIdRef.current === taskIdParam || !items.length) return
+    const numericId = parseInt(taskIdParam, 10)
+    if (isNaN(numericId)) return
+    const targetItem = items.find((i) => i.id === numericId)
+    if (targetItem) {
+      openedInitialTaskIdRef.current = taskIdParam
+      const timer = setTimeout(() => {
+        openItem(targetItem)
+      }, 0)
+      return () => clearTimeout(timer)
+    }
+  }, [taskIdParam, items])
 
   const moveItem = (item: WorkItem, status: WorkItemStatus) => {
     if (!canEditItem(item)) {
@@ -571,7 +599,7 @@ export default function WorkManagementWorkspace() {
         tagDefinitions={tagDefinitions}
         statusCounts={statusCounts}
         open={editorOpen}
-        onOpenChange={setEditorOpen}
+        onOpenChange={handleEditorOpenChange}
       />
       <BoardCreator open={boardDialogOpen} onOpenChange={setBoardDialogOpen} onCreated={(board) => setSelectedBoardId(board.id)} />
       <TagCreator open={tagDialogOpen} onOpenChange={setTagDialogOpen} />

@@ -24,7 +24,7 @@ from app.modules.tasks.focus_service import (
     update_task_focus_plan,
     update_plan_item_schedule,
 )
-from app.modules.tasks.models import CalendarEvent, Task, TaskAssignee, TaskBoard
+from app.modules.tasks.models import CalendarEvent, Task, TaskAssignee, TaskBoard, TaskChecklistItem
 from app.modules.tasks.focus_schemas import (
     FocusCompletionCriterion,
     FocusEvidence,
@@ -54,6 +54,7 @@ async def _exercise_task_lifecycle() -> None:
         await connection.run_sync(FocusSession.__table__.create)
         await connection.run_sync(TaskFocusPlan.__table__.create)
         await connection.run_sync(TaskActivity.__table__.create)
+        await connection.run_sync(TaskChecklistItem.__table__.create)
 
     async with session_factory() as session:
         session.add(Company(
@@ -140,7 +141,7 @@ async def _exercise_task_lifecycle() -> None:
         assert persisted_focus_plan["version"] == 2
         assert persisted_focus_plan["evidence"][0]["title"] == "Aprovação registrada"
 
-        with pytest.raises(ValueError, match="critérios obrigatórios"):
+        with pytest.raises(ValueError, match=r"(?:critérios|itens) obrigatórios"):
             await complete_focus(
                 session,
                 company_id=1,

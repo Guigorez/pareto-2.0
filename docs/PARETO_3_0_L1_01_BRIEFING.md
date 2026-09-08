@@ -1,9 +1,11 @@
 # Pareto 3.0 — Briefing de implementação L1-01
 
 - Data: 07/09/2026. Estado: **PRONTO PARA ENCAMINHAMENTO**; despacho e execução ainda não confirmados nesta conversa.
-- Responsável: agente implementador de interface; aceite pelo coordenador.
+- Responsável: Gemini 3.8 Flash, conforme executor informado por Matheus; implementação direta, sem criar subagentes. Aceite pelo Codex na conversa de planejamento.
 - Referências obrigatórias: [centro](../PARETO_3_0_CENTRO_DE_OPERACOES.md), [plano e cartão L1-01](PARETO_3_0_LEVA_01.md), [AGENTS raiz](../AGENTS.md), [AGENTS frontend](../frontend/AGENTS.md).
 - Liberação delimitada: LOG-011. Caminhos de interface conferidos; os contratos de backend do baseline continuam sob revisão. Este pacote não depende de implementá-los.
+
+Leia o AGENTS.md raiz, a seção 0 do centro, o cartão L1-01 e as instruções locais referenciadas. Não é necessário reler o histórico completo da reforma para executar este pacote. Entregue código e verificações; não assuma o papel de coordenador nem substitua a implementação por um novo plano.
 
 ## Objetivo e escopo
 

@@ -7,7 +7,7 @@ SQLModel ORM models for persisting tasks and calendar events.
 from datetime import date, datetime
 from typing import ClassVar, Optional
 
-from sqlalchemy import Column, ForeignKey, Integer
+from sqlalchemy import Column, ForeignKey, Index, Integer
 from sqlmodel import Field, SQLModel, Text, UniqueConstraint
 
 from app.core.time import utcnow
@@ -269,5 +269,31 @@ class BoardColumn(SQLModel, table=True):
     order: int = Field(default=0)
     color: Optional[str] = Field(default=None, max_length=20)
     
+    created_at: datetime = Field(default_factory=utcnow)
+    updated_at: datetime = Field(default_factory=utcnow)
+
+
+class TaskResourceLink(SQLModel, table=True):
+    """Operational resource attached to a task for automated context and verification.
+
+    Links do NOT grant access. Reading the resource or applying actions against it
+    always revalidates the actor's capabilities and company boundaries.
+    """
+
+    __tablename__: ClassVar[str] = "task_resource_links"
+    __table_args__ = (
+        Index("ix_task_resource_links_task", "company_id", "task_id"),
+    )
+
+    id: Optional[int] = Field(default=None, primary_key=True)
+    company_id: int = Field(foreign_key="companies.id", index=True)
+    task_id: int = Field(
+        sa_column=Column(Integer, ForeignKey("tasks.id", ondelete="CASCADE"), nullable=False, index=True)
+    )
+    resource_type: str = Field(index=True, max_length=64)  # financial_period, financial_posting, etc.
+    resource_id: Optional[str] = Field(default=None, max_length=128, index=True)
+    parameters: str = Field(default="{}", sa_column=Column(Text, nullable=False))
+    purpose: str = Field(default="verification", max_length=64)  # verification, context, target
+    created_by: str = Field(max_length=64, index=True)
     created_at: datetime = Field(default_factory=utcnow)
     updated_at: datetime = Field(default_factory=utcnow)
