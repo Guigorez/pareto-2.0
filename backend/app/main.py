@@ -91,7 +91,6 @@ app.state.limiter = limiter
 app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
 app.add_middleware(SlowAPIMiddleware)
 
-@app.get("/")
 @app.get("/api/v1/health")
 @app.get("/health")
 async def health_check():

@@ -167,6 +167,49 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/ads/guidance": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Obter orientações operacionais de ADS por SKU
+         * @description Consulta orientações operacionais verificáveis de ADS para um ou mais SKUs.
+         *
+         *     Conecta estoque físico, lacunas de abastecimento de importação, casos operacionais,
+         *     invalidações determinísticas e governança de dados (Gates GF e GR).
+         */
+        get: operations["get_ads_guidance_api_v1_ads_guidance_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/ads/guidance/{sku}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Obter orientação operacional de ADS para um SKU específico
+         * @description Consulta orientação operacional de ADS detalhada para um SKU específico.
+         */
+        get: operations["get_ads_guidance_for_sku_api_v1_ads_guidance__sku__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/ads/reprocess/range": {
         parameters: {
             query?: never;
@@ -3518,76 +3561,6 @@ export interface paths {
         post?: never;
         /** Delete Ticket */
         delete: operations["delete_ticket_api_v1_rma_tickets__ticket_id__delete"];
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/roles/": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** List Roles */
-        get: operations["list_roles_api_v1_roles__get"];
-        put?: never;
-        /** Create Role */
-        post: operations["create_role_api_v1_roles__post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/roles/resources": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** List Resources */
-        get: operations["list_resources_api_v1_roles_resources_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/roles/{role_id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        /** Update Role */
-        put: operations["update_role_api_v1_roles__role_id__put"];
-        post?: never;
-        /** Delete Role */
-        delete: operations["delete_role_api_v1_roles__role_id__delete"];
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/roles/{role_id}/permissions": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        /** Update Permissions */
-        put: operations["update_permissions_api_v1_roles__role_id__permissions_put"];
-        post?: never;
-        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -9330,50 +9303,6 @@ export interface components {
             /** Team Memberships */
             team_memberships: components["schemas"]["TeamMembershipResponse"][];
         };
-        /** PermissionResponse */
-        PermissionResponse: {
-            /**
-             * Can Delete
-             * @default false
-             */
-            can_delete: boolean;
-            /**
-             * Can Edit
-             * @default false
-             */
-            can_edit: boolean;
-            /**
-             * Can View
-             * @default false
-             */
-            can_view: boolean;
-            /** Id */
-            id: number;
-            /** Resource */
-            resource: string;
-            /** Role Id */
-            role_id: number;
-        };
-        /** PermissionSchema */
-        PermissionSchema: {
-            /**
-             * Can Delete
-             * @default false
-             */
-            can_delete: boolean;
-            /**
-             * Can Edit
-             * @default false
-             */
-            can_edit: boolean;
-            /**
-             * Can View
-             * @default false
-             */
-            can_view: boolean;
-            /** Resource */
-            resource: string;
-        };
         /** PlanItemCreate */
         PlanItemCreate: {
             /**
@@ -11397,39 +11326,6 @@ export interface components {
             role_id: number;
             /** Starts At */
             starts_at?: string | null;
-        };
-        /** RoleCreate */
-        RoleCreate: {
-            /** Description */
-            description?: string | null;
-            /** Name */
-            name: string;
-            /**
-             * Permissions
-             * @default []
-             */
-            permissions: components["schemas"]["PermissionSchema"][];
-        };
-        /** RoleResponse */
-        RoleResponse: {
-            /** Description */
-            description?: string | null;
-            /** Id */
-            id: number;
-            /** Name */
-            name: string;
-            /**
-             * Permissions
-             * @default []
-             */
-            permissions: components["schemas"]["PermissionResponse"][];
-        };
-        /** RoleUpdate */
-        RoleUpdate: {
-            /** Description */
-            description?: string | null;
-            /** Name */
-            name?: string | null;
         };
         /** SOPBatchAdjustTargetsRequest */
         SOPBatchAdjustTargetsRequest: {
@@ -14006,6 +13902,73 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AdsProductGroupItemResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_ads_guidance_api_v1_ads_guidance_get: {
+        parameters: {
+            query?: {
+                product_sku?: string | null;
+                channel?: string;
+                period?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_ads_guidance_for_sku_api_v1_ads_guidance__sku__get: {
+        parameters: {
+            query?: {
+                channel?: string;
+                period?: string;
+            };
+            header?: never;
+            path: {
+                sku: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
                 };
             };
             /** @description Validation Error */
@@ -20952,180 +20915,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": unknown;
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    list_roles_api_v1_roles__get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["RoleResponse"][];
-                };
-            };
-        };
-    };
-    create_role_api_v1_roles__post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["RoleCreate"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["RoleResponse"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    list_resources_api_v1_roles_resources_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": unknown;
-                };
-            };
-        };
-    };
-    update_role_api_v1_roles__role_id__put: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                role_id: number;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["RoleUpdate"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["RoleResponse"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    delete_role_api_v1_roles__role_id__delete: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                role_id: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": unknown;
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    update_permissions_api_v1_roles__role_id__permissions_put: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                role_id: number;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["PermissionSchema"][];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["RoleResponse"];
                 };
             };
             /** @description Validation Error */

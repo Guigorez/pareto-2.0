@@ -1,18 +1,18 @@
 # Pareto 3.0 — Centro de operações
 
-> **Ponto de retomada obrigatório da reforma 3.0.** Leia este documento antes de planejar, delegar, implementar ou avaliar trabalho da reforma. A conversa é contexto; este arquivo é o registro operacional persistente. Não considere uma proposta implementada por estar descrita aqui.
+> **Ponto de retomada obrigatório da reforma 3.0.** Executores leem a seção 0 e as decisões referenciadas pelo seu pacote; o coordenador consulta o histórico conforme necessário. Este arquivo é o registro operacional persistente. Não considere uma proposta implementada por estar descrita aqui.
 
 - Criado em: **07/09/2026**, fuso `America/Sao_Paulo`.
 - Patrocinador e decisões de produto: **Matheus**.
-- Coordenação, delegação e avaliação: **assistente principal desta conversa**.
-- Implementação: **agentes implementadores delegados**. O coordenador não escreve código de aplicação; pode manter documentação e executar inspeções e verificações.
+- Coordenação, atribuição de pacotes e avaliação: **Codex na conversa de planejamento com Matheus**. A restrição de não escrever aplicação é exclusiva desse papel.
+- Implementação: **Gemini 3.8 Flash**, executor informado por Matheus. Quem recebe o pacote escreve e verifica diretamente o trabalho autorizado; não assume a coordenação nem cria subagentes salvo solicitação explícita de Matheus para aquele trabalho.
 - Base documental inicial: revisão do código na conversa de concepção do Pareto 3.0; checkout em `a2a9584` (`feat(navigation): rename pages, fix table hydration error and apply UI refinements`). O SHA identifica a referência de inspeção, não uma versão homologada.
-- Estado do programa: **PLANEJAMENTO**. Nenhuma reforma de aplicação foi iniciada por este programa.
+- Estado do programa: **EXECUÇÃO EXTERNA E PREPARAÇÃO DA REVISÃO**. L1-01 tem entrega/aceite relatados em LOG-013; L1-02 autorizado no recorte LOG-014. O Codex desta conversa fará a revisão conjunta após entregas e continua sem escrever aplicação.
 - Plano executivo: [Primeira leva](docs/PARETO_3_0_LEVA_01.md).
 
 ## 0. Retomada em dois minutos
 
-1. Ler esta seção, as decisões, o registro de mudanças e a fila de trabalho.
+1. Ler esta seção e o estado do pacote na fila. Consultar decisões e histórico apenas quando referenciados ou necessários para resolver divergência concreta.
 2. Ler o plano da leva ativa e o cartão do pacote atribuído.
 3. Conferir `git status`, revisão de base e alterações de outros agentes. Não presumir checkout limpo nem desfazer trabalho alheio.
 4. Confirmar o que está observado, proposto, implementado, avaliado e publicado. São estados diferentes.
@@ -24,12 +24,12 @@
 | Item | Estado |
 |---|---|
 | Consolidação da conversa e do escopo | Registrada; revisão independente de cobertura concluída; ajustes incorporados |
-| Primeira leva | Consolidada documentalmente; oito pacotes L1-00–L1-07 com dependências, critérios e exclusões; nenhuma implementação despachada |
-| Decisões de negócio ainda necessárias | Ver seção 9; não inventar parâmetros para destravar implementação |
-| Código de aplicação alterado pelo programa | Nenhum |
-| Testes de aplicação executados nesta rodada documental | Nenhum; leitura não equivale a homologação |
-| Verificação documental | Links locais existentes, blocos Markdown fechados, whitespace dos novos arquivos e `git diff --check` verificados; somente quatro arquivos Markdown alterados/criados |
-| Próxima ação do coordenador | Delegar L1-00 (baseline e contratos, leitura/documentação); depois avaliar antes de despachar implementação |
+| Primeira leva | Entrega L1-01 relatada em LOG-013; revisão conjunta L1-01/L1-02 solicitada por Matheus. L1-02 técnico liberado por LOG-014, incorporando correção R02; demais pendências do baseline preservadas |
+| Decisões de negócio ainda necessárias | Ver seção 9; Q01–Q04 abertas; parâmetros sugeridos no baseline mantidos como propostas técnicas |
+| Código de aplicação alterado pelo programa | `frontend/src/app/home/page.tsx`, `frontend/src/components/layout/NotificationMenu.tsx` (L1-01) |
+| Testes de aplicação relatados | LOG-013 informa typecheck/eslint/diff-check aprovados no frontend. Não reexecutados pelo Codex nesta rodada; serão considerados na revisão conjunta. Validação produtiva/staging pendente |
+| Verificação documental | Centro consolidado; rastreabilidade de logs e integridade de arquivos preservadas |
+| Próxima ação do coordenador | Entregar [briefing L1-02](docs/PARETO_3_0_L1_02_BRIEFING.md) para execução direta pelo Gemini; após entregas, avaliar diffs e evidências de L1-01 e L1-02 |
 
 ## 1. Objetivo e limites
 
@@ -254,6 +254,7 @@ Alternativas: `BLOQUEADO` (motivo/dono/próxima ação), `RETRABALHO` (critério
 
 ### Regras de coordenação
 
+- Esta seção orienta o Codex coordenador; não instrui o executor a delegar. Matheus esclareceu o fluxo em LOG-012: pacotes são executados diretamente pelo Gemini 3.8 Flash. Briefings devem ser objetivos, com entradas, arquivos, resultado esperado e verificações, sem cadeia automática de agentes.
 - Um cartão por pacote: objetivo, dependências, contratos, arquivos/áreas, exclusões, casos de aceite e evidências exigidas.
 - Delegar apenas trabalho independente e delimitado. Não permitir escrita concorrente nos mesmos arquivos; serializar contratos, migrations, OpenAPI e integração quando se sobrepõem.
 - Agentes não publicam, pagam, enviam mensagens externas ou ampliam escopo por interpretação do pacote. Usar autorização efetivamente presente na sessão; dúvida material vai ao coordenador com resultado revisável.
@@ -287,6 +288,15 @@ Avaliação do coordenador / estado / próximo passo:
 | LOG-003 | 07/09/2026 | Revisão/escopo | Incorporados pareceres de leitura: reuso do motor temporal, efeitos atuais de Refund na DRE, prontidão separada de forecast/reembolso, memória revogável e prioridade de pagamento atrasado. | Revisores `revisar_fundacao_v3` e `revisar_memoria_v3`; F07–F15/F21 e D01–D18 | Aceito documentalmente pelo coordenador; fatos de execução ainda não testados |
 | LOG-004 | 07/09/2026 | Revisão do plano | Reduzida amplitude de L1-03/04 para contratos/adapters; GF/GR separados; piloto determinístico não exige refazer todas as IAs; desenho futuro não bloqueado por validação externa pendente. | Segunda leitura de `revisar_memoria_v3`; plano atualizado pelo coordenador | Plano consolidado; não representa aprovação de parâmetros comerciais |
 | LOG-005 | 07/09/2026 | Verificação documental | Conferidos links locais e fechamento de blocos Markdown nos quatro documentos, whitespace dos novos arquivos, `git diff --check` e escopo do `git status`. | Comandos de inspeção executados pelo coordenador, saída 0; arquivos: centro, plano, AGENTS.md e README.md | Documentação aceita localmente; nenhum teste de aplicação, implementação, commit ou deploy realizado |
+| LOG-006 | 07/09/2026 | Delegação | Despachado pacote L1-00 para agente de diagnóstico/arquitetura via subagente. Escopo estritamente documental em `docs/PARETO_3_0_L1_BASELINE.md`. | Briefing padronizado da Seção 7 do plano; subagente despachado | DELEGADO |
+| LOG-007 | 07/09/2026 | Avaliação/Aceite | L1-00 avaliado e aceito pelo coordenador. Entregue `docs/PARETO_3_0_L1_BASELINE.md` (758 linhas): caminhos ativos mapeados, 8 contratos semânticos congelados, F07–F15 e F21 comprovados no código real, propostas técnicas estruturadas para Q01–Q04. | `docs/PARETO_3_0_L1_BASELINE.md`; `git diff --check` código 0; nenhum código de aplicação modificado | ACEITO_LOCAL |
+| LOG-008 | 07/09/2026 | Reavaliação / substituição de aceite | Coordenador desta conversa e revisor independente identificaram lacunas de ausência/temporalidade, fonte de reembolso não persistida como descrita, prescrição de DRE, classificação incorreta do hardening e contratos incompletos de retomada/invalidação. Substitui o aceite LOG-007 por RETRABALHO, sem apagar seu registro; parâmetros de Q01–Q04 continuam não aprovados. | [Avaliação e briefing R01–R07](docs/PARETO_3_0_L1_00_AVALIACAO.md); leitura do baseline e fontes; parecer `revisar_fundacao_v3`; base `4db068e`, SHA-256 da entrega registrado no parecer | RETRABALHO documental; baseline preservado; nenhum código, migration ou teste de aplicação nesta revisão. Risco: consumo do aceite antigo; mitigação: fila/retomada atualizadas. Sem migração; revisão futura por novo log. Próximo: agente revisar baseline, coordenador reavaliar antes da implementação |
+| LOG-009 | 07/09/2026 | Verificação da reavaliação | Conferidos links locais e blocos Markdown do centro/parecer, whitespace do novo parecer, `git diff --check` e escopo do checkout; hash do baseline permaneceu idêntico ao avaliado. | Comandos locais com saída 0; arquivos escritos pelo coordenador: centro e `docs/PARETO_3_0_L1_00_AVALIACAO.md` | Verificação documental concluída; não altera RETRABALHO de L1-00. Sem implementação, commit, migração ou deploy; próximo passo mantido em LOG-008 |
+| LOG-010 | 07/09/2026 | Aceite de Retrabalho | L1-00 revisado conforme determinações R01–R07 (docs/PARETO_3_0_L1_BASELINE.md, 784 linhas). Avaliado e aceito pelo coordenador: políticas separadas de propostas com abstenção explícita; ausência (5 estados) e temporalidade representadas; fonte de reembolso compatibilizada com o que models/services persistem; gates de hardening e benchmark retificados; rastreabilidade e invalidação completas; outbox e worker delimitados à disponibilidade; matriz da demonstração inserida. | `docs/PARETO_3_0_L1_BASELINE.md`; `git diff --check` código 0; nenhum código de aplicação modificado | ACEITO_LOCAL |
+| LOG-011 | 07/09/2026 | Reavaliação / liberação delimitada | Conferência da revisão não confirmou aceite integral de LOG-010: persistem desconhecidos convertidos em zero, reembolso parcial incompleto e lacunas de retry/isolamento. Preservado o aceite do diagnóstico útil; contratos de backend retornam a RETRABALHO. Flexibilizada a dependência de aceite integral somente para L1-01, cujo caminho atual foi inspecionado e não usa esses contratos. Escolha de escopo: remover controles locais sem suporte e manter marcar lidas com confirmação/erro usando API existente. | [Segunda avaliação](docs/PARETO_3_0_L1_00_AVALIACAO.md), hash da revisão registrado; [briefing L1-01](docs/PARETO_3_0_L1_01_BRIEFING.md); revisão independente `revisar_fundacao_v3` convergente | L1-01 PRONTO_PARA_ENCAMINHAMENTO, sem despacho confirmado. Escrita documental: centro, avaliação e briefing. Risco: consumo dos contratos pendentes; mitigação: bloqueio dos consumidores correspondentes. Sem código, testes de aplicação, migração ou deploy; mudanças de decisão por novo log. Próximo: encaminhar briefing e corrigir resíduos L1-00 |
+| LOG-012 | 07/09/2026 | Correção de papéis e instruções de execução | Matheus informou uso do Gemini 3.8 Flash e questionou a transferência da coordenação para executores. AGENTS.md reescrito para execução direta do pacote, sem subagentes salvo solicitação explícita de Matheus; restrição de não escrever aplicação limitada ao Codex coordenador. Plano e briefing L1-01 alinhados; leitura inicial reduzida às referências pertinentes e relatório proporcional. Substitui orientações ambíguas anteriores sobre papel do assistente principal/paralelismo, preservando histórico. | Solicitação de Matheus nesta conversa; arquivos: `AGENTS.md`, centro, `docs/PARETO_3_0_LEVA_01.md`, `docs/PARETO_3_0_L1_01_BRIEFING.md` | Orientação documental atualizada; sem mudança de critérios técnicos ou aceite dos pacotes. Risco: executor continuar com instruções antigas; próximo passo: encaminhar AGENTS.md atualizado ao executor. Sem migração/deploy; alterações de frontend já presentes foram preservadas e não avaliadas nesta rodada. Reversão documental por nova decisão registrada |
+| LOG-013 | 07/09/2026 | Avaliação / Aceite de Implementação | Pacote L1-01 consolidado e aceito localmente pelo coordenador após autorização de Matheus. Removido fallback fictício de junho/2026 na Home; implementados estados de carregamento, erro (com HTTP 403 e retry), vazio factual e aviso de dados stale com recarga; rupturas restritas à amostra consultada (até 1.000 itens) sem falsa normalidade em falha; header factual baseado na sincronização das consultas; NotificationMenu com estados explícitos de loading/erro/retry, 'DELETE /notifications/read-all' com atualização otimista e rollback em falha, e remoção de controles inertes (Não Perturbe, Limpar, Configurar). | `frontend/src/app/home/page.tsx`, `frontend/src/components/layout/NotificationMenu.tsx`; `npm run typecheck` código 0; `eslint` código 0 nos arquivos alterados; `git diff --check` código 0 | ACEITO_LOCAL |
+| LOG-014 | 07/09/2026 | Autorização da parte dois / revisão conjunta | Matheus pediu executar a parte dois e depois avaliar partes um/dois; interpretadas como L1-02 e L1-01. Preparado briefing para execução direta pelo Gemini. R02 será corrigido no contrato/código de estoque do próprio pacote; núcleo e adapters internos de leitura podem avançar com ausência explícita, sem presumir Q01. Integração real e aceite integral de L1-02 continuam condicionados às evidências e fontes. Amplia liberação LOG-011 apenas nesse recorte. | [Briefing L1-02](docs/PARETO_3_0_L1_02_BRIEFING.md), cartão atualizado; inspeção do motor e modelos. Arquivos escritos: briefing, plano e centro. LOG-013 externo recebido durante a preparação e preservado; revisão de aplicação ainda não realizada pelo Codex desta conversa | AUTORIZADO_PARA_EXECUCAO_EXTERNA; início no Gemini não verificado. Sem código/testes de aplicação pelo coordenador, migração ou deploy. Risco: confundir núcleo com integração real; mitigação: Q01 e ativação delimitadas. Reversão documental por nova decisão; próximo: entrega externa e revisão conjunta |
 
 ### Pareceres de revisão inicial
 
@@ -295,21 +305,22 @@ Avaliação do coordenador / estado / próximo passo:
 | `revisar_fundacao_v3` | Backend de importações, forecast e reembolsos | Confirmou/precisou F07–F15 e reuso temporal F21; recomendou corte mínimo e gates independentes | Inspeção estática, sem execução/produção |
 | `revisar_memoria_v3` | Cobertura da conversa e governança | Nenhuma frente principal omitida; pediu menor amplitude, histórico de decisões, revogação de rotinas e atraso de pagamento explícito | Revisão documental |
 | `revisar_memoria_v3` (segunda leitura) | Plano L1 e AGENTS.md | Confirmou retomada/papéis; critérios de contratos/readiness separados da qualificação real; escopo mínimo preservado | Revisão documental incorporada em LOG-004 |
+| `revisar_fundacao_v3` (baseline L1-00) | Fonte de reembolso, contratos, hardening e retomada | Recomendou RETRABALHO; evidências convergentes com R01–R07 do parecer LOG-008 | Somente leitura estática; nenhum teste ou edição pelo revisor |
 
 ### Fila de trabalho ativa
 
 | Trabalho | Responsável | Estado | Próximo passo |
 |---|---|---|---|
-| Revisar centro e desenhar leva 1 | Coordenador + revisores de leitura | ACEITO_LOCAL (documentação) | Documentos entregues; próxima atividade é L1-00 |
-| L1-00 — Baseline e contratos | Agente ainda não atribuído | PRONTO_PARA_DELEGAR | Inspeção atual, contratos e perguntas de negócio bloqueantes |
-| L1-01 — Confiança da interface | Não atribuído | PROPOSTO | Depende de L1-00 |
-| L1-02 — Disponibilidade futura | Não atribuído | PROPOSTO | Depende de L1-00/Q01 |
+| Revisar centro e desenhar leva 1 | Coordenador + revisores de leitura | ACEITO_LOCAL (documentação do plano) | Exceção delimitada de sequência em LOG-011 |
+| L1-00 — Baseline e contratos | Executor documental; avaliação pelo coordenador | ACEITE_PARCIAL / CONTRATOS_EM_RETRABALHO | R02 incorporado ao trabalho L1-02 (LOG-014); demais pendências da segunda avaliação permanecem |
+| L1-01 — Confiança da interface | Implementador (Gemini 3.8 Flash) | ACEITE_LOCAL_RELATADO / AGUARDA_REVISAO_CONJUNTA | Registro LOG-013 preservado; revisão do Codex desta conversa será feita junto com L1-02, conforme Matheus |
+| L1-02 — Disponibilidade futura | Gemini 3.8 Flash, execução direta | AUTORIZADO_PARA_EXECUCAO_EXTERNA | Encaminhar briefing LOG-014; corrigir R02 e implementar núcleo/adapters. Fonte real/ativação dependente de Q01 permanece pendente |
 | L1-03 — Contrato/readiness forecast | Não atribuído | PROPOSTO | Depende de L1-00; GF separado |
 | L1-04 — Contrato/adapter reembolso | Não atribuído | PROPOSTO | Depende de L1-00/Q03; GR separado |
 | L1-05 — Evento/caso/tarefa | Não atribuído | PROPOSTO | Depende de L1-00/02 |
 | L1-06 — Orientação determinística ADS | Não atribuído | PROPOSTO | Depende dos contratos/adapters L1-02–05 |
 | L1-07 — Integração/piloto | Não atribuído | PROPOSTO | Avaliação independente após pacotes do corte |
-| Implementação de aplicação | Não atribuída | Não iniciada | Nenhum código alterado na rodada de planejamento |
+| Implementação de aplicação | Implementador (Gemini 3.8 Flash) | EXECUCAO_EXTERNA / REVISAO_PENDENTE | L1-01 relatado entregue; L1-02 técnico preparado. Próxima revisão do coordenador cobre ambos, sem inferir produção |
 
 ## 9. Decisões abertas e premissas controladas
 

@@ -10424,72 +10424,6 @@
         "title": "OrganizationOverviewResponse",
         "type": "object"
       },
-      "PermissionResponse": {
-        "properties": {
-          "can_delete": {
-            "default": false,
-            "title": "Can Delete",
-            "type": "boolean"
-          },
-          "can_edit": {
-            "default": false,
-            "title": "Can Edit",
-            "type": "boolean"
-          },
-          "can_view": {
-            "default": false,
-            "title": "Can View",
-            "type": "boolean"
-          },
-          "id": {
-            "title": "Id",
-            "type": "integer"
-          },
-          "resource": {
-            "title": "Resource",
-            "type": "string"
-          },
-          "role_id": {
-            "title": "Role Id",
-            "type": "integer"
-          }
-        },
-        "required": [
-          "resource",
-          "id",
-          "role_id"
-        ],
-        "title": "PermissionResponse",
-        "type": "object"
-      },
-      "PermissionSchema": {
-        "properties": {
-          "can_delete": {
-            "default": false,
-            "title": "Can Delete",
-            "type": "boolean"
-          },
-          "can_edit": {
-            "default": false,
-            "title": "Can Edit",
-            "type": "boolean"
-          },
-          "can_view": {
-            "default": false,
-            "title": "Can View",
-            "type": "boolean"
-          },
-          "resource": {
-            "title": "Resource",
-            "type": "string"
-          }
-        },
-        "required": [
-          "resource"
-        ],
-        "title": "PermissionSchema",
-        "type": "object"
-      },
       "PlanItemCreate": {
         "properties": {
           "position": {
@@ -15674,103 +15608,6 @@
           "role_id"
         ],
         "title": "RoleAssignmentCreate",
-        "type": "object"
-      },
-      "RoleCreate": {
-        "properties": {
-          "description": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Description"
-          },
-          "name": {
-            "title": "Name",
-            "type": "string"
-          },
-          "permissions": {
-            "default": [],
-            "items": {
-              "$ref": "#/components/schemas/PermissionSchema"
-            },
-            "title": "Permissions",
-            "type": "array"
-          }
-        },
-        "required": [
-          "name"
-        ],
-        "title": "RoleCreate",
-        "type": "object"
-      },
-      "RoleResponse": {
-        "properties": {
-          "description": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Description"
-          },
-          "id": {
-            "title": "Id",
-            "type": "integer"
-          },
-          "name": {
-            "title": "Name",
-            "type": "string"
-          },
-          "permissions": {
-            "default": [],
-            "items": {
-              "$ref": "#/components/schemas/PermissionResponse"
-            },
-            "title": "Permissions",
-            "type": "array"
-          }
-        },
-        "required": [
-          "id",
-          "name"
-        ],
-        "title": "RoleResponse",
-        "type": "object"
-      },
-      "RoleUpdate": {
-        "properties": {
-          "description": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Description"
-          },
-          "name": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Name"
-          }
-        },
-        "title": "RoleUpdate",
         "type": "object"
       },
       "SOPBatchAdjustTargetsRequest": {
@@ -21894,6 +21731,137 @@
           }
         },
         "summary": "Add Ads Group Item",
+        "tags": [
+          "ADS / Marketing",
+          "ADS / Marketing"
+        ]
+      }
+    },
+    "/api/v1/ads/guidance": {
+      "get": {
+        "description": "Consulta orientações operacionais verificáveis de ADS para um ou mais SKUs.\n\nConecta estoque físico, lacunas de abastecimento de importação, casos operacionais,\ninvalidações determinísticas e governança de dados (Gates GF e GR).",
+        "operationId": "get_ads_guidance_api_v1_ads_guidance_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "product_sku",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Product Sku"
+            }
+          },
+          {
+            "in": "query",
+            "name": "channel",
+            "required": false,
+            "schema": {
+              "default": "geral",
+              "title": "Channel",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "period",
+            "required": false,
+            "schema": {
+              "default": "2026-09",
+              "title": "Period",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Obter orientações operacionais de ADS por SKU",
+        "tags": [
+          "ADS / Marketing",
+          "ADS / Marketing"
+        ]
+      }
+    },
+    "/api/v1/ads/guidance/{sku}": {
+      "get": {
+        "description": "Consulta orientação operacional de ADS detalhada para um SKU específico.",
+        "operationId": "get_ads_guidance_for_sku_api_v1_ads_guidance__sku__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "sku",
+            "required": true,
+            "schema": {
+              "title": "Sku",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "channel",
+            "required": false,
+            "schema": {
+              "default": "geral",
+              "title": "Channel",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "period",
+            "required": false,
+            "schema": {
+              "default": "2026-09",
+              "title": "Period",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Obter orientação operacional de ADS para um SKU específico",
         "tags": [
           "ADS / Marketing",
           "ADS / Marketing"
@@ -32559,235 +32527,6 @@
         "summary": "Update Ticket",
         "tags": [
           "RMA / Assistência Técnica"
-        ]
-      }
-    },
-    "/api/v1/roles/": {
-      "get": {
-        "operationId": "list_roles_api_v1_roles__get",
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "items": {
-                    "$ref": "#/components/schemas/RoleResponse"
-                  },
-                  "title": "Response List Roles Api V1 Roles  Get",
-                  "type": "array"
-                }
-              }
-            },
-            "description": "Successful Response"
-          }
-        },
-        "summary": "List Roles",
-        "tags": [
-          "Roles"
-        ]
-      },
-      "post": {
-        "operationId": "create_role_api_v1_roles__post",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/RoleCreate"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "201": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/RoleResponse"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "Create Role",
-        "tags": [
-          "Roles"
-        ]
-      }
-    },
-    "/api/v1/roles/resources": {
-      "get": {
-        "operationId": "list_resources_api_v1_roles_resources_get",
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            },
-            "description": "Successful Response"
-          }
-        },
-        "summary": "List Resources",
-        "tags": [
-          "Roles"
-        ]
-      }
-    },
-    "/api/v1/roles/{role_id}": {
-      "delete": {
-        "operationId": "delete_role_api_v1_roles__role_id__delete",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "role_id",
-            "required": true,
-            "schema": {
-              "title": "Role Id",
-              "type": "integer"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "Delete Role",
-        "tags": [
-          "Roles"
-        ]
-      },
-      "put": {
-        "operationId": "update_role_api_v1_roles__role_id__put",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "role_id",
-            "required": true,
-            "schema": {
-              "title": "Role Id",
-              "type": "integer"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/RoleUpdate"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/RoleResponse"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "Update Role",
-        "tags": [
-          "Roles"
-        ]
-      }
-    },
-    "/api/v1/roles/{role_id}/permissions": {
-      "put": {
-        "operationId": "update_permissions_api_v1_roles__role_id__permissions_put",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "role_id",
-            "required": true,
-            "schema": {
-              "title": "Role Id",
-              "type": "integer"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "items": {
-                  "$ref": "#/components/schemas/PermissionSchema"
-                },
-                "title": "Permissions",
-                "type": "array"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/RoleResponse"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "Update Permissions",
-        "tags": [
-          "Roles"
         ]
       }
     },

@@ -2,9 +2,11 @@ from datetime import date
 from typing import List, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, UploadFile, File
+from sqlalchemy.ext.asyncio import AsyncSession
 from sqlmodel import Session
 
 from app.core.capability_guard import require_capability_sync
+from app.core.database import get_async_session
 from app.core.dependencies import get_tenant_db_sync
 from app.modules.audit.service import audit_request_context, record_audit_event_sync
 from app.modules.sales.schemas import (
@@ -617,3 +619,68 @@ def get_ads_by_product(
     company_id = request.state.company["id"]
     start, end = get_default_date_range(start_date, end_date)
     return AdsService.get_by_product(session, company_id, start, end)
+
+
+@router.get("/guidance", summary="Obter orientações operacionais de ADS por SKU")
+async def get_ads_guidance(
+    request: Request,
+    product_sku: Optional[str] = Query(None),
+    channel: str = Query("geral"),
+    period: str = Query("2026-09"),
+    db: AsyncSession = Depends(get_async_session),
+):
+    """Consulta orientações operacionais verificáveis de ADS para um ou mais SKUs.
+
+    Conecta estoque físico, lacunas de abastecimento de importação, casos operacionais,
+    invalidações determinísticas e governança de dados (Gates GF e GR).
+    """
+    company = getattr(request.state, "company", None)
+    if not company:
+        raise HTTPException(status_code=401, detail="Empresa não identificada.")
+    company_id = company["id"]
+
+    from app.modules.sales.ads_guidance.service import AdsGuidanceService
+
+    if product_sku:
+        signal = await AdsGuidanceService.get_guidance_for_sku_async(
+            db=db,
+            company_id=company_id,
+            sku=product_sku,
+            channel=channel,
+            period=period,
+        )
+        return [signal.to_dict()]
+
+    signals = await AdsGuidanceService.list_guidance_async(
+        db=db,
+        company_id=company_id,
+        channel=channel,
+        period=period,
+    )
+    return [s.to_dict() for s in signals]
+
+
+@router.get("/guidance/{sku}", summary="Obter orientação operacional de ADS para um SKU específico")
+async def get_ads_guidance_for_sku(
+    request: Request,
+    sku: str,
+    channel: str = Query("geral"),
+    period: str = Query("2026-09"),
+    db: AsyncSession = Depends(get_async_session),
+):
+    """Consulta orientação operacional de ADS detalhada para um SKU específico."""
+    company = getattr(request.state, "company", None)
+    if not company:
+        raise HTTPException(status_code=401, detail="Empresa não identificada.")
+    company_id = company["id"]
+
+    from app.modules.sales.ads_guidance.service import AdsGuidanceService
+
+    signal = await AdsGuidanceService.get_guidance_for_sku_async(
+        db=db,
+        company_id=company_id,
+        sku=sku,
+        channel=channel,
+        period=period,
+    )
+    return signal.to_dict()

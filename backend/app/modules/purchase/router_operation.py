@@ -390,6 +390,12 @@ async def update_operation(request: Request, operation_id: int, operation_update
         raise HTTPException(status_code=404, detail="Operação não encontrada")
     before = _operation_audit_snapshot(db_operation)
     operation_data = operation_update.dict(exclude_unset=True)
+
+    timeline_keys = [
+        "date_entregue", "date_aduana", "date_transporte",
+        "date_embarcado", "date_estufagem", "date_fabricacao"
+    ]
+    old_timeline_dates = {k: getattr(db_operation, k) for k in timeline_keys}
     
     from datetime import datetime
     for key, value in operation_data.items():
@@ -420,6 +426,63 @@ async def update_operation(request: Request, operation_id: int, operation_update
         db_operation = await service.recalculate_operation(db, operation_id, commit=False)
         if not db_operation:
             raise HTTPException(status_code=404, detail="Operação não encontrada")
+
+        # Emit persistent outbox event if timeline dates changed
+        timeline_changed = any(
+            getattr(db_operation, k) != old_timeline_dates.get(k)
+            for k in timeline_keys
+            if k in operation_data
+        )
+        if timeline_changed:
+            from app.modules.workflow.service import WorkflowService
+            old_eta = old_timeline_dates.get("date_entregue")
+            new_eta = db_operation.date_entregue
+
+            delay_days = 0
+            if new_eta and old_eta:
+                try:
+                    delay_days = (new_eta.date() - old_eta.date()).days
+                except Exception:
+                    pass
+
+            impacted_items = []
+            if hasattr(db_operation, "items") and db_operation.items:
+                for it in db_operation.items:
+                    impacted_items.append({
+                        "sku": getattr(it, "product_sku", None) or getattr(it, "product_code", None),
+                        "name": getattr(it, "product_name", None),
+                        "quantity": float(getattr(it, "quantity", 0) or 0),
+                        "item_id": getattr(it, "id", None),
+                    })
+
+            agg_version = int(db_operation.updated_at.timestamp()) if db_operation.updated_at else int(datetime.utcnow().timestamp())
+            idempotency_key = f"op_timeline_{operation_id}_{agg_version}_{new_eta}"
+
+            await WorkflowService.emit_event_in_tx(
+                db=db,
+                company_id=company_id,
+                event_type="import_eta_changed",
+                aggregate_type="import_operation",
+                aggregate_id=str(operation_id),
+                aggregate_version=agg_version,
+                payload={
+                    "operation_name": db_operation.name,
+                    "old_eta": old_eta.isoformat() if old_eta else None,
+                    "new_eta": new_eta.isoformat() if new_eta else None,
+                    "delay_days": delay_days,
+                    "items": impacted_items,
+                    "timeline_changes": {
+                        k: {
+                            "old": old_timeline_dates[k].isoformat() if old_timeline_dates[k] else None,
+                            "new": getattr(db_operation, k).isoformat() if getattr(db_operation, k) else None,
+                        }
+                        for k in timeline_keys
+                        if getattr(db_operation, k) != old_timeline_dates.get(k)
+                    },
+                },
+                idempotency_key=idempotency_key,
+            )
+
         record_audit_event(
             db,
             company_id=company_id,

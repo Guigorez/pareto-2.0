@@ -13,7 +13,7 @@ from app.modules.sales.models import GoalActivityLog, SOPTarget
 from app.modules.sales.goals_service import GoalsService
 from app.modules.sales.period_utils import get_period_number
 from app.modules.inventory.models import Inventory
-from app.modules.purchase.models import ImportOperationBase, PurchaseOrder, PurchaseItem
+from app.modules.purchase.models import ImportOperation, PurchaseOrder, PurchaseItem
 from app.modules.guilhermina.context.calendar_events import get_marketplace_calendar_context
 
 
@@ -98,7 +98,23 @@ class LunetaContextBuilder:
 
             # Purchase Pipeline for this SKU
             incoming_shipments = purchase_pipeline.get(sku, [])
-            total_incoming_qty = sum(s.get("quantity", 0) for s in incoming_shipments)
+            total_incoming_qty = sum(s.get("quantity", 0) or s.get("qty", 0) for s in incoming_shipments)
+
+            # Supply Gap calculation (deterministic AT02 rule)
+            has_supply_gap = False
+            gap_days = 0
+            if incoming_shipments and daily_run_rate > 0:
+                for s in incoming_shipments:
+                    eta_str = s.get("eta_date")
+                    if eta_str:
+                        try:
+                            inbound_date = date.fromisoformat(eta_str)
+                            days_to_inbound = (inbound_date - ref_date).days
+                            if days_to_inbound > coverage_days:
+                                has_supply_gap = True
+                                gap_days = max(gap_days, days_to_inbound - coverage_days)
+                        except Exception:
+                            pass
 
             # S&OP targets for next months
             next_m1 = month + 1 if month < 12 else 1
@@ -129,6 +145,16 @@ class LunetaContextBuilder:
                     "total_incoming_qty": total_incoming_qty,
                     "shipments": incoming_shipments,
                     "has_incoming": total_incoming_qty > 0,
+                },
+                "supply_gap": {
+                    "has_gap": has_supply_gap,
+                    "gap_days": gap_days,
+                    "guidance": (
+                        f"Risco de ruptura: estoque esgota em ~{coverage_days} dias antes da reposição "
+                        f"(lacuna estimada de {gap_days} dias). Moderar investimento em campanhas de topo de funil."
+                        if has_supply_gap
+                        else "Cobertura suficiente até a chegada do próximo lote."
+                    ),
                 },
                 "sop_future_demand": {
                     "next_month_target": sop_future_qty,
@@ -238,25 +264,30 @@ class LunetaContextBuilder:
         try:
             # Look up active import operations
             stmt = (
-                select(PurchaseItem, PurchaseOrder, ImportOperationBase)
+                select(PurchaseItem, PurchaseOrder, ImportOperation)
                 .join(PurchaseOrder, PurchaseItem.order_id == PurchaseOrder.id)
-                .join(ImportOperationBase, PurchaseOrder.operation_id == ImportOperationBase.id)
-                .where(ImportOperationBase.company_id == company_id)
-                .where(ImportOperationBase.status.in_(["planning", "active", "embarcado", "transporte", "aduana"]))
+                .join(ImportOperation, PurchaseOrder.operation_id == ImportOperation.id)
+                .where(ImportOperation.company_id == company_id)
+                .where(ImportOperation.status.in_(["planning", "active", "embarcado", "transporte", "aduana"]))
             )
             rows = session.exec(stmt).all()
             for item, order, op in rows:
-                sku = str(item.product_name or "").strip() # item match
-                if not sku:
-                    continue
-                if sku not in res:
-                    res[sku] = []
-                res[sku].append({
+                code_sku = str(getattr(item, "product_sku", None) or getattr(item, "product_code", None) or "").strip()
+                name_sku = str(item.product_name or "").strip()
+                matched_skus = {s for s in [code_sku, name_sku] if s}
+
+                dt = op.date_entregue or op.date_aduana or op.date_transporte or op.date_embarcado
+                entry = {
                     "operation": op.name,
                     "status": op.status,
                     "qty": int(item.quantity or 0),
-                    "eta": op.date_aduana.strftime("%d/%m/%Y") if op.date_aduana else "Em trânsito",
-                })
+                    "eta": dt.strftime("%d/%m/%Y") if dt else "Em trânsito",
+                    "eta_date": dt.date().isoformat() if dt else None,
+                }
+                for s in matched_skus:
+                    if s not in res:
+                        res[s] = []
+                    res[s].append(entry)
         except Exception:
             pass
         return res

@@ -9,16 +9,6 @@
       "count": 1
     }
   },
-  "src/app/home/page.tsx": {
-    "@typescript-eslint/no-explicit-any": {
-      "count": 1
-    }
-  },
-  "src/app/vendas/lisalog/LisaLogPage.tsx": {
-    "@typescript-eslint/no-explicit-any": {
-      "count": 3
-    }
-  },
   "src/app/vendas/lisalog/page.tsx": {
     "@typescript-eslint/no-explicit-any": {
       "count": 2
@@ -37,14 +27,6 @@
   "src/app/vendas/luneta/page.tsx": {
     "@typescript-eslint/no-explicit-any": {
       "count": 11
-    }
-  },
-  "src/app/vendas/marketplace/page.tsx": {
-    "@typescript-eslint/no-explicit-any": {
-      "count": 1
-    },
-    "react-hooks/preserve-manual-memoization": {
-      "count": 1
     }
   },
   "src/components/CommandPalette.tsx": {
@@ -247,11 +229,8 @@
     }
   },
   "src/components/modules/sales/goals/GoalMarginSimulator.tsx": {
-    "@typescript-eslint/no-explicit-any": {
-      "count": 1
-    },
     "react-hooks/set-state-in-effect": {
-      "count": 3
+      "count": 1
     }
   },
   "src/components/modules/sales/goals/GoalPriceSimulator.tsx": {

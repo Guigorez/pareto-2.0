@@ -4,8 +4,8 @@
 
 - Data: **07/09/2026**.
 - Estado: **PLANO CONSOLIDADO DOCUMENTALMENTE**, após revisão do coordenador e pareceres independentes; implementação não iniciada. Políticas e escolhas marcadas como propostas no centro não foram aprovadas pelo simples fechamento deste plano.
-- Coordenação: assistente principal, responsável por delegar e avaliar; sem escrever código de aplicação.
-- Implementação: agentes atribuídos por pacote, em escopo delimitado.
+- Coordenação: Codex na conversa de planejamento com Matheus; documenta, atribui pacotes e avalia, sem escrever código de aplicação.
+- Implementação: executor informado por Matheus, Gemini 3.8 Flash; executa diretamente um pacote por vez, sem subdelegação automática. A restrição de não escrever aplicação é do coordenador, não do implementador.
 - Premissa: preservar o 2.0 operacional enquanto a fundação 3.0 entra por cortes reversíveis.
 - Não há prazo de calendário fechado. Sequência é definida por dependências e critérios de saída.
 
@@ -116,6 +116,7 @@ Não há percentual de confiança decidido por prompt. Não há soma entre previ
 
 ### L1-01 — Estados honestos na Home e nas notificações
 
+- **Estado:** ACEITO_LOCAL (implementação concluída e verificada conforme LOG-013 do centro).
 - **Dependência:** L1-00 para confirmar caminhos ativos; independente da implementação da projeção.
 - **Responsável:** agente de interface; contrato/API de notificações sob coordenação quando necessário.
 - **Áreas:** `frontend/src/app/home/page.tsx`, `frontend/src/components/layout/NotificationMenu.tsx`, hooks/APIs estritamente necessários; backend de notificações somente se atribuído explicitamente.
@@ -129,6 +130,7 @@ Não há percentual de confiança decidido por prompt. Não há soma entre previ
 
 ### L1-02 — Fonte oficial de disponibilidade e projeção temporal
 
+- **Despacho atual (LOG-014):** seguir [briefing da parte dois](PARETO_3_0_L1_02_BRIEFING.md). Matheus pediu execução pelo Gemini e revisão posterior conjunta de L1-01/L1-02. Correção R02 será incorporada ao contrato de estoque e implementação deste pacote, sem novo diagnóstico geral. Núcleo e adapters de leitura podem avançar com indisponibilidade explícita; integração real dependente de Q01 permanece pendente. O briefing delimita a etapa autorizada e não representa aceite integral do baseline.
 - **Dependência:** contrato L1-00 e decisão Q01; pode desenvolver núcleo com fixtures enquanto fonte real é confirmada.
 - **Responsável:** agente de backend de suprimentos.
 - **Áreas:** serviços de compras/estoque, contrato novo de projeção e adapters de contexto Luneta/Nala delimitados pelo baseline.
@@ -238,10 +240,11 @@ Não há percentual de confiança decidido por prompt. Não há soma entre previ
 ### Briefing a copiar em cada delegação
 
 ```text
-Leia AGENTS.md, PARETO_3_0_CENTRO_DE_OPERACOES.md, este plano e instruções locais aplicáveis.
+Você é o executor deste pacote: faça o trabalho diretamente, sem criar subagentes.
+Leia AGENTS.md, a seção 0 do centro, o cartão do pacote e suas referências/instruções locais.
 Pacote: [ID]. Base: [SHA/estado]. Objetivo e limites: [cartão].
 Áreas autorizadas para escrita: [lista]. Áreas compartilhadas: [dono/coordenação].
-Contratos congelados e dependências: [referências].
+Contratos aplicáveis e dependências: [referências e estado de aceite; não assumir congelamento].
 Implemente somente o pacote. Não publique, não pague e não contate terceiros fora da autorização recebida.
 Preserve trabalho alheio; não reverta o checkout para obter uma base limpa.
 Não edite o centro em paralelo: envie relatório para o coordenador consolidar.
@@ -249,10 +252,10 @@ Antes de concluir, entregue diff/arquivos, testes/evidências, casos de negócio
 Não declare validação produtiva com base em teste local; não altere critérios para acomodar falhas.
 ```
 
-### Paralelismo e propriedade
+### Organização pelo coordenador — não é uma instrução de subdelegação
 
 - L1-00 vem primeiro. L1-01 pode avançar enquanto L1-02/03/04 são preparados após os contratos.
-- Respeitar os slots disponíveis. Paralelismo é oportunidade, não obrigação de abrir todos os pacotes.
+- O executor trabalha diretamente no pacote recebido. Só Matheus pode solicitar subdelegação para esse trabalho; disponibilidade de ferramentas ou slots não é motivo para abrir agentes.
 - L1-02 e L1-03 não editam o mesmo adapter/contrato simultaneamente; atribuir dono ou serializar.
 - Migrations: sequência única coordenada. OpenAPI/tipos gerados: integração serial sobre base atual.
 - L1-05 altera tasks/purchase apenas após reserva dos arquivos; L1-06 recebe a integração estabilizada.

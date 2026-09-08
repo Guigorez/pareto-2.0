@@ -40,6 +40,7 @@ import {
 } from "@/hooks/use-ads";
 import { MarketplaceCalendar } from "@/components/modules/marketing/MarketplaceCalendar";
 import { GuilherminaExecutiveInsights } from "@/components/modules/marketing/GuilherminaExecutiveInsights";
+import { AdsGuidancePanel } from "@/components/modules/marketing/AdsGuidancePanel";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Calendar } from "@/components/ui/calendar";
 import { Switch } from "@/components/ui/switch";
@@ -1069,6 +1070,9 @@ export default function MarketingPage() {
             </div>
           </div>
         </div>
+
+        {/* Verifiable Operational ADS Guidance (L1-06) */}
+        <AdsGuidancePanel />
 
         {/* AI Executive Insights Banner */}
         <div className="mb-5 sm:mb-6">
