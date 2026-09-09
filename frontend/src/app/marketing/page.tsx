@@ -741,17 +741,6 @@ export default function MarketingPage() {
           </div>
 
           <div data-slot="page-actions" className="grid grid-cols-2 sm:flex sm:items-center gap-2 w-full sm:w-auto">
-            <Link href="/marketing/sandbox-modal" className="col-span-2 sm:col-span-1">
-              <Button
-                size="action"
-                variant="outline"
-                className="w-full sm:w-auto gap-1.5 px-3 text-xs font-semibold bg-primary/10 hover:bg-primary/20 text-primary border border-primary/25 shadow-2xs rounded-lg cursor-pointer"
-              >
-                <Sparkles className="w-3.5 h-3.5" />
-                <span>Sandbox Novo Modal IA</span>
-              </Button>
-            </Link>
-
             <Popover open={calendarOpen} onOpenChange={setCalendarOpen}>
               <PopoverTrigger asChild>
                 <Button

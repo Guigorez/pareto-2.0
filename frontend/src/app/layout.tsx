@@ -6,7 +6,6 @@ import { SidebarProvider } from "@/providers/SidebarProvider";
 import { ThemeProvider } from "@/components/theme-provider";
 import { Toaster } from "@/components/ui/sonner";
 import { UserProvider } from "@/context/UserContext";
-import { SandboxProvider } from "@/providers/SandboxProvider";
 import MainLayoutWrapper from "@/components/layout/MainLayoutWrapper";
 
 import { CommandPaletteProvider } from "@/providers/CommandPaletteProvider";
@@ -99,11 +98,9 @@ export default function RootLayout({
                 <SidebarProvider>
                   <UserProvider>
                     <CommandPaletteProvider>
-                      <SandboxProvider>
-                        <MainLayoutWrapper>
-                          {children}
-                        </MainLayoutWrapper>
-                      </SandboxProvider>
+                      <MainLayoutWrapper>
+                        {children}
+                      </MainLayoutWrapper>
                     </CommandPaletteProvider>
                     <Toaster />
                   </UserProvider>

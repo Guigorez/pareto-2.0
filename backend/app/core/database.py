@@ -11,7 +11,7 @@ Architecture:
 - ERP DB: SQL Server (read-only) via ConnectorX -> Polars DataFrame
 """
 
-from typing import AsyncGenerator
+from typing import AsyncGenerator, Optional, Union
 from urllib.parse import quote_plus
 
 import polars as pl
@@ -423,10 +423,10 @@ async def init_db():
                 slug="animoshop",
                 name="AnimoShop Dev",
                 trading_name="AnimoShop",
-                erp_server=os.getenv("DB_SERVER", "erp.ambarxcall.com.br"),
-                erp_database=os.getenv("DB_NAME", "AmbarAnimoShop"),
-                erp_user=os.getenv("DB_USER", "animoshop"),
-                erp_password=os.getenv("DB_PASSWORD", "animo*shop1234"),
+                erp_server=os.getenv("DB_SERVER") or "localhost",
+                erp_database=os.getenv("DB_NAME") or "PAR_ANIMOSHOP",
+                erp_user=os.getenv("DB_USER") or "sa",
+                erp_password=os.getenv("DB_PASSWORD") or "",
                 erp_driver=os.getenv("DB_DRIVER", "SQL Server"),
                 schema_name="company_animoshop",
                 is_active=True
@@ -609,66 +609,17 @@ def _get_erp_connection_string(format_type: str = "odbc") -> str:
 
 
 
-def read_erp_polars(query: str, raise_on_error: bool = True) -> pl.DataFrame:
-    """
-    Execute a read-only query against the ERP SQL Server database.
-    Uses pymssql (pure Python, works on Linux/Render without ODBC drivers).
-    """
-    import pymssql
-
-    creds = _get_erp_credentials()
-    try:
-        conn = pymssql.connect(
-            server=creds["server"],
-            user=creds["user"],
-            password=creds["password"],
-            database=creds["database"],
-            login_timeout=15,
-            timeout=60,
-        )
-        cursor = conn.cursor(as_dict=True)
-        cursor.execute(query)
-        rows = cursor.fetchall()
-        cursor.close()
-        conn.close()
-        return pl.DataFrame(rows) if rows else pl.DataFrame()
-    except Exception as e:
-        print(f"[ERP] Connection error: {e}")
-        if raise_on_error:
-            raise RuntimeError(f"ERP query failed: {e}") from e
-        return pl.DataFrame()
-
-
-
-def read_erp_polars_partitioned(
+def read_erp_polars(
     query: str,
-    partition_on: str,
-    partition_num: int = 4
+    params: Optional[Union[tuple, list, dict]] = None,
+    raise_on_error: bool = True,
 ) -> pl.DataFrame:
     """
-    Execute a partitioned read for very large tables.
-    Splits the query across multiple threads for parallel loading.
-    
-    Args:
-        query: SQL SELECT statement (must include partition column)
-        partition_on: Column name to partition by (e.g., "Id", "Data")
-        partition_num: Number of parallel partitions (default: 4)
-        
-    Returns:
-        pl.DataFrame with query results
+    Execute a read-only query against the ERP SQL Server database.
+    Delegates to the centralized ERP gateway with connection pooling.
     """
-    import connectorx as cx
-    
-    # Fetch dynamic URL connection string
-    conn_str = _get_erp_connection_string(format_type="url")
-    
-    return cx.read_sql(
-        conn=conn_str,
-        query=query,
-        partition_on=partition_on,
-        partition_num=partition_num,
-        return_type="polars"
-    )
+    from app.core.erp_gateway import query_df
+    return query_df(query, params=params, raise_on_error=raise_on_error)
 
 
 # =============================================================================

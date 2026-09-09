@@ -6,11 +6,10 @@ import { useUserContext } from "@/context/UserContext";
 import { Sidebar } from "@/components/layout/Sidebar";
 import { Header } from "@/components/layout/Header";
 import { MobileSidebar } from "@/components/layout/MobileSidebar";
+import { CommandPalette } from "@/components/CommandPalette";
 import { useSidebar } from "@/providers/SidebarProvider";
-import { useSandbox } from "@/providers/SandboxProvider";
 import { useThemeCustomizer } from "@/providers/ThemeCustomizerProvider";
 import { cn } from "@/lib/utils";
-import { X } from "lucide-react";
 import { GlobalFocusBar } from "@/features/work-management/global-focus-bar";
 import { localDateKey } from "@/features/work-management/my-day-api";
 import { useMyDay } from "@/features/work-management/use-my-day";
@@ -25,7 +24,6 @@ export default function MainLayoutWrapper({
   const { isLoading, currentUser, activeCompanySlug } = useUserContext();
   const pathname = usePathname();
   const { isCollapsed } = useSidebar();
-  const { isSandbox, setScenario, currentScenarioMeta } = useSandbox();
   const { config } = useThemeCustomizer();
   const { hasPermission, isLoading: isRbacLoading } = useRBAC();
   const [mounted, setMounted] = useState(false);
@@ -111,37 +109,13 @@ export default function MainLayoutWrapper({
         )}
       >
         <Header />
+        <CommandPalette />
 
         <GlobalFocusBar
           date={focusDate}
           state={focusQuery.data}
           dataUpdatedAt={focusQuery.dataUpdatedAt}
         />
-
-        {/* Sandbox Mode Banner */}
-        {isSandbox && (
-          <div className="mx-4 mt-3 flex items-center justify-between gap-3 rounded-lg border border-amber-200 dark:border-amber-800/50 bg-amber-50/80 dark:bg-amber-950/30 px-4 py-2 text-foreground">
-            <div className="flex items-center gap-2.5 min-w-0">
-              <div
-                className="w-2 h-2 rounded-full shrink-0"
-                style={{ backgroundColor: currentScenarioMeta.dotColor || '#f59e0b' }}
-              />
-              <span className="text-xs font-semibold text-amber-900 dark:text-amber-300">
-                Modo Teste: {currentScenarioMeta.label}
-              </span>
-              <span className="text-[11px] text-amber-700/80 dark:text-amber-400/80 hidden sm:inline truncate">
-                — {currentScenarioMeta.description}
-              </span>
-            </div>
-            <button
-              onClick={() => setScenario('off')}
-              className="flex items-center gap-1.5 shrink-0 rounded-md border border-amber-300 dark:border-amber-700 bg-card hover:bg-amber-100 dark:hover:bg-amber-900/50 px-2 py-0.5 text-xs font-medium text-amber-800 dark:text-amber-300 transition-colors cursor-pointer"
-            >
-              <X className="h-3 w-3" />
-              <span>Desativar</span>
-            </button>
-          </div>
-        )}
 
         <main className="app-main-content flex-1 overflow-x-clip">
           <div

@@ -31,15 +31,80 @@ interface KpiCardProps {
     onClick?: () => void
 }
 
+interface ParsedMetric {
+    val: number
+    prefix: string
+    suffix: string
+    decimals: number
+}
+
+const VALID_PREFIXES = new Set(["r$", "$", "us$", "€", "£", "+", "-", ""])
+const VALID_SUFFIXES = new Set(["%", "un", "un.", "unids", "itens", "ped.", "pçs", "x", "h", "m", "s", ""])
+
+function tryParseMetric(str: string): ParsedMetric | null {
+    const trimmed = str.trim()
+    if (!trimmed || trimmed === "—" || trimmed === "-") return null
+
+    const match = trimmed.match(/^([^\d\-+]*)([+\-]?[\d.,]+)([^\d]*)$/)
+    if (!match) return null
+
+    const rawPrefix = match[1].trim().toLowerCase()
+    const numStr = match[2]
+    const rawSuffix = match[3].trim().toLowerCase()
+
+    if (!VALID_PREFIXES.has(rawPrefix) || !VALID_SUFFIXES.has(rawSuffix)) {
+        return null
+    }
+
+    if (!/\d/.test(numStr)) return null
+
+    let normalizedNumStr = numStr
+    let detectedDecimals = 0
+
+    if (numStr.includes(",") && numStr.includes(".")) {
+        const lastComma = numStr.lastIndexOf(",")
+        const lastDot = numStr.lastIndexOf(".")
+        if (lastComma > lastDot) {
+            normalizedNumStr = numStr.replace(/\./g, "").replace(",", ".")
+            detectedDecimals = numStr.length - 1 - lastComma
+        } else {
+            normalizedNumStr = numStr.replace(/,/g, "")
+            detectedDecimals = numStr.length - 1 - lastDot
+        }
+    } else if (numStr.includes(",")) {
+        const lastComma = numStr.lastIndexOf(",")
+        normalizedNumStr = numStr.replace(",", ".")
+        detectedDecimals = numStr.length - 1 - lastComma
+    } else if (numStr.includes(".")) {
+        const parts = numStr.split(".")
+        if (parts.length === 2 && parts[1].length <= 2) {
+            detectedDecimals = parts[1].length
+        } else {
+            normalizedNumStr = numStr.replace(/\./g, "")
+            detectedDecimals = 0
+        }
+    }
+
+    const parsed = parseFloat(normalizedNumStr)
+    if (isNaN(parsed)) return null
+
+    return {
+        val: parsed,
+        prefix: match[1],
+        suffix: match[3],
+        decimals: detectedDecimals,
+    }
+}
+
 export function KpiCard({
     title,
     value,
     numericValue,
-    animateValue,
-    decimals = 0,
+    animateValue = true,
+    decimals,
     prefix,
     suffix,
-    duration,
+    duration = 380,
     subtitle,
     badge,
     trend,
@@ -49,28 +114,49 @@ export function KpiCard({
     onClick,
 }: KpiCardProps) {
     const displayValue = React.useMemo(() => {
+        if (!animateValue) {
+            return value
+        }
+
         if (numericValue !== undefined) {
             return (
                 <NumberTicker
                     value={numericValue}
-                    decimals={decimals}
+                    decimals={decimals ?? 0}
                     prefix={prefix}
                     suffix={suffix}
                     duration={duration}
                 />
             )
         }
-        if (animateValue && typeof value === 'number') {
+
+        if (typeof value === 'number') {
             return (
                 <NumberTicker
                     value={value}
-                    decimals={decimals}
+                    decimals={decimals ?? 0}
                     prefix={prefix}
                     suffix={suffix}
                     duration={duration}
                 />
             )
         }
+
+        if (typeof value === 'string') {
+            const parsed = tryParseMetric(value)
+            if (parsed) {
+                return (
+                    <NumberTicker
+                        value={parsed.val}
+                        decimals={decimals ?? parsed.decimals}
+                        prefix={prefix ?? parsed.prefix}
+                        suffix={suffix ?? parsed.suffix}
+                        duration={duration}
+                    />
+                )
+            }
+        }
+
         return value
     }, [numericValue, animateValue, value, decimals, prefix, suffix, duration])
 

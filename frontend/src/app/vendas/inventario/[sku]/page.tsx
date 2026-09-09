@@ -715,9 +715,9 @@ function ProductDetailContent({
                 <div className="border-t border-border px-4 py-2">
                     <DataTablePagination
                         currentPage={kardexPage}
-                        totalPages={Math.ceil(kardexList.length / kardexPageSize) || 1}
-                        totalItems={kardexList.length}
+                        totalPages={Math.max(1, Math.ceil(kardexList.length / kardexPageSize))}
                         pageSize={kardexPageSize}
+                        totalItems={kardexList.length}
                         pageSizeOptions={[5, 10, 25, 50]}
                         onPageChange={setKardexPage}
                         onPageSizeChange={(newSize) => {

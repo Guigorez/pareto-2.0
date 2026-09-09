@@ -160,6 +160,8 @@ function TableCaption({
   )
 }
 
+import { SortArrow } from "@/components/ui/sort-arrow"
+
 export {
   Table,
   TableHeader,
@@ -171,4 +173,5 @@ export {
   TableCaption,
   TableSkeleton,
   TableEmpty,
+  SortArrow,
 }

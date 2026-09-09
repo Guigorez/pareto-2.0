@@ -101,8 +101,11 @@ class DailySummary(SQLModel, table=True):
 
     total_revenue: float = Field(default=0)
     total_orders: int = Field(default=0)
+    total_items: int = Field(default=0)
+    total_cmv: float = Field(default=0.0)
+    total_difal: float = Field(default=0.0)
     avg_ticket: float = Field(default=0)
-    # Channel breakdown stored as JSON string
+    # Channel breakdown stored as JSON string: {channel: {revenue: float, volume: int}}
     channel_breakdown: str = Field(default="{}", sa_type=Text)
     synced_at: datetime = Field(default_factory=utcnow)
 

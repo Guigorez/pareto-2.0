@@ -539,7 +539,7 @@ export default function WorkManagementWorkspace() {
               </Button>
             </div>
           </div>
-          <SheetFooter className="border-t border-border bg-card/95 px-4 py-3 backdrop-blur">
+          <SheetFooter className="border-t border-border bg-card px-4 py-3">
             <SheetClose asChild>
               <Button size="touch" className="w-full">Aplicar filtros</Button>
             </SheetClose>

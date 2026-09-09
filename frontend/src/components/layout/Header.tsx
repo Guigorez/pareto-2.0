@@ -13,7 +13,6 @@ import {
   Settings, 
 } from "lucide-react"
 import { NotificationMenu } from "./NotificationMenu"
-import { SandboxMenu } from "./SandboxMenu"
 import { ThemeCustomizer } from "./ThemeCustomizer"
 import { MarketSourcingHeaderTicker } from "./MarketSourcingHeaderTicker"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
@@ -124,13 +123,6 @@ export function Header() {
         {/* Live USD/BRL Quote & China Time Ticker (Opção 3 Fintech Clean) */}
         <div className="hidden md:block">
           <MarketSourcingHeaderTicker />
-        </div>
-
-        <div className="hidden md:block h-4 w-px bg-border/60 mx-0.5" />
-
-        {/* Sandbox Test Mode Trigger */}
-        <div className="hidden md:block">
-          <SandboxMenu />
         </div>
 
         {/* Notifications */}

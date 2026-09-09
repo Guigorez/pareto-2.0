@@ -184,7 +184,7 @@ export function DecisionTagSelector({
             left: `${coords.left}px`,
             zIndex: 9999,
           }}
-          className="w-56 bg-popover/95 backdrop-blur-md border border-border/80 text-popover-foreground rounded-2xl shadow-2xl shadow-black/8 dark:shadow-black/40 p-1.5 animate-in fade-in zoom-in-95 duration-100 select-none outline-none"
+          className="w-56 bg-popover border border-border/80 text-popover-foreground rounded-2xl shadow-2xl shadow-black/8 dark:shadow-black/40 p-1.5 animate-in fade-in zoom-in-95 duration-100 select-none outline-none"
           onClick={(e) => e.stopPropagation()}
         >
           {/* Header com Paleta Rápida de Swatches (Estado 3 do Mockup) */}

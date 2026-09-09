@@ -8,6 +8,7 @@ import { useMarketplaceConfigs, useFinancialConfigs } from "@/hooks/use-app-conf
 import { resolveMarketplaceCommission, type MarketplaceConfig } from "@/lib/marketplace-rules"
 import { useProductChannelStats } from "@/hooks/use-sales"
 import { MarginBadge } from "@/components/ui/margin-badge"
+import { CollapsibleRow } from "@/components/ui/collapsible-row"
 import Image from "next/image"
 
 interface ProductChannelBreakdownProps {
@@ -250,13 +251,16 @@ function ChannelV1({
                 </td>
             </tr>
 
-            {/* DRE Ledger - Expanded */}
-            {isExpanded && (
-                <tr className="border-b border-border bg-card">
-                    <td colSpan={6} className="p-3 sm:p-5 bg-muted/5">
-                        <div className="border border-border rounded-lg overflow-hidden bg-card shadow-2xs">
-                            <div className="flex flex-col md:flex-row animate-in fade-in slide-in-from-top-2 duration-300">
-                                {/* Receipt Ledger */}
+            {/* DRE Ledger - Expanded with smooth CollapsibleRow */}
+            <CollapsibleRow
+                isExpanded={isExpanded}
+                colSpan={6}
+                className="border-b border-border bg-card"
+                tdClassName="p-3 sm:p-5 bg-muted/5"
+            >
+                <div className="border border-border rounded-lg overflow-hidden bg-card shadow-2xs">
+                    <div className="flex flex-col md:flex-row">
+                        {/* Receipt Ledger */}
                                 <div className="flex-[2] p-4 md:p-6 border-r border-border min-w-0 bg-card">
                                     <div className="space-y-3">
                                         <div className="flex justify-between text-muted-foreground text-[10px] uppercase tracking-widest pb-2 border-b border-border">
@@ -387,9 +391,7 @@ function ChannelV1({
                                 </div>
                             </div>
                         </div>
-                    </td>
-                </tr>
-            )}
+            </CollapsibleRow>
         </Fragment>
     )
 }

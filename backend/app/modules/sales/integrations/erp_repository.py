@@ -1,9 +1,10 @@
 """
-ERP Repository - Polars-Powered Analytics Reads
-================================================
+ERP Repository - Parameterized Polars-Powered Analytics Reads
+============================================================
 
-This module provides high-performance read access to the legacy SQL Server ERP.
-All queries use ConnectorX + Polars for blazing fast data loading.
+This module provides read access to the legacy SQL Server ERP via ERPGateway.
+All queries use parameterized bindings (%s) to prevent SQL injection and ensure
+consistent, pooled connections.
 
 Key Functions:
 - get_sales_by_period(): Dashboard sales data
@@ -13,26 +14,22 @@ Key Functions:
 
 import asyncio
 from datetime import date, datetime
-from typing import List, Optional
+from typing import Any, Dict, List, Optional
 
 import polars as pl
+import structlog
 
-from app.core.database import read_erp_polars
+from app.core.erp_gateway import query_df
 from app.modules.sales.schemas import SaleBase
+
+log = structlog.get_logger("sales.erp_repository")
 
 
 async def get_sales_by_period(start_date: date, end_date: date) -> List[SaleBase]:
     """
-    Recupera vendas do período do ERP via Polars (ultra-rápido).
-    
-    Args:
-        start_date: Data inicial
-        end_date: Data final
-        
-    Returns:
-        Lista de SaleBase com dados de vendas
+    Recupera vendas do período do ERP via query parametrizada no ERPGateway.
     """
-    query = f"""
+    query = """
         SELECT
             p.PEDIDO as order_id,
             COALESCE(p.DTAPROVACAO, p.DATA) as date,
@@ -43,56 +40,55 @@ async def get_sales_by_period(start_date: date, end_date: date) -> List[SaleBase
         FROM dbo.PEDIDO_MATERIAIS_CLIENTE p WITH (NOLOCK)
         JOIN dbo.PEDIDO_MATERIAIS_ITENS_CLIENTE i WITH (NOLOCK) ON p.PEDIDO = i.PEDIDO
         LEFT JOIN dbo.ECOM_ORIGEM e WITH (NOLOCK) ON p.ORIGEM = e.ORIGEM_ID
-        WHERE CAST(COALESCE(p.DTAPROVACAO, p.DATA) as DATE) BETWEEN '{start_date}' AND '{end_date}'
+        WHERE CAST(COALESCE(p.DTAPROVACAO, p.DATA) as DATE) BETWEEN %s AND %s
           AND ISNULL(p.STATUS, '') NOT LIKE '%Cancel%'
         GROUP BY p.PEDIDO, COALESCE(p.DTAPROVACAO, p.DATA), e.ORIGEM_NOME, p.STATUS
         ORDER BY p.DATA DESC
     """
-    
+    params = (start_date, end_date)
+
     try:
-        df = await asyncio.to_thread(read_erp_polars, query)
+        df = await asyncio.to_thread(query_df, query, params, None, False)
     except Exception as e:
-        # Fallback: return empty list on connection error
-        print(f"[ERP] Connection error: {e}")
+        log.warning("erp_get_sales_by_period_failed", error=str(e), start_date=str(start_date), end_date=str(end_date))
         return []
-    
+
     if df.is_empty():
         return []
-    
-    # Convert Polars DataFrame to list of SaleBase
+
     sales = []
     for row in df.iter_rows(named=True):
         raw_date = row["date"]
         sale_date = (
             datetime.combine(raw_date, datetime.min.time())
-            if isinstance(raw_date, date)
+            if isinstance(raw_date, date) and not isinstance(raw_date, datetime)
             else raw_date
         )
-        sales.append(SaleBase(
-            order_id=row["order_id"],
-            date=sale_date,
-            channel=row["channel"] or "Outros",
-            status=row["status"] or "Indefinido",
-            total_value=float(row["total_value"] or 0),
-            items_count=int(row["items_count"] or 0),
-        ))
-    
+        sales.append(
+            SaleBase(
+                order_id=row["order_id"],
+                date=sale_date,
+                channel=row["channel"] or "Outros",
+                status=row["status"] or "Indefinido",
+                total_value=float(row["total_value"] or 0),
+                items_count=int(row["items_count"] or 0),
+            )
+        )
+
     return sales
 
 
-async def get_product_performance(start_date: date, end_date: date, limit: Optional[int] = None) -> List[dict]:
+async def get_product_performance(
+    start_date: date, end_date: date, limit: Optional[int] = None
+) -> List[Dict[str, Any]]:
     """
-    Recupera os produtos mais vendidos no período (Pareto).
-    
-    Args:
-        start_date: Data inicial
-        end_date: Data final
-        limit: Número máximo de produtos (None para todos)
-        
-    Returns:
-        Lista de dicts com performance de produtos
+    Recupera os produtos mais vendidos no período (Pareto) de forma parametrizada.
     """
-    top_clause = f"TOP {limit}" if limit is not None else ""
+    top_clause = ""
+    if limit is not None:
+        validated_limit = max(1, int(limit))
+        top_clause = f"TOP {validated_limit}"
+
     query = f"""
         SELECT {top_clause}
             i.CODID as product_sku,
@@ -102,42 +98,41 @@ async def get_product_performance(start_date: date, end_date: date, limit: Optio
             SUM(i.QUANT * i.VLR_UNIT) as total_revenue
         FROM dbo.PEDIDO_MATERIAIS_ITENS_CLIENTE i WITH (NOLOCK)
         JOIN dbo.PEDIDO_MATERIAIS_CLIENTE p WITH (NOLOCK) ON i.PEDIDO = p.PEDIDO
-        WHERE CAST(COALESCE(p.DTAPROVACAO, p.DATA) as DATE) BETWEEN '{start_date}' AND '{end_date}'
+        WHERE CAST(COALESCE(p.DTAPROVACAO, p.DATA) as DATE) BETWEEN %s AND %s
           AND ISNULL(p.STATUS, '') NOT LIKE '%Cancel%'
         GROUP BY i.CODID
         ORDER BY total_revenue DESC
     """
-    
+    params = (start_date, end_date)
+
     try:
-        df = await asyncio.to_thread(read_erp_polars, query)
+        df = await asyncio.to_thread(query_df, query, params, None, False)
     except Exception as e:
-        print(f"[ERP] Connection error: {e}")
+        log.warning("erp_get_product_performance_failed", error=str(e), start_date=str(start_date), end_date=str(end_date))
         return []
-    
+
     if df.is_empty():
         return []
-    
+
     products = []
     for row in df.iter_rows(named=True):
-        products.append({
-            "product_sku": str(row["product_sku"]),
-            "product_name": row["product_name"] or "Produto Desconhecido",
-            "orders_count": int(row["orders_count"] or 0),
-            "items_sold": int(row["items_sold"] or 0),
-            "total_revenue": float(row["total_revenue"] or 0),
-            "margin_percent": 0.0,  # Placeholder
-        })
-    
+        products.append(
+            {
+                "product_sku": str(row["product_sku"]),
+                "product_name": row["product_name"] or "Produto Desconhecido",
+                "orders_count": int(row["orders_count"] or 0),
+                "items_sold": int(row["items_sold"] or 0),
+                "total_revenue": float(row["total_revenue"] or 0),
+                "margin_percent": 0.0,
+            }
+        )
+
     return products
 
 
 async def get_daily_sales_for_forecast() -> pl.DataFrame:
     """
     Recupera vendas diárias agregadas para o forecast.
-    Busca TODOS os dados históricos do ERP para alimentar o modelo de previsão.
-    
-    Returns:
-        Polars DataFrame com colunas: date, total_value
     """
     query = """
         SELECT
@@ -150,24 +145,20 @@ async def get_daily_sales_for_forecast() -> pl.DataFrame:
         GROUP BY CAST(COALESCE(p.DTAPROVACAO, p.DATA) as DATE)
         ORDER BY date
     """
-    
+
     try:
-        df = await asyncio.to_thread(read_erp_polars, query)
-        return df
+        return await asyncio.to_thread(query_df, query, None, None, False)
     except Exception as e:
-        print(f"[ERP] Connection error in get_daily_sales_for_forecast: {e}")
+        log.warning("erp_get_daily_sales_for_forecast_failed", error=str(e))
         return pl.DataFrame()
-async def get_raw_sales_year(year: int) -> List[dict]:
+
+
+async def get_raw_sales_year(year: int) -> List[Dict[str, Any]]:
     """
     Recupera todas as vendas de um ano específico para sincronização.
-    
-    Args:
-        year: Ano a sincronizar (ex: 2024)
-        
-    Returns:
-        Lista de dicts com vendas completas + itens
     """
-    query = f"""
+    validated_year = int(year)
+    query = """
         SELECT
             p.PEDIDO as order_id,
             COALESCE(p.DTAPROVACAO, p.DATA) as date,
@@ -194,26 +185,26 @@ async def get_raw_sales_year(year: int) -> List[dict]:
             FROM dbo.ESTOQUE_MATERIAIS WITH (NOLOCK)
             GROUP BY MATERIAL_ID
         ) est ON i.CODID = est.MATERIAL_ID
-        WHERE YEAR(CAST(COALESCE(p.DTAPROVACAO, p.DATA) as DATE)) = {year}
+        WHERE YEAR(CAST(COALESCE(p.DTAPROVACAO, p.DATA) as DATE)) = %s
           AND ISNULL(p.STATUS, '') NOT LIKE '%Cancel%'
         ORDER BY p.PEDIDO
     """
-    
+    params = (validated_year,)
+
     try:
-        df = await asyncio.to_thread(read_erp_polars, query)
+        df = await asyncio.to_thread(query_df, query, params, None, False)
     except Exception as e:
-        print(f"[ERP] Connection error: {e}")
+        log.warning("erp_get_raw_sales_year_failed", error=str(e), year=validated_year)
         return []
-    
+
     if df.is_empty():
         return []
-    
-    # Group by order_id using Polars
-    sales_map = {}
-    
+
+    sales_map: Dict[Any, Dict[str, Any]] = {}
+
     for row in df.iter_rows(named=True):
         order_id = row["order_id"]
-        
+
         if order_id not in sales_map:
             sales_map[order_id] = {
                 "erp_order_id": order_id,
@@ -224,70 +215,61 @@ async def get_raw_sales_year(year: int) -> List[dict]:
                 "total_cost": 0.0,
                 "items": [],
             }
-        
-        # Add item
+
         item_total = float(row["total_item"] or 0)
         item_cost = float(row["cost_price"] or 0) * int(row["quantity"] or 0)
-        sales_map[order_id]["items"].append({
-            "code": row["item_code"],
-            "name": row["item_name"],
-            "quantity": row["quantity"],
-            "price": float(row["unit_price"] or 0),
-            "total": item_total,
-            "cost_price": float(row["cost_price"] or 0),
-        })
-        
-        # Accumulate totals (cost is still sum of items, total_value is from the order itself)
+        sales_map[order_id]["items"].append(
+            {
+                "code": row["item_code"],
+                "name": row["item_name"],
+                "quantity": row["quantity"],
+                "price": float(row["unit_price"] or 0),
+                "total": item_total,
+                "cost_price": float(row["cost_price"] or 0),
+            }
+        )
+
         sales_map[order_id]["total_value"] = float(row["order_total_value"] or 0)
         sales_map[order_id]["total_cost"] += item_cost
-        
-        # Add metadata only once (from first row)
+
         if not sales_map[order_id].get("uf"):
             sales_map[order_id]["uf"] = row["uf"]
             sales_map[order_id]["city"] = row["city"]
             sales_map[order_id]["gender"] = row["gender"]
             sales_map[order_id]["freight_value"] = float(row["freight_value"] or 0)
-    
+
     return list(sales_map.values())
 
 
-# =============================================================================
-# AGGREGATION HELPERS (Polars-native)
-# =============================================================================
-
-async def get_sales_summary_polars(start_date: date, end_date: date) -> dict:
+async def get_sales_summary_polars(start_date: date, end_date: date) -> Dict[str, Any]:
     """
-    Get aggregated sales summary using Polars native operations.
-    Much faster than iterating through ORM objects.
-    
-    Returns:
-        dict with total_revenue, total_orders, avg_ticket
+    Get aggregated sales summary using parameterized query on ERPGateway.
     """
-    query = f"""
+    query = """
         SELECT
             p.PEDIDO as order_id,
             SUM(i.QUANT * i.VLR_UNIT) as order_value
         FROM dbo.PEDIDO_MATERIAIS_CLIENTE p WITH (NOLOCK)
         JOIN dbo.PEDIDO_MATERIAIS_ITENS_CLIENTE i WITH (NOLOCK) ON p.PEDIDO = i.PEDIDO
-        WHERE CAST(COALESCE(p.DTAPROVACAO, p.DATA) as DATE) BETWEEN '{start_date}' AND '{end_date}'
+        WHERE CAST(COALESCE(p.DTAPROVACAO, p.DATA) as DATE) BETWEEN %s AND %s
           AND ISNULL(p.STATUS, '') NOT LIKE '%Cancel%'
         GROUP BY p.PEDIDO
     """
-    
+    params = (start_date, end_date)
+
     try:
-        df = await asyncio.to_thread(read_erp_polars, query)
+        df = await asyncio.to_thread(query_df, query, params, None, False)
     except Exception as e:
-        print(f"[ERP] Connection error: {e}")
+        log.warning("erp_get_sales_summary_failed", error=str(e), start_date=str(start_date), end_date=str(end_date))
         return {"total_revenue": 0, "total_orders": 0, "avg_ticket": 0}
-    
+
     if df.is_empty():
         return {"total_revenue": 0, "total_orders": 0, "avg_ticket": 0}
-    
-    # Native Polars aggregations (blazing fast)
+
     total_revenue = df["order_value"].sum()
     total_orders = df.height
     avg_ticket = total_revenue / total_orders if total_orders > 0 else 0
-    
+
     return {
         "total_revenue": float(total_revenue),
         "total_orders": int(total_orders),
@@ -297,12 +279,9 @@ async def get_sales_summary_polars(start_date: date, end_date: date) -> dict:
 
 async def get_channel_breakdown_polars(start_date: date, end_date: date) -> pl.DataFrame:
     """
-    Get sales breakdown by channel using Polars.
-    
-    Returns:
-        Polars DataFrame with channel, total_value, order_count
+    Get sales breakdown by channel using parameterized query.
     """
-    query = f"""
+    query = """
         SELECT
             COALESCE(e.ORIGEM_NOME, 'Loja Física/Outros') as channel,
             SUM(i.QUANT * i.VLR_UNIT) as total_value,
@@ -310,24 +289,25 @@ async def get_channel_breakdown_polars(start_date: date, end_date: date) -> pl.D
         FROM dbo.PEDIDO_MATERIAIS_CLIENTE p WITH (NOLOCK)
         JOIN dbo.PEDIDO_MATERIAIS_ITENS_CLIENTE i WITH (NOLOCK) ON p.PEDIDO = i.PEDIDO
         LEFT JOIN dbo.ECOM_ORIGEM e WITH (NOLOCK) ON p.ORIGEM = e.ORIGEM_ID
-        WHERE CAST(COALESCE(p.DTAPROVACAO, p.DATA) as DATE) BETWEEN '{start_date}' AND '{end_date}'
+        WHERE CAST(COALESCE(p.DTAPROVACAO, p.DATA) as DATE) BETWEEN %s AND %s
           AND ISNULL(p.STATUS, '') NOT LIKE '%Cancel%'
         GROUP BY e.ORIGEM_NOME
         ORDER BY total_value DESC
     """
-    
+    params = (start_date, end_date)
+
     try:
-        return await asyncio.to_thread(read_erp_polars, query)
+        return await asyncio.to_thread(query_df, query, params, None, False)
     except Exception as e:
-        print(f"[ERP] Connection error: {e}")
+        log.warning("erp_get_channel_breakdown_failed", error=str(e), start_date=str(start_date), end_date=str(end_date))
         return pl.DataFrame()
 
 
-def get_product_channel_performance(sku: str, start_date: date, end_date: date) -> List[dict]:
+def get_product_channel_performance(sku: str, start_date: date, end_date: date) -> List[Dict[str, Any]]:
     """
-    Get channel breakdown for a specific product SKU.
+    Get channel breakdown for a specific product SKU via parameterized query.
     """
-    query = f"""
+    query = """
         SELECT
             COALESCE(e.ORIGEM_NOME, 'Loja Física/Outros') as channel,
             COUNT(DISTINCT p.PEDIDO) as orders_count,
@@ -336,29 +316,32 @@ def get_product_channel_performance(sku: str, start_date: date, end_date: date) 
         FROM dbo.PEDIDO_MATERIAIS_ITENS_CLIENTE i WITH (NOLOCK)
         JOIN dbo.PEDIDO_MATERIAIS_CLIENTE p WITH (NOLOCK) ON i.PEDIDO = p.PEDIDO
         LEFT JOIN dbo.ECOM_ORIGEM e WITH (NOLOCK) ON p.ORIGEM = e.ORIGEM_ID
-        WHERE LTRIM(RTRIM(i.CODID)) = '{sku}'
-          AND CAST(COALESCE(p.DTAPROVACAO, p.DATA) as DATE) BETWEEN '{start_date}' AND '{end_date}'
+        WHERE LTRIM(RTRIM(i.CODID)) = %s
+          AND CAST(COALESCE(p.DTAPROVACAO, p.DATA) as DATE) BETWEEN %s AND %s
           AND ISNULL(p.STATUS, '') NOT LIKE '%Cancel%'
         GROUP BY e.ORIGEM_NOME
         ORDER BY total_revenue DESC
     """
-    
+    params = (str(sku).strip(), start_date, end_date)
+
     try:
-        df = read_erp_polars(query)
+        df = query_df(query, params, None, False)
     except Exception as e:
-        print(f"[ERP] Connection error: {e}")
+        log.warning("erp_get_product_channel_performance_failed", error=str(e), sku=sku)
         return []
-    
+
     if df.is_empty():
         return []
-        
+
     channels = []
     for row in df.iter_rows(named=True):
-        channels.append({
-            "channel": row["channel"] or "Outros",
-            "orders_count": int(row["orders_count"] or 0),
-            "items_sold": int(row["items_sold"] or 0),
-            "total_revenue": float(row["total_revenue"] or 0),
-        })
-        
+        channels.append(
+            {
+                "channel": row["channel"] or "Outros",
+                "orders_count": int(row["orders_count"] or 0),
+                "items_sold": int(row["items_sold"] or 0),
+                "total_revenue": float(row["total_revenue"] or 0),
+            }
+        )
+
     return channels

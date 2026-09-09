@@ -714,7 +714,7 @@ export function ProductDetailModal({ item, exchangeRate, open, onOpenChange, onS
                             <div className="border border-border rounded-xl bg-card overflow-hidden shadow-2xs">
                                 <div className="max-h-[380px] overflow-y-auto">
                                     <table className="w-full text-left border-collapse text-xs">
-                                        <thead className="sticky top-0 bg-muted/90 backdrop-blur border-b border-border text-muted-foreground font-mono text-[11px] z-10">
+                                        <thead className="sticky top-0 bg-muted border-b border-border text-muted-foreground font-mono text-[11px] z-10">
                                             <tr>
                                                 <th className="py-2 px-3.5 w-12 text-center">#</th>
                                                 <th className="py-2 px-3">Identificação do Campo</th>

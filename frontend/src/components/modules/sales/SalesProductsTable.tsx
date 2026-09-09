@@ -3,11 +3,12 @@
 import { memo, Fragment, useEffect, useMemo, useState } from 'react'
 import { format } from 'date-fns'
 import { ptBR } from 'date-fns/locale'
-import { ArrowDown, ArrowUp, ArrowUpDown, ChevronDown, ChevronLeft, ChevronRight, ChevronUp } from 'lucide-react'
+import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp } from 'lucide-react'
 
 import { useSyncStatus } from '@/hooks/use-sales'
 import { formatCurrencyWithCents, formatNumber, cn } from '@/lib/utils'
 import type { ProductPerformance } from '@/types/dashboard'
+import { SortArrow } from '@/components/ui/sort-arrow'
 import { Input } from '@/components/ui/input'
 import { MarginBadge } from '@/components/ui/margin-badge'
 import {
@@ -146,15 +147,6 @@ export const SalesProductsTable = memo(function SalesProductsTable({
         setCurrentPage(1)
     }
 
-    const getSortIcon = (key: ProductSortKey) => {
-        if (sortConfig.key !== key) {
-            return <ArrowUpDown className="ml-1 h-3 w-3 text-muted-foreground opacity-0 group-hover:opacity-100 transition-opacity" />
-        }
-        return sortConfig.direction === 'asc'
-            ? <ArrowUp className="ml-1 h-3 w-3 text-foreground dark:text-[#ededed]" />
-            : <ArrowDown className="ml-1 h-3 w-3 text-foreground dark:text-[#ededed]" />
-    }
-
     return (
         <div id="products-table" className="border border-border rounded-lg bg-card overflow-hidden shadow-2xs min-w-0 w-full">
             <div className="px-4 py-3 sm:px-6 sm:py-4 flex items-center justify-between gap-3 border-b border-border bg-muted/20">
@@ -193,8 +185,12 @@ export const SalesProductsTable = memo(function SalesProductsTable({
                                     className={`${padding} py-3 font-semibold text-xs text-foreground text-left cursor-pointer select-none group`}
                                     onClick={() => handleSort(key)}
                                 >
-                                    <div className="flex items-center gap-1">
-                                        {label} {getSortIcon(key)}
+                                    <div className="flex items-center gap-1.5">
+                                        <span>{label}</span>
+                                        <SortArrow
+                                            active={sortConfig.key === key}
+                                            direction={sortConfig.direction}
+                                        />
                                     </div>
                                 </th>
                             ))}

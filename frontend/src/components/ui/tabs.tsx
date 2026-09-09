@@ -210,3 +210,4 @@ export function UnderlineTabs({
 }
 
 export { Tabs, TabsList, TabsTrigger, TabsContent, tabsListVariants }
+export * from "./segmented-control"

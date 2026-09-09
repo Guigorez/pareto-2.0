@@ -5,7 +5,6 @@ import { format, isBefore, isToday, addDays } from "date-fns";
 import { 
     Clock, 
     ReceiptText, 
-    ChevronsUpDown, 
     Columns3, 
     Check, 
     FolderTree, 
@@ -20,6 +19,7 @@ import { useState, useMemo } from "react";
 import { ConfirmDialog } from "@/components/common/ConfirmDialog";
 import { BulkActionBar } from "./BulkActionBar";
 import { Table, TableHeader, TableBody, TableRow, TableHead } from "@/components/ui/table";
+import { SortArrow } from "@/components/ui/sort-arrow";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Button } from "@/components/ui/button";
 import { SearchInput } from "@/components/ui/search-input";
@@ -562,60 +562,60 @@ export function PostingList({
 
                                 {visibleColumns.date && (
                                     <TableHead 
-                                        className="px-4 py-3.5 cursor-pointer select-none hover:text-foreground font-medium"
+                                        className="px-4 py-3.5 cursor-pointer select-none hover:text-foreground font-medium group"
                                         onClick={() => handleSort('due_date')}
                                     >
-                                        <div className="flex items-center gap-1">
-                                            <span>Vencimento</span>
-                                            <ChevronsUpDown className="w-3 h-3 text-muted-foreground" />
+                                        <div className="flex items-center gap-1.5">
+                                            <span className={cn(sortField === 'due_date' && "text-foreground font-semibold")}>Vencimento</span>
+                                            <SortArrow active={sortField === 'due_date'} direction={sortDirection} />
                                         </div>
                                     </TableHead>
                                 )}
 
                                 {visibleColumns.description && (
                                     <TableHead 
-                                        className="px-4 py-3.5 cursor-pointer select-none hover:text-foreground font-medium"
+                                        className="px-4 py-3.5 cursor-pointer select-none hover:text-foreground font-medium group"
                                         onClick={() => handleSort('title')}
                                     >
-                                        <div className="flex items-center gap-1">
-                                            <span>Descrição & Categoria</span>
-                                            <ChevronsUpDown className="w-3 h-3 text-muted-foreground" />
+                                        <div className="flex items-center gap-1.5">
+                                            <span className={cn(sortField === 'title' && "text-foreground font-semibold")}>Descrição & Categoria</span>
+                                            <SortArrow active={sortField === 'title'} direction={sortDirection} />
                                         </div>
                                     </TableHead>
                                 )}
 
                                 {visibleColumns.beneficiary && (
                                     <TableHead 
-                                        className="px-4 py-3.5 cursor-pointer select-none hover:text-foreground font-medium"
+                                        className="px-4 py-3.5 cursor-pointer select-none hover:text-foreground font-medium group"
                                         onClick={() => handleSort('beneficiary')}
                                     >
-                                        <div className="flex items-center gap-1">
-                                            <span>Favorecido / Fornecedor</span>
-                                            <ChevronsUpDown className="w-3 h-3 text-muted-foreground" />
+                                        <div className="flex items-center gap-1.5">
+                                            <span className={cn(sortField === 'beneficiary' && "text-foreground font-semibold")}>Favorecido / Fornecedor</span>
+                                            <SortArrow active={sortField === 'beneficiary'} direction={sortDirection} />
                                         </div>
                                     </TableHead>
                                 )}
 
                                 {visibleColumns.status && (
                                     <TableHead 
-                                        className="px-4 py-3.5 cursor-pointer select-none hover:text-foreground font-medium"
+                                        className="px-4 py-3.5 cursor-pointer select-none hover:text-foreground font-medium group"
                                         onClick={() => handleSort('status')}
                                     >
-                                        <div className="flex items-center gap-1">
-                                            <span>Status</span>
-                                            <ChevronsUpDown className="w-3 h-3 text-muted-foreground" />
+                                        <div className="flex items-center gap-1.5">
+                                            <span className={cn(sortField === 'status' && "text-foreground font-semibold")}>Status</span>
+                                            <SortArrow active={sortField === 'status'} direction={sortDirection} />
                                         </div>
                                     </TableHead>
                                 )}
 
                                 {visibleColumns.amount && (
                                     <TableHead 
-                                        className="px-4 py-3.5 cursor-pointer select-none hover:text-foreground text-right font-medium"
+                                        className="px-4 py-3.5 cursor-pointer select-none hover:text-foreground text-right font-medium group"
                                         onClick={() => handleSort('amount')}
                                     >
-                                        <div className="flex items-center justify-end gap-1">
-                                            <span>Valor</span>
-                                            <ChevronsUpDown className="w-3 h-3 text-muted-foreground" />
+                                        <div className="flex items-center justify-end gap-1.5">
+                                            <span className={cn(sortField === 'amount' && "text-foreground font-semibold")}>Valor</span>
+                                            <SortArrow active={sortField === 'amount'} direction={sortDirection} />
                                         </div>
                                     </TableHead>
                                 )}

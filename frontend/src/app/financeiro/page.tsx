@@ -45,6 +45,7 @@ import { PageShell } from "@/components/layout/page/PageShell";
 import { PageHeader } from "@/components/layout/page/PageHeader";
 import { KpiCard, KpiGrid } from "@/components/layout/page/KpiCard";
 import { DataTableShell } from "@/components/layout/page/DataTableShell";
+import { SegmentedControl } from "@/components/ui/segmented-control";
 import { ptBR } from "date-fns/locale";
 
 import {
@@ -466,8 +467,6 @@ function GrowthBadge({ deltaPct, inverse = false }: { deltaPct: number; inverse?
 
     const totalCashFlowInflow = cashFlowData.reduce((acc, c) => acc + c.receitas, 0);
 
-    const currentAccount = accounts[activeAccountIdx] || accounts[0] || INITIAL_BANK_ACCOUNTS[0];
-
     const filteredTransactions = recentTransactions.filter(tx => {
         const matchesQuery = !transactionSearch.trim() || 
             tx.title.toLowerCase().includes(transactionSearch.toLowerCase()) ||
@@ -723,16 +722,16 @@ function GrowthBadge({ deltaPct, inverse = false }: { deltaPct: number; inverse?
                                     </div>
                                 </div>
 
-                                <Select value={selectedPeriod} onValueChange={(val: "6m" | "12m" | "this_year") => setSelectedPeriod(val)}>
-                                    <SelectTrigger className="h-8 text-xs bg-background border-border shadow-2xs w-[130px] rounded-lg font-medium">
-                                        <SelectValue />
-                                    </SelectTrigger>
-                                    <SelectContent className="bg-card border-border shadow-md rounded-lg text-xs">
-                                        <SelectItem value="6m">6 Meses</SelectItem>
-                                        <SelectItem value="12m">12 Meses</SelectItem>
-                                        <SelectItem value="this_year">Este Ano</SelectItem>
-                                    </SelectContent>
-                                </Select>
+                                <SegmentedControl
+                                    size="sm"
+                                    value={selectedPeriod}
+                                    onChange={setSelectedPeriod}
+                                    items={[
+                                        { id: "6m", label: "6 Meses" },
+                                        { id: "12m", label: "12 Meses" },
+                                        { id: "this_year", label: "Este Ano" },
+                                    ]}
+                                />
                             </div>
                         </div>
 

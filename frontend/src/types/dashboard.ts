@@ -123,8 +123,15 @@ export interface Sale {
 
 export interface CityPerformance {
     city_name: string
+    uf?: string | null
     revenue: number
     orders_count: number
+}
+
+export interface DashboardComparison {
+    kpis: DashboardKPIs
+    kpi_series?: KPISeries | null
+    channel_performance?: ChannelPerformance[] | null
 }
 
 export interface DashboardResponse {
@@ -133,6 +140,10 @@ export interface DashboardResponse {
     channel_performance: ChannelPerformance[]
     kpi_series: KPISeries
     city_performance: CityPerformance[]
+    previous?: DashboardComparison | null
+    current_month?: DashboardComparison | null
+    applied_ads_percent?: number | null
+    cached?: boolean
 }
 
 export interface StatePerformance {

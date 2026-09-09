@@ -1,4 +1,4 @@
-﻿"use client";
+"use client";
 
 import React from "react";
 import { cn } from "@/lib/utils";
@@ -75,7 +75,7 @@ export function StatusDot({
       {ping && (
         <span
           className={cn(
-            "absolute inline-flex h-full w-full rounded-full opacity-70 animate-ping",
+            "absolute inline-flex h-full w-full rounded-full opacity-70 animate-sonar pointer-events-none",
             colors.ping
           )}
         />
