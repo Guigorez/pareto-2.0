@@ -2,8 +2,7 @@
 
 import { use, useEffect, useMemo, useState } from "react"
 import { useRouter } from "next/navigation"
-import { ArrowLeft, CheckCircle, TrendingUp, DollarSign, Package } from "lucide-react"
-import { Badge } from "@/components/ui/badge"
+import { ArrowLeft, CheckCircle, TrendingUp } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import {
@@ -104,7 +103,7 @@ export default function OverviewPage({ params }: OverviewPageProps) {
         } catch {
             // ignore
         }
-    }, [savedGoalData, period])
+    }, [savedGoalData, period, products])
 
     const isLoading = inventoryLoading || goalLoading
 
@@ -184,20 +183,21 @@ export default function OverviewPage({ params }: OverviewPageProps) {
         <div className="space-y-4 max-w-[1400px] mx-auto py-4 px-3 md:space-y-6 md:py-8 md:px-6 pb-[env(safe-area-inset-bottom)]">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                 <div>
-                    <h1 className="text-2xl md:text-3xl font-bold tracking-tight text-slate-900 flex items-center gap-2">
+                    <h1 className="text-2xl md:text-3xl font-bold tracking-tight text-foreground flex items-center gap-2">
                         Resumo da Estratégia <CheckCircle className="h-6 w-6 text-emerald-500" />
                     </h1>
                     <p className="text-muted-foreground mt-1">
                         Consolidação das metas para <strong>{selectedMonth}</strong>.
                     </p>
                 </div>
-                <div className="flex flex-col sm:flex-row gap-2 w-full sm:w-auto">
-                    <Button variant="outline" disabled={isSaving} onClick={() => router.push(`/vendas/luneta/${period}/weekly`)} className="min-h-11 sm:min-h-0 sm:h-8">
-                        <ArrowLeft className="h-4 w-4 mr-2" />
+                <div data-slot="page-actions" className="flex flex-col sm:flex-row gap-2 w-full sm:w-auto">
+                    <Button variant="outline" size="action" disabled={isSaving} onClick={() => router.push(`/vendas/luneta/${period}/weekly`)} className="w-full sm:w-auto shadow-2xs">
+                        <ArrowLeft className="h-3.5 w-3.5 mr-1" />
                         Voltar e Editar
                     </Button>
                     <Button
-                        className="min-h-11 sm:min-h-0 sm:h-8 bg-emerald-600 hover:bg-emerald-700 font-bold shadow-md"
+                        size="action"
+                        className="w-full sm:w-auto bg-emerald-600 hover:bg-emerald-700 font-semibold shadow-2xs text-white"
                         onClick={handleConfirm}
                         disabled={isSaving}
                     >
@@ -208,17 +208,17 @@ export default function OverviewPage({ params }: OverviewPageProps) {
 
             {/* KPI Cards */}
             <div className="grid gap-6 md:grid-cols-3">
-                <Card className="bg-slate-900 text-white border-none shadow-lg">
+                <Card className="bg-primary text-primary-foreground border-none shadow-lg">
                     <CardHeader className="pb-2">
-                        <CardTitle className="text-sm font-medium text-slate-400 uppercase tracking-wider">
+                        <CardTitle className="text-sm font-medium text-primary-foreground/70 uppercase tracking-wider">
                             Faturamento Projetado
                         </CardTitle>
                     </CardHeader>
                     <CardContent>
-                        <div className="text-3xl font-bold text-white">
+                        <div className="text-3xl font-bold text-primary-foreground">
                             {new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(totalRevenue)}
                         </div>
-                        <p className="text-xs text-emerald-400 mt-1 flex items-center">
+                        <p className="text-xs text-primary-foreground/80 mt-1 flex items-center">
                             <TrendingUp className="h-3 w-3 mr-1" />
                             Baseado nos preços semanais
                         </p>
@@ -227,13 +227,13 @@ export default function OverviewPage({ params }: OverviewPageProps) {
 
                 <Card>
                     <CardHeader className="pb-2">
-                        <CardTitle className="text-sm font-medium text-slate-500 uppercase tracking-wider">
+                        <CardTitle className="text-sm font-medium text-muted-foreground uppercase tracking-wider">
                             Volume Total
                         </CardTitle>
                     </CardHeader>
                     <CardContent>
-                        <div className="text-3xl font-bold text-slate-900">
-                            {totalVolume} <span className="text-lg font-normal text-slate-500">uni.</span>
+                        <div className="text-3xl font-bold text-foreground">
+                            {totalVolume} <span className="text-lg font-normal text-muted-foreground">uni.</span>
                         </div>
                         <p className="text-xs text-muted-foreground mt-1">
                             Meta de vendas total
@@ -243,12 +243,12 @@ export default function OverviewPage({ params }: OverviewPageProps) {
 
                 <Card>
                     <CardHeader className="pb-2">
-                        <CardTitle className="text-sm font-medium text-slate-500 uppercase tracking-wider">
+                        <CardTitle className="text-sm font-medium text-muted-foreground uppercase tracking-wider">
                             Ticket Médio Projetado
                         </CardTitle>
                     </CardHeader>
                     <CardContent>
-                        <div className="text-3xl font-bold text-slate-900">
+                        <div className="text-3xl font-bold text-foreground">
                             {totalVolume > 0
                                 ? new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(totalRevenue / totalVolume)
                                 : 'R$ 0,00'}
@@ -269,7 +269,7 @@ export default function OverviewPage({ params }: OverviewPageProps) {
                 <CardContent>
                     <Table>
                         <TableHeader>
-                            <TableRow className="bg-slate-50">
+                            <TableRow className="bg-muted/40">
                                 <TableHead>Produto</TableHead>
                                 <TableHead>SKU</TableHead>
                                 <TableHead className="text-right">Volume (un)</TableHead>

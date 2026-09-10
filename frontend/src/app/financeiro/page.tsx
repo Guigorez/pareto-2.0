@@ -18,7 +18,6 @@ import {
     Trash2, 
     Pencil, 
     RotateCcw,
-    Landmark,
     TrendingUp,
     CreditCard,
     ReceiptText,
@@ -27,7 +26,6 @@ import {
     ArrowRight,
     Filter,
     ChevronRight,
-    ChevronLeft,
     CheckCircle2,
     Clock,
     AlertCircle,
@@ -47,6 +45,7 @@ import { PageShell } from "@/components/layout/page/PageShell";
 import { PageHeader } from "@/components/layout/page/PageHeader";
 import { KpiCard, KpiGrid } from "@/components/layout/page/KpiCard";
 import { DataTableShell } from "@/components/layout/page/DataTableShell";
+import { SegmentedControl } from "@/components/ui/segmented-control";
 import { ptBR } from "date-fns/locale";
 
 import {
@@ -67,6 +66,8 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
+import { Spinner } from "@/components/ui/spinner";
+import { ProgressBar } from "@/components/ui/progress-bar";
 import { TagBadge, TagBadgeButton } from "@/components/ui/tag-badge";
 import { cn } from "@/lib/utils";
 import { TreasuryAccountCard, BankAccount } from "@/components/modules/finance/TreasuryAccountCard";
@@ -413,10 +414,10 @@ function GrowthBadge({ deltaPct, inverse = false }: { deltaPct: number; inverse?
 
     if (isLoading || !stats) {
         return (
-            <div className="min-h-dvh bg-white flex items-center justify-center p-4 sm:p-6">
-                <div className="animate-pulse flex flex-col items-center gap-3">
-                    <div className="w-10 h-10 rounded-xl bg-zinc-900 flex items-center justify-center text-white font-bold text-sm shadow-2xs">
-                        <Landmark className="w-5 h-5 animate-spin" />
+            <div className="min-h-dvh flex items-center justify-center p-4 sm:p-6">
+                <div className="flex flex-col items-center gap-3">
+                    <div className="w-10 h-10 rounded-xl bg-primary flex items-center justify-center text-primary-foreground font-bold text-sm shadow-2xs">
+                        <Spinner size="md" variant="inverted" />
                     </div>
                     <p className="text-xs font-semibold text-muted-foreground uppercase tracking-widest">
                         Carregando painel financeiro & tesouraria...
@@ -465,8 +466,6 @@ function GrowthBadge({ deltaPct, inverse = false }: { deltaPct: number; inverse?
     const patrimonioTotal = finalBankBalance + finalFutureReceivables + finalOverdueReceivables + finalStockValue + finalContainersValue;
 
     const totalCashFlowInflow = cashFlowData.reduce((acc, c) => acc + c.receitas, 0);
-
-    const currentAccount = accounts[activeAccountIdx] || accounts[0] || INITIAL_BANK_ACCOUNTS[0];
 
     const filteredTransactions = recentTransactions.filter(tx => {
         const matchesQuery = !transactionSearch.trim() || 
@@ -614,9 +613,9 @@ function GrowthBadge({ deltaPct, inverse = false }: { deltaPct: number; inverse?
                     <div className="flex w-full items-center justify-end gap-2 flex-wrap sm:w-auto shrink-0">
                         <Button
                             variant="outline"
-                            size="touch"
+                            size="action"
                             onClick={openEditMetrics}
-                            className="h-11 flex-1 px-3 text-xs font-medium bg-background border-border hover:bg-muted text-foreground rounded-lg shadow-2xs gap-1.5 cursor-pointer sm:h-8 sm:flex-none"
+                            className="w-full sm:w-auto shadow-2xs"
                         >
                             <Pencil className="w-3.5 h-3.5 text-muted-foreground" />
                             <span>Indicadores</span>
@@ -624,17 +623,18 @@ function GrowthBadge({ deltaPct, inverse = false }: { deltaPct: number; inverse?
 
                         <Button
                             variant="outline"
-                            size="touch"
+                            size="action"
                             onClick={() => setShowBalances(!showBalances)}
-                            className="h-11 flex-1 px-3 text-xs font-medium bg-background border-border hover:bg-muted text-foreground rounded-lg shadow-2xs gap-1.5 cursor-pointer sm:h-8 sm:flex-none"
+                            className="w-full sm:w-auto shadow-2xs"
                         >
                             {showBalances ? <EyeOff className="w-3.5 h-3.5 text-muted-foreground" /> : <Eye className="w-3.5 h-3.5 text-muted-foreground" />}
                             <span>{showBalances ? 'Ocultar Valores' : 'Exibir Valores'}</span>
                         </Button>
 
                         <Button
+                            size="action"
                             onClick={() => { setFormData({}); setIsAddOpen(true); }}
-                            className="h-11 flex-1 px-3.5 text-xs font-semibold shadow-2xs sm:h-8 sm:flex-none"
+                            className="w-full sm:w-auto shadow-2xs"
                         >
                             <Plus className="w-3.5 h-3.5" />
                             <span>Adicionar Conta</span>
@@ -644,7 +644,7 @@ function GrowthBadge({ deltaPct, inverse = false }: { deltaPct: number; inverse?
             />
 
             {/* ── 2. Main 2-Column Grid Layout (70% Left / 30% Right) ── */}
-            <div className="grid grid-cols-1 gap-4 lg:grid-cols-12 lg:gap-6 items-start">
+            <div className="grid grid-cols-1 gap-4 lg:grid-cols-12 lg:gap-6 items-start animate-page-enter">
                 
                 {/* ═════════════════════════════════════════════════════════════════════
                    LEFT MAIN COLUMN (~70% width: Span 8 on LG/XL)
@@ -656,18 +656,27 @@ function GrowthBadge({ deltaPct, inverse = false }: { deltaPct: number; inverse?
                         <KpiCard
                             title="Receitas do mês"
                             value={showBalances ? formatCurrency(currentMonthIncome) : 'R$ ••••••••'}
+                            numericValue={showBalances ? currentMonthIncome : undefined}
+                            prefix="R$ "
+                            decimals={2}
                             subtitle={`Mês anterior: ${showBalances ? formatCurrency(prevMonthIncome) : '••••'}`}
                             badge={<GrowthBadge deltaPct={incomeDeltaPct} />}
                         />
                         <KpiCard
                             title="Despesas do mês"
                             value={showBalances ? formatCurrency(currentMonthExpense) : 'R$ ••••••••'}
+                            numericValue={showBalances ? currentMonthExpense : undefined}
+                            prefix="R$ "
+                            decimals={2}
                             subtitle={`Mês anterior: ${showBalances ? formatCurrency(prevMonthExpense) : '••••'}`}
                             badge={<GrowthBadge deltaPct={expenseDeltaPct} inverse />}
                         />
                         <KpiCard
                             title="Disponibilidade líquida"
                             value={showBalances ? formatCurrency(capitalLiquido) : 'R$ ••••••••'}
+                            numericValue={showBalances ? capitalLiquido : undefined}
+                            prefix="R$ "
+                            decimals={2}
                             subtitle={`Patrimônio global: ${showBalances ? formatCurrency(patrimonioTotal) : '••••'}`}
                             badge={
                                 <TagBadgeButton
@@ -713,16 +722,16 @@ function GrowthBadge({ deltaPct, inverse = false }: { deltaPct: number; inverse?
                                     </div>
                                 </div>
 
-                                <Select value={selectedPeriod} onValueChange={(val: "6m" | "12m" | "this_year") => setSelectedPeriod(val)}>
-                                    <SelectTrigger className="h-8 text-xs bg-background border-border shadow-2xs w-[130px] rounded-lg font-medium">
-                                        <SelectValue />
-                                    </SelectTrigger>
-                                    <SelectContent className="bg-card border-border shadow-md rounded-lg text-xs">
-                                        <SelectItem value="6m">6 Meses</SelectItem>
-                                        <SelectItem value="12m">12 Meses</SelectItem>
-                                        <SelectItem value="this_year">Este Ano</SelectItem>
-                                    </SelectContent>
-                                </Select>
+                                <SegmentedControl
+                                    size="sm"
+                                    value={selectedPeriod}
+                                    onChange={setSelectedPeriod}
+                                    items={[
+                                        { id: "6m", label: "6 Meses" },
+                                        { id: "12m", label: "12 Meses" },
+                                        { id: "this_year", label: "Este Ano" },
+                                    ]}
+                                />
                             </div>
                         </div>
 
@@ -767,17 +776,17 @@ function GrowthBadge({ deltaPct, inverse = false }: { deltaPct: number; inverse?
                                 </p>
                                 <div className="flex flex-wrap items-center gap-2">
                                 <div className="relative">
-                                    <Search className="w-3.5 h-3.5 absolute left-2.5 top-2.5 text-muted-foreground" />
+                                    <Search className="w-3.5 h-3.5 absolute left-2.5 top-1/2 -translate-y-1/2 text-muted-foreground" />
                                     <Input 
                                         placeholder="Filtrar extrato..." 
                                         value={transactionSearch}
                                         onChange={(e) => setTransactionSearch(e.target.value)}
-                                        className="w-44 sm:w-52 h-8 pl-8 pr-7 text-xs bg-background border-border shadow-2xs font-medium rounded-lg"
+                                        className="w-44 sm:w-52 h-9 min-h-9 max-sm:h-11 max-sm:min-h-11 pl-8 pr-7 text-xs bg-card border-border shadow-2xs font-medium rounded-lg"
                                     />
                                     {transactionSearch && (
                                         <button 
                                             onClick={() => setTransactionSearch("")} 
-                                            className="absolute right-2 top-2 text-muted-foreground hover:text-foreground cursor-pointer"
+                                            className="absolute right-2 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground cursor-pointer"
                                         >
                                             <X className="w-3.5 h-3.5" />
                                         </button>
@@ -785,7 +794,7 @@ function GrowthBadge({ deltaPct, inverse = false }: { deltaPct: number; inverse?
                                 </div>
 
                                 <Select value={transactionStatusFilter} onValueChange={setTransactionStatusFilter}>
-                                    <SelectTrigger className="h-8 px-2.5 text-xs bg-background border-border shadow-2xs rounded-lg font-medium gap-1.5">
+                                    <SelectTrigger className="px-2.5 text-xs bg-card border-border shadow-2xs rounded-lg font-medium gap-1.5">
                                         <Filter className="w-3 h-3 text-muted-foreground" />
                                         <SelectValue />
                                     </SelectTrigger>
@@ -802,8 +811,8 @@ function GrowthBadge({ deltaPct, inverse = false }: { deltaPct: number; inverse?
                                 <Link href="/financeiro/lancamentos">
                                     <Button 
                                         variant="outline" 
-                                        size="sm" 
-                                        className="h-8 px-3 text-xs font-medium bg-background border-border hover:bg-muted text-foreground rounded-lg gap-1.5 cursor-pointer shadow-2xs"
+                                        size="action" 
+                                        className="bg-card border-border hover:bg-muted text-foreground rounded-lg gap-1.5 cursor-pointer shadow-2xs"
                                     >
                                         <span>Ver Todos</span>
                                         <ArrowRight className="w-3.5 h-3.5" />
@@ -953,19 +962,18 @@ function GrowthBadge({ deltaPct, inverse = false }: { deltaPct: number; inverse?
                             <div>
                                 <div className="flex justify-between text-[11px] mb-1 text-muted-foreground">
                                     <span className="flex items-center gap-1.5">
-                                        <span className="w-2 h-2 rounded-full bg-zinc-900 dark:bg-white" />
+                                        <span className="w-2 h-2 rounded-full bg-primary" />
                                         Saldo em Bancos
                                     </span>
                                     <span className="font-mono font-semibold text-foreground">
                                         {showBalances ? formatCurrency(finalBankBalance) : '••••'}
                                     </span>
                                 </div>
-                                <div className="h-1.5 w-full bg-muted rounded-full overflow-hidden">
-                                    <div 
-                                        className="h-full bg-zinc-900 dark:bg-white rounded-full transition-all" 
-                                        style={{ width: `${patrimonioTotal > 0 ? (finalBankBalance / patrimonioTotal) * 100 : 0}%` }} 
-                                    />
-                                </div>
+                                <ProgressBar
+                                    value={finalBankBalance}
+                                    max={patrimonioTotal || 1}
+                                    color="primary"
+                                />
                             </div>
 
                             {/* A Receber */}
@@ -979,12 +987,11 @@ function GrowthBadge({ deltaPct, inverse = false }: { deltaPct: number; inverse?
                                         {showBalances ? formatCurrency(finalFutureReceivables) : '••••'}
                                     </span>
                                 </div>
-                                <div className="h-1.5 w-full bg-muted rounded-full overflow-hidden">
-                                    <div 
-                                        className="h-full bg-emerald-500 rounded-full transition-all" 
-                                        style={{ width: `${patrimonioTotal > 0 ? (finalFutureReceivables / patrimonioTotal) * 100 : 0}%` }} 
-                                    />
-                                </div>
+                                <ProgressBar
+                                    value={finalFutureReceivables}
+                                    max={patrimonioTotal || 1}
+                                    color="emerald"
+                                />
                             </div>
 
                             {/* Aporte de Sócios */}
@@ -998,12 +1005,11 @@ function GrowthBadge({ deltaPct, inverse = false }: { deltaPct: number; inverse?
                                         {showBalances ? formatCurrency(finalOverdueReceivables) : '••••'}
                                     </span>
                                 </div>
-                                <div className="h-1.5 w-full bg-muted rounded-full overflow-hidden">
-                                    <div 
-                                        className="h-full bg-rose-500 rounded-full transition-all" 
-                                        style={{ width: `${patrimonioTotal > 0 ? (finalOverdueReceivables / patrimonioTotal) * 100 : 0}%` }} 
-                                    />
-                                </div>
+                                <ProgressBar
+                                    value={finalOverdueReceivables}
+                                    max={patrimonioTotal || 1}
+                                    color="rose"
+                                />
                             </div>
 
                             {/* Estoque Ativo */}
@@ -1017,12 +1023,11 @@ function GrowthBadge({ deltaPct, inverse = false }: { deltaPct: number; inverse?
                                         {showBalances ? formatCurrency(finalStockValue) : '••••'}
                                     </span>
                                 </div>
-                                <div className="h-1.5 w-full bg-muted rounded-full overflow-hidden">
-                                    <div 
-                                        className="h-full bg-amber-500 rounded-full transition-all" 
-                                        style={{ width: `${patrimonioTotal > 0 ? (finalStockValue / patrimonioTotal) * 100 : 0}%` }} 
-                                    />
-                                </div>
+                                <ProgressBar
+                                    value={finalStockValue}
+                                    max={patrimonioTotal || 1}
+                                    color="amber"
+                                />
                             </div>
 
                             {/* Containers */}
@@ -1036,12 +1041,11 @@ function GrowthBadge({ deltaPct, inverse = false }: { deltaPct: number; inverse?
                                         {showBalances ? formatCurrency(finalContainersValue) : '••••'}
                                     </span>
                                 </div>
-                                <div className="h-1.5 w-full bg-muted rounded-full overflow-hidden">
-                                    <div 
-                                        className="h-full bg-blue-500 rounded-full transition-all" 
-                                        style={{ width: `${patrimonioTotal > 0 ? (finalContainersValue / patrimonioTotal) * 100 : 0}%` }} 
-                                    />
-                                </div>
+                                <ProgressBar
+                                    value={finalContainersValue}
+                                    max={patrimonioTotal || 1}
+                                    color="blue"
+                                />
                             </div>
                         </div>
                     </div>

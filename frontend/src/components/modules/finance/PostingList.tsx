@@ -5,13 +5,8 @@ import { format, isBefore, isToday, addDays } from "date-fns";
 import { 
     Clock, 
     ReceiptText, 
-    ChevronsUpDown, 
     Columns3, 
     Check, 
-    ChevronLeft, 
-    ChevronRight, 
-    Search, 
-    X, 
     FolderTree, 
     Plus 
 } from "lucide-react";
@@ -24,13 +19,15 @@ import { useState, useMemo } from "react";
 import { ConfirmDialog } from "@/components/common/ConfirmDialog";
 import { BulkActionBar } from "./BulkActionBar";
 import { Table, TableHeader, TableBody, TableRow, TableHead } from "@/components/ui/table";
+import { SortArrow } from "@/components/ui/sort-arrow";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { SearchInput } from "@/components/ui/search-input";
 import { PostingRow } from "./PostingRow";
 import { cn } from "@/lib/utils";
 import { useMyCapability } from "@/hooks/use-organization";
 import { DataTableShell } from "@/components/layout/page/DataTableShell";
+import { DataTablePagination } from "@/components/ui/pagination";
 import { TagBadge } from "@/components/ui/tag-badge";
 
 interface PostingListProps {
@@ -87,7 +84,6 @@ export function PostingList({
     const [sortDirection, setSortDirection] = useState<'asc' | 'desc'>('asc');
     const [currentPage, setCurrentPage] = useState(1);
     const [pageSize, setPageSize] = useState(10);
-    const [isPageSizeDropdownOpen, setIsPageSizeDropdownOpen] = useState(false);
 
     // Multi-select & Dialog State
     const [selectedIds, setSelectedIds] = useState<Set<number>>(new Set());
@@ -315,6 +311,21 @@ export function PostingList({
                 </span>
             }
             count={<TagBadge color="#64748b" className="font-mono">{filteredPostings.length} registros</TagBadge>}
+            footer={
+                <DataTablePagination
+                    currentPage={pageForDisplay}
+                    totalPages={totalPages}
+                    onPageChange={setCurrentPage}
+                    totalItems={sortedPostings.length}
+                    pageSize={pageSize}
+                    pageSizeOptions={[5, 10, 25, 50, 100]}
+                    onPageSizeChange={(size) => {
+                        setPageSize(size);
+                        setCurrentPage(1);
+                    }}
+                    itemLabel="lançamentos"
+                />
+            }
         >
             <h1 className="sr-only">Lançamentos Financeiros</h1>
 
@@ -324,26 +335,16 @@ export function PostingList({
                 {/* Left: Search & Segmented Filters */}
                 <div className="flex flex-wrap items-center gap-3">
                     {/* Search Input */}
-                    <div className="relative w-64 sm:w-72">
-                        <Search className="w-3.5 h-3.5 absolute left-3 top-2.5 text-muted-foreground" />
-                        <Input
-                            placeholder="Filtrar lançamentos..."
-                            value={searchTerm}
-                            onChange={(e) => {
-                                setSearchTerm(e.target.value);
-                                setCurrentPage(1);
-                            }}
-                            className="h-11 sm:h-9 pl-8 pr-7 text-xs bg-card border border-border rounded-lg placeholder:text-muted-foreground text-foreground shadow-none w-full font-medium"
-                        />
-                        {searchTerm && (
-                            <button
-                                onClick={() => setSearchTerm("")}
-                                className="absolute right-2 top-2 text-muted-foreground hover:text-foreground cursor-pointer"
-                            >
-                                <X className="w-3.5 h-3.5" />
-                            </button>
-                        )}
-                    </div>
+                    <SearchInput
+                        placeholder="Filtrar lançamentos..."
+                        value={searchTerm}
+                        onChange={(e) => {
+                            setSearchTerm(e.target.value);
+                            setCurrentPage(1);
+                        }}
+                        onClear={() => setSearchTerm("")}
+                        wrapperClassName="w-64 sm:w-72"
+                    />
 
                     {/* Segmented Type Toggle [A Pagar / A Receber / Todos] */}
                     {onTabChange && (
@@ -561,60 +562,60 @@ export function PostingList({
 
                                 {visibleColumns.date && (
                                     <TableHead 
-                                        className="px-4 py-3.5 cursor-pointer select-none hover:text-foreground font-medium"
+                                        className="px-4 py-3.5 cursor-pointer select-none hover:text-foreground font-medium group"
                                         onClick={() => handleSort('due_date')}
                                     >
-                                        <div className="flex items-center gap-1">
-                                            <span>Vencimento</span>
-                                            <ChevronsUpDown className="w-3 h-3 text-muted-foreground" />
+                                        <div className="flex items-center gap-1.5">
+                                            <span className={cn(sortField === 'due_date' && "text-foreground font-semibold")}>Vencimento</span>
+                                            <SortArrow active={sortField === 'due_date'} direction={sortDirection} />
                                         </div>
                                     </TableHead>
                                 )}
 
                                 {visibleColumns.description && (
                                     <TableHead 
-                                        className="px-4 py-3.5 cursor-pointer select-none hover:text-foreground font-medium"
+                                        className="px-4 py-3.5 cursor-pointer select-none hover:text-foreground font-medium group"
                                         onClick={() => handleSort('title')}
                                     >
-                                        <div className="flex items-center gap-1">
-                                            <span>Descrição & Categoria</span>
-                                            <ChevronsUpDown className="w-3 h-3 text-muted-foreground" />
+                                        <div className="flex items-center gap-1.5">
+                                            <span className={cn(sortField === 'title' && "text-foreground font-semibold")}>Descrição & Categoria</span>
+                                            <SortArrow active={sortField === 'title'} direction={sortDirection} />
                                         </div>
                                     </TableHead>
                                 )}
 
                                 {visibleColumns.beneficiary && (
                                     <TableHead 
-                                        className="px-4 py-3.5 cursor-pointer select-none hover:text-foreground font-medium"
+                                        className="px-4 py-3.5 cursor-pointer select-none hover:text-foreground font-medium group"
                                         onClick={() => handleSort('beneficiary')}
                                     >
-                                        <div className="flex items-center gap-1">
-                                            <span>Favorecido / Fornecedor</span>
-                                            <ChevronsUpDown className="w-3 h-3 text-muted-foreground" />
+                                        <div className="flex items-center gap-1.5">
+                                            <span className={cn(sortField === 'beneficiary' && "text-foreground font-semibold")}>Favorecido / Fornecedor</span>
+                                            <SortArrow active={sortField === 'beneficiary'} direction={sortDirection} />
                                         </div>
                                     </TableHead>
                                 )}
 
                                 {visibleColumns.status && (
                                     <TableHead 
-                                        className="px-4 py-3.5 cursor-pointer select-none hover:text-foreground font-medium"
+                                        className="px-4 py-3.5 cursor-pointer select-none hover:text-foreground font-medium group"
                                         onClick={() => handleSort('status')}
                                     >
-                                        <div className="flex items-center gap-1">
-                                            <span>Status</span>
-                                            <ChevronsUpDown className="w-3 h-3 text-muted-foreground" />
+                                        <div className="flex items-center gap-1.5">
+                                            <span className={cn(sortField === 'status' && "text-foreground font-semibold")}>Status</span>
+                                            <SortArrow active={sortField === 'status'} direction={sortDirection} />
                                         </div>
                                     </TableHead>
                                 )}
 
                                 {visibleColumns.amount && (
                                     <TableHead 
-                                        className="px-4 py-3.5 cursor-pointer select-none hover:text-foreground text-right font-medium"
+                                        className="px-4 py-3.5 cursor-pointer select-none hover:text-foreground text-right font-medium group"
                                         onClick={() => handleSort('amount')}
                                     >
-                                        <div className="flex items-center justify-end gap-1">
-                                            <span>Valor</span>
-                                            <ChevronsUpDown className="w-3 h-3 text-muted-foreground" />
+                                        <div className="flex items-center justify-end gap-1.5">
+                                            <span className={cn(sortField === 'amount' && "text-foreground font-semibold")}>Valor</span>
+                                            <SortArrow active={sortField === 'amount'} direction={sortDirection} />
                                         </div>
                                     </TableHead>
                                 )}
@@ -644,118 +645,7 @@ export function PostingList({
                 </div>
             )}
 
-            {/* ── 3. Table Footer / Pagination (Pixel-perfect Pareto Standard) ── */}
-            <div className="px-5 py-4 border-t border-border flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-muted-foreground bg-card">
-                
-                {/* Rows per page selector */}
-                <div className="flex items-center gap-2">
-                    <span>Rows per page</span>
-                    <div className="relative">
-                        <button 
-                            type="button"
-                            onClick={() => setIsPageSizeDropdownOpen(!isPageSizeDropdownOpen)}
-                            className={cn(
-                                "border px-2.5 py-1 rounded-md text-xs font-semibold flex items-center gap-1.5 transition-colors shadow-2xs cursor-pointer",
-                                isPageSizeDropdownOpen 
-                                    ? "border-primary/40 bg-muted text-foreground" 
-                                    : "border-border bg-card text-foreground hover:bg-muted/50"
-                            )}
-                        >
-                            <span>{pageSize}</span>
-                        </button>
 
-                        {isPageSizeDropdownOpen && (
-                            <>
-                                <div 
-                                    className="fixed inset-0 z-20" 
-                                    onClick={() => setIsPageSizeDropdownOpen(false)} 
-                                />
-                                <div className="absolute left-0 bottom-full mb-1.5 w-24 bg-popover border border-border rounded-lg shadow-xl p-1 z-30 animate-in fade-in zoom-in-95 duration-150 text-popover-foreground">
-                                    {[5, 10, 25, 50, 100].map((size) => (
-                                        <button
-                                            key={size}
-                                            type="button"
-                                            onClick={() => {
-                                                setPageSize(size);
-                                                setCurrentPage(1);
-                                                setIsPageSizeDropdownOpen(false);
-                                            }}
-                                            className="w-full flex items-center justify-between px-3 py-1.5 text-xs font-medium text-popover-foreground hover:bg-muted rounded-md transition-colors select-none cursor-pointer"
-                                        >
-                                            <span>{size}</span>
-                                            {pageSize === size && (
-                                                <Check className="w-3.5 h-3.5 text-foreground stroke-[2.5]" />
-                                            )}
-                                        </button>
-                                    ))}
-                                </div>
-                            </>
-                        )}
-                    </div>
-                </div>
-
-                {/* Pagination Info and Controls */}
-                <div className="flex items-center gap-3">
-                    <span>
-                        {sortedPostings.length > 0 ? (
-                            `${startIndex + 1} - ${Math.min(startIndex + pageSize, sortedPostings.length)} of ${sortedPostings.length}`
-                        ) : (
-                            "0 of 0"
-                        )}
-                    </span>
-
-                    <div className="flex items-center gap-1">
-                        {/* Prev Button */}
-                        <button
-                            onClick={() => setCurrentPage(prev => Math.max(prev - 1, 1))}
-                            disabled={pageForDisplay === 1}
-                            className="w-7 h-7 flex items-center justify-center rounded-lg border border-border hover:bg-muted disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer"
-                            aria-label="Página anterior"
-                        >
-                            <ChevronLeft className="w-3.5 h-3.5" />
-                        </button>
-
-                        {/* Page Numbers */}
-                        {Array.from({ length: totalPages }, (_, i) => i + 1)
-                            .filter(page => {
-                                if (totalPages <= 5) return true;
-                                if (page === 1 || page === totalPages) return true;
-                                return Math.abs(page - pageForDisplay) <= 1;
-                            })
-                            .map((page, idx, array) => {
-                                const showEllipsisBefore = idx > 0 && page - array[idx - 1] > 1;
-                                return (
-                                    <div key={page} className="flex items-center">
-                                        {showEllipsisBefore && (
-                                            <span className="px-1 text-muted-foreground">..</span>
-                                        )}
-                                        <button
-                                            onClick={() => setCurrentPage(page)}
-                                            className={cn(
-                                                "w-7 h-7 flex items-center justify-center rounded-lg text-xs font-semibold transition-colors cursor-pointer",
-                                                pageForDisplay === page
-                                                    ? "bg-primary text-primary-foreground shadow-2xs"
-                                                    : "border border-border hover:bg-muted text-foreground"
-                                            )}
-                                        >
-                                            {page}
-                                        </button>
-                                    </div>
-                                );
-                            })}
-
-                        {/* Next Button */}
-                        <button
-                            onClick={() => setCurrentPage(prev => Math.min(prev + 1, totalPages))}
-                            disabled={pageForDisplay === totalPages}
-                            className="w-7 h-7 flex items-center justify-center rounded-lg border border-border hover:bg-muted disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer"
-                            aria-label="Próxima página"
-                        >
-                            <ChevronRight className="w-3.5 h-3.5" />
-                        </button>
-                    </div>
-                </div>
-            </div>
 
             {/* ── 4. Floating Bulk Action Bar ── */}
             <BulkActionBar

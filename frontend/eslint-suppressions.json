@@ -167,11 +167,6 @@
       "count": 3
     }
   },
-  "src/components/modules/purchases/TaxesManager.tsx": {
-    "react/no-unescaped-entities": {
-      "count": 2
-    }
-  },
   "src/components/modules/purchases/factories/FactoryFormDialog.tsx": {
     "react-hooks/static-components": {
       "count": 4

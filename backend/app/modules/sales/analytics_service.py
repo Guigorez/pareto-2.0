@@ -24,53 +24,19 @@ from app.modules.sales.schemas import (
 
 import time
 
-# Maps raw ERP channel names (after uppercase + strip) to the config key prefix
-# e.g. "MERCADO LIVRE" -> "ML" so we look up marketplace_ML_commission, marketplace_ML_freight
-CHANNEL_CONFIG_MAP: Dict[str, str] = {
-    "MERCADO LIVRE": "ML",
-    "MERCADO": "ML",
-    "MERCADOLIVRE": "ML",
-}
-
-EXCLUDED_SALE_STATUSES = (
-    "REFUNDED",
-    "REEMBOLSADO",
-    "REEMBOLSADA",
-    "CANCELED",
-    "CANCELLED",
-    "CANCELADO",
-    "CANCELADA",
-    "RETURNED",
-    "DEVOLVIDO",
-    "DEVOLVIDA",
-    "ESTORNADO",
-    "ESTORNADA",
-    "NOTFOUND",
-    "TO_CONFIRM",
+from app.modules.sales.margin_engine import (
+    CHANNEL_CONFIG_MAP,
+    EXCLUDED_SALE_STATUSES,
+    is_valid_sale_status as _is_valid_sale_status,
+    normalize_channel_for_config as _normalize_channel_for_config,
 )
-
-
-def _is_valid_sale_status():
-    normalized_status = func.upper(func.trim(func.coalesce(Sale.status, "")))
-    return and_(
-        normalized_status.notin_(EXCLUDED_SALE_STATUSES),
-        normalized_status.not_like("%CANCEL%"),
-        normalized_status.not_like("%REFUND%"),
-        normalized_status.not_like("%REEMBOLS%"),
-        normalized_status.not_like("%RETURN%"),
-        normalized_status.not_like("%DEVOLV%"),
-        normalized_status.not_like("%ESTORN%"),
-    )
-
-def _normalize_channel_for_config(raw_channel: str) -> str:
-    """Return the config-key version of a channel name.
-    E.g. 'MERCADO LIVRE' -> 'ML', 'SHOPEE' -> 'SHOPEE' (passthrough)."""
-    return CHANNEL_CONFIG_MAP.get(raw_channel, raw_channel)
+from app.modules.sales.analytics_context import AnalyticsContext, get_financial_configs
+from app.modules.sales.image_cache import register_product_image
 
 
 class AnalyticsService:
-    # Simples cache em memória (TTL: 5 min)
-    _cache: OrderedDict[str, Tuple[float, Any]] = OrderedDict()
+    # Cache em memória (TTL default: 5 min, customizável por entrada)
+    _cache: OrderedDict[str, Tuple[float, Any, float]] = OrderedDict()
     _cache_lock = Lock()
     CACHE_TTL = 300  # segundos
     CACHE_MAX_ENTRIES = 100
@@ -82,8 +48,13 @@ class AnalyticsService:
             if cached_entry is None:
                 return None
 
-            timestamp, data = cached_entry
-            if time.time() - timestamp < cls.CACHE_TTL:
+            if len(cached_entry) == 3:
+                timestamp, data, ttl = cached_entry
+            else:
+                timestamp, data = cached_entry  # type: ignore[assignment]
+                ttl = float(cls.CACHE_TTL)
+
+            if time.time() - timestamp < ttl:
                 cls._cache[key] = cached_entry
                 return data
 
@@ -96,73 +67,64 @@ class AnalyticsService:
             cls._cache.clear()
 
     @classmethod
-    def _set_cached(cls, key: str, data: Any):
+    def _set_cached(cls, key: str, data: Any, ttl: Optional[float] = None):
         # Evict only the least recently used item instead of flushing all data.
         with cls._cache_lock:
             cls._cache.pop(key, None)
             while len(cls._cache) >= cls.CACHE_MAX_ENTRIES:
                 cls._cache.popitem(last=False)
-            cls._cache[key] = (time.time(), data)
+            effective_ttl = float(ttl) if ttl is not None else float(cls.CACHE_TTL)
+            cls._cache[key] = (time.time(), data, effective_ttl)
+
+    @classmethod
+    def get_dashboard_cache_key(
+        cls,
+        company_id: int,
+        start_date: date,
+        end_date: date,
+        include_products: bool = True,
+    ) -> str:
+        return f"dashboard_v1_{company_id}_{start_date}_{end_date}_{include_products}"
+
+    @classmethod
+    def get_cached_dashboard(
+        cls,
+        company_id: int,
+        start_date: date,
+        end_date: date,
+        include_products: bool = True,
+    ) -> Optional[Any]:
+        key = cls.get_dashboard_cache_key(company_id, start_date, end_date, include_products)
+        return cls._get_cached(key)
+
+    @classmethod
+    def set_cached_dashboard(
+        cls,
+        company_id: int,
+        start_date: date,
+        end_date: date,
+        data: Any,
+        include_products: bool = True,
+    ) -> None:
+        key = cls.get_dashboard_cache_key(company_id, start_date, end_date, include_products)
+        # Se for período histórico (encerrado antes de hoje), cache long de 24h
+        # já que dados passados não mudam até o próximo sync.
+        # Se for período aberto (hoje ou futuro), cache de 60s.
+        today = date.today()
+        ttl = 86400.0 if end_date < today else 60.0
+        cls._set_cached(key, data, ttl=ttl)
 
     @staticmethod
-    def _get_financial_configs(session: Session, company_id: int) -> Dict[str, float]:
-        configs = session.execute(select(AppConfig).where(AppConfig.company_id == company_id)).scalars().all()
-
-        result = {
-            "tax_percent": 0.0,
-            "commission_percent": 0.0,
-            "ads_percent": 0.0,
-            "logistics_fixed_per_order": 0.0,
-            "logistics_fixed_per_item": 0.0,
-            "freight_percent": 0.0,
-        }
-        for c in configs:
-            try:
-                result[c.key] = float(c.value)
-            except ValueError:
-                result[c.key] = c.value
-        return result
+    def _get_financial_configs(session: Session, company_id: int) -> Dict[str, Any]:
+        return get_financial_configs(session, company_id)
 
     @staticmethod
     def _resolve_item_commission(unit_price: float, quantity: float, channel_name: str, configs: Dict[str, Any]) -> float:
         """
         Resolves commission for an item based on its unit price and specific marketplace rules.
         """
-        if unit_price <= 0 or quantity <= 0:
-            return 0.0
-
-        config_ch = _normalize_channel_for_config(channel_name)
-
-        # Try to parse rules from JSON
-        rules_str = configs.get(f"marketplace_{config_ch}_commission_rules")
-        applied_rule = None
-        if rules_str and isinstance(rules_str, str):
-            try:
-                rules = json.loads(rules_str)
-                for rule in rules:
-                    min_price = rule.get("minPrice")
-                    max_price = rule.get("maxPrice")
-                    
-                    above_min = min_price is None or unit_price >= float(min_price)
-                    below_max = max_price is None or unit_price <= float(max_price)
-                    
-                    if above_min and below_max:
-                        applied_rule = rule
-                        break
-            except Exception:
-                pass
-        
-        if applied_rule:
-            commission_percent = float(applied_rule.get("percent", 0.0))
-            fixed_fee = float(applied_rule.get("fixedFee", 0.0))
-            pix_subsidy_percent = float(applied_rule.get("pixSubsidyPercent", 0.0))
-        else:
-            commission_percent = float(configs.get(f"marketplace_{config_ch}_commission", configs.get("commission_percent", 0.0)))
-            fixed_fee = 0.0
-            pix_subsidy_percent = 0.0
-
-        unit_commission = (unit_price * (commission_percent / 100)) + fixed_fee + (unit_price * (pix_subsidy_percent / 100))
-        return unit_commission * quantity
+        from app.modules.sales.margin_engine import resolve_commission
+        return resolve_commission(unit_price, quantity, channel_name, configs)
 
     @staticmethod
     def _get_inventory_costs(session: Session, company_id: int) -> Dict[str, float]:
@@ -258,48 +220,18 @@ class AnalyticsService:
         config_ch: str, 
         configs: Dict[str, Any]
     ) -> float:
-        import json
-        guess = seed_price if seed_price > 0 else max(fixed_unit_costs * 2, 1)
-        
-        for _ in range(8):
-            rules_str = configs.get(f"marketplace_{config_ch}_commission_rules")
-            applied_rule = None
-            if rules_str and isinstance(rules_str, str):
-                try:
-                    rules = json.loads(rules_str)
-                    for rule in rules:
-                        min_price = rule.get("minPrice")
-                        max_price = rule.get("maxPrice")
-                        above_min = min_price is None or guess >= float(min_price)
-                        below_max = max_price is None or guess <= float(max_price)
-                        if above_min and below_max:
-                            applied_rule = rule
-                            break
-                except Exception:
-                    pass
-            
-            if applied_rule:
-                commission_percent = float(applied_rule.get("percent", 0.0))
-                fixed_fee = float(applied_rule.get("fixedFee", 0.0))
-                pix_subsidy_percent = float(applied_rule.get("pixSubsidyPercent", 0.0))
-            else:
-                commission_percent = float(configs.get(f"marketplace_{config_ch}_commission", configs.get("commission_percent", 0.0)))
-                fixed_fee = 0.0
-                pix_subsidy_percent = 0.0
-
-            total_var_rates = (commission_percent / 100.0) + (pix_subsidy_percent / 100.0) + freight_rate + tax_rate + logistics_rate + ads_rate + target_margin_pct
-            
-            if total_var_rates >= 1.0:
-                return guess
-            
-            next_guess = (fixed_unit_costs + fixed_fee) / (1.0 - total_var_rates)
-            
-            if abs(next_guess - guess) < 0.01:
-                return next_guess
-                
-            guess = next_guess
-            
-        return guess
+        from app.modules.sales.margin_engine import estimate_marketplace_target_price
+        return estimate_marketplace_target_price(
+            seed_price=seed_price,
+            fixed_unit_costs=fixed_unit_costs,
+            freight_rate=freight_rate,
+            tax_rate=tax_rate,
+            logistics_rate=logistics_rate,
+            ads_rate=ads_rate,
+            target_margin_pct=target_margin_pct,
+            config_ch=config_ch,
+            configs=configs,
+        )
 
     @staticmethod
     def _get_luneta_shopee_prices(
@@ -463,127 +395,23 @@ class AnalyticsService:
         if cached_data is not None:
             return cached_data
 
-        configs = AnalyticsService._get_financial_configs(session, company_id)
-
-        if inventory_indexes is None:
-            inventory_indexes = AnalyticsService._get_inventory_indexes(session, company_id)
-        inv_costs, sku_to_material_id = inventory_indexes
-        tax_credits = AnalyticsService._get_tax_credits(
-            session, company_id, sku_to_mat_id=sku_to_material_id
+        ctx = AnalyticsContext.load(
+            session=session,
+            company_id=company_id,
+            start_date=start_date,
+            end_date=end_date,
+            inventory_indexes=inventory_indexes,
         )
-
-        # SKU to Image mapping
-        from app.modules.inventory.models import ProductProfile
-        from app.modules.purchase.models import PurchaseItem
-        sku_to_image: Dict[str, str] = {}
-
-        def register_product_image(product_sku: Any, image_url: Any, *, overwrite: bool) -> None:
-            """Index an image by both its SKU and its inventory material ID."""
-            sku = str(product_sku or "").strip()
-            image = str(image_url or "").strip()
-            if not sku or not image:
-                return
-
-            keys = [sku]
-            material_id = sku_to_material_id.get(sku)
-            if material_id:
-                keys.append(str(material_id).strip())
-
-            for key in keys:
-                if key and (overwrite or key not in sku_to_image):
-                    sku_to_image[key] = image
-
-        try:
-            _profiles = session.execute(
-                select(ProductProfile.product_sku, ProductProfile.image_url).where(
-                    ProductProfile.company_id == company_id,
-                    ProductProfile.image_url != None
-                )
-            ).all()
-            for row in _profiles:
-                if row.product_sku and row.image_url:
-                    register_product_image(row.product_sku, row.image_url, overwrite=True)
-            
-            _purchases = session.execute(
-                select(PurchaseItem.product_sku, PurchaseItem.photo_url).where(
-                    PurchaseItem.company_id == company_id,
-                    PurchaseItem.photo_url != None
-                )
-            ).all()
-            for row in _purchases:
-                if row.product_sku and row.photo_url:
-                    register_product_image(row.product_sku, row.photo_url, overwrite=False)
-        except Exception:
-            pass
-
-        # Hidden products filter
-        from app.modules.inventory.hidden_filter import get_hidden_material_ids
-        _hidden_ids = get_hidden_material_ids(session, company_id)
-
-        # Fetch real ads spend: {(sku, channel) -> total_spent} for the period
-        from app.modules.sales.ads_service import AdsService
-        from app.modules.sales.models import AdsProductGroupItem
-        ads_lookup = AdsService.get_ads_lookup(
-            session,
-            company_id,
-            start_date,
-            end_date,
-            sku_to_material_id=sku_to_material_id,
-        )
-        ads_by_key: Dict[str, Dict[str, float]] = defaultdict(
-            lambda: defaultdict(float)
-        )
-        for (ads_key, ads_channel), spent in ads_lookup.items():
-            ads_by_key[str(ads_key)][ads_channel] += spent
-
-        # Build group redistribution map: material_id -> (primary_material_id, member_count)
-        # This allows splitting ads spend equally among group member SKUs
-        _all_group_items = session.execute(
-            select(AdsProductGroupItem).where(
-                AdsProductGroupItem.company_id == company_id
-            )
-        ).scalars().all()
-
-        # Group items by group_id
-        _groups_by_id: Dict[int, list] = defaultdict(list)
-        for gi in _all_group_items:
-            _groups_by_id[gi.group_id].append(gi)
-
-        # Pre-fetch group names
-        from app.modules.sales.models import AdsProductGroup
-        _group_names: Dict[int, str] = {}
-        if _groups_by_id:
-            _groups_db = session.execute(
-                select(AdsProductGroup.id, AdsProductGroup.name).where(
-                    AdsProductGroup.id.in_(list(_groups_by_id.keys()))
-                )
-            ).all()
-            for _gid, _gname in _groups_db:
-                _group_names[_gid] = _gname
-
-        # Map each member SKU -> material_id, and find primary material_id per group
-        _inv_skus = list({gi.product_sku.strip() for gi in _all_group_items})
-        _sku_to_mat: Dict[str, str] = {
-            _group_sku: sku_to_material_id[_group_sku]
-            for _group_sku in _inv_skus
-            if _group_sku in sku_to_material_id
-        }
-
-        # ads_group_map: material_id -> (primary_material_id, member_count)
-        _ads_group_map: Dict[str, tuple] = {}
-        for _gid, _members in _groups_by_id.items():
-            primary_sku = None
-            for m in _members:
-                if m.is_primary:
-                    primary_sku = m.product_sku.strip()
-                    break
-            if not primary_sku and _members:
-                primary_sku = _members[0].product_sku.strip()
-            primary_mat = _sku_to_mat.get(primary_sku, primary_sku) if primary_sku else None
-            count = len(_members)
-            for m in _members:
-                mat = _sku_to_mat.get(m.product_sku.strip(), m.product_sku.strip())
-                _ads_group_map[mat] = (primary_mat, count)
+        configs = ctx.configs
+        inv_costs = ctx.inv_costs
+        sku_to_material_id = ctx.sku_to_material_id
+        tax_credits = ctx.tax_credits
+        sku_to_image = ctx.sku_to_image
+        _hidden_ids = ctx.hidden_material_ids
+        ads_by_key = ctx.ads_by_key
+        _ads_group_map = ctx.ads_group_map
+        _group_names = ctx.group_names
+        ads_lookup = ctx.ads_lookup
 
         
         # 1. Fetch Sales within period

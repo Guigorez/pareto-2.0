@@ -22,6 +22,7 @@ import {
     DropdownMenuContent,
     DropdownMenuItem,
     DropdownMenuSeparator,
+    DropdownMenuShortcut,
 } from "@/components/ui/dropdown-menu";
 import { cn } from "@/lib/utils";
 import { TagBadge } from "@/components/ui/tag-badge";
@@ -196,13 +197,14 @@ export function PostingRow({
                             <MoreHorizontal className="w-4 h-4" />
                         </button>
                     </DropdownMenuTrigger>
-                    <DropdownMenuContent align="end" className="w-44 text-xs font-medium">
+                    <DropdownMenuContent align="end" className="w-52">
                         <DropdownMenuItem 
                             onClick={() => onSelect(posting)} 
                             className="gap-2 cursor-pointer"
                         >
-                            <Eye className="w-3.5 h-3.5 text-muted-foreground" />
-                            <span>Ver Detalhes</span>
+                            <Eye className="w-4 h-4 text-muted-foreground" />
+                            <span className="flex-1">Ver Detalhes</span>
+                            <DropdownMenuShortcut>↵</DropdownMenuShortcut>
                         </DropdownMenuItem>
 
                         {onEdit && (
@@ -210,8 +212,9 @@ export function PostingRow({
                                 onClick={() => onEdit(posting)} 
                                 className="gap-2 cursor-pointer"
                             >
-                                <Edit2 className="w-3.5 h-3.5 text-muted-foreground" />
-                                <span>Editar</span>
+                                <Edit2 className="w-4 h-4 text-muted-foreground" />
+                                <span className="flex-1">Editar</span>
+                                <DropdownMenuShortcut>⌘E</DropdownMenuShortcut>
                             </DropdownMenuItem>
                         )}
 
@@ -222,13 +225,15 @@ export function PostingRow({
                             >
                                 {isPaid ? (
                                     <>
-                                        <RotateCcw className="w-3.5 h-3.5 text-amber-600" />
-                                        <span>Marcar como Pendente</span>
+                                        <RotateCcw className="w-4 h-4 text-amber-600" />
+                                        <span className="flex-1">Marcar Pendente</span>
+                                        <DropdownMenuShortcut>⌘P</DropdownMenuShortcut>
                                     </>
                                 ) : (
                                     <>
-                                        <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
-                                        <span>Marcar como Pago</span>
+                                        <CheckCircle2 className="w-4 h-4 text-emerald-600" />
+                                        <span className="flex-1">Marcar Pago</span>
+                                        <DropdownMenuShortcut>⌘P</DropdownMenuShortcut>
                                     </>
                                 )}
                             </DropdownMenuItem>
@@ -238,11 +243,13 @@ export function PostingRow({
                             <>
                                 <DropdownMenuSeparator />
                                 <DropdownMenuItem 
+                                    variant="destructive"
                                     onClick={() => onDelete(posting)} 
-                                    className="gap-2 text-rose-600 focus:text-rose-600 focus:bg-rose-50 dark:focus:bg-rose-950/40 cursor-pointer"
+                                    className="gap-2 cursor-pointer"
                                 >
-                                    <Trash2 className="w-3.5 h-3.5" />
-                                    <span>Excluir</span>
+                                    <Trash2 className="w-4 h-4" />
+                                    <span className="flex-1">Excluir</span>
+                                    <DropdownMenuShortcut>⌫</DropdownMenuShortcut>
                                 </DropdownMenuItem>
                             </>
                         )}

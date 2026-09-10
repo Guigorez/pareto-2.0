@@ -101,8 +101,11 @@ class DailySummary(SQLModel, table=True):
 
     total_revenue: float = Field(default=0)
     total_orders: int = Field(default=0)
+    total_items: int = Field(default=0)
+    total_cmv: float = Field(default=0.0)
+    total_difal: float = Field(default=0.0)
     avg_ticket: float = Field(default=0)
-    # Channel breakdown stored as JSON string
+    # Channel breakdown stored as JSON string: {channel: {revenue: float, volume: int}}
     channel_breakdown: str = Field(default="{}", sa_type=Text)
     synced_at: datetime = Field(default_factory=utcnow)
 
@@ -459,3 +462,36 @@ class SOPSheetProduct(SQLModel, table=True):
     initial_stock: int = Field(default=0)
     display_order: int = Field(default=0)
     created_at: datetime = Field(default_factory=utcnow)
+
+
+class SyncRun(SQLModel, table=True):
+    """Auditable record of an ERP synchronization run."""
+    __tablename__ = "sync_runs"
+    __table_args__ = (
+        Index("ix_sync_runs_company_type", "company_id", "sync_type"),
+        {"sqlite_autoincrement": True},
+    )
+
+    id: Optional[int] = Field(default=None, primary_key=True)
+    company_id: Optional[int] = Field(default=None, index=True)
+    sync_type: str = Field(index=True)  # delta, full, reconcile, inventory, all
+    status: str = Field(default="running", index=True)  # running, success, failed, partial
+    started_at: datetime = Field(default_factory=utcnow, index=True)
+    finished_at: Optional[datetime] = Field(default=None)
+    duration_seconds: Optional[float] = Field(default=None)
+    records_synced: int = Field(default=0)
+    records_updated: int = Field(default=0)
+    records_failed: int = Field(default=0)
+    error_detail: Optional[str] = Field(default=None, sa_type=Text)
+    triggered_by: str = Field(default="cron")  # cron, manual, scheduler, user
+    run_metadata: Optional[str] = Field(default=None, sa_type=Text)
+
+
+class SyncLock(SQLModel, table=True):
+    """Distributed coordination lock for ERP sync operations."""
+    __tablename__ = "sync_locks"
+
+    lock_key: str = Field(primary_key=True)
+    owner: str = Field(default="")
+    acquired_at: datetime = Field(default_factory=utcnow)
+    expires_at: datetime = Field(index=True)

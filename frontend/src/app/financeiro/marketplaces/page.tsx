@@ -6,7 +6,6 @@ import {
   CheckCircle2, 
   AlertTriangle, 
   FileSpreadsheet, 
-  Loader2, 
   Store, 
   TrendingUp, 
   DollarSign, 
@@ -27,7 +26,10 @@ import type { MarketplaceKey, MarketplaceUploadResponse } from "@/types/marketpl
 import { MARKETPLACE_LABELS } from "@/types/marketplace";
 import { SmartMonthPicker } from "@/components/ui/smart-calendar";
 import { Button } from "@/components/ui/button";
+import { Spinner } from "@/components/ui/spinner";
 import { Input } from "@/components/ui/input";
+import { useMyCapability } from "@/hooks/use-organization";
+import { TagBadge } from "@/components/ui/tag-badge";
 import { MarginBadge } from "@/components/ui/margin-badge";
 import { cn } from "@/lib/utils";
 import { format } from "date-fns";
@@ -36,8 +38,12 @@ import { PageShell } from "@/components/layout/page/PageShell";
 import { PageHeader } from "@/components/layout/page/PageHeader";
 import { KpiCard, KpiGrid } from "@/components/layout/page/KpiCard";
 import { DataTableShell } from "@/components/layout/page/DataTableShell";
-import { TagBadge } from "@/components/ui/tag-badge";
-import { useMyCapability } from "@/hooks/use-organization";
+import { UnderlineTabs, type UnderlineTabItem } from "@/components/ui/tabs";
+
+const MARKETPLACE_TOP_TABS: UnderlineTabItem[] = [
+  { id: "consolidation", label: "Auditoria & Consolidação de Extratos", icon: FileSpreadsheet },
+  { id: "summary", label: "Resumo Gerencial & Lucratividade", icon: TrendingUp },
+];
 
 const fmt = (val: number) => new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(val);
 
@@ -175,64 +181,52 @@ export default function MarketplacePage() {
         }
       />
 
-      {/* ── 2. Top Segmented Tabs: Auditoria vs Resumo ── */}
-      <div className="flex w-fit items-center gap-1.5 rounded-lg border border-border bg-muted/50 p-1 shadow-2xs">
-        <button
-          type="button"
-          onClick={() => setInnerTab("consolidation")}
-          className={cn(
-            "flex min-h-11 items-center gap-2 px-4 text-xs font-semibold rounded-lg transition-all cursor-pointer",
-            innerTab === "consolidation"
-              ? "bg-card text-foreground shadow-2xs"
-              : "text-muted-foreground hover:text-foreground"
-          )}
-        >
-          <FileSpreadsheet className="w-3.5 h-3.5" />
-          <span>Auditoria & Consolidação de Extratos</span>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => setInnerTab("summary")}
-          className={cn(
-            "flex min-h-11 items-center gap-2 px-4 text-xs font-semibold rounded-lg transition-all cursor-pointer",
-            innerTab === "summary"
-              ? "bg-card text-foreground shadow-2xs"
-              : "text-muted-foreground hover:text-foreground"
-          )}
-        >
-          <TrendingUp className="w-3.5 h-3.5" />
-          <span>Resumo Gerencial & Lucratividade</span>
-        </button>
-      </div>
+      {/* ── 2. Top Navigation Tabs (Underline Tab Bar - Padrão Planejamento) ── */}
+      <UnderlineTabs
+        tabs={MARKETPLACE_TOP_TABS}
+        activeTab={innerTab}
+        onTabChange={(id) => setInnerTab(id as "consolidation" | "summary")}
+      />
 
       {/* ── 3. Tab: Resumo Gerencial ── */}
       {innerTab === "summary" && (
-        <div className="space-y-6 animate-in fade-in duration-300">
+        <div className="space-y-6 animate-page-enter">
           
           {/* 4 KPI Global Summary Cards (Pareto Standard) */}
           <KpiGrid cols={4} className="mb-0">
             <KpiCard
               title="Faturamento consolidado"
               value={fmt(globalSummaryStats.totalFaturamento)}
+              numericValue={globalSummaryStats.totalFaturamento}
+              prefix="R$ "
+              decimals={2}
               subtitle="Soma bruta de vendas multicanal"
               badge={<DollarSign className="size-3.5 text-muted-foreground" />}
             />
             <KpiCard
               title="Frete retido"
               value={fmt(globalSummaryStats.totalFrete)}
+              numericValue={globalSummaryStats.totalFrete}
+              prefix="R$ "
+              decimals={2}
               subtitle={`${globalSummaryStats.totalFaturamento > 0 ? ((globalSummaryStats.totalFrete / globalSummaryStats.totalFaturamento) * 100).toFixed(1) : 0}% do faturamento bruto`}
               badge={<Truck className="size-3.5 text-amber-600" />}
             />
             <KpiCard
               title="Comissões & taxas"
               value={`-${fmt(globalSummaryStats.totalComissoes)}`}
+              numericValue={-globalSummaryStats.totalComissoes}
+              prefix="R$ "
+              decimals={2}
               subtitle={`${globalSummaryStats.totalFaturamento > 0 ? ((globalSummaryStats.totalComissoes / globalSummaryStats.totalFaturamento) * 100).toFixed(1) : 0}% de taxa média`}
               badge={<Percent className="size-3.5 text-rose-600" />}
             />
             <KpiCard
               title="Lucro líquido repassado"
               value={fmt(globalSummaryStats.totalLucro)}
+              numericValue={globalSummaryStats.totalLucro}
+              prefix="R$ "
+              decimals={2}
               subtitle="Margem média consolidada"
               badge={<MarginBadge value={globalSummaryStats.margemMedia} suffix="% margem" />}
             />
@@ -314,7 +308,7 @@ export default function MarketplacePage() {
 
       {/* ── 4. Tab: Auditoria & Consolidação ── */}
       {innerTab === "consolidation" && (
-        <div className="space-y-6 animate-in fade-in duration-300">
+        <div className="space-y-6 animate-page-enter">
           
           {/* Upload Dropzone & Extrato Processado Hero */}
           <div className="flex flex-col overflow-hidden rounded-lg border border-border bg-card shadow-2xs md:flex-row">
@@ -341,7 +335,7 @@ export default function MarketplacePage() {
               
               <div className="mb-3 flex size-12 items-center justify-center rounded-lg border border-border bg-muted/40 text-foreground shadow-2xs">
                 {isUploading ? (
-                  <Loader2 className="w-6 h-6 animate-spin text-primary" />
+                  <Spinner size="md" variant="primary" />
                 ) : (
                   <UploadCloud className="w-6 h-6" />
                 )}
@@ -404,7 +398,7 @@ export default function MarketplacePage() {
                     onClick={handleConsolidate}
                     className="px-3 text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg shadow-2xs gap-1.5 cursor-pointer"
                   >
-                    {isConfirming ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <ShieldCheck className="w-3.5 h-3.5" />}
+                    {isConfirming ? <Spinner size="xs" variant="inverted" /> : <ShieldCheck className="w-3.5 h-3.5" />}
                     <span>Confirmar Consolidação</span>
                   </Button>
                 </div>
@@ -423,60 +417,79 @@ export default function MarketplacePage() {
                 count={<TagBadge color="#64748b" className="font-mono">{pillTab === "upload" ? `${filteredUploadRecords.length} registros` : pillTab === "divergence" ? `${divergenceRecords.length} divergências` : `${totalGaps} lacunas`}</TagBadge>}
               >
                 
-                {/* Sub-tabs Toolbar */}
-                <div className="p-3 border-b border-border bg-muted/20 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                  <div className="flex items-center gap-1.5 bg-background p-1 rounded-lg border border-border shadow-2xs">
+                {/* Sub-tabs Toolbar (Padrão Planejamento) */}
+                <div className="px-4 border-b border-border bg-card flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div className="flex items-center gap-6 overflow-x-auto -mb-px">
                     <button 
+                      type="button"
                       onClick={() => setPillTab("upload")}
                       className={cn(
-                        "flex min-h-10 items-center gap-1.5 px-3 text-xs font-semibold rounded-md transition-all cursor-pointer",
+                        "flex items-center gap-2 py-3 text-xs font-medium transition-all cursor-pointer whitespace-nowrap border-b-2",
                         pillTab === "upload"
-                          ? "bg-card text-foreground shadow-2xs"
-                          : "text-muted-foreground hover:text-foreground"
+                          ? "border-primary text-primary font-semibold"
+                          : "border-transparent text-muted-foreground hover:text-foreground hover:border-border/60"
                       )}
                     >
-                      <FileSpreadsheet className="w-3.5 h-3.5" />
+                      <FileSpreadsheet className="w-4 h-4" />
                       <span>Auditoria da Planilha</span>
                     </button>
 
                     <button 
+                      type="button"
                       onClick={() => setPillTab("divergence")}
                       className={cn(
-                        "flex min-h-10 items-center gap-1.5 px-3 text-xs font-semibold rounded-md transition-all cursor-pointer",
+                        "flex items-center gap-2 py-3 text-xs font-medium transition-all cursor-pointer whitespace-nowrap border-b-2",
                         pillTab === "divergence"
-                          ? "bg-card text-foreground shadow-2xs"
-                          : "text-muted-foreground hover:text-foreground"
+                          ? "border-primary text-primary font-semibold"
+                          : "border-transparent text-muted-foreground hover:text-foreground hover:border-border/60"
                       )}
                     >
-                      <CheckCircle2 className="w-3.5 h-3.5" />
-                      <span>Divergências de ERP ({divergenceRecords.length})</span>
+                      <CheckCircle2 className="w-4 h-4" />
+                      <span>Divergências de ERP</span>
+                      {divergenceRecords.length > 0 && (
+                        <span className={cn(
+                          "px-1.5 py-0.2 text-[10px] font-mono font-bold rounded-full transition-colors",
+                          pillTab === "divergence" ? "bg-primary/10 text-primary" : "bg-muted text-muted-foreground"
+                        )}>
+                          {divergenceRecords.length}
+                        </span>
+                      )}
                     </button>
 
                     <button 
+                      type="button"
                       onClick={() => setPillTab("gap")}
                       className={cn(
-                        "flex min-h-10 items-center gap-1.5 px-3 text-xs font-semibold rounded-md transition-all cursor-pointer",
+                        "flex items-center gap-2 py-3 text-xs font-medium transition-all cursor-pointer whitespace-nowrap border-b-2",
                         pillTab === "gap"
-                          ? "bg-rose-600 text-white shadow-2xs"
-                          : "text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/30"
+                          ? "border-primary text-primary font-semibold"
+                          : "border-transparent text-muted-foreground hover:text-foreground hover:border-border/60"
                       )}
                     >
-                      <AlertTriangle className="w-3.5 h-3.5" />
-                      <span>Lacunas ({totalGaps})</span>
+                      <AlertTriangle className="w-4 h-4" />
+                      <span>Lacunas</span>
+                      {totalGaps > 0 && (
+                        <span className={cn(
+                          "px-1.5 py-0.2 text-[10px] font-mono font-bold rounded-full transition-colors",
+                          pillTab === "gap" ? "bg-rose-500/15 text-rose-600 dark:text-rose-400" : "bg-muted text-muted-foreground"
+                        )}>
+                          {totalGaps}
+                        </span>
+                      )}
                     </button>
                   </div>
 
                   {pillTab === "upload" && (
-                    <div className="relative">
-                      <Search className="w-3.5 h-3.5 absolute left-2.5 top-2 text-muted-foreground" />
+                    <div className="relative py-2 sm:py-0">
+                      <Search className="w-3.5 h-3.5 absolute left-2.5 top-1/2 -translate-y-1/2 text-muted-foreground" />
                       <Input
                         placeholder="Filtrar produtos..."
                         value={searchTableQuery}
                         onChange={(e) => setSearchTableQuery(e.target.value)}
-                        className="h-11 sm:h-10 w-48 pl-7 pr-7 text-xs bg-background border-border shadow-2xs"
+                        className="h-9 min-h-9 max-sm:h-11 max-sm:min-h-11 w-full sm:w-48 pl-8 pr-7 text-xs bg-card border-border shadow-2xs"
                       />
                       {searchTableQuery && (
-                        <button onClick={() => setSearchTableQuery("")} className="absolute right-2 top-1.5 text-muted-foreground hover:text-foreground">
+                        <button onClick={() => setSearchTableQuery("")} className="absolute right-2 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground cursor-pointer">
                           <X className="w-3 h-3" />
                         </button>
                       )}

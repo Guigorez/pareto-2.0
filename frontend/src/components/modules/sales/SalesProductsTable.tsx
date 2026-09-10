@@ -1,14 +1,14 @@
 'use client'
 
-import Image from 'next/image'
 import { memo, Fragment, useEffect, useMemo, useState } from 'react'
 import { format } from 'date-fns'
 import { ptBR } from 'date-fns/locale'
-import { ArrowDown, ArrowUp, ArrowUpDown, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Package } from 'lucide-react'
+import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp } from 'lucide-react'
 
 import { useSyncStatus } from '@/hooks/use-sales'
 import { formatCurrencyWithCents, formatNumber, cn } from '@/lib/utils'
 import type { ProductPerformance } from '@/types/dashboard'
+import { SortArrow } from '@/components/ui/sort-arrow'
 import { Input } from '@/components/ui/input'
 import { MarginBadge } from '@/components/ui/margin-badge'
 import {
@@ -18,6 +18,8 @@ import {
     DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { ProductChannelBreakdown } from '@/components/modules/sales/ProductChannelBreakdown'
+import { ProductThumbnail } from '@/components/ui/product-thumbnail'
+import { StatusDot } from '@/components/ui/status-dot'
 
 type ProductSortKey = 'product_name' | 'total_revenue' | 'items' | 'acos' | 'tacos' | 'margin_percent'
 
@@ -79,7 +81,7 @@ function LastSyncBadge({ dataUpdatedAt }: { dataUpdatedAt: number }) {
 
     return (
         <div className="flex items-center gap-2 text-xs text-muted-foreground font-medium cursor-help select-none" title={syncInfo.tooltip}>
-            <span className={cn('w-1.5 h-1.5 rounded-full shrink-0', syncData?.status === 'offline' ? 'bg-amber-500' : 'bg-emerald-500')} />
+            <StatusDot variant={syncData?.status === 'offline' ? 'warning' : 'online'} ping={syncData?.status !== 'offline'} size="sm" />
             <span>{syncInfo.text}</span>
         </div>
     )
@@ -145,15 +147,6 @@ export const SalesProductsTable = memo(function SalesProductsTable({
         setCurrentPage(1)
     }
 
-    const getSortIcon = (key: ProductSortKey) => {
-        if (sortConfig.key !== key) {
-            return <ArrowUpDown className="ml-1 h-3 w-3 text-muted-foreground opacity-0 group-hover:opacity-100 transition-opacity" />
-        }
-        return sortConfig.direction === 'asc'
-            ? <ArrowUp className="ml-1 h-3 w-3 text-foreground dark:text-[#ededed]" />
-            : <ArrowDown className="ml-1 h-3 w-3 text-foreground dark:text-[#ededed]" />
-    }
-
     return (
         <div id="products-table" className="border border-border rounded-lg bg-card overflow-hidden shadow-2xs min-w-0 w-full">
             <div className="px-4 py-3 sm:px-6 sm:py-4 flex items-center justify-between gap-3 border-b border-border bg-muted/20">
@@ -192,8 +185,12 @@ export const SalesProductsTable = memo(function SalesProductsTable({
                                     className={`${padding} py-3 font-semibold text-xs text-foreground text-left cursor-pointer select-none group`}
                                     onClick={() => handleSort(key)}
                                 >
-                                    <div className="flex items-center gap-1">
-                                        {label} {getSortIcon(key)}
+                                    <div className="flex items-center gap-1.5">
+                                        <span>{label}</span>
+                                        <SortArrow
+                                            active={sortConfig.key === key}
+                                            direction={sortConfig.direction}
+                                        />
                                     </div>
                                 </th>
                             ))}
@@ -239,13 +236,11 @@ export const SalesProductsTable = memo(function SalesProductsTable({
                                                     >
                                                         {isExpanded ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
                                                     </button>
-                                                    <div className="w-8 h-8 rounded-full bg-muted/60 border border-border flex items-center justify-center text-muted-foreground shrink-0 overflow-hidden">
-                                                        {imageUrl ? (
-                                                            <Image src={imageUrl} alt={product.product_name} width={32} height={32} className="w-full h-full object-cover" />
-                                                        ) : (
-                                                            <Package className="w-4 h-4 text-muted-foreground/70" />
-                                                        )}
-                                                    </div>
+                                                    <ProductThumbnail
+                                                        src={imageUrl}
+                                                        alt={product.product_name}
+                                                        size="sm"
+                                                    />
                                                     <div className="min-w-0 max-w-[280px]">
                                                         <p className="text-xs font-semibold text-foreground truncate">{product.product_name}</p>
                                                         <p className="text-[11px] font-mono text-muted-foreground">{product.product_sku || `SKU-${startIndex + index + 1}`}</p>
@@ -308,13 +303,12 @@ export const SalesProductsTable = memo(function SalesProductsTable({
                                     onClick={() => setExpandedSku(isExpanded ? null : (product.product_sku || null))}
                                     className="flex w-full items-start gap-3 text-left"
                                 >
-                                    <div className="mt-0.5 flex size-11 shrink-0 items-center justify-center overflow-hidden rounded-full border border-border bg-muted/60 text-muted-foreground">
-                                        {imageUrl ? (
-                                            <Image src={imageUrl} alt="" width={44} height={44} className="h-full w-full object-cover" />
-                                        ) : (
-                                            <Package className="size-5" />
-                                        )}
-                                    </div>
+                                    <ProductThumbnail
+                                        src={imageUrl}
+                                        alt={product.product_name}
+                                        size="lg"
+                                        className="mt-0.5"
+                                    />
                                     <div className="min-w-0 flex-1">
                                         <div className="flex items-start justify-between gap-3">
                                             <div className="min-w-0">

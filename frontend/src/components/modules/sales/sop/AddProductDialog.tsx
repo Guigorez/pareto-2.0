@@ -120,7 +120,7 @@ export function AddProductDialog({ isOpen, onClose, sheetId, onAdded }: AddProdu
 
         <div className="flex-1 overflow-auto bg-card">
           <table className="w-full text-left text-xs border-collapse">
-            <thead className="sticky top-0 bg-muted/40 backdrop-blur-xs border-b border-border shadow-2xs z-10 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+            <thead className="sticky top-0 bg-muted border-b border-border shadow-2xs z-10 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
               <tr>
                 <th className="py-2.5 px-4 w-12 text-center">
                   <span className="sr-only">Selecionar</span>

@@ -35,6 +35,7 @@ import { useMyEffectiveAccess } from "@/hooks/use-organization"
 import { cn } from "@/lib/utils"
 import { FocusPlanEditor } from "./focus-plan-editor"
 import { TaskChecklistPanel } from "./task-checklist-panel"
+import { TaskExecutionPanel } from "./task-execution-panel"
 
 import {
   useBlockWorkItem,
@@ -508,6 +509,8 @@ function EditorForm({ item, boardId, initialStatus, initialScope, allowedScopes,
         ) : null}
 
         {item ? <TaskChecklistPanel taskId={item.id} expectedVersion={contextQuery.data?.task_version ?? item.version} canEdit={canEditItem} dependencies={contextQuery.data?.dependencies} /> : null}
+
+        {item ? <TaskExecutionPanel taskId={item.id} canEdit={canEditItem} /> : null}
 
         {/* Etapa & Prioridade */}
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">

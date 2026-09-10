@@ -1,6 +1,26 @@
 import api from "@/services/api"
 
-import type { TaskRedistributionSuggestion, TaskResponsibility, WorkBoard, WorkBoardCreate, WorkItem, WorkItemActivity, WorkItemActivityFeed, WorkItemAssignee, WorkItemChecklistItem, WorkItemContext, WorkItemCreate, WorkItemDependency, WorkItemUpdate, WorkTag, WorkTeam } from "./types"
+import type {
+  ApplyProposalResponse,
+  TaskExecutionContextResponse,
+  TaskRedistributionSuggestion,
+  TaskResourceLinkCreate,
+  TaskResourceLinkResponse,
+  TaskResponsibility,
+  WorkBoard,
+  WorkBoardCreate,
+  WorkItem,
+  WorkItemActivity,
+  WorkItemActivityFeed,
+  WorkItemAssignee,
+  WorkItemChecklistItem,
+  WorkItemContext,
+  WorkItemCreate,
+  WorkItemDependency,
+  WorkItemUpdate,
+  WorkTag,
+  WorkTeam,
+} from "./types"
 
 export async function fetchWorkBoards(): Promise<WorkBoard[]> {
   const response = await api.get<WorkBoard[]>("/tasks/boards")
@@ -172,3 +192,44 @@ export async function fetchRedistributionSuggestions(params?: {
   })
   return response.data
 }
+
+export async function fetchTaskExecutionContext(taskId: number): Promise<TaskExecutionContextResponse> {
+  const response = await api.get<TaskExecutionContextResponse>(`/tasks/${taskId}/execution-context`)
+  return response.data
+}
+
+export async function runTaskExecutionChecks(taskId: number): Promise<TaskExecutionContextResponse> {
+  const response = await api.post<TaskExecutionContextResponse>(`/tasks/${taskId}/execution-checks`)
+  return response.data
+}
+
+export async function fetchTaskResourceLinks(taskId: number): Promise<TaskResourceLinkResponse[]> {
+  const response = await api.get<TaskResourceLinkResponse[]>(`/tasks/${taskId}/resource-links`)
+  return response.data
+}
+
+export async function addTaskResourceLink(
+  taskId: number,
+  payload: TaskResourceLinkCreate,
+): Promise<TaskResourceLinkResponse> {
+  const response = await api.post<TaskResourceLinkResponse>(`/tasks/${taskId}/resource-links`, payload)
+  return response.data
+}
+
+export async function removeTaskResourceLink(taskId: number, linkId: number): Promise<void> {
+  await api.delete(`/tasks/${taskId}/resource-links/${linkId}`)
+}
+
+export async function applyExecutionProposal(
+  taskId: number,
+  proposalId: string,
+  parameters?: Record<string, unknown>,
+): Promise<ApplyProposalResponse> {
+  const response = await api.post<ApplyProposalResponse>(
+    `/tasks/${taskId}/proposals/${proposalId}/apply`,
+    { parameters },
+  )
+  return response.data
+}
+
+

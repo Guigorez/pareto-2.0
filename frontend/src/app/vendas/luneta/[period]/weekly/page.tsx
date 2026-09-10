@@ -320,7 +320,7 @@ export default function WeeklyGoalsPage({ params }: WeeklyGoalsPageProps) {
     if (activeProducts.length === 0) {
         return (
             <div className="max-w-3xl mx-auto py-10 px-4 space-y-4">
-                <Card className="border border-dashed border-slate-300">
+                <Card className="border border-dashed border-border">
                     <CardHeader>
                         <CardTitle>Nenhuma meta mensal encontrada</CardTitle>
                         <CardDescription>
@@ -346,26 +346,26 @@ export default function WeeklyGoalsPage({ params }: WeeklyGoalsPageProps) {
                             <Target className="h-5 w-5 text-primary" />
                         </div>
                         <div>
-                            <h1 className="text-2xl md:text-3xl font-bold tracking-tight text-slate-900">Meta Semanal</h1>
+                            <h1 className="text-2xl md:text-3xl font-bold tracking-tight text-foreground">Meta Semanal</h1>
                             <p className="text-muted-foreground">Defina apenas o preco da semana atual.</p>
                         </div>
                     </div>
                 </div>
-                <div className="flex flex-wrap items-center gap-2">
+                <div data-slot="page-actions" className="flex flex-wrap items-center gap-2">
                     <Badge variant="outline" className="h-7 px-3 text-xs">
                         <Calendar className="h-3.5 w-3.5 mr-1" />
                         {selectedMonth.replace('-', '/')} • {weeks.length} semanas
                     </Badge>
-                    <Badge className="h-7 px-3 text-xs bg-emerald-500/10 text-emerald-700 border border-emerald-200">
+                    <Badge className="h-7 px-3 text-xs bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border border-emerald-500/20">
                         Semana atual: {currentWeekNumber}
                     </Badge>
-                    <Button variant="outline" size="sm" onClick={() => router.push(`/vendas/luneta/${selectedMonth}`)} className="min-h-11 md:min-h-0 md:h-8">
+                    <Button variant="outline" size="action" onClick={() => router.push(`/vendas/luneta/${selectedMonth}`)} className="shadow-2xs">
                         Ajustar meta mensal
                     </Button>
                 </div>
             </div>
 
-            <Card className="border border-slate-200">
+            <Card className="border border-border">
                 <CardHeader className="pb-4">
                     <CardTitle className="flex items-center gap-2">
                         <TrendingUp className="h-4 w-4" />
@@ -379,7 +379,7 @@ export default function WeeklyGoalsPage({ params }: WeeklyGoalsPageProps) {
                     <div className="overflow-x-auto">
                         <Table>
                             <TableHeader>
-                                <TableRow className="bg-slate-50">
+                                <TableRow className="bg-muted/40">
                                     <TableHead className="w-[26%]">Produto</TableHead>
                                     {weeks.map((week) => (
                                         <TableHead key={week.number} className="text-center min-w-[160px]">
@@ -387,7 +387,7 @@ export default function WeeklyGoalsPage({ params }: WeeklyGoalsPageProps) {
                                                 <span className="text-sm font-semibold">Período {week.number}</span>
                                                 <span className="text-[10px] text-muted-foreground">{week.label}</span>
                                                 {week.number === currentWeekNumber && (
-                                                    <Badge className="mt-1 text-[10px] bg-blue-500/10 text-blue-700 border border-blue-200">
+                                                    <Badge className="mt-1 text-[10px] bg-primary/10 text-primary border border-primary/20">
                                                         Atual
                                                     </Badge>
                                                 )}
@@ -401,7 +401,7 @@ export default function WeeklyGoalsPage({ params }: WeeklyGoalsPageProps) {
                                     <TableRow key={product.id}>
                                         <TableCell>
                                             <div className="flex flex-col">
-                                                <span className="font-semibold text-slate-900">{product.name}</span>
+                                                <span className="font-semibold text-foreground">{product.name}</span>
                                                 <span className="text-xs text-muted-foreground">SKU {product.sku}</span>
                                             </div>
                                         </TableCell>
@@ -417,8 +417,8 @@ export default function WeeklyGoalsPage({ params }: WeeklyGoalsPageProps) {
                                                         className={cn(
                                                             "rounded-lg border p-3 space-y-2 transition-all duration-200",
                                                             isLocked
-                                                                ? "bg-slate-50 border-slate-200"
-                                                                : "bg-white border-blue-200 hover:border-blue-300 hover:shadow-sm cursor-pointer"
+                                                                ? "bg-muted/30 border-border"
+                                                                : "bg-card border-primary/20 hover:border-primary/40 hover:shadow-xs cursor-pointer"
                                                         )}
                                                         onClick={() => !isLocked && openSimulator(product, index, price, weeklyQty)}
                                                     >
@@ -429,8 +429,8 @@ export default function WeeklyGoalsPage({ params }: WeeklyGoalsPageProps) {
                                                         <div className={cn(
                                                             "h-8 flex items-center justify-center font-bold text-lg rounded-md",
                                                             isLocked
-                                                                ? "text-slate-400"
-                                                                : "text-slate-900 bg-blue-50/50"
+                                                                ? "text-muted-foreground/60"
+                                                                : "text-foreground bg-primary/10"
                                                         )}>
                                                             R$ {price.toFixed(2)}
                                                         </div>

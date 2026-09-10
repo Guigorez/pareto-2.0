@@ -10,6 +10,8 @@ from sqlalchemy.exc import IntegrityError
 from app.core.dependencies import get_tenant_db, resolve_task_actor
 from app.modules.tasks import focus_copilot, focus_service, resource_service, service as task_service
 from app.modules.tasks.execution_schemas import (
+    ApplyProposalRequest,
+    ApplyProposalResponse,
     TaskExecutionContextResponse,
     TaskResourceLinkCreate,
     TaskResourceLinkResponse,
@@ -566,4 +568,27 @@ async def task_execution_checks(
         )
     except LookupError as exc:
         raise HTTPException(status_code=404, detail=str(exc))
+
+
+@router.post("/{task_id}/proposals/{proposal_id}/apply", response_model=ApplyProposalResponse)
+async def apply_execution_proposal(
+    task_id: int,
+    proposal_id: str,
+    payload: ApplyProposalRequest,
+    request: Request,
+    db: AsyncSession = Depends(get_tenant_db),
+):
+    """Apply an execution proposal (e.g. create subtask or checklist item)."""
+    actor = await resolve_task_actor(request, db)
+    try:
+        return await resource_service.apply_execution_proposal(
+            db, request.state.company["id"], actor, task_id, proposal_id, payload.parameters
+        )
+    except LookupError as exc:
+        raise HTTPException(status_code=404, detail=str(exc))
+    except PermissionError as exc:
+        raise HTTPException(status_code=403, detail=str(exc))
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+
 

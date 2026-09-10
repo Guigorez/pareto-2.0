@@ -1,21 +1,39 @@
 import * as React from "react"
+import { cva, type VariantProps } from "class-variance-authority"
 
 import { cn } from "@/lib/utils"
 
-function Input({ className, type, ...props }: React.ComponentProps<"input">) {
+const inputVariants = cva(
+  "file:text-foreground placeholder:text-muted-foreground/60 selection:bg-primary selection:text-primary-foreground border-border w-full min-w-0 rounded-lg border bg-card text-foreground transition-colors outline-none file:inline-flex file:h-8 file:border-0 file:bg-transparent file:text-sm file:font-medium disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-50 focus-visible:border-ring focus-visible:ring-1 focus-visible:ring-ring/30 aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 aria-invalid:border-destructive shadow-2xs",
+  {
+    variants: {
+      sizeVariant: {
+        default: "h-10 px-3 py-1 text-sm",
+        md: "h-9 px-3 py-1 text-xs",
+        sm: "h-8 px-2.5 py-1 text-xs",
+        xs: "h-7 px-2 py-0.5 text-[11px]",
+      },
+    },
+    defaultVariants: {
+      sizeVariant: "default",
+    },
+  }
+)
+
+export interface InputProps
+  extends Omit<React.ComponentProps<"input">, "size">,
+    VariantProps<typeof inputVariants> {}
+
+function Input({ className, type, sizeVariant, ...props }: InputProps) {
   return (
     <input
       type={type}
       data-slot="input"
-      className={cn(
-        "file:text-foreground placeholder:text-muted-foreground/60 selection:bg-primary selection:text-primary-foreground border-border h-10 w-full min-w-0 rounded-lg border bg-card px-3 py-1 text-sm text-foreground transition-colors outline-none file:inline-flex file:h-8 file:border-0 file:bg-transparent file:text-sm file:font-medium disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-50",
-        "focus-visible:border-ring focus-visible:ring-1 focus-visible:ring-ring/30",
-        "aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 aria-invalid:border-destructive",
-        className
-      )}
+      className={cn(inputVariants({ sizeVariant }), className)}
       {...props}
     />
   )
 }
 
-export { Input }
+export { Input, inputVariants }
+

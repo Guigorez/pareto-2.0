@@ -1,0 +1,70 @@
+import { useQuery, keepPreviousData } from "@tanstack/react-query"
+import { format } from "date-fns"
+import api from "@/services/api"
+import { DashboardResponse } from "./types"
+
+export interface UseSalesDashboardParams {
+    startDate: Date
+    endDate: Date
+    isComparing?: boolean
+    prevStartDate?: Date
+    prevEndDate?: Date
+    includeMonth?: boolean
+    includeProducts?: boolean
+    enabled?: boolean
+}
+
+export function useSalesDashboard(params: UseSalesDashboardParams) {
+    const {
+        startDate,
+        endDate,
+        isComparing = false,
+        prevStartDate,
+        prevEndDate,
+        includeMonth = true,
+        includeProducts = true,
+        enabled = true,
+    } = params
+
+    const startStr = format(startDate, "yyyy-MM-dd")
+    const endStr = format(endDate, "yyyy-MM-dd")
+    const prevStartStr = prevStartDate ? format(prevStartDate, "yyyy-MM-dd") : undefined
+    const prevEndStr = prevEndDate ? format(prevEndDate, "yyyy-MM-dd") : undefined
+
+    const serializedParams = {
+        start: startStr,
+        end: endStr,
+        isComparing,
+        prevStart: prevStartStr,
+        prevEnd: prevEndStr,
+        includeMonth,
+        includeProducts,
+    }
+
+    const query = useQuery<DashboardResponse>({
+        queryKey: ["sales-dashboard-unified", serializedParams],
+        enabled,
+        placeholderData: keepPreviousData,
+        staleTime: 60 * 1000,
+        queryFn: async () => {
+            const searchParams = new URLSearchParams({
+                start_date: startStr,
+                end_date: endStr,
+                include_products: String(includeProducts),
+                include_previous: String(isComparing),
+                include_month: String(includeMonth),
+            })
+            if (prevStartStr) searchParams.append("previous_start", prevStartStr)
+            if (prevEndStr) searchParams.append("previous_end", prevEndStr)
+
+            const response = await api.get(`/sales/dashboard?${searchParams.toString()}`)
+            return response.data
+        },
+    })
+
+    return {
+        ...query,
+        previous: query.data?.previous,
+        currentMonth: query.data?.current_month,
+    }
+}

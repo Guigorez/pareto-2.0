@@ -1,7 +1,7 @@
 "use client";
 
 import React from "react";
-import { CockpitDREMatrixView } from "./sandbox-visao-geral/CockpitDREMatrixView";
+import { CockpitDREMatrixView } from "./CockpitDREMatrixView";
 
 export function SOPGeneralOverview() {
   return (

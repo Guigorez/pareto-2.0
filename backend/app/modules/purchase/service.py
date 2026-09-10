@@ -192,9 +192,12 @@ def calculate_definitive_total(costs: OperationDefinitiveCost) -> float:
     )
     taxes_total = costs.recebimento_lisa + costs.inspecao_qima
     products_total = costs.produtos_pi + costs.produtos_mold
+    dynamic_total = 0.0
+    if getattr(costs, "dynamic_costs", None) and isinstance(costs.dynamic_costs, dict):
+        dynamic_total = sum(float(v) for v in costs.dynamic_costs.values() if v)
     return (
         import_tax_total + nationalization_total + costs.inmetro_value +
-        taxes_total + products_total + costs.frete_gnh_value
+        taxes_total + products_total + costs.frete_gnh_value + dynamic_total
     )
 
 async def recalculate_operation(
@@ -226,6 +229,17 @@ async def recalculate_operation(
     for c in op.containers:
         if c.items:
             all_items.extend(c.items)
+
+    # Deduplicate items in case they appear in both op.items and c.items
+    seen_ids = set()
+    deduped_items = []
+    for it in all_items:
+        it_id = getattr(it, 'id', None)
+        it_key = it_id if it_id is not None else id(it)
+        if it_key not in seen_ids:
+            seen_ids.add(it_key)
+            deduped_items.append(it)
+    all_items = deduped_items
 
     if not all_items:
         for c in op.containers:

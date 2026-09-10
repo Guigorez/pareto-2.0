@@ -1,7 +1,7 @@
 """Add task_resource_links table for operational resource attachments.
 
 Revision ID: 20260906180000
-Revises: 20260903150000
+Revises: 20260903210000
 """
 
 from typing import Sequence, Union
@@ -11,7 +11,7 @@ import sqlalchemy as sa
 
 
 revision: str = "20260906180000"
-down_revision: Union[str, Sequence[str], None] = "20260903150000"
+down_revision: Union[str, Sequence[str], None] = "20260903210000"
 branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
 

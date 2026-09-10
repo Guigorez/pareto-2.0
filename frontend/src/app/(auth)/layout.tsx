@@ -6,8 +6,8 @@ export default function AuthLayout({
     children: React.ReactNode
 }) {
     return (
-        <div className="min-h-dvh flex flex-col items-center justify-center bg-slate-50 dark:bg-slate-950 p-4 pb-[calc(1rem+env(safe-area-inset-bottom))]">
-            <div className="w-full max-w-md space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-1000">
+        <div className="min-h-dvh flex flex-col items-center justify-center bg-background p-4 pb-[calc(1rem+env(safe-area-inset-bottom))]">
+            <div className="w-full max-w-md space-y-8 animate-in fade-in slide-in-from-bottom-2 duration-250">
                 {/* Logo Section */}
                 <div className="flex flex-col items-center gap-4">
                     <div className="w-16 h-16 bg-[#1e2952] rounded-2xl flex items-center justify-center text-white shadow-xl shadow-blue-500/10">
@@ -16,13 +16,13 @@ export default function AuthLayout({
                         </svg>
                     </div>
                     <div className="text-center space-y-1">
-                        <h1 className="text-2xl font-bold text-slate-900 dark:text-white tracking-tight">Pareto 2.0</h1>
-                        <p className="text-sm text-slate-500 dark:text-slate-400 font-medium">Sistema Operacional do Economista</p>
+                        <h1 className="text-2xl font-bold text-foreground tracking-tight">Pareto 2.0</h1>
+                        <p className="text-sm text-muted-foreground font-medium">Sistema Operacional do Economista</p>
                     </div>
                 </div>
 
                 {/* Content */}
-                <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-8 shadow-2xl shadow-slate-200/50 dark:shadow-none relative overflow-hidden group">
+                <div className="bg-card border border-border rounded-3xl p-8 shadow-2xl shadow-border/30 relative overflow-hidden group">
                     {/* Subtle background gradient blob */}
                     <div className="absolute -top-24 -right-24 w-48 h-48 bg-primary/5 rounded-full blur-3xl group-hover:bg-primary/10 transition-colors duration-700" />
 
@@ -33,7 +33,7 @@ export default function AuthLayout({
 
                 {/* Footer */}
                 <div className="text-center">
-                    <p className="text-xs text-slate-400 font-medium">
+                    <p className="text-xs text-muted-foreground font-medium">
                         &copy; {new Date().getFullYear()} ParetoAPI. Versão alpha 0.9
                     </p>
                 </div>

@@ -25,6 +25,7 @@ import {
 import { toast } from "sonner"
 import { DataTableShell } from "@/components/layout/page"
 import { TagBadge } from "@/components/ui/tag-badge"
+import { ProductThumbnail } from "@/components/ui/product-thumbnail"
 
 function AutocompleteInput({ value, onChange, options, placeholder }: { value: string, onChange: (v: string) => void, options: { sku: string, name: string }[], placeholder?: string }) {
     const [isOpen, setIsOpen] = useState(false)
@@ -358,13 +359,11 @@ export function CatalogExplorer() {
                                             {/* Product & Photo */}
                                             <td className="px-4 py-3.5">
                                                 <div className="flex items-center gap-3">
-                                                    <div className="w-9 h-9 rounded-lg bg-muted/40 border border-border/80 flex items-center justify-center shrink-0 overflow-hidden shadow-2xs">
-                                                        {product.photo_url ? (
-                                                            <img src={product.photo_url} alt={product.product_name} className="w-full h-full object-cover" />
-                                                        ) : (
-                                                            <Package className="w-4 h-4 text-muted-foreground/60" />
-                                                        )}
-                                                    </div>
+                                                    <ProductThumbnail
+                                                        src={product.photo_url}
+                                                        alt={product.product_name}
+                                                        size="md"
+                                                    />
                                                     <div className="min-w-0">
                                                         <div className="text-xs font-bold text-foreground font-display line-clamp-1" title={product.product_name}>
                                                             {product.product_name}
@@ -799,7 +798,7 @@ export function CatalogExplorer() {
 
             {/* ── 5. Confirm Delete Modal (Pareto Standard) ── */}
             {productToDelete && (
-                <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4 animate-in fade-in-0">
+                <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4 animate-in fade-in-0">
                     <div className="bg-card border border-border rounded-lg p-6 max-w-sm w-full shadow-xl space-y-4 animate-in zoom-in-95">
                         <div className="flex items-center gap-2.5 text-destructive">
                             <AlertTriangle className="w-5 h-5" />

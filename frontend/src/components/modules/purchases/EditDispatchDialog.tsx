@@ -91,10 +91,10 @@ export function EditDispatchDialog({
         try {
             const updated = await updateOperation(operation.id, {
                 name: name.trim(),
-                dispatch_company: company.trim(),
-                dispatch_assessor: assessor.trim(),
-                dispatch_port: port.trim(),
-                dispatch_destination: destination.trim(),
+                dispatch_company: company.trim() || null,
+                dispatch_assessor: assessor.trim() || null,
+                dispatch_port: port.trim() || null,
+                dispatch_destination: destination.trim() || null,
                 container_type: containerType,
             });
             toast.success('Informações da operação e logística atualizadas com sucesso!');
@@ -210,7 +210,7 @@ export function EditDispatchDialog({
                                 icon={MapPin}
                                 value={destination}
                                 onChange={(e) => setDestination(e.target.value)}
-                                placeholder="Ex: CD Lisa, CD Itajaí"
+                                placeholder="Ex: CD Itajaí, CD Matriz"
                             />
                         </div>
                     </div>

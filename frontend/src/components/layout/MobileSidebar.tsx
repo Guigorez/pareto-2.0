@@ -89,7 +89,11 @@ export function MobileSidebar() {
     }
 
     if (href === "/compras/catalogo") {
-      return pathname.startsWith("/compras/catalogo") || pathname.startsWith("/compras/fabricas");
+      return pathname.startsWith("/compras/catalogo") || pathname.startsWith("/compras/impostos");
+    }
+
+    if (href === "/compras/fabricas") {
+      return pathname.startsWith("/compras/fabricas");
     }
     
     if (href === "/financeiro") {

@@ -113,3 +113,54 @@ def test_ads_lookup_reuses_a_preloaded_inventory_index() -> None:
 
     assert lookup == {("42", "SHOPEE"): 7.5}
     assert session.execute_calls == 1
+
+
+def test_dashboard_cache_stores_and_retrieves_past_periods() -> None:
+    AnalyticsService.clear_cache()
+    try:
+        start_d = date(2025, 1, 1)
+        end_d = date(2025, 12, 31)
+        fake_data = {"revenue": 712243.40, "orders": 3000}
+
+        # Cache miss
+        assert (
+            AnalyticsService.get_cached_dashboard(
+                company_id=1, start_date=start_d, end_date=end_d, include_products=False
+            )
+            is None
+        )
+
+        # Set cache
+        AnalyticsService.set_cached_dashboard(
+            company_id=1,
+            start_date=start_d,
+            end_date=end_d,
+            data=fake_data,
+            include_products=False,
+        )
+
+        # Cache hit
+        cached = AnalyticsService.get_cached_dashboard(
+            company_id=1, start_date=start_d, end_date=end_d, include_products=False
+        )
+        assert cached == fake_data
+
+        # Distinct key for include_products=True
+        assert (
+            AnalyticsService.get_cached_dashboard(
+                company_id=1, start_date=start_d, end_date=end_d, include_products=True
+            )
+            is None
+        )
+
+        # clear_cache clears it
+        AnalyticsService.clear_cache()
+        assert (
+            AnalyticsService.get_cached_dashboard(
+                company_id=1, start_date=start_d, end_date=end_d, include_products=False
+            )
+            is None
+        )
+    finally:
+        AnalyticsService.clear_cache()
+

@@ -8,7 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.dependencies import get_tenant_db as get_async_session
 from app.modules.notifications.models import Notification
 from app.modules.purchase.models import ImportOperation, OperationNote
-from app.modules.sales.analytics_service import _is_valid_sale_status
+from app.modules.sales.margin_engine import is_valid_sale_status as _is_valid_sale_status
 from app.modules.sales.models import Sale
 from app.modules.tasks.models import Task
 

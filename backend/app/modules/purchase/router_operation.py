@@ -179,6 +179,10 @@ def _operation_audit_snapshot(operation) -> dict:
         "calculation_mode": operation.calculation_mode,
         "invoice_number": operation.invoice_number,
         "exchange_rate": operation.exchange_rate,
+        "dispatch_company": getattr(operation, "dispatch_company", None),
+        "dispatch_assessor": getattr(operation, "dispatch_assessor", None),
+        "dispatch_port": getattr(operation, "dispatch_port", None),
+        "dispatch_destination": getattr(operation, "dispatch_destination", None),
     }
 
 
@@ -524,6 +528,17 @@ async def update_operation(request: Request, operation_id: int, operation_update
         raise HTTPException(status_code=404, detail="Operação não encontrada")
     before = _operation_audit_snapshot(db_operation)
     operation_data = operation_update.dict(exclude_unset=True)
+
+    if operation_data.get("calculation_mode") == "preco_definitivo":
+        stmt_def = select(OperationDefinitiveCost).where(OperationDefinitiveCost.operation_id == operation_id)
+        res_def = await db.execute(stmt_def)
+        def_costs = res_def.scalars().first()
+        def_total = service.calculate_definitive_total(def_costs) if def_costs else 0.0
+        if def_total <= 0:
+            raise HTTPException(
+                status_code=400,
+                detail="Não é possível ativar o Preço Definitivo: nenhum custo definitivo cadastrado para esta operação."
+            )
 
     timeline_keys = [
         "date_entregue", "date_aduana", "date_transporte",

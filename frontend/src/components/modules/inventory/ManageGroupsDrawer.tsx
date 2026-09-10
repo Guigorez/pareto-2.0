@@ -122,7 +122,7 @@ export function ManageGroupsDrawer({ open, onOpenChange }: Props) {
     return (
         <div className={`fixed inset-0 z-50 flex justify-end transition-all duration-300 ${open ? 'visible' : 'invisible'}`}>
             <div 
-                className={`absolute inset-0 bg-background/80 backdrop-blur-xs transition-opacity duration-300 ${open ? 'opacity-100' : 'opacity-0'}`}
+                className={`absolute inset-0 bg-background/80 transition-opacity duration-300 ${open ? 'opacity-100' : 'opacity-0'}`}
                 onClick={() => onOpenChange(false)}
             />
             

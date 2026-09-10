@@ -697,8 +697,12 @@ async def _update_daily_summary(db: AsyncSession, start_date: date, end_date: da
                 issue_date,
                 SUM(total_value) as total_revenue,
                 COUNT(*) as total_orders,
+                SUM(COALESCE(items_count, 0)) as total_items,
+                SUM(COALESCE(total_cost, 0.0)) as total_cmv,
+                SUM(COALESCE(difal_amount, 0.0)) as total_difal,
                 channel,
-                SUM(total_value) as channel_revenue
+                SUM(total_value) as channel_revenue,
+                COUNT(*) as channel_volume
             FROM sales
             WHERE company_id = :company_id 
               AND issue_date BETWEEN :start_date AND :end_date
@@ -724,13 +728,24 @@ async def _update_daily_summary(db: AsyncSession, start_date: date, end_date: da
         d = row[0]  # issue_date
         if d not in daily_data:
             daily_data[d] = {
-                "total_revenue": 0,
+                "total_revenue": 0.0,
                 "total_orders": 0,
+                "total_items": 0,
+                "total_cmv": 0.0,
+                "total_difal": 0.0,
                 "channels": {}
             }
         daily_data[d]["total_revenue"] += float(row[1] or 0)
         daily_data[d]["total_orders"] += int(row[2] or 0)
-        daily_data[d]["channels"][row[3]] = float(row[4] or 0)
+        daily_data[d]["total_items"] += int(row[3] or 0)
+        daily_data[d]["total_cmv"] += float(row[4] or 0)
+        daily_data[d]["total_difal"] += float(row[5] or 0)
+        
+        ch_name = str(row[6] or "Outros").strip()
+        daily_data[d]["channels"][ch_name] = {
+            "revenue": float(row[7] or 0),
+            "volume": int(row[8] or 0),
+        }
     
     # Upsert daily summaries
     for d, data in daily_data.items():
@@ -739,11 +754,22 @@ async def _update_daily_summary(db: AsyncSession, start_date: date, end_date: da
         
         await db.execute(
             text("""
-                INSERT INTO daily_summary (company_id, summary_date, total_revenue, total_orders, avg_ticket, channel_breakdown, synced_at)
-                VALUES (:company_id, :summary_date, :total_revenue, :total_orders, :avg_ticket, :channel_breakdown, :synced_at)
+                INSERT INTO daily_summary (
+                    company_id, summary_date, total_revenue, total_orders,
+                    total_items, total_cmv, total_difal,
+                    avg_ticket, channel_breakdown, synced_at
+                )
+                VALUES (
+                    :company_id, :summary_date, :total_revenue, :total_orders,
+                    :total_items, :total_cmv, :total_difal,
+                    :avg_ticket, :channel_breakdown, :synced_at
+                )
                 ON CONFLICT (company_id, summary_date) DO UPDATE SET
                     total_revenue = :total_revenue,
                     total_orders = :total_orders,
+                    total_items = :total_items,
+                    total_cmv = :total_cmv,
+                    total_difal = :total_difal,
                     avg_ticket = :avg_ticket,
                     channel_breakdown = :channel_breakdown,
                     synced_at = :synced_at
@@ -753,6 +779,9 @@ async def _update_daily_summary(db: AsyncSession, start_date: date, end_date: da
                 "summary_date": d,
                 "total_revenue": data["total_revenue"],
                 "total_orders": data["total_orders"],
+                "total_items": data["total_items"],
+                "total_cmv": data["total_cmv"],
+                "total_difal": data["total_difal"],
                 "avg_ticket": avg_ticket,
                 "channel_breakdown": channel_json,
                 "synced_at": utcnow()

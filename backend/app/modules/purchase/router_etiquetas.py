@@ -1,7 +1,6 @@
 import datetime
 from fastapi import APIRouter, UploadFile, File, HTTPException, Request, Depends
 import pandas as pd
-import pymssql
 from sqlalchemy import select, delete
 from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.dependencies import get_tenant_db as get_async_session
@@ -64,46 +63,30 @@ async def exportar_etiquetas(request: Request, file: UploadFile = File(...), db:
     if not all_order_ids:
         raise HTTPException(status_code=400, detail="Nenhum ID de pedido encontrado na planilha.")
 
-    from app.core.database import _get_erp_credentials
+    from app.core.erp_gateway import query_rows
     
+    format_strings = ','.join(['%s'] * len(all_order_ids))
+    
+    query = f"""
+        SELECT 
+            COALESCE(NULLIF(LTRIM(RTRIM(CAST(p.SEUPEDIDO as NVARCHAR(100)))), ''), LTRIM(RTRIM(CAST(p.INTEGRACAO as NVARCHAR(100))))) as 'SEUPEDIDO',
+            LTRIM(RTRIM(CAST(p.PEDIDO as VARCHAR))) as 'Número', 
+            ISNULL(e.ORIGEM_NOME, CAST(p.ORIGEM as VARCHAR)) as 'Origem', 
+            p.DATA as 'Data', 
+            c.NOME as 'Nome Cliente',
+            p.POSICAO_API as 'Mktp Envio',
+            ISNULL(p.POSICAO_ETQ, 0) as 'has_etiquetas_log',
+            nf.NF_DT_EMISSAO,
+            nf.LOGISTICA
+        FROM PEDIDO_MATERIAIS_CLIENTE p WITH (NOLOCK)
+        LEFT JOIN GESTOR_CLIENTE c WITH (NOLOCK) ON p.COD_CLIENTE = c.COD_CLIENTE
+        LEFT JOIN ECOM_ORIGEM e WITH (NOLOCK) ON p.ORIGEM = e.ORIGEM_ID
+        LEFT JOIN NOTA_FISCAL nf WITH (NOLOCK) ON p.NF_ID = nf.NF_ID
+        WHERE LTRIM(RTRIM(CAST(p.SEUPEDIDO as NVARCHAR(100)))) IN ({format_strings})
+           OR LTRIM(RTRIM(CAST(p.INTEGRACAO as NVARCHAR(100)))) IN ({format_strings})
+    """
     try:
-        creds = _get_erp_credentials()
-    except ValueError as e:
-        raise HTTPException(status_code=400, detail=str(e))
-        
-    try:
-        conn = pymssql.connect(
-            server=creds["server"],
-            user=creds["user"],
-            password=creds["password"],
-            database=creds["database"]
-        )
-        cursor = conn.cursor(as_dict=True)
-        
-        format_strings = ','.join(['%s'] * len(all_order_ids))
-        
-        query = f"""
-            SELECT 
-                COALESCE(NULLIF(LTRIM(RTRIM(CAST(p.SEUPEDIDO as NVARCHAR(100)))), ''), LTRIM(RTRIM(CAST(p.INTEGRACAO as NVARCHAR(100))))) as 'SEUPEDIDO',
-                LTRIM(RTRIM(CAST(p.PEDIDO as VARCHAR))) as 'Número', 
-                ISNULL(e.ORIGEM_NOME, CAST(p.ORIGEM as VARCHAR)) as 'Origem', 
-                p.DATA as 'Data', 
-                c.NOME as 'Nome Cliente',
-                p.POSICAO_API as 'Mktp Envio',
-                ISNULL(p.POSICAO_ETQ, 0) as 'has_etiquetas_log',
-                nf.NF_DT_EMISSAO,
-                nf.LOGISTICA
-            FROM PEDIDO_MATERIAIS_CLIENTE p WITH (NOLOCK)
-            LEFT JOIN GESTOR_CLIENTE c WITH (NOLOCK) ON p.COD_CLIENTE = c.COD_CLIENTE
-            LEFT JOIN ECOM_ORIGEM e WITH (NOLOCK) ON p.ORIGEM = e.ORIGEM_ID
-            LEFT JOIN NOTA_FISCAL nf WITH (NOLOCK) ON p.NF_ID = nf.NF_ID
-            WHERE LTRIM(RTRIM(CAST(p.SEUPEDIDO as NVARCHAR(100)))) IN ({format_strings})
-               OR LTRIM(RTRIM(CAST(p.INTEGRACAO as NVARCHAR(100)))) IN ({format_strings})
-        """
-        
-        cursor.execute(query, tuple(all_order_ids) + tuple(all_order_ids))
-        rows = cursor.fetchall()
-        conn.close()
+        rows = query_rows(query, tuple(all_order_ids) + tuple(all_order_ids))
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Erro ao consultar ERP: {str(e)}")
 

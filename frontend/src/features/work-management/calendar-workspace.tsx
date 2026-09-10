@@ -463,21 +463,21 @@ export default function CalendarWorkspace() {
           <div className="flex w-full flex-wrap items-center justify-end gap-2 md:w-auto">
             <Button
               variant="outline"
-              size="touch"
+              size="action"
               onClick={() => setSyncIntegrationsOpen(true)}
-              className="gap-2 border-border bg-card text-xs font-medium shadow-2xs hover:bg-muted/30 cursor-pointer md:h-9 md:min-h-0 md:px-3 md:py-2"
+              className="gap-2 border-border bg-card text-xs font-medium shadow-2xs hover:bg-muted/30 cursor-pointer"
             >
               <RefreshCw className="size-3.5 text-primary" />
               <span>Sincronizar Teams & Google</span>
             </Button>
 
             <Button
-              size="touch"
+              size="action"
               onClick={() => {
                 setNewEventDate(selectedDate)
                 setCreateEventOpen(true)
               }}
-              className="gap-1.5 text-xs font-semibold shadow-2xs cursor-pointer md:h-9 md:min-h-0 md:px-3 md:py-2"
+              className="gap-1.5 text-xs font-semibold shadow-2xs cursor-pointer"
             >
               <Plus className="size-4" />
               <span>Novo Evento</span>

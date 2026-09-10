@@ -156,8 +156,15 @@ class ElasticityResponse(BaseModel):
 
 class CityPerformance(BaseModel):
     city_name: str
+    uf: Optional[str] = None
     revenue: float
     orders_count: int
+
+
+class DashboardComparison(BaseModel):
+    kpis: DashboardKPIs
+    kpi_series: Optional[KPISeries] = None
+    channel_performance: Optional[List[ChannelPerformance]] = None
 
 
 class DashboardResponse(BaseModel):
@@ -166,6 +173,10 @@ class DashboardResponse(BaseModel):
     channel_performance: List[ChannelPerformance]
     kpi_series: KPISeries
     city_performance: List[CityPerformance] = []
+    previous: Optional[DashboardComparison] = None
+    current_month: Optional[DashboardComparison] = None
+    applied_ads_percent: Optional[float] = None
+    cached: Optional[bool] = False
 
     model_config = ConfigDict(from_attributes=True)
 

@@ -45,19 +45,21 @@ def test_legacy_permission_alias_keeps_canonical_guard_compatible():
     assert error.value.status_code == 403
 
 
-def test_observability_permission_accepts_legacy_audit_during_migration():
+def test_observability_permission_requires_explicit_grant():
     guard = RequirePermission(
         PermissionsRegistry.PAGE_SYSTEM_OBSERVABILITY.value,
         "can_view",
     )
 
+    # Concessão explícita de Observabilidade é aceita
     assert guard({
-        "permissions": [{"resource": "Sistema / Auditoria", "can_view": True}],
+        "permissions": [{"resource": "Sistema / Observabilidade", "can_view": True}],
     })["permissions"]
 
+    # Auditoria legada sozinha não concede mais acesso automático a Observabilidade
     with pytest.raises(HTTPException) as error:
         guard({
-            "permissions": [{"resource": "Sistema / Auditoria", "can_view": False}],
+            "permissions": [{"resource": "Sistema / Auditoria", "can_view": True}],
         })
     assert error.value.status_code == 403
 

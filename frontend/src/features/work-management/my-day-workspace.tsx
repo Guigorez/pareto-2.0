@@ -111,11 +111,11 @@ function SortableCommitment({ commitment, active, onStart, onComplete, onRemove,
       ref={sortable.setNodeRef}
       style={{ transform: CSS.Transform.toString(sortable.transform), transition: sortable.transition }}
       className={cn(
-        "group flex flex-col items-stretch gap-3 rounded-xl border bg-card p-3 shadow-2xs transition-colors",
+        "group flex flex-col items-stretch gap-3 rounded-xl border bg-card p-3 shadow-2xs transition-all duration-150",
         active
           ? "border-primary/50 bg-primary/[0.03] ring-1 ring-primary/20"
           : "border-border hover:border-primary/40",
-        sortable.isDragging && "z-10 opacity-50 shadow-lg border-primary/50",
+        sortable.isDragging && "z-10 opacity-70 shadow-xl border-primary/50 scale-[1.02] rotate-[1deg]",
       )}
     >
       <div className="flex w-full min-w-0 items-center gap-3">
@@ -378,7 +378,7 @@ export default function MyDayWorkspace() {
               </Button>
             </div>
             {!dateIsToday ? (
-              <Button variant="outline" size="touch" onClick={() => setDate(localDateKey())} className="gap-1 text-xs cursor-pointer border-border md:h-9 md:min-h-0 md:px-3 md:py-2">
+              <Button variant="outline" size="action" onClick={() => setDate(localDateKey())} className="gap-1 text-xs cursor-pointer border-border shadow-2xs">
                 <RotateCcw className="size-3" /> Hoje
               </Button>
             ) : null}

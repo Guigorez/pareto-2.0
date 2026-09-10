@@ -2,11 +2,12 @@
 
 import { useMemo, useState, useEffect, use } from "react"
 import { useRouter } from "next/navigation"
-import { Calendar, Package, Search, Target } from "lucide-react"
+import { Calendar, Package, Target } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
+import { SearchInput } from "@/components/ui/search-input"
 import { Label } from "@/components/ui/label"
 import {
     Table,
@@ -200,17 +201,17 @@ export default function GoalsPage({ params }: GoalsPageProps) {
                             <Target className="h-5 w-5 text-primary" />
                         </div>
                         <div>
-                            <h1 className="text-2xl md:text-3xl font-bold tracking-tight text-slate-900">Meta Mensal</h1>
+                            <h1 className="text-2xl md:text-3xl font-bold tracking-tight text-foreground">Meta Mensal</h1>
                             <p className="text-muted-foreground">Defina apenas o volume mensal. Depois ajuste o preco por periodo.</p>
                         </div>
                     </div>
                 </div>
-                <div className="flex flex-wrap items-center gap-3">
+                <div data-slot="page-actions" className="flex flex-wrap items-center gap-2 sm:gap-3">
                     <Select value={selectedMonth} onValueChange={(val) => {
                         setSelectedMonth(val)
                         router.push(`/vendas/luneta/${val}`)
                     }}>
-                        <SelectTrigger className="min-h-11 md:min-h-0 md:h-8 w-40 bg-white">
+                        <SelectTrigger className="w-40 shadow-2xs">
                             <Calendar className="h-3.5 w-3.5 mr-2 text-muted-foreground" />
                             <SelectValue placeholder="Selecione o mês" />
                         </SelectTrigger>
@@ -220,13 +221,13 @@ export default function GoalsPage({ params }: GoalsPageProps) {
                             ))}
                         </SelectContent>
                     </Select>
-                    <Button variant="outline" size="sm" onClick={() => router.push("/vendas/luneta")} className="min-h-11 md:min-h-0 md:h-8">
+                    <Button variant="outline" size="action" onClick={() => router.push("/vendas/luneta")} className="shadow-2xs">
                         Voltar para Lista
                     </Button>
                 </div>
             </div>
 
-            <Card className="border border-slate-200">
+            <Card className="border border-border">
                 <CardHeader className="pb-4">
                     <CardTitle className="flex items-center gap-2">
                         <Package className="h-4 w-4" />
@@ -238,27 +239,28 @@ export default function GoalsPage({ params }: GoalsPageProps) {
                 </CardHeader>
                 <CardContent>
                     <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 mb-4">
-                        <div className="relative w-full lg:max-w-sm">
-                            <Search className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
-                            <Input
-                                value={searchTerm}
-                                onChange={(event) => {
-                                    setSearchTerm(event.target.value)
-                                    setPage(1)
-                                }}
-                                placeholder="Buscar por nome ou SKU"
-                                className="pl-9"
-                            />
-                        </div>
+                        <SearchInput
+                            value={searchTerm}
+                            onChange={(event) => {
+                                setSearchTerm(event.target.value)
+                                setPage(1)
+                            }}
+                            onClear={() => {
+                                setSearchTerm("")
+                                setPage(1)
+                            }}
+                            placeholder="Buscar por nome ou SKU..."
+                            wrapperClassName="w-full lg:max-w-sm"
+                        />
                         <div className="flex items-center gap-3 text-xs text-muted-foreground">
                             <span>{filteredProducts.length} produtos encontrados</span>
-                            <span className="h-3 w-px bg-slate-200" />
+                            <span className="h-3 w-px bg-border" />
                             <span>{selectedCount} com meta definida</span>
                         </div>
                     </div>
                     <Table>
                         <TableHeader>
-                            <TableRow className="bg-slate-50">
+                            <TableRow className="bg-muted/40">
                                 <TableHead className="w-[35%]">Produto</TableHead>
                                 <TableHead>SKU</TableHead>
                                 <TableHead>Estoque</TableHead>
@@ -275,7 +277,7 @@ export default function GoalsPage({ params }: GoalsPageProps) {
                                     <TableRow key={product.id}>
                                         <TableCell>
                                             <div className="flex flex-col">
-                                                <span className="font-semibold text-slate-900">{product.name}</span>
+                                                <span className="font-semibold text-foreground">{product.name}</span>
                                                 <span className="text-xs text-muted-foreground">Custo medio: R$ {product.cost.toFixed(2)}</span>
                                             </div>
                                         </TableCell>

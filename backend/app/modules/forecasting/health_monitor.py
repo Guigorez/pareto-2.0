@@ -40,6 +40,7 @@ class InventoryHealthScanSummary:
     total_revenue_at_risk: float
     total_idle_capital_at_risk: float
     alerts: list[ForecastAlertRecord]
+    stale_skus_count: int = 0
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -52,6 +53,7 @@ class InventoryHealthScanSummary:
             "total_revenue_at_risk": self.total_revenue_at_risk,
             "total_idle_capital_at_risk": self.total_idle_capital_at_risk,
             "alerts_count": len(self.alerts),
+            "stale_skus_count": self.stale_skus_count,
         }
 
 
@@ -205,6 +207,7 @@ class InventoryHealthMonitor:
         critical_count = 0
         warning_count = 0
         info_count = 0
+        stale_skus_count = 0
 
         for inv in inv_items:
             clean_sku = inv.sku.strip() if inv.sku else ""
@@ -221,11 +224,41 @@ class InventoryHealthMonitor:
                 observed_sale_prices.get(str(inv.material_id), 0.0),
             )
 
+            # Check snapshot recency (Gate 2: Telemetry & Snapshot Completeness)
+            is_stale_snapshot = False
+            synced_at = getattr(inv, "synced_at", None)
+            if synced_at is not None:
+                synced_dt = synced_at.replace(tzinfo=None) if hasattr(synced_at, "tzinfo") and synced_at.tzinfo else synced_at
+                now_dt = now.replace(tzinfo=None) if hasattr(now, "tzinfo") and now.tzinfo else now
+                if (now_dt - synced_dt).total_seconds() > (48 * 3600):
+                    is_stale_snapshot = True
+            else:
+                is_stale_snapshot = True
+
+            if is_stale_snapshot:
+                stale_skus_count += 1
+
             # Resolve by canonical SKU, with material id as a defensive
             # fallback for legacy inventory rows.
             series = series_by_sku.get(clean_sku)
             if series is None and inv.material_id is not None:
                 series = series_by_sku.get(str(inv.material_id))
+
+            # Calibrate data confidence based on snapshot freshness and series history
+            if is_stale_snapshot:
+                data_confidence = "low"
+            elif series is not None and getattr(series, "context_length", 0) >= 26 and getattr(series, "observed_ratio", 0.0) >= 0.8:
+                data_confidence = "high"
+            elif series is not None and getattr(series, "context_length", 0) >= 8:
+                data_confidence = "medium"
+            else:
+                data_confidence = "low"
+
+            stale_note = (
+                " [AVISO: SNAPSHOT DEFASADO (>48h sem sync ERP). Confirmar estoque físico antes de emitir compras.]"
+                if is_stale_snapshot
+                else ""
+            )
 
             # Estimate future projected demand
             if series and series.context_length >= 4 and sum(series.uncensored_values()) > 0:
@@ -250,7 +283,6 @@ class InventoryHealthMonitor:
             price_source = (
                 "observed_sale_item_weighted_365d" if sale_price > 0.0 else "unavailable"
             )
-            data_confidence = "medium" if series is not None else "low"
             price_note = (
                 " Preço de venda observado indisponível; receita e margem não foram estimadas."
                 if sale_price <= 0.0
@@ -284,7 +316,7 @@ class InventoryHealthMonitor:
                         f"Ruptura em andamento! Demanda semanal projetada de {proj_weekly:.0f} un. "
                         f"Há {inbound_stock:.0f} un. em pedidos abertos. Validar ETA e reposição "
                         f"emergencial para cobrir {default_lead_time_days} dias de lead time."
-                        f"{price_note}"
+                        f"{price_note}{stale_note}"
                     ),
                     created_at=now,
                     updated_at=now,
@@ -321,7 +353,7 @@ class InventoryHealthMonitor:
                         f"Estoque esgotará em ~{int(coverage_days)} dias (data estimada: {stk_date.isoformat()}), "
                         f"antes da chegada do ciclo de importação de {default_lead_time_days} dias. "
                         f"Validar {inbound_stock:.0f} un. em trânsito antes de disparar nova ordem."
-                        f"{price_note}"
+                        f"{price_note}{stale_note}"
                     ),
                     created_at=now,
                     updated_at=now,
@@ -355,7 +387,7 @@ class InventoryHealthMonitor:
                     financial_impact=fin_impact,
                     suggested_action=(
                         f"Ponto de Pedido se aproximando ({int(coverage_days)} dias de estoque restante). "
-                        f"Planejar consolidação no próximo contêiner.{price_note}"
+                        f"Planejar consolidação no próximo contêiner.{price_note}{stale_note}"
                     ),
                     created_at=now,
                     updated_at=now,
@@ -384,6 +416,7 @@ class InventoryHealthMonitor:
                         suggested_action=(
                             f"Excesso de estoque com cobertura de {int(coverage_days)} dias (> 6 meses). "
                             f"Pausar compras futuras. Avaliar campanhas de aceleração para liberar R$ {fin_impact:,.2f} de capital."
+                            f"{stale_note}"
                         ),
                         created_at=now,
                         updated_at=now,
@@ -411,6 +444,7 @@ class InventoryHealthMonitor:
                         suggested_action=(
                             f"Estoque inativo com {current_stock:,.0f} unidades sem vendas nos últimos 12 meses. "
                             f"R$ {fin_impact:,.2f} parados em armazém. Avaliar liquidação ou devolução."
+                            f"{stale_note}"
                         ),
                         created_at=now,
                         updated_at=now,
@@ -441,6 +475,7 @@ class InventoryHealthMonitor:
             total_revenue_at_risk=total_rev_risk,
             total_idle_capital_at_risk=total_idle_risk,
             alerts=generated_alerts,
+            stale_skus_count=stale_skus_count,
         )
 
 

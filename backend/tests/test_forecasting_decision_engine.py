@@ -380,3 +380,102 @@ def test_planned_promotions_lift_simulation() -> None:
 
     # Total forecast units across horizon must be higher
     assert np.sum(promo_res.point_forecast) > np.sum(base_res.point_forecast)
+
+
+def test_consolidate_supplier_orders_master_box_strict_rounding() -> None:
+    from app.modules.forecasting.decision_engine import consolidate_supplier_orders
+
+    # SKU with master_box_qty = 12
+    rec = recommend_purchase(
+        _fixed_result(),
+        InventoryPolicy(
+            current_stock=10,
+            lead_time_periods=2,
+            cost_price=50.0,
+            master_box_qty=12.0,
+            supplier_id="SUP-PACK",
+            supplier_name="Fornecedor Master Box",
+        ),
+    )
+    # rec suggested qty = 26 (val = 1300.0)
+    # With MOV = 2000.0 -> deficit = 700.0
+    # 700 / 50 = 14 units needed.
+    # With master_box_qty = 12, it must round UP to 24 units (2 full master boxes of 12)!
+    consolidated = consolidate_supplier_orders(
+        [rec],
+        supplier_id="SUP-PACK",
+        min_order_value=2000.0,
+    )
+
+    assert len(consolidated.top_up_suggestions) == 1
+    top_up = consolidated.top_up_suggestions[0]
+    assert top_up["top_up_quantity"] == 24.0
+    assert top_up["master_box_qty"] == 12.0
+    assert "2 caixas master de 12 un" in top_up["reason"]
+    assert top_up["new_suggested_quantity"] == rec.suggested_quantity + 24.0
+
+
+def test_consolidate_supplier_orders_budget_ceiling_constraint() -> None:
+    from app.modules.forecasting.decision_engine import consolidate_supplier_orders
+
+    rec = recommend_purchase(
+        _fixed_result(),
+        InventoryPolicy(
+            current_stock=10,
+            lead_time_periods=2,
+            cost_price=100.0,
+            order_multiple=5.0,
+            supplier_id="SUP-BUDGET",
+        ),
+    )
+    # rec suggested qty = 30 (val = 3000.0)
+    # MOV = 10000.0 -> deficit = 7000.0 (would need 70 units)
+    # But budget ceiling is 4000.0 (only room for 1000.0 more -> 10 units)
+    consolidated = consolidate_supplier_orders(
+        [rec],
+        supplier_id="SUP-BUDGET",
+        min_order_value=10000.0,
+        budget_ceiling=4000.0,
+    )
+
+    assert consolidated.budget_ceiling == 4000.0
+    assert consolidated.budget_exceeded is False
+    assert len(consolidated.top_up_suggestions) == 1
+    top_up = consolidated.top_up_suggestions[0]
+    assert top_up["top_up_quantity"] == 10.0
+    assert top_up["additional_value"] == 1000.0
+    total_with_top_up = consolidated.total_value + top_up["additional_value"]
+    assert total_with_top_up == pytest.approx(4000.0)
+
+
+def test_consolidate_supplier_orders_max_coverage_constraint() -> None:
+    from app.modules.forecasting.decision_engine import consolidate_supplier_orders
+
+    # protection_periods=3, expected_demand=30.0 -> periodic_burn = 10.0 un/period
+    # current_stock = 20, suggested_quantity = 16 (target_stock P90 = 36)
+    # total committed = 36 un (which is 3.6 periods of expected coverage)
+    rec = recommend_purchase(
+        _fixed_result(),
+        InventoryPolicy(
+            current_stock=20,
+            lead_time_periods=2,
+            cost_price=100.0,
+            supplier_id="SUP-COV",
+        ),
+    )
+
+    # MOV = 10000.0 (deficit 8400.0 -> would want 84 units)
+    # But max_coverage_periods = 4 periods -> max allowed = 4 * 10.0 = 40.0 units.
+    # Already held/committed = 36 units. Max top-up allowed without exceeding 4 periods = 40 - 36 = 4 units!
+    consolidated = consolidate_supplier_orders(
+        [rec],
+        supplier_id="SUP-COV",
+        min_order_value=10000.0,
+        max_coverage_periods=4.0,
+    )
+
+    assert len(consolidated.top_up_suggestions) == 1
+    top_up = consolidated.top_up_suggestions[0]
+    assert top_up["top_up_quantity"] == 4.0
+    # Final committed inventory (20 + 16 + 4 = 40) exactly matches 4 periods of expected demand
+    assert rec.current_stock + top_up["new_suggested_quantity"] == pytest.approx(40.0)

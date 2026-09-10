@@ -378,24 +378,35 @@ export default function FinancePostingsPage() {
                 <KpiCard
                     title="Total a pagar (mês)"
                     value={formatCurrency(stats.totalPayableAmount)}
+                    numericValue={stats.totalPayableAmount}
+                    prefix="R$ "
+                    decimals={2}
                     subtitle={`Pendente: ${formatCurrency(stats.pendingPayablesAmount)}`}
                     badge={<TagBadge color="#f43f5e" className="font-semibold"><ArrowUpRight className="size-3" />{stats.pendingPayablesCount} pendentes</TagBadge>}
                 />
                 <KpiCard
                     title="Total a receber (mês)"
                     value={formatCurrency(stats.totalReceivableAmount)}
+                    numericValue={stats.totalReceivableAmount}
+                    prefix="R$ "
+                    decimals={2}
                     subtitle={`Liquidado: ${formatCurrency(stats.paidReceivablesAmount)}`}
                     badge={<TagBadge color="#059669" className="font-semibold"><ArrowDownRight className="size-3" />{stats.paidReceivablesCount} recebidos</TagBadge>}
                 />
                 <KpiCard
                     title="Resultado operacional"
                     value={`${stats.netOperatingResult >= 0 ? '+' : ''}${formatCurrency(stats.netOperatingResult)}`}
+                    numericValue={stats.netOperatingResult}
+                    prefix={stats.netOperatingResult >= 0 ? "+R$ " : "R$ "}
+                    decimals={2}
                     subtitle="Entradas vs. saídas do período"
                     badge={<TagBadge color={stats.netOperatingResult >= 0 ? "#059669" : "#f43f5e"} className="font-semibold">{stats.netOperatingResult >= 0 ? <TrendingUp className="size-3" /> : <TrendingDown className="size-3" />}{stats.netOperatingResult >= 0 ? 'Superávit' : 'Déficit'}</TagBadge>}
                 />
                 <KpiCard
                     title="Atenção / vencidos"
                     value={`${stats.overduePayablesCount} títulos`}
+                    numericValue={stats.overduePayablesCount}
+                    suffix=" títulos"
                     subtitle={`${formatCurrency(stats.overduePayablesAmount)} a regularizar`}
                     badge={<TagBadge color={stats.overduePayablesCount > 0 ? "#f43f5e" : "#64748b"} className="font-semibold"><AlertCircle className="size-3" />{stats.overduePayablesCount} títulos</TagBadge>}
                 />

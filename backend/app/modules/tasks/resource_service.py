@@ -16,9 +16,15 @@ from app.modules.tasks.adapters.finance_adapter import (
     resolve_financial_period,
     resolve_financial_posting,
 )
+from app.modules.tasks.adapters.procurement_adapter import (
+    actor_can_view_purchases,
+    resolve_purchase_operation,
+)
 from app.modules.tasks.execution_schemas import (
+    ApplyProposalResponse,
     ExecutionAction,
     ExecutionFinding,
+    ExecutionProposal,
     OperationalFactSummary,
     TaskEvidenceState,
     TaskExecutionContextResponse,
@@ -33,11 +39,11 @@ from app.modules.tasks.focus_service import (
     _get_focus_plan,
     _get_visible_task,
 )
-from app.modules.tasks.models import Task, TaskChecklistItem, TaskResourceLink
+from app.modules.tasks.models import Task, TaskChecklistItem, TaskDependency, TaskResourceLink
 from app.modules.tasks.workflow_models import ApprovalDecision, ApprovalRequest
 
 
-ALLOWED_RESOURCE_TYPES = {"financial_period", "financial_posting"}
+ALLOWED_RESOURCE_TYPES = {"financial_period", "financial_posting", "purchase_operation"}
 ALLOWED_DATE_BASES = {"due_date", "competence_date", "payment_date"}
 
 
@@ -141,6 +147,14 @@ async def create_resource_link(
             int(resource_id)
         except ValueError:
             raise ValueError("O identificador do lançamento financeiro deve ser um número inteiro.")
+
+    elif resource_type == "purchase_operation":
+        if not resource_id:
+            raise ValueError("O identificador da operação de compra (resource_id) é obrigatório.")
+        try:
+            int(resource_id)
+        except ValueError:
+            raise ValueError("O identificador da operação de compra deve ser um número inteiro.")
 
     now = utcnow()
     link = TaskResourceLink(
@@ -326,6 +340,22 @@ async def capture_task_operational_snapshot(
             if fact.fingerprint:
                 combined_components.append(f"fact:posting:{fact.fingerprint}")
 
+        elif link.resource_type == "purchase_operation":
+            fact, op_findings = await resolve_purchase_operation(
+                db, company_id, actor, link.resource_id or "", task_id=task_id
+            )
+            if not fact.access_granted:
+                access_error = fact.error or "Acesso restrito aos dados de compras"
+            facts_summary.append({
+                "resource_type": fact.resource_type,
+                "fingerprint": fact.fingerprint,
+                "metrics": fact.metrics,
+                "access_granted": fact.access_granted,
+            })
+            findings_count += len(op_findings)
+            if fact.fingerprint:
+                combined_components.append(f"fact:purchase:{fact.fingerprint}")
+
     fingerprint_raw = "|".join(combined_components)
     operational_fingerprint = hashlib.sha256(fingerprint_raw.encode("utf-8")).hexdigest()
 
@@ -376,6 +406,13 @@ async def get_task_execution_context(
             )
             operational_facts.append(fact)
             findings.extend(posting_findings)
+
+        elif link.resource_type == "purchase_operation":
+            fact, op_findings = await resolve_purchase_operation(
+                db, company_id, actor, link.resource_id or "", task_id=task_id
+            )
+            operational_facts.append(fact)
+            findings.extend(op_findings)
 
     # Pending summary counts
     critical_count = sum(1 for f in findings if f.severity == "critical")
@@ -589,6 +626,8 @@ async def get_task_execution_context(
         for item in checklist
     ]
 
+    proposals = generate_execution_proposals(task, findings, operational_facts)
+
     return TaskExecutionContextResponse(
         context_version="4.0-pilot",
         generated_at=now,
@@ -599,6 +638,7 @@ async def get_task_execution_context(
         resource_links=links,
         operational_facts=operational_facts,
         findings=findings,
+        proposals=proposals,
         pending_summary=pending_summary,
         next_action=next_action,
         checklist=typed_checklist,
@@ -607,8 +647,189 @@ async def get_task_execution_context(
     )
 
 
+def generate_execution_proposals(
+    task: Task,
+    findings: List[ExecutionFinding],
+    operational_facts: List[OperationalFactSummary],
+) -> List[ExecutionProposal]:
+    """Derive deterministic, reviewable action proposals from execution findings."""
+    proposals: List[ExecutionProposal] = []
+    seen_ids: set[str] = set()
+
+    for finding in findings:
+        if finding.code == "OVERDUE_PENDING":
+            prop_id = f"prop-subtask-overdue-{task.id}"
+            if prop_id not in seen_ids:
+                seen_ids.add(prop_id)
+                proposals.append(
+                    ExecutionProposal(
+                        id=prop_id,
+                        task_id=task.id,
+                        finding_code=finding.code,
+                        action_type="create_subtask",
+                        title="Cobrar ou regularizar pendência financeira vencida",
+                        description=f"Criar sub-tarefa de cobrança para regularizar o lançamento vencido em {finding.resource_id or 'período'}.",
+                        payload={
+                            "title": f"Regularizar pendência financeira vencida #{finding.resource_id or task.id}",
+                            "priority": "high",
+                        },
+                    )
+                )
+
+        elif finding.code == "MISSING_CATEGORY":
+            prop_id = f"prop-checklist-category-{task.id}"
+            if prop_id not in seen_ids:
+                seen_ids.add(prop_id)
+                proposals.append(
+                    ExecutionProposal(
+                        id=prop_id,
+                        task_id=task.id,
+                        finding_code=finding.code,
+                        action_type="add_checklist_item",
+                        title="Classificar lançamento no plano de contas",
+                        description="Adicionar critério obrigatório para preenchimento da categoria contábil antes da conclusão.",
+                        payload={
+                            "title": "Classificar todos os lançamentos sem categoria no plano de contas",
+                            "required": True,
+                        },
+                    )
+                )
+
+        elif finding.code == "OPERATION_PENDING_APPROVAL":
+            prop_id = f"prop-subtask-approval-{task.id}"
+            if prop_id not in seen_ids:
+                seen_ids.add(prop_id)
+                proposals.append(
+                    ExecutionProposal(
+                        id=prop_id,
+                        task_id=task.id,
+                        finding_code=finding.code,
+                        action_type="create_subtask",
+                        title="Solicitar aprovação da operação de compras (Carlos / Fernando)",
+                        description="Criar sub-tarefa para validação formal e assinatura de procurement.",
+                        payload={
+                            "title": f"Aprovação formal da operação de importação #{finding.resource_id or task.id}",
+                            "priority": "urgent",
+                        },
+                    )
+                )
+
+        elif finding.code == "LANDED_COST_MISSING":
+            prop_id = f"prop-checklist-landed-{task.id}"
+            if prop_id not in seen_ids:
+                seen_ids.add(prop_id)
+                proposals.append(
+                    ExecutionProposal(
+                        id=prop_id,
+                        task_id=task.id,
+                        finding_code=finding.code,
+                        action_type="add_checklist_item",
+                        title="Calcular e congelar o landed cost",
+                        description="Adicionar critério obrigatório para cálculo de impostos e custo nacionalizado dos contêineres.",
+                        payload={
+                            "title": "Calcular e aprovar o landed cost da importação",
+                            "required": True,
+                        },
+                    )
+                )
+
+    return proposals
+
+
+async def apply_execution_proposal(
+    db: AsyncSession,
+    company_id: int,
+    actor: dict,
+    task_id: int,
+    proposal_id: str,
+    parameters: Optional[Dict[str, Any]] = None,
+) -> ApplyProposalResponse:
+    """Apply an execution proposal with user confirmation, creating actionable items."""
+    task = await _get_visible_task(db, company_id, task_id, actor)
+    if not task:
+        raise LookupError("Task not found")
+    if not _actor_can_edit(task, actor):
+        raise PermissionError("Você não tem permissão para aplicar propostas nesta tarefa.")
+
+    context = await get_task_execution_context(db, company_id, actor, task_id)
+    proposal = next((p for p in context.proposals if p.id == proposal_id), None)
+    if not proposal:
+        raise LookupError(f"Proposta '{proposal_id}' não encontrada ou não mais aplicável.")
+
+    created_task_id: Optional[int] = None
+    created_checklist_id: Optional[int] = None
+
+    if proposal.action_type == "create_subtask":
+        subtask_title = (parameters or {}).get("title") or proposal.payload.get("title") or f"Sub-tarefa para {task.title}"
+        subtask_priority = (parameters or {}).get("priority") or proposal.payload.get("priority") or "medium"
+
+        new_task = Task(
+            company_id=company_id,
+            title=subtask_title,
+            priority=subtask_priority,
+            status="todo",
+            visibility_scope=task.visibility_scope,
+            team_id=task.team_id,
+            owner_id=task.owner_id,
+        )
+        db.add(new_task)
+        await db.flush()
+        created_task_id = new_task.id
+
+        dep = TaskDependency(
+            company_id=company_id,
+            task_id=task.id,
+            depends_on_task_id=new_task.id,
+            dependency_type="blocks",
+        )
+        db.add(dep)
+
+    elif proposal.action_type == "add_checklist_item":
+        title = (parameters or {}).get("title") or proposal.payload.get("title") or "Critério de validação"
+        required = bool((parameters or {}).get("required", proposal.payload.get("required", True)))
+
+        item = TaskChecklistItem(
+            company_id=company_id,
+            task_id=task.id,
+            title=title,
+            required=required,
+            completed=False,
+            position=len(context.checklist) + 1,
+        )
+        db.add(item)
+        await db.flush()
+        created_checklist_id = item.id
+
+    db.add(
+        TaskActivity(
+            company_id=company_id,
+            task_id=task.id,
+            actor_id=str(actor["id"]),
+            event_type="execution_proposal_applied",
+            source_client="web",
+            payload=task_service.serialize_json_field({
+                "proposal_id": proposal.id,
+                "action_type": proposal.action_type,
+                "finding_code": proposal.finding_code,
+                "created_task_id": created_task_id,
+                "created_checklist_id": created_checklist_id,
+            }),
+        )
+    )
+    await db.flush()
+
+    return ApplyProposalResponse(
+        success=True,
+        proposal_id=proposal.id,
+        created_task_id=created_task_id,
+        created_checklist_id=created_checklist_id,
+        message=f"Proposta '{proposal.title}' aplicada com sucesso.",
+    )
+
+
 def _plain_text(value: Optional[str]) -> Optional[str]:
     if not value:
         return None
     cleaned = " ".join(value.split())
     return cleaned if cleaned else None
+

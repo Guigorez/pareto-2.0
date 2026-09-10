@@ -10,6 +10,7 @@ import { SyncSOPDialog } from "./SyncSOPDialog"
 import { MultiOperationGantt } from "./MultiOperationGantt"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
+import { DataTablePagination } from "@/components/ui/pagination"
 import {
     DropdownMenu,
     DropdownMenuTrigger,
@@ -25,7 +26,6 @@ import {
     Box, 
     ChevronDown, 
     ChevronRight, 
-    ChevronLeft,
     ChevronsUpDown,
     ArrowUp,
     ArrowDown,
@@ -37,7 +37,7 @@ import {
     Navigation,
     Landmark,
     CheckCircle2,
-    CalendarDays,
+    Pencil,
     Sparkles,
     Check,
     Filter,
@@ -128,7 +128,6 @@ export function PurchasesExplorer({ operations, onRefresh, companySlug, isLoadin
     // Pagination state (matching AdsTableAstryx)
     const [currentPage, setCurrentPage] = useState(1)
     const [pageSize, setPageSize] = useState(10)
-    const [isPageSizeDropdownOpen, setIsPageSizeDropdownOpen] = useState(false)
 
     // Modal states
     const [isCreateModalOpen, setIsCreateModalOpen] = useState(false)
@@ -477,7 +476,7 @@ export function PurchasesExplorer({ operations, onRefresh, companySlug, isLoadin
                                         setSearchTerm(e.target.value)
                                         setCurrentPage(1)
                                     }}
-                                    className="h-11 pl-8.5 pr-7 text-sm bg-card border border-border rounded-md placeholder:text-muted-foreground text-foreground shadow-none w-full sm:h-9 sm:text-xs"
+                                    className="h-9 min-h-9 max-sm:h-11 max-sm:min-h-11 pl-8.5 pr-7 text-xs bg-card border border-border rounded-lg placeholder:text-muted-foreground text-foreground shadow-2xs w-full"
                                 />
                                 {searchTerm && (
                                     <button
@@ -498,12 +497,12 @@ export function PurchasesExplorer({ operations, onRefresh, companySlug, isLoadin
                                 <DropdownMenuTrigger asChild>
                                     <Button
                                         variant="outline"
-                                        size="touch"
-                                        className="h-11 gap-1.5 px-3 text-xs font-medium bg-card border border-border shadow-none text-foreground hover:bg-muted/40 rounded-md cursor-pointer sm:h-9"
+                                        size="action"
+                                        className="w-full sm:w-auto shadow-2xs"
                                     >
-                                        <Calendar className="w-3.5 h-3.5 text-muted-foreground" />
+                                        <Calendar className="w-3.5 h-3.5 text-foreground/80" />
                                         <span>{selectedYear === 'all' ? 'Todos os Anos' : selectedYear}</span>
-                                        <ChevronDown className="w-3.5 h-3.5 text-muted-foreground ml-0.5" />
+                                        <ChevronDown className="w-3.5 h-3.5 opacity-60 ml-0.5" />
                                     </Button>
                                 </DropdownMenuTrigger>
                                 <DropdownMenuContent align="start" className="w-36 bg-popover text-popover-foreground border border-border shadow-md">
@@ -533,12 +532,12 @@ export function PurchasesExplorer({ operations, onRefresh, companySlug, isLoadin
                                 <DropdownMenuTrigger asChild>
                                     <Button
                                         variant="outline"
-                                        size="touch"
-                                        className="h-11 gap-1.5 px-3 text-xs font-medium bg-card border border-border shadow-none text-foreground hover:bg-muted/40 rounded-md cursor-pointer sm:h-9"
+                                        size="action"
+                                        className="w-full sm:w-auto shadow-2xs"
                                     >
-                                        <Filter className="w-3.5 h-3.5 text-muted-foreground" />
+                                        <Filter className="w-3.5 h-3.5 text-foreground/80" />
                                         <span>{statusFilter === 'all' ? 'Todos os Status' : STATUS_CONFIG[statusFilter]?.label || statusFilter}</span>
-                                        <ChevronDown className="w-3.5 h-3.5 text-muted-foreground ml-0.5" />
+                                        <ChevronDown className="w-3.5 h-3.5 opacity-60 ml-0.5" />
                                     </Button>
                                 </DropdownMenuTrigger>
                                 <DropdownMenuContent align="start" className="w-48 bg-popover text-popover-foreground border border-border shadow-md">
@@ -570,19 +569,19 @@ export function PurchasesExplorer({ operations, onRefresh, companySlug, isLoadin
                         {/* Right: Action Buttons */}
                         <div className="flex w-full items-center gap-2 sm:w-auto">
                             <Button
-                                size="touch"
+                                size="action"
                                 variant="outline"
                                 onClick={() => setIsSyncSOPModalOpen(true)}
-                                className="h-11 flex-1 gap-1.5 px-3 text-xs font-semibold bg-purple-50/80 hover:bg-purple-100/90 text-purple-700 border border-purple-200/80 shadow-2xs rounded-lg cursor-pointer dark:bg-purple-950/40 dark:text-purple-300 dark:border-purple-800 sm:h-9 sm:flex-none"
+                                className="w-full sm:w-auto font-semibold bg-purple-50/80 hover:bg-purple-100/90 text-purple-700 border border-purple-200/80 shadow-2xs dark:bg-purple-950/40 dark:text-purple-300 dark:border-purple-800"
                             >
                                 <Sparkles className="w-3.5 h-3.5 text-purple-600 dark:text-purple-400" />
                                 <span>Sincronizar S&OP</span>
                             </Button>
 
                             <Button
-                                size="touch"
+                                size="action"
                                 onClick={() => setIsCreateModalOpen(true)}
-                                className="h-11 flex-1 gap-1.5 px-3 text-xs font-semibold bg-zinc-900 text-white hover:bg-zinc-800 dark:bg-white dark:text-zinc-950 dark:hover:bg-zinc-100 rounded-lg shadow-2xs cursor-pointer sm:h-9 sm:flex-none"
+                                className="w-full sm:w-auto font-semibold bg-zinc-900 text-white hover:bg-zinc-800 dark:bg-white dark:text-zinc-950 dark:hover:bg-zinc-100 shadow-2xs"
                             >
                                 <Plus className="w-3.5 h-3.5" />
                                 <span>Nova Operação</span>
@@ -859,11 +858,11 @@ export function PurchasesExplorer({ operations, onRefresh, companySlug, isLoadin
                                                         <div className="flex items-center justify-center gap-1" onClick={(e) => e.stopPropagation()}>
                                                             <button
                                                                 type="button"
-                                                                onClick={(e) => handleEditDates(op, e)}
+                                                                onClick={(e) => handleEditDetails(op, e)}
                                                                 className="p-1.5 rounded-lg hover:bg-muted text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
-                                                                title="Ajustar Datas e Prazos"
+                                                                title="Editar Operação (editar e excluir)"
                                                             >
-                                                                <CalendarDays className="w-3.5 h-3.5" />
+                                                                <Pencil className="w-3.5 h-3.5" />
                                                             </button>
                                                             <Link
                                                                 href={`/compras/planejamento?operationId=${op.id}`}
@@ -1048,120 +1047,21 @@ export function PurchasesExplorer({ operations, onRefresh, companySlug, isLoadin
                         </table>
                     </div>
 
-                    {/* ── Bottom Pagination Toolbar (Matching AdsTableAstryx) ── */}
-                    <div className="px-4 py-3 border-t border-border flex flex-wrap items-center justify-between gap-3 text-xs text-muted-foreground bg-card">
-                        
-                        {/* Rows per page selector */}
-                        <div className="flex items-center gap-2">
-                            <span>Rows per page</span>
-                            <div className="relative">
-                                <button
-                                    type="button"
-                                    onClick={() => setIsPageSizeDropdownOpen(!isPageSizeDropdownOpen)}
-                                    className={cn(
-                                        "border px-2.5 py-1 rounded-md text-xs font-semibold flex items-center gap-1.5 transition-colors shadow-2xs cursor-pointer",
-                                        isPageSizeDropdownOpen
-                                            ? "border-foreground/40 bg-muted text-foreground"
-                                            : "border-border bg-card text-foreground hover:bg-muted/50"
-                                    )}
-                                >
-                                    <span>{pageSize}</span>
-                                    <ChevronDown className="w-3 h-3 text-muted-foreground ml-0.5" />
-                                </button>
-
-                                {isPageSizeDropdownOpen && (
-                                    <>
-                                        <div
-                                            className="fixed inset-0 z-20"
-                                            onClick={() => setIsPageSizeDropdownOpen(false)}
-                                        />
-                                        <div className="absolute left-0 bottom-full mb-1.5 w-24 bg-popover border border-border rounded-lg shadow-xl p-1 z-30 animate-in fade-in zoom-in-95 duration-150 text-popover-foreground">
-                                            {[5, 10, 25, 50].map((size) => (
-                                                <button
-                                                    key={size}
-                                                    type="button"
-                                                    onClick={() => {
-                                                        setPageSize(size)
-                                                        setCurrentPage(1)
-                                                        setIsPageSizeDropdownOpen(false)
-                                                    }}
-                                                    className="w-full flex items-center justify-between px-3 py-1.5 text-xs font-medium text-popover-foreground hover:bg-muted rounded-md transition-colors select-none cursor-pointer"
-                                                >
-                                                    <span>{size}</span>
-                                                    {pageSize === size && (
-                                                        <Check className="w-3.5 h-3.5 text-foreground stroke-[2.5]" />
-                                                    )}
-                                                </button>
-                                            ))}
-                                        </div>
-                                    </>
-                                )}
-                            </div>
-                        </div>
-
-                        {/* Pagination info and page buttons */}
-                        <div className="flex items-center gap-3">
-                            <span>
-                                {totalItems > 0
-                                    ? `${startIndex + 1} - ${Math.min(startIndex + pageSize, totalItems)} of ${totalItems}`
-                                    : "0 of 0"}
-                            </span>
-
-                            <div className="flex items-center gap-1">
-                                {/* Prev button */}
-                                <button
-                                    onClick={() => setCurrentPage((prev) => Math.max(prev - 1, 1))}
-                                    disabled={currentPage === 1}
-                                    className="w-7 h-7 flex items-center justify-center rounded-lg border border-border hover:bg-muted/50 disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer"
-                                    aria-label="Página anterior"
-                                >
-                                    <ChevronLeft className="w-3.5 h-3.5" />
-                                </button>
-
-                                {/* Page numbers */}
-                                {Array.from({ length: totalPages }, (_, i) => i + 1)
-                                    .filter(
-                                        (page) =>
-                                            page === 1 ||
-                                            page === totalPages ||
-                                            Math.abs(page - currentPage) <= 1
-                                    )
-                                    .map((page, idx, arr) => {
-                                        const prev = arr[idx - 1]
-                                        const showEllipsis = prev && page - prev > 1
-
-                                        return (
-                                            <Fragment key={page}>
-                                                {showEllipsis && (
-                                                    <span className="px-1 text-muted-foreground">...</span>
-                                                )}
-                                                <button
-                                                    onClick={() => setCurrentPage(page)}
-                                                    className={cn(
-                                                        "w-7 h-7 flex items-center justify-center rounded-lg text-xs font-medium transition-colors cursor-pointer",
-                                                        currentPage === page
-                                                            ? "border border-border bg-slate-100 dark:bg-zinc-800 text-foreground font-bold"
-                                                            : "border border-transparent hover:bg-muted/50 text-muted-foreground"
-                                                    )}
-                                                >
-                                                    {page}
-                                                </button>
-                                            </Fragment>
-                                        )
-                                    })}
-
-                                {/* Next button */}
-                                <button
-                                    onClick={() => setCurrentPage((prev) => Math.min(prev + 1, totalPages))}
-                                    disabled={currentPage >= totalPages}
-                                    className="w-7 h-7 flex items-center justify-center rounded-lg border border-border hover:bg-muted/50 disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer"
-                                    aria-label="Próxima página"
-                                >
-                                    <ChevronRight className="w-3.5 h-3.5" />
-                                </button>
-                            </div>
-                        </div>
-
+                    {/* ── Bottom Pagination Toolbar ── */}
+                    <div className="px-5 py-4 border-t border-border bg-card">
+                        <DataTablePagination
+                            currentPage={currentPage}
+                            totalPages={totalPages}
+                            onPageChange={setCurrentPage}
+                            totalItems={totalItems}
+                            pageSize={pageSize}
+                            pageSizeOptions={[5, 10, 25, 50]}
+                            onPageSizeChange={(size) => {
+                                setPageSize(size)
+                                setCurrentPage(1)
+                            }}
+                            itemLabel="operações"
+                        />
                     </div>
 
                 </div>
@@ -1187,6 +1087,7 @@ export function PurchasesExplorer({ operations, onRefresh, companySlug, isLoadin
                 }}
                 onDeleted={() => {
                     setIsEditModalOpen(false)
+                    setExpandedId(null)
                     onRefresh()
                 }}
             />

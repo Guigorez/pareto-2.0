@@ -227,82 +227,31 @@ def get_sales_dashboard(
     request: Request,
     start_date: Optional[date] = Query(None),
     end_date: Optional[date] = Query(None),
+    include_products: bool = Query(True, description="Se False, retorna apenas KPIs e séries sem processar lista de produtos (modo leve/comparativo)"),
+    include_previous: bool = Query(False, description="Incluir dados comparativos do período anterior"),
+    include_month: bool = Query(False, description="Incluir dados comparativos do mês calendário atual"),
+    previous_start: Optional[date] = Query(None, description="Data inicial customizada para o período comparativo"),
+    previous_end: Optional[date] = Query(None, description="Data final customizada para o período comparativo"),
     session: Session = Depends(get_tenant_db_sync),
 ):
     """
-    Retorna KPIs e métricas do Dashboard de Vendas com DADOS REAIS.
-    Se datas não forem fornecidas, assume a data atual.
+    Retorna KPIs e métricas do Dashboard de Vendas com suporte a multi-período unificado.
     """
-    if not end_date:
-        end_date = date.today()
-    if not start_date:
-        start_date = end_date
-
-    if start_date != end_date:
-        series_start = start_date
-    else:
-        series_start = end_date - timedelta(days=6)
     company_id = request.state.company["id"]
+    from app.modules.sales.dashboard_service import DashboardService
 
     try:
-        # 1. Fetch Sales within period
-        sales_data = AnalyticsService.get_sales_by_period(
-            session, start_date, end_date, company_id
-        )
-        series_sales_data = (
-            sales_data
-            if series_start == start_date
-            else AnalyticsService.get_sales_by_period(
-                session, series_start, end_date, company_id
-            )
-        )
-
-        inventory_indexes = AnalyticsService._get_inventory_indexes(session, company_id)
-        inv_costs, _ = inventory_indexes
-        current_sale_costs = SalesAnalyticsService.calculate_sale_costs(
-            sales_data, inv_costs
-        )
-        series_sale_costs = (
-            current_sale_costs
-            if series_sales_data is sales_data
-            else SalesAnalyticsService.calculate_sale_costs(series_sales_data, inv_costs)
-        )
-        
-        # 2. KPIs Series (for charts)
-        kpi_series = SalesAnalyticsService.build_kpi_series(
-            series_sales_data,
-            series_start,
-            end_date,
-            inventory_costs=inv_costs,
-            sale_costs=series_sale_costs,
-        )
-        
-        # 3. Top Products and Totals (no limit filter)
-        top_products_data, total_rev_items, total_cost_items, channel_totals = AnalyticsService.get_top_products_v2(
+        return DashboardService.get_dashboard(
             session=session,
+            company_id=company_id,
             start_date=start_date,
             end_date=end_date,
-            company_id=company_id,
-            top_n=1000,
-            exclude_air_fryer=False,
-            sales_data=sales_data,
-            inventory_indexes=inventory_indexes,
+            include_products=include_products,
+            include_previous=include_previous,
+            include_month=include_month,
+            previous_start=previous_start,
+            previous_end=previous_end,
         )
-
-        top_products_dicts = [p.model_dump() if hasattr(p, 'model_dump') else p for p in top_products_data]
-        
-        # 4. Final Aggregation
-        result = SalesAnalyticsService.get_dashboard_metrics(
-            sales_data,
-            top_products_dicts,
-            kpi_series,
-            total_revenue_override=total_rev_items,
-            total_cost_override=total_cost_items,
-            inventory_costs=inv_costs,
-            channel_totals_override=channel_totals,
-            sale_costs=current_sale_costs,
-        )
-        return result
     except Exception:
         log.exception(
             "sales_dashboard_failed",

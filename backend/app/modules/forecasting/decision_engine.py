@@ -83,12 +83,15 @@ class InventoryPolicy:
     lead_time_std_periods: float = 0.0
     cbm_per_unit: float = 0.0
     weight_kg_per_unit: float = 0.0
+    master_box_qty: float = 1.0
+    max_coverage_periods: float | None = None
 
     def __post_init__(self) -> None:
         current_stock = _as_nonnegative_float(self.current_stock, "current_stock")
         frequency = _normalize_frequency(self.frequency)
         min_order = _as_nonnegative_float(self.min_order_quantity, "min_order_quantity")
         multiple = _as_nonnegative_float(self.order_multiple, "order_multiple")
+        master_box = _as_nonnegative_float(self.master_box_qty, "master_box_qty")
         cost_price = _as_nonnegative_float(self.cost_price, "cost_price")
         order_cost = _as_nonnegative_float(self.order_fixed_cost, "order_fixed_cost")
         holding_rate = _as_nonnegative_float(
@@ -102,9 +105,18 @@ class InventoryPolicy:
         )
         cbm_u = _as_nonnegative_float(self.cbm_per_unit, "cbm_per_unit")
         wt_u = _as_nonnegative_float(self.weight_kg_per_unit, "weight_kg_per_unit")
+        max_cov = (
+            _as_nonnegative_float(self.max_coverage_periods, "max_coverage_periods")
+            if self.max_coverage_periods is not None
+            else None
+        )
 
         if multiple <= 0.0:
             raise ValueError("order_multiple must be greater than zero")
+        if master_box <= 0.0:
+            raise ValueError("master_box_qty must be greater than zero")
+        if max_cov is not None and max_cov <= 0.0:
+            raise ValueError("max_coverage_periods must be greater than zero")
         if (
             not isinstance(self.lead_time_periods, int)
             or isinstance(self.lead_time_periods, bool)
@@ -145,6 +157,8 @@ class InventoryPolicy:
         object.__setattr__(self, "weight_kg_per_unit", wt_u)
         object.__setattr__(self, "min_order_quantity", min_order)
         object.__setattr__(self, "order_multiple", multiple)
+        object.__setattr__(self, "master_box_qty", master_box)
+        object.__setattr__(self, "max_coverage_periods", max_cov)
         object.__setattr__(self, "inbound_by_period", inbound)
         object.__setattr__(self, "cost_price", cost_price)
         object.__setattr__(self, "order_fixed_cost", order_cost)
@@ -257,6 +271,8 @@ class SupplierOrderRecommendation:
     containers_count: float = 0.0
     containers_required: int = 0
     cbm_deficit_to_fill: float = 0.0
+    budget_ceiling: float | None = None
+    budget_exceeded: bool = False
     top_up_suggestions: tuple[dict[str, Any], ...] = ()
     metadata: dict[str, Any] = dataclasses.field(default_factory=dict)
 
@@ -278,6 +294,8 @@ class SupplierOrderRecommendation:
             "containers_count": self.containers_count,
             "containers_required": self.containers_required,
             "cbm_deficit_to_fill": self.cbm_deficit_to_fill,
+            "budget_ceiling": self.budget_ceiling,
+            "budget_exceeded": self.budget_exceeded,
             "top_up_suggestions": list(self.top_up_suggestions),
             "metadata": dict(self.metadata),
         }
@@ -475,6 +493,8 @@ def recommend_purchase(
             "lead_time_std_periods": policy.lead_time_std_periods,
             "cbm_per_unit": policy.cbm_per_unit,
             "weight_kg_per_unit": policy.weight_kg_per_unit,
+            "master_box_qty": policy.master_box_qty,
+            "max_coverage_periods": policy.max_coverage_periods,
         },
     )
 
@@ -488,14 +508,16 @@ def consolidate_supplier_orders(
     container_type: str = "40_hc",
     container_cbm_capacity: float | None = None,
     container_weight_capacity_kg: float | None = None,
+    budget_ceiling: float | None = None,
+    max_coverage_periods: float | None = None,
 ) -> SupplierOrderRecommendation:
     """Consolidate multiple SKU purchase recommendations into a supplier order.
 
     Checks whether total order value meets the supplier minimum order value (MOV)
     and computes container cubage (CBM) and utilization against 40HC/20DRY containers.
     If MOV is not met, generates smart top-up suggestions prioritizing
-    high stockout-risk and high-demand SKUs to satisfy the supplier minimum without
-    creating dead inventory.
+    high stockout-risk and high-demand SKUs to satisfy the supplier minimum while
+    strictly respecting master box quantities, budget ceilings, and maximum inventory coverage.
     """
     if not recommendations:
         raise ValueError("recommendations cannot be empty")
@@ -511,6 +533,16 @@ def consolidate_supplier_orders(
         else (recommendations[0].supplier_name or f"Supplier-{resolved_sup_id}")
     )
     mov = _as_nonnegative_float(min_order_value, "min_order_value")
+    budget_limit = (
+        _as_nonnegative_float(budget_ceiling, "budget_ceiling")
+        if budget_ceiling is not None
+        else None
+    )
+    max_cov_limit = (
+        _as_nonnegative_float(max_coverage_periods, "max_coverage_periods")
+        if max_coverage_periods is not None
+        else None
+    )
 
     total_qty = sum(r.suggested_quantity for r in recommendations)
     total_val = sum(r.estimated_order_value for r in recommendations)
@@ -556,10 +588,48 @@ def consolidate_supplier_orders(
                 break
             unit_cost = item.cost_price
             order_multiple = float(item.metadata.get("order_multiple", 1.0) or 1.0)
+            master_box_qty = float(item.metadata.get("master_box_qty", 1.0) or 1.0)
+            pack_size = max(master_box_qty, order_multiple)
+            if pack_size <= 0.0:
+                pack_size = 1.0
+
+            # 1. Base units needed to cover remaining deficit
             units_needed = (
-                math.ceil(remaining_deficit / unit_cost / order_multiple)
-                * order_multiple
+                math.ceil(remaining_deficit / unit_cost / pack_size)
+                * pack_size
             )
+
+            # 2. Maximum inventory coverage constraint (Gate 5)
+            item_max_cov = item.metadata.get("max_coverage_periods")
+            effective_max_cov = max_cov_limit
+            if item_max_cov is not None:
+                item_max_cov_val = float(item_max_cov)
+                effective_max_cov = (
+                    min(effective_max_cov, item_max_cov_val)
+                    if effective_max_cov is not None
+                    else item_max_cov_val
+                )
+
+            if effective_max_cov is not None and effective_max_cov > 0.0:
+                prot_periods = max(item.protection_periods, 1)
+                periodic_burn = item.expected_demand / float(prot_periods)
+                if periodic_burn > 0.0:
+                    current_held = item.current_stock + item.suggested_quantity
+                    max_allowed_stock = effective_max_cov * periodic_burn
+                    max_by_cov = max(max_allowed_stock - current_held, 0.0)
+                    max_by_cov_pack = math.floor(max_by_cov / pack_size) * pack_size
+                    units_needed = min(units_needed, max(max_by_cov_pack, 0.0))
+                else:
+                    units_needed = 0.0
+
+            # 3. Budget ceiling constraint (Gate 5)
+            if budget_limit is not None:
+                current_projected_total = total_val + (deficit - remaining_deficit)
+                available_budget = max(budget_limit - current_projected_total, 0.0)
+                max_by_budget = math.floor(available_budget / unit_cost / pack_size) * pack_size
+                units_needed = min(units_needed, max(max_by_budget, 0.0))
+
+            # 4. Container CBM constraint
             cbm_per_unit = float(item.metadata.get("cbm_per_unit", 0.0) or 0.0)
             weight_per_unit = float(item.metadata.get("weight_kg_per_unit", 0.0) or 0.0)
             if cbm_per_unit <= 0.0:
@@ -576,20 +646,29 @@ def consolidate_supplier_orders(
                 )
             available_cbm = max(cbm_cap - projected_cbm, 0.0)
             if cbm_per_unit > 0.0:
-                max_by_cbm = math.floor(available_cbm / cbm_per_unit / order_multiple) * order_multiple
+                max_by_cbm = math.floor(available_cbm / cbm_per_unit / pack_size) * pack_size
                 units_needed = min(units_needed, max(max_by_cbm, 0.0))
+
+            # 5. Container weight constraint
             if (
                 container_weight_capacity_kg is not None
                 and weight_per_unit > 0.0
             ):
                 available_weight = max(container_weight_capacity_kg - projected_weight, 0.0)
-                max_by_weight = math.floor(available_weight / weight_per_unit / order_multiple) * order_multiple
+                max_by_weight = math.floor(available_weight / weight_per_unit / pack_size) * pack_size
                 units_needed = min(units_needed, max(max_by_weight, 0.0))
+
             if units_needed <= 0.0:
                 continue
+
             added_val = units_needed * unit_cost
             projected_cbm += units_needed * cbm_per_unit
             projected_weight += units_needed * weight_per_unit
+            boxes_count = int(units_needed / pack_size) if pack_size > 0.0 else int(units_needed)
+            reason = (
+                f"Top-up de {int(units_needed)} un ({boxes_count} caixas master de {int(pack_size)} un) "
+                f"para cobrir MOV respeitando restrições de CBM, peso, budget e cobertura máxima."
+            )
             top_ups.append(
                 {
                     "series_id": item.series_id,
@@ -602,10 +681,14 @@ def consolidate_supplier_orders(
                     "additional_value": float(added_val),
                     "additional_cbm": float(units_needed * cbm_per_unit),
                     "additional_weight_kg": float(units_needed * weight_per_unit),
-                    "reason": "cobrir_MOV_dentro_das_restricoes_do_container",
+                    "master_box_qty": float(pack_size),
+                    "reason": reason,
                 }
             )
             remaining_deficit -= added_val
+
+    final_total_value = total_val + sum(t["additional_value"] for t in top_ups)
+    budget_exceeded = (final_total_value > budget_limit) if budget_limit is not None else False
 
     return SupplierOrderRecommendation(
         supplier_id=resolved_sup_id,
@@ -624,12 +707,16 @@ def consolidate_supplier_orders(
         containers_count=round(containers_count, 3),
         containers_required=containers_required,
         cbm_deficit_to_fill=round(cbm_deficit, 2),
+        budget_ceiling=budget_limit,
+        budget_exceeded=budget_exceeded,
         top_up_suggestions=tuple(top_ups),
         metadata={
             "sku_count": len(recommendations),
             "ordered_skus": sum(r.suggested_quantity > 0 for r in recommendations),
             "container_type": container_type,
             "container_cbm_capacity": cbm_cap,
+            "budget_ceiling": budget_limit,
+            "max_coverage_periods": max_cov_limit,
         },
     )
 

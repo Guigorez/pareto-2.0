@@ -58,9 +58,9 @@ export const WorkItemCardView = memo(function WorkItemCardView({
   return (
     <div
       className={cn(
-        "relative select-none rounded-lg border bg-card p-3 transition-colors",
+        "relative select-none rounded-lg border bg-card p-3 transition-all duration-150",
         isOverlay
-          ? "cursor-grabbing border-border shadow-xl bg-card ring-1 ring-border/50"
+          ? "cursor-grabbing border-primary/40 shadow-2xl bg-card ring-2 ring-primary/20 rotate-[1.5deg] scale-[1.02]"
           : canMove
             ? "border-border shadow-2xs hover:border-primary/40 hover:shadow-sm cursor-grab active:cursor-grabbing"
             : "border-border shadow-2xs",

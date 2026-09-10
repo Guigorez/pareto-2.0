@@ -1,6 +1,7 @@
 'use client'
 
-import React, { createContext, useContext, useState, useEffect } from 'react'
+import React, { createContext, useContext, useState } from 'react'
+import { useThemeCustomizer } from '@/providers/ThemeCustomizerProvider'
 
 interface SidebarContextType {
     isCollapsed: boolean
@@ -12,21 +13,31 @@ interface SidebarContextType {
 const SidebarContext = createContext<SidebarContextType | undefined>(undefined)
 
 export function SidebarProvider({ children }: { children: React.ReactNode }) {
-    const [isCollapsed, setIsCollapsed] = useState(false)
+    let customizer: ReturnType<typeof useThemeCustomizer> | null = null
+    try {
+        // eslint-disable-next-line react-hooks/rules-of-hooks
+        customizer = useThemeCustomizer()
+    } catch {
+        // ThemeCustomizerProvider not present in tree
+    }
+
+    const [fallbackCollapsed, setFallbackCollapsed] = useState(false)
     const [isMobileOpen, setMobileOpen] = useState(false)
 
-    // Optional: Persist state
-    useEffect(() => {
-        const stored = localStorage.getItem('sidebar_collapsed')
-        if (stored) setIsCollapsed(JSON.parse(stored))
-    }, [])
+    const isCollapsed = customizer
+        ? customizer.config.sidebarCollapse === "icon"
+        : fallbackCollapsed
 
     const toggleSidebar = () => {
-        setIsCollapsed(prev => {
-            const newState = !prev
-            localStorage.setItem('sidebar_collapsed', JSON.stringify(newState))
-            return newState
-        })
+        if (customizer) {
+            if (customizer.config.sidebarCollapse === "icon") {
+                customizer.setSidebarCollapse("expanded")
+            } else {
+                customizer.setSidebarCollapse("icon")
+            }
+        } else {
+            setFallbackCollapsed(prev => !prev)
+        }
     }
 
     return (

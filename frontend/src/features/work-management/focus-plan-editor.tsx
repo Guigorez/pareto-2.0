@@ -29,6 +29,7 @@ import type {
   TaskFocusPlanUpdate,
 } from "./my-day-types"
 import { useSuggestFocusPlan, useUpdateFocusPlan } from "./use-my-day"
+import { TaskExecutionPanel } from "./task-execution-panel"
 
 interface FocusPlanEditorProps {
   date: string
@@ -145,6 +146,11 @@ function FocusPlanForm({ date, plan, onSaved, canSuggestAi }: FocusPlanFormProps
               maxLength={2000}
             />
           </div>
+        </section>
+
+        {/* Assistência Operacional & Vínculos Determinísticos */}
+        <section className="space-y-3">
+          <TaskExecutionPanel taskId={plan.task_id} canEdit={true} />
         </section>
 
         <section className="space-y-3 rounded-xl border border-violet-200/80 bg-violet-50/60 p-4 dark:border-violet-900/60 dark:bg-violet-950/20">

@@ -106,9 +106,9 @@ export function EditOperationDialog({ open, onOpenChange, operation, onSuccess, 
                 container_type: containerType,
                 incoterms: incoterm,
                 exchange_rate: parsedFx,
-                dispatch_port: dispatchPort.trim(),
-                dispatch_destination: dispatchDestination.trim(),
-                dispatch_company: dispatchCompany.trim(),
+                dispatch_port: dispatchPort.trim() || null,
+                dispatch_destination: dispatchDestination.trim() || null,
+                dispatch_company: dispatchCompany.trim() || null,
                 description: description.trim(),
             });
 
@@ -257,7 +257,7 @@ export function EditOperationDialog({ open, onOpenChange, operation, onSuccess, 
                             </Label>
                             <Input
                                 id="edit-dest"
-                                placeholder="CD Lisa (BR)"
+                                placeholder="Ex: CD Itajaí (SC)"
                                 value={dispatchDestination}
                                 onChange={(e) => setDispatchDestination(e.target.value)}
                                 className="h-9 text-xs bg-card border-border rounded-lg placeholder:text-muted-foreground/60 shadow-2xs font-medium"
@@ -273,7 +273,7 @@ export function EditOperationDialog({ open, onOpenChange, operation, onSuccess, 
                             </Label>
                             <Input
                                 id="edit-operator"
-                                placeholder="Lisa Logistics"
+                                placeholder="Ex: Allog, GNH, DHL"
                                 value={dispatchCompany}
                                 onChange={(e) => setDispatchCompany(e.target.value)}
                                 className="h-9 text-xs bg-card border-border rounded-lg placeholder:text-muted-foreground/60 shadow-2xs font-medium"

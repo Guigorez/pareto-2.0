@@ -315,7 +315,7 @@ export function GoalPriceSimulator({
                         </div>
 
                         {/* Footer Compacto */}
-                        <DialogFooter className="p-4 border-t bg-slate-50/80 backdrop-blur-sm mt-auto">
+                        <DialogFooter className="p-4 border-t bg-slate-50 dark:bg-slate-900 mt-auto">
                             <Button variant="ghost" onClick={() => onOpenChange(false)} className="mr-auto h-8 text-[10px] font-bold text-slate-500 hover:text-slate-900 uppercase tracking-widest">
                                 Cancelar
                             </Button>

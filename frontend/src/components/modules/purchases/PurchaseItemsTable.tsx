@@ -2,19 +2,75 @@ import React, { useState } from 'react';
 import { PurchaseItem, PurchaseOrder } from '@/api/purchase';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Input } from '@/components/ui/input';
+import { ProductThumbnail } from '@/components/ui/product-thumbnail';
+import { cn } from '@/lib/utils';
+
+export type ActiveChannelKey = 'ponderado' | 'shopee' | 'mercado_livre' | 'amazon' | 'magalu';
+
+interface ChannelOption {
+    key: ActiveChannelKey;
+    label: string;
+    shareBadge: string;
+}
+
+const CHANNELS: ChannelOption[] = [
+    { key: 'ponderado', label: 'Mix Ponderado', shareBadge: '100% Geral' },
+    { key: 'shopee', label: 'Shopee', shareBadge: '60% share' },
+    { key: 'mercado_livre', label: 'Mercado Livre', shareBadge: '30% share' },
+    { key: 'amazon', label: 'Amazon', shareBadge: '5% share' },
+    { key: 'magalu', label: 'Magalu', shareBadge: '5% share' },
+];
 
 interface Props {
     order: PurchaseOrder;
 }
 
 export function PurchaseItemsTable({ order }: Props) {
+    const [activeChannel, setActiveChannel] = useState<ActiveChannelKey>('ponderado');
     const formatBRL = (val: number) => new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(val || 0);
     const formatUSD = (val: number) => new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(val || 0);
     const formatPct = (val: number) => new Intl.NumberFormat('pt-BR', { style: 'percent', minimumFractionDigits: 2, maximumFractionDigits: 2 }).format((val || 0) / 100);
 
+    const activeChannelInfo = CHANNELS.find(c => c.key === activeChannel) || CHANNELS[0];
+
     return (
         <div className="bg-white rounded-3xl p-6 shadow-[0_4px_20px_-2px_rgba(0,0,0,0.05)] border border-slate-100 mt-6 overflow-hidden">
-            <h3 className="text-lg font-bold text-slate-800 mb-4">Planilha de Itens (Spreadsheet)</h3>
+            <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-5">
+                <div>
+                    <h3 className="text-lg font-bold text-slate-800">Planilha de Itens (Spreadsheet)</h3>
+                    <p className="text-xs text-slate-400">Simulação de custos unitários e viabilidade comercial multicanal</p>
+                </div>
+
+                {/* Multichannel Toggle Pill Bar */}
+                <div className="flex items-center gap-1.5 p-1 bg-slate-100/90 rounded-2xl border border-slate-200/70 self-start md:self-auto shadow-inner">
+                    <span className="text-[11px] font-bold text-slate-500 uppercase px-2">Canal:</span>
+                    {CHANNELS.map(ch => {
+                        const isActive = activeChannel === ch.key;
+                        return (
+                            <button
+                                key={ch.key}
+                                type="button"
+                                onClick={() => setActiveChannel(ch.key)}
+                                className={cn(
+                                    "flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold transition-all cursor-pointer",
+                                    isActive
+                                        ? "bg-white text-slate-900 shadow-sm border border-slate-200"
+                                        : "text-slate-600 hover:text-slate-900 hover:bg-white/50"
+                                )}
+                            >
+                                <span>{ch.label}</span>
+                                <span className={cn(
+                                    "text-[10px] px-1.5 py-0.5 rounded-md font-bold",
+                                    isActive ? "bg-amber-100 text-amber-800" : "bg-slate-200/70 text-slate-500"
+                                )}>
+                                    {ch.shareBadge}
+                                </span>
+                            </button>
+                        );
+                    })}
+                </div>
+            </div>
+
             <div className="overflow-x-auto w-full pb-4 custom-scrollbar">
                 <Table className="w-auto border-collapse whitespace-nowrap text-xs">
                     <TableHeader className="bg-slate-50 sticky top-0 z-10 shadow-sm border-b-2 border-slate-200">
@@ -116,9 +172,18 @@ export function PurchaseItemsTable({ order }: Props) {
                             <TableHead className="font-bold border-r border-slate-200 text-center">DIFAL VENDA</TableHead>
                             <TableHead className="font-bold border-r border-slate-200 text-center">ICMS VENDA</TableHead>
                             <TableHead className="font-bold border-r border-slate-200 text-center">PIS/COFINS VENDA</TableHead>
-                            <TableHead className="font-bold border-r border-slate-200 bg-orange-50 text-center">C.SHOPEE</TableHead>
-                            <TableHead className="font-bold border-r border-slate-200 bg-orange-50 text-center">CUPOM SHOPEE</TableHead>
-                            <TableHead className="font-bold border-r border-slate-200 bg-orange-50 text-center">OUTROS</TableHead>
+                            <TableHead className="font-bold border-r border-slate-200 bg-orange-50 text-center">
+                                {activeChannel === 'ponderado' ? 'COMISSÃO (Pond.)' : `COMISSÃO (${activeChannelInfo.label})`}
+                            </TableHead>
+                            <TableHead className="font-bold border-r border-slate-200 bg-orange-50 text-center">
+                                {activeChannel === 'shopee' ? 'CUPOM SHOPEE' : activeChannel === 'ponderado' ? 'CUPOM (Pond.)' : 'CUPOM'}
+                            </TableHead>
+                            <TableHead className="font-bold border-r border-slate-200 bg-orange-50 text-center">
+                                {activeChannel === 'ponderado' ? 'FRETE (Pond.)' : 'FRETE CANAL'}
+                            </TableHead>
+                            <TableHead className="font-bold border-r border-slate-200 bg-orange-50 text-center">
+                                {activeChannel === 'ponderado' ? 'FIXO (Pond.)' : 'CUSTO FIXO'}
+                            </TableHead>
 
                             <TableHead className="font-bold border-r border-slate-200 bg-slate-800 text-white text-center">UNIT COST FINAL</TableHead>
 
@@ -129,7 +194,7 @@ export function PurchaseItemsTable({ order }: Props) {
 
                             <TableHead className="font-bold border-r border-slate-200 text-center">ICMS ACRE</TableHead>
                             <TableHead className="font-bold border-r border-slate-200 text-center">PIS/COFINS ACRE</TableHead>
-                            <TableHead className="font-bold border-r border-slate-200 text-center">PIS/COFINS Venda Shopee</TableHead>
+                            <TableHead className="font-bold border-r border-slate-200 text-center">PIS/COFINS Crédito Mkt</TableHead>
                             <TableHead className="font-bold border-r border-slate-200 text-center">Frete Interno</TableHead>
                             <TableHead className="font-bold border-r border-slate-200 text-center">IPI ACRE</TableHead>
 
@@ -143,135 +208,152 @@ export function PurchaseItemsTable({ order }: Props) {
                         </TableRow>
                     </TableHeader>
                     <TableBody>
-                        {order.items?.map((item, idx) => (
-                            <TableRow key={idx} className="hover:bg-slate-50 border-b border-slate-100 divide-x divide-slate-100">
-                                <TableCell className="font-medium text-slate-800 border-r">{item.product_name}</TableCell>
-                                <TableCell className="text-center border-r">
-                                    {item.photo_url ? (
-                                        <div className="w-8 h-8 rounded bg-slate-100 flex items-center justify-center overflow-hidden mx-auto border cursor-pointer hover:border-violet-500">
-                                            <img src={item.photo_url} alt="Prod" className="max-w-full max-h-full object-cover" />
-                                        </div>
-                                    ) : (
-                                        <div className="w-8 h-8 rounded bg-slate-100 mx-auto border border-dashed flex items-center justify-center text-[8px] text-slate-400">...</div>
-                                    )}
-                                </TableCell>
-                                <TableCell className="font-mono text-slate-500 border-r">{item.ncm_code}</TableCell>
-                                <TableCell className="text-slate-500 border-r max-w-xs truncate" title={item.description || ''}>{item.description}</TableCell>
-                                <TableCell className="text-slate-500 border-r max-w-[120px] truncate" title={item.supplier || item.exporter || ''}>{item.supplier || item.exporter}</TableCell>
-                                <TableCell className="text-center font-bold bg-sky-50/30 border-r">{item.quantity}</TableCell>
-                                <TableCell className="text-right font-medium bg-sky-50/30 border-r">{formatUSD(item.unit_exw)}</TableCell>
-                                <TableCell className="text-right font-medium bg-sky-50/30 border-r">{formatUSD(item.unit_fob)}</TableCell>
+                        {order.items?.map((item, idx) => {
+                            const m = item.channel_metrics?.[activeChannel];
+                            const commCost = m ? m.commission_cost : item.shopee_cost;
+                            const couponCost = m ? m.coupon_cost : item.shopee_coupon_cost;
+                            const freightCost = m ? m.freight_cost : 0;
+                            const fixedCost = m ? m.fixed_cost : (item.shopee_fixed_cost || item.other_sales_cost);
+                            const unitFinalCost = m ? m.unit_final_cost : item.unit_final_cost;
+                            const markup = m ? m.markup : item.markup;
+                            const mc = m ? m.margin_contribution : item.margin_contribution;
+                            const mcPct = m ? m.margin_contribution_percent : item.margin_contribution_percent;
+                            const commAcre = commCost * 0.0925;
+                            const mcNeto = m ? m.margin_net : item.margin_net;
+                            const mcNetoPct = m ? m.margin_net_percent : item.margin_net_percent;
+                            const mcNoDifal = m ? m.margin_no_difal : item.margin_no_difal;
+                            const mcNoDifalPct = m ? m.margin_no_difal_percent : item.margin_no_difal_percent;
 
-                                <TableCell className="text-center bg-orange-50/30 border-r">{item.quantity_per_carton}</TableCell>
-                                <TableCell className="text-center bg-orange-50/30 border-r">{item.carton_quantity}</TableCell>
+                            return (
+                                <TableRow key={idx} className="hover:bg-slate-50 border-b border-slate-100 divide-x divide-slate-100">
+                                    <TableCell className="font-medium text-slate-800 border-r">{item.product_name}</TableCell>
+                                    <TableCell className="text-center border-r">
+                                        <ProductThumbnail
+                                            src={item.photo_url}
+                                            alt={item.product_name}
+                                            size="sm"
+                                            className="mx-auto"
+                                        />
+                                    </TableCell>
+                                    <TableCell className="font-mono text-slate-500 border-r">{item.ncm_code}</TableCell>
+                                    <TableCell className="text-slate-500 border-r max-w-xs truncate" title={item.description || ''}>{item.description}</TableCell>
+                                    <TableCell className="text-slate-500 border-r max-w-[120px] truncate" title={item.supplier || item.exporter || ''}>{item.supplier || item.exporter}</TableCell>
+                                    <TableCell className="text-center font-bold bg-sky-50/30 border-r">{item.quantity}</TableCell>
+                                    <TableCell className="text-right font-medium bg-sky-50/30 border-r">{formatUSD(item.unit_exw)}</TableCell>
+                                    <TableCell className="text-right font-medium bg-sky-50/30 border-r">{formatUSD(item.unit_fob)}</TableCell>
 
-                                <TableCell className="text-right font-bold text-slate-700 border-r">{formatUSD(item.total_exw)}</TableCell>
-                                <TableCell className="text-right font-bold text-slate-700 border-r">{formatUSD(item.total_fob)}</TableCell>
-                                <TableCell className="text-right text-slate-400 border-r">{formatUSD(item.fob_30_percent)}</TableCell>
-                                <TableCell className="text-right text-slate-400 border-r">{formatUSD(item.fob_70_percent)}</TableCell>
+                                    <TableCell className="text-center bg-orange-50/30 border-r">{item.quantity_per_carton}</TableCell>
+                                    <TableCell className="text-center bg-orange-50/30 border-r">{item.carton_quantity}</TableCell>
 
-                                <TableCell className="text-center bg-orange-50/30 border-r">{item.carton_length}</TableCell>
-                                <TableCell className="text-center bg-orange-50/30 border-r">{item.carton_width}</TableCell>
-                                <TableCell className="text-center bg-orange-50/30 border-r">{item.carton_height}</TableCell>
-                                <TableCell className="text-center border-r text-violet-600 font-medium">{item.carton_cbm?.toFixed(4)}</TableCell>
-                                <TableCell className="text-center border-r font-bold text-violet-700 bg-violet-50/30">{item.total_cbm?.toFixed(3)}</TableCell>
-                                <TableCell className="text-center border-r text-slate-400">{formatPct(item.cbm_percent)}</TableCell>
+                                    <TableCell className="text-right font-bold text-slate-700 border-r">{formatUSD(item.total_exw)}</TableCell>
+                                    <TableCell className="text-right font-bold text-slate-700 border-r">{formatUSD(item.total_fob)}</TableCell>
+                                    <TableCell className="text-right text-slate-400 border-r">{formatUSD(item.fob_30_percent)}</TableCell>
+                                    <TableCell className="text-right text-slate-400 border-r">{formatUSD(item.fob_70_percent)}</TableCell>
 
-                                <TableCell className="text-center bg-emerald-50/30 border-r">{item.carton_net_weight}</TableCell>
-                                <TableCell className="text-center bg-emerald-50/30 border-r">{item.carton_gross_weight}</TableCell>
-                                <TableCell className="text-center border-r">{item.unit_net_weight?.toFixed(2)}</TableCell>
-                                <TableCell className="text-center border-r">{item.unit_gross_weight?.toFixed(2)}</TableCell>
-                                <TableCell className="text-center border-r font-medium">{item.total_net_weight?.toFixed(2)}</TableCell>
-                                <TableCell className="text-center border-r font-bold text-slate-700">{item.total_gross_weight?.toFixed(2)}</TableCell>
-                                <TableCell className="text-center border-r text-slate-400">{formatPct(item.net_weight_percent)}</TableCell>
+                                    <TableCell className="text-center bg-orange-50/30 border-r">{item.carton_length}</TableCell>
+                                    <TableCell className="text-center bg-orange-50/30 border-r">{item.carton_width}</TableCell>
+                                    <TableCell className="text-center bg-orange-50/30 border-r">{item.carton_height}</TableCell>
+                                    <TableCell className="text-center border-r text-violet-600 font-medium">{item.carton_cbm?.toFixed(4)}</TableCell>
+                                    <TableCell className="text-center border-r font-bold text-violet-700 bg-violet-50/30">{item.total_cbm?.toFixed(3)}</TableCell>
+                                    <TableCell className="text-center border-r text-slate-400">{formatPct(item.cbm_percent)}</TableCell>
 
-                                <TableCell className="text-right border-r">{formatBRL(item.payment_exw)}</TableCell>
-                                <TableCell className="text-right border-r">{formatBRL(item.payment_est)}</TableCell>
-                                <TableCell className="text-right border-r">{formatBRL(item.payment_100_usd)}</TableCell>
-                                <TableCell className="text-right border-r font-bold bg-slate-50">{formatBRL(item.total_payment)}</TableCell>
-                                <TableCell className="text-center border-r text-slate-400">{formatPct(item.payment_percent)}</TableCell>
+                                    <TableCell className="text-center bg-emerald-50/30 border-r">{item.carton_net_weight}</TableCell>
+                                    <TableCell className="text-center bg-emerald-50/30 border-r">{item.carton_gross_weight}</TableCell>
+                                    <TableCell className="text-center border-r">{item.unit_net_weight?.toFixed(2)}</TableCell>
+                                    <TableCell className="text-center border-r">{item.unit_gross_weight?.toFixed(2)}</TableCell>
+                                    <TableCell className="text-center border-r font-medium">{item.total_net_weight?.toFixed(2)}</TableCell>
+                                    <TableCell className="text-center border-r font-bold text-slate-700">{item.total_gross_weight?.toFixed(2)}</TableCell>
+                                    <TableCell className="text-center border-r text-slate-400">{formatPct(item.net_weight_percent)}</TableCell>
 
-                                <TableCell className="text-right bg-violet-50/50 border-r">{formatBRL(item.freight_cost)}</TableCell>
-                                <TableCell className="text-right bg-violet-50/50 border-r">{formatBRL(item.freight_di)}</TableCell>
-                                <TableCell className="text-right bg-violet-50/50 border-r">{formatBRL(item.thc_cost)}</TableCell>
-                                <TableCell className="text-right bg-blue-50/50 border-r">{formatBRL(item.insurance_cost)}</TableCell>
-                                <TableCell className="text-right bg-blue-50/50 border-r">{formatBRL(item.insurance_di)}</TableCell>
+                                    <TableCell className="text-right border-r">{formatBRL(item.payment_exw)}</TableCell>
+                                    <TableCell className="text-right border-r">{formatBRL(item.payment_est)}</TableCell>
+                                    <TableCell className="text-right border-r">{formatBRL(item.payment_100_usd)}</TableCell>
+                                    <TableCell className="text-right border-r font-bold bg-slate-50">{formatBRL(item.total_payment)}</TableCell>
+                                    <TableCell className="text-center border-r text-slate-400">{formatPct(item.payment_percent)}</TableCell>
 
-                                <TableCell className="text-right border-r font-bold">{formatBRL(item.customs_value)}</TableCell>
-                                <TableCell className="text-center border-r text-slate-400">{formatPct(item.customs_value_percent)}</TableCell>
+                                    <TableCell className="text-right bg-violet-50/50 border-r">{formatBRL(item.freight_cost)}</TableCell>
+                                    <TableCell className="text-right bg-violet-50/50 border-r">{formatBRL(item.freight_di)}</TableCell>
+                                    <TableCell className="text-right bg-violet-50/50 border-r">{formatBRL(item.thc_cost)}</TableCell>
+                                    <TableCell className="text-right bg-blue-50/50 border-r">{formatBRL(item.insurance_cost)}</TableCell>
+                                    <TableCell className="text-right bg-blue-50/50 border-r">{formatBRL(item.insurance_di)}</TableCell>
 
-                                <TableCell className="text-center bg-red-50/30">{formatPct(item.ii_tax_rate)}</TableCell>
-                                <TableCell className="text-right bg-red-50/30 border-r">{formatBRL(item.ii_value)}</TableCell>
-                                <TableCell className="text-center bg-red-50/30">{formatPct(item.ipi_tax_rate)}</TableCell>
-                                <TableCell className="text-right bg-red-50/30 border-r">{formatBRL(item.ipi_value)}</TableCell>
-                                <TableCell className="text-center bg-red-50/30">{formatPct(item.pis_tax_rate)}</TableCell>
-                                <TableCell className="text-right bg-red-50/30 border-r">{formatBRL(item.pis_value)}</TableCell>
-                                <TableCell className="text-center bg-red-50/30">{formatPct(item.cofins_tax_rate)}</TableCell>
-                                <TableCell className="text-right bg-red-50/30 border-r">{formatBRL(item.cofins_value)}</TableCell>
-                                <TableCell className="text-right bg-red-50/30 border-r">{formatBRL(item.siscomex_value)}</TableCell>
-                                <TableCell className="text-right font-bold text-red-700 bg-red-50 border-r">{formatBRL(item.di_taxes_value)}</TableCell>
+                                    <TableCell className="text-right border-r font-bold">{formatBRL(item.customs_value)}</TableCell>
+                                    <TableCell className="text-center border-r text-slate-400">{formatPct(item.customs_value_percent)}</TableCell>
 
-                                <TableCell className="text-right bg-amber-50/30 border-r">{formatBRL(item.handling_cost)}</TableCell>
-                                <TableCell className="text-right bg-amber-50/30 border-r">{formatBRL(item.enter_invoice)}</TableCell>
-                                <TableCell className="text-right border-r">{formatBRL(item.products_value_brl)}</TableCell>
-                                <TableCell className="text-right border-r">{formatBRL(item.icms_value)}</TableCell>
-                                <TableCell className="text-center border-r text-slate-400">{formatPct(item.enter_invoice_percent)}</TableCell>
-                                <TableCell className="text-right border-r bg-amber-50/30">{formatBRL(item.coaching_cost)}</TableCell>
+                                    <TableCell className="text-center border-r text-slate-500">{formatPct(item.ii_tax_rate)}</TableCell>
+                                    <TableCell className="text-right bg-red-50/30 border-r">{formatBRL(item.ii_value)}</TableCell>
+                                    <TableCell className="text-center border-r text-slate-500">{formatPct(item.ipi_tax_rate)}</TableCell>
+                                    <TableCell className="text-right bg-red-50/30 border-r">{formatBRL(item.ipi_value)}</TableCell>
+                                    <TableCell className="text-center border-r text-slate-500">{formatPct(item.pis_tax_rate)}</TableCell>
+                                    <TableCell className="text-right bg-red-50/30 border-r">{formatBRL(item.pis_value)}</TableCell>
+                                    <TableCell className="text-center border-r text-slate-500">{formatPct(item.cofins_tax_rate)}</TableCell>
+                                    <TableCell className="text-right bg-red-50/30 border-r">{formatBRL(item.cofins_value)}</TableCell>
+                                    <TableCell className="text-right bg-red-50/30 border-r">{formatBRL(item.siscomex_value)}</TableCell>
+                                    <TableCell className="text-right bg-red-50/30 border-r font-bold text-red-700">{formatBRL(item.di_taxes_value)}</TableCell>
 
-                                <TableCell className="text-right font-bold bg-slate-50 border-r">{formatBRL(item.total_import_cost)}</TableCell>
-                                <TableCell className="text-right bg-amber-50/30 border-r">{formatBRL(item.inland_cost)}</TableCell>
-                                <TableCell className="text-right bg-amber-50/30 border-r">{formatBRL(item.fca_cost)}</TableCell>
-                                <TableCell className="text-right bg-amber-50/30 border-r">{formatBRL(item.extra_cost)}</TableCell>
-                                <TableCell className="text-right font-bold bg-slate-50 border-r">{formatBRL(item.total_extra_cost)}</TableCell>
-                                <TableCell className="text-right font-bold bg-slate-50 border-r">{formatBRL(item.real_total_import_cost)}</TableCell>
-                                <TableCell className="text-right font-extrabold text-blue-700 bg-slate-100 border-r text-sm px-4">{formatBRL(item.final_total_cost)}</TableCell>
+                                    <TableCell className="text-right bg-amber-50/30 border-r">{formatBRL(item.handling_cost)}</TableCell>
+                                    <TableCell className="text-right bg-amber-50/30 border-r font-bold">{formatBRL(item.enter_invoice)}</TableCell>
+                                    <TableCell className="text-right border-r">{formatBRL(item.products_value_brl)}</TableCell>
+                                    <TableCell className="text-right border-r">{formatBRL(item.icms_value)}</TableCell>
+                                    <TableCell className="text-center border-r text-slate-400">{formatPct(item.enter_invoice_percent)}</TableCell>
+                                    <TableCell className="text-right bg-amber-50/30 border-r">{formatBRL(item.coaching_cost)}</TableCell>
 
-                                <TableCell className="text-right bg-stone-50 border-r font-bold">{formatBRL(item.sale_price)}</TableCell>
-                                <TableCell className="text-right bg-stone-50 border-r font-bold text-green-700">{formatBRL(item.our_price)}</TableCell>
-                                <TableCell className="text-center bg-stone-50 border-r p-1">
-                                    {item.ml_link_1 ? <a href={item.ml_link_1} target="_blank" className="text-blue-500 hover:underline">Link</a> : '-'}
-                                </TableCell>
-                                <TableCell className="text-center bg-stone-50 border-r p-1">
-                                    {item.ml_link_2 ? <a href={item.ml_link_2} target="_blank" className="text-blue-500 hover:underline">Link</a> : '-'}
-                                </TableCell>
-                                <TableCell className="text-center bg-stone-50 border-r p-1">
-                                    {item.ml_link_3 ? <a href={item.ml_link_3} target="_blank" className="text-blue-500 hover:underline">Link</a> : '-'}
-                                </TableCell>
-                                <TableCell className="text-right bg-stone-50 border-r text-slate-500">{formatBRL(item.market_price_comp)}</TableCell>
+                                    <TableCell className="text-right bg-slate-100 border-r font-bold text-slate-800">{formatBRL(item.total_import_cost)}</TableCell>
+                                    <TableCell className="text-right bg-amber-50/30 border-r">{formatBRL(item.inland_cost)}</TableCell>
+                                    <TableCell className="text-right bg-amber-50/30 border-r">{formatBRL(item.fca_cost)}</TableCell>
+                                    <TableCell className="text-right bg-amber-50/30 border-r">{formatBRL(item.extra_cost)}</TableCell>
+                                    <TableCell className="text-right bg-slate-100 border-r font-bold">{formatBRL(item.total_extra_cost)}</TableCell>
+                                    <TableCell className="text-right bg-slate-100 border-r font-bold">{formatBRL(item.real_total_import_cost)}</TableCell>
+                                    <TableCell className="text-right bg-slate-800 text-white font-bold text-center border-r">{formatBRL(item.final_total_cost)}</TableCell>
 
-                                <TableCell className="text-right bg-slate-50 border-r font-medium text-slate-700">{formatBRL(item.unit_import_cost)}</TableCell>
+                                    <TableCell className="text-right bg-stone-50 border-r font-bold text-slate-700">{formatBRL(item.sale_price)}</TableCell>
+                                    <TableCell className="text-right bg-stone-50 border-r font-bold text-emerald-600">{formatBRL(item.our_price)}</TableCell>
+                                    <TableCell className="text-center bg-stone-50 border-r p-1">
+                                        {item.ml_link_1 ? <a href={item.ml_link_1} target="_blank" className="text-blue-500 hover:underline">Link</a> : '-'}
+                                    </TableCell>
+                                    <TableCell className="text-center bg-stone-50 border-r p-1">
+                                        {item.ml_link_2 ? <a href={item.ml_link_2} target="_blank" className="text-blue-500 hover:underline">Link</a> : '-'}
+                                    </TableCell>
+                                    <TableCell className="text-center bg-stone-50 border-r p-1">
+                                        {item.ml_link_3 ? <a href={item.ml_link_3} target="_blank" className="text-blue-500 hover:underline">Link</a> : '-'}
+                                    </TableCell>
+                                    <TableCell className="text-right bg-stone-50 border-r text-slate-500">{formatBRL(item.market_price_comp)}</TableCell>
 
-                                <TableCell className="text-right border-r text-slate-500">{formatBRL(item.difal_venda_cost)}</TableCell>
-                                <TableCell className="text-right border-r text-slate-500">{formatBRL(item.icms_venda_cost)}</TableCell>
-                                <TableCell className="text-right border-r text-slate-500">{formatBRL(item.pis_cofins_venda_cost)}</TableCell>
-                                <TableCell className="text-right bg-orange-50/30 border-r text-slate-600">{formatBRL(item.shopee_cost)}</TableCell>
-                                <TableCell className="text-right bg-orange-50/30 border-r text-slate-600">{formatBRL(item.shopee_coupon_cost)}</TableCell>
-                                <TableCell className="text-right bg-orange-50/30 border-r text-slate-600">{formatBRL(item.other_sales_cost)}</TableCell>
+                                    <TableCell className="text-right bg-slate-50 border-r font-medium text-slate-700">{formatBRL(item.unit_import_cost)}</TableCell>
 
-                                <TableCell className="text-right bg-slate-100 border-r font-bold text-slate-800">{formatBRL(item.unit_final_cost)}</TableCell>
+                                    <TableCell className="text-right border-r text-slate-500">{formatBRL(item.difal_venda_cost)}</TableCell>
+                                    <TableCell className="text-right border-r text-slate-500">{formatBRL(item.icms_venda_cost)}</TableCell>
+                                    <TableCell className="text-right border-r text-slate-500">{formatBRL(item.pis_cofins_venda_cost)}</TableCell>
+                                    <TableCell className="text-right bg-orange-50/30 border-r text-slate-600 font-medium">{formatBRL(commCost)}</TableCell>
+                                    <TableCell className="text-right bg-orange-50/30 border-r text-slate-600 font-medium">{formatBRL(couponCost)}</TableCell>
+                                    <TableCell className="text-right bg-orange-50/30 border-r text-slate-600 font-medium">{formatBRL(freightCost)}</TableCell>
+                                    <TableCell className="text-right bg-orange-50/30 border-r text-slate-600 font-medium">{formatBRL(fixedCost)}</TableCell>
 
-                                <TableCell className="text-center bg-emerald-50/50 border-r font-bold text-emerald-700">{formatPct(item.markup)}</TableCell>
-                                <TableCell className="text-right bg-emerald-50/50 border-r font-bold text-emerald-700">{formatBRL(item.margin_contribution)}</TableCell>
-                                <TableCell className="text-center bg-emerald-50/50 border-r font-bold text-emerald-700">{formatPct(item.margin_contribution_percent)}</TableCell>
+                                    <TableCell className="text-right bg-slate-100 border-r font-bold text-slate-800">{formatBRL(unitFinalCost)}</TableCell>
 
-                                <TableCell className="text-right border-r text-slate-500">{formatBRL(item.icms_acre_cost)}</TableCell>
-                                <TableCell className="text-right border-r text-slate-500">{formatBRL(item.pis_cofins_acre_cost)}</TableCell>
-                                <TableCell className="text-right border-r text-slate-500">{formatBRL(item.pis_cofins_shopee_cost)}</TableCell>
-                                <TableCell className="text-right border-r text-slate-500">{formatBRL(item.inland_freight_cost)}</TableCell>
-                                <TableCell className="text-right border-r text-slate-500">{formatBRL(item.ipi_acre_cost)}</TableCell>
+                                    <TableCell className="text-center bg-emerald-50/50 border-r font-bold text-emerald-700">{formatPct(markup)}</TableCell>
+                                    <TableCell className="text-right bg-emerald-50/50 border-r font-bold text-emerald-700">{formatBRL(mc)}</TableCell>
+                                    <TableCell className="text-center bg-emerald-50/50 border-r font-bold text-emerald-700">{formatPct(mcPct)}</TableCell>
 
-                                <TableCell className="text-right bg-emerald-50/50 border-r font-black text-emerald-800">{formatBRL(item.margin_net)}</TableCell>
-                                <TableCell className="text-center bg-emerald-50/50 border-r font-black text-emerald-800">{formatPct(item.margin_net_percent)}</TableCell>
+                                    <TableCell className="text-right border-r text-slate-500">{formatBRL(item.icms_acre_cost)}</TableCell>
+                                    <TableCell className="text-right border-r text-slate-500">{formatBRL(item.pis_cofins_acre_cost)}</TableCell>
+                                    <TableCell className="text-right border-r text-slate-500">{formatBRL(commAcre)}</TableCell>
+                                    <TableCell className="text-right border-r text-slate-500">{formatBRL(item.inland_freight_cost)}</TableCell>
+                                    <TableCell className="text-right border-r text-slate-500">{formatBRL(item.ipi_acre_cost)}</TableCell>
 
-                                <TableCell className="text-right border-r text-slate-500">{formatBRL(item.difal_cost)}</TableCell>
+                                    <TableCell className="text-right bg-emerald-50/50 border-r font-black text-emerald-800">{formatBRL(mcNeto)}</TableCell>
+                                    <TableCell className="text-center bg-emerald-50/50 border-r font-black text-emerald-800">{formatPct(mcNetoPct)}</TableCell>
 
-                                <TableCell className="text-right bg-teal-50/80 border-r font-bold text-teal-700">{formatBRL(item.margin_no_difal)}</TableCell>
-                                <TableCell className="text-center bg-teal-50/80 border-r font-bold text-teal-700">{formatPct(item.margin_no_difal_percent)}</TableCell>
-                            </TableRow>
-                        ))}
+                                    <TableCell className="text-right border-r text-slate-500">{formatBRL(item.difal_cost)}</TableCell>
+
+                                    <TableCell className="text-right bg-teal-50/80 border-r font-bold text-teal-700">{formatBRL(mcNoDifal)}</TableCell>
+                                    <TableCell className="text-center bg-teal-50/80 border-r font-bold text-teal-700">{formatPct(mcNoDifalPct)}</TableCell>
+                                </TableRow>
+                            );
+                        })}
                         {(!order.items || order.items.length === 0) && (
                             <TableRow>
-                                <TableCell colSpan={80} className="text-center py-10 text-slate-500">
+                                <TableCell colSpan={85} className="text-center py-10 text-slate-500">
                                     Nenhum item cadastrado. Adicione itens para visualizar a planilha.
                                 </TableCell>
                             </TableRow>

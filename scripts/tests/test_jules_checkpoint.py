@@ -19,5 +19,14 @@ class JulesCheckpointSafetyTests(unittest.TestCase):
         self.assertEqual(find_secret_indicators("SENTRY_ORG=guigorez"), [])
 
 
+    def test_rejects_model_weights_and_cache_directories(self) -> None:
+        self.assertTrue(is_sensitive_path("forecast-lab/models/model.safetensors"))
+        self.assertTrue(is_sensitive_path("weights/checkpoint.ckpt"))
+        self.assertTrue(is_sensitive_path("forecast-lab/.hf_cache/some_file"))
+        self.assertTrue(is_sensitive_path("node_modules/package/index.js"))
+        self.assertTrue(is_sensitive_path(".venv/lib/python.py"))
+        self.assertFalse(is_sensitive_path("backend/app/main.py"))
+
+
 if __name__ == "__main__":
     unittest.main()

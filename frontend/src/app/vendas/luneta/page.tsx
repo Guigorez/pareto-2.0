@@ -7,6 +7,7 @@ import {
     ArrowUpRight, ArrowDownRight
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
+import { Spinner } from "@/components/ui/spinner"
 import { MarginBadge } from "@/components/ui/margin-badge"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import {
@@ -84,8 +85,8 @@ function MonthPicker({ value, options, onChange }: {
             <PopoverTrigger asChild>
                 <Button
                     variant="outline"
-                    size="sm"
-                    className="min-h-11 sm:h-9 w-full sm:w-auto gap-2 px-3 text-xs font-medium bg-card border border-border hover:bg-muted/40 shadow-2xs text-foreground rounded-lg cursor-pointer min-w-[155px] justify-between"
+                    size="action"
+                    className="w-full sm:w-auto shadow-2xs min-w-[155px] justify-between"
                 >
                     <div className="flex items-center gap-1.5 truncate">
                         <Calendar className="w-3.5 h-3.5 text-primary shrink-0" />
@@ -602,7 +603,7 @@ export default function GoalsPage() {
 
     return (
         <div className="relative overflow-hidden transition-colors">
-            <div id="luneta-content" className="relative z-10 text-foreground animate-in fade-in duration-700 bg-transparent rounded-xl min-w-0 w-full mx-auto">
+            <div id="luneta-content" className="relative z-10 text-foreground animate-page-enter bg-transparent rounded-xl min-w-0 w-full mx-auto">
                 {/* 1. Header & Actions Bar */}
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4 flex-wrap mb-5 sm:mb-6">
                     <div>
@@ -611,7 +612,10 @@ export default function GoalsPage() {
                         </h1>
                     </div>
 
-                    <div className="grid grid-cols-2 sm:flex sm:items-center gap-2 w-full sm:w-auto">
+                    <div
+                        data-slot="page-actions"
+                        className="grid grid-cols-2 sm:flex sm:items-center gap-2 w-full sm:w-auto"
+                    >
                         <MonthPicker
                             value={selectedPeriod}
                             options={monthOptions}
@@ -623,9 +627,9 @@ export default function GoalsPage() {
                             <Dialog>
                                 <DialogTrigger asChild>
                                     <Button
-                                        size="sm"
+                                        size="action"
                                         variant="outline"
-                                        className="min-h-11 sm:h-9 w-full sm:w-auto gap-1.5 px-3 text-xs font-medium bg-card border border-border shadow-2xs text-foreground hover:bg-muted/40 rounded-lg cursor-pointer"
+                                        className="w-full sm:w-auto shadow-2xs"
                                     >
                                         <History className="w-3.5 h-3.5 text-primary" />
                                         Histórico
@@ -685,8 +689,8 @@ export default function GoalsPage() {
                                             <Button
                                                 type="button"
                                                 variant="outline"
-                                                size="sm"
-                                                className="h-8 px-3 text-xs font-medium rounded-lg border-border hover:bg-muted/50 cursor-pointer"
+                                                size="action"
+                                                className="w-full sm:w-auto shadow-2xs"
                                             >
                                                 Fechar
                                             </Button>
@@ -701,9 +705,9 @@ export default function GoalsPage() {
                             onImport={handleImportSOP}
                             trigger={
                                 <Button
-                                    size="sm"
+                                    size="action"
                                     variant="outline"
-                                    className="min-h-11 sm:h-9 w-full sm:w-auto gap-1.5 px-3 text-xs font-medium bg-card border border-border shadow-2xs text-foreground hover:bg-muted/40 rounded-lg cursor-pointer"
+                                    className="w-full sm:w-auto shadow-2xs"
                                 >
                                     <Download className="w-3.5 h-3.5 text-primary" />
                                     Puxar do S&OP
@@ -712,11 +716,11 @@ export default function GoalsPage() {
                         />
 
                         <Button
-                            size="sm"
+                            size="action"
                             variant="outline"
                             onClick={() => setAddDialogOpen(true)}
                             disabled={isLoading || periods.length === 0}
-                            className="min-h-11 sm:h-9 w-full sm:w-auto gap-1.5 px-3 text-xs font-medium bg-card border border-border hover:bg-muted/40 shadow-2xs text-foreground rounded-lg cursor-pointer"
+                            className="w-full sm:w-auto shadow-2xs"
                         >
                             <Plus className="w-3.5 h-3.5 text-primary" />
                             Adicionar Produto
@@ -724,12 +728,12 @@ export default function GoalsPage() {
 
                         {hasGoal && (
                             <Button
-                                size="sm"
+                                size="action"
                                 variant="outline"
                                 onClick={() => handleSave("active")}
                                 disabled={!hasChanges || isSaving || products.length === 0}
                                 className={cn(
-                                    "min-h-11 sm:h-9 w-full sm:w-auto gap-1.5 px-3.5 text-xs font-medium bg-card border border-border shadow-2xs rounded-lg cursor-pointer transition-all",
+                                    "w-full sm:w-auto shadow-2xs transition-all",
                                     hasChanges
                                         ? "border-emerald-500/40 text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 hover:bg-emerald-500/20 shadow-xs"
                                         : "text-muted-foreground hover:text-foreground hover:bg-muted/40 disabled:opacity-50"
@@ -851,7 +855,7 @@ export default function GoalsPage() {
                 {isLoading && (
                     <div className="flex items-center justify-center h-48 border border-border rounded-lg bg-card border-dashed mb-6">
                         <div className="text-center space-y-3 text-muted-foreground">
-                            <div className="rounded-full h-8 w-8 border-2 border-primary border-t-transparent animate-spin mx-auto" />
+                            <Spinner size="lg" className="mx-auto" />
                             <p className="text-xs font-medium">Carregando metas de vendas...</p>
                         </div>
                     </div>

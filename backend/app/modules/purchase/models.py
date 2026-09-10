@@ -1,5 +1,5 @@
 from datetime import datetime
-from typing import List, Optional
+from typing import Any, Dict, List, Optional
 
 from sqlalchemy import Column, Index, JSON, Text, UniqueConstraint
 from sqlmodel import Field, Relationship, SQLModel
@@ -315,6 +315,8 @@ class PurchaseItemBase(SQLModel):
     mc_cbm_com_difal_percent: float = Field(default=0.0, description="MC % CBM Com Difal")
     mc_cbm_sem_difal_percent: float = Field(default=0.0, description="MC % CBM Sem Difal")
     mc_sem_prejuizo_percent: float = Field(default=0.0, description="MC % Sem Prejuízo")
+    # Multichannel Marketplace Simulation & Metrics
+    channel_metrics: Optional[Dict[str, Any]] = Field(default=None, sa_column=Column(JSON), description="Métricas de venda por canal (Shopee, ML, Amazon, Magalu, Ponderado)")
 
     # order_id moved to table class
 
