@@ -46,15 +46,41 @@ class CompanyMiddleware(BaseHTTPMiddleware):
         
         # Bypass de desenvolvimento se não houver header
         if settings.ENV == "development" and (not auth_header or not auth_header.startswith("Bearer ")):
-            print("[Auth] Modo desenvolvimento detectado - Ignorando autenticação Clerk (sem token)")
-            request.state.user = {
-                "id": "dev_user_fixed_id",
-                "real_clerk_id": "user_dev_clerk_id", 
-                "email": "dev@pareto.io", 
-                "name": "Desenvolvedor Local",
-                "role": "admin",
-                "is_superuser": True,
-            }
+            user_email_header = request.headers.get("X-User-Email")
+            if user_email_header:
+                async with SessionLocal() as db:
+                    from sqlalchemy import text
+                    stmt = text('SELECT id, name, nickname, image FROM "user" WHERE email = :email')
+                    result = await db.execute(stmt, {"email": user_email_header})
+                    row = result.fetchone()
+                    if row:
+                        request.state.user = {
+                            "id": row[0],
+                            "real_clerk_id": f"dev_{row[0]}",
+                            "email": user_email_header,
+                            "name": row[1] or "Usuário",
+                            "nickname": row[2],
+                            "image": row[3],
+                            "avatar_base64": row[3],
+                            "is_superuser": True,
+                        }
+                    else:
+                        request.state.user = {
+                            "id": f"dev_{user_email_header}",
+                            "real_clerk_id": f"dev_{user_email_header}",
+                            "email": user_email_header,
+                            "name": user_email_header.split("@")[0],
+                            "is_superuser": True,
+                        }
+            else:
+                request.state.user = {
+                    "id": "dev_user_fixed_id",
+                    "real_clerk_id": "user_dev_clerk_id", 
+                    "email": "dev@pareto.io", 
+                    "name": "Desenvolvedor Local",
+                    "role": "admin",
+                    "is_superuser": True,
+                }
         elif not auth_header or not auth_header.startswith("Bearer "):
             return JSONResponse(status_code=401, content={"detail": "Não autorizado. Token de autenticação ausente."})
         else:

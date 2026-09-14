@@ -1,6 +1,7 @@
 'use client'
 
 import React, { createContext, useContext, useEffect, useState, useCallback, useRef } from 'react'
+import { useAuth } from '@clerk/nextjs'
 import Cookies from 'js-cookie'
 import api, { getApiUrl } from '@/services/api'
 import { useUserContext } from '@/context/UserContext'
@@ -12,6 +13,8 @@ export interface OnlineUser {
   email: string
   avatar_base64?: string | null
   status: 'online' | 'away'
+  company_id?: number | null
+  company_slug?: string | null
   last_seen: string
 }
 
@@ -27,7 +30,7 @@ export interface PresenceContextValue {
 const PresenceContext = createContext<PresenceContextValue | null>(null)
 
 const HEARTBEAT_INTERVAL_MS = 20_000 // 20s heartbeat
-const AWAY_IDLE_TIMEOUT_MS = 90_000 // 90s background/idle -> away
+const AWAY_IDLE_TIMEOUT_MS = 60_000 // 60s background/idle -> away
 
 function getOrCreateTabSessionId(): string {
   if (typeof window === 'undefined') return 'server-session'
@@ -46,33 +49,54 @@ function getOrCreateTabSessionId(): string {
 
 export function PresenceProvider({ children }: { children: React.ReactNode }) {
   const { currentUser, activeCompanySlug } = useUserContext()
+  const { getToken } = useAuth()
+  const getTokenRef = useRef(getToken)
+  getTokenRef.current = getToken
+
   const [onlineUsers, setOnlineUsers] = useState<OnlineUser[]>([])
   const [isLoading, setIsLoading] = useState(false)
   const sessionIdRef = useRef<string>('')
+  if (!sessionIdRef.current && typeof window !== 'undefined') {
+    sessionIdRef.current = getOrCreateTabSessionId()
+  }
+
   const awayTimerRef = useRef<NodeJS.Timeout | null>(null)
   const statusRef = useRef<'online' | 'away'>('online')
-
-  useEffect(() => {
-    sessionIdRef.current = getOrCreateTabSessionId()
-  }, [])
 
   const sendHeartbeat = useCallback(async (forcedStatus?: 'online' | 'away') => {
     if (!currentUser) return
     const status = forcedStatus || statusRef.current
     try {
-      const response = await api.post<{ count: number; users: OnlineUser[] }>('/presence/heartbeat', {
-        session_id: sessionIdRef.current,
-        status,
-      })
+      const token = await getTokenRef.current().catch(() => null)
+      const companySlug = activeCompanySlug || Cookies.get('pareto_company_slug') || ''
+
+      const headers: Record<string, string> = {}
+      if (token) headers['Authorization'] = `Bearer ${token}`
+      if (companySlug) headers['X-Company-Slug'] = companySlug
+      if (currentUser.email) headers['X-User-Email'] = currentUser.email
+
+      const response = await api.post<{ count: number; users: OnlineUser[] }>(
+        '/presence/heartbeat',
+        {
+          session_id: sessionIdRef.current,
+          status,
+          name: currentUser.name,
+          nickname: currentUser.nickname,
+          email: currentUser.email,
+          avatar_base64: currentUser.avatar,
+          company_slug: companySlug,
+        },
+        { headers }
+      )
       if (response.data && Array.isArray(response.data.users)) {
         setOnlineUsers(response.data.users)
       }
-    } catch {
-      // Graceful ignore on network drops / auth transition
+    } catch (err) {
+      console.warn('[Presence] Heartbeat failed:', err)
     } finally {
       setIsLoading(false)
     }
-  }, [currentUser])
+  }, [currentUser, activeCompanySlug])
 
   const refresh = useCallback(async () => {
     setIsLoading(true)
