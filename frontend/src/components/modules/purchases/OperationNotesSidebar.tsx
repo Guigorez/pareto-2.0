@@ -1307,6 +1307,26 @@ export function OperationNotesSidebar({ operationId, className }: OperationNotes
                                                 </>
                                             )}
                                         </div>
+
+                                        {mine ? (
+                                            <Avatar size="sm" className="mt-1 h-7 w-7 shrink-0 rounded-lg shadow-sm">
+                                                {currentUser?.avatar || note.author_avatar ? (
+                                                    <AvatarImage
+                                                        alt={authorName}
+                                                        className="h-full w-full rounded-lg object-cover"
+                                                        src={currentUser?.avatar || note.author_avatar || undefined}
+                                                    />
+                                                ) : null}
+                                                <AvatarFallback
+                                                    className={cn(
+                                                        'h-full w-full rounded-lg text-[10px] font-bold text-white',
+                                                        getAvatarColor(authorName),
+                                                    )}
+                                                >
+                                                    {authorName.charAt(0).toLocaleUpperCase('pt-BR')}
+                                                </AvatarFallback>
+                                            </Avatar>
+                                        ) : null}
                                     </li>
                                 </React.Fragment>
                             );
@@ -1376,54 +1396,73 @@ export function OperationNotesSidebar({ operationId, className }: OperationNotes
                     </div>
                 ) : null}
 
-                <div className="rounded-xl border border-border bg-background p-2 shadow-sm transition-[border-color,box-shadow] focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/15">
-                    <Textarea
-                        aria-label="Mensagem para a equipe da operação"
-                        autoComplete="off"
-                        className="min-h-14 max-h-32 resize-none border-0 bg-transparent p-0 text-xs shadow-none focus-visible:ring-0"
-                        maxLength={MESSAGE_LIMIT}
-                        name="operation-message"
-                        onChange={handleInputChange}
-                        onKeyDown={(event) => {
-                            if (event.key === 'Enter' && !event.shiftKey) {
-                                event.preventDefault();
-                                void submitMessage();
-                            }
-                        }}
-                        placeholder={filterCategory === 'all'
-                            ? 'Escreva uma atualização para a equipe…'
-                            : `Mensagem em ${CATEGORY_BY_ID.get(filterCategory)?.label ?? 'Geral'}…`}
-                        ref={inputRef}
-                        value={inputValue}
-                    />
-                    <div className="mt-1.5 flex items-center justify-between gap-2 border-t border-border/60 pt-1.5">
-                        <div className="flex items-center gap-1">
-                            <button
-                                className="inline-flex h-7 touch-manipulation items-center gap-1.5 rounded-md px-2 text-[11px] font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                                onClick={openMentions}
-                                type="button"
-                            >
-                                <AtSign aria-hidden="true" className="h-3.5 w-3.5" />
-                                Mencionar
-                            </button>
-                            {inputValue.length > 3500 ? (
-                                <span className="text-[10px] tabular-nums text-muted-foreground">
-                                    {inputValue.length}/{MESSAGE_LIMIT}
-                                </span>
-                            ) : null}
-                        </div>
-                        <Button
-                            className="h-8 gap-1.5 rounded-lg bg-zinc-900 px-3.5 text-xs font-semibold text-white shadow-sm hover:bg-zinc-800 dark:bg-white dark:text-zinc-950 dark:hover:bg-zinc-200"
-                            disabled={isSubmitting}
-                            type="submit"
-                        >
-                            {isSubmitting ? (
-                                <Loader2 aria-hidden="true" className="h-3.5 w-3.5 motion-safe:animate-spin" />
-                            ) : (
-                                <Send aria-hidden="true" className="h-3.5 w-3.5" />
+                <div className="flex items-start gap-2.5">
+                    <Avatar size="sm" className="mt-1 h-7 w-7 shrink-0 rounded-lg shadow-sm">
+                        {currentUser?.avatar ? (
+                            <AvatarImage
+                                alt={currentUser.name || 'Você'}
+                                className="h-full w-full rounded-lg object-cover"
+                                src={currentUser.avatar}
+                            />
+                        ) : null}
+                        <AvatarFallback
+                            className={cn(
+                                'h-full w-full rounded-lg text-[10px] font-bold text-white',
+                                getAvatarColor(currentUser?.name || 'Você'),
                             )}
-                            {isSubmitting ? 'Enviando…' : 'Enviar'}
-                        </Button>
+                        >
+                            {(currentUser?.name || 'V').charAt(0).toLocaleUpperCase('pt-BR')}
+                        </AvatarFallback>
+                    </Avatar>
+                    <div className="min-w-0 flex-1 rounded-xl border border-border bg-background p-2 shadow-sm transition-[border-color,box-shadow] focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/15">
+                        <Textarea
+                            aria-label="Mensagem para a equipe da operação"
+                            autoComplete="off"
+                            className="min-h-14 max-h-32 resize-none border-0 bg-transparent p-0 text-xs shadow-none focus-visible:ring-0"
+                            maxLength={MESSAGE_LIMIT}
+                            name="operation-message"
+                            onChange={handleInputChange}
+                            onKeyDown={(event) => {
+                                if (event.key === 'Enter' && !event.shiftKey) {
+                                    event.preventDefault();
+                                    void submitMessage();
+                                }
+                            }}
+                            placeholder={filterCategory === 'all'
+                                ? 'Escreva uma atualização para a equipe…'
+                                : `Mensagem em ${CATEGORY_BY_ID.get(filterCategory)?.label ?? 'Geral'}…`}
+                            ref={inputRef}
+                            value={inputValue}
+                        />
+                        <div className="mt-1.5 flex items-center justify-between gap-2 border-t border-border/60 pt-1.5">
+                            <div className="flex items-center gap-1">
+                                <button
+                                    className="inline-flex h-7 touch-manipulation items-center gap-1.5 rounded-md px-2 text-[11px] font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                                    onClick={openMentions}
+                                    type="button"
+                                >
+                                    <AtSign aria-hidden="true" className="h-3.5 w-3.5" />
+                                    Mencionar
+                                </button>
+                                {inputValue.length > 3500 ? (
+                                    <span className="text-[10px] tabular-nums text-muted-foreground">
+                                        {inputValue.length}/{MESSAGE_LIMIT}
+                                    </span>
+                                ) : null}
+                            </div>
+                            <Button
+                                className="h-8 gap-1.5 rounded-lg bg-zinc-900 px-3.5 text-xs font-semibold text-white shadow-sm hover:bg-zinc-800 dark:bg-white dark:text-zinc-950 dark:hover:bg-zinc-200"
+                                disabled={isSubmitting}
+                                type="submit"
+                            >
+                                {isSubmitting ? (
+                                    <Loader2 aria-hidden="true" className="h-3.5 w-3.5 motion-safe:animate-spin" />
+                                ) : (
+                                    <Send aria-hidden="true" className="h-3.5 w-3.5" />
+                                )}
+                                {isSubmitting ? 'Enviando…' : 'Enviar'}
+                            </Button>
+                        </div>
                     </div>
                 </div>
             </form>

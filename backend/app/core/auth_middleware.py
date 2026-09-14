@@ -79,10 +79,15 @@ class CompanyMiddleware(BaseHTTPMiddleware):
                 current_time = time.time()
                 cached_user_entry = _user_auth_cache.get(email)
                 
+                user_nickname = None
+                user_image = None
+
                 if cached_user_entry and (current_time - cached_user_entry[0]) < CACHE_TTL:
                     # Usa os dados da memória RAM instantaneamente
                     cached_user = cached_user_entry[1]
                     real_user_id = cached_user["id"]
+                    user_nickname = cached_user.get("nickname")
+                    user_image = cached_user.get("image")
                 else:
                     # Vai até o Banco de Dados (Cloud) se não tiver no cache ou se expirou
                     async with SessionLocal() as db:
@@ -90,15 +95,20 @@ class CompanyMiddleware(BaseHTTPMiddleware):
                         # The legacy user.role_id column was retired. The
                         # organization access resolver is the only source of
                         # authorization data now.
-                        stmt = text('SELECT id, name FROM "user" WHERE email = :email')
+                        stmt = text('SELECT id, name, nickname, image FROM "user" WHERE email = :email')
                         result = await db.execute(stmt, {"email": email})
                         row = result.fetchone()
                         if row:
                             real_user_id = row[0]
-                            if not row[1] or row[1] == "Usuário":
+                            db_name = row[1]
+                            user_nickname = row[2]
+                            user_image = row[3]
+                            if not db_name or db_name == "Usuário":
                                 update_stmt = text("UPDATE \"user\" SET name = :name WHERE id = :id")
                                 await db.execute(update_stmt, {"name": name, "id": real_user_id})
                                 await db.commit()
+                            elif db_name and name == "Usuário":
+                                name = db_name
                             
                         else:
                             import uuid
@@ -123,6 +133,9 @@ class CompanyMiddleware(BaseHTTPMiddleware):
                     # Salva no Cache para as próximas requisições
                     _user_auth_cache[email] = (current_time, {
                         "id": real_user_id,
+                        "name": name,
+                        "nickname": user_nickname,
+                        "image": user_image,
                     })
 
                 # Only the explicit administrator identity is a technical
@@ -135,6 +148,9 @@ class CompanyMiddleware(BaseHTTPMiddleware):
                     "real_clerk_id": user_id, 
                     "email": email, 
                     "name": name,
+                    "nickname": user_nickname,
+                    "image": user_image,
+                    "avatar_base64": user_image,
                     "is_superuser": is_superuser,
                 }
             except Exception as e:

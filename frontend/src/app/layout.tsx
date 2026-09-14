@@ -6,6 +6,7 @@ import { SidebarProvider } from "@/providers/SidebarProvider";
 import { ThemeProvider } from "@/components/theme-provider";
 import { Toaster } from "@/components/ui/sonner";
 import { UserProvider } from "@/context/UserContext";
+import { PresenceProvider } from "@/context/PresenceContext";
 import MainLayoutWrapper from "@/components/layout/MainLayoutWrapper";
 
 import { CommandPaletteProvider } from "@/providers/CommandPaletteProvider";
@@ -97,12 +98,14 @@ export default function RootLayout({
               <ThemeCustomizerProvider>
                 <SidebarProvider>
                   <UserProvider>
-                    <CommandPaletteProvider>
-                      <MainLayoutWrapper>
-                        {children}
-                      </MainLayoutWrapper>
-                    </CommandPaletteProvider>
-                    <Toaster />
+                    <PresenceProvider>
+                      <CommandPaletteProvider>
+                        <MainLayoutWrapper>
+                          {children}
+                        </MainLayoutWrapper>
+                      </CommandPaletteProvider>
+                      <Toaster />
+                    </PresenceProvider>
                   </UserProvider>
                 </SidebarProvider>
               </ThemeCustomizerProvider>

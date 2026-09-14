@@ -1101,6 +1101,9 @@ async def list_mentionable_users(
             SELECT tm.user_id FROM team_members tm
             JOIN team_companies tc ON tc.team_id = tm.team_id
             WHERE tc.company_id = :company_id
+            UNION
+            SELECT otm.user_id FROM organization_team_memberships otm
+            WHERE otm.company_id = :company_id AND otm.is_active = TRUE
         )
         ORDER BY u.name ASC
     """)
