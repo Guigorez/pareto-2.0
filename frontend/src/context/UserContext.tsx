@@ -38,8 +38,12 @@ const DEFAULT_COMPANY_SLUG = 'novoon'
 
 interface DbUser {
   id?: string
+  name?: string
   is_superuser?: boolean
   permissions?: UserPermission[]
+  avatar_base64?: string | null
+  image?: string | null
+  nickname?: string | null
 }
 
 interface ProfileUpdate {
@@ -114,12 +118,16 @@ export function UserProvider({ children }: { children: React.ReactNode }) {
     const email = user.primaryEmailAddress?.emailAddress || "";
     if (email && !email.endsWith('@animoshop.com.br')) return null;
 
+    const resolvedAvatar = dbUser?.avatar_base64 || dbUser?.image || user.imageUrl || `https://ui-avatars.com/api/?name=${user.firstName}&background=random`;
+    const resolvedNickname = (user.unsafeMetadata?.nickname as string) || dbUser?.nickname || user.firstName || "Usuário";
+    const resolvedName = (user.unsafeMetadata?.name as string) || dbUser?.name || user.fullName || user.firstName || "Usuário";
+
     return {
       id: user.id,
-      name: (user.unsafeMetadata?.name as string) || user.fullName || user.firstName || "Usuário",
+      name: resolvedName,
       email: email,
-      avatar: user.imageUrl || `https://ui-avatars.com/api/?name=${user.firstName}&background=random`,
-      nickname: (user.unsafeMetadata?.nickname as string) || user.firstName || "Usuário",
+      avatar: resolvedAvatar,
+      nickname: resolvedNickname,
       language: (user.unsafeMetadata?.language as string) || 'pt-BR',
       currency: (user.unsafeMetadata?.currency as string) || 'BRL',
       timezone: (user.unsafeMetadata?.timezone as string) || 'America/Sao_Paulo',
@@ -199,6 +207,12 @@ export function UserProvider({ children }: { children: React.ReactNode }) {
             "X-User-Email": currentUser?.email
           }
         });
+        setDbUser((prev) => prev ? {
+          ...prev,
+          ...(data.avatar !== undefined ? { avatar_base64: data.avatar, image: data.avatar } : {}),
+          ...(data.name !== undefined ? { name: data.name } : {}),
+          ...(data.nickname !== undefined ? { nickname: data.nickname } : {}),
+        } : null);
       } catch (err) {
         console.error('Falha ao sincronizar perfil interno:', err);
         internalSuccess = false;

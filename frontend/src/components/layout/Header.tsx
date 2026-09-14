@@ -15,6 +15,7 @@ import {
 import { NotificationMenu } from "./NotificationMenu"
 import { ThemeCustomizer } from "./ThemeCustomizer"
 import { MarketSourcingHeaderTicker } from "./MarketSourcingHeaderTicker"
+import { OnlineUsersPresence } from "./OnlineUsersPresence"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import {
   DropdownMenu,
@@ -124,6 +125,9 @@ export function Header() {
         <div className="hidden md:block">
           <MarketSourcingHeaderTicker />
         </div>
+
+        {/* Online Members (Teams-style Facepile) */}
+        <OnlineUsersPresence />
 
         {/* Notifications */}
         <NotificationMenu />

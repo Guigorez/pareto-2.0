@@ -59,8 +59,24 @@ async def ensure_columns():
             print(f"Error ensuring columns: {e}")
 
 @router.get("/me")
-async def get_me(user: dict = Depends(get_current_user)):
-    return user
+async def get_me(
+    db: AsyncSession = Depends(get_db),
+    user: dict = Depends(get_current_user),
+):
+    user_data = dict(user)
+    if user.get("id"):
+        stmt = text('SELECT name, nickname, image as avatar_base64 FROM "user" WHERE id = :id')
+        res = await db.execute(stmt, {"id": user.get("id")})
+        row = res.mappings().first()
+        if row:
+            if row["avatar_base64"]:
+                user_data["avatar_base64"] = row["avatar_base64"]
+                user_data["image"] = row["avatar_base64"]
+            if row["nickname"]:
+                user_data["nickname"] = row["nickname"]
+            if row["name"] and user_data.get("name") in ("Usuário", None):
+                user_data["name"] = row["name"]
+    return user_data
 
 @router.get("/", response_model=List[MemberResponse])
 async def list_members(db: AsyncSession = Depends(get_db), _: dict = Depends(RequirePermission(PermissionsRegistry.PAGE_SYSTEM_SETTINGS, "can_view"))):

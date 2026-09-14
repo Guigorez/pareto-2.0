@@ -26,6 +26,7 @@ import {
 } from 'lucide-react'
 import { toast } from 'sonner'
 
+import { usePresence } from '@/context/PresenceContext'
 import { useMembers } from '@/hooks/use-members'
 import { useCreateTeam, useTeams } from '@/hooks/use-teams'
 import {
@@ -502,6 +503,7 @@ function FormActions({ onCancel, pending }: { onCancel: () => void; pending: boo
 }
 
 export function OrganizationAccessSettings() {
+  const { isUserOnline } = usePresence()
   const membersQuery = useMembers()
   const teamsQuery = useTeams()
   const createTeam = useCreateTeam()
@@ -1186,8 +1188,24 @@ export function OrganizationAccessSettings() {
                         )}
                       >
                         <div className="flex items-center gap-3 min-w-0 flex-1">
-                          <div className="flex size-9 shrink-0 items-center justify-center rounded-full bg-muted border border-border text-xs font-mono font-bold text-foreground">
-                            {initials(member.full_name)}
+                          <div className="relative shrink-0">
+                            <div className="flex size-9 items-center justify-center rounded-full bg-muted border border-border text-xs font-mono font-bold text-foreground overflow-hidden">
+                              {member.avatar_base64 ? (
+                                <img
+                                  src={member.avatar_base64}
+                                  alt={member.full_name || member.email}
+                                  className="size-full object-cover"
+                                />
+                              ) : (
+                                initials(member.full_name)
+                              )}
+                            </div>
+                            {isUserOnline(member.id) && (
+                              <span
+                                className="absolute -bottom-0.5 -right-0.5 size-2.5 rounded-full bg-emerald-500 ring-2 ring-card"
+                                title="Online agora"
+                              />
+                            )}
                           </div>
                           <div className="min-w-0 flex-1 space-y-1">
                             <div className="flex flex-wrap items-center gap-2">
@@ -1199,9 +1217,16 @@ export function OrganizationAccessSettings() {
                                   {primaryFunctionName}
                                 </Badge>
                               )}
-                              <span className="inline-flex items-center px-1.5 py-0.2 rounded-full text-[9px] font-medium bg-emerald-500/10 text-emerald-600 border border-emerald-500/20">
-                                Ativo
-                              </span>
+                              {isUserOnline(member.id) ? (
+                                <span className="inline-flex items-center gap-1 px-1.5 py-0.2 rounded-full text-[9px] font-medium bg-emerald-500/10 text-emerald-600 border border-emerald-500/20">
+                                  <span className="size-1.5 rounded-full bg-emerald-500 animate-pulse" />
+                                  Online
+                                </span>
+                              ) : (
+                                <span className="inline-flex items-center px-1.5 py-0.2 rounded-full text-[9px] font-medium bg-muted text-muted-foreground border border-border/50">
+                                  Offline
+                                </span>
+                              )}
                             </div>
                             <div className="flex flex-wrap items-center gap-1.5">
                               <span className="truncate text-[11px] text-muted-foreground mr-1">
@@ -1323,9 +1348,30 @@ export function OrganizationAccessSettings() {
             <Card className="overflow-hidden">
               <CardHeader className="border-b border-border/70 bg-muted/15">
                 <div className="flex items-start justify-between gap-4">
-                  <div>
-                    <CardTitle className="text-base">Mapa de {selectedMember.full_name || selectedMember.email}</CardTitle>
-                    <CardDescription className="mt-1">Atribuições novas têm origem, período e auditoria próprios.</CardDescription>
+                  <div className="flex items-center gap-3">
+                    <div className="relative shrink-0">
+                      <div className="flex size-10 items-center justify-center rounded-full bg-muted border border-border text-xs font-mono font-bold text-foreground overflow-hidden">
+                        {selectedMember.avatar_base64 ? (
+                          <img
+                            src={selectedMember.avatar_base64}
+                            alt={selectedMember.full_name || selectedMember.email}
+                            className="size-full object-cover"
+                          />
+                        ) : (
+                          initials(selectedMember.full_name)
+                        )}
+                      </div>
+                      {isUserOnline(selectedMember.id) && (
+                        <span
+                          className="absolute -bottom-0.5 -right-0.5 size-3 rounded-full bg-emerald-500 ring-2 ring-card"
+                          title="Online agora"
+                        />
+                      )}
+                    </div>
+                    <div>
+                      <CardTitle className="text-base">Mapa de {selectedMember.full_name || selectedMember.email}</CardTitle>
+                      <CardDescription className="mt-0.5">Atribuições novas têm origem, período e auditoria próprios.</CardDescription>
+                    </div>
                   </div>
                   <Button type="button" variant="ghost" size="icon" className="size-8" onClick={() => setSelectedMemberId(undefined)} aria-label="Fechar mapa"><X className="size-4" /></Button>
                 </div>
@@ -1445,8 +1491,18 @@ export function OrganizationAccessSettings() {
                           Liderança
                         </span>
                         <div className="flex items-center gap-1.5 mt-1 truncate">
-                          <div className="w-4 h-4 rounded-full bg-muted text-[9px] font-mono font-bold flex items-center justify-center shrink-0 border border-border">
-                            {leader ? initials(leader.full_name) : '—'}
+                          <div className="size-4 rounded-full bg-muted text-[9px] font-mono font-bold flex items-center justify-center shrink-0 border border-border overflow-hidden">
+                            {leader?.avatar_base64 ? (
+                              <img
+                                src={leader.avatar_base64}
+                                alt={leader.full_name || 'Líder'}
+                                className="size-full object-cover"
+                              />
+                            ) : leader ? (
+                              initials(leader.full_name)
+                            ) : (
+                              '—'
+                            )}
                           </div>
                           <span className="font-medium text-foreground truncate text-xs">
                             {leader?.full_name || 'A definir'}
@@ -1463,10 +1519,18 @@ export function OrganizationAccessSettings() {
                             {teamMembers.slice(0, 3).map((tm, idx) => (
                               <div
                                 key={idx}
-                                className="inline-block h-5 w-5 rounded-full ring-1 ring-background bg-muted text-[9px] font-mono font-bold flex items-center justify-center text-foreground"
+                                className="inline-block size-5 rounded-full ring-1 ring-background bg-muted text-[9px] font-mono font-bold flex items-center justify-center text-foreground overflow-hidden"
                                 title={tm?.full_name ? tm.full_name : undefined}
                               >
-                                {initials(tm?.full_name || '')}
+                                {tm?.avatar_base64 ? (
+                                  <img
+                                    src={tm.avatar_base64}
+                                    alt={tm.full_name || ''}
+                                    className="size-full object-cover"
+                                  />
+                                ) : (
+                                  initials(tm?.full_name || '')
+                                )}
                               </div>
                             ))}
                           </div>

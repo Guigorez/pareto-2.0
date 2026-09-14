@@ -243,11 +243,13 @@ from app.modules.auth.router_members import router as members_router
 from app.modules.auth.router_teams import router as teams_router
 from app.modules.organization.router import router as organization_router
 from app.modules.admin.router_companies import router as admin_companies_router
+from app.modules.presence.router import router as presence_router
 
 app.include_router(auth_companies_router, prefix=f"{settings.API_V1_STR}/auth", tags=["Auth Companies"])
 app.include_router(members_router, prefix=f"{settings.API_V1_STR}/members", tags=["Members"])
 app.include_router(teams_router, prefix=f"{settings.API_V1_STR}/teams", tags=["Teams"])
 app.include_router(organization_router, prefix=f"{settings.API_V1_STR}/organization", tags=["Organization & Access"])
+app.include_router(presence_router, prefix=f"{settings.API_V1_STR}/presence", tags=["Presence"])
 app.include_router(admin_companies_router, prefix=f"{settings.API_V1_STR}/admin/companies", tags=["Admin Companies"])
 app.include_router(config_router, prefix=f"{settings.API_V1_STR}/config", tags=["Configuration"])
 app.include_router(search_router, prefix=f"{settings.API_V1_STR}/search", tags=["Search"])

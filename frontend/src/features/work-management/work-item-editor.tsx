@@ -22,6 +22,7 @@ import { toast } from "sonner"
 
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
@@ -104,6 +105,16 @@ function activityLabel(eventType: string): string {
     daily_plan_schedule_updated: "Bloco de execução agendado",
   }
   return labels[eventType] ?? "Atividade registrada"
+}
+
+function getInitials(name: string): string {
+  return name
+    .split(" ")
+    .map((part) => part[0])
+    .filter(Boolean)
+    .slice(0, 2)
+    .join("")
+    .toUpperCase()
 }
 
 function EditorForm({ item, boardId, initialStatus, initialScope, allowedScopes, teams, tagDefinitions = [], statusCounts, supervisorsEnabled, onOpenChange }: EditorFormProps) {
@@ -814,6 +825,10 @@ function EditorForm({ item, boardId, initialStatus, initialScope, allowedScopes,
                       checked={assignedUserIds.includes(assignee.id)}
                       onCheckedChange={(checked) => setAssignedUserIds((current) => checked === true ? [...new Set([...current, assignee.id])] : current.filter((id) => id !== assignee.id))}
                     />
+                    <Avatar className="size-5 shrink-0">
+                      <AvatarImage src={assignee.avatar} alt={assignee.name} />
+                      <AvatarFallback className="text-[8px] font-semibold">{getInitials(assignee.name)}</AvatarFallback>
+                    </Avatar>
                     <span className="min-w-0 truncate">{assignee.name}</span>
                   </label>
                 ))}
@@ -827,7 +842,15 @@ function EditorForm({ item, boardId, initialStatus, initialScope, allowedScopes,
           <div className="space-y-2 rounded-lg border border-border bg-muted/15 p-3">
             <p className="text-xs font-semibold text-foreground">Responsáveis adicionais</p>
             <div className="flex flex-wrap gap-1.5">
-              {item.assignees.filter((assignee) => assignee.id !== actorId && assignee.role !== "supervisor").map((assignee) => <span key={assignee.id} className="rounded-md border border-border bg-card px-2 py-1 text-[11px] text-muted-foreground">{assignee.name}</span>)}
+              {item.assignees.filter((assignee) => assignee.id !== actorId && assignee.role !== "supervisor").map((assignee) => (
+                <span key={assignee.id} className="inline-flex items-center gap-1.5 rounded-md border border-border bg-card px-2 py-1 text-[11px] text-muted-foreground">
+                  <Avatar className="size-4 shrink-0">
+                    <AvatarImage src={assignee.avatar} alt={assignee.name} />
+                    <AvatarFallback className="text-[7px] font-semibold">{getInitials(assignee.name)}</AvatarFallback>
+                  </Avatar>
+                  {assignee.name}
+                </span>
+              ))}
             </div>
             <p className="text-[11px] text-muted-foreground">Você pode acompanhar a demanda, mas não tem autoridade para redistribuí-la.</p>
           </div>
