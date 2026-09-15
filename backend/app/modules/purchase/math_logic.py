@@ -165,6 +165,13 @@ def calculate_operation_math(all_items: list, op, configs: dict, usd_rate: float
     magalu_fixed = get_cfg_float('marketplace_MAGALU_fixed_cost', 0.00)
     magalu_share = get_cfg_rate('marketplace_MAGALU_share', 0.05)
 
+    # 5. Site
+    site_comm = get_cfg_rate('marketplace_SITE_commission', 0.05)
+    site_coupon = get_cfg_rate('marketplace_SITE_coupon', 0.00)
+    site_freight = get_cfg_rate('marketplace_SITE_freight', 0.00)
+    site_fixed = get_cfg_float('marketplace_SITE_fixed_cost', 0.00)
+    site_share = get_cfg_rate('marketplace_SITE_share', 0.00)
+
     # Legacy variables for compatibility
     cfg_shopee = shopee_comm
     cfg_shopee_fixed = shopee_fixed
@@ -176,6 +183,7 @@ def calculate_operation_math(all_items: list, op, configs: dict, usd_rate: float
         {"key": "mercado_livre", "name": "Mercado Livre", "commission": ml_comm, "coupon": ml_coupon, "freight": ml_freight, "fixed": ml_fixed, "share": ml_share},
         {"key": "amazon", "name": "Amazon", "commission": amazon_comm, "coupon": amazon_coupon, "freight": amazon_freight, "fixed": amazon_fixed, "share": amazon_share},
         {"key": "magalu", "name": "Magalu", "commission": magalu_comm, "coupon": magalu_coupon, "freight": magalu_freight, "fixed": magalu_fixed, "share": magalu_share},
+        {"key": "site", "name": "Site", "commission": site_comm, "coupon": site_coupon, "freight": site_freight, "fixed": site_fixed, "share": site_share},
     ]
     total_share = sum(ch["share"] for ch in channels_def)
     if total_share <= 0:
@@ -196,6 +204,8 @@ def calculate_operation_math(all_items: list, op, configs: dict, usd_rate: float
             "mercadolivre": "mercado_livre",
             "amazon": "amazon",
             "magalu": "magalu",
+            "site": "site",
+            "tray": "site",
         }
         for k, v in configs.items():
             if k.startswith("marketplace_") and k.endswith("_commission_rules") and v:

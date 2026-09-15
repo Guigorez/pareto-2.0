@@ -159,6 +159,7 @@ export function calcMarketplaceMargins(
         'MELI': 'ML',
         'SHOP': 'SHOPEE',
         'MGL': 'MAGALU',
+        'SITE': 'SITE',
     }
 
     return marketplaces.map(mp => {

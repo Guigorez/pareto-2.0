@@ -89,6 +89,8 @@ MARKETPLACE_CHANNEL_TOKENS = (
     "MAGALU",
     "MADEIRA MADEIRA",
     "VIA VAREJO",
+    "SITE",
+    "TRAY",
 )
 
 
@@ -159,7 +161,9 @@ class DREService:
 
     @staticmethod
     def _normalize_channel_name(channel: Optional[str]) -> str:
-        return (channel or "").upper().replace(" ANIMO SHOP", "").strip()
+        from app.modules.sales.margin_engine import normalize_channel_for_config
+        clean = (channel or "").upper().replace(" ANIMO SHOP", "").replace(" ANIMO FILIAL", "").strip()
+        return normalize_channel_for_config(clean)
 
     @staticmethod
     def _is_marketplace_channel(channel: Optional[str]) -> bool:

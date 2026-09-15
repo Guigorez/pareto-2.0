@@ -333,7 +333,7 @@ export function ProductDetailModal({ item, exchangeRate, open, onOpenChange, onS
                                                 </tr>
                                             </thead>
                                             <tbody className="divide-y divide-border/60 font-mono text-xs">
-                                                {['ponderado', 'shopee', 'mercado_livre', 'amazon', 'magalu'].map(ckey => {
+                                                {['ponderado', 'shopee', 'mercado_livre', 'amazon', 'magalu', 'site'].map(ckey => {
                                                     const m = item.channel_metrics?.[ckey];
                                                     if (!m) return null;
                                                     const isPonderado = ckey === 'ponderado';
@@ -353,7 +353,8 @@ export function ProductDetailModal({ item, exchangeRate, open, onOpenChange, onS
                                                                     ckey === 'ponderado' ? "bg-primary" :
                                                                     ckey === 'shopee' ? "bg-orange-500" :
                                                                     ckey === 'mercado_livre' ? "bg-amber-400" :
-                                                                    ckey === 'amazon' ? "bg-sky-500" : "bg-blue-600"
+                                                                    ckey === 'amazon' ? "bg-sky-500" :
+                                                                    ckey === 'magalu' ? "bg-blue-600" : "bg-emerald-600"
                                                                 )} />
                                                                 <span className={cn(isPonderado && "font-bold")}>{m.channel_name}</span>
                                                             </td>

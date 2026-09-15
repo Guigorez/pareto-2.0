@@ -3,13 +3,18 @@ import { NextResponse } from "next/server";
 
 const isPublicRoute = createRouteMatcher(["/login(.*)", "/api/webhooks(.*)"]);
 
-export default clerkMiddleware(async (auth, request) => {
-  if (!isPublicRoute(request)) {
-    await auth.protect();
-  }
+export default clerkMiddleware(
+  async (auth, request) => {
+    if (!isPublicRoute(request)) {
+      await auth.protect();
+    }
 
-  return NextResponse.next();
-});
+    return NextResponse.next();
+  },
+  {
+    clockSkewInMs: 60_000,
+  }
+);
 
 export const config = {
   matcher: [

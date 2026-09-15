@@ -54,6 +54,7 @@ const MARKETPLACE_STYLES: Record<string, { color: string; border: string; bg: st
   magalu: { color: "text-blue-600 dark:text-blue-400", border: "border-blue-500/20", bg: "bg-blue-500/10", dot: "bg-blue-500" },
   olist: { color: "text-indigo-600 dark:text-indigo-400", border: "border-indigo-500/20", bg: "bg-indigo-500/10", dot: "bg-indigo-500" },
   madeira_madeira: { color: "text-emerald-600 dark:text-emerald-400", border: "border-emerald-500/20", bg: "bg-emerald-500/10", dot: "bg-emerald-500" },
+  site: { color: "text-teal-600 dark:text-teal-400", border: "border-teal-500/20", bg: "bg-teal-500/10", dot: "bg-teal-500" },
 };
 
 export default function MarketplacePage() {

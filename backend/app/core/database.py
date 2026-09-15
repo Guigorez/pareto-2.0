@@ -500,6 +500,8 @@ async def init_db():
             {"key": "logistics_fixed_per_item", "value": "1.60", "description": "Custo logístico variável por item (ex: R$ 1,60 p/ picking)"},
             {"key": "fixed_cost_unit", "value": "5.0", "description": "Custo Fixo por Unidade (R$)"},
             {"key": "freight_unit", "value": "8.91", "description": "Frete Médio por Unidade (R$)"},
+            {"key": "marketplace_SITE_commission", "value": "5.0", "description": "Comissão base canal Site (ex: 5%)"},
+            {"key": "marketplace_SITE_freight", "value": "0.0", "description": "Frete canal Site (ex: 0%)"},
         ]
         
         for company in active_companies:

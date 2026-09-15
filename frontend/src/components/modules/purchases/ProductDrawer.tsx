@@ -304,10 +304,10 @@ export function ProductDrawer({ container, allContainers = [], open, onClose, on
                                         <span className="text-[11px] font-bold text-slate-700 uppercase tracking-wider">
                                             Performance por Marketplace
                                         </span>
-                                        <span className="text-[10px] text-slate-400">4 canais + ponderado</span>
+                                        <span className="text-[10px] text-slate-400">5 canais + ponderado</span>
                                     </div>
                                     <div className="grid grid-cols-1 gap-1.5">
-                                        {['ponderado', 'shopee', 'mercado_livre', 'amazon', 'magalu'].map(ckey => {
+                                        {['ponderado', 'shopee', 'mercado_livre', 'amazon', 'magalu', 'site'].map(ckey => {
                                             const m = viewingItem.channel_metrics?.[ckey];
                                             if (!m) return null;
                                             const isPonderado = ckey === 'ponderado';
@@ -327,7 +327,8 @@ export function ProductDrawer({ container, allContainers = [], open, onClose, on
                                                             ckey === 'ponderado' ? "bg-indigo-600" :
                                                             ckey === 'shopee' ? "bg-orange-500" :
                                                             ckey === 'mercado_livre' ? "bg-yellow-500" :
-                                                            ckey === 'amazon' ? "bg-sky-600" : "bg-blue-600"
+                                                            ckey === 'amazon' ? "bg-sky-600" :
+                                                            ckey === 'magalu' ? "bg-blue-600" : "bg-emerald-600"
                                                         )} />
                                                         <span className="font-semibold">{m.channel_name}</span>
                                                         <span className="text-[10px] text-slate-400">

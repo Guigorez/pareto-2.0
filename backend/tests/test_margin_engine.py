@@ -18,6 +18,10 @@ def test_normalize_channel_for_config():
     assert normalize_channel_for_config("MERCADOLIVRE") == "ML"
     assert normalize_channel_for_config("SHOPEE") == "SHOPEE"
     assert normalize_channel_for_config("MAGALU") == "MAGALU"
+    assert normalize_channel_for_config("SITE") == "SITE"
+    assert normalize_channel_for_config("SITE NOVO ON") == "SITE"
+    assert normalize_channel_for_config("SITE NOVOON") == "SITE"
+    assert normalize_channel_for_config("TRAY") == "SITE"
 
 
 def test_resolve_commission_rule_with_brackets():

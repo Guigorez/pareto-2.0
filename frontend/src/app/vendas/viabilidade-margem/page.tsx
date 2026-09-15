@@ -12,6 +12,8 @@ import {
   ChevronDown, 
   SlidersHorizontal,
   Scale,
+  Truck,
+  X,
 } from "lucide-react"
 import { Input } from "@/components/ui/input"
 import { Button } from "@/components/ui/button"
@@ -24,6 +26,7 @@ import { useProductProfileCatalog } from "@/hooks/use-product-profile"
 import { useFinancialConfigs, useMarketplaceConfigs } from "@/hooks/use-app-config"
 import { PageShell, PageHeader } from "@/components/layout/page"
 import { MarginBadge } from "@/components/ui/margin-badge"
+import { ShippingCalculatorModal } from "@/components/modules/shipping/ShippingCalculatorModal"
 
 const formatCurrency = (val: number) => new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(val)
 
@@ -33,6 +36,7 @@ const MARKETPLACE_OPTIONS = [
   { id: 'SHOPEE', label: 'Shopee', logo: '/logos/shopee.svg', activeStyles: 'bg-orange-500/10 dark:bg-orange-500/20 border-orange-500 text-orange-900 dark:text-orange-200 ring-2 ring-orange-500/30 font-bold', bg: 'hover:border-orange-500' },
   { id: 'AMAZON', label: 'Amazon', logo: '/logos/amazon.svg', activeStyles: 'bg-amber-500/10 dark:bg-amber-500/20 border-amber-500 text-amber-900 dark:text-amber-200 ring-2 ring-amber-500/30 font-bold', bg: 'hover:border-amber-500' },
   { id: 'MAGALU', label: 'Magalu', logo: '/logos/magalu.svg', activeStyles: 'bg-blue-500/10 dark:bg-blue-500/20 border-blue-500 text-blue-900 dark:text-blue-200 ring-2 ring-blue-500/30 font-bold', bg: 'hover:border-blue-500' },
+  { id: 'SITE', label: 'Site', logo: '/logos/site.svg', activeStyles: 'bg-emerald-500/10 dark:bg-emerald-500/20 border-emerald-500 text-emerald-900 dark:text-emerald-200 ring-2 ring-emerald-500/30 font-bold', bg: 'hover:border-emerald-500' },
 ] as const
 
 export default function RevenueCalculatorPage() {
@@ -44,7 +48,7 @@ export default function RevenueCalculatorPage() {
   const [taxCreditOverride, setTaxCreditOverride] = useState<number | null>(null)
   const [ads, setAds] = useState<number>(500)
   const [otherCosts, setOtherCosts] = useState<number>(100)
-  const [marketplace, setMarketplace] = useState<'GERAL' | 'ML' | 'SHOPEE' | 'AMAZON' | 'MAGALU'>('GERAL')
+  const [marketplace, setMarketplace] = useState<'GERAL' | 'ML' | 'SHOPEE' | 'AMAZON' | 'MAGALU' | 'SITE'>('GERAL')
   const [isCompareMode, setIsCompareMode] = useState(false)
   const [inputType, setInputType] = useState<'price' | 'margin'>('price')
   const [marginInput, setMarginInput] = useState<number>(20)
@@ -73,9 +77,28 @@ export default function RevenueCalculatorPage() {
       return taxCreditMap[skuToLook] ?? 0
   }, [selectedSku, inventory, taxCreditMap])
 
+  const selectedProfile = useMemo(() => {
+      if (!selectedSku) return null
+      const currentItem = inventory.find(i => i.material_id.toString() === selectedSku)
+      const skuToLook = currentItem?.sku?.trim() || selectedSku
+      const nameToLook = (productName || currentItem?.product_name || "").trim().toLowerCase()
+
+      return (
+        catalogData.find(c => c.product_sku?.trim() === skuToLook) ||
+        catalogData.find(c => c.product_sku?.trim().toLowerCase() === skuToLook.toLowerCase()) ||
+        catalogData.find(c => nameToLook && c.erp_name?.trim().toLowerCase() === nameToLook) ||
+        catalogData.find(c => nameToLook && c.erp_name?.trim().toLowerCase().includes(nameToLook))
+      )
+  }, [selectedSku, inventory, catalogData, productName])
+
   const effectiveTaxCredit = selectedSku
       ? (taxCreditOverride ?? selectedTaxCredit ?? 0)
       : taxCredit
+
+  // Estado para cotação e frete customizado (ex: Correios)
+  const [shippingModalOpen, setShippingModalOpen] = useState(false)
+  const [customFreightPerUnit, setCustomFreightPerUnit] = useState<number | null>(null)
+  const [selectedFreightName, setSelectedFreightName] = useState<string | null>(null)
   
   // Helper para resolver taxas de qualquer marketplace
   const getMarketplaceRates = useCallback((mkt: string) => {
@@ -100,6 +123,7 @@ export default function RevenueCalculatorPage() {
         case 'SHOPEE': comm = 0.18; break;
         case 'AMAZON': comm = 0.12; break;
         case 'MAGALU': comm = 0.15; break;
+        case 'SITE': comm = 0.05; break;
       }
     }
 
@@ -118,11 +142,13 @@ export default function RevenueCalculatorPage() {
     const totalCmv = cmv * volume
     const logisticsCost = volume * logisticsPerUnit
     const totalTaxCredit = effectiveTaxCredit * volume
-    const fixedCosts = totalCmv + logisticsCost - totalTaxCredit + ads + otherCosts
-    const divisor = 1 - commissionRate - freightRate - taxRate - targetMargin
+    const customFreightTotal = customFreightPerUnit !== null ? customFreightPerUnit * volume : 0
+    const fixedCosts = totalCmv + logisticsCost - totalTaxCredit + ads + otherCosts + customFreightTotal
+    const activeFreightRate = customFreightPerUnit !== null ? 0 : freightRate
+    const divisor = 1 - commissionRate - activeFreightRate - taxRate - targetMargin
 
     return divisor > 0 ? (fixedCosts / divisor) / volume : price
-  }, [inputType, marginInput, volume, cmv, logisticsPerUnit, effectiveTaxCredit, ads, otherCosts, commissionRate, freightRate, taxRate, price])
+  }, [inputType, marginInput, volume, cmv, logisticsPerUnit, effectiveTaxCredit, ads, otherCosts, commissionRate, freightRate, taxRate, price, customFreightPerUnit])
 
   // Matemática do Simulador
   const simulation = useMemo(() => {
@@ -132,7 +158,7 @@ export default function RevenueCalculatorPage() {
     // Custos e Créditos
     const totalCmv = cmv * volume
     const commissionCost = grossRevenue * commissionRate
-    const freightCost = grossRevenue * freightRate
+    const freightCost = customFreightPerUnit !== null ? customFreightPerUnit * volume : grossRevenue * freightRate
     const logisticsCost = volume * logisticsPerUnit
     const taxCost = grossRevenue * taxRate
     const adsCost = ads
@@ -170,7 +196,7 @@ export default function RevenueCalculatorPage() {
       costPerUnit,
       profitPerUnit
     }
-  }, [calculatedPrice, volume, cmv, ads, otherCosts, commissionRate, freightRate, taxRate, logisticsPerUnit, effectiveTaxCredit])
+  }, [calculatedPrice, volume, cmv, ads, otherCosts, commissionRate, freightRate, taxRate, logisticsPerUnit, effectiveTaxCredit, customFreightPerUnit])
 
   return (
     <PageShell className="space-y-5 sm:space-y-6">
@@ -420,6 +446,57 @@ export default function RevenueCalculatorPage() {
                 </div>
               </div>
             </div>
+
+            {/* Frete Unitário & Cotação Correios */}
+            <div className="pt-3 border-t border-border space-y-2">
+              <div className="flex items-center justify-between">
+                <Label className="text-[11px] font-semibold text-foreground flex items-center gap-1.5">
+                  <Truck className="w-3.5 h-3.5 text-primary" />
+                  Frete por Envio
+                </Label>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setShippingModalOpen(true)}
+                  className="h-6 px-2 text-[10px] font-bold text-primary hover:bg-primary/10 border-primary/30 gap-1 cursor-pointer shadow-2xs"
+                >
+                  <Truck className="w-3 h-3" />
+                  Calcular Correios
+                </Button>
+              </div>
+
+              {customFreightPerUnit !== null ? (
+                <div className="p-2.5 bg-amber-500/10 border border-amber-500/30 rounded-lg flex items-center justify-between text-xs">
+                  <div className="flex flex-col min-w-0">
+                    <span className="font-bold text-amber-900 dark:text-amber-200 truncate">
+                      {selectedFreightName || "Frete Correios"}
+                    </span>
+                    <span className="text-[10px] text-muted-foreground font-mono">
+                      {formatCurrency(customFreightPerUnit)}/un • Total: {formatCurrency(customFreightPerUnit * volume)}
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setCustomFreightPerUnit(null)
+                      setSelectedFreightName(null)
+                    }}
+                    className="p-1 hover:bg-amber-500/20 rounded text-muted-foreground hover:text-foreground cursor-pointer shrink-0 ml-2"
+                    title="Restaurar frete padrão do canal"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              ) : (
+                <div className="p-2 bg-muted/30 border border-border rounded-lg flex items-center justify-between text-xs text-muted-foreground">
+                  <span>Padrão do canal ({marketplace}):</span>
+                  <span className="font-mono font-bold text-foreground">
+                    {(freightRate * 100).toFixed(1)}% ({formatCurrency(calculatedPrice * freightRate)}/un)
+                  </span>
+                </div>
+              )}
+            </div>
           </div>
 
         </div>
@@ -555,8 +632,8 @@ export default function RevenueCalculatorPage() {
                   <span className="text-[10px] text-muted-foreground">Preço base: {formatCurrency(calculatedPrice)} ({volume} un)</span>
                 </div>
 
-                <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5">
-                  {['GERAL', 'ML', 'SHOPEE', 'AMAZON', 'MAGALU'].map(mkt => {
+                <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5">
+                  {['GERAL', 'ML', 'SHOPEE', 'AMAZON', 'MAGALU', 'SITE'].map(mkt => {
                     const { comm, fr } = getMarketplaceRates(mkt)
                     const gRev = volume * calculatedPrice
                     const cCost = gRev * comm
@@ -612,7 +689,13 @@ export default function RevenueCalculatorPage() {
             <div className="space-y-3.5 pt-1 text-xs">
               {[
                 { label: `Comissão do Canal (${(commissionRate * 100).toFixed(1)}%)`, value: simulation.commissionCost, color: "bg-rose-500" },
-                { label: `Frete Retido (${(freightRate * 100).toFixed(1)}%)`, value: simulation.freightCost, color: "bg-amber-500" },
+                { 
+                  label: customFreightPerUnit !== null 
+                    ? `Frete (${selectedFreightName || 'Correios'} - ${formatCurrency(customFreightPerUnit)}/un)` 
+                    : `Frete Retido (${(freightRate * 100).toFixed(1)}%)`, 
+                  value: simulation.freightCost, 
+                  color: "bg-amber-500" 
+                },
                 { label: `Tributos & Impostos (${(taxRate * 100).toFixed(1)}%)`, value: simulation.taxCost, color: "bg-orange-500" },
                 { label: 'Custo da Mercadoria (CMV)', value: simulation.totalCmv, color: "bg-zinc-600 dark:bg-zinc-400" },
                 { label: 'Investimento em Tráfego (ADS)', value: simulation.adsCost, color: "bg-blue-500" },
@@ -662,6 +745,23 @@ export default function RevenueCalculatorPage() {
         </div>
 
       </div>
+
+      {/* Modal de Cotação de Frete Correios */}
+      <ShippingCalculatorModal
+        open={shippingModalOpen}
+        onOpenChange={setShippingModalOpen}
+        productSku={selectedProfile?.product_sku || (inventory.find(i => i.material_id.toString() === selectedSku)?.sku) || selectedSku}
+        productName={productName || selectedProfile?.display_name || selectedProfile?.erp_name}
+        initialWeight={selectedProfile?.weight_kg}
+        initialLength={selectedProfile?.length_cm}
+        initialWidth={selectedProfile?.width_cm}
+        initialHeight={selectedProfile?.height_cm}
+        declaredValue={calculatedPrice}
+        onSelectFreight={(option) => {
+          setCustomFreightPerUnit(option.price)
+          setSelectedFreightName(option.service_name)
+        }}
+      />
 
     </PageShell>
   )

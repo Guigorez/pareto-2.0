@@ -253,7 +253,7 @@ export function ProfileSettings() {
                   id="profile_name"
                   value={name}
                   onChange={(e) => setName(e.target.value)}
-                  className="h-9 text-xs bg-muted/20 border-border/80 focus-visible:bg-background"
+                  className="h-9 text-xs"
                 />
               </div>
 
@@ -269,7 +269,7 @@ export function ProfileSettings() {
                     id="profile_nickname"
                     value={nickname}
                     onChange={(e) => setNickname(e.target.value)}
-                    className="h-9 text-xs pl-7 bg-muted/20 border-border/80 focus-visible:bg-background"
+                    className="h-9 text-xs pl-7"
                     placeholder="usuario"
                   />
                 </div>
@@ -284,7 +284,7 @@ export function ProfileSettings() {
                   type="email"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
-                  className="h-9 text-xs bg-muted/20 border-border/80 focus-visible:bg-background"
+                  className="h-9 text-xs"
                 />
               </div>
             </div>
@@ -403,7 +403,7 @@ export function ProfileSettings() {
                   value={oldPassword}
                   onChange={(e) => setOldPassword(e.target.value)}
                   placeholder="••••••••"
-                  className="h-9 text-xs bg-muted/20 border-border/80 focus-visible:bg-background font-mono"
+                  className="h-9 text-xs font-mono"
                 />
               </div>
 
@@ -417,7 +417,7 @@ export function ProfileSettings() {
                   value={newPassword}
                   onChange={(e) => setNewPassword(e.target.value)}
                   placeholder="Mínimo 6 caracteres"
-                  className="h-9 text-xs bg-muted/20 border-border/80 focus-visible:bg-background font-mono"
+                  className="h-9 text-xs font-mono"
                 />
               </div>
 
@@ -431,7 +431,7 @@ export function ProfileSettings() {
                   value={confirmPassword}
                   onChange={(e) => setConfirmPassword(e.target.value)}
                   placeholder="Repita a nova senha"
-                  className="h-9 text-xs bg-muted/20 border-border/80 focus-visible:bg-background font-mono"
+                  className="h-9 text-xs font-mono"
                 />
               </div>
             </div>

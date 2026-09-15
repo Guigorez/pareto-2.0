@@ -17,6 +17,10 @@ CHANNEL_CONFIG_MAP: Dict[str, str] = {
     "MERCADO LIVRE": "ML",
     "MERCADO": "ML",
     "MERCADOLIVRE": "ML",
+    "SITE": "SITE",
+    "SITE NOVO ON": "SITE",
+    "SITE NOVOON": "SITE",
+    "TRAY": "SITE",
 }
 
 EXCLUDED_SALE_STATUSES = (

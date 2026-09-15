@@ -1,5 +1,5 @@
 from datetime import datetime
-from typing import List, Optional
+from typing import Dict, List, Optional
 
 from pydantic import BaseModel
 from sqlalchemy import func
@@ -11,6 +11,7 @@ from app.modules.inventory.schemas import (
     ProductProfileCatalogItem,
     ProductProfileUpsert,
 )
+from app.modules.purchase.models import PurchaseItem
 from app.modules.sales.models import AdsProductGroup, AdsProductGroupItem
 
 
@@ -46,6 +47,39 @@ class ProductProfileService:
         group_items = session.execute(
             select(AdsProductGroupItem).where(AdsProductGroupItem.company_id == company_id)
         ).scalars().all()
+
+        # Fallback de dimensões e pesos do Catálogo de Compras (PurchaseItem)
+        purchase_items = session.execute(
+            select(PurchaseItem)
+            .where(PurchaseItem.company_id == company_id)
+            .where(PurchaseItem.product_sku.isnot(None))
+            .order_by(PurchaseItem.id.desc())
+        ).scalars().all()
+
+        purchase_specs_by_sku: Dict[str, dict] = {}
+        for p_item in purchase_items:
+            sku_key = (p_item.product_sku or "").strip()
+            if not sku_key or sku_key in purchase_specs_by_sku:
+                continue
+            qty_ctn = max(1, p_item.quantity_per_carton or 1)
+            wt_kg = None
+            if p_item.carton_gross_weight and p_item.carton_gross_weight > 0:
+                wt_kg = round(float(p_item.carton_gross_weight) / qty_ctn, 3)
+            elif p_item.unit_gross_weight and p_item.unit_gross_weight > 0:
+                wt_val = float(p_item.unit_gross_weight)
+                wt_kg = round(wt_val / 1000.0 if wt_val > 50 else wt_val, 3)
+
+            l_cm = float(p_item.carton_length) if p_item.carton_length and p_item.carton_length > 0 else None
+            w_cm = float(p_item.carton_width) if p_item.carton_width and p_item.carton_width > 0 else None
+            h_cm = round(float(p_item.carton_height) / qty_ctn, 2) if p_item.carton_height and p_item.carton_height > 0 else None
+
+            if wt_kg or l_cm or w_cm or h_cm:
+                purchase_specs_by_sku[sku_key] = {
+                    "weight_kg": wt_kg,
+                    "length_cm": l_cm,
+                    "width_cm": w_cm,
+                    "height_cm": h_cm,
+                }
 
         profiles_by_sku = {profile.product_sku.strip(): profile for profile in profiles}
         groups_by_id = {group.id: group for group in groups if group.id is not None}
@@ -84,16 +118,22 @@ class ProductProfileService:
                 if not any(search_term in value for value in haystacks if value):
                     continue
 
+            p_spec = purchase_specs_by_sku.get(sku, {})
+            eff_weight = profile.weight_kg if (profile and profile.weight_kg is not None and profile.weight_kg > 0) else p_spec.get("weight_kg")
+            eff_height = profile.height_cm if (profile and profile.height_cm is not None and profile.height_cm > 0) else p_spec.get("height_cm")
+            eff_width = profile.width_cm if (profile and profile.width_cm is not None and profile.width_cm > 0) else p_spec.get("width_cm")
+            eff_length = profile.length_cm if (profile and profile.length_cm is not None and profile.length_cm > 0) else p_spec.get("length_cm")
+
             catalog.append(
                 ProductProfileCatalogItem(
                     product_sku=sku,
                     erp_name=erp_name,
                     display_name=display_name,
                     image_url=profile.image_url if profile else None,
-                    weight_kg=profile.weight_kg if profile else None,
-                    height_cm=profile.height_cm if profile else None,
-                    width_cm=profile.width_cm if profile else None,
-                    length_cm=profile.length_cm if profile else None,
+                    weight_kg=eff_weight,
+                    height_cm=eff_height,
+                    width_cm=eff_width,
+                    length_cm=eff_length,
                     storage_cost_m2=profile.storage_cost_m2 if profile else None,
                     units_per_pallet=profile.units_per_pallet if profile else None,
                     supplier_name=profile.supplier_name if profile else None,
@@ -169,15 +209,40 @@ class ProductProfileService:
         erp_name = inv_row.product_name.strip() if inv_row else (profile.display_name or actual_sku)
         display_name = profile.display_name if profile and profile.display_name else None
         
+        # Fallback de dimensões do Catálogo de Compras
+        p_item = session.execute(
+            select(PurchaseItem)
+            .where(PurchaseItem.company_id == company_id)
+            .where(PurchaseItem.product_sku == actual_sku)
+            .order_by(PurchaseItem.id.desc())
+        ).scalars().first()
+
+        p_wt, p_l, p_w, p_h = None, None, None, None
+        if p_item:
+            qty_ctn = max(1, p_item.quantity_per_carton or 1)
+            if p_item.carton_gross_weight and p_item.carton_gross_weight > 0:
+                p_wt = round(float(p_item.carton_gross_weight) / qty_ctn, 3)
+            elif p_item.unit_gross_weight and p_item.unit_gross_weight > 0:
+                wt_val = float(p_item.unit_gross_weight)
+                p_wt = round(wt_val / 1000.0 if wt_val > 50 else wt_val, 3)
+            p_l = float(p_item.carton_length) if p_item.carton_length and p_item.carton_length > 0 else None
+            p_w = float(p_item.carton_width) if p_item.carton_width and p_item.carton_width > 0 else None
+            p_h = round(float(p_item.carton_height) / qty_ctn, 2) if p_item.carton_height and p_item.carton_height > 0 else None
+
+        eff_weight = profile.weight_kg if (profile and profile.weight_kg is not None and profile.weight_kg > 0) else p_wt
+        eff_height = profile.height_cm if (profile and profile.height_cm is not None and profile.height_cm > 0) else p_h
+        eff_width = profile.width_cm if (profile and profile.width_cm is not None and profile.width_cm > 0) else p_w
+        eff_length = profile.length_cm if (profile and profile.length_cm is not None and profile.length_cm > 0) else p_l
+
         return ProductProfileCatalogItem(
             product_sku=actual_sku,
             erp_name=erp_name,
             display_name=display_name,
             image_url=profile.image_url if profile else None,
-            weight_kg=profile.weight_kg if profile else None,
-            height_cm=profile.height_cm if profile else None,
-            width_cm=profile.width_cm if profile else None,
-            length_cm=profile.length_cm if profile else None,
+            weight_kg=eff_weight,
+            height_cm=eff_height,
+            width_cm=eff_width,
+            length_cm=eff_length,
             storage_cost_m2=profile.storage_cost_m2 if profile else None,
             units_per_pallet=profile.units_per_pallet if profile else None,
             supplier_name=profile.supplier_name if profile else None,

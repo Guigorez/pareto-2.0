@@ -54,6 +54,9 @@ function getChannelBadgeStyle(channelName: string) {
     if (upper.includes('MAGALU') || upper.includes('MGL')) {
         return 'bg-blue-500/10 text-blue-700 dark:text-blue-400 border-blue-500/20'
     }
+    if (upper.includes('SITE') || upper.includes('TRAY')) {
+        return 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border-emerald-500/20'
+    }
     return 'bg-muted/50 text-foreground border-border'
 }
 
@@ -75,6 +78,8 @@ function ChannelV1({
         'AMZN': 'AMAZON',
         'SHOP': 'SHOPEE',
         'MGL': 'MAGALU',
+        'SITE': 'SITE',
+        'TRAY': 'SITE',
     }
     const rawName = nameMap[rawNameRaw] || rawNameRaw
     const mkpConfig = marketplaceConfigs[rawName] || {}

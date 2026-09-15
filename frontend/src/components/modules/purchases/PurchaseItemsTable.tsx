@@ -5,7 +5,7 @@ import { Input } from '@/components/ui/input';
 import { ProductThumbnail } from '@/components/ui/product-thumbnail';
 import { cn } from '@/lib/utils';
 
-export type ActiveChannelKey = 'ponderado' | 'shopee' | 'mercado_livre' | 'amazon' | 'magalu';
+export type ActiveChannelKey = 'ponderado' | 'shopee' | 'mercado_livre' | 'amazon' | 'magalu' | 'site';
 
 interface ChannelOption {
     key: ActiveChannelKey;
@@ -19,6 +19,7 @@ const CHANNELS: ChannelOption[] = [
     { key: 'mercado_livre', label: 'Mercado Livre', shareBadge: '30% share' },
     { key: 'amazon', label: 'Amazon', shareBadge: '5% share' },
     { key: 'magalu', label: 'Magalu', shareBadge: '5% share' },
+    { key: 'site', label: 'Site', shareBadge: '0% share' },
 ];
 
 interface Props {

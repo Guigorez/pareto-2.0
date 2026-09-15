@@ -33,6 +33,7 @@ const MARKETPLACE_OPTIONS = [
     { id: 'SHOPEE', label: 'Shopee', logo: '/logos/shopee.svg', activeStyles: 'bg-orange-500/10 dark:bg-orange-500/20 border-orange-500 text-orange-900 dark:text-orange-200 ring-2 ring-orange-500/30 font-bold', bg: 'hover:border-orange-500' },
     { id: 'AMAZON', label: 'Amazon', logo: '/logos/amazon.svg', activeStyles: 'bg-amber-500/10 dark:bg-amber-500/20 border-amber-500 text-amber-900 dark:text-amber-200 ring-2 ring-amber-500/30 font-bold', bg: 'hover:border-amber-500' },
     { id: 'MAGALU', label: 'Magalu', logo: '/logos/magalu.svg', activeStyles: 'bg-blue-500/10 dark:bg-blue-500/20 border-blue-500 text-blue-900 dark:text-blue-200 ring-2 ring-blue-500/30 font-bold', bg: 'hover:border-blue-500' },
+    { id: 'SITE', label: 'Site', logo: '/logos/site.svg', activeStyles: 'bg-emerald-500/10 dark:bg-emerald-500/20 border-emerald-500 text-emerald-900 dark:text-emerald-200 ring-2 ring-emerald-500/30 font-bold', bg: 'hover:border-emerald-500' },
 ] as const
 
 interface GoalMarginSimulatorProps {
@@ -70,6 +71,7 @@ export function GoalMarginSimulator({
         if (id === 'SHOPEE' || id === 'SHOP' || id === 'SHO') return 'SHOPEE'
         if (id === 'AMAZON' || id === 'AMZN' || id === 'AMZ') return 'AMAZON'
         if (id === 'MAGALU' || id === 'MGL') return 'MAGALU'
+        if (id === 'SITE') return 'SITE'
         return 'GERAL'
     }, [initialMarketplaceId])
 
@@ -81,7 +83,7 @@ export function GoalMarginSimulator({
     const [taxCreditOverride, setTaxCreditOverride] = useState<number | null>(null)
     const [ads, setAds] = useState<number>(0)
     const [otherCosts, setOtherCosts] = useState<number>(0)
-    const [marketplace, setMarketplace] = useState<'GERAL' | 'ML' | 'SHOPEE' | 'AMAZON' | 'MAGALU'>(initialMkt)
+    const [marketplace, setMarketplace] = useState<'GERAL' | 'ML' | 'SHOPEE' | 'AMAZON' | 'MAGALU' | 'SITE'>(initialMkt)
     const [isCompareMode, setIsCompareMode] = useState(false)
     const [inputType, setInputType] = useState<'price' | 'margin'>('margin')
     const [marginInput, setMarginInput] = useState<number>(currentMargin)
@@ -155,6 +157,7 @@ export function GoalMarginSimulator({
                 case 'SHOPEE': comm = 0.18; break;
                 case 'AMAZON': comm = 0.12; break;
                 case 'MAGALU': comm = 0.15; break;
+                case 'SITE': comm = 0.05; break;
             }
         }
 
@@ -637,8 +640,8 @@ export function GoalMarginSimulator({
                                         </span>
                                     </div>
 
-                                    <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
-                                        {['GERAL', 'ML', 'SHOPEE', 'AMAZON', 'MAGALU'].map(mkt => {
+                                    <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2">
+                                        {['GERAL', 'ML', 'SHOPEE', 'AMAZON', 'MAGALU', 'SITE'].map(mkt => {
                                             const { comm, fr } = getMarketplaceRates(mkt)
                                             const gRev = volume * simulation.activePrice
                                             const cCost = gRev * comm

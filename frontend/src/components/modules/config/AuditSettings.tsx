@@ -265,7 +265,7 @@ export function AuditSettings() {
               value={filters.action}
               onChange={(event) => updateFilter("action", event.target.value)}
               placeholder="ex: finance.posting_updated"
-              className="h-8.5 text-xs bg-background"
+              className="h-8.5 text-xs bg-card"
             />
           </div>
 
@@ -276,7 +276,7 @@ export function AuditSettings() {
             <select
               value={filters.actor_type}
               onChange={(event) => updateFilter("actor_type", event.target.value)}
-              className="h-8.5 w-full rounded-md border border-input bg-background px-2.5 text-xs outline-none focus-visible:ring-2 focus-visible:ring-ring text-foreground"
+              className="h-8.5 w-full rounded-md border border-input bg-card px-2.5 text-xs outline-none focus-visible:ring-2 focus-visible:ring-ring text-foreground"
             >
               <option value="">Todos os atores</option>
               <option value="user">Usuário</option>
@@ -294,7 +294,7 @@ export function AuditSettings() {
             <select
               value={filters.outcome}
               onChange={(event) => updateFilter("outcome", event.target.value)}
-              className="h-8.5 w-full rounded-md border border-input bg-background px-2.5 text-xs outline-none focus-visible:ring-2 focus-visible:ring-ring text-foreground"
+              className="h-8.5 w-full rounded-md border border-input bg-card px-2.5 text-xs outline-none focus-visible:ring-2 focus-visible:ring-ring text-foreground"
             >
               <option value="">Todos os resultados</option>
               <option value="success">Sucesso</option>
@@ -311,7 +311,7 @@ export function AuditSettings() {
               value={filters.request_id}
               onChange={(event) => updateFilter("request_id", event.target.value)}
               placeholder="UUID ou ID da requisição"
-              className="h-8.5 text-xs font-mono bg-background"
+              className="h-8.5 text-xs font-mono bg-card"
             />
           </div>
         </div>
@@ -327,16 +327,16 @@ export function AuditSettings() {
           </Button>
         </div>
       ) : (
-        <div className="overflow-hidden rounded-xl border border-border">
+        <div className="overflow-hidden rounded-xl border border-border bg-card shadow-2xs">
           <Table>
             <TableHeader>
-              <TableRow className="bg-muted/30 hover:bg-muted/30">
-                <TableHead className="w-[220px]">Ação / Evento</TableHead>
-                <TableHead>Ator</TableHead>
-                <TableHead>Entidade</TableHead>
-                <TableHead>Resultado</TableHead>
-                <TableHead>Quando</TableHead>
-                <TableHead className="text-right">Request ID</TableHead>
+              <TableRow className="bg-muted/20 border-b border-border hover:bg-muted/20">
+                <TableHead className="w-[220px] text-[11px] font-semibold text-muted-foreground uppercase tracking-wider">Ação / Evento</TableHead>
+                <TableHead className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider">Ator</TableHead>
+                <TableHead className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider">Entidade</TableHead>
+                <TableHead className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider">Resultado</TableHead>
+                <TableHead className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider">Quando</TableHead>
+                <TableHead className="text-right text-[11px] font-semibold text-muted-foreground uppercase tracking-wider">Request ID</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
