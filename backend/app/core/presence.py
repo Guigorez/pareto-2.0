@@ -1,14 +1,14 @@
 """In-memory presence manager for real-time online user tracking.
 
-Tracks active user sessions per company/tenant, automatically expires inactive
-sessions after a configurable TTL, and supports multiple browser tabs/sessions
-per user.
+Tracks active user sessions across organizations/tenants, automatically
+transitions users to 'away' after 50 seconds of idle/background throttling,
+expires inactive sessions after 120 seconds, and supports multiple browser
+tabs/sessions per user.
 """
 
 from __future__ import annotations
 
 import asyncio
-from collections import defaultdict
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from typing import Any
@@ -16,12 +16,15 @@ from typing import Any
 from app.core.time import utcnow
 
 
-DEFAULT_PRESENCE_TTL_SECONDS = 45
+DEFAULT_PRESENCE_TTL_SECONDS = 120
+DEFAULT_AWAY_TIMEOUT_SECONDS = 50
 
 
 @dataclass
 class PresenceSession:
     session_id: str
+    company_id: int
+    company_slug: str | None
     last_seen: datetime
     status: str = "online"  # "online" | "away"
 
@@ -35,10 +38,14 @@ class UserPresence:
     avatar_base64: str | None
     sessions: dict[str, PresenceSession] = field(default_factory=dict)
 
-    def effective_status(self) -> str:
-        """User is 'online' if any session is 'online', otherwise 'away'."""
+    def effective_status(self, now: datetime) -> str:
+        """User is 'online' if any session was seen recently and status is 'online'.
+
+        If all sessions are older than AWAY_TIMEOUT or marked 'away', user is 'away'.
+        """
         for session in self.sessions.values():
-            if session.status == "online":
+            time_diff = (now - session.last_seen).total_seconds()
+            if session.status == "online" and time_diff <= DEFAULT_AWAY_TIMEOUT_SECONDS:
                 return "online"
         return "away"
 
@@ -47,57 +54,62 @@ class UserPresence:
             return utcnow()
         return max(s.last_seen for s in self.sessions.values())
 
-    def to_dict(self) -> dict[str, Any]:
+    def most_recent_company(self) -> tuple[int | None, str | None]:
+        if not self.sessions:
+            return None, None
+        latest = max(self.sessions.values(), key=lambda s: s.last_seen)
+        return latest.company_id, latest.company_slug
+
+    def to_dict(self, now: datetime | None = None) -> dict[str, Any]:
+        if now is None:
+            now = utcnow()
         last_seen = self.most_recent_seen()
+        comp_id, comp_slug = self.most_recent_company()
         return {
             "id": self.user_id,
             "name": self.name,
             "nickname": self.nickname,
             "email": self.email,
             "avatar_base64": self.avatar_base64,
-            "status": self.effective_status(),
+            "status": self.effective_status(now),
+            "company_id": comp_id,
+            "company_slug": comp_slug,
             "last_seen": last_seen.isoformat(),
         }
 
 
 class PresenceManager:
-    """Thread- and coroutine-safe in-memory presence tracking per company."""
+    """Thread- and coroutine-safe in-memory presence tracking."""
 
     def __init__(self, *, ttl_seconds: int = DEFAULT_PRESENCE_TTL_SECONDS) -> None:
         self._ttl = timedelta(seconds=ttl_seconds)
         self._lock = asyncio.Lock()
-        # Mapping: company_id -> { user_id -> UserPresence }
-        self._presence: dict[int, dict[str, UserPresence]] = defaultdict(dict)
+        # Mapping: user_id -> UserPresence
+        self._users: dict[str, UserPresence] = {}
 
-    def _prune_expired_sessions(self, company_id: int, now: datetime) -> None:
+    def _prune_expired(self, now: datetime) -> None:
         """Remove sessions that have not reported a heartbeat within TTL."""
-        company_users = self._presence.get(company_id)
-        if not company_users:
-            return
-
-        users_to_remove: list[str] = []
-        for user_id, user_pres in company_users.items():
-            expired_sessions = [
+        users_to_delete: list[str] = []
+        for user_id, user_pres in self._users.items():
+            expired = [
                 s_id
                 for s_id, sess in user_pres.sessions.items()
                 if now - sess.last_seen > self._ttl
             ]
-            for s_id in expired_sessions:
+            for s_id in expired:
                 user_pres.sessions.pop(s_id, None)
 
             if not user_pres.sessions:
-                users_to_remove.append(user_id)
+                users_to_delete.append(user_id)
 
-        for u_id in users_to_remove:
-            company_users.pop(u_id, None)
-
-        if not company_users:
-            self._presence.pop(company_id, None)
+        for u_id in users_to_delete:
+            self._users.pop(u_id, None)
 
     async def heartbeat(
         self,
         *,
         company_id: int,
+        company_slug: str | None,
         user_id: str,
         session_id: str,
         user_info: dict[str, Any],
@@ -108,11 +120,10 @@ class PresenceManager:
         clean_status = "away" if status == "away" else "online"
 
         async with self._lock:
-            self._prune_expired_sessions(company_id, now)
+            self._prune_expired(now)
 
-            company_users = self._presence[company_id]
-            if user_id not in company_users:
-                company_users[user_id] = UserPresence(
+            if user_id not in self._users:
+                self._users[user_id] = UserPresence(
                     user_id=user_id,
                     name=user_info.get("name") or "Usuário",
                     nickname=user_info.get("nickname"),
@@ -120,67 +131,69 @@ class PresenceManager:
                     avatar_base64=user_info.get("avatar_base64") or user_info.get("image"),
                 )
             else:
-                # Update metadata if newer values exist
-                user_pres = company_users[user_id]
+                user_pres = self._users[user_id]
+                # Keep metadata fresh
                 if user_info.get("name") and user_pres.name in ("Usuário", ""):
                     user_pres.name = user_info["name"]
-                if user_info.get("nickname") and not user_pres.nickname:
+                if user_info.get("nickname"):
                     user_pres.nickname = user_info["nickname"]
                 if user_info.get("avatar_base64"):
                     user_pres.avatar_base64 = user_info["avatar_base64"]
                 elif user_info.get("image") and not user_pres.avatar_base64:
                     user_pres.avatar_base64 = user_info["image"]
+                if user_info.get("email") and not user_pres.email:
+                    user_pres.email = user_info["email"]
 
-            user_pres = company_users[user_id]
+            user_pres = self._users[user_id]
             user_pres.sessions[session_id] = PresenceSession(
                 session_id=session_id,
+                company_id=company_id,
+                company_slug=company_slug,
                 last_seen=now,
                 status=clean_status,
             )
 
-            # Return list of active users sorted by status and name
-            active = [u.to_dict() for u in company_users.values()]
+            # Return list of active users sorted by status (online first) and name
+            active = [u.to_dict(now) for u in self._users.values()]
             active.sort(key=lambda x: (x["status"] != "online", (x["name"] or "").lower()))
             return active
 
     async def leave(
         self,
         *,
-        company_id: int,
         user_id: str,
         session_id: str | None = None,
     ) -> None:
         """Remove a specific session or entire user from presence."""
         async with self._lock:
-            company_users = self._presence.get(company_id)
-            if not company_users or user_id not in company_users:
+            if user_id not in self._users:
                 return
 
-            user_pres = company_users[user_id]
+            user_pres = self._users[user_id]
             if session_id:
                 user_pres.sessions.pop(session_id, None)
                 if not user_pres.sessions:
-                    company_users.pop(user_id, None)
+                    self._users.pop(user_id, None)
             else:
-                company_users.pop(user_id, None)
+                self._users.pop(user_id, None)
 
-            if not company_users:
-                self._presence.pop(company_id, None)
-
-    async def get_active_users(self, company_id: int) -> list[dict[str, Any]]:
-        """Return list of active users for the given company without modifying state."""
+    async def get_active_users(
+        self,
+        *,
+        company_id: int | None = None,
+    ) -> list[dict[str, Any]]:
+        """Return list of all active users across the workspace."""
         now = utcnow()
         async with self._lock:
-            self._prune_expired_sessions(company_id, now)
-            company_users = self._presence.get(company_id, {})
-            active = [u.to_dict() for u in company_users.values()]
+            self._prune_expired(now)
+            active = [u.to_dict(now) for u in self._users.values()]
             active.sort(key=lambda x: (x["status"] != "online", (x["name"] or "").lower()))
             return active
 
     async def reset(self) -> None:
-        """Reset all presence states (primarily for testing)."""
+        """Reset all presence states (for testing)."""
         async with self._lock:
-            self._presence.clear()
+            self._users.clear()
 
 
 presence_manager = PresenceManager()

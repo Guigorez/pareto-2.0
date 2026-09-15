@@ -2,7 +2,7 @@
 import { useTranslation } from '@/hooks/use-translation';
 
 import { useState, useEffect } from 'react'
-import { Save, Loader2, Info, ChevronDown, Plus, Trash2, RefreshCw, Smartphone } from 'lucide-react'
+import { Save, Loader2, Info, ChevronDown, Plus, Trash2, RefreshCw } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
@@ -225,12 +225,12 @@ export function ConfigSettings() {
 
   return (
     <div className="grid gap-6 md:grid-cols-2">
-      <Card>
-        <CardHeader>
+      <Card className="rounded-xl border border-border bg-card shadow-2xs">
+        <CardHeader className="pb-4">
           <div className="flex items-center justify-between">
-            <CardTitle>{t('settingsModules.config.globalConfigs')}</CardTitle>
+            <CardTitle className="text-sm font-semibold text-foreground">{t('settingsModules.config.globalConfigs')}</CardTitle>
             <div className="flex items-center gap-2">
-              <Label htmlFor="auto-calc" className="text-xs text-slate-500 dark:text-white/50 font-normal">{t('settingsModules.config.autoCalc')}</Label>
+              <Label htmlFor="auto-calc" className="text-xs text-muted-foreground font-normal">{t('settingsModules.config.autoCalc')}</Label>
               <Switch 
                 id="auto-calc"
                 checked={isAutoCalculate} 
@@ -238,25 +238,25 @@ export function ConfigSettings() {
               />
             </div>
           </div>
-          <CardDescription>
+          <CardDescription className="text-xs text-muted-foreground mt-0.5">
             {t('settingsModules.config.globalConfigsDesc')}
           </CardDescription>
         </CardHeader>
-        <CardContent className="space-y-4">
+        <CardContent className="pt-0 space-y-4">
           {isAutoCalculate && (
-            <div className="flex items-center justify-between p-3 rounded-lg bg-indigo-50/50 border border-indigo-100">
+            <div className="flex items-center justify-between p-3 rounded-lg bg-muted/20 border border-border">
               <div className="space-y-0.5">
-                <p className="text-sm font-medium text-indigo-900">{t('settingsModules.config.weightedAvgActive')}</p>
-                <p className="text-xs text-indigo-600">{t('settingsModules.config.autoUpdateDesc')}</p>
+                <p className="text-xs font-semibold text-foreground">{t('settingsModules.config.weightedAvgActive')}</p>
+                <p className="text-[11px] text-muted-foreground">{t('settingsModules.config.autoUpdateDesc')}</p>
               </div>
               <Button 
                 size="sm" 
                 variant="outline" 
-                className="h-8 border-indigo-200 text-indigo-700 hover:bg-indigo-100"
+                className="h-7 text-xs border-border"
                 onClick={handleRecalculate}
                 disabled={isRecalculating}
               >
-                {isRecalculating ? <Loader2 className="h-3 w-3 animate-spin mr-2" /> : <RefreshCw className="h-3 w-3 mr-2" />}
+                {isRecalculating ? <Loader2 className="h-3 w-3 animate-spin mr-1.5" /> : <RefreshCw className="h-3 w-3 mr-1.5" />}
                 {t('settingsModules.config.recalculateNow')}
               </Button>
             </div>
@@ -264,33 +264,38 @@ export function ConfigSettings() {
           {configKeys.map((item) => {
             const isAutoControlled = isAutoCalculate && (item.key === 'commission_percent' || item.key === 'freight_percent')
             return (
-              <div key={item.key} className="space-y-2">
+              <div key={item.key} className="space-y-1.5">
                 <div className="flex items-center justify-between">
-                  <Label htmlFor={item.key} className={isAutoControlled ? "text-slate-400 dark:text-white/40" : ""}>{item.label}</Label>
+                  <Label htmlFor={item.key} className={cn("text-xs font-medium", isAutoControlled ? "text-muted-foreground" : "text-foreground")}>{item.label}</Label>
                   <div className="flex items-center gap-2">
-                    <Input
-                      id={item.key}
-                      type="number"
-                      step="0.01"
-                      placeholder="10.0"
-                      className="w-32 h-8 text-right bg-slate-50 dark:bg-[#0a0a0a]"
-                      value={localConfigs[item.key] || ''}
-                      onChange={(e) => handleChange(item.key, e.target.value)}
-                      disabled={isAutoControlled}
-                    />
+                    <div className="relative">
+                      <Input
+                        id={item.key}
+                        type="number"
+                        step="0.01"
+                        placeholder="10.0"
+                        className="w-28 h-8 text-right font-mono text-xs tabular-nums pr-6"
+                        value={localConfigs[item.key] || ''}
+                        onChange={(e) => handleChange(item.key, e.target.value)}
+                        disabled={isAutoControlled}
+                      />
+                      <span className="absolute right-2 top-1/2 -translate-y-1/2 text-xs font-mono text-muted-foreground pointer-events-none">
+                        %
+                      </span>
+                    </div>
                     <Button
                       size="sm"
-                      variant="ghost"
+                      variant="outline"
                       className="h-8 w-8 p-0"
                       onClick={() => handleSave(item.key)}
                       disabled={updateConfig.isPending || isAutoControlled}
                     >
-                      <Save className="h-4 w-4" />
+                      <Save className="h-3.5 w-3.5" />
                     </Button>
                   </div>
                 </div>
-                <p className="text-[10px] text-slate-500 dark:text-white/50 flex items-center gap-1">
-                  <Info className="h-3 w-3" />
+                <p className="text-[10px] text-muted-foreground flex items-center gap-1">
+                  <Info className="h-3 w-3 shrink-0" />
                   {isAutoControlled ? t('settingsModules.config.autoManaged') : getConfigDescription(item.key)}
                 </p>
               </div>
@@ -299,14 +304,14 @@ export function ConfigSettings() {
         </CardContent>
       </Card>
 
-      <Card>
-        <CardHeader>
-          <CardTitle>{t('settingsModules.config.marketplaceRates')}</CardTitle>
-          <CardDescription>
+      <Card className="rounded-xl border border-border bg-card shadow-2xs">
+        <CardHeader className="pb-4">
+          <CardTitle className="text-sm font-semibold text-foreground">{t('settingsModules.config.marketplaceRates')}</CardTitle>
+          <CardDescription className="text-xs text-muted-foreground mt-0.5">
             {t('settingsModules.config.marketplaceRatesDesc')}
           </CardDescription>
         </CardHeader>
-        <CardContent className="space-y-6">
+        <CardContent className="pt-0 space-y-4">
           {targetMarketplaces.map((mkt) => {
             const comKey = `marketplace_${mkt}_commission`
             const frKey = `marketplace_${mkt}_freight`
@@ -315,51 +320,61 @@ export function ConfigSettings() {
             const isExpanded = expandedAdvancedMarketplaces[mkt] ?? false
 
             return (
-              <div key={mkt} className="space-y-3 rounded-lg border border-slate-100 dark:border-white/[0.04] bg-slate-50 dark:bg-[#0a0a0a]/50 p-3">
-                <div className="mb-1 flex items-center justify-between">
-                  <Label className="font-bold text-slate-700">{mkt}</Label>
+              <div key={mkt} className="space-y-3 rounded-lg border border-border bg-muted/10 p-3.5">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-semibold text-foreground font-mono">{mkt}</span>
                   <Button
                     size="sm"
                     variant="outline"
-                    className="h-7 text-xs"
+                    className="h-7 text-xs border-border"
                     onClick={() => handleSaveMarketplace(mkt)}
                     disabled={updateConfigsBatch.isPending}
                   >
-                    <Save className="mr-1 h-3 w-3" /> {t('settingsModules.config.saveMarketplace', { mkt })}
+                    <Save className="mr-1.5 h-3 w-3" /> {t('settingsModules.config.saveMarketplace', { mkt })}
                   </Button>
                 </div>
 
-                <div className="grid grid-cols-2 gap-4">
+                <div className="grid grid-cols-2 gap-3">
                   <div className="space-y-1">
-                    <Label className="text-xs text-slate-500 dark:text-white/50">
+                    <Label className="text-[11px] text-muted-foreground">
                       {hasAdvancedRules ? t('settingsModules.config.baseCommission') : t('settingsModules.config.commission')}
                     </Label>
-                    <Input
-                      type="number"
-                      step="0.01"
-                      placeholder="18.0"
-                      className="h-8 text-sm"
-                      value={localConfigs[comKey] ?? ''}
-                      onChange={(e) => handleChange(comKey, e.target.value)}
-                    />
+                    <div className="relative">
+                      <Input
+                        type="number"
+                        step="0.01"
+                        placeholder="18.0"
+                        className="h-8 text-xs font-mono tabular-nums pr-6"
+                        value={localConfigs[comKey] ?? ''}
+                        onChange={(e) => handleChange(comKey, e.target.value)}
+                      />
+                      <span className="absolute right-2 top-1/2 -translate-y-1/2 text-xs font-mono text-muted-foreground pointer-events-none">
+                        %
+                      </span>
+                    </div>
                   </div>
                   <div className="space-y-1">
-                    <Label className="text-xs text-slate-500 dark:text-white/50">{t('settingsModules.config.freight')}</Label>
-                    <Input
-                      type="number"
-                      step="0.01"
-                      placeholder="8.0"
-                      className="h-8 text-sm"
-                      value={localConfigs[frKey] ?? ''}
-                      onChange={(e) => handleChange(frKey, e.target.value)}
-                    />
+                    <Label className="text-[11px] text-muted-foreground">{t('settingsModules.config.freight')}</Label>
+                    <div className="relative">
+                      <Input
+                        type="number"
+                        step="0.01"
+                        placeholder="8.0"
+                        className="h-8 text-xs font-mono tabular-nums pr-6"
+                        value={localConfigs[frKey] ?? ''}
+                        onChange={(e) => handleChange(frKey, e.target.value)}
+                      />
+                      <span className="absolute right-2 top-1/2 -translate-y-1/2 text-xs font-mono text-muted-foreground pointer-events-none">
+                        %
+                      </span>
+                    </div>
                   </div>
                 </div>
 
                 {hasAdvancedRules && (
                   <>
-                    <div className="overflow-hidden rounded-lg border border-slate-200 dark:border-white/[0.08] bg-white">
-                    <div
+                    <div className="overflow-hidden rounded-lg border border-border bg-card">
+                      <div
                         role="button"
                         tabIndex={0}
                         onClick={() => toggleAdvancedMarketplace(mkt)}
@@ -369,11 +384,11 @@ export function ConfigSettings() {
                             toggleAdvancedMarketplace(mkt)
                           }
                         }}
-                        className="flex w-full items-center justify-between px-3 py-2 text-left transition-colors hover:bg-slate-50 dark:bg-[#0a0a0a] cursor-pointer outline-none focus-visible:ring-1 focus-visible:ring-slate-400"
+                        className="flex w-full items-center justify-between px-3 py-2 text-left transition-colors hover:bg-muted/20 cursor-pointer outline-none"
                       >
                         <div>
-                          <p className="text-sm font-semibold text-slate-700">{t('settingsModules.config.commissionsPlus')}</p>
-                          <p className="text-[11px] text-slate-500 dark:text-white/50">
+                          <p className="text-xs font-semibold text-foreground">{t('settingsModules.config.commissionsPlus')}</p>
+                          <p className="text-[11px] text-muted-foreground">
                             Regras por faixa com percentual, valor fixo e subsídio Pix.
                           </p>
                         </div>
@@ -382,7 +397,7 @@ export function ConfigSettings() {
                             type="button"
                             size="sm"
                             variant="outline"
-                            className="h-7 text-xs"
+                            className="h-7 text-xs border-border"
                             onClick={(e) => {
                               e.stopPropagation()
                               addMarketplaceRule(mkt)
@@ -391,52 +406,54 @@ export function ConfigSettings() {
                             <Plus className="mr-1 h-3 w-3" />
                             Adicionar
                           </Button>
-                          <ChevronDown className={cn("h-4 w-4 text-slate-400 dark:text-white/40 transition-transform", isExpanded && "rotate-180")} />
+                          <ChevronDown className={cn("h-4 w-4 text-muted-foreground transition-transform", isExpanded && "rotate-180")} />
                         </div>
                       </div>
 
                       {isExpanded && (
-                        <div className="space-y-3 border-t border-slate-100 dark:border-white/[0.04] bg-slate-50 dark:bg-[#0a0a0a]/70 p-3">
+                        <div className="space-y-3 border-t border-border bg-muted/10 p-3">
                           {rules.length === 0 && (
-                            <div className="rounded-md border border-dashed border-slate-200 dark:border-white/[0.08] bg-white px-3 py-4 text-sm text-slate-500 dark:text-white/50">
+                            <div className="rounded-md border border-dashed border-border bg-card px-3 py-4 text-xs text-muted-foreground text-center">
                               {t('settingsModules.config.noRules')}
                             </div>
                           )}
 
                           {rules.map((rule, index) => (
-                            <div key={rule.id} className="space-y-3 rounded-lg border border-slate-200 dark:border-white/[0.08] bg-white p-3">
+                            <div key={rule.id} className="space-y-3 rounded-lg border border-border bg-card p-3">
                               <div className="flex items-center justify-between">
-                                <p className="text-xs font-bold uppercase tracking-wide text-slate-500 dark:text-white/50">
+                                <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground font-mono">
                                   {t('settingsModules.config.rule', { index: index + 1 })}
                                 </p>
                                 <Button
                                   type="button"
                                   size="sm"
                                   variant="ghost"
-                                  className="h-7 w-7 p-0 text-slate-500 dark:text-white/50 hover:text-rose-600"
+                                  className="h-6 w-6 p-0 text-muted-foreground hover:text-rose-600"
                                   onClick={() => removeMarketplaceRule(mkt, rule.id)}
                                 >
-                                  <Trash2 className="h-4 w-4" />
+                                  <Trash2 className="h-3.5 w-3.5" />
                                 </Button>
                               </div>
 
                               <div className="grid gap-3 md:grid-cols-2">
                                 <div className="space-y-1">
-                                  <Label className="text-xs text-slate-500 dark:text-white/50">{t('settingsModules.config.minPrice')}</Label>
+                                  <Label className="text-[11px] text-muted-foreground">{t('settingsModules.config.minPrice')}</Label>
                                   <Input
                                     type="number"
                                     step="0.01"
                                     placeholder="80"
+                                    className="h-8 text-xs font-mono tabular-nums"
                                     value={rule.minPrice ?? ''}
                                     onChange={(e) => updateMarketplaceRule(mkt, rule.id, 'minPrice', e.target.value)}
                                   />
                                 </div>
                                 <div className="space-y-1">
-                                  <Label className="text-xs text-slate-500 dark:text-white/50">{t('settingsModules.config.maxPrice')}</Label>
+                                  <Label className="text-[11px] text-muted-foreground">{t('settingsModules.config.maxPrice')}</Label>
                                   <Input
                                     type="number"
                                     step="0.01"
                                     placeholder="99.99"
+                                    className="h-8 text-xs font-mono tabular-nums"
                                     value={rule.maxPrice ?? ''}
                                     onChange={(e) => updateMarketplaceRule(mkt, rule.id, 'maxPrice', e.target.value)}
                                   />
@@ -445,31 +462,34 @@ export function ConfigSettings() {
 
                               <div className="grid gap-3 md:grid-cols-3">
                                 <div className="space-y-1">
-                                  <Label className="text-xs text-slate-500 dark:text-white/50">{t('settingsModules.config.commission')}</Label>
+                                  <Label className="text-[11px] text-muted-foreground">{t('settingsModules.config.commission')} (%)</Label>
                                   <Input
                                     type="number"
                                     step="0.01"
                                     placeholder="14"
+                                    className="h-8 text-xs font-mono tabular-nums"
                                     value={rule.percent}
                                     onChange={(e) => updateMarketplaceRule(mkt, rule.id, 'percent', e.target.value)}
                                   />
                                 </div>
                                 <div className="space-y-1">
-                                  <Label className="text-xs text-slate-500 dark:text-white/50">{t('settingsModules.config.fixedValue')}</Label>
+                                  <Label className="text-[11px] text-muted-foreground">{t('settingsModules.config.fixedValue')} (R$)</Label>
                                   <Input
                                     type="number"
                                     step="0.01"
                                     placeholder="16"
+                                    className="h-8 text-xs font-mono tabular-nums"
                                     value={rule.fixedFee}
                                     onChange={(e) => updateMarketplaceRule(mkt, rule.id, 'fixedFee', e.target.value)}
                                   />
                                 </div>
                                 <div className="space-y-1">
-                                  <Label className="text-xs text-slate-500 dark:text-white/50">{t('settingsModules.config.pixSubsidy')}</Label>
+                                  <Label className="text-[11px] text-muted-foreground">{t('settingsModules.config.pixSubsidy')} (%)</Label>
                                   <Input
                                     type="number"
                                     step="0.01"
                                     placeholder="5"
+                                    className="h-8 text-xs font-mono tabular-nums"
                                     value={rule.pixSubsidyPercent}
                                     onChange={(e) => updateMarketplaceRule(mkt, rule.id, 'pixSubsidyPercent', e.target.value)}
                                   />
@@ -481,7 +501,7 @@ export function ConfigSettings() {
                       )}
                     </div>
 
-                    <p className="text-[11px] text-slate-500 dark:text-white/50">
+                    <p className="text-[11px] text-muted-foreground">
                       {t('settingsModules.config.fallbackDesc')}
                     </p>
                   </>
@@ -492,20 +512,20 @@ export function ConfigSettings() {
         </CardContent>
       </Card>
 
-      <Card className="md:col-span-2">
-        <CardHeader>
+      <Card className="md:col-span-2 rounded-xl border border-border bg-card shadow-2xs">
+        <CardHeader className="pb-4">
           <div className="flex items-center justify-between">
             <div>
-              <CardTitle className="flex items-center gap-2">
-                <Smartphone className="h-5 w-5 text-emerald-500" />
+              <CardTitle className="text-sm font-semibold text-foreground">
                 Templates de WhatsApp (Lançamentos)
               </CardTitle>
-              <CardDescription className="mt-1.5">
+              <CardDescription className="text-xs text-muted-foreground mt-0.5">
                 {t('settingsModules.config.whatsappDesc')}
               </CardDescription>
             </div>
             <Button
               size="sm"
+              className="h-8"
               onClick={() => {
                 handleSave('whatsapp_posting_template_transferencia');
                 handleSave('whatsapp_posting_template_pix');
@@ -513,61 +533,61 @@ export function ConfigSettings() {
               }}
               disabled={updateConfig.isPending}
             >
-              <Save className="h-4 w-4 mr-2" />
+              <Save className="h-3.5 w-3.5 mr-1.5" />
               Salvar Modelos
             </Button>
           </div>
         </CardHeader>
-        <CardContent>
+        <CardContent className="pt-0">
           <div className="space-y-4">
             <Tabs defaultValue="transferencia" className="w-full">
-              <TabsList className="grid w-full grid-cols-3">
-                <TabsTrigger value="transferencia">Transferência</TabsTrigger>
-                <TabsTrigger value="pix">PIX</TabsTrigger>
-                <TabsTrigger value="boleto">Boleto</TabsTrigger>
+              <TabsList className="grid w-full grid-cols-3 h-8">
+                <TabsTrigger value="transferencia" className="text-xs">Transferência</TabsTrigger>
+                <TabsTrigger value="pix" className="text-xs">PIX</TabsTrigger>
+                <TabsTrigger value="boleto" className="text-xs">Boleto</TabsTrigger>
               </TabsList>
               
-              <TabsContent value="transferencia" className="mt-4">
+              <TabsContent value="transferencia" className="mt-3">
                 <Textarea
-                  className="font-mono text-sm min-h-[160px] bg-slate-50 dark:bg-[#0a0a0a]"
+                  className="font-mono text-xs min-h-[140px]"
                   placeholder={`*{{title}}*\n\nValor de *{{amount}}*\nVencimento em *{{due_date}}*\n\nFavorecido: {{beneficiary}}\nBanco: {{bank}}\nAgência: {{agency}}\nConta: {{account}}\n\n~{{observation}}~`}
                   value={localConfigs['whatsapp_posting_template_transferencia'] ?? '*{{title}}*\n\nValor de *{{amount}}*\nVencimento em *{{due_date}}*\n\nFavorecido: {{beneficiary}}\nBanco: {{bank}}\nAgência: {{agency}}\nConta: {{account}}\n\n~{{observation}}~'}
                   onChange={(e) => handleChange('whatsapp_posting_template_transferencia', e.target.value)}
                 />
               </TabsContent>
               
-              <TabsContent value="pix" className="mt-4">
+              <TabsContent value="pix" className="mt-3">
                 <Textarea
-                  className="font-mono text-sm min-h-[160px] bg-slate-50 dark:bg-[#0a0a0a]"
+                  className="font-mono text-xs min-h-[140px]"
                   placeholder={`*{{title}}*\n\nValor de *{{amount}}*\nVencimento em *{{due_date}}*\n\nFavorecido: {{beneficiary}}\nChave PIX: {{pix_key}}\n\n~{{observation}}~`}
                   value={localConfigs['whatsapp_posting_template_pix'] ?? '*{{title}}*\n\nValor de *{{amount}}*\nVencimento em *{{due_date}}*\n\nFavorecido: {{beneficiary}}\nChave PIX: {{pix_key}}\n\n~{{observation}}~'}
                   onChange={(e) => handleChange('whatsapp_posting_template_pix', e.target.value)}
                 />
               </TabsContent>
 
-              <TabsContent value="boleto" className="mt-4">
+              <TabsContent value="boleto" className="mt-3">
                 <Textarea
-                  className="font-mono text-sm min-h-[160px] bg-slate-50 dark:bg-[#0a0a0a]"
+                  className="font-mono text-xs min-h-[140px]"
                   placeholder={`*{{title}}*\nVencimento: *{{due_date}}*\n\n> {{observation}}\n\nValor: *{{amount}}*\n{{barcode}}`}
                   value={localConfigs['whatsapp_posting_template_boleto'] ?? '*{{title}}*\nVencimento: *{{due_date}}*\n\n> {{observation}}\n\nValor: *{{amount}}*\n{{barcode}}'}
                   onChange={(e) => handleChange('whatsapp_posting_template_boleto', e.target.value)}
                 />
               </TabsContent>
             </Tabs>
-            <div className="bg-blue-50/50 dark:bg-blue-900/10 border border-blue-100 dark:border-blue-900/30 rounded-lg p-4">
-              <p className="text-xs font-semibold text-blue-900 dark:text-blue-300 mb-3">{t('settingsModules.config.dictionary')}</p>
-              <ul className="text-xs text-blue-800 dark:text-blue-200 space-y-2 list-none mb-3 grid grid-cols-1 md:grid-cols-2 gap-x-4">
-                <li><code className="font-semibold text-blue-900 dark:text-blue-300">{"{{title}}"}</code> - {t('settingsModules.config.dictTitle')}</li>
-                <li><code className="font-semibold text-blue-900 dark:text-blue-300">{"{{amount}}"}</code> - {t('settingsModules.config.dictAmount')}</li>
-                <li><code className="font-semibold text-blue-900 dark:text-blue-300">{"{{due_date}}"}</code> - {t('settingsModules.config.dictDueDate')}</li>
-                <li><code className="font-semibold text-blue-900 dark:text-blue-300">{"{{beneficiary}}"}</code> - {t('settingsModules.config.dictBeneficiary')}</li>
-                <li><code className="font-semibold text-blue-900 dark:text-blue-300">{"{{category}}"}</code> - {t('settingsModules.config.dictCategory')}</li>
-                <li><code className="font-semibold text-blue-900 dark:text-blue-300">{"{{barcode}}"}</code> - Código de Barras</li>
-                <li><code className="font-semibold text-blue-900 dark:text-blue-300">{"{{pix_key}}"}</code> - Chave PIX</li>
-                <li><code className="font-semibold text-blue-900 dark:text-blue-300">{"{{bank}}"}</code>, <code className="font-semibold text-blue-900 dark:text-blue-300">{"{{agency}}"}</code>, <code className="font-semibold text-blue-900 dark:text-blue-300">{"{{account}}"}</code> - Banco, Agência e Conta</li>
-                <li><code className="font-semibold text-blue-900 dark:text-blue-300">{"{{observation}}"}</code> - {t('settingsModules.config.dictObservation')}</li>
+            <div className="bg-muted/15 border border-border rounded-lg p-3.5">
+              <p className="text-xs font-semibold text-foreground mb-2">{t('settingsModules.config.dictionary')}</p>
+              <ul className="text-[11px] text-muted-foreground space-y-1.5 list-none mb-2 grid grid-cols-1 md:grid-cols-2 gap-x-4">
+                <li><code className="font-mono font-semibold text-foreground">{"{{title}}"}</code> - {t('settingsModules.config.dictTitle')}</li>
+                <li><code className="font-mono font-semibold text-foreground">{"{{amount}}"}</code> - {t('settingsModules.config.dictAmount')}</li>
+                <li><code className="font-mono font-semibold text-foreground">{"{{due_date}}"}</code> - {t('settingsModules.config.dictDueDate')}</li>
+                <li><code className="font-mono font-semibold text-foreground">{"{{beneficiary}}"}</code> - {t('settingsModules.config.dictBeneficiary')}</li>
+                <li><code className="font-mono font-semibold text-foreground">{"{{category}}"}</code> - {t('settingsModules.config.dictCategory')}</li>
+                <li><code className="font-mono font-semibold text-foreground">{"{{barcode}}"}</code> - Código de Barras</li>
+                <li><code className="font-mono font-semibold text-foreground">{"{{pix_key}}"}</code> - Chave PIX</li>
+                <li><code className="font-mono font-semibold text-foreground">{"{{bank}}"}</code>, <code className="font-mono font-semibold text-foreground">{"{{agency}}"}</code>, <code className="font-mono font-semibold text-foreground">{"{{account}}"}</code> - Banco, Agência e Conta</li>
+                <li><code className="font-mono font-semibold text-foreground">{"{{observation}}"}</code> - {t('settingsModules.config.dictObservation')}</li>
               </ul>
-              <p className="text-[11px] text-blue-600/80 dark:text-blue-400/80 mt-3 border-t border-blue-200/50 dark:border-blue-800/50 pt-3">{t('settingsModules.config.dictTip')}</p>
+              <p className="text-[11px] text-muted-foreground border-t border-border pt-2">{t('settingsModules.config.dictTip')}</p>
             </div>
           </div>
         </CardContent>

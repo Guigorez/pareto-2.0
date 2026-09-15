@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useEffect, useRef } from 'react'
+import { useState, useEffect, useRef, useMemo } from 'react'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Label } from '@/components/ui/label'
 import { Input } from '@/components/ui/input'
@@ -36,6 +36,15 @@ function ExpandableField({
   const [items, setItems] = useState<ExpandableItem[]>([])
   const [saving, setSaving] = useState(false)
 
+  const configKeysSignature = useMemo(() => {
+    const relevant: string[] = []
+    for (let i = 0; i < 10; i++) {
+      relevant.push(configs[`${configPrefix}_${i}_value`] || '')
+      relevant.push(configs[`${configPrefix}_${i}_label`] || '')
+    }
+    return relevant.join(';')
+  }, [configs, configPrefix])
+
   useEffect(() => {
     const loaded: ExpandableItem[] = []
     for (let i = 0; i < 10; i++) {
@@ -48,10 +57,10 @@ function ExpandableField({
       }
     }
     if (loaded.length === 0) {
-      loaded.push({ label: t('settingsModules.general.main') as string || 'Principal', value: '' })
+      loaded.push({ label: (t('settingsModules.general.main') as string) || 'Principal', value: '' })
     }
     setItems(loaded)
-  }, [configs, configPrefix, t])
+  }, [configKeysSignature, configPrefix, t])
 
   const addItem = () => {
     setItems((prev) => [...prev, { label: '', value: '' }])
@@ -116,7 +125,7 @@ function ExpandableField({
                   placeholder="Rótulo (ex: Matriz)"
                   value={item.label}
                   onChange={(e) => updateItem(idx, 'label', e.target.value)}
-                  className="h-8 text-xs bg-background border-border/80"
+                  className="h-8 text-xs"
                 />
               </div>
               <div className="flex-1">
@@ -124,7 +133,7 @@ function ExpandableField({
                   placeholder={placeholderValue}
                   value={item.value}
                   onChange={(e) => updateItem(idx, 'value', e.target.value)}
-                  className="h-8 text-xs bg-background border-border/80 font-mono"
+                  className="h-8 text-xs font-mono"
                 />
               </div>
               <Button
@@ -338,7 +347,7 @@ export function GeneralSettings() {
                   placeholder="Ex: Pareto Comércio de Importações LTDA"
                   value={localConfigs['company_name'] || ''}
                   onChange={(e) => handleChange('company_name', e.target.value)}
-                  className="h-9 text-xs bg-muted/20 border-border/80 focus-visible:bg-background"
+                  className="h-9 text-xs"
                 />
               </div>
               <div className="space-y-1.5">
@@ -350,7 +359,7 @@ export function GeneralSettings() {
                   placeholder="Ex: Pareto"
                   value={localConfigs['company_trading_name'] || ''}
                   onChange={(e) => handleChange('company_trading_name', e.target.value)}
-                  className="h-9 text-xs bg-muted/20 border-border/80 focus-visible:bg-background"
+                  className="h-9 text-xs"
                 />
               </div>
             </div>

@@ -180,6 +180,11 @@ export function OnlineUsersPresence() {
                         Você
                       </Badge>
                     )}
+                    {user.company_slug && (
+                      <span className="text-[9px] text-muted-foreground bg-muted px-1.5 py-0.5 rounded capitalize font-medium border border-border/40">
+                        {user.company_slug}
+                      </span>
+                    )}
                   </div>
                   <p className="text-[11px] text-muted-foreground truncate">
                     {user.email || 'Membro da equipe'}

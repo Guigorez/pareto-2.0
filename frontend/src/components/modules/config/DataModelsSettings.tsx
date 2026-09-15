@@ -26,9 +26,15 @@ import api from '@/services/api'
 import { toast } from 'sonner'
 import { cn } from '@/lib/utils'
 import { useTranslation } from '@/hooks/use-translation'
+import { SegmentedControl } from '@/components/ui/segmented-control'
 import ExplorerCanvas from '@/components/modules/config/VisualExplorer/ExplorerCanvas'
 
 type SubTab = 'connection' | 'explorer'
+
+const DATA_MODELS_SUBTABS = [
+    { id: 'connection' as const, label: 'Conexão ERP (SQL Server)', icon: Database },
+    { id: 'explorer' as const, label: 'Explorador de Metadados', icon: Layers },
+]
 
 export function DataModelsSettings() {
     const { t } = useTranslation()
@@ -38,34 +44,12 @@ export function DataModelsSettings() {
         <div className="space-y-6">
             {/* Modern Sub-Tab Navigation Bar */}
             <div className="flex items-center justify-between border-b border-border pb-4">
-                <div className="flex items-center gap-1.5 p-1 bg-muted/40 rounded-lg border border-border/60">
-                    <button
-                        type="button"
-                        onClick={() => setSubTab('connection')}
-                        className={cn(
-                            "flex items-center gap-2 px-3.5 py-1.5 text-xs font-medium rounded-md transition-all",
-                            subTab === 'connection'
-                                ? "bg-background text-foreground shadow-2xs font-semibold"
-                                : "text-muted-foreground hover:text-foreground"
-                        )}
-                    >
-                        <Database className="h-3.5 w-3.5" />
-                        Conexão ERP (SQL Server)
-                    </button>
-                    <button
-                        type="button"
-                        onClick={() => setSubTab('explorer')}
-                        className={cn(
-                            "flex items-center gap-2 px-3.5 py-1.5 text-xs font-medium rounded-md transition-all",
-                            subTab === 'explorer'
-                                ? "bg-background text-foreground shadow-2xs font-semibold"
-                                : "text-muted-foreground hover:text-foreground"
-                        )}
-                    >
-                        <Layers className="h-3.5 w-3.5" />
-                        Explorador de Metadados
-                    </button>
-                </div>
+                <SegmentedControl<SubTab>
+                    value={subTab}
+                    onChange={setSubTab}
+                    size="sm"
+                    items={DATA_MODELS_SUBTABS}
+                />
 
                 <Badge variant="outline" className="hidden sm:inline-flex text-[11px] gap-1 text-muted-foreground">
                     <ShieldCheck className="h-3.5 w-3.5 text-emerald-500" />
@@ -182,16 +166,16 @@ function ConnectionTab() {
                 </CardHeader>
                 <CardContent className="pt-0">
                     <form onSubmit={handleSave} className="space-y-5">
-                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                            <div className="p-3.5 rounded-lg border border-border bg-muted/20 space-y-2">
-                                <Label htmlFor="erp_server" className="text-xs font-semibold text-foreground">
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+                            <div className="space-y-1.5">
+                                <Label htmlFor="erp_server" className="text-xs font-medium text-foreground">
                                     {t('settingsModules.dataModels.serverHost')}
                                 </Label>
                                 <div className="relative">
                                     <Server className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground pointer-events-none" />
                                     <Input
                                         id="erp_server"
-                                        className="pl-9 font-mono text-sm h-9 bg-background"
+                                        className="pl-9 font-mono text-xs h-9"
                                         placeholder="ex: 192.168.0.10:1433"
                                         value={localConfigs['erp_server'] || ''}
                                         onChange={(e) => handleChange('erp_server', e.target.value)}
@@ -199,8 +183,8 @@ function ConnectionTab() {
                                 </div>
                             </div>
 
-                            <div className="p-3.5 rounded-lg border border-border bg-muted/20 space-y-2">
-                                <Label htmlFor="erp_database" className="text-xs font-semibold text-foreground">
+                            <div className="space-y-1.5">
+                                <Label htmlFor="erp_database" className="text-xs font-medium text-foreground">
                                     {t('settingsModules.dataModels.dbName')}
                                 </Label>
                                 <div className="relative">
@@ -210,13 +194,13 @@ function ConnectionTab() {
                                         placeholder="ex: AmbarAnimoShop"
                                         value={localConfigs['erp_database'] || ''}
                                         onChange={(e) => handleChange('erp_database', e.target.value)}
-                                        className="pl-9 font-mono text-sm h-9 bg-background"
+                                        className="pl-9 font-mono text-xs h-9"
                                     />
                                 </div>
                             </div>
 
-                            <div className="p-3.5 rounded-lg border border-border bg-muted/20 space-y-2">
-                                <Label htmlFor="erp_user" className="text-xs font-semibold text-foreground">
+                            <div className="space-y-1.5">
+                                <Label htmlFor="erp_user" className="text-xs font-medium text-foreground">
                                     {t('settingsModules.dataModels.sqlUser')}
                                 </Label>
                                 <Input
@@ -224,12 +208,12 @@ function ConnectionTab() {
                                     placeholder="ex: sa ou readonly_user"
                                     value={localConfigs['erp_user'] || ''}
                                     onChange={(e) => handleChange('erp_user', e.target.value)}
-                                    className="font-mono text-sm h-9 bg-background"
+                                    className="font-mono text-xs h-9"
                                 />
                             </div>
 
-                            <div className="p-3.5 rounded-lg border border-border bg-muted/20 space-y-2">
-                                <Label htmlFor="erp_password" className="text-xs font-semibold text-foreground">
+                            <div className="space-y-1.5">
+                                <Label htmlFor="erp_password" className="text-xs font-medium text-foreground">
                                     {t('settingsModules.dataModels.password')}
                                 </Label>
                                 <div className="relative">
@@ -237,7 +221,7 @@ function ConnectionTab() {
                                     <Input
                                         id="erp_password"
                                         type={showPassword ? "text" : "password"}
-                                        className="pl-9 pr-10 font-mono text-sm h-9 bg-background"
+                                        className="pl-9 pr-10 font-mono text-xs h-9"
                                         placeholder="••••••••••••"
                                         value={localConfigs['erp_password'] || ''}
                                         onChange={(e) => handleChange('erp_password', e.target.value)}
@@ -245,7 +229,7 @@ function ConnectionTab() {
                                     <button
                                         type="button"
                                         onClick={() => setShowPassword(!showPassword)}
-                                        className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+                                        className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground cursor-pointer"
                                     >
                                         {showPassword ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
                                     </button>

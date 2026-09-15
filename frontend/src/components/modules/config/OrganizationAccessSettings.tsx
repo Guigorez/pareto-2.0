@@ -56,6 +56,7 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog'
+import { KpiCard, KpiGrid } from '@/components/layout/page'
 import { ResponsibilityChecklistTemplateEditor } from './ResponsibilityChecklistTemplateEditor'
 import {
   RESPONSIBILITY_PRESETS,
@@ -997,22 +998,37 @@ export function OrganizationAccessSettings() {
             </div>
           </div>
         </CardHeader>
-        <CardContent className="grid gap-3 p-4 sm:grid-cols-4 sm:p-6">
-          {[
-            { label: 'Pessoas', value: members.length, icon: Users },
-            { label: 'Funções', value: functions.length, icon: BriefcaseBusiness },
-            { label: 'Responsabilidades', value: responsibilities.length, icon: UserRoundCog },
-            { label: 'Capacidades ativas', value: implementedCapabilities.length, icon: KeyRound },
-          ].map((item) => {
-            const Icon = item.icon
-            return (
-              <div key={item.label} className="rounded-lg border border-border/70 bg-muted/20 p-3">
-                <Icon className="mb-3 size-4 text-primary" />
-                <p className="text-2xl font-bold tracking-tight">{item.value}</p>
-                <p className="text-[11px] text-muted-foreground">{item.label}</p>
-              </div>
-            )
-          })}
+        <CardContent className="p-4 sm:p-6">
+          <KpiGrid cols={4} className="mb-0">
+            <KpiCard
+              title="Pessoas"
+              value={members.length}
+              numericValue={members.length}
+              icon={<Users className="size-4 text-primary" />}
+              subtitle="Membros cadastrados"
+            />
+            <KpiCard
+              title="Funções"
+              value={functions.length}
+              numericValue={functions.length}
+              icon={<BriefcaseBusiness className="size-4 text-primary" />}
+              subtitle="Papéis na organização"
+            />
+            <KpiCard
+              title="Responsabilidades"
+              value={responsibilities.length}
+              numericValue={responsibilities.length}
+              icon={<UserRoundCog className="size-4 text-primary" />}
+              subtitle="Atividades mapeadas"
+            />
+            <KpiCard
+              title="Capacidades ativas"
+              value={implementedCapabilities.length}
+              numericValue={implementedCapabilities.length}
+              icon={<KeyRound className="size-4 text-primary" />}
+              subtitle="Permissões no sistema"
+            />
+          </KpiGrid>
         </CardContent>
       </Card>
 

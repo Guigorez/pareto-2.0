@@ -141,7 +141,23 @@ export function usePauseFocus(date: string) {
 }
 
 export function useCompleteFocus(date: string) {
-  return useFocusMutation(date, (taskId) => completeFocus(taskId as number, date))
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (taskId?: number) => completeFocus(taskId as number, date),
+    onSuccess: (state) => {
+      if (typeof window !== "undefined") {
+        window.dispatchEvent(
+          new CustomEvent("pareto:task-completed", {
+            detail: { priority: "high" },
+          }),
+        )
+      }
+      queryClient.setQueryData(myDayQueryKey(date), state)
+      queryClient.invalidateQueries({ queryKey: myDayCandidatesQueryKey(date) })
+      queryClient.invalidateQueries({ queryKey: ["work-activity-feed"] })
+      syncWorkItems(queryClient, state)
+    },
+  })
 }
 
 export function useQuickCapture(date: string) {
