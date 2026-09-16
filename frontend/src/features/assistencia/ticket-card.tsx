@@ -76,7 +76,7 @@ export const TicketCardView = memo(function TicketCardView({
         "group relative select-none rounded-xl border bg-card p-3.5 transition-all",
         isOverlay
           ? "cursor-grabbing border-primary/40 shadow-xl bg-card ring-2 ring-primary/20 rotate-1 scale-[1.02]"
-          : "border-border shadow-2xs hover:border-primary/40 hover:shadow-xs cursor-grab active:cursor-grabbing",
+          : "border-border hover:border-primary/40 cursor-grab active:cursor-grabbing",
         overdue && "border-rose-300/80 bg-rose-50/20 dark:border-rose-900/60 dark:bg-rose-950/15",
       )}
       onClick={() => {

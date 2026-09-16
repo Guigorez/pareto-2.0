@@ -52,7 +52,7 @@ export function BulkActionBar({
                                 <Button
                                     size="sm"
                                     onClick={onPay}
-                                    className="h-7.5 px-3 bg-emerald-600 hover:bg-emerald-500 text-white gap-1.5 font-semibold text-xs rounded-lg transition-all shadow-2xs cursor-pointer"
+                                    className="h-7.5 px-3 bg-emerald-600 hover:bg-emerald-500 text-white gap-1.5 font-semibold text-xs rounded-lg transition-all cursor-pointer"
                                 >
                                     <CheckCircle className="w-3.5 h-3.5" />
                                     <span>Pagar</span>
@@ -64,7 +64,7 @@ export function BulkActionBar({
                                     variant="outline"
                                     size="sm"
                                     onClick={onRevert}
-                                    className="h-7.5 px-3 bg-zinc-800 border-zinc-700 hover:bg-zinc-700 text-zinc-200 gap-1.5 font-medium text-xs rounded-lg transition-all shadow-2xs cursor-pointer"
+                                    className="h-7.5 px-3 bg-zinc-800 border-zinc-700 hover:bg-zinc-700 text-zinc-200 gap-1.5 font-medium text-xs rounded-lg transition-all cursor-pointer"
                                 >
                                     <RotateCcw className="w-3.5 h-3.5" />
                                     <span>Retornar</span>

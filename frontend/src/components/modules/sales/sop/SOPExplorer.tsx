@@ -467,7 +467,7 @@ export default function SOPExplorer() {
                 size="action"
                 onClick={handleExport}
                 disabled={loading || isExporting}
-                className="bg-white dark:bg-zinc-900 border border-border hover:bg-muted/40 text-foreground gap-1.5 shadow-2xs cursor-pointer"
+                className="bg-white dark:bg-zinc-900 border border-border hover:bg-muted/40 text-foreground gap-1.5 cursor-pointer"
               >
                 {isExporting ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Download className="w-3.5 h-3.5 text-muted-foreground" />}
                 <span>Exportar Compras</span>
@@ -478,9 +478,9 @@ export default function SOPExplorer() {
                 onClick={handleSave}
                 disabled={pendingUpdates.size === 0 || isSaving}
                 className={cn(
-                  "gap-1.5 shadow-2xs cursor-pointer transition-all",
+                  "gap-1.5 cursor-pointer transition-all",
                   pendingUpdates.size > 0
-                    ? "bg-emerald-600 hover:bg-emerald-700 text-white shadow-md animate-pulse"
+                    ? "bg-emerald-600 hover:bg-emerald-700 text-white animate-pulse"
                     : "bg-zinc-900 text-white hover:bg-zinc-800 dark:bg-white dark:text-zinc-950 dark:hover:bg-zinc-100"
                 )}
               >
@@ -567,7 +567,7 @@ export default function SOPExplorer() {
               />
             )}
 
-            <div className="border border-border rounded-lg bg-card shadow-2xs overflow-hidden flex flex-col">
+            <div className="border border-border rounded-lg bg-card overflow-hidden flex flex-col">
               <SOPTabBar 
                 sheets={sheets}
                 activeSheetId={activeSheetId}
@@ -613,7 +613,7 @@ export default function SOPExplorer() {
             {sheets.length === 0 && (
               <Button 
                 onClick={() => handleCreateSheet("Air Fryer")}
-                className="h-8 gap-1.5 px-3.5 text-xs font-semibold bg-primary text-primary-foreground hover:bg-primary/90 rounded-lg shadow-2xs cursor-pointer"
+                className="h-8 gap-1.5 px-3.5 text-xs font-semibold bg-primary text-primary-foreground hover:bg-primary/90 rounded-lg cursor-pointer"
               >
                 <Plus className="w-3.5 h-3.5" /> Criar Primeira Família
               </Button>

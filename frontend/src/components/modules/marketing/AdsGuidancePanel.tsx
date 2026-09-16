@@ -29,7 +29,7 @@ export function AdsGuidancePanel({ selectedSku }: AdsGuidancePanelProps) {
 
   if (isLoading) {
     return (
-      <Card className="border-border bg-card/60 backdrop-blur-sm shadow-sm mb-6">
+      <Card className="border-border bg-card/60 backdrop-blur-sm mb-6">
         <CardHeader className="pb-3">
           <div className="flex items-center gap-2">
             <div className="h-5 w-5 rounded-full bg-primary/20 animate-pulse" />

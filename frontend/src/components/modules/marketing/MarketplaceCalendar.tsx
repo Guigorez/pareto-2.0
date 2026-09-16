@@ -33,7 +33,7 @@ export function MarketplaceCalendar({
 
   return (
     <div
-      className={`border border-border rounded-lg bg-card overflow-hidden shadow-2xs flex flex-col h-full ${className}`}
+      className={`border border-border rounded-lg bg-card overflow-hidden flex flex-col h-full ${className}`}
     >
       {/* Header Bar */}
       <div className="px-6 py-4 border-b border-border bg-muted/20 flex items-center justify-between shrink-0">

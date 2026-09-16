@@ -79,7 +79,7 @@ export function ModuleSettings() {
     return (
         <div className="space-y-6">
             {/* Vendas */}
-            <Card className="rounded-xl border border-border bg-card shadow-2xs">
+            <Card className="rounded-xl border border-border bg-card">
                 <CardHeader className="pb-4">
                     <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
                         <div>
@@ -148,7 +148,7 @@ export function ModuleSettings() {
             </Card>
 
             {/* Suprimentos */}
-            <Card className="rounded-xl border border-border bg-card shadow-2xs">
+            <Card className="rounded-xl border border-border bg-card">
                 <CardHeader className="pb-4">
                     <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
                         <div>
@@ -218,7 +218,7 @@ export function ModuleSettings() {
             </Card>
 
             {/* Simulador de Preço */}
-            <Card className="rounded-xl border border-border bg-card shadow-2xs">
+            <Card className="rounded-xl border border-border bg-card">
                 <CardHeader className="pb-3">
                     <CardTitle className="text-sm font-semibold text-foreground">
                         Simulador de Preço (Configurações Globais)

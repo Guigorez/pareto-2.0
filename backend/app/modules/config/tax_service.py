@@ -40,9 +40,18 @@ def calculate_weighted_taxes(session: Session, company_id: int):
     weighted_commission_sum = 0.0
     weighted_freight_sum = 0.0
     
+    from app.modules.sales.margin_engine import normalize_channel_for_config
+
     for channel, revenue in channel_sales.items():
-        ch_commission = config_dict.get(f"marketplace_{channel}_commission", current_global_commission)
-        ch_freight = config_dict.get(f"marketplace_{channel}_freight", current_global_freight)
+        norm_ch = normalize_channel_for_config(channel)
+        ch_commission = config_dict.get(
+            f"marketplace_{norm_ch}_commission",
+            config_dict.get(f"marketplace_{channel}_commission", current_global_commission)
+        )
+        ch_freight = config_dict.get(
+            f"marketplace_{norm_ch}_freight",
+            config_dict.get(f"marketplace_{channel}_freight", current_global_freight)
+        )
         
         weighted_commission_sum += (revenue * ch_commission)
         weighted_freight_sum += (revenue * ch_freight)

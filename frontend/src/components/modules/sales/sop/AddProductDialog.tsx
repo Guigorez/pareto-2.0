@@ -110,7 +110,7 @@ export function AddProductDialog({ isOpen, onClose, sheetId, onAdded }: AddProdu
             <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground pointer-events-none" />
             <Input
               placeholder="Buscar por nome ou SKU do produto..."
-              className="pl-9 bg-background border-border text-xs h-9 text-foreground focus-visible:ring-1 focus-visible:ring-primary shadow-2xs"
+              className="pl-9 bg-background border-border text-xs h-9 text-foreground focus-visible:ring-1 focus-visible:ring-primary"
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
               autoFocus
@@ -120,7 +120,7 @@ export function AddProductDialog({ isOpen, onClose, sheetId, onAdded }: AddProdu
 
         <div className="flex-1 overflow-auto bg-card">
           <table className="w-full text-left text-xs border-collapse">
-            <thead className="sticky top-0 bg-muted border-b border-border shadow-2xs z-10 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+            <thead className="sticky top-0 bg-muted border-b border-border z-10 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
               <tr>
                 <th className="py-2.5 px-4 w-12 text-center">
                   <span className="sr-only">Selecionar</span>
@@ -189,7 +189,7 @@ export function AddProductDialog({ isOpen, onClose, sheetId, onAdded }: AddProdu
               size="sm"
               onClick={handleAdd} 
               disabled={selectedIds.size === 0 || saving}
-              className="text-xs bg-primary text-primary-foreground hover:bg-primary/90 shadow-2xs cursor-pointer gap-1.5"
+              className="text-xs bg-primary text-primary-foreground hover:bg-primary/90 cursor-pointer gap-1.5"
             >
               {saving ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Check className="w-3.5 h-3.5" />}
               Adicionar {selectedIds.size > 0 ? `(${selectedIds.size})` : ''}

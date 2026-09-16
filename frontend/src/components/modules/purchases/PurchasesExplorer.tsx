@@ -456,7 +456,7 @@ export function PurchasesExplorer({ operations, onRefresh, companySlug, isLoadin
                 </div>
 
                 {/* ── 4. Main Executive Operations Table (Matching AdsTableAstryx Design) ── */}
-                <div className="bg-card border border-border rounded-lg overflow-hidden shadow-2xs">
+                <div className="bg-card border border-border rounded-lg overflow-hidden">
                     <div className="flex items-center justify-between gap-3 border-b border-border bg-muted/20 px-4 py-3 sm:px-6 sm:py-3.5">
                         <h2 className="text-sm font-semibold tracking-tight text-foreground">Operações de importação</h2>
                         <TagBadge color="#64748b" className="font-mono">{totalItems} registros</TagBadge>
@@ -476,7 +476,7 @@ export function PurchasesExplorer({ operations, onRefresh, companySlug, isLoadin
                                         setSearchTerm(e.target.value)
                                         setCurrentPage(1)
                                     }}
-                                    className="h-9 min-h-9 max-sm:h-11 max-sm:min-h-11 pl-8.5 pr-7 text-xs bg-card border border-border rounded-lg placeholder:text-muted-foreground text-foreground shadow-2xs w-full"
+                                    className="h-9 min-h-9 max-sm:h-11 max-sm:min-h-11 pl-8.5 pr-7 text-xs bg-card border border-border rounded-lg placeholder:text-muted-foreground text-foreground w-full"
                                 />
                                 {searchTerm && (
                                     <button
@@ -498,14 +498,14 @@ export function PurchasesExplorer({ operations, onRefresh, companySlug, isLoadin
                                     <Button
                                         variant="outline"
                                         size="action"
-                                        className="w-full sm:w-auto shadow-2xs"
+                                        className="w-full sm:w-auto"
                                     >
                                         <Calendar className="w-3.5 h-3.5 text-foreground/80" />
                                         <span>{selectedYear === 'all' ? 'Todos os Anos' : selectedYear}</span>
                                         <ChevronDown className="w-3.5 h-3.5 opacity-60 ml-0.5" />
                                     </Button>
                                 </DropdownMenuTrigger>
-                                <DropdownMenuContent align="start" className="w-36 bg-popover text-popover-foreground border border-border shadow-md">
+                                <DropdownMenuContent align="start" className="w-36 bg-popover text-popover-foreground border border-border">
                                     <DropdownMenuItem 
                                         onClick={() => { setSelectedYear('all'); setCurrentPage(1); }}
                                         className="flex items-center justify-between cursor-pointer text-xs"
@@ -533,14 +533,14 @@ export function PurchasesExplorer({ operations, onRefresh, companySlug, isLoadin
                                     <Button
                                         variant="outline"
                                         size="action"
-                                        className="w-full sm:w-auto shadow-2xs"
+                                        className="w-full sm:w-auto"
                                     >
                                         <Filter className="w-3.5 h-3.5 text-foreground/80" />
                                         <span>{statusFilter === 'all' ? 'Todos os Status' : STATUS_CONFIG[statusFilter]?.label || statusFilter}</span>
                                         <ChevronDown className="w-3.5 h-3.5 opacity-60 ml-0.5" />
                                     </Button>
                                 </DropdownMenuTrigger>
-                                <DropdownMenuContent align="start" className="w-48 bg-popover text-popover-foreground border border-border shadow-md">
+                                <DropdownMenuContent align="start" className="w-48 bg-popover text-popover-foreground border border-border">
                                     <DropdownMenuItem 
                                         onClick={() => { setStatusFilter('all'); setCurrentPage(1); }}
                                         className="flex items-center justify-between cursor-pointer text-xs"
@@ -572,7 +572,7 @@ export function PurchasesExplorer({ operations, onRefresh, companySlug, isLoadin
                                 size="action"
                                 variant="outline"
                                 onClick={() => setIsSyncSOPModalOpen(true)}
-                                className="w-full sm:w-auto font-semibold bg-purple-50/80 hover:bg-purple-100/90 text-purple-700 border border-purple-200/80 shadow-2xs dark:bg-purple-950/40 dark:text-purple-300 dark:border-purple-800"
+                                className="w-full sm:w-auto font-semibold bg-purple-50/80 hover:bg-purple-100/90 text-purple-700 border border-purple-200/80 dark:bg-purple-950/40 dark:text-purple-300 dark:border-purple-800"
                             >
                                 <Sparkles className="w-3.5 h-3.5 text-purple-600 dark:text-purple-400" />
                                 <span>Sincronizar S&OP</span>
@@ -581,7 +581,7 @@ export function PurchasesExplorer({ operations, onRefresh, companySlug, isLoadin
                             <Button
                                 size="action"
                                 onClick={() => setIsCreateModalOpen(true)}
-                                className="w-full sm:w-auto font-semibold bg-zinc-900 text-white hover:bg-zinc-800 dark:bg-white dark:text-zinc-950 dark:hover:bg-zinc-100 shadow-2xs"
+                                className="w-full sm:w-auto font-semibold bg-zinc-900 text-white hover:bg-zinc-800 dark:bg-white dark:text-zinc-950 dark:hover:bg-zinc-100"
                             >
                                 <Plus className="w-3.5 h-3.5" />
                                 <span>Nova Operação</span>
@@ -885,7 +885,7 @@ export function PurchasesExplorer({ operations, onRefresh, companySlug, isLoadin
                                                                 <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                                                                     
                                                                     {/* Card A: Financeiro */}
-                                                                    <div className="bg-card border border-border rounded-lg p-3.5 space-y-2 shadow-2xs">
+                                                                    <div className="bg-card border border-border rounded-lg p-3.5 space-y-2">
                                                                         <div className="text-xs font-semibold text-muted-foreground flex items-center gap-1.5 border-b border-border/40 pb-1.5">
                                                                             <DollarSign className="w-3.5 h-3.5 text-muted-foreground" />
                                                                             <span>Composição de Custos</span>
@@ -911,7 +911,7 @@ export function PurchasesExplorer({ operations, onRefresh, companySlug, isLoadin
                                                                     </div>
 
                                                                     {/* Card B: Carga & Cubagem */}
-                                                                    <div className="bg-card border border-border rounded-lg p-3.5 space-y-2 shadow-2xs">
+                                                                    <div className="bg-card border border-border rounded-lg p-3.5 space-y-2">
                                                                         <div className="text-xs font-semibold text-muted-foreground flex items-center gap-1.5 border-b border-border/40 pb-1.5">
                                                                             <Box className="w-3.5 h-3.5 text-muted-foreground" />
                                                                             <span>Carga & Cubagem</span>
@@ -937,7 +937,7 @@ export function PurchasesExplorer({ operations, onRefresh, companySlug, isLoadin
                                                                     </div>
 
                                                                     {/* Card C: Cronograma */}
-                                                                    <div className="bg-card border border-border rounded-lg p-3.5 space-y-2 shadow-2xs">
+                                                                    <div className="bg-card border border-border rounded-lg p-3.5 space-y-2">
                                                                         <div className="text-xs font-semibold text-muted-foreground flex items-center gap-1.5 border-b border-border/40 pb-1.5">
                                                                             <Calendar className="w-3.5 h-3.5 text-muted-foreground" />
                                                                             <span>Prazos do Cronograma</span>
@@ -969,7 +969,7 @@ export function PurchasesExplorer({ operations, onRefresh, companySlug, isLoadin
                                                                 </div>
 
                                                                 {/* Products / Items Table */}
-                                                                <div className="border border-border rounded-lg bg-card overflow-hidden shadow-2xs">
+                                                                <div className="border border-border rounded-lg bg-card overflow-hidden">
                                                                     <div className="px-3.5 py-2 bg-muted/20 border-b border-border flex items-center justify-between">
                                                                         <span className="text-xs font-semibold text-foreground font-display flex items-center gap-1.5">
                                                                             <Factory className="w-3.5 h-3.5 text-muted-foreground" />

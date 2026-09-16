@@ -78,35 +78,35 @@ export type HighlightColor = "yellow" | "purple" | "blue" | "emerald" | "rose";
 export const HIGHLIGHT_PALETTE: Record<HighlightColor, { name: string; bg: string; border: string; swatch: string; dot: string }> = {
   yellow: {
     name: "Amarelo",
-    bg: "bg-amber-100/90 dark:bg-amber-950/70 border-amber-300 dark:border-amber-700 shadow-xs",
+    bg: "bg-amber-100/90 dark:bg-amber-950/70 border-amber-300 dark:border-amber-700",
     border: "border-amber-400 dark:border-amber-600",
     swatch: "bg-amber-400",
     dot: "bg-amber-400",
   },
   purple: {
     name: "Roxo",
-    bg: "bg-purple-100/90 dark:bg-purple-950/70 border-purple-300 dark:border-purple-700 shadow-xs",
+    bg: "bg-purple-100/90 dark:bg-purple-950/70 border-purple-300 dark:border-purple-700",
     border: "border-purple-400 dark:border-purple-600",
     swatch: "bg-purple-500",
     dot: "bg-purple-500",
   },
   blue: {
     name: "Azul",
-    bg: "bg-blue-100/90 dark:bg-blue-950/70 border-blue-300 dark:border-blue-700 shadow-xs",
+    bg: "bg-blue-100/90 dark:bg-blue-950/70 border-blue-300 dark:border-blue-700",
     border: "border-blue-400 dark:border-blue-600",
     swatch: "bg-blue-500",
     dot: "bg-blue-500",
   },
   emerald: {
     name: "Verde",
-    bg: "bg-emerald-100/90 dark:bg-emerald-950/70 border-emerald-300 dark:border-emerald-700 shadow-xs",
+    bg: "bg-emerald-100/90 dark:bg-emerald-950/70 border-emerald-300 dark:border-emerald-700",
     border: "border-emerald-400 dark:border-emerald-600",
     swatch: "bg-emerald-500",
     dot: "bg-emerald-500",
   },
   rose: {
     name: "Coral",
-    bg: "bg-rose-100/90 dark:bg-rose-950/70 border-rose-300 dark:border-rose-700 shadow-xs",
+    bg: "bg-rose-100/90 dark:bg-rose-950/70 border-rose-300 dark:border-rose-700",
     border: "border-rose-400 dark:border-rose-600",
     swatch: "bg-rose-500",
     dot: "bg-rose-500",
@@ -381,7 +381,7 @@ const CommercialRow = memo(function CommercialRow({
       <td
         onClick={() => isHighlightToolActive && onToggleRowHighlight(row.material_id)}
         className={cn(
-          "sticky left-0 bg-white dark:bg-zinc-900 group-hover:bg-zinc-50 dark:group-hover:bg-zinc-850 z-20 border-b border-r border-zinc-200 dark:border-zinc-800 px-3 py-1.5 min-w-[280px] max-w-[280px] shadow-[2px_0_4px_-2px_rgba(0,0,0,0.04)] transition-colors",
+          "sticky left-0 bg-white dark:bg-zinc-900 group-hover:bg-zinc-50 dark:group-hover:bg-zinc-850 z-20 border-b border-r border-zinc-200 dark:border-zinc-800 px-3 py-1.5 min-w-[280px] max-w-[280px] transition-colors",
           isHighlightToolActive && "cursor-pointer hover:ring-2 hover:ring-zinc-400",
           rowHighlight && HIGHLIGHT_PALETTE[rowHighlight].bg
         )}
@@ -922,7 +922,7 @@ const SupplyRow = memo(function SupplyRow({
         <td
           onClick={() => isHighlightToolActive && onToggleRowHighlight(row.material_id)}
           className={cn(
-            "sticky left-0 bg-white dark:bg-zinc-900 z-20 border-b border-r border-zinc-200 dark:border-zinc-800 px-3.5 py-1.5 min-w-[280px] max-w-[280px] shadow-[2px_0_4px_-2px_rgba(0,0,0,0.04)]",
+            "sticky left-0 bg-white dark:bg-zinc-900 z-20 border-b border-r border-zinc-200 dark:border-zinc-800 px-3.5 py-1.5 min-w-[280px] max-w-[280px]",
             isHighlightToolActive && "cursor-pointer hover:ring-2 hover:ring-zinc-400",
             rowHighlight && HIGHLIGHT_PALETTE[rowHighlight].bg
           )}
@@ -1644,7 +1644,7 @@ export function SOPTable({
               className={cn(
                 "flex items-center gap-1.5 px-2.5 py-1 rounded-[4px] text-[11px] font-normal transition-all cursor-pointer",
                 isCommercialOnly
-                  ? "bg-card text-foreground shadow-2xs font-medium"
+                  ? "bg-card text-foreground font-medium"
                   : "text-muted-foreground hover:text-foreground"
               )}
             >
@@ -1658,7 +1658,7 @@ export function SOPTable({
               className={cn(
                 "px-2.5 py-1 rounded-[4px] text-[11px] font-normal transition-all cursor-pointer",
                 splitPercent === 70
-                  ? "bg-card text-foreground shadow-2xs font-medium"
+                  ? "bg-card text-foreground font-medium"
                   : "text-muted-foreground hover:text-foreground"
               )}
             >
@@ -1671,7 +1671,7 @@ export function SOPTable({
               className={cn(
                 "flex items-center gap-1.5 px-2.5 py-1 rounded-[4px] text-[11px] font-normal transition-all cursor-pointer",
                 splitPercent === 50
-                  ? "bg-card text-foreground shadow-2xs font-medium"
+                  ? "bg-card text-foreground font-medium"
                   : "text-muted-foreground hover:text-foreground"
               )}
             >
@@ -1685,7 +1685,7 @@ export function SOPTable({
               className={cn(
                 "px-2.5 py-1 rounded-[4px] text-[11px] font-normal transition-all cursor-pointer",
                 splitPercent === 30
-                  ? "bg-card text-foreground shadow-2xs font-medium"
+                  ? "bg-card text-foreground font-medium"
                   : "text-muted-foreground hover:text-foreground"
               )}
             >
@@ -1698,7 +1698,7 @@ export function SOPTable({
               className={cn(
                 "flex items-center gap-1.5 px-2.5 py-1 rounded-[4px] text-[11px] font-normal transition-all cursor-pointer",
                 isSupplyOnly
-                  ? "bg-card text-foreground shadow-2xs font-medium"
+                  ? "bg-card text-foreground font-medium"
                   : "text-muted-foreground hover:text-foreground"
               )}
             >
@@ -1745,7 +1745,7 @@ export function SOPTable({
                       className={cn(
                         "w-4 h-4 rounded-full transition-transform cursor-pointer flex items-center justify-center",
                         pal.swatch,
-                        isSelected ? "ring-2 ring-zinc-500 scale-110 shadow-xs" : "opacity-80 hover:opacity-100 hover:scale-105"
+                        isSelected ? "ring-2 ring-zinc-500 scale-110" : "opacity-80 hover:opacity-100 hover:scale-105"
                       )}
                       title={`Cor: ${pal.name}`}
                     />
@@ -1817,7 +1817,7 @@ export function SOPTable({
               size="sm"
               disabled={isSavingSimulation}
               onClick={handleApplySimulationToDB}
-              className="h-7 px-3 text-xs bg-amber-600 hover:bg-amber-700 text-white font-medium rounded-md gap-1.5 shadow-xs cursor-pointer"
+              className="h-7 px-3 text-xs bg-amber-600 hover:bg-amber-700 text-white font-medium rounded-md gap-1.5 cursor-pointer"
             >
               <Save className="w-3.5 h-3.5" />
               <span>{isSavingSimulation ? "Salvando..." : "Salvar como Metas Oficiais"}</span>
@@ -1863,7 +1863,7 @@ export function SOPTable({
               <table className="w-full text-left border-separate border-spacing-0 text-xs font-sans">
                 <thead className="sticky top-0 z-30 bg-white dark:bg-zinc-900 text-zinc-500 dark:text-zinc-400 font-normal text-xs">
                   <tr className="bg-white dark:bg-zinc-900">
-                    <th className="sticky left-0 z-40 bg-white dark:bg-zinc-900 px-3.5 py-2 font-medium text-zinc-700 dark:text-zinc-200 border-b border-r border-zinc-200 dark:border-zinc-800 min-w-[280px] max-w-[280px] shadow-[2px_0_4px_-2px_rgba(0,0,0,0.04)]">
+                    <th className="sticky left-0 z-40 bg-white dark:bg-zinc-900 px-3.5 py-2 font-medium text-zinc-700 dark:text-zinc-200 border-b border-r border-zinc-200 dark:border-zinc-800 min-w-[280px] max-w-[280px]">
                       <div className="flex items-center justify-between">
                         <span>Produto / SKU</span>
                         <span className="text-[10px] font-mono text-zinc-400 font-normal">{filteredRows.length} itens</span>
@@ -1937,9 +1937,9 @@ export function SOPTable({
                 </tbody>
 
                 {/* Sticky Footer with Totals */}
-                <tfoot className="sticky bottom-0 z-20 bg-zinc-50 dark:bg-zinc-900 font-mono shadow-[0_-2px_4px_-1px_rgba(0,0,0,0.04)]">
+                <tfoot className="sticky bottom-0 z-20 bg-zinc-50 dark:bg-zinc-900 font-mono">
                   <tr className="bg-zinc-50 dark:bg-zinc-900 h-[44px]">
-                    <td className="sticky left-0 z-30 bg-zinc-50 dark:bg-zinc-900 border-b border-r border-zinc-200 dark:border-zinc-800 px-3.5 py-1.5 text-xs text-zinc-900 dark:text-zinc-100 shadow-[2px_0_4px_-2px_rgba(0,0,0,0.04)]">
+                    <td className="sticky left-0 z-30 bg-zinc-50 dark:bg-zinc-900 border-b border-r border-zinc-200 dark:border-zinc-800 px-3.5 py-1.5 text-xs text-zinc-900 dark:text-zinc-100">
                       <div className="flex items-center gap-2">
                         <Calculator className="w-3.5 h-3.5 text-zinc-400" />
                         <span className="font-semibold">Totais Comerciais</span>
@@ -2046,7 +2046,7 @@ export function SOPTable({
                 <thead className="sticky top-0 z-30 bg-white dark:bg-zinc-900 text-zinc-500 dark:text-zinc-400 font-normal text-xs">
                   <tr className="bg-white dark:bg-zinc-900">
                     {isSupplyOnly && (
-                      <th className="sticky left-0 z-40 bg-white dark:bg-zinc-900 px-3.5 py-2 font-medium text-zinc-700 dark:text-zinc-200 border-b border-r border-zinc-200 dark:border-zinc-800 min-w-[280px] max-w-[280px] shadow-[2px_0_4px_-2px_rgba(0,0,0,0.04)]">
+                      <th className="sticky left-0 z-40 bg-white dark:bg-zinc-900 px-3.5 py-2 font-medium text-zinc-700 dark:text-zinc-200 border-b border-r border-zinc-200 dark:border-zinc-800 min-w-[280px] max-w-[280px]">
                         Produto / SKU
                       </th>
                     )}
@@ -2108,11 +2108,11 @@ export function SOPTable({
                 </tbody>
 
                 {/* Sticky Footer with Supply Totals (Aba Atual & Consolidado Geral) */}
-                <tfoot className="sticky bottom-0 z-20 bg-zinc-50 dark:bg-zinc-900 font-mono shadow-[0_-2px_4px_-1px_rgba(0,0,0,0.04)]">
+                <tfoot className="sticky bottom-0 z-20 bg-zinc-50 dark:bg-zinc-900 font-mono">
                   {/* Linha 1: Total da Aba */}
                   <tr className="bg-zinc-50 dark:bg-zinc-900 h-[44px]">
                     {isSupplyOnly && (
-                      <td className="sticky left-0 z-30 bg-zinc-50 dark:bg-zinc-900 border-b border-r border-zinc-200 dark:border-zinc-800 px-3.5 py-1.5 text-xs text-zinc-900 dark:text-zinc-100 shadow-[2px_0_4px_-2px_rgba(0,0,0,0.04)]">
+                      <td className="sticky left-0 z-30 bg-zinc-50 dark:bg-zinc-900 border-b border-r border-zinc-200 dark:border-zinc-800 px-3.5 py-1.5 text-xs text-zinc-900 dark:text-zinc-100">
                         <div className="flex flex-col">
                           <span className="font-semibold text-zinc-900 dark:text-zinc-100">Total da Aba</span>
                           <span className="text-[10px] text-zinc-400 font-sans font-normal truncate">
@@ -2165,7 +2165,7 @@ export function SOPTable({
                   {consolidatedTotals && consolidatedTotals.length > 0 && (
                     <tr className="bg-zinc-100/70 dark:bg-zinc-850/70 h-[40px]">
                       {isSupplyOnly && (
-                        <td className="sticky left-0 z-30 bg-zinc-100 dark:bg-zinc-850 border-b border-r border-zinc-200 dark:border-zinc-800 px-3.5 py-1 text-xs text-zinc-900 dark:text-zinc-100 shadow-[2px_0_4px_-2px_rgba(0,0,0,0.04)]">
+                        <td className="sticky left-0 z-30 bg-zinc-100 dark:bg-zinc-850 border-b border-r border-zinc-200 dark:border-zinc-800 px-3.5 py-1 text-xs text-zinc-900 dark:text-zinc-100">
                           <div className="flex flex-col">
                             <span className="font-semibold text-zinc-900 dark:text-zinc-100 text-[11px]">Total Geral</span>
                             <span className="text-[9px] text-zinc-400 font-sans font-normal">Todas as Abas</span>

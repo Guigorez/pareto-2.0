@@ -61,7 +61,7 @@ export const SOPTabBar = memo(function SOPTabBar({
         
         {/* Left Side: Family Tabs (Executive Segmented Tabs) */}
         <div className="flex items-center gap-2 flex-wrap">
-          <div className="flex items-center rounded-md border border-zinc-200 dark:border-zinc-800 bg-zinc-100/70 dark:bg-zinc-850 p-0.5 text-xs gap-0.5 shadow-2xs">
+          <div className="flex items-center rounded-md border border-zinc-200 dark:border-zinc-800 bg-zinc-100/70 dark:bg-zinc-850 p-0.5 text-xs gap-0.5">
             {sheets.map((sheet) => {
               const isActive = sheet.id === activeSheetId;
               return (
@@ -70,7 +70,7 @@ export const SOPTabBar = memo(function SOPTabBar({
                   className={cn(
                     "group relative flex items-center px-2.5 py-1 rounded-[4px] text-[11px] font-normal transition-all cursor-pointer select-none",
                     isActive
-                      ? "bg-white text-zinc-900 dark:bg-zinc-900 dark:text-zinc-100 shadow-2xs font-medium"
+                      ? "bg-white text-zinc-900 dark:bg-zinc-900 dark:text-zinc-100 font-medium"
                       : "text-zinc-500 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-100"
                   )}
                   onClick={() => onSelect(sheet.id)}
@@ -118,7 +118,7 @@ export const SOPTabBar = memo(function SOPTabBar({
             variant="outline"
             size="sm"
             onClick={() => setIsCreateOpen(true)}
-            className="h-7.5 px-2.5 text-[11px] font-normal bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 hover:bg-zinc-50 dark:hover:bg-zinc-800 text-zinc-700 dark:text-zinc-200 gap-1.5 shadow-2xs rounded-md cursor-pointer"
+            className="h-7.5 px-2.5 text-[11px] font-normal bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 hover:bg-zinc-50 dark:hover:bg-zinc-800 text-zinc-700 dark:text-zinc-200 gap-1.5 rounded-md cursor-pointer"
           >
             <Plus className="w-3.5 h-3.5 text-zinc-400" />
             <span>Nova Família</span>
@@ -134,7 +134,7 @@ export const SOPTabBar = memo(function SOPTabBar({
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
               placeholder="Buscar SKU ou Produto..."
-              className="h-8 pl-8 pr-7 text-xs bg-white dark:bg-zinc-900 border-zinc-200 dark:border-zinc-800 shadow-2xs rounded-md focus-visible:ring-1 focus-visible:ring-zinc-400"
+              className="h-8 pl-8 pr-7 text-xs bg-white dark:bg-zinc-900 border-zinc-200 dark:border-zinc-800 rounded-md focus-visible:ring-1 focus-visible:ring-zinc-400"
             />
             {searchTerm && (
               <button
@@ -150,7 +150,7 @@ export const SOPTabBar = memo(function SOPTabBar({
             <Button
               size="sm"
               onClick={onAddProduct}
-              className="h-8 px-3 text-xs font-medium bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900 hover:bg-zinc-800 dark:hover:bg-white gap-1.5 shadow-2xs shrink-0 cursor-pointer rounded-md"
+              className="h-8 px-3 text-xs font-medium bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900 hover:bg-zinc-800 dark:hover:bg-white gap-1.5 shrink-0 cursor-pointer rounded-md"
             >
               <Plus className="w-3.5 h-3.5" />
               <span>Adicionar Produto</span>

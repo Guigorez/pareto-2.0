@@ -260,13 +260,6 @@ export function useUpdateWorkItem() {
       }
     },
     onSuccess: (updated) => {
-      if (updated.status === "done" && typeof window !== "undefined") {
-        window.dispatchEvent(
-          new CustomEvent("pareto:task-completed", {
-            detail: { priority: updated.priority },
-          }),
-        )
-      }
       queryClient.setQueryData<WorkItem[]>(WORK_ITEMS_QUERY_KEY, (current = []) =>
         current.map((item) => (item.id === updated.id ? updated : item)),
       )

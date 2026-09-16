@@ -38,7 +38,7 @@ export function SupervisionQueue({ items, suggestions = [], onOpen }: Supervisio
   const overdue = items.filter((item) => isOverdue(item)).length
 
   return (
-    <section className="overflow-hidden rounded-xl border border-primary/20 bg-primary/[0.025] shadow-2xs" aria-label="Fila de supervisão">
+    <section className="overflow-hidden rounded-xl border border-primary/20 bg-primary/[0.025]" aria-label="Fila de supervisão">
       <div className="flex flex-col gap-3 border-b border-primary/10 px-4 py-3 md:flex-row md:items-center md:justify-between">
         <div>
           <h2 className="text-sm font-semibold text-foreground">Fila de supervisão</h2>

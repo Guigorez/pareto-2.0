@@ -128,7 +128,7 @@ export function PostingRow({
                 <TableCell className="px-4 py-3.5">
                     <div className="flex items-center gap-2.5 max-w-[340px]">
                         <div className={cn(
-                            "w-7 h-7 rounded-lg flex items-center justify-center shrink-0 shadow-2xs border",
+                            "w-7 h-7 rounded-lg flex items-center justify-center shrink-0 border",
                             isReceivable 
                                 ? "bg-emerald-500/10 border-emerald-500/20 text-emerald-600 dark:text-emerald-400" 
                                 : "bg-zinc-100 dark:bg-zinc-800 border-border text-muted-foreground"

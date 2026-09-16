@@ -2,7 +2,6 @@
 
 import React from "react"
 import { PageHeader } from "@/components/layout/page/PageHeader"
-import { MascotWidget } from "@/components/mascot"
 
 interface TasksHeaderProps {
   title?: string
@@ -10,28 +9,19 @@ interface TasksHeaderProps {
   statusLabel?: string
   actions?: React.ReactNode
   activeTab?: string
-  showMascot?: boolean
+  className?: string
 }
 
 export function TasksHeader({
   title = "Gestão de Tarefas & Fluxo",
   actions,
-  showMascot = true,
+  className,
 }: TasksHeaderProps) {
-  const combinedActions = showMascot ? (
-    <div className="flex items-center gap-2 flex-wrap">
-      <MascotWidget />
-      {actions}
-    </div>
-  ) : (
-    actions
-  )
-
   return (
     <PageHeader
       title={title}
-      actions={combinedActions}
-      className="mb-0 sm:mb-0"
+      actions={actions}
+      className={className}
     />
   )
 }

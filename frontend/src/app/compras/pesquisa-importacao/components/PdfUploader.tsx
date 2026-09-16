@@ -61,7 +61,7 @@ export function PdfUploader({ onExtractionSuccess }: PdfUploaderProps) {
                 variant="outline"
                 size="action"
                 disabled={isUploading}
-                className="px-3 text-xs font-medium bg-card border-border hover:bg-muted text-foreground gap-1.5 shadow-2xs rounded-lg cursor-pointer"
+                className="px-3 text-xs font-medium bg-card border-border hover:bg-muted text-foreground gap-1.5 rounded-lg cursor-pointer"
             >
                 {isUploading ? (
                     <Loader2 className="w-3.5 h-3.5 animate-spin" />

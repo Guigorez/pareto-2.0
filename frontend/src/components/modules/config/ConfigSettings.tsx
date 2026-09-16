@@ -46,7 +46,7 @@ export function ConfigSettings() {
   })
   const [isRecalculating, setIsRecalculating] = useState(false)
 
-  const targetMarketplaces = ["SHOPEE", "MAGALU", "ML", "AMAZON"]
+  const targetMarketplaces = ["SHOPEE", "MAGALU", "ML", "AMAZON", "SITE"]
 
   useEffect(() => {
     if (configs) {
@@ -225,7 +225,7 @@ export function ConfigSettings() {
 
   return (
     <div className="grid gap-6 md:grid-cols-2">
-      <Card className="rounded-xl border border-border bg-card shadow-2xs">
+      <Card className="rounded-xl border border-border bg-card">
         <CardHeader className="pb-4">
           <div className="flex items-center justify-between">
             <CardTitle className="text-sm font-semibold text-foreground">{t('settingsModules.config.globalConfigs')}</CardTitle>
@@ -304,7 +304,7 @@ export function ConfigSettings() {
         </CardContent>
       </Card>
 
-      <Card className="rounded-xl border border-border bg-card shadow-2xs">
+      <Card className="rounded-xl border border-border bg-card">
         <CardHeader className="pb-4">
           <CardTitle className="text-sm font-semibold text-foreground">{t('settingsModules.config.marketplaceRates')}</CardTitle>
           <CardDescription className="text-xs text-muted-foreground mt-0.5">
@@ -512,7 +512,7 @@ export function ConfigSettings() {
         </CardContent>
       </Card>
 
-      <Card className="md:col-span-2 rounded-xl border border-border bg-card shadow-2xs">
+      <Card className="md:col-span-2 rounded-xl border border-border bg-card">
         <CardHeader className="pb-4">
           <div className="flex items-center justify-between">
             <div>

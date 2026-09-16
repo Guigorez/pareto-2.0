@@ -138,7 +138,7 @@ export function ImportSOPDialog({ trigger, selectedPeriod, onImport }: ImportSOP
                         size="sm"
                         onClick={handleImport}
                         disabled={!selectedSheetId || isImporting}
-                        className="h-8 px-3.5 text-xs font-semibold rounded-lg bg-foreground text-background hover:bg-foreground/90 shadow-2xs gap-1.5 cursor-pointer disabled:opacity-50"
+                        className="h-8 px-3.5 text-xs font-semibold rounded-lg bg-foreground text-background hover:bg-foreground/90 gap-1.5 cursor-pointer disabled:opacity-50"
                     >
                         {isImporting ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Download className="w-3.5 h-3.5" />}
                         Importar Metas

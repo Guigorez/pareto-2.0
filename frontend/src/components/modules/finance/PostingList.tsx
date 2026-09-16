@@ -357,7 +357,7 @@ export function PostingList({
                                 className={cn(
                                     "font-semibold transition-all cursor-pointer",
                                     activeTab === 'payable'
-                                        ? "bg-card text-foreground shadow-2xs"
+                                        ? "bg-card text-foreground"
                                         : "text-muted-foreground hover:text-foreground"
                                 )}
                             >
@@ -371,7 +371,7 @@ export function PostingList({
                                 className={cn(
                                     "font-semibold transition-all cursor-pointer",
                                     activeTab === 'receivable'
-                                        ? "bg-card text-foreground shadow-2xs"
+                                        ? "bg-card text-foreground"
                                         : "text-muted-foreground hover:text-foreground"
                                 )}
                             >
@@ -385,7 +385,7 @@ export function PostingList({
                                 className={cn(
                                     "font-semibold transition-all cursor-pointer",
                                     activeTab === 'all'
-                                        ? "bg-card text-foreground shadow-2xs"
+                                        ? "bg-card text-foreground"
                                         : "text-muted-foreground hover:text-foreground"
                                 )}
                             >
@@ -404,7 +404,7 @@ export function PostingList({
                             className={cn(
                                 "font-medium transition-colors cursor-pointer border",
                                 statusFilter === 'all'
-                                    ? "bg-primary text-primary-foreground border-primary shadow-2xs"
+                                    ? "bg-primary text-primary-foreground border-primary"
                                     : "bg-card border-border text-muted-foreground hover:text-foreground"
                             )}
                         >
@@ -418,7 +418,7 @@ export function PostingList({
                             className={cn(
                                 "font-medium transition-colors cursor-pointer border",
                                 statusFilter === 'pending'
-                                    ? "bg-primary text-primary-foreground border-primary shadow-2xs"
+                                    ? "bg-primary text-primary-foreground border-primary"
                                     : "bg-card border-border text-muted-foreground hover:text-foreground"
                             )}
                         >
@@ -432,7 +432,7 @@ export function PostingList({
                             className={cn(
                                 "font-medium transition-colors cursor-pointer border",
                                 statusFilter === 'overdue'
-                                    ? "bg-rose-600 text-white border-transparent shadow-2xs"
+                                    ? "bg-rose-600 text-white border-transparent"
                                     : "bg-card border-border text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/30"
                             )}
                         >
@@ -446,7 +446,7 @@ export function PostingList({
                             className={cn(
                                 "font-medium transition-colors cursor-pointer border",
                                 statusFilter === 'paid'
-                                    ? "bg-emerald-600 text-white border-transparent shadow-2xs"
+                                    ? "bg-emerald-600 text-white border-transparent"
                                     : "bg-card border-border text-emerald-600 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-950/30"
                             )}
                         >
@@ -462,7 +462,7 @@ export function PostingList({
                             size="action"
                             variant="outline"
                             onClick={onOpenCategories}
-                            className="gap-1.5 px-3 text-xs font-medium bg-card border border-border shadow-2xs text-foreground hover:bg-muted/40 rounded-lg cursor-pointer"
+                            className="gap-1.5 px-3 text-xs font-medium bg-card border border-border text-foreground hover:bg-muted/40 rounded-lg cursor-pointer"
                         >
                             <FolderTree className="w-3.5 h-3.5 text-muted-foreground" />
                             <span>Categorias</span>
@@ -476,7 +476,7 @@ export function PostingList({
                             variant="outline"
                             onClick={() => setIsColumnsDropdownOpen(!isColumnsDropdownOpen)}
                             className={cn(
-                                "gap-1.5 px-3 text-xs font-medium bg-card border border-border shadow-2xs text-foreground hover:bg-muted/40 rounded-lg cursor-pointer",
+                                "gap-1.5 px-3 text-xs font-medium bg-card border border-border text-foreground hover:bg-muted/40 rounded-lg cursor-pointer",
                                 isColumnsDropdownOpen && "bg-muted/60"
                             )}
                         >
@@ -518,7 +518,7 @@ export function PostingList({
                         <Button
                             size="action"
                             onClick={onOpenCreate}
-                            className="px-3.5 gap-1.5 text-xs font-semibold shadow-2xs"
+                            className="px-3.5 gap-1.5 text-xs font-semibold"
                         >
                             <Plus className="w-3.5 h-3.5" />
                             <span>Novo Lançamento</span>

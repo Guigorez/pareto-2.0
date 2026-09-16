@@ -190,7 +190,7 @@ export function TicketEditor({
           <SheetHeader className="shrink-0 px-4 py-4 sm:px-6 border-b border-border bg-muted/20 gap-2">
             <div className="flex items-center justify-between gap-3 pr-11">
               <div className="flex items-center gap-2 flex-wrap">
-                <span className="inline-flex items-center gap-1.5 rounded-full border border-border bg-card px-2.5 py-0.5 font-mono text-[10px] font-bold text-foreground shadow-2xs">
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-border bg-card px-2.5 py-0.5 font-mono text-[10px] font-bold text-foreground">
                   <Package className="size-3 text-muted-foreground" />
                   {isEditing ? `RMA #${ticket?.id}` : "NOVO ATENDIMENTO"}
                 </span>
@@ -242,9 +242,9 @@ export function TicketEditor({
                       onClick={() => setStatus(col.id)}
                       aria-pressed={isActive}
                       className={cn(
-                        "flex min-h-11 sm:min-h-10 items-center justify-center gap-1.5 px-2.5 py-2 rounded-md text-xs font-semibold transition-all cursor-pointer",
+                        "flex min-h-11 sm:min-h-0 sm:h-9 items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-md text-xs font-semibold transition-all cursor-pointer",
                         isActive
-                          ? "bg-card text-foreground shadow-xs border border-border font-bold"
+                          ? "bg-card text-foreground border border-border font-bold"
                           : "text-muted-foreground hover:text-foreground hover:bg-muted/40",
                       )}
                     >
@@ -400,7 +400,7 @@ export function TicketEditor({
                         className={cn(
                           "px-2.5 py-1 text-xs",
                           isSelected
-                            ? "font-semibold shadow-2xs ring-1 ring-current/20"
+                            ? "font-semibold ring-1 ring-current/20"
                             : "hover:brightness-95",
                         )}
                       >
@@ -422,7 +422,7 @@ export function TicketEditor({
               <Label className="text-xs font-semibold text-foreground">
                 Diagnóstico Técnico & Observações
               </Label>
-              <div className="rounded-lg border border-border overflow-hidden shadow-2xs bg-card">
+              <div className="rounded-lg border border-border overflow-hidden bg-card">
                 <RichTextEditor
                   value={notes}
                   onChange={setNotes}

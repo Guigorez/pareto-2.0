@@ -180,7 +180,7 @@ export function ProfileSettings() {
       </div>
 
       {/* ── Card 1: Dados Pessoais & Foto ── */}
-      <Card className="rounded-xl border border-border bg-card shadow-2xs overflow-hidden">
+      <Card className="rounded-xl border border-border bg-card overflow-hidden">
         <CardHeader className="border-b border-border/60 bg-muted/10 py-3.5 px-5">
           <CardTitle className="text-sm font-semibold tracking-tight flex items-center gap-2">
             <User className="w-4 h-4 text-muted-foreground" />
@@ -301,7 +301,7 @@ export function ProfileSettings() {
       </Card>
 
       {/* ── Card 2: Preferências Regionais ── */}
-      <Card className="rounded-xl border border-border bg-card shadow-2xs overflow-hidden">
+      <Card className="rounded-xl border border-border bg-card overflow-hidden">
         <CardHeader className="border-b border-border/60 bg-muted/10 py-3.5 px-5">
           <CardTitle className="text-sm font-semibold tracking-tight flex items-center gap-2">
             <Globe className="w-4 h-4 text-muted-foreground" />
@@ -380,7 +380,7 @@ export function ProfileSettings() {
       </Card>
 
       {/* ── Card 3: Segurança & Senha ── */}
-      <Card className="rounded-xl border border-border bg-card shadow-2xs overflow-hidden">
+      <Card className="rounded-xl border border-border bg-card overflow-hidden">
         <CardHeader className="border-b border-border/60 bg-muted/10 py-3.5 px-5">
           <CardTitle className="text-sm font-semibold tracking-tight flex items-center gap-2">
             <Lock className="w-4 h-4 text-muted-foreground" />

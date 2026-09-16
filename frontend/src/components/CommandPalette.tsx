@@ -304,7 +304,7 @@ export function CommandPalette() {
                                                         onSelect={() => runCommand(() => router.push(page.url), page.id)}
                                                         className="pr-10"
                                                     >
-                                                        <div className="flex h-8 w-8 items-center justify-center rounded-md border border-border bg-background shadow-2xs">
+                                                        <div className="flex h-8 w-8 items-center justify-center rounded-md border border-border bg-background">
                                                             <Icon className={`h-4 w-4 ${page.color}`} />
                                                         </div>
                                                         <div className="flex flex-col">
@@ -386,7 +386,7 @@ export function CommandPalette() {
                                                     onHover={() => setActiveItemId(itemId)}
                                                     onSelect={() => runCommand(action.action)}
                                                 >
-                                                    <div className="flex h-8 w-8 items-center justify-center rounded-md border border-border bg-background shadow-2xs">
+                                                    <div className="flex h-8 w-8 items-center justify-center rounded-md border border-border bg-background">
                                                         <Icon className={`h-4 w-4 ${action.color}`} />
                                                     </div>
                                                     <div className="flex flex-col">
@@ -419,7 +419,7 @@ export function CommandPalette() {
                                                         onSelect={() => runCommand(() => router.push(page.url), page.id)}
                                                         className="pr-10"
                                                     >
-                                                        <div className="flex h-8 w-8 items-center justify-center rounded-md border border-border bg-background shadow-2xs">
+                                                        <div className="flex h-8 w-8 items-center justify-center rounded-md border border-border bg-background">
                                                             <Icon className={`h-4 w-4 ${page.color}`} />
                                                         </div>
                                                         <div className="flex flex-col">
@@ -556,9 +556,9 @@ export function CommandPalette() {
                         <div className="flex items-center justify-between px-3 py-2 border-t border-border/80 bg-muted/20">
                             <div className="flex items-center gap-3">
                                 <div className="flex items-center gap-1">
-                                    <kbd className="px-1 py-0.5 text-[9px] font-mono font-bold bg-background border border-border rounded shadow-2xs text-muted-foreground">↵</kbd>
-                                    <kbd className="px-1 py-0.5 text-[9px] font-mono font-bold bg-background border border-border rounded shadow-2xs text-muted-foreground">↑↓</kbd>
-                                    <kbd className="px-1 py-0.5 text-[9px] font-mono font-bold bg-background border border-border rounded shadow-2xs text-muted-foreground">ESC</kbd>
+                                    <kbd className="px-1 py-0.5 text-[9px] font-mono font-bold bg-background border border-border rounded text-muted-foreground">↵</kbd>
+                                    <kbd className="px-1 py-0.5 text-[9px] font-mono font-bold bg-background border border-border rounded text-muted-foreground">↑↓</kbd>
+                                    <kbd className="px-1 py-0.5 text-[9px] font-mono font-bold bg-background border border-border rounded text-muted-foreground">ESC</kbd>
                                 </div>
                             </div>
                             <span className="text-[8px] font-bold text-muted-foreground uppercase tracking-widest">Pareto</span>

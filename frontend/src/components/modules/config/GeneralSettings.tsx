@@ -91,7 +91,7 @@ function ExpandableField({
   }
 
   return (
-    <Card className="rounded-xl border border-border bg-card shadow-2xs overflow-hidden">
+    <Card className="rounded-xl border border-border bg-card overflow-hidden">
       <CardHeader className="border-b border-border/60 bg-muted/10 py-3.5 px-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
         <div>
           <CardTitle className="text-sm font-semibold tracking-tight flex items-center gap-2">
@@ -278,7 +278,7 @@ export function GeneralSettings() {
       </div>
 
       {/* ── Card 1: Identidade e Logotipo ── */}
-      <Card className="rounded-xl border border-border bg-card shadow-2xs overflow-hidden">
+      <Card className="rounded-xl border border-border bg-card overflow-hidden">
         <CardHeader className="border-b border-border/60 bg-muted/10 py-3.5 px-5">
           <CardTitle className="text-sm font-semibold tracking-tight flex items-center gap-2">
             <Building2 className="w-4 h-4 text-muted-foreground" />

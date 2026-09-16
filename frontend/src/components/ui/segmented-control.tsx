@@ -112,7 +112,7 @@ export function SegmentedControl<T extends string = string>({
                     ? { duration: 0 }
                     : { type: "spring", stiffness: 450, damping: 35, mass: 0.8 }
                 }
-                className="absolute inset-0 z-[-1] rounded-[inherit] bg-background shadow-xs dark:bg-card dark:shadow-sm border border-border/60"
+                className="absolute inset-0 z-[-1] rounded-[inherit] bg-card"
               />
             )}
 

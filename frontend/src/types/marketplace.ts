@@ -4,7 +4,8 @@ export type MarketplaceKey =
   | "mercado_livre"
   | "magalu"
   | "olist"
-  | "madeira_madeira";
+  | "madeira_madeira"
+  | "site";
 
 export const MARKETPLACE_LABELS: Record<MarketplaceKey, string> = {
   shopee: "Shopee",
@@ -13,6 +14,7 @@ export const MARKETPLACE_LABELS: Record<MarketplaceKey, string> = {
   magalu: "Magalu",
   olist: "Olist",
   madeira_madeira: "MadeiraMadeira",
+  site: "Site",
 };
 
 export interface MarketplaceSalesRecord {

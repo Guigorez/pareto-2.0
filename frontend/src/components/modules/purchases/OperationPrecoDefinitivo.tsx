@@ -68,7 +68,7 @@ function CostInput({ label, value, onChange }: { label: string; value: number; o
                     onChange={handleChange}
                     onFocus={() => setIsFocused(true)}
                     onBlur={handleBlur}
-                    className="w-32 h-9 text-right font-mono tabular-nums text-sm border-slate-200 shadow-sm focus-visible:ring-1 focus-visible:ring-slate-300 focus-visible:border-slate-300 transition-all"
+                    className="w-32 h-9 text-right font-mono tabular-nums text-sm border-slate-200 focus-visible:ring-1 focus-visible:ring-slate-300 focus-visible:border-slate-300 transition-all"
                 />
             </div>
         </div>
@@ -189,7 +189,7 @@ export function OperationPrecoDefinitivo({ operationId, operation }: Props) {
     return (
         <div className="space-y-6 pt-4 animate-in fade-in slide-in-from-bottom-2 duration-300">
             {/* Grand Total */}
-            <Card className="border-emerald-200 bg-emerald-50/30 shadow-sm rounded-2xl overflow-hidden">
+            <Card className="border-emerald-200 bg-emerald-50/30 rounded-2xl overflow-hidden">
                 <CardContent className="p-6 flex items-center justify-between">
                     <div>
                         <p className="text-[10px] font-bold text-emerald-600 uppercase tracking-widest">Total Container</p>
@@ -207,7 +207,7 @@ export function OperationPrecoDefinitivo({ operationId, operation }: Props) {
             <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
                                 {/* Custos Dinâmicos */}
                 <div className="md:col-span-2 space-y-4">
-                    <Card className="border-slate-200 shadow-sm rounded-2xl overflow-hidden h-full">
+                    <Card className="border-slate-200 rounded-2xl overflow-hidden h-full">
                         <CardHeader className="px-5 py-4 border-b border-slate-100">
                             <div className="flex items-center justify-between">
                                 <CardTitle className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Custos do Fechamento</CardTitle>
@@ -275,7 +275,7 @@ export function OperationPrecoDefinitivo({ operationId, operation }: Props) {
 
                 {/* Right Column: INMETRO + Taxas + Produtos */}
                 <div className="space-y-6">
-                    <Card className="border-slate-200 shadow-sm rounded-2xl overflow-hidden">
+                    <Card className="border-slate-200 rounded-2xl overflow-hidden">
                         <CardHeader className="px-5 py-4 border-b border-slate-100">
                             <div className="flex items-center justify-between">
                                 <CardTitle className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">INMETRO</CardTitle>
@@ -290,14 +290,14 @@ export function OperationPrecoDefinitivo({ operationId, operation }: Props) {
                                     value={data.inmetro_name || ''}
                                     onChange={(e) => update('inmetro_name', e.target.value)}
                                     placeholder="Nome..."
-                                    className="w-32 h-9 text-sm border-slate-200 shadow-sm focus-visible:ring-1 focus-visible:ring-slate-300 transition-all"
+                                    className="w-32 h-9 text-sm border-slate-200 focus-visible:ring-1 focus-visible:ring-slate-300 transition-all"
                                 />
                             </div>
                             <CostInput label="Valor" value={data.inmetro_value || 0} onChange={(v) => update('inmetro_value', v)} />
                         </CardContent>
                     </Card>
 
-                    <Card className="border-slate-200 shadow-sm rounded-2xl overflow-hidden">
+                    <Card className="border-slate-200 rounded-2xl overflow-hidden">
                         <CardHeader className="px-5 py-4 border-b border-slate-100">
                             <div className="flex items-center justify-between">
                                 <CardTitle className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Taxas</CardTitle>
@@ -310,7 +310,7 @@ export function OperationPrecoDefinitivo({ operationId, operation }: Props) {
                         </CardContent>
                     </Card>
 
-                    <Card className="border-slate-200 shadow-sm rounded-2xl overflow-hidden">
+                    <Card className="border-slate-200 rounded-2xl overflow-hidden">
                         <CardHeader className="px-5 py-4 border-b border-slate-100">
                             <div className="flex items-center justify-between">
                                 <CardTitle className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Produtos</CardTitle>

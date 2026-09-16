@@ -211,7 +211,7 @@ export default function GoalsPage({ params }: GoalsPageProps) {
                         setSelectedMonth(val)
                         router.push(`/vendas/luneta/${val}`)
                     }}>
-                        <SelectTrigger className="w-40 shadow-2xs">
+                        <SelectTrigger className="w-40">
                             <Calendar className="h-3.5 w-3.5 mr-2 text-muted-foreground" />
                             <SelectValue placeholder="Selecione o mês" />
                         </SelectTrigger>
@@ -221,7 +221,7 @@ export default function GoalsPage({ params }: GoalsPageProps) {
                             ))}
                         </SelectContent>
                     </Select>
-                    <Button variant="outline" size="action" onClick={() => router.push("/vendas/luneta")} className="shadow-2xs">
+                    <Button variant="outline" size="action" onClick={() => router.push("/vendas/luneta")} className="">
                         Voltar para Lista
                     </Button>
                 </div>

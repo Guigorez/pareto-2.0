@@ -111,7 +111,7 @@ function SortableCommitment({ commitment, active, onStart, onComplete, onRemove,
       ref={sortable.setNodeRef}
       style={{ transform: CSS.Transform.toString(sortable.transform), transition: sortable.transition }}
       className={cn(
-        "group flex flex-col items-stretch gap-3 rounded-xl border bg-card p-3 shadow-2xs transition-all duration-150",
+        "group flex flex-col items-stretch gap-3 rounded-xl border bg-card p-3 transition-all duration-150",
         active
           ? "border-primary/50 bg-primary/[0.03] ring-1 ring-primary/20"
           : "border-border hover:border-primary/40",
@@ -365,7 +365,7 @@ export default function MyDayWorkspace() {
         statusLabel="EXECUÇÃO PESSOAL"
         actions={
           <div className="flex w-full flex-wrap items-center justify-end gap-2 md:w-auto">
-            <div className="flex min-w-0 flex-1 items-center gap-1 rounded-lg border border-border bg-card p-1 shadow-2xs md:flex-none">
+            <div className="flex min-w-0 flex-1 items-center gap-1 rounded-lg border border-border bg-card p-1 md:flex-none">
               <Button variant="ghost" size="icon-xs" onClick={() => setDate((value) => shiftDate(value, -1))} aria-label="Dia anterior" className="size-10 md:size-7">
                 <ChevronLeft className="size-3.5" />
               </Button>
@@ -378,7 +378,7 @@ export default function MyDayWorkspace() {
               </Button>
             </div>
             {!dateIsToday ? (
-              <Button variant="outline" size="action" onClick={() => setDate(localDateKey())} className="gap-1 text-xs cursor-pointer border-border shadow-2xs">
+              <Button variant="outline" size="action" onClick={() => setDate(localDateKey())} className="gap-1 text-xs cursor-pointer border-border">
                 <RotateCcw className="size-3" /> Hoje
               </Button>
             ) : null}
@@ -406,10 +406,10 @@ export default function MyDayWorkspace() {
         <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_360px] md:gap-6">
           <div className="space-y-6">
             {/* Active Focus Session Banner */}
-            {!state?.active_session ? <section className="rounded-xl border border-border bg-card p-4 shadow-2xs transition-colors md:p-5">
+            {!state?.active_session ? <section className="rounded-xl border border-border bg-card p-4 transition-colors md:p-5">
               <div className="flex flex-col justify-between gap-5 sm:flex-row sm:items-center">
                 <div className="flex items-start gap-3.5">
-                  <div className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-muted text-muted-foreground shadow-2xs">
+                  <div className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-muted text-muted-foreground">
                     <Target className="size-5" />
                   </div>
                   <div>
@@ -427,7 +427,7 @@ export default function MyDayWorkspace() {
             <section className="space-y-3">
               <div className="mb-3 flex items-center justify-between gap-2">
                 <h2 className="text-xs font-bold uppercase tracking-wider text-foreground">Compromissos do Dia</h2>
-                <span className="rounded-md border border-border bg-card px-1.5 py-0.5 font-mono text-[10px] tabular-nums text-muted-foreground shadow-2xs">
+                <span className="rounded-md border border-border bg-card px-1.5 py-0.5 font-mono text-[10px] tabular-nums text-muted-foreground">
                   {commitments.length} de 3
                 </span>
               </div>
@@ -452,7 +452,7 @@ export default function MyDayWorkspace() {
                   </SortableContext>
                 </DndContext>
               ) : (
-                <div className="rounded-xl border border-dashed border-border bg-card px-5 py-12 text-center shadow-2xs">
+                <div className="rounded-xl border border-dashed border-border bg-card px-5 py-12 text-center">
                   <Target className="mx-auto mb-3 size-7 text-muted-foreground/60" />
                   <p className="text-sm font-medium text-foreground">Seu dia está aberto.</p>
                   <p className="mt-1 text-xs text-muted-foreground">
@@ -467,7 +467,7 @@ export default function MyDayWorkspace() {
               <section className="space-y-3">
                 <div className="mb-3 flex items-center justify-between gap-2">
                   <h2 className="text-xs font-bold uppercase tracking-wider text-foreground">Concluídas Hoje</h2>
-                  <span className="rounded-md border border-border bg-card px-1.5 py-0.5 font-mono text-[10px] tabular-nums text-muted-foreground shadow-2xs">
+                  <span className="rounded-md border border-border bg-card px-1.5 py-0.5 font-mono text-[10px] tabular-nums text-muted-foreground">
                     {completed.length}
                   </span>
                 </div>
@@ -475,7 +475,7 @@ export default function MyDayWorkspace() {
                   {completed.map((item) => (
                     <div
                       key={item.task_id}
-                      className="flex min-h-14 items-center gap-3 rounded-xl border border-border bg-card px-3 py-3 shadow-2xs md:px-4"
+                      className="flex min-h-14 items-center gap-3 rounded-xl border border-border bg-card px-3 py-3 md:px-4"
                     >
                       <CheckCircle2 className="size-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
                       <span className="min-w-0 flex-1 truncate text-xs text-muted-foreground line-through">
@@ -497,7 +497,7 @@ export default function MyDayWorkspace() {
               <section className="space-y-3">
                 <div className="mb-3 flex items-center justify-between gap-2">
                   <h2 className="text-xs font-bold uppercase tracking-wider text-foreground">Bloqueios e Impedimentos</h2>
-                  <span className="rounded-md border border-border bg-card px-1.5 py-0.5 font-mono text-[10px] tabular-nums text-muted-foreground shadow-2xs">
+                  <span className="rounded-md border border-border bg-card px-1.5 py-0.5 font-mono text-[10px] tabular-nums text-muted-foreground">
                     {blocked.length}
                   </span>
                 </div>
@@ -507,7 +507,7 @@ export default function MyDayWorkspace() {
                       type="button"
                       key={item.id}
                       onClick={() => openEditor(item)}
-                      className="flex min-h-14 w-full items-center gap-3 rounded-xl border border-border bg-card px-3 py-3 text-left shadow-2xs transition-colors hover:border-rose-400 dark:hover:border-rose-800 cursor-pointer md:px-4"
+                      className="flex min-h-14 w-full items-center gap-3 rounded-xl border border-border bg-card px-3 py-3 text-left transition-colors hover:border-rose-400 dark:hover:border-rose-800 cursor-pointer md:px-4"
                     >
                       <CircleAlert className="size-4 shrink-0 text-rose-600 dark:text-rose-400" />
                       <span className="min-w-0 flex-1 truncate text-xs font-semibold text-foreground">
@@ -524,7 +524,7 @@ export default function MyDayWorkspace() {
           {/* Sidebar Panel: Quick Capture & Candidates */}
           <aside className="space-y-6">
             {/* Quick Capture */}
-            <section className="rounded-xl border border-border bg-card p-4 shadow-2xs">
+            <section className="rounded-xl border border-border bg-card p-4">
               <div className="mb-3">
                 <h2 className="text-xs font-bold uppercase tracking-wider text-foreground">Tarefa Rápida</h2>
               </div>
@@ -544,7 +544,7 @@ export default function MyDayWorkspace() {
                 />
                 <Button
                   type="submit"
-                  className="w-full h-11 gap-1.5 text-sm font-medium cursor-pointer shadow-2xs md:h-9 md:text-xs"
+                  className="w-full h-11 gap-1.5 text-sm font-medium cursor-pointer md:h-9 md:text-xs"
                   disabled={!captureTitle.trim() || quickCaptureMutation.isPending}
                 >
                   <Plus className="size-3.5" />
@@ -554,10 +554,10 @@ export default function MyDayWorkspace() {
             </section>
 
             {/* Candidates Pool */}
-            <section className="rounded-xl border border-border bg-card p-4 shadow-2xs">
+            <section className="rounded-xl border border-border bg-card p-4">
               <div className="mb-3 flex items-center justify-between gap-2">
                 <h2 className="text-xs font-bold uppercase tracking-wider text-foreground">Tarefas Pendentes</h2>
-                <span className="rounded-md border border-border bg-card px-1.5 py-0.5 font-mono text-[10px] tabular-nums text-muted-foreground shadow-2xs">
+                <span className="rounded-md border border-border bg-card px-1.5 py-0.5 font-mono text-[10px] tabular-nums text-muted-foreground">
                   {candidatesQuery.data?.length ?? 0}
                 </span>
               </div>
@@ -573,7 +573,7 @@ export default function MyDayWorkspace() {
                     return (
                       <div
                         key={item.id}
-                        className="flex items-center gap-2.5 rounded-lg border border-border bg-card p-2.5 shadow-2xs transition-colors hover:border-primary/40"
+                        className="flex items-center gap-2.5 rounded-lg border border-border bg-card p-2.5 transition-colors hover:border-primary/40"
                       >
                         <div className="min-w-0 flex-1">
                           <p className="truncate text-xs font-semibold text-foreground">{item.title}</p>

@@ -267,7 +267,7 @@ export function ImportGanttChart({ containers, operation, onDataChanged }: Props
                             <div
                                 key={phase.id}
                                 className={cn(
-                                    'absolute h-7 rounded transition-all duration-300 group cursor-default shadow-xs flex items-center justify-center',
+                                    'absolute h-7 rounded transition-all duration-300 group cursor-default flex items-center justify-center',
                                     isCurrent && phase.color,
                                     isCompleted && phase.color,
                                     isFuture && 'bg-slate-100 border border-slate-200/60',
@@ -292,7 +292,7 @@ export function ImportGanttChart({ containers, operation, onDataChanged }: Props
 
                                 {/* Pulse on current phase */}
                                 {isCurrent && (
-                                    <span className="absolute -right-1 top-1/2 -translate-y-1/2 w-3 h-3 rounded-full bg-white border-2 border-current shadow-md animate-pulse" />
+                                    <span className="absolute -right-1 top-1/2 -translate-y-1/2 w-3 h-3 rounded-full bg-white border-2 border-current animate-pulse" />
                                 )}
                             </div>
                         );
@@ -309,7 +309,7 @@ export function ImportGanttChart({ containers, operation, onDataChanged }: Props
                                 style={{ left: `${finInfo.percentPos}%` }}
                                 title={`${milestoneDef.label} — ${finInfo.date.toLocaleDateString('pt-BR')}`}
                             >
-                                <div className={cn("w-3.5 h-3.5 rounded-full border-2 bg-white shadow-sm ring-2 ring-white", milestoneDef.color)} />
+                                <div className={cn("w-3.5 h-3.5 rounded-full border-2 bg-white ring-2 ring-white", milestoneDef.color)} />
                                 {/* Tooltip on hover */}
                                 <div className="absolute top-full mt-1.5 left-1/2 -translate-x-1/2 px-2 py-1 bg-slate-800 text-white text-[9px] rounded shadow-lg opacity-0 group-hover/fin:opacity-100 transition-opacity whitespace-nowrap pointer-events-none">
                                     {milestoneDef.label}

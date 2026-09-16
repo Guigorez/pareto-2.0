@@ -194,7 +194,7 @@ export default function InventoryPage() {
                             size="action"
                             variant="outline"
                             onClick={() => setIsDrawerOpen(true)}
-                            className="shadow-2xs"
+                            className=""
                         >
                             <FolderTree className="w-3.5 h-3.5 text-muted-foreground" />
                             Gerenciar Grupos
@@ -202,7 +202,7 @@ export default function InventoryPage() {
 
                         <DropdownMenu open={isColumnsDropdownOpen} onOpenChange={setIsColumnsDropdownOpen}>
                             <DropdownMenuTrigger asChild>
-                                <Button size="action" variant="outline" className="shadow-2xs">
+                                <Button size="action" variant="outline" className="">
                                     <Columns3 className="size-3.5" /> Colunas
                                 </Button>
                             </DropdownMenuTrigger>
@@ -292,13 +292,13 @@ export default function InventoryPage() {
                                     setSearchTerm(e.target.value)
                                     setCurrentPage(1)
                                 }}
-                                className="h-11 md:h-10 text-xs"
+                                className="h-11 md:h-9 text-xs"
                                 aria-label="Filtrar produtos"
                             />
                         </div>
 
                         {/* PRODUTOS OCULTOS - TOGGLE */}
-                        <label className="flex min-h-11 md:min-h-10 items-center gap-2 cursor-pointer group">
+                        <label className="flex min-h-11 md:min-h-9 items-center gap-2 cursor-pointer group">
                             <Switch checked={showHidden} onCheckedChange={(checked) => {
                                 setShowHidden(checked)
                                 setCurrentPage(1)

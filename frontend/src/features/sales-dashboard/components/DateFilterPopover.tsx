@@ -59,7 +59,7 @@ export function DateFilterPopover({
                     size="action"
                     variant="outline"
                     className={cn(
-                        "col-span-2 sm:col-span-1 w-full sm:w-auto justify-start gap-2 shadow-2xs",
+                        "col-span-2 sm:col-span-1 w-full sm:w-auto justify-start gap-2",
                         isComparing && "border-primary/50 ring-1 ring-primary/20 bg-primary/[0.03]",
                     )}
                 >
@@ -140,7 +140,7 @@ export function DateFilterPopover({
                                         className={cn(
                                             "w-full min-h-11 text-left px-2 py-2 text-xs rounded transition-colors cursor-pointer",
                                             comparisonType === "previous_period"
-                                                ? "bg-primary text-primary-foreground font-semibold shadow-xs"
+                                                ? "bg-primary text-primary-foreground font-semibold"
                                                 : "text-muted-foreground hover:text-foreground",
                                         )}
                                     >
@@ -152,7 +152,7 @@ export function DateFilterPopover({
                                         className={cn(
                                             "w-full min-h-11 text-left px-2 py-2 text-xs rounded transition-colors cursor-pointer",
                                             comparisonType === "same_period_last_year"
-                                                ? "bg-primary text-primary-foreground font-semibold shadow-xs"
+                                                ? "bg-primary text-primary-foreground font-semibold"
                                                 : "text-muted-foreground hover:text-foreground",
                                         )}
                                     >
@@ -174,7 +174,7 @@ export function DateFilterPopover({
                                         className={cn(
                                             "min-h-11 px-3 py-1 text-xs font-medium rounded-md transition-all cursor-pointer",
                                             activeCalendarTab === "primary"
-                                                ? "bg-background text-foreground shadow-xs"
+                                                ? "bg-background text-foreground"
                                                 : "text-muted-foreground hover:text-foreground",
                                         )}
                                     >
@@ -186,7 +186,7 @@ export function DateFilterPopover({
                                         className={cn(
                                             "min-h-11 px-3 py-1 text-xs font-medium rounded-md transition-all cursor-pointer",
                                             activeCalendarTab === "compare"
-                                                ? "bg-background text-foreground shadow-xs"
+                                                ? "bg-background text-foreground"
                                                 : "text-muted-foreground hover:text-foreground",
                                         )}
                                     >
@@ -235,7 +235,7 @@ export function DateFilterPopover({
                             onSelectPreset({ label: "Hoje", key: "hoje" })
                             onOpenChange(false)
                         }}
-                        className="min-h-11 px-2 text-xs font-semibold text-primary hover:underline cursor-pointer"
+                        className="min-h-11 sm:min-h-0 sm:h-9 px-2 text-xs font-semibold text-primary hover:underline cursor-pointer"
                     >
                         Hoje
                     </button>
@@ -243,13 +243,13 @@ export function DateFilterPopover({
                         <button
                             type="button"
                             onClick={() => onOpenChange(false)}
-                            className="min-h-11 px-3.5 py-1.5 text-xs font-medium text-muted-foreground hover:text-foreground hover:bg-muted/40 rounded-lg transition-colors cursor-pointer"
+                            className="min-h-11 sm:min-h-0 sm:h-9 px-3.5 py-1.5 text-xs font-medium text-muted-foreground hover:text-foreground hover:bg-muted/40 rounded-lg transition-colors cursor-pointer"
                         >
                             Cancelar
                         </button>
                         <Button
-                            size="touch"
-                            className="h-11 sm:h-8 px-4 text-xs font-semibold bg-primary hover:bg-primary/90 text-primary-foreground rounded-lg shadow-sm"
+                            size="action"
+                            className="px-4 font-semibold"
                             onClick={() => onOpenChange(false)}
                         >
                             Aplicar

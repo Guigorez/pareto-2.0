@@ -111,7 +111,7 @@ export function LunetaSidePanel({
     }
 
     return (
-        <div className="flex flex-col h-full bg-card border border-border rounded-lg shadow-2xs overflow-hidden min-h-[420px] md:min-h-[580px]">
+        <div className="flex flex-col h-full bg-card border border-border rounded-lg overflow-hidden min-h-[420px] md:min-h-[580px]">
             {/* ── Top Header of Side Panel ── */}
             {focusedProduct ? (
                 /* Focused SKU Header */
@@ -156,7 +156,7 @@ export function LunetaSidePanel({
                             onClick={() => setSkuTab('ai')}
                             className={cn(
                                 'flex-1 flex items-center justify-center gap-1.5 py-1 text-xs font-semibold rounded-md transition-all cursor-pointer',
-                                skuTab === 'ai' ? 'bg-white text-foreground shadow-2xs' : 'text-muted-foreground hover:text-foreground'
+                                skuTab === 'ai' ? 'bg-white text-foreground' : 'text-muted-foreground hover:text-foreground'
                             )}
                         >
                             <Sparkles className="w-3 h-3 text-purple-600" />
@@ -167,7 +167,7 @@ export function LunetaSidePanel({
                             onClick={() => setSkuTab('logs')}
                             className={cn(
                                 'flex-1 flex items-center justify-center gap-1.5 py-1 text-xs font-semibold rounded-md transition-all cursor-pointer',
-                                skuTab === 'logs' ? 'bg-white text-foreground shadow-2xs' : 'text-muted-foreground hover:text-foreground'
+                                skuTab === 'logs' ? 'bg-white text-foreground' : 'text-muted-foreground hover:text-foreground'
                             )}
                         >
                             <History className="w-3 h-3" />
@@ -183,7 +183,7 @@ export function LunetaSidePanel({
                             onClick={() => setSkuTab('metrics')}
                             className={cn(
                                 'flex-1 flex items-center justify-center gap-1.5 py-1 text-xs font-semibold rounded-md transition-all cursor-pointer',
-                                skuTab === 'metrics' ? 'bg-white text-foreground shadow-2xs' : 'text-muted-foreground hover:text-foreground'
+                                skuTab === 'metrics' ? 'bg-white text-foreground' : 'text-muted-foreground hover:text-foreground'
                             )}
                         >
                             <TrendingUp className="w-3 h-3" />
@@ -212,7 +212,7 @@ export function LunetaSidePanel({
                             onClick={() => setGlobalTab('ai')}
                             className={cn(
                                 'flex-1 flex items-center justify-center gap-1.5 py-1 text-xs font-semibold rounded-md transition-all cursor-pointer',
-                                globalTab === 'ai' ? 'bg-white text-foreground shadow-2xs' : 'text-muted-foreground hover:text-foreground'
+                                globalTab === 'ai' ? 'bg-white text-foreground' : 'text-muted-foreground hover:text-foreground'
                             )}
                         >
                             <Sparkles className="w-3.5 h-3.5 text-purple-600" />
@@ -223,7 +223,7 @@ export function LunetaSidePanel({
                             onClick={() => setGlobalTab('logs')}
                             className={cn(
                                 'flex-1 flex items-center justify-center gap-1.5 py-1 text-xs font-semibold rounded-md transition-all cursor-pointer',
-                                globalTab === 'logs' ? 'bg-white text-foreground shadow-2xs' : 'text-muted-foreground hover:text-foreground'
+                                globalTab === 'logs' ? 'bg-white text-foreground' : 'text-muted-foreground hover:text-foreground'
                             )}
                         >
                             <History className="w-3.5 h-3.5" />
@@ -297,7 +297,7 @@ export function LunetaSidePanel({
                                     <Button
                                         size="sm"
                                         onClick={() => onOpenSimulator(focusedProduct.sku)}
-                                        className="w-full h-7 text-xs bg-purple-600 hover:bg-purple-700 text-white rounded-md shadow-2xs gap-1.5 mt-1 cursor-pointer font-medium"
+                                        className="w-full h-7 text-xs bg-purple-600 hover:bg-purple-700 text-white rounded-md gap-1.5 mt-1 cursor-pointer font-medium"
                                     >
                                         <SlidersHorizontal className="w-3 h-3" />
                                         Simular Preço & Margem

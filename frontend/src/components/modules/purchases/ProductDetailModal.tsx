@@ -197,7 +197,7 @@ export function ProductDetailModal({ item, exchangeRate, open, onOpenChange, onS
                 {/* ── 1. Top Header Bar (Pareto 2.0 Standard) ── */}
                 <div className="px-6 py-4 bg-muted/20 border-b border-border flex items-center justify-between shrink-0">
                     <div className="flex items-center gap-3 min-w-0">
-                        <div className="w-10 h-10 rounded-xl bg-primary/10 text-primary border border-primary/20 flex items-center justify-center shrink-0 shadow-2xs">
+                        <div className="w-10 h-10 rounded-xl bg-primary/10 text-primary border border-primary/20 flex items-center justify-center shrink-0">
                             {item.photo_url ? (
                                 <img src={item.photo_url} alt={item.product_name} className="w-full h-full object-cover rounded-xl" />
                             ) : (
@@ -301,7 +301,7 @@ export function ProductDetailModal({ item, exchangeRate, open, onOpenChange, onS
                         {/* ── TAB 1: MARKETPLACES & CANAIS ── */}
                         <TabsContent value="marketplaces" className="space-y-4 outline-none">
                             {item.channel_metrics && Object.keys(item.channel_metrics).length > 0 ? (
-                                <div className="border border-border rounded-xl bg-card overflow-hidden shadow-2xs">
+                                <div className="border border-border rounded-xl bg-card overflow-hidden">
                                     <div className="px-4 py-3 bg-muted/20 border-b border-border flex items-center justify-between">
                                         <div className="flex items-center gap-2">
                                             <ShoppingBag className="w-4 h-4 text-primary" />
@@ -333,7 +333,7 @@ export function ProductDetailModal({ item, exchangeRate, open, onOpenChange, onS
                                                 </tr>
                                             </thead>
                                             <tbody className="divide-y divide-border/60 font-mono text-xs">
-                                                {['ponderado', 'shopee', 'mercado_livre', 'amazon', 'magalu'].map(ckey => {
+                                                {['ponderado', 'shopee', 'mercado_livre', 'amazon', 'magalu', 'site'].map(ckey => {
                                                     const m = item.channel_metrics?.[ckey];
                                                     if (!m) return null;
                                                     const isPonderado = ckey === 'ponderado';
@@ -353,7 +353,8 @@ export function ProductDetailModal({ item, exchangeRate, open, onOpenChange, onS
                                                                     ckey === 'ponderado' ? "bg-primary" :
                                                                     ckey === 'shopee' ? "bg-orange-500" :
                                                                     ckey === 'mercado_livre' ? "bg-amber-400" :
-                                                                    ckey === 'amazon' ? "bg-sky-500" : "bg-blue-600"
+                                                                    ckey === 'amazon' ? "bg-sky-500" :
+                                                                    ckey === 'magalu' ? "bg-blue-600" : "bg-emerald-600"
                                                                 )} />
                                                                 <span className={cn(isPonderado && "font-bold")}>{m.channel_name}</span>
                                                             </td>
@@ -431,7 +432,7 @@ export function ProductDetailModal({ item, exchangeRate, open, onOpenChange, onS
                                                 href={link.url}
                                                 target="_blank"
                                                 rel="noopener noreferrer"
-                                                className="inline-flex items-center gap-1.5 text-xs font-medium px-3 py-1.5 rounded-lg bg-card border border-border hover:bg-muted text-foreground transition-colors shadow-2xs"
+                                                className="inline-flex items-center gap-1.5 text-xs font-medium px-3 py-1.5 rounded-lg bg-card border border-border hover:bg-muted text-foreground transition-colors"
                                             >
                                                 <span>{link.label}</span>
                                                 <ArrowUpRight className="w-3 h-3 text-muted-foreground" />
@@ -450,7 +451,7 @@ export function ProductDetailModal({ item, exchangeRate, open, onOpenChange, onS
                             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                                 
                                 {/* Card A: Tributos Federais & SISCOMEX */}
-                                <div className="bg-card border border-border rounded-xl p-4 space-y-3 shadow-2xs">
+                                <div className="bg-card border border-border rounded-xl p-4 space-y-3">
                                     <div className="flex items-center justify-between border-b border-border pb-2">
                                         <span className="text-xs font-semibold text-foreground font-display flex items-center gap-1.5">
                                             <Landmark className="w-3.5 h-3.5 text-rose-500" />
@@ -487,7 +488,7 @@ export function ProductDetailModal({ item, exchangeRate, open, onOpenChange, onS
                                 </div>
 
                                 {/* Card B: Base Aduaneira & Logística Internacional */}
-                                <div className="bg-card border border-border rounded-xl p-4 space-y-3 shadow-2xs">
+                                <div className="bg-card border border-border rounded-xl p-4 space-y-3">
                                     <div className="flex items-center justify-between border-b border-border pb-2">
                                         <span className="text-xs font-semibold text-foreground font-display flex items-center gap-1.5">
                                             <ShieldCheck className="w-3.5 h-3.5 text-blue-500" />
@@ -524,7 +525,7 @@ export function ProductDetailModal({ item, exchangeRate, open, onOpenChange, onS
                                 </div>
 
                                 {/* Card C: Nacionalização & Custos Locais */}
-                                <div className="bg-card border border-border rounded-xl p-4 space-y-3 shadow-2xs">
+                                <div className="bg-card border border-border rounded-xl p-4 space-y-3">
                                     <div className="flex items-center justify-between border-b border-border pb-2">
                                         <span className="text-xs font-semibold text-foreground font-display flex items-center gap-1.5">
                                             <Layers className="w-3.5 h-3.5 text-amber-500" />
@@ -568,7 +569,7 @@ export function ProductDetailModal({ item, exchangeRate, open, onOpenChange, onS
                             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                                 
                                 {/* Box Specs */}
-                                <div className="bg-card border border-border rounded-xl p-4 space-y-3 shadow-2xs">
+                                <div className="bg-card border border-border rounded-xl p-4 space-y-3">
                                     <div className="flex items-center gap-2 border-b border-border pb-2">
                                         <Box className="w-3.5 h-3.5 text-muted-foreground" />
                                         <h4 className="text-xs font-semibold text-foreground font-display">
@@ -600,7 +601,7 @@ export function ProductDetailModal({ item, exchangeRate, open, onOpenChange, onS
                                 </div>
 
                                 {/* Weight Specs */}
-                                <div className="bg-card border border-border rounded-xl p-4 space-y-3 shadow-2xs">
+                                <div className="bg-card border border-border rounded-xl p-4 space-y-3">
                                     <div className="flex items-center gap-2 border-b border-border pb-2">
                                         <Scale className="w-3.5 h-3.5 text-muted-foreground" />
                                         <h4 className="text-xs font-semibold text-foreground font-display">
@@ -711,7 +712,7 @@ export function ProductDetailModal({ item, exchangeRate, open, onOpenChange, onS
                             </div>
 
                             {/* Full Table */}
-                            <div className="border border-border rounded-xl bg-card overflow-hidden shadow-2xs">
+                            <div className="border border-border rounded-xl bg-card overflow-hidden">
                                 <div className="max-h-[380px] overflow-y-auto">
                                     <table className="w-full text-left border-collapse text-xs">
                                         <thead className="sticky top-0 bg-muted border-b border-border text-muted-foreground font-mono text-[11px] z-10">

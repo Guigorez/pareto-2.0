@@ -187,7 +187,7 @@ export default function TaxesManager() {
     return (
         <div className="space-y-6">
             {/* Card Superior: Referência SISCOMEX & Mini-Simulador */}
-            <div className="rounded-xl border border-border bg-card p-5 shadow-2xs">
+            <div className="rounded-xl border border-border bg-card p-5">
                 <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
                     <div className="space-y-1.5 max-w-xl">
                         <div className="flex items-center gap-2">
@@ -226,7 +226,7 @@ export default function TaxesManager() {
 
                         <ArrowRight className="size-3.5 text-muted-foreground hidden sm:block" />
 
-                        <div className="flex items-center gap-2 bg-background px-3 py-1.5 rounded-md border border-border shadow-2xs">
+                        <div className="flex items-center gap-2 bg-background px-3 py-1.5 rounded-md border border-border">
                             <span className="text-[11px] text-muted-foreground">Taxa estimada:</span>
                             <span className="font-mono text-xs font-bold text-foreground">
                                 {fmtBrl(calculatedSiscomex)}
@@ -270,7 +270,7 @@ export default function TaxesManager() {
                                 value={search}
                                 onChange={(event) => setSearch(event.target.value)}
                                 placeholder="Buscar código NCM ou descrição..."
-                                className="h-10 w-full pl-8 pr-8 text-xs"
+                                className="h-9 w-full pl-8 pr-8 text-xs"
                             />
                             {search && (
                                 <Button

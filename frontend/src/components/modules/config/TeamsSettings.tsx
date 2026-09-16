@@ -90,7 +90,7 @@ export function TeamsSettings() {
           </Button>
           <Dialog open={isCreateModalOpen} onOpenChange={setIsCreateModalOpen}>
             <DialogTrigger asChild>
-              <Button className="h-9 gap-2 shadow-sm whitespace-nowrap">
+              <Button className="h-9 gap-2 whitespace-nowrap">
                 <Plus className="h-4 w-4" />
                 Nova Equipe
               </Button>
@@ -135,7 +135,7 @@ export function TeamsSettings() {
       {/* Teams Grid */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-5 mt-6">
         {filteredTeams.map((team) => (
-          <Card key={team.id} className="border-slate-200 shadow-sm hover:shadow-md transition-shadow bg-white rounded-xl overflow-hidden group">
+          <Card key={team.id} className="border-slate-200 transition-shadow bg-white rounded-xl overflow-hidden group">
             <CardContent className="p-6">
               <div className="flex items-start justify-between mb-3">
                 <h3 className="font-semibold text-slate-900 text-[15px]">{team.name}</h3>

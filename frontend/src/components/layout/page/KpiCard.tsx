@@ -182,7 +182,7 @@ export function KpiCard({
             <div
                 data-slot="kpi-card"
                 className={cn(
-                    "min-w-0 flex flex-col justify-between bg-card border border-border rounded-lg overflow-hidden shadow-2xs",
+                    "min-w-0 flex flex-col justify-between bg-card border border-border rounded-lg overflow-hidden",
                     className
                 )}
             >
@@ -203,7 +203,7 @@ export function KpiCard({
             data-slot="kpi-card"
             onClick={onClick}
             className={cn(
-                "min-w-0 flex flex-col justify-between bg-card border border-border rounded-lg overflow-hidden shadow-2xs",
+                "min-w-0 flex flex-col justify-between bg-card border border-border rounded-lg overflow-hidden",
                 onClick && "cursor-pointer hover:border-primary/40 active:scale-[0.99] transition-all duration-150 select-none",
                 className
             )}

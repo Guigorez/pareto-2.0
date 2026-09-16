@@ -197,7 +197,7 @@ export function RichTextEditor({
   return (
     <div
       className={cn(
-        "group relative flex w-full flex-col overflow-hidden rounded-lg border border-border bg-card text-foreground transition-all duration-150 shadow-2xs focus-within:border-ring focus-within:ring-1 focus-within:ring-ring/30",
+        "group relative flex w-full flex-col overflow-hidden rounded-lg border border-border bg-card text-foreground transition-all duration-150 focus-within:border-ring focus-within:ring-1 focus-within:ring-ring/30",
         disabled && "opacity-60 pointer-events-none bg-muted/20",
         className
       )}
@@ -269,7 +269,7 @@ export function RichTextEditor({
             onClick={() => editor.chain().focus().toggleBold().run()}
             className={cn(
               "flex h-7 w-7 items-center justify-center rounded text-xs font-bold text-muted-foreground hover:bg-muted hover:text-foreground transition-colors cursor-pointer",
-              editor.isActive("bold") && "bg-muted text-foreground font-extrabold shadow-2xs border border-border/50"
+              editor.isActive("bold") && "bg-muted text-foreground font-extrabold border border-border/50"
             )}
             title="Negrito (Ctrl+B)"
           >
@@ -282,7 +282,7 @@ export function RichTextEditor({
             onClick={() => editor.chain().focus().toggleItalic().run()}
             className={cn(
               "flex h-7 w-7 items-center justify-center rounded text-xs italic font-serif text-muted-foreground hover:bg-muted hover:text-foreground transition-colors cursor-pointer",
-              editor.isActive("italic") && "bg-muted text-foreground font-semibold shadow-2xs border border-border/50"
+              editor.isActive("italic") && "bg-muted text-foreground font-semibold border border-border/50"
             )}
             title="Itálico (Ctrl+I)"
           >
@@ -295,7 +295,7 @@ export function RichTextEditor({
             onClick={() => editor.chain().focus().toggleUnderline().run()}
             className={cn(
               "flex h-7 w-7 items-center justify-center rounded text-xs text-muted-foreground hover:bg-muted hover:text-foreground transition-colors cursor-pointer",
-              editor.isActive("underline") && "bg-muted text-foreground font-semibold shadow-2xs border border-border/50"
+              editor.isActive("underline") && "bg-muted text-foreground font-semibold border border-border/50"
             )}
             title="Sublinhado (Ctrl+U)"
           >
@@ -308,7 +308,7 @@ export function RichTextEditor({
             onClick={() => editor.chain().focus().toggleStrike().run()}
             className={cn(
               "flex h-7 w-7 items-center justify-center rounded text-xs text-muted-foreground hover:bg-muted hover:text-foreground transition-colors cursor-pointer",
-              editor.isActive("strike") && "bg-muted text-foreground font-semibold shadow-2xs border border-border/50"
+              editor.isActive("strike") && "bg-muted text-foreground font-semibold border border-border/50"
             )}
             title="Tachado (Ctrl+Shift+S)"
           >
@@ -321,7 +321,7 @@ export function RichTextEditor({
             onClick={() => editor.chain().focus().toggleSuperscript().run()}
             className={cn(
               "flex h-7 w-7 items-center justify-center rounded text-[11px] font-mono text-muted-foreground hover:bg-muted hover:text-foreground transition-colors cursor-pointer",
-              editor.isActive("superscript") && "bg-muted text-foreground font-semibold shadow-2xs border border-border/50"
+              editor.isActive("superscript") && "bg-muted text-foreground font-semibold border border-border/50"
             )}
             title="Sobrescrito (x²)"
           >
@@ -334,7 +334,7 @@ export function RichTextEditor({
             onClick={() => editor.chain().focus().toggleCode().run()}
             className={cn(
               "flex h-7 w-7 items-center justify-center rounded text-xs text-muted-foreground hover:bg-muted hover:text-foreground transition-colors cursor-pointer",
-              editor.isActive("code") && "bg-muted text-foreground font-semibold shadow-2xs border border-border/50"
+              editor.isActive("code") && "bg-muted text-foreground font-semibold border border-border/50"
             )}
             title="Código Inline"
           >
@@ -347,7 +347,7 @@ export function RichTextEditor({
             onClick={() => editor.chain().focus().toggleHighlight({ color: "#fef08a" }).run()}
             className={cn(
               "flex h-7 w-7 items-center justify-center rounded text-xs text-muted-foreground hover:bg-muted hover:text-foreground transition-colors cursor-pointer",
-              editor.isActive("highlight") && "bg-amber-100 dark:bg-amber-950/50 text-amber-700 dark:text-amber-300 font-semibold shadow-2xs"
+              editor.isActive("highlight") && "bg-amber-100 dark:bg-amber-950/50 text-amber-700 dark:text-amber-300 font-semibold"
             )}
             title="Marca-texto"
           >
@@ -362,7 +362,7 @@ export function RichTextEditor({
             onClick={() => editor.chain().focus().toggleBulletList().run()}
             className={cn(
               "flex h-7 w-7 items-center justify-center rounded text-xs text-muted-foreground hover:bg-muted hover:text-foreground transition-colors cursor-pointer",
-              editor.isActive("bulletList") && "bg-muted text-foreground font-semibold shadow-2xs border border-border/50"
+              editor.isActive("bulletList") && "bg-muted text-foreground font-semibold border border-border/50"
             )}
             title="Lista com marcadores"
           >
@@ -375,7 +375,7 @@ export function RichTextEditor({
             onClick={() => editor.chain().focus().toggleOrderedList().run()}
             className={cn(
               "flex h-7 w-7 items-center justify-center rounded text-xs text-muted-foreground hover:bg-muted hover:text-foreground transition-colors cursor-pointer",
-              editor.isActive("orderedList") && "bg-muted text-foreground font-semibold shadow-2xs border border-border/50"
+              editor.isActive("orderedList") && "bg-muted text-foreground font-semibold border border-border/50"
             )}
             title="Lista numerada"
           >
@@ -388,7 +388,7 @@ export function RichTextEditor({
             onClick={() => editor.chain().focus().toggleTaskList().run()}
             className={cn(
               "flex h-7 w-7 items-center justify-center rounded text-xs text-muted-foreground hover:bg-muted hover:text-foreground transition-colors cursor-pointer",
-              editor.isActive("taskList") && "bg-muted text-foreground font-semibold shadow-2xs border border-border/50"
+              editor.isActive("taskList") && "bg-muted text-foreground font-semibold border border-border/50"
             )}
             title="Lista de tarefas (Checklist)"
           >
@@ -401,7 +401,7 @@ export function RichTextEditor({
             onClick={() => editor.chain().focus().toggleBlockquote().run()}
             className={cn(
               "flex h-7 w-7 items-center justify-center rounded text-xs text-muted-foreground hover:bg-muted hover:text-foreground transition-colors cursor-pointer",
-              editor.isActive("blockquote") && "bg-muted text-foreground font-semibold shadow-2xs border border-border/50"
+              editor.isActive("blockquote") && "bg-muted text-foreground font-semibold border border-border/50"
             )}
             title="Citação em bloco"
           >
@@ -418,7 +418,7 @@ export function RichTextEditor({
                 onClick={handleOpenLinkPopover}
                 className={cn(
                   "flex h-7 w-7 items-center justify-center rounded text-xs text-muted-foreground hover:bg-muted hover:text-foreground transition-colors cursor-pointer",
-                  editor.isActive("link") && "bg-primary/10 text-primary font-semibold shadow-2xs border border-primary/20"
+                  editor.isActive("link") && "bg-primary/10 text-primary font-semibold border border-primary/20"
                 )}
                 title="Inserir/Editar Link (Ctrl+K)"
               >

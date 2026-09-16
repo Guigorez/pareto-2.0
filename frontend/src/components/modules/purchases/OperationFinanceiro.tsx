@@ -55,7 +55,7 @@ export function OperationFinanceiro({ operation, onUpdate }: Props) {
 
     return (
         <div className="space-y-6 pt-4 animate-in fade-in slide-in-from-bottom-2 duration-300 font-sans">
-            <div className="border border-border rounded-lg bg-card overflow-hidden shadow-2xs flex flex-col md:flex-row divide-y md:divide-y-0 md:divide-x divide-border">
+            <div className="border border-border rounded-lg bg-card overflow-hidden flex flex-col md:flex-row divide-y md:divide-y-0 md:divide-x divide-border">
                 <StripMetric 
                     title="Primeiro Pagamento" 
                     value={fmtUsd(valorPrimeiroPagamento)} 
@@ -105,7 +105,7 @@ export function OperationFinanceiro({ operation, onUpdate }: Props) {
                 />
             </div>
 
-            <div className="border border-border rounded-lg bg-card overflow-hidden shadow-2xs">
+            <div className="border border-border rounded-lg bg-card overflow-hidden">
                 <div className="px-4 py-2.5 bg-muted/20 border-b border-border">
                     <h3 className="text-xs font-semibold text-foreground font-display">
                         Fluxo Financeiro por Contêiner
@@ -195,7 +195,7 @@ function StripMetric({ title, value, sub, color, pct, setPct, label, date, setDa
                                     if (v > 100) v = 100;
                                     setPct(v);
                                 }}
-                                className="w-16 bg-card hover:bg-muted/30 focus:bg-card transition-colors rounded-lg py-1 px-2 pr-5 text-foreground text-xs font-mono outline-none border border-border focus:border-primary shadow-2xs"
+                                className="w-16 bg-card hover:bg-muted/30 focus:bg-card transition-colors rounded-lg py-1 px-2 pr-5 text-foreground text-xs font-mono outline-none border border-border focus:border-primary"
                             />
                             <span className="absolute right-2 top-1/2 -translate-y-1/2 text-muted-foreground text-[10px] font-medium">%</span>
                         </div>
@@ -213,7 +213,7 @@ function StripMetric({ title, value, sub, color, pct, setPct, label, date, setDa
                         onChange={(e) => setDate(e.target.value)}
                         className="absolute inset-0 opacity-0 cursor-pointer w-full h-full z-10"
                     />
-                    <div className="bg-card group-hover/date:bg-muted/30 transition-colors rounded-lg px-3 py-1 flex items-center justify-center border border-border shadow-2xs group-focus-within/date:border-primary pointer-events-none">
+                    <div className="bg-card group-hover/date:bg-muted/30 transition-colors rounded-lg px-3 py-1 flex items-center justify-center border border-border group-focus-within/date:border-primary pointer-events-none">
                         <span className={cn("text-xs font-mono font-semibold", date ? "text-foreground" : "text-muted-foreground")}>
                             {date ? date.split('-').reverse().join('/') : '--/--/----'}
                         </span>

@@ -123,7 +123,7 @@ export function LunetaPerformanceChart({
     if (periods.length === 0 || products.length === 0) return null
 
     return (
-        <div className="border border-border rounded-lg bg-card overflow-hidden shadow-2xs w-full mb-5 sm:mb-6">
+        <div className="border border-border rounded-lg bg-card overflow-hidden w-full mb-5 sm:mb-6">
             {/* Header & Controls */}
             <div className="px-4 py-3 sm:px-6 sm:py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-border bg-muted/20">
                 <div className="flex items-center gap-2.5">
@@ -155,7 +155,7 @@ export function LunetaPerformanceChart({
                         className={cn(
                             "px-2.5 py-1 text-xs font-medium rounded-md transition-all cursor-pointer",
                             viewMode === 'volume'
-                                ? "bg-card text-foreground font-semibold shadow-2xs"
+                                ? "bg-card text-foreground font-semibold"
                                 : "text-muted-foreground hover:text-foreground"
                         )}
                     >
@@ -167,7 +167,7 @@ export function LunetaPerformanceChart({
                         className={cn(
                             "px-2.5 py-1 text-xs font-medium rounded-md transition-all cursor-pointer",
                             viewMode === 'revenue'
-                                ? "bg-card text-foreground font-semibold shadow-2xs"
+                                ? "bg-card text-foreground font-semibold"
                                 : "text-muted-foreground hover:text-foreground"
                         )}
                     >

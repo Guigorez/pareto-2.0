@@ -101,7 +101,7 @@ export function InventoryAlertsTable({
       )}
 
       {/* ── Toolbar: Search, Filters & Action Button ── */}
-      <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 bg-card p-3 rounded-lg border border-border shadow-2xs">
+      <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 bg-card p-3 rounded-lg border border-border">
         <div className="flex items-center gap-2 flex-1 max-w-md">
           <div className="relative w-full">
             <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
@@ -123,7 +123,7 @@ export function InventoryAlertsTable({
               className={cn(
                 'px-2.5 py-1 text-[11px] font-medium rounded-md transition-all cursor-pointer',
                 severityFilter === 'all'
-                  ? 'bg-card text-foreground shadow-2xs font-semibold'
+                  ? 'bg-card text-foreground font-semibold'
                   : 'text-muted-foreground hover:text-foreground'
               )}
             >
@@ -178,7 +178,7 @@ export function InventoryAlertsTable({
             variant="outline"
             disabled={isScanning || isLoading}
             onClick={handleTriggerScan}
-            className="h-8.5 px-3 text-xs font-medium gap-1.5 cursor-pointer bg-card shadow-2xs"
+            className="h-8.5 px-3 text-xs font-medium gap-1.5 cursor-pointer bg-card"
           >
             <RefreshCw className={cn('w-3.5 h-3.5 text-muted-foreground', isScanning && 'animate-spin')} />
             <span>{isScanning ? 'Auditando...' : 'Reescanear'}</span>
@@ -187,7 +187,7 @@ export function InventoryAlertsTable({
       </div>
 
       {/* ── Table Container ── */}
-      <div className="bg-card border border-border rounded-lg overflow-hidden shadow-2xs">
+      <div className="bg-card border border-border rounded-lg overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse text-xs">
             <thead>
@@ -371,7 +371,7 @@ export function InventoryAlertsTable({
                             variant="outline"
                             disabled={acknowledgingId === alert.id}
                             onClick={() => handleAcknowledge(alert.id)}
-                            className="h-7 px-2.5 text-[11px] font-semibold hover:bg-emerald-500/10 hover:text-emerald-700 hover:border-emerald-500/30 cursor-pointer shadow-2xs"
+                            className="h-7 px-2.5 text-[11px] font-semibold hover:bg-emerald-500/10 hover:text-emerald-700 hover:border-emerald-500/30 cursor-pointer"
                           >
                             {acknowledgingId === alert.id ? (
                               <RefreshCw className="w-3 h-3 animate-spin" />

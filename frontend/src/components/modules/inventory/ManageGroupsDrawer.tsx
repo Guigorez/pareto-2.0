@@ -138,14 +138,14 @@ export function ManageGroupsDrawer({ open, onOpenChange }: Props) {
                                     <Input 
                                         value={editName}
                                         onChange={e => setEditName(e.target.value)}
-                                        className="h-11 md:h-10 text-xs bg-card"
+                                        className="h-11 md:h-9 text-xs bg-card"
                                         autoFocus
                                         onKeyDown={(e) => {
                                             if (e.key === 'Enter') handleSaveName()
                                             if (e.key === 'Escape') setIsEditingName(false)
                                         }}
                                     />
-                                    <Button size="sm" className="h-11 md:h-10 shrink-0 text-xs" onClick={handleSaveName} disabled={updateGroupMutation.isPending}>Salvar</Button>
+                                    <Button size="sm" className="h-11 md:h-9 shrink-0 text-xs" onClick={handleSaveName} disabled={updateGroupMutation.isPending}>Salvar</Button>
                                 </div>
                             ) : (
                                 <div className="flex items-center justify-between flex-1 min-w-0">
@@ -183,9 +183,9 @@ export function ManageGroupsDrawer({ open, onOpenChange }: Props) {
                                     placeholder="Nome do novo grupo" 
                                     value={newGroupName} 
                                     onChange={(e) => setNewGroupName(e.target.value)}
-                                    className="flex-1 h-11 md:h-10 text-xs bg-card"
+                                    className="flex-1 h-11 md:h-9 text-xs bg-card"
                                 />
-                                <Button size="sm" onClick={handleCreateGroup} disabled={createGroupMutation.isPending || !newGroupName.trim()} className="h-11 md:h-10 px-3 text-xs">
+                                <Button size="sm" onClick={handleCreateGroup} disabled={createGroupMutation.isPending || !newGroupName.trim()} className="h-11 md:h-9 px-3 text-xs">
                                     <Plus className="w-3.5 h-3.5 mr-1" /> Criar
                                 </Button>
                             </div>
@@ -194,7 +194,7 @@ export function ManageGroupsDrawer({ open, onOpenChange }: Props) {
                                 {groups?.map(g => (
                                     <div 
                                         key={g.id} 
-                                        className="flex items-center justify-between p-3.5 rounded-lg border border-border hover:border-primary/40 transition-colors cursor-pointer group bg-card shadow-2xs"
+                                        className="flex items-center justify-between p-3.5 rounded-lg border border-border hover:border-primary/40 transition-colors cursor-pointer group bg-card"
                                         onClick={() => { setIsEditingName(false); setSelectedGroupId(g.id) }}
                                     >
                                         <div className="flex items-center gap-3">
@@ -226,12 +226,12 @@ export function ManageGroupsDrawer({ open, onOpenChange }: Props) {
                                         key={`shopee-id-${selectedGroupId}`}
                                         placeholder="Ex: 22598098387"
                                         defaultValue={selectedGroup?.shopee_product_id || ''}
-                                        className="h-11 md:h-10 text-xs bg-card"
+                                        className="h-11 md:h-9 text-xs bg-card"
                                     />
                                     <Button 
                                         variant="outline" 
                                         size="sm"
-                                        className="h-11 md:h-10 text-xs"
+                                        className="h-11 md:h-9 text-xs"
                                         onClick={() => {
                                             const val = (document.getElementById(`shopee-id-${selectedGroupId}`) as HTMLInputElement)?.value
                                             updateGroupMutation.mutate({
@@ -253,7 +253,7 @@ export function ManageGroupsDrawer({ open, onOpenChange }: Props) {
                                     <h3 className="font-semibold text-xs text-foreground uppercase tracking-wider">SKUs Vinculados</h3>
                                     <Popover open={groupSearchOpen} onOpenChange={setGroupSearchOpen}>
                                         <PopoverTrigger asChild>
-                                            <Button variant="outline" size="sm" className="h-11 md:h-10 text-xs gap-1">
+                                            <Button variant="outline" size="sm" className="h-11 md:h-9 text-xs gap-1">
                                                 <Plus className="h-3 w-3" />
                                                 Vincular SKU
                                             </Button>
@@ -283,14 +283,14 @@ export function ManageGroupsDrawer({ open, onOpenChange }: Props) {
                                     {selectedGroupItems.map((item) => {
                                         const product = catalog.find((catalogItem) => catalogItem.product_sku === item.product_sku)
                                         return (
-                                            <div key={item.id} className="flex flex-col gap-2.5 p-3.5 rounded-lg border border-border bg-card shadow-2xs">
+                                            <div key={item.id} className="flex flex-col gap-2.5 p-3.5 rounded-lg border border-border bg-card">
                                                 <div className="min-w-0">
                                                     <div className="text-xs font-semibold text-foreground">{product?.display_name || product?.erp_name || item.product_sku}</div>
                                                     <div className="mt-0.5 font-mono text-[11px] text-muted-foreground">{item.product_sku}</div>
                                                 </div>
                                                 <div className="flex items-center gap-2 pt-2 border-t border-border">
                                                     {item.is_primary ? (
-                                                        <span className="inline-flex items-center gap-1 rounded-md bg-amber-500/10 border border-amber-500/25 px-2 py-0.5 text-[11px] font-bold text-amber-700 dark:text-amber-400 shadow-2xs">
+                                                        <span className="inline-flex items-center gap-1 rounded-md bg-amber-500/10 border border-amber-500/25 px-2 py-0.5 text-[11px] font-bold text-amber-700 dark:text-amber-400">
                                                             <Star className="h-3 w-3 fill-current" />
                                                             Principal
                                                         </span>

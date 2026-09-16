@@ -46,7 +46,7 @@ export function ConfirmDialog({
                     <Button
                         variant="outline"
                         onClick={onClose}
-                        className="flex-1 sm:flex-none h-11 px-6 rounded-xl font-bold text-xs border-none bg-[#FFDEDE] text-[#702D4E] hover:bg-[#FFDEDE]/80 transition-all active:scale-95"
+                        className="flex-1 sm:flex-none h-11 sm:h-9 px-5 rounded-lg font-bold text-xs border-none bg-[#FFDEDE] text-[#702D4E] hover:bg-[#FFDEDE]/80 transition-all active:scale-95"
                     >
                         {cancelLabel}
                     </Button>
@@ -55,7 +55,7 @@ export function ConfirmDialog({
                             onConfirm()
                             onClose()
                         }}
-                        className="flex-1 sm:flex-none h-11 px-8 rounded-xl font-bold text-xs text-white bg-[#702D4E] hover:bg-[#702D4E]/90 shadow-lg shadow-[#702D4E]/20 transition-all active:scale-95"
+                        className="flex-1 sm:flex-none h-11 sm:h-9 px-6 rounded-lg font-bold text-xs text-white bg-[#702D4E] hover:bg-[#702D4E]/90 transition-all active:scale-95"
                     >
                         {confirmLabel}
                     </Button>

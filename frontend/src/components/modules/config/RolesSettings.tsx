@@ -200,8 +200,8 @@ export function RolesSettings() {
                             className={cn(
                                 "w-full text-left px-4 py-3 rounded-lg border transition-all group cursor-pointer",
                                 selectedRoleId === role.id
-                                    ? "bg-primary text-white border-primary shadow-md shadow-primary/20"
-                                    : "bg-white border-slate-200 hover:border-slate-300 hover:shadow-sm"
+                                    ? "bg-primary text-white border-primary"
+                                    : "bg-white border-slate-200 hover:border-slate-300"
                             )}
                         >
                             <div className="flex items-center justify-between">
@@ -264,7 +264,7 @@ export function RolesSettings() {
                                         }).length
 
                                         return (
-                                            <div key={moduleName} className="border rounded-lg overflow-hidden bg-white shadow-sm">
+                                            <div key={moduleName} className="border rounded-lg overflow-hidden bg-white">
                                                 <button
                                                     onClick={() => toggleModule(moduleName)}
                                                     className={cn(

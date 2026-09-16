@@ -66,7 +66,7 @@ def test_multichannel_math_calculation():
     calculate_operation_math([item], op, {}, 5.30)
 
     assert item.channel_metrics is not None
-    assert set(item.channel_metrics.keys()) == {"shopee", "mercado_livre", "amazon", "magalu", "ponderado"}
+    assert set(item.channel_metrics.keys()) == {"shopee", "mercado_livre", "amazon", "magalu", "site", "ponderado"}
 
     shopee = item.channel_metrics["shopee"]
     assert shopee["commission_rate"] == 0.14
@@ -99,6 +99,14 @@ def test_multichannel_math_calculation():
     assert magalu["fixed_cost"] == 0.0
     assert magalu["commission_cost"] == round(530.0 * 0.13, 2)
     assert magalu["freight_cost"] == round(530.0 * 0.12, 2)
+
+    site = item.channel_metrics["site"]
+    assert site["commission_rate"] == 0.05
+    assert site["coupon_rate"] == 0.00
+    assert site["freight_rate"] == 0.00
+    assert site["fixed_cost"] == 0.0
+    assert site["commission_cost"] == round(530.0 * 0.05, 2)
+    assert site["freight_cost"] == 0.0
 
     ponderado = item.channel_metrics["ponderado"]
     assert pytest.approx(ponderado["commission_rate"], rel=1e-3) == 0.1445

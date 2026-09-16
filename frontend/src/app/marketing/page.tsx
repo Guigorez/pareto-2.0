@@ -747,7 +747,7 @@ export default function MarketingPage() {
                   size="action"
                   variant="outline"
                   className={cn(
-                    "col-span-2 sm:col-span-1 w-full sm:w-auto justify-start gap-2 shadow-2xs",
+                    "col-span-2 sm:col-span-1 w-full sm:w-auto justify-start gap-2",
                     isComparing && "border-primary/50 ring-1 ring-primary/20 bg-primary/[0.03]",
                   )}
                 >
@@ -832,7 +832,7 @@ export default function MarketingPage() {
                             className={cn(
                               "w-full text-left px-2 py-1 text-[11px] rounded transition-all cursor-pointer",
                               comparisonType === "previous_period"
-                                ? "bg-primary text-primary-foreground font-semibold shadow-xs"
+                                ? "bg-primary text-primary-foreground font-semibold"
                                 : "text-muted-foreground hover:text-foreground",
                             )}
                           >
@@ -846,7 +846,7 @@ export default function MarketingPage() {
                             className={cn(
                               "w-full text-left px-2 py-1 text-[11px] rounded transition-all cursor-pointer",
                               comparisonType === "same_period_last_year"
-                                ? "bg-primary text-primary-foreground font-semibold shadow-xs"
+                                ? "bg-primary text-primary-foreground font-semibold"
                                 : "text-muted-foreground hover:text-foreground",
                             )}
                           >
@@ -861,7 +861,7 @@ export default function MarketingPage() {
                             className={cn(
                               "w-full text-left px-2 py-1 text-[11px] rounded transition-all cursor-pointer",
                               comparisonType === "custom"
-                                ? "bg-primary text-primary-foreground font-semibold shadow-xs"
+                                ? "bg-primary text-primary-foreground font-semibold"
                                 : "text-muted-foreground hover:text-foreground",
                             )}
                           >
@@ -882,7 +882,7 @@ export default function MarketingPage() {
                           className={cn(
                             "flex-1 text-center py-1.5 px-2 text-xs font-semibold rounded-md transition-all border cursor-pointer",
                             activeCalendarTab === "primary"
-                              ? "bg-primary text-primary-foreground border-primary shadow-xs"
+                              ? "bg-primary text-primary-foreground border-primary"
                               : "bg-muted/40 text-muted-foreground border-border hover:text-foreground",
                           )}
                         >
@@ -894,7 +894,7 @@ export default function MarketingPage() {
                           className={cn(
                             "flex-1 text-center py-1.5 px-2 text-xs font-semibold rounded-md transition-all border cursor-pointer",
                             activeCalendarTab === "compare"
-                              ? "bg-primary text-primary-foreground border-primary shadow-xs"
+                              ? "bg-primary text-primary-foreground border-primary"
                               : "bg-muted/40 text-muted-foreground border-border hover:text-foreground",
                           )}
                         >
@@ -987,7 +987,7 @@ export default function MarketingPage() {
                     </button>
                     <Button
                       size="touch"
-                      className="h-11 px-4 text-xs font-semibold bg-primary hover:bg-primary/90 text-primary-foreground rounded-lg shadow-sm sm:h-8"
+                      className="h-11 px-4 text-xs font-semibold bg-primary hover:bg-primary/90 text-primary-foreground rounded-lg sm:h-8"
                       onClick={() => setCalendarOpen(false)}
                     >
                       Aplicar
@@ -1002,7 +1002,7 @@ export default function MarketingPage() {
         {/* KPI Cards Grid */}
         <div className="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-4 gap-2 sm:gap-3.5 w-full items-stretch mb-5 sm:mb-6">
           {/* Card 1: Investimento em Ads */}
-          <div className="flex flex-col justify-between bg-card border border-border rounded-lg overflow-hidden shadow-2xs">
+          <div className="flex flex-col justify-between bg-card border border-border rounded-lg overflow-hidden">
             <div className="px-3 py-2 sm:px-4 sm:py-2.5 bg-muted/20 border-b border-border flex items-start justify-between gap-1 shrink-0">
               <span className="text-[11px] sm:text-xs leading-tight font-medium text-muted-foreground">Investimento em Ads</span>
               <GrowthBadge growth={spendGrowth} comparisonLabel={comparisonLabel} />
@@ -1020,7 +1020,7 @@ export default function MarketingPage() {
           </div>
 
           {/* Card 2: Pedidos com Ads */}
-          <div className="flex flex-col justify-between bg-card border border-border rounded-lg overflow-hidden shadow-2xs">
+          <div className="flex flex-col justify-between bg-card border border-border rounded-lg overflow-hidden">
             <div className="px-3 py-2 sm:px-4 sm:py-2.5 bg-muted/20 border-b border-border flex items-start justify-between gap-1 shrink-0">
               <span className="text-[11px] sm:text-xs leading-tight font-medium text-muted-foreground">Pedidos com Ads</span>
               <GrowthBadge growth={ordersGrowth} comparisonLabel={comparisonLabel} />
@@ -1038,7 +1038,7 @@ export default function MarketingPage() {
           </div>
 
           {/* Card 3: ACOS Médio */}
-          <div className="flex flex-col justify-between bg-card border border-border rounded-lg overflow-hidden shadow-2xs">
+          <div className="flex flex-col justify-between bg-card border border-border rounded-lg overflow-hidden">
             <div className="px-3 py-2 sm:px-4 sm:py-2.5 bg-muted/20 border-b border-border flex items-start justify-between gap-1 shrink-0">
               <span className="text-[11px] sm:text-xs leading-tight font-medium text-muted-foreground">ACOS Médio</span>
               <GrowthBadge growth={acosGrowth} comparisonLabel={comparisonLabel} />
@@ -1056,7 +1056,7 @@ export default function MarketingPage() {
           </div>
 
           {/* Card 4: TACOS Médio */}
-          <div className="flex flex-col justify-between bg-card border border-border rounded-lg overflow-hidden shadow-2xs">
+          <div className="flex flex-col justify-between bg-card border border-border rounded-lg overflow-hidden">
             <div className="px-3 py-2 sm:px-4 sm:py-2.5 bg-muted/20 border-b border-border flex items-start justify-between gap-1 shrink-0">
               <span className="text-[11px] sm:text-xs leading-tight font-medium text-muted-foreground">TACOS Médio</span>
               <GrowthBadge growth={tacosGrowth} comparisonLabel={comparisonLabel} />
@@ -1391,7 +1391,7 @@ function CampaignPerformanceCard({
   const xAxisInterval = Math.max(0, Math.ceil(chartData.length / 9) - 1);
 
   return (
-    <div className="border border-border rounded-lg bg-card overflow-hidden shadow-2xs h-full flex flex-col">
+    <div className="border border-border rounded-lg bg-card overflow-hidden h-full flex flex-col">
       {/* Header Bar */}
       <div className="px-4 py-3 sm:px-6 sm:py-4 border-b border-border bg-muted/20 flex flex-col xl:flex-row xl:items-center justify-between gap-3 shrink-0">
         <div>
@@ -1413,7 +1413,7 @@ function CampaignPerformanceCard({
               <Button
                 variant="outline"
                 size="sm"
-                className="h-8 gap-1.5 px-3 text-xs font-medium text-foreground bg-card border border-border hover:bg-muted/40 shadow-2xs rounded-lg cursor-pointer"
+                className="h-8 gap-1.5 px-3 text-xs font-medium text-foreground bg-card border border-border hover:bg-muted/40 rounded-lg cursor-pointer"
               >
                 <div className="w-2.5 h-2.5 rounded-xs bg-muted-foreground/60 shrink-0" />
                 <span>{primaryConfig.label}</span>
@@ -1463,7 +1463,7 @@ function CampaignPerformanceCard({
               <Button
                 variant="outline"
                 size="sm"
-                className="h-8 gap-1.5 px-3 text-xs font-medium text-foreground bg-card border border-border hover:bg-muted/40 shadow-2xs rounded-lg cursor-pointer"
+                className="h-8 gap-1.5 px-3 text-xs font-medium text-foreground bg-card border border-border hover:bg-muted/40 rounded-lg cursor-pointer"
               >
                 <div className="w-2.5 h-2.5 rounded-full bg-emerald-500 shrink-0" />
                 <span className="text-emerald-700 dark:text-emerald-400 font-medium">{secondaryConfig.label}</span>
@@ -1718,7 +1718,7 @@ function MarketingFunnelCard({
   }, [grid, range]);
 
   return (
-    <div className="border border-border rounded-lg bg-card overflow-hidden shadow-2xs h-full flex flex-col">
+    <div className="border border-border rounded-lg bg-card overflow-hidden h-full flex flex-col">
       {/* Header Bar */}
       <div className="px-4 py-2.5 border-b border-border bg-muted/20 flex items-center justify-between gap-2 shrink-0">
         <div>
@@ -1769,7 +1769,7 @@ function MarketingFunnelCard({
                 return (
                   <div key={stage.id} className="flex flex-col">
                     <div
-                      className="group p-2 rounded-lg border border-border/70 bg-muted/15 hover:bg-card hover:border-primary/40 hover:shadow-xs transition-all duration-200 relative overflow-hidden flex flex-col cursor-pointer"
+                      className="group p-2 rounded-lg border border-border/70 bg-muted/15 hover:bg-card hover:border-primary/40 transition-all duration-200 relative overflow-hidden flex flex-col cursor-pointer"
                     >
                       {/* Background Dynamic Progress Bar */}
                       <div

@@ -540,7 +540,7 @@ function PlanningContent() {
 
                             {/* Mode Pill Badge */}
                             {isDefinitiveMode ? (
-                                <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30 flex items-center gap-1.5 shadow-2xs">
+                                <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30 flex items-center gap-1.5">
                                     <StatusDot variant="online" ping size="sm" />
                                     VALORES REAIS
                                 </span>
@@ -569,7 +569,7 @@ function PlanningContent() {
                                 <Button
                                     variant="outline"
                                     size="action"
-                                    className="bg-card border border-border hover:bg-muted/40 text-foreground shadow-2xs cursor-pointer"
+                                    className="bg-card border border-border hover:bg-muted/40 text-foreground cursor-pointer"
                                 >
                                     <Download className="w-3.5 h-3.5 text-muted-foreground" />
                                     <span>Relatórios XLSX</span>
@@ -601,7 +601,7 @@ function PlanningContent() {
                             variant="outline"
                             size="action"
                             onClick={() => setIsDispatchDialogOpen(true)}
-                            className="bg-card border border-border hover:bg-muted/40 text-foreground shadow-2xs cursor-pointer"
+                            className="bg-card border border-border hover:bg-muted/40 text-foreground cursor-pointer"
                         >
                             <Edit2 className="w-3.5 h-3.5 text-muted-foreground" />
                             <span>Editar Despacho</span>
@@ -613,7 +613,7 @@ function PlanningContent() {
                                 size="action"
                                 onClick={() => window.dispatchEvent(new CustomEvent('operation-trigger-save'))}
                                 disabled={savingPremissas}
-                                className="bg-zinc-900 text-white hover:bg-zinc-800 dark:bg-white dark:text-zinc-950 dark:hover:bg-zinc-100 shadow-2xs cursor-pointer"
+                                className="bg-zinc-900 text-white hover:bg-zinc-800 dark:bg-white dark:text-zinc-950 dark:hover:bg-zinc-100 cursor-pointer"
                             >
                                 {savingPremissas ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Save className="w-3.5 h-3.5" />}
                                 <span>{savingPremissas ? 'Salvando...' : 'Salvar Premissas'}</span>
@@ -623,7 +623,7 @@ function PlanningContent() {
                                 size="action"
                                 disabled
                                 title="Carga consolidada no modo Preço Definitivo. Para adicionar novos produtos, alterne para o modo Premissas."
-                                className="bg-emerald-500/10 text-emerald-800 dark:text-emerald-300 border border-emerald-500/30 shadow-2xs cursor-not-allowed opacity-80"
+                                className="bg-emerald-500/10 text-emerald-800 dark:text-emerald-300 border border-emerald-500/30 cursor-not-allowed opacity-80"
                             >
                                 <Lock className="w-3.5 h-3.5 text-emerald-600" />
                                 <span>Carga Consolidada</span>
@@ -632,7 +632,7 @@ function PlanningContent() {
                             <Button
                                 size="action"
                                 onClick={() => setIsAddProductOpen(true)}
-                                className="bg-zinc-900 text-white hover:bg-zinc-800 dark:bg-white dark:text-zinc-950 dark:hover:bg-zinc-100 shadow-2xs cursor-pointer transition-all"
+                                className="bg-zinc-900 text-white hover:bg-zinc-800 dark:bg-white dark:text-zinc-950 dark:hover:bg-zinc-100 cursor-pointer transition-all"
                             >
                                 <Plus className="w-3.5 h-3.5" />
                                 <span>Adicionar Produto</span>
@@ -670,7 +670,7 @@ function PlanningContent() {
                     {/* 2. Custo CIF */}
                     <div className={cn(
                         "transition-all",
-                        isDefinitiveMode && "p-2 -m-2 rounded-lg bg-emerald-500/10 border border-emerald-500/30 shadow-2xs"
+                        isDefinitiveMode && "p-2 -m-2 rounded-lg bg-emerald-500/10 border border-emerald-500/30"
                     )}>
                         <span className={cn(
                             "text-[10px] font-semibold tracking-wider uppercase flex items-center justify-between",
@@ -745,7 +745,7 @@ function PlanningContent() {
                                 Base de Cálculo:
                             </span>
                             <div className={cn(
-                                "inline-flex items-center h-8 p-1 rounded-lg border transition-all gap-1 shadow-2xs",
+                                "inline-flex items-center h-8 p-1 rounded-lg border transition-all gap-1",
                                 isDefinitiveMode ? "bg-emerald-500/10 border-emerald-500/30" : "bg-muted/40 border-border"
                             )}>
                                 <button
@@ -757,7 +757,7 @@ function PlanningContent() {
                                         "h-6 px-2.5 text-xs font-medium rounded-md transition-all cursor-pointer inline-flex items-center justify-center gap-1.5 whitespace-nowrap active:scale-95 select-none",
                                         changingCalculationMode && "cursor-wait opacity-70",
                                         !isDefinitiveMode
-                                            ? "bg-card text-foreground font-semibold shadow-2xs border border-border/50"
+                                            ? "bg-card text-foreground font-semibold border border-border/50"
                                             : "text-muted-foreground hover:text-foreground"
                                     )}
                                 >
@@ -777,7 +777,7 @@ function PlanningContent() {
                                             ? "opacity-40 cursor-not-allowed text-muted-foreground hover:text-muted-foreground"
                                             : "cursor-pointer",
                                         isDefinitiveMode && hasDefinitiveCosts
-                                            ? "bg-emerald-600 text-white font-semibold shadow-2xs"
+                                            ? "bg-emerald-600 text-white font-semibold"
                                             : !isDefinitiveMode && hasDefinitiveCosts
                                             ? "text-muted-foreground hover:text-foreground"
                                             : ""
@@ -797,7 +797,7 @@ function PlanningContent() {
                 <div className={cn(
                     "flex items-center justify-between px-3.5 py-2 rounded-lg border text-xs mb-6 transition-all",
                     isDefinitiveMode 
-                        ? "bg-emerald-500/10 border-emerald-500/30 text-emerald-900 dark:text-emerald-200 shadow-2xs" 
+                        ? "bg-emerald-500/10 border-emerald-500/30 text-emerald-900 dark:text-emerald-200" 
                         : "bg-muted/20 border-border text-muted-foreground"
                 )}>
                     <div className="flex items-center gap-2">
@@ -848,7 +848,7 @@ function PlanningContent() {
                         <div className="lg:col-span-8 space-y-6">
                             
                             {/* Card A: Pipeline & Cronograma da Operação (Como o Card PROPOSAL da Referência) */}
-                            <div className="bg-card border border-border rounded-lg p-5 shadow-2xs">
+                            <div className="bg-card border border-border rounded-lg p-5">
                                 
                                 <div className="flex items-center justify-between mb-3">
                                     <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
@@ -927,7 +927,7 @@ function PlanningContent() {
 
                             {/* Card B: Produtos & Itens da Carga */}
                             <div className={cn(
-                                "bg-card border rounded-lg overflow-hidden shadow-2xs transition-all",
+                                "bg-card border rounded-lg overflow-hidden transition-all",
                                 isDefinitiveMode ? "border-emerald-500/30" : "border-border"
                             )}>
                                 
@@ -1134,7 +1134,7 @@ function PlanningContent() {
 
                 {/* ── Sub-Views (Premissas, Preço Definitivo, Financeiro, Arquivos, Notas) ── */}
                 {currentTab !== 'overview' && currentTab !== 'produtos' && operationId && (
-                    <div className="bg-card border border-border rounded-lg p-6 shadow-2xs">
+                    <div className="bg-card border border-border rounded-lg p-6">
                         <OperationDetail 
                             operationId={Number(operationId)} 
                             initialTab={currentTab} 

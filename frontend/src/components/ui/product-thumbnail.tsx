@@ -39,7 +39,7 @@ export function ProductThumbnail({
     <div
       className={cn(
         sizeConfig.box,
-        "rounded-lg overflow-hidden bg-card border border-border shadow-2xs shrink-0 flex items-center justify-center text-muted-foreground select-none transition-all",
+        "rounded-lg overflow-hidden bg-card border border-border shrink-0 flex items-center justify-center text-muted-foreground select-none transition-all",
         className
       )}
       {...props}

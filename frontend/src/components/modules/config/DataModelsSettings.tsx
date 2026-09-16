@@ -123,7 +123,7 @@ function ConnectionTab() {
 
     return (
         <div className="space-y-6">
-            <Card className="rounded-xl border border-border bg-card shadow-2xs">
+            <Card className="rounded-xl border border-border bg-card">
                 <CardHeader className="pb-4">
                     <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
                         <div className="flex items-center gap-2.5">
@@ -266,7 +266,7 @@ function ConnectionTab() {
 
 function ExplorerTab() {
     return (
-        <div className="rounded-xl border border-border overflow-hidden bg-card h-[calc(100dvh-12rem)] min-h-[480px] md:h-[calc(100vh-280px)] shadow-2xs">
+        <div className="rounded-xl border border-border overflow-hidden bg-card h-[calc(100dvh-12rem)] min-h-[480px] md:h-[calc(100vh-280px)]">
             <ExplorerCanvas />
         </div>
     )

@@ -24,6 +24,7 @@ from .processors import (
     MercadoLivreProcessor,
     OlistProcessor,
     ShopeeProcessor,
+    SiteProcessor,
 )
 from .processors.base import NOVOON_AIRFRYER_REGEX, NOVOON_MIXER_REGEX, NOVOON_MIXER_EXCLUSION_REGEX
 from .schemas import (
@@ -56,6 +57,7 @@ _PROCESSOR_MAP = {
     "magalu": MagaluProcessor,
     "olist": OlistProcessor,
     "madeira_madeira": MadeiraMadeiraProcessor,
+    "site": SiteProcessor,
 }
 
 _CHANNEL_ALIASES: Dict[str, List[str]] = {
@@ -64,6 +66,12 @@ _CHANNEL_ALIASES: Dict[str, List[str]] = {
         "ML ANIMO SHOP",
         "MERCADO LIVRE",
         "MERCADO LIVRE ANIMO SHOP",
+    ],
+    "site": [
+        "SITE",
+        "SITE NOVO ON",
+        "SITE NOVOON",
+        "TRAY",
     ],
 }
 
@@ -235,6 +243,8 @@ class MarketplaceService:
         if "número da venda" in all_text or "numero da venda" in all_text or "n.º de venda" in all_text or "n.o de venda" in all_text: return "mercado_livre"
         if "id do pedido" in all_text: return "shopee"
         if "pedido" in all_text and "loja" in all_text: return "magalu"
+        if "site" in filename.lower() or "tray" in all_text or "loja virtual" in all_text or "ecommerce" in all_text or "e-commerce" in all_text:
+            return "site"
 
         raise ValueError("Não foi possível identificar o marketplace automaticamente a partir da planilha. Verifique o formato do arquivo.")
 

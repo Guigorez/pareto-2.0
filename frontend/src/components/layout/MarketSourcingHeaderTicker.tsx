@@ -192,7 +192,7 @@ export function MarketSourcingHeaderTicker() {
                         )}
                     </div>
                 </TooltipTrigger>
-                <TooltipContent side="bottom" align="center" sideOffset={6} className="p-3.5 max-w-xs space-y-2 bg-popover text-popover-foreground border-border shadow-md rounded-xl cursor-default select-none">
+                <TooltipContent side="bottom" align="center" sideOffset={6} className="p-3.5 max-w-xs space-y-2 bg-popover text-popover-foreground border-border rounded-xl cursor-default select-none">
                     <div className="flex items-center justify-between border-b border-border/60 pb-2">
                         <span className="text-xs font-bold text-foreground font-display">
                             Dólar Comercial (USD/BRL)
@@ -253,7 +253,7 @@ export function MarketSourcingHeaderTicker() {
                             </span>
                         </div>
                     </TooltipTrigger>
-                    <TooltipContent side="bottom" align="center" sideOffset={6} className="p-3.5 w-76 space-y-2.5 bg-popover text-popover-foreground border-border shadow-md rounded-xl cursor-default select-none">
+                    <TooltipContent side="bottom" align="center" sideOffset={6} className="p-3.5 w-76 space-y-2.5 bg-popover text-popover-foreground border-border rounded-xl cursor-default select-none">
                         <div className="flex items-center justify-between border-b border-border/60 pb-2">
                             <span className="text-xs font-bold text-foreground font-display">
                                 Fuso Horário da China

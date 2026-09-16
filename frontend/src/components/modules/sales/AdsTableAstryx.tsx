@@ -182,7 +182,7 @@ export default function AdsTableAstryx({
   };
 
   return (
-    <div className="bg-card border border-border rounded-lg overflow-hidden shadow-2xs">
+    <div className="bg-card border border-border rounded-lg overflow-hidden">
       {/* Top Toolbar */}
       <div data-slot="table-toolbar" className="px-5 py-4 border-b border-border flex flex-wrap items-center justify-between gap-3.5 bg-card">
         {/* Left: Search input & Week Dropdown */}
@@ -195,7 +195,7 @@ export default function AdsTableAstryx({
                 setFilters((prev) => ({ ...prev, product: e.target.value }));
                 setCurrentPage(1);
               }}
-              className="px-3 text-xs bg-card border border-border rounded-lg placeholder:text-muted-foreground text-foreground shadow-2xs w-full"
+              className="px-3 text-xs bg-card border border-border rounded-lg placeholder:text-muted-foreground text-foreground w-full"
             />
           </div>
 
@@ -248,7 +248,7 @@ export default function AdsTableAstryx({
                       variant="outline"
                       size="action"
                       className={cn(
-                        "gap-2 px-2.5 text-xs font-medium border rounded-lg cursor-pointer transition-colors shrink-0 shadow-2xs",
+                        "gap-2 px-2.5 text-xs font-medium border rounded-lg cursor-pointer transition-colors shrink-0",
                         isCurrentWeekSelected
                           ? "bg-card border-border text-foreground hover:bg-muted/40"
                           : "bg-amber-500/10 border-amber-500/25 text-amber-900 dark:text-amber-200 hover:bg-amber-500/15"
@@ -390,7 +390,7 @@ export default function AdsTableAstryx({
             size="action"
             variant="outline"
             onClick={() => setIsAiModalOpen(true)}
-            className="gap-1.5 px-3 text-xs font-semibold bg-primary/10 hover:bg-primary/20 text-primary border border-primary/20 shadow-2xs rounded-lg cursor-pointer"
+            className="gap-1.5 px-3 text-xs font-semibold bg-primary/10 hover:bg-primary/20 text-primary border border-primary/20 rounded-lg cursor-pointer"
           >
             <Sparkles className="w-3.5 h-3.5 text-primary" />
             Análise
@@ -399,7 +399,7 @@ export default function AdsTableAstryx({
             size="action"
             variant="outline"
             onClick={() => setIsDecisionsModalOpen(true)}
-            className="gap-1.5 px-3 text-xs font-medium bg-card border border-border shadow-2xs text-foreground hover:bg-muted/40 rounded-lg cursor-pointer"
+            className="gap-1.5 px-3 text-xs font-medium bg-card border border-border text-foreground hover:bg-muted/40 rounded-lg cursor-pointer"
           >
             Ação
           </Button>
@@ -407,7 +407,7 @@ export default function AdsTableAstryx({
             size="action"
             variant="outline"
             onClick={onImportCsv}
-            className="gap-1.5 px-3 text-xs font-medium bg-card border border-border shadow-2xs text-foreground hover:bg-muted/40 rounded-lg cursor-pointer"
+            className="gap-1.5 px-3 text-xs font-medium bg-card border border-border text-foreground hover:bg-muted/40 rounded-lg cursor-pointer"
           >
             Importar
           </Button>
@@ -415,7 +415,7 @@ export default function AdsTableAstryx({
             size="action"
             variant="outline"
             onClick={onExportExcel}
-            className="gap-1.5 px-3 text-xs font-medium bg-card border border-border shadow-2xs text-foreground hover:bg-muted/40 rounded-lg cursor-pointer"
+            className="gap-1.5 px-3 text-xs font-medium bg-card border border-border text-foreground hover:bg-muted/40 rounded-lg cursor-pointer"
           >
             Exportar
           </Button>
@@ -425,7 +425,7 @@ export default function AdsTableAstryx({
               <Button
                 size="action"
                 onClick={onNewPlan}
-                className="gap-1.5 px-3 text-xs font-semibold bg-foreground text-background hover:bg-foreground/90 rounded-lg shadow-2xs cursor-pointer"
+                className="gap-1.5 px-3 text-xs font-semibold bg-foreground text-background hover:bg-foreground/90 rounded-lg cursor-pointer"
               >
                 <Plus className="w-3.5 h-3.5" />
                 Novo Planejamento

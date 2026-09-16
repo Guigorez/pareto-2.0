@@ -5,7 +5,7 @@ import { Input } from '@/components/ui/input';
 import { ProductThumbnail } from '@/components/ui/product-thumbnail';
 import { cn } from '@/lib/utils';
 
-export type ActiveChannelKey = 'ponderado' | 'shopee' | 'mercado_livre' | 'amazon' | 'magalu';
+export type ActiveChannelKey = 'ponderado' | 'shopee' | 'mercado_livre' | 'amazon' | 'magalu' | 'site';
 
 interface ChannelOption {
     key: ActiveChannelKey;
@@ -19,6 +19,7 @@ const CHANNELS: ChannelOption[] = [
     { key: 'mercado_livre', label: 'Mercado Livre', shareBadge: '30% share' },
     { key: 'amazon', label: 'Amazon', shareBadge: '5% share' },
     { key: 'magalu', label: 'Magalu', shareBadge: '5% share' },
+    { key: 'site', label: 'Site', shareBadge: '0% share' },
 ];
 
 interface Props {
@@ -34,7 +35,7 @@ export function PurchaseItemsTable({ order }: Props) {
     const activeChannelInfo = CHANNELS.find(c => c.key === activeChannel) || CHANNELS[0];
 
     return (
-        <div className="bg-white rounded-3xl p-6 shadow-[0_4px_20px_-2px_rgba(0,0,0,0.05)] border border-slate-100 mt-6 overflow-hidden">
+        <div className="bg-card rounded-xl p-6 border border-border mt-6 overflow-hidden">
             <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-5">
                 <div>
                     <h3 className="text-lg font-bold text-slate-800">Planilha de Itens (Spreadsheet)</h3>
@@ -42,7 +43,7 @@ export function PurchaseItemsTable({ order }: Props) {
                 </div>
 
                 {/* Multichannel Toggle Pill Bar */}
-                <div className="flex items-center gap-1.5 p-1 bg-slate-100/90 rounded-2xl border border-slate-200/70 self-start md:self-auto shadow-inner">
+                <div className="flex items-center gap-1.5 p-1 bg-muted/40 rounded-lg border border-border self-start md:self-auto">
                     <span className="text-[11px] font-bold text-slate-500 uppercase px-2">Canal:</span>
                     {CHANNELS.map(ch => {
                         const isActive = activeChannel === ch.key;
@@ -54,7 +55,7 @@ export function PurchaseItemsTable({ order }: Props) {
                                 className={cn(
                                     "flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold transition-all cursor-pointer",
                                     isActive
-                                        ? "bg-white text-slate-900 shadow-sm border border-slate-200"
+                                        ? "bg-white text-slate-900 border border-slate-200"
                                         : "text-slate-600 hover:text-slate-900 hover:bg-white/50"
                                 )}
                             >
@@ -73,7 +74,7 @@ export function PurchaseItemsTable({ order }: Props) {
 
             <div className="overflow-x-auto w-full pb-4 custom-scrollbar">
                 <Table className="w-auto border-collapse whitespace-nowrap text-xs">
-                    <TableHeader className="bg-slate-50 sticky top-0 z-10 shadow-sm border-b-2 border-slate-200">
+                    <TableHeader className="bg-slate-50 sticky top-0 z-10 border-b-2 border-slate-200">
                         <TableRow className="border-b-0 hover:bg-transparent">
                             {/* Basics */}
                             <TableHead className="font-bold border-r border-slate-200">PRODUCT</TableHead>

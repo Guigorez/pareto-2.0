@@ -229,7 +229,7 @@ export default function AssistenciaWorkspace() {
       />
 
       {/* ── 2. Toolbar de Filtros, Busca e Seletor de Visualização (Padrão Pareto 2.0) ── */}
-      <div data-slot="table-toolbar" className="flex flex-col gap-3 rounded-lg border border-border bg-card p-4 shadow-2xs md:flex-row md:flex-wrap md:items-center md:justify-between md:p-4">
+      <div data-slot="table-toolbar" className="flex flex-col gap-3 rounded-lg border border-border bg-card p-4 md:flex-row md:flex-wrap md:items-center md:justify-between md:p-4">
         <div className="flex min-w-0 flex-1 flex-col gap-2.5 md:flex-row md:flex-wrap md:items-center">
           {/* Busca textual */}
           <div className="relative w-full md:w-72">
@@ -387,7 +387,7 @@ export default function AssistenciaWorkspace() {
         </div>
 
         {/* ── Seletor de Modo de Visualização (Quadro / Tabela / Lista) ── */}
-        <div className="flex w-full items-center gap-1 md:w-auto rounded-lg border border-border bg-muted/40 p-1 md:self-auto shadow-2xs">
+        <div className="flex w-full items-center gap-1 md:w-auto rounded-lg border border-border bg-muted/40 p-1 md:self-auto">
           {VIEW_OPTIONS.map((opt) => {
             const Icon = opt.icon
             const isActive = view === opt.id
@@ -401,7 +401,7 @@ export default function AssistenciaWorkspace() {
                 className={cn(
                   "flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-md px-3 py-1 text-xs font-medium transition-colors cursor-pointer md:h-7.5 md:min-h-0 md:flex-none",
                   isActive
-                    ? "bg-card text-foreground shadow-xs font-bold"
+                    ? "bg-card text-foreground font-bold"
                     : "text-muted-foreground hover:text-foreground",
                 )}
                 title={`Visualizar em ${opt.label}`}
@@ -416,7 +416,7 @@ export default function AssistenciaWorkspace() {
 
       {/* ── 3. Área de Visualização Ativa ── */}
       {isLoading ? (
-        <div className="flex flex-col items-center justify-center rounded-xl border border-border bg-card p-16 text-center shadow-2xs">
+        <div className="flex flex-col items-center justify-center rounded-xl border border-border bg-card p-16 text-center">
           <Loader2 className="size-8 text-primary animate-spin mb-3" />
           <p className="text-xs font-medium text-foreground">Carregando atendimentos de assistência...</p>
           <p className="text-[11px] text-muted-foreground mt-1">Sincronizando com o banco de dados</p>
@@ -482,7 +482,7 @@ export default function AssistenciaWorkspace() {
                 value={filters.status}
                 onValueChange={(val) => updateFilter("status", val as AssistenciaFilters["status"])}
               >
-                <SelectTrigger className="h-11 md:h-10 w-full text-xs">
+                <SelectTrigger className="h-11 md:h-9 w-full text-xs">
                   <SelectValue placeholder="Todas as etapas" />
                 </SelectTrigger>
                 <SelectContent>
@@ -502,7 +502,7 @@ export default function AssistenciaWorkspace() {
                 value={filters.technician}
                 onValueChange={(val) => updateFilter("technician", val)}
               >
-                <SelectTrigger className="h-11 md:h-10 w-full text-xs">
+                <SelectTrigger className="h-11 md:h-9 w-full text-xs">
                   <SelectValue placeholder="Todos os técnicos" />
                 </SelectTrigger>
                 <SelectContent>
@@ -522,7 +522,7 @@ export default function AssistenciaWorkspace() {
                 value={filters.tag}
                 onValueChange={(val) => updateFilter("tag", val)}
               >
-                <SelectTrigger className="h-11 md:h-10 w-full text-xs">
+                <SelectTrigger className="h-11 md:h-9 w-full text-xs">
                   <SelectValue placeholder="Todas etiquetas" />
                 </SelectTrigger>
                 <SelectContent>

@@ -148,7 +148,7 @@ export const SalesProductsTable = memo(function SalesProductsTable({
     }
 
     return (
-        <div id="products-table" className="border border-border rounded-lg bg-card overflow-hidden shadow-2xs min-w-0 w-full">
+        <div id="products-table" className="border border-border rounded-lg bg-card overflow-hidden min-w-0 w-full">
             <div className="px-4 py-3 sm:px-6 sm:py-4 flex items-center justify-between gap-3 border-b border-border bg-muted/20">
                 <h3 className="text-sm font-semibold text-foreground tracking-tight">Produtos Vendidos</h3>
                 <LastSyncBadge dataUpdatedAt={dataUpdatedAt} />
@@ -163,7 +163,7 @@ export const SalesProductsTable = memo(function SalesProductsTable({
                             setProductSearch(event.target.value)
                             setCurrentPage(1)
                         }}
-                        className="h-11 sm:h-8 px-3 text-sm sm:text-xs bg-card border border-border rounded-lg placeholder:text-muted-foreground text-foreground shadow-none"
+                        className="h-11 sm:h-9 px-3 text-sm sm:text-xs bg-card border border-border rounded-lg placeholder:text-muted-foreground text-foreground shadow-none"
                     />
                 </div>
             </div>
@@ -229,7 +229,7 @@ export const SalesProductsTable = memo(function SalesProductsTable({
                                                         className={cn(
                                                             "w-6 h-6 rounded-md border border-border flex items-center justify-center shrink-0 transition-colors cursor-pointer",
                                                             isExpanded
-                                                                ? "bg-muted text-foreground shadow-2xs"
+                                                                ? "bg-muted text-foreground"
                                                                 : "bg-muted/30 text-muted-foreground hover:bg-muted hover:text-foreground"
                                                         )}
                                                         aria-label={isExpanded ? "Recolher canais" : "Expandir canais"}
@@ -369,7 +369,7 @@ export const SalesProductsTable = memo(function SalesProductsTable({
                                 <ChevronDown className="w-3 h-3 text-muted-foreground" />
                             </button>
                         </DropdownMenuTrigger>
-                        <DropdownMenuContent align="start" className="min-w-[65px] p-1 bg-popover border border-border rounded-md shadow-md">
+                        <DropdownMenuContent align="start" className="min-w-[65px] p-1 bg-popover border border-border rounded-md">
                             {[10, 20, 50, 100].map((size) => (
                                 <DropdownMenuItem
                                     key={size}

@@ -64,6 +64,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Input } from "@/components/ui/input";
+import { SearchInput } from "@/components/ui/search-input";
 import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
@@ -121,7 +122,7 @@ function CustomChartTooltip({ active, payload, label }: CustomChartTooltipProps)
         const inc = Number(payload.find(p => p.dataKey === "receitas")?.value || 0);
         const exp = Number(payload.find(p => p.dataKey === "despesas")?.value || 0);
         return (
-            <div className="bg-card border border-border text-foreground p-3 rounded-lg shadow-md text-xs space-y-2 min-w-[170px]">
+            <div className="bg-card border border-border text-foreground p-3 rounded-lg text-xs space-y-2 min-w-[170px]">
                 <p className="font-bold text-muted-foreground border-b border-border pb-1 text-[10px] uppercase tracking-wider">{label}</p>
                 <div className="flex justify-between items-center gap-4">
                     <span className="flex items-center gap-1.5 text-muted-foreground">
@@ -416,7 +417,7 @@ function GrowthBadge({ deltaPct, inverse = false }: { deltaPct: number; inverse?
         return (
             <div className="min-h-dvh flex items-center justify-center p-4 sm:p-6">
                 <div className="flex flex-col items-center gap-3">
-                    <div className="w-10 h-10 rounded-xl bg-primary flex items-center justify-center text-primary-foreground font-bold text-sm shadow-2xs">
+                    <div className="w-10 h-10 rounded-xl bg-primary flex items-center justify-center text-primary-foreground font-bold text-sm">
                         <Spinner size="md" variant="inverted" />
                     </div>
                     <p className="text-xs font-semibold text-muted-foreground uppercase tracking-widest">
@@ -615,7 +616,7 @@ function GrowthBadge({ deltaPct, inverse = false }: { deltaPct: number; inverse?
                             variant="outline"
                             size="action"
                             onClick={openEditMetrics}
-                            className="w-full sm:w-auto shadow-2xs"
+                            className="w-full sm:w-auto"
                         >
                             <Pencil className="w-3.5 h-3.5 text-muted-foreground" />
                             <span>Indicadores</span>
@@ -625,7 +626,7 @@ function GrowthBadge({ deltaPct, inverse = false }: { deltaPct: number; inverse?
                             variant="outline"
                             size="action"
                             onClick={() => setShowBalances(!showBalances)}
-                            className="w-full sm:w-auto shadow-2xs"
+                            className="w-full sm:w-auto"
                         >
                             {showBalances ? <EyeOff className="w-3.5 h-3.5 text-muted-foreground" /> : <Eye className="w-3.5 h-3.5 text-muted-foreground" />}
                             <span>{showBalances ? 'Ocultar Valores' : 'Exibir Valores'}</span>
@@ -634,7 +635,7 @@ function GrowthBadge({ deltaPct, inverse = false }: { deltaPct: number; inverse?
                         <Button
                             size="action"
                             onClick={() => { setFormData({}); setIsAddOpen(true); }}
-                            className="w-full sm:w-auto shadow-2xs"
+                            className="w-full sm:w-auto"
                         >
                             <Plus className="w-3.5 h-3.5" />
                             <span>Adicionar Conta</span>
@@ -691,7 +692,7 @@ function GrowthBadge({ deltaPct, inverse = false }: { deltaPct: number; inverse?
                     </KpiGrid>
 
                     {/* ── B. Earning & Cash Flow Chart Card ── */}
-                    <div className="bg-card border border-border rounded-lg p-5 shadow-2xs space-y-4">
+                    <div className="bg-card border border-border rounded-lg p-5 space-y-4">
                         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-border">
                             <div>
                                 <div className="flex items-center gap-2">
@@ -775,30 +776,21 @@ function GrowthBadge({ deltaPct, inverse = false }: { deltaPct: number; inverse?
                                     Últimas movimentações de entrada e saída registradas no sistema.
                                 </p>
                                 <div className="flex flex-wrap items-center gap-2">
-                                <div className="relative">
-                                    <Search className="w-3.5 h-3.5 absolute left-2.5 top-1/2 -translate-y-1/2 text-muted-foreground" />
-                                    <Input 
+                                <div className="w-44 sm:w-52">
+                                    <SearchInput 
                                         placeholder="Filtrar extrato..." 
                                         value={transactionSearch}
                                         onChange={(e) => setTransactionSearch(e.target.value)}
-                                        className="w-44 sm:w-52 h-9 min-h-9 max-sm:h-11 max-sm:min-h-11 pl-8 pr-7 text-xs bg-card border-border shadow-2xs font-medium rounded-lg"
+                                        onClear={() => setTransactionSearch("")}
                                     />
-                                    {transactionSearch && (
-                                        <button 
-                                            onClick={() => setTransactionSearch("")} 
-                                            className="absolute right-2 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground cursor-pointer"
-                                        >
-                                            <X className="w-3.5 h-3.5" />
-                                        </button>
-                                    )}
                                 </div>
 
                                 <Select value={transactionStatusFilter} onValueChange={setTransactionStatusFilter}>
-                                    <SelectTrigger className="px-2.5 text-xs bg-card border-border shadow-2xs rounded-lg font-medium gap-1.5">
-                                        <Filter className="w-3 h-3 text-muted-foreground" />
+                                    <SelectTrigger>
+                                        <Filter className="w-3.5 h-3.5 text-muted-foreground" />
                                         <SelectValue />
                                     </SelectTrigger>
-                                    <SelectContent className="bg-card border-border shadow-md rounded-lg text-xs">
+                                    <SelectContent>
                                         <SelectItem value="all">Todos os Status</SelectItem>
                                         <SelectItem value="in">Apenas Entradas</SelectItem>
                                         <SelectItem value="out">Apenas Saídas</SelectItem>
@@ -809,11 +801,7 @@ function GrowthBadge({ deltaPct, inverse = false }: { deltaPct: number; inverse?
                                 </Select>
 
                                 <Link href="/financeiro/lancamentos">
-                                    <Button 
-                                        variant="outline" 
-                                        size="action" 
-                                        className="bg-card border-border hover:bg-muted text-foreground rounded-lg gap-1.5 cursor-pointer shadow-2xs"
-                                    >
+                                    <Button variant="outline" size="action">
                                         <span>Ver Todos</span>
                                         <ArrowRight className="w-3.5 h-3.5" />
                                     </Button>
@@ -943,7 +931,7 @@ function GrowthBadge({ deltaPct, inverse = false }: { deltaPct: number; inverse?
                     />
 
                     {/* ── 2. Mini Asset Breakdown (5 Pilares de Patrimônio) ── */}
-                    <div className="bg-card border border-border rounded-lg p-5 shadow-2xs space-y-3.5">
+                    <div className="bg-card border border-border rounded-lg p-5 space-y-3.5">
                         <div className="flex items-center justify-between pb-3 border-b border-border">
                             <div>
                                 <h3 className="font-bold text-sm text-foreground font-display flex items-center gap-1.5">
@@ -1051,7 +1039,7 @@ function GrowthBadge({ deltaPct, inverse = false }: { deltaPct: number; inverse?
                     </div>
 
                     {/* ── 3. Recent Activity & Urgent Alerts ── */}
-                    <div className="bg-card border border-border rounded-lg p-5 shadow-2xs space-y-4">
+                    <div className="bg-card border border-border rounded-lg p-5 space-y-4">
                         <div className="flex items-center justify-between pb-3 border-b border-border">
                             <div>
                                 <h3 className="font-bold text-sm text-foreground font-display flex items-center gap-1.5">
@@ -1142,23 +1130,23 @@ function GrowthBadge({ deltaPct, inverse = false }: { deltaPct: number; inverse?
                                     color: selected?.color || formData.color,
                                 });
                             }}>
-                                <SelectTrigger id="bankSelect" className="h-8 text-xs bg-background border-border shadow-2xs w-full rounded-lg">
+                                <SelectTrigger id="bankSelect" className="w-full">
                                     <SelectValue placeholder="Selecione um banco..." />
                                 </SelectTrigger>
-                                <SelectContent usePortal={false} className="bg-card border-border shadow-md rounded-lg">
+                                <SelectContent usePortal={false}>
                                     {AVAILABLE_BANKS.map(bank => (
-                                        <SelectItem key={bank.id} value={bank.id} className="cursor-pointer text-xs">
-                                            <div className="flex items-center gap-2">
-                                                <div className="w-4 h-4 rounded-full flex items-center justify-center font-bold text-[8px] bg-white p-[1px] shadow-xs">
-                                                    {bank.logoUrl ? (
-                                                        <Image src={bank.logoUrl} alt={bank.name} width={16} height={16} unoptimized className="w-full h-full object-contain" />
-                                                    ) : bank.logo}
-                                                </div>
-                                                {bank.name}
-                                            </div>
-                                        </SelectItem>
-                                    ))}
-                                </SelectContent>
+                                         <SelectItem key={bank.id} value={bank.id} className="cursor-pointer text-xs">
+                                             <div className="flex items-center gap-2">
+                                                 <div className="w-4 h-4 rounded-full flex items-center justify-center font-bold text-[8px] bg-white p-[1px]">
+                                                     {bank.logoUrl ? (
+                                                         <Image src={bank.logoUrl} alt={bank.name} width={16} height={16} unoptimized className="w-full h-full object-contain" />
+                                                     ) : bank.logo}
+                                                 </div>
+                                                 {bank.name}
+                                             </div>
+                                         </SelectItem>
+                                     ))}
+                                 </SelectContent>
                             </Select>
                         </div>
 
@@ -1166,20 +1154,20 @@ function GrowthBadge({ deltaPct, inverse = false }: { deltaPct: number; inverse?
 
                         <div className="space-y-1.5">
                             <Label htmlFor="accountNumber" className="text-[11px] font-medium text-foreground">Identificador / 4 últimos dígitos</Label>
-                            <Input id="accountNumber" placeholder="•••• •••• •••• 1234" className="h-8 text-xs bg-background border-border shadow-2xs font-mono rounded-lg" value={formData.accountNumber || ''} onChange={(e) => setFormData({...formData, accountNumber: e.target.value})} />
+                            <Input id="accountNumber" placeholder="•••• •••• •••• 1234" className="font-mono" value={formData.accountNumber || ''} onChange={(e) => setFormData({...formData, accountNumber: e.target.value})} />
                         </div>
                         <div className="space-y-1.5">
                             <Label htmlFor="description" className="text-[11px] font-medium text-foreground">Descrição / Finalidade</Label>
-                            <Input id="description" placeholder="Ex: Matriz, Reserva Operacional..." className="h-8 text-xs bg-background border-border shadow-2xs rounded-lg" value={formData.description || ''} onChange={(e) => setFormData({...formData, description: e.target.value})} />
+                            <Input id="description" placeholder="Ex: Matriz, Reserva Operacional..." value={formData.description || ''} onChange={(e) => setFormData({...formData, description: e.target.value})} />
                         </div>
                         <div className="space-y-1.5">
                             <Label htmlFor="balance" className="text-[11px] font-medium text-foreground">Saldo Inicial (R$)</Label>
-                            <Input id="balance" type="number" placeholder="0.00" className="h-8 text-xs bg-background border-border shadow-2xs font-semibold rounded-lg" value={formData.balance ?? ''} onChange={(e) => setFormData({...formData, balance: e.target.value === '' ? undefined : Number(e.target.value)})} />
+                            <Input id="balance" type="number" placeholder="0.00" className="font-semibold" value={formData.balance ?? ''} onChange={(e) => setFormData({...formData, balance: e.target.value === '' ? undefined : Number(e.target.value)})} />
                         </div>
                     </div>
                     <DialogFooter className="gap-2">
-                        <Button variant="outline" size="sm" className="h-8 text-xs bg-card border-border hover:bg-muted text-foreground rounded-lg" onClick={() => setIsAddOpen(false)}>Cancelar</Button>
-                        <Button size="sm" className="h-8 px-4 text-xs font-semibold bg-zinc-900 text-white hover:bg-zinc-800 dark:bg-white dark:text-zinc-950 shadow-2xs rounded-lg" onClick={handleAddAccount} disabled={!formData.bankId}>Adicionar Conta</Button>
+                        <Button variant="outline" size="action" onClick={() => setIsAddOpen(false)}>Cancelar</Button>
+                        <Button size="action" onClick={handleAddAccount} disabled={!formData.bankId}>Adicionar Conta</Button>
                     </DialogFooter>
                 </DialogContent>
             </Dialog>
@@ -1197,14 +1185,14 @@ function GrowthBadge({ deltaPct, inverse = false }: { deltaPct: number; inverse?
                         <div className="space-y-1.5">
                             <Label htmlFor="editBankSelect" className="text-[11px] font-medium text-foreground">Instituição Bancária</Label>
                             <Select value={formData.bankId} onValueChange={(val) => setFormData({...formData, bankId: val})}>
-                                <SelectTrigger id="editBankSelect" className="h-8 text-xs bg-background border-border shadow-2xs w-full rounded-lg">
+                                <SelectTrigger id="editBankSelect" className="w-full">
                                     <SelectValue placeholder="Selecione um banco..." />
                                 </SelectTrigger>
-                                <SelectContent usePortal={false} className="bg-card border-border shadow-md rounded-lg">
+                                <SelectContent usePortal={false}>
                                     {AVAILABLE_BANKS.map(bank => (
                                         <SelectItem key={bank.id} value={bank.id} className="cursor-pointer text-xs">
                                             <div className="flex items-center gap-2">
-                                                <div className="w-4 h-4 rounded-full flex items-center justify-center font-bold text-[8px] bg-white p-[1px] shadow-xs">
+                                                <div className="w-4 h-4 rounded-full flex items-center justify-center font-bold text-[8px] bg-white p-[1px]">
                                                     {bank.logoUrl ? (
                                                         <Image src={bank.logoUrl} alt={bank.name} width={16} height={16} unoptimized className="w-full h-full object-contain" />
                                                     ) : bank.logo}
@@ -1221,18 +1209,18 @@ function GrowthBadge({ deltaPct, inverse = false }: { deltaPct: number; inverse?
 
                         <div className="space-y-1.5">
                             <Label htmlFor="edit-accountNumber" className="text-[11px] font-medium text-foreground">Número do Cartão / Conta</Label>
-                            <Input id="edit-accountNumber" placeholder="•••• •••• •••• 1234" className="h-8 text-xs bg-background border-border shadow-2xs font-mono rounded-lg" value={formData.accountNumber || ''} onChange={(e) => setFormData({...formData, accountNumber: e.target.value})} />
+                            <Input id="edit-accountNumber" placeholder="•••• •••• •••• 1234" className="font-mono" value={formData.accountNumber || ''} onChange={(e) => setFormData({...formData, accountNumber: e.target.value})} />
                         </div>
                         <div className="space-y-1.5">
                             <Label htmlFor="edit-description" className="text-[11px] font-medium text-foreground">Descrição</Label>
-                            <Input id="edit-description" placeholder="Ex: Matriz, Filial RJ..." className="h-8 text-xs bg-background border-border shadow-2xs rounded-lg" value={formData.description || ''} onChange={(e) => setFormData({...formData, description: e.target.value})} />
+                            <Input id="edit-description" placeholder="Ex: Matriz, Filial RJ..." value={formData.description || ''} onChange={(e) => setFormData({...formData, description: e.target.value})} />
                         </div>
                     </div>
                     <DialogFooter className="gap-2 justify-between">
                         <Button 
                             variant="ghost" 
-                            size="sm" 
-                            className="h-8 text-xs text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 rounded-lg"
+                            size="action" 
+                            className="text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40"
                             onClick={() => {
                                 setIsEditOpen(false);
                                 if (selectedAccount) openDelete(selectedAccount);
@@ -1241,8 +1229,8 @@ function GrowthBadge({ deltaPct, inverse = false }: { deltaPct: number; inverse?
                             Excluir Conta
                         </Button>
                         <div className="flex gap-2">
-                            <Button variant="outline" size="sm" className="h-8 text-xs bg-card border-border hover:bg-muted text-foreground rounded-lg" onClick={() => setIsEditOpen(false)}>Cancelar</Button>
-                            <Button size="sm" className="h-8 px-4 text-xs font-semibold bg-zinc-900 text-white hover:bg-zinc-800 dark:bg-white dark:text-zinc-950 shadow-2xs rounded-lg" onClick={handleEditAccount} disabled={!formData.bankId}>Salvar</Button>
+                            <Button variant="outline" size="action" onClick={() => setIsEditOpen(false)}>Cancelar</Button>
+                            <Button size="action" onClick={handleEditAccount} disabled={!formData.bankId}>Salvar</Button>
                         </div>
                     </DialogFooter>
                 </DialogContent>
@@ -1268,15 +1256,15 @@ function GrowthBadge({ deltaPct, inverse = false }: { deltaPct: number; inverse?
                                 type="number" 
                                 step="0.01"
                                 placeholder="0.00" 
-                                className="h-10 text-lg font-bold font-display bg-background border-border shadow-2xs rounded-lg" 
+                                className="h-9 text-base font-bold font-display" 
                                 value={formData.balance ?? ''} 
                                 onChange={(e) => setFormData({...formData, balance: e.target.value === '' ? undefined : Number(e.target.value)})} 
                             />
                         </div>
                     </div>
                     <DialogFooter className="gap-2">
-                        <Button variant="outline" size="sm" className="h-8 text-xs bg-card border-border hover:bg-muted text-foreground rounded-lg" onClick={() => setIsAdjustOpen(false)}>Cancelar</Button>
-                        <Button size="sm" className="h-8 px-4 text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white shadow-2xs rounded-lg" onClick={handleAdjustBalance}>Atualizar Saldo</Button>
+                        <Button variant="outline" size="action" onClick={() => setIsAdjustOpen(false)}>Cancelar</Button>
+                        <Button size="action" variant="default" className="bg-emerald-600 hover:bg-emerald-700 text-white" onClick={handleAdjustBalance}>Atualizar Saldo</Button>
                     </DialogFooter>
                 </DialogContent>
             </Dialog>
@@ -1294,8 +1282,8 @@ function GrowthBadge({ deltaPct, inverse = false }: { deltaPct: number; inverse?
                         </DialogDescription>
                     </DialogHeader>
                     <DialogFooter className="gap-2 mt-4">
-                        <Button variant="outline" size="sm" className="h-8 text-xs bg-card border-border hover:bg-muted text-foreground rounded-lg" onClick={() => setIsDeleteOpen(false)}>Cancelar</Button>
-                        <Button size="sm" className="h-8 px-4 text-xs font-semibold bg-rose-600 hover:bg-rose-700 text-white shadow-2xs rounded-lg" onClick={handleDeleteAccount}>Sim, excluir conta</Button>
+                        <Button variant="outline" size="action" onClick={() => setIsDeleteOpen(false)}>Cancelar</Button>
+                        <Button size="action" variant="destructive" onClick={handleDeleteAccount}>Sim, excluir conta</Button>
                     </DialogFooter>
                 </DialogContent>
             </Dialog>
@@ -1332,10 +1320,11 @@ function GrowthBadge({ deltaPct, inverse = false }: { deltaPct: number; inverse?
                             </div>
                             <Input
                                 id="metric-bankBalance"
+                                sizeVariant="sm"
                                 type="number"
                                 step="0.01"
                                 placeholder="0.00"
-                                className="h-8 text-xs bg-background border-border shadow-2xs font-semibold text-foreground rounded-lg"
+                                className="font-semibold text-foreground"
                                 value={metricsForm.bankBalance}
                                 onChange={(e) => setMetricsForm({ ...metricsForm, bankBalance: e.target.value })}
                             />
@@ -1362,7 +1351,7 @@ function GrowthBadge({ deltaPct, inverse = false }: { deltaPct: number; inverse?
                                 type="number"
                                 step="0.01"
                                 placeholder="0.00"
-                                className="h-8 text-xs bg-background border-border shadow-2xs font-semibold text-foreground rounded-lg"
+                                className="font-semibold text-foreground"
                                 value={metricsForm.futureReceivables}
                                 onChange={(e) => setMetricsForm({ ...metricsForm, futureReceivables: e.target.value })}
                             />
@@ -1389,7 +1378,7 @@ function GrowthBadge({ deltaPct, inverse = false }: { deltaPct: number; inverse?
                                 type="number"
                                 step="0.01"
                                 placeholder="0.00"
-                                className="h-8 text-xs bg-background border-border shadow-2xs font-semibold text-foreground rounded-lg"
+                                className="font-semibold text-foreground"
                                 value={metricsForm.overdueReceivables}
                                 onChange={(e) => setMetricsForm({ ...metricsForm, overdueReceivables: e.target.value })}
                             />
@@ -1416,7 +1405,7 @@ function GrowthBadge({ deltaPct, inverse = false }: { deltaPct: number; inverse?
                                 type="number"
                                 step="0.01"
                                 placeholder="0.00"
-                                className="h-8 text-xs bg-background border-border shadow-2xs font-semibold text-foreground rounded-lg"
+                                className="font-semibold text-foreground"
                                 value={metricsForm.stock}
                                 onChange={(e) => setMetricsForm({ ...metricsForm, stock: e.target.value })}
                             />
@@ -1443,7 +1432,7 @@ function GrowthBadge({ deltaPct, inverse = false }: { deltaPct: number; inverse?
                                 type="number"
                                 step="0.01"
                                 placeholder="0.00"
-                                className="h-8 text-xs bg-background border-border shadow-2xs font-semibold text-foreground rounded-lg"
+                                className="font-semibold text-foreground"
                                 value={metricsForm.containers}
                                 onChange={(e) => setMetricsForm({ ...metricsForm, containers: e.target.value })}
                             />
@@ -1453,8 +1442,8 @@ function GrowthBadge({ deltaPct, inverse = false }: { deltaPct: number; inverse?
                     <DialogFooter className="flex flex-col-reverse sm:flex-row sm:justify-between items-center gap-2 pt-3 border-t border-border">
                         <Button 
                             variant="ghost" 
-                            size="sm" 
-                            className="text-muted-foreground hover:text-foreground text-xs w-full sm:w-auto cursor-pointer rounded-lg"
+                            size="action" 
+                            className="text-muted-foreground hover:text-foreground"
                             onClick={handleResetMetrics}
                         >
                             Restaurar Automáticos
@@ -1462,15 +1451,13 @@ function GrowthBadge({ deltaPct, inverse = false }: { deltaPct: number; inverse?
                         <div className="flex gap-2 w-full sm:w-auto justify-end">
                             <Button 
                                 variant="outline" 
-                                size="sm"
-                                className="h-8 text-xs bg-card border-border hover:bg-muted text-foreground rounded-lg" 
+                                size="action"
                                 onClick={() => setIsEditMetricsOpen(false)}
                             >
                                 Cancelar
                             </Button>
                             <Button 
-                                size="sm"
-                                className="h-8 px-4 text-xs font-semibold bg-zinc-900 text-white hover:bg-zinc-800 dark:bg-white dark:text-zinc-950 shadow-2xs rounded-lg" 
+                                size="action"
                                 onClick={handleSaveMetrics}
                             >
                                 Salvar Valores
@@ -1571,7 +1558,7 @@ function GrowthBadge({ deltaPct, inverse = false }: { deltaPct: number; inverse?
                     </div>
 
                     <DialogFooter>
-                        <Button size="sm" className="h-8 px-4 text-xs font-semibold bg-zinc-900 text-white hover:bg-zinc-800 dark:bg-white dark:text-zinc-950 rounded-lg" onClick={() => setIsPatrimonioDetailsOpen(false)}>Fechar</Button>
+                        <Button size="action" className="px-4 font-semibold bg-zinc-900 text-white hover:bg-zinc-800 dark:bg-white dark:text-zinc-950 rounded-lg" onClick={() => setIsPatrimonioDetailsOpen(false)}>Fechar</Button>
                     </DialogFooter>
                 </DialogContent>
             </Dialog>

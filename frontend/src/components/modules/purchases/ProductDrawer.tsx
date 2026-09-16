@@ -214,7 +214,7 @@ export function ProductDrawer({ container, allContainers = [], open, onClose, on
                             <div className="flex items-center gap-3">
                                 <button
                                     onClick={() => setViewingItem(null)}
-                                    className="w-8 h-8 rounded-full bg-white border border-slate-200 flex items-center justify-center text-slate-400 hover:text-slate-700 hover:border-slate-300 transition-colors shadow-sm"
+                                    className="w-8 h-8 rounded-full bg-white border border-slate-200 flex items-center justify-center text-slate-400 hover:text-slate-700 hover:border-slate-300 transition-colors"
                                 >
                                     <ChevronLeft className="w-4 h-4" />
                                 </button>
@@ -288,7 +288,7 @@ export function ProductDrawer({ container, allContainers = [], open, onClose, on
                                     <div className="flex items-center gap-1.5 shrink-0 ml-4">
                                         <button
                                             onClick={() => handleEdit(viewingItem)}
-                                            className="h-8 px-3 rounded-lg bg-white border border-slate-200 flex items-center gap-1.5 text-xs font-semibold text-slate-600 hover:text-blue-600 hover:border-blue-300 hover:bg-blue-50 transition-colors shadow-sm"
+                                            className="h-8 px-3 rounded-lg bg-white border border-slate-200 flex items-center gap-1.5 text-xs font-semibold text-slate-600 hover:text-blue-600 hover:border-blue-300 hover:bg-blue-50 transition-colors"
                                         >
                                             <Edit2 className="w-3.5 h-3.5" />
                                             Editar
@@ -304,10 +304,10 @@ export function ProductDrawer({ container, allContainers = [], open, onClose, on
                                         <span className="text-[11px] font-bold text-slate-700 uppercase tracking-wider">
                                             Performance por Marketplace
                                         </span>
-                                        <span className="text-[10px] text-slate-400">4 canais + ponderado</span>
+                                        <span className="text-[10px] text-slate-400">5 canais + ponderado</span>
                                     </div>
                                     <div className="grid grid-cols-1 gap-1.5">
-                                        {['ponderado', 'shopee', 'mercado_livre', 'amazon', 'magalu'].map(ckey => {
+                                        {['ponderado', 'shopee', 'mercado_livre', 'amazon', 'magalu', 'site'].map(ckey => {
                                             const m = viewingItem.channel_metrics?.[ckey];
                                             if (!m) return null;
                                             const isPonderado = ckey === 'ponderado';
@@ -327,7 +327,8 @@ export function ProductDrawer({ container, allContainers = [], open, onClose, on
                                                             ckey === 'ponderado' ? "bg-indigo-600" :
                                                             ckey === 'shopee' ? "bg-orange-500" :
                                                             ckey === 'mercado_livre' ? "bg-yellow-500" :
-                                                            ckey === 'amazon' ? "bg-sky-600" : "bg-blue-600"
+                                                            ckey === 'amazon' ? "bg-sky-600" :
+                                                            ckey === 'magalu' ? "bg-blue-600" : "bg-emerald-600"
                                                         )} />
                                                         <span className="font-semibold">{m.channel_name}</span>
                                                         <span className="text-[10px] text-slate-400">
@@ -601,13 +602,13 @@ export function ProductDrawer({ container, allContainers = [], open, onClose, on
                                                             />
                                                             <div
                                                                 onClick={(e) => { e.stopPropagation(); handleEdit(item); }}
-                                                                className="h-7 px-2 rounded bg-white border border-slate-200 flex items-center justify-center text-slate-400 hover:text-blue-600 hover:border-blue-300 transition-colors shadow-sm cursor-pointer"
+                                                                className="h-7 px-2 rounded bg-white border border-slate-200 flex items-center justify-center text-slate-400 hover:text-blue-600 hover:border-blue-300 transition-colors cursor-pointer"
                                                             >
                                                                 <Edit2 className="w-3 h-3" />
                                                             </div>
                                                             <div
                                                                 onClick={(e) => { e.stopPropagation(); handleDeleteClick(item); }}
-                                                                className="h-7 px-2 rounded bg-white border border-slate-200 flex items-center justify-center text-slate-400 hover:text-red-500 hover:border-red-300 transition-colors shadow-sm cursor-pointer"
+                                                                className="h-7 px-2 rounded bg-white border border-slate-200 flex items-center justify-center text-slate-400 hover:text-red-500 hover:border-red-300 transition-colors cursor-pointer"
                                                             >
                                                                 <Trash2 className="w-3 h-3" />
                                                             </div>
@@ -732,7 +733,7 @@ export function ProductDrawer({ container, allContainers = [], open, onClose, on
                                 e.preventDefault();
                                 confirmDelete();
                             }}
-                            className="bg-red-600 text-white hover:bg-red-700 rounded-lg font-bold h-10 px-6 transition-colors shadow-md shadow-red-100"
+                            className="bg-red-600 text-white hover:bg-red-700 rounded-lg font-bold h-10 px-6 transition-colors shadow-red-100"
                         >
                             Sim, Remover
                         </AlertDialogAction>

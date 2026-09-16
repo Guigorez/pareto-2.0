@@ -53,7 +53,7 @@ export function Header() {
       className={cn(
         "sticky top-0 z-30 h-14 min-h-14 w-full shrink-0 px-3 sm:px-4 flex items-center justify-between border-b border-border transition-[background-color,box-shadow] duration-200 pt-[env(safe-area-inset-top)]",
         isScrolled
-          ? "bg-card/95 backdrop-blur-md rounded-none shadow-xs"
+          ? "bg-card/95 backdrop-blur-md rounded-none"
           : "bg-card rounded-t-xl"
       )}
     >

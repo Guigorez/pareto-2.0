@@ -175,7 +175,7 @@ export function FactoriesExplorer({ initialTab = "products", hideHeader = false 
             </KpiGrid>
 
             {/* ── 2. Toolbar & Controls ── */}
-            <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 bg-card border border-border rounded-lg p-3.5 shadow-2xs">
+            <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 bg-card border border-border rounded-lg p-3.5">
                 <div className="flex items-center gap-2.5 flex-wrap flex-1">
                     <div className="relative min-w-[240px] max-w-sm">
                         <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
@@ -183,7 +183,7 @@ export function FactoriesExplorer({ initialTab = "products", hideHeader = false 
                             placeholder="Buscar fornecedor, shipper, porto..." 
                             value={search}
                             onChange={(e) => setSearch(e.target.value)}
-                            className="h-11 pl-8 pr-7 text-sm bg-background border-border shadow-2xs font-medium sm:h-10 sm:text-xs"
+                            className="h-11 pl-8 pr-7 text-sm bg-background border-border font-medium sm:h-9 sm:text-xs"
                         />
                         {search && (
                             <button 
@@ -210,7 +210,7 @@ export function FactoriesExplorer({ initialTab = "products", hideHeader = false 
                         setIsFormOpen(true)
                     }}
                     size="action"
-                    className="px-3.5 text-xs font-semibold bg-zinc-900 text-white hover:bg-zinc-800 dark:bg-white dark:text-zinc-950 dark:hover:bg-zinc-100 rounded-lg shadow-2xs gap-1.5 cursor-pointer shrink-0"
+                    className="px-3.5 text-xs font-semibold bg-zinc-900 text-white hover:bg-zinc-800 dark:bg-white dark:text-zinc-950 dark:hover:bg-zinc-100 rounded-lg gap-1.5 cursor-pointer shrink-0"
                 >
                     <Plus className="w-3.5 h-3.5" />
                     <span>{activeTab === "products" ? "Nova Fábrica" : "Novo Molde"}</span>
@@ -223,7 +223,7 @@ export function FactoriesExplorer({ initialTab = "products", hideHeader = false 
                     {isLoadingFactories ? (
                         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
                             {[1, 2, 3, 4, 5, 6].map(i => (
-                                <div key={i} className="bg-card border border-border rounded-lg p-5 shadow-2xs animate-pulse space-y-3">
+                                <div key={i} className="bg-card border border-border rounded-lg p-5 animate-pulse space-y-3">
                                     <div className="h-4 bg-muted rounded w-2/3" />
                                     <div className="h-3 bg-muted rounded w-1/2" />
                                     <div className="h-16 bg-muted/60 rounded" />
@@ -235,13 +235,13 @@ export function FactoriesExplorer({ initialTab = "products", hideHeader = false 
                             {factories.map((factory) => (
                                 <div 
                                     key={factory.id} 
-                                    className="bg-card border border-border rounded-lg p-5 shadow-2xs hover:border-border/80 transition-all flex flex-col justify-between group"
+                                    className="bg-card border border-border rounded-lg p-5 hover:border-border/80 transition-all flex flex-col justify-between group"
                                 >
                                     <div>
                                         {/* Card Top Title & Port Badge */}
                                         <div className="flex items-start justify-between gap-3 mb-3.5">
                                             <div className="flex items-start gap-3 min-w-0">
-                                                <div className="w-9 h-9 rounded-lg bg-zinc-900 text-white dark:bg-white dark:text-zinc-950 flex items-center justify-center font-bold text-xs shrink-0 shadow-2xs font-display">
+                                                <div className="w-9 h-9 rounded-lg bg-zinc-900 text-white dark:bg-white dark:text-zinc-950 flex items-center justify-center font-bold text-xs shrink-0 font-display">
                                                     {(factory.name || 'F').charAt(0).toUpperCase()}
                                                 </div>
                                                 <div className="min-w-0">
@@ -399,7 +399,7 @@ export function FactoriesExplorer({ initialTab = "products", hideHeader = false 
                     {isLoadingMolds ? (
                         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
                             {[1, 2, 3].map(i => (
-                                <div key={i} className="bg-card border border-border rounded-lg p-5 shadow-2xs animate-pulse space-y-3">
+                                <div key={i} className="bg-card border border-border rounded-lg p-5 animate-pulse space-y-3">
                                     <div className="h-4 bg-muted rounded w-2/3" />
                                     <div className="h-3 bg-muted rounded w-1/2" />
                                     <div className="h-16 bg-muted/60 rounded" />
@@ -411,13 +411,13 @@ export function FactoriesExplorer({ initialTab = "products", hideHeader = false 
                             {moldFactories.map((mold) => (
                                 <div 
                                     key={mold.id} 
-                                    className="bg-card border border-border rounded-lg p-5 shadow-2xs hover:border-border/80 transition-all flex flex-col justify-between group"
+                                    className="bg-card border border-border rounded-lg p-5 hover:border-border/80 transition-all flex flex-col justify-between group"
                                 >
                                     <div>
                                         {/* Card Top Title & Port Badge */}
                                         <div className="flex items-start justify-between gap-3 mb-3.5">
                                             <div className="flex items-start gap-3 min-w-0">
-                                                <div className="w-9 h-9 rounded-lg bg-amber-500/15 text-amber-800 dark:text-amber-300 border border-amber-500/30 flex items-center justify-center font-bold text-xs shrink-0 shadow-2xs font-display">
+                                                <div className="w-9 h-9 rounded-lg bg-amber-500/15 text-amber-800 dark:text-amber-300 border border-amber-500/30 flex items-center justify-center font-bold text-xs shrink-0 font-display">
                                                     {(mold.name || 'M').charAt(0).toUpperCase()}
                                                 </div>
                                                 <div className="min-w-0">
@@ -611,7 +611,7 @@ export function FactoriesExplorer({ initialTab = "products", hideHeader = false 
                                     deleteMoldMutation.mutate(deletingItem.id)
                                 }
                             }}
-                            className="h-8 text-xs font-semibold bg-rose-600 hover:bg-rose-700 text-white shadow-2xs"
+                            className="h-8 text-xs font-semibold bg-rose-600 hover:bg-rose-700 text-white"
                         >
                             Excluir
                         </AlertDialogAction>

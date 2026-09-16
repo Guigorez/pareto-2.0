@@ -17,7 +17,6 @@ const REPORTS = [
         description: 'Visão consolidada de metas, custos gerais e indicadores financeiros da operação.',
         icon: FileSpreadsheet,
         gradient: 'from-indigo-500 to-indigo-700',
-        glow: 'hover:shadow-indigo-100',
         iconBg: 'bg-indigo-50',
         iconColor: 'text-indigo-600',
         badge: 'Gerencial',
@@ -28,7 +27,6 @@ const REPORTS = [
         description: 'Breakdown completo de impostos, despesas aduaneiras e margens por SKU.',
         icon: BarChart3,
         gradient: 'from-rose-500 to-rose-700',
-        glow: 'hover:shadow-rose-100',
         iconBg: 'bg-rose-50',
         iconColor: 'text-rose-600',
         badge: 'Financeiro',
@@ -75,7 +73,7 @@ export function OperationArquivos({ operationId, operationName }: Props) {
 
             {/* Reports Grid */}
             <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-4">
-                {REPORTS.map(({ key, label, description, icon: Icon, glow, iconBg, iconColor, badge }) => {
+                {REPORTS.map(({ key, label, description, icon: Icon, iconBg, iconColor, badge }) => {
                     const isLoading = downloading === key;
                     const isDisabled = !!downloading;
 
@@ -84,8 +82,8 @@ export function OperationArquivos({ operationId, operationName }: Props) {
                             key={key}
                             onClick={() => downloadReport(key, label)}
                             disabled={isDisabled}
-                            className={`group relative flex flex-col items-start gap-4 rounded-2xl border border-slate-100 bg-white p-5 text-left shadow-sm transition-all duration-200
-                                ${!isDisabled ? `hover:shadow-lg ${glow} hover:-translate-y-0.5 hover:border-slate-200 cursor-pointer` : 'opacity-60 cursor-not-allowed'}
+                            className={`group relative flex flex-col items-start gap-4 rounded-xl border border-border bg-card p-5 text-left transition-all duration-200
+                                ${!isDisabled ? 'hover:border-primary/40 cursor-pointer' : 'opacity-60 cursor-not-allowed'}
                             `}
                         >
                             {/* Badge */}

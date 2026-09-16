@@ -921,19 +921,19 @@ export function AdsWeeklyPlanner() {
         />
         <div>
           <div className="mb-1 text-[10px] font-bold uppercase tracking-wider text-muted-foreground">Total</div>
-          <div className="flex h-8 items-center justify-end rounded-lg border border-border/80 bg-muted/30 px-2.5 text-xs font-mono font-bold text-foreground shadow-2xs">
+          <div className="flex h-8 items-center justify-end rounded-lg border border-border/80 bg-muted/30 px-2.5 text-xs font-mono font-bold text-foreground">
             {day.total_orders}
           </div>
         </div>
         <div>
           <div className="mb-1 text-[10px] font-bold uppercase tracking-wider text-muted-foreground">ACOS</div>
-          <div className="flex h-8 items-center justify-end rounded-lg border border-border/80 bg-muted/30 px-2.5 text-xs font-mono font-bold text-primary shadow-2xs">
+          <div className="flex h-8 items-center justify-end rounded-lg border border-border/80 bg-muted/30 px-2.5 text-xs font-mono font-bold text-primary">
             {displayAcos}
           </div>
         </div>
         <div>
           <div className="mb-1 text-[10px] font-bold uppercase tracking-wider text-muted-foreground">TACOS</div>
-          <div className="flex h-8 items-center justify-end rounded-lg border border-border/80 bg-muted/30 px-2.5 text-xs font-mono font-bold text-emerald-600 dark:text-emerald-400 shadow-2xs">
+          <div className="flex h-8 items-center justify-end rounded-lg border border-border/80 bg-muted/30 px-2.5 text-xs font-mono font-bold text-emerald-600 dark:text-emerald-400">
             {displayTacos}
           </div>
         </div>

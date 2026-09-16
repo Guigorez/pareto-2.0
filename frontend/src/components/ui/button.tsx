@@ -6,14 +6,14 @@ import { cn } from "@/lib/utils"
 import { Spinner } from "@/components/ui/spinner"
 
 const buttonVariants = cva(
-  "inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-lg text-xs font-medium transition-all duration-100 ease-out active:scale-[0.97] disabled:pointer-events-none disabled:opacity-50 disabled:active:scale-100 [&_svg]:pointer-events-none [&_svg:not([class*='size-'])]:size-3.5 shrink-0 [&_svg]:shrink-0 outline-none focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:ring-[3px] aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 aria-invalid:border-destructive cursor-pointer select-none",
+  "inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-lg text-xs font-medium transition-colors disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg:not([class*='size-'])]:size-3.5 shrink-0 [&_svg]:shrink-0 outline-none focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:ring-[3px] aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 aria-invalid:border-destructive cursor-pointer select-none",
   {
     variants: {
       variant: {
         default:
-          "bg-primary text-primary-foreground hover:bg-primary/90 shadow-2xs",
+          "bg-primary text-primary-foreground hover:bg-primary/90",
         soft:
-          "bg-primary/10 text-primary border border-primary/20 hover:bg-primary/20 shadow-2xs",
+          "bg-primary/10 text-primary border border-primary/20 hover:bg-primary/20",
         destructive:
           "bg-destructive text-white hover:bg-destructive/90 focus-visible:ring-destructive/20 dark:focus-visible:ring-destructive/40 dark:bg-destructive/60",
         danger:
@@ -24,13 +24,13 @@ const buttonVariants = cva(
           "bg-secondary text-secondary-foreground hover:bg-secondary/80",
         ghost:
           "hover:bg-muted hover:text-foreground",
-        link: "text-primary underline-offset-4 hover:underline active:scale-100",
+        link: "text-primary underline-offset-4 hover:underline",
       },
       size: {
         // Standard desktop action height is 36px (h-9 / min-h-9) and 44px touch on mobile.
         default: "h-9 min-h-9 max-sm:h-11 max-sm:min-h-11 gap-1.5 px-3 py-2 text-xs",
         action: "h-9 min-h-9 max-sm:h-11 max-sm:min-h-11 gap-1.5 px-3 py-2 text-xs",
-        field: "h-10 px-3 py-2 text-xs",
+        field: "h-9 px-3 py-2 text-xs",
         touch: "min-h-11 min-w-11 px-4 py-2.5 text-sm has-[>svg]:px-3.5",
         segmented: "h-8 min-h-8 max-sm:h-11 max-sm:min-h-11 rounded-md px-3 py-1 text-xs has-[>svg]:px-2.5",
         filter: "h-8 min-h-8 max-sm:h-11 max-sm:min-h-11 rounded-lg px-2.5 py-1 text-xs",

@@ -14,7 +14,7 @@ const Pill = React.forwardRef<HTMLButtonElement, PillProps>(
         type={type}
         data-slot="pill"
         className={cn(
-          "inline-flex items-center gap-1.5 px-2 py-1 text-xs leading-none font-medium text-foreground bg-card hover:bg-muted/60 border border-border rounded-md shadow-2xs cursor-pointer transition-colors select-none disabled:opacity-50 disabled:cursor-not-allowed",
+          "inline-flex items-center gap-1.5 px-2 py-1 text-xs leading-none font-medium text-foreground bg-card hover:bg-muted/60 border border-border rounded-md cursor-pointer transition-colors select-none disabled:opacity-50 disabled:cursor-not-allowed",
           className
         )}
         {...props}

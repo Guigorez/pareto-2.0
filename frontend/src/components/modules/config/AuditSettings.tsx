@@ -191,7 +191,7 @@ export function AuditSettings() {
 
   if (!canView) {
     return (
-      <section className="rounded-xl border border-amber-500/20 bg-amber-500/5 p-5 text-foreground shadow-2xs">
+      <section className="rounded-xl border border-amber-500/20 bg-amber-500/5 p-5 text-foreground">
         <div className="flex items-start gap-3">
           <ShieldAlert className="mt-0.5 size-5 shrink-0 text-amber-600 dark:text-amber-400" />
           <div>
@@ -208,7 +208,7 @@ export function AuditSettings() {
   const events = eventsQuery.data?.items ?? []
 
   return (
-    <section className="space-y-5 rounded-xl border border-border bg-card p-5 shadow-2xs">
+    <section className="space-y-5 rounded-xl border border-border bg-card p-5">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <div className="flex items-center gap-2.5">
@@ -327,7 +327,7 @@ export function AuditSettings() {
           </Button>
         </div>
       ) : (
-        <div className="overflow-hidden rounded-xl border border-border bg-card shadow-2xs">
+        <div className="overflow-hidden rounded-xl border border-border bg-card">
           <Table>
             <TableHeader>
               <TableRow className="bg-muted/20 border-b border-border hover:bg-muted/20">

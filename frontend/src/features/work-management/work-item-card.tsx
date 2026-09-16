@@ -62,8 +62,8 @@ export const WorkItemCardView = memo(function WorkItemCardView({
         isOverlay
           ? "cursor-grabbing border-primary/40 shadow-2xl bg-card ring-2 ring-primary/20 rotate-[1.5deg] scale-[1.02]"
           : canMove
-            ? "border-border shadow-2xs hover:border-primary/40 hover:shadow-sm cursor-grab active:cursor-grabbing"
-            : "border-border shadow-2xs",
+            ? "border-border hover:border-primary/40 cursor-grab active:cursor-grabbing"
+            : "border-border",
         item.status === "blocked" && "border-rose-300/80 bg-rose-50/40 dark:border-rose-900/80 dark:bg-rose-950/20",
       )}
     >
@@ -147,7 +147,7 @@ export const WorkItemCardView = memo(function WorkItemCardView({
         {item.assignees.length > 0 ? (
           <div className="flex -space-x-1.5 shrink-0">
             {item.assignees.slice(0, 3).map((assignee) => (
-              <Avatar key={assignee.id} className="size-5 border border-card shadow-2xs">
+              <Avatar key={assignee.id} className="size-5 border border-card">
                 <AvatarImage src={assignee.avatar} alt={assignee.name} />
                 <AvatarFallback className="text-[8px] font-semibold">{getInitials(assignee.name)}</AvatarFallback>
               </Avatar>

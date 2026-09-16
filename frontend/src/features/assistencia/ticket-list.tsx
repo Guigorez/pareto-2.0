@@ -36,7 +36,7 @@ export function TicketList({
 
   if (tickets.length === 0) {
     return (
-      <div className="flex flex-col items-center justify-center rounded-xl border border-border bg-card p-12 text-center shadow-2xs">
+      <div className="flex flex-col items-center justify-center rounded-xl border border-border bg-card p-12 text-center">
         <Package className="size-10 text-muted-foreground/50 mb-3" />
         <h3 className="text-sm font-semibold text-foreground">Nenhum atendimento encontrado</h3>
         <p className="mt-1 text-xs text-muted-foreground max-w-sm leading-relaxed">
@@ -55,7 +55,7 @@ export function TicketList({
         return (
           <section
             key={column.id}
-            className="overflow-hidden rounded-xl border border-border bg-card shadow-2xs"
+            className="overflow-hidden rounded-xl border border-border bg-card"
           >
             {/* Cabeçalho da Seção */}
             <div className="flex items-center justify-between border-b border-border bg-muted/20 px-3 py-2.5 md:px-4">

@@ -46,7 +46,7 @@ export function SOPScenarioSimulator({
           size="sm"
           disabled={disabled}
           className={cn(
-            "h-7.5 px-2.5 text-[11px] font-normal gap-1.5 transition-all cursor-pointer rounded-md border shadow-2xs",
+            "h-7.5 px-2.5 text-[11px] font-normal gap-1.5 transition-all cursor-pointer rounded-md border",
             isActive
               ? "bg-amber-100 hover:bg-amber-200/70 text-amber-900 border-amber-300 dark:bg-amber-950/60 dark:text-amber-200 dark:border-amber-700 font-medium"
               : "bg-white dark:bg-zinc-900 text-zinc-700 dark:text-zinc-200 hover:bg-zinc-50 dark:hover:bg-zinc-800 border-zinc-200 dark:border-zinc-800"
@@ -107,7 +107,7 @@ export function SOPScenarioSimulator({
                     className={cn(
                       "flex flex-col items-center justify-center p-1.5 rounded-md border text-xs font-medium transition-all cursor-pointer",
                       p.color,
-                      isCurrent && "ring-1 ring-zinc-400 scale-105 font-bold shadow-xs bg-zinc-100 dark:bg-zinc-800"
+                      isCurrent && "ring-1 ring-zinc-400 scale-105 font-bold bg-zinc-100 dark:bg-zinc-800"
                     )}
                   >
                     <span>{p.label}</span>

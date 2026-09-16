@@ -139,7 +139,7 @@ function SettingsContent() {
                         className={cn(
                           'flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs transition-colors',
                           isActive
-                            ? 'bg-muted text-foreground font-semibold shadow-2xs'
+                            ? 'bg-muted text-foreground font-semibold'
                             : 'text-muted-foreground hover:text-foreground hover:bg-muted/40 font-medium'
                         )}
                       >

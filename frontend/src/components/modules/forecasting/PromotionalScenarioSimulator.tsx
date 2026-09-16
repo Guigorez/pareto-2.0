@@ -83,7 +83,7 @@ export function PromotionalScenarioSimulator() {
   return (
     <div className="space-y-6">
       {/* ── Formulário de Parâmetros Promocionais ── */}
-      <div className="bg-card p-4 rounded-lg border border-border shadow-2xs space-y-4">
+      <div className="bg-card p-4 rounded-lg border border-border space-y-4">
         <div className="flex items-center justify-between flex-wrap gap-2 border-b border-border/60 pb-3">
           <div className="flex items-center gap-2">
             <Tag className="w-4 h-4 text-primary" />
@@ -227,7 +227,7 @@ export function PromotionalScenarioSimulator() {
               size="sm"
               disabled={isSimulating || !sku}
               onClick={() => handleSimulate()}
-              className="w-full h-8.5 text-xs font-bold gap-1.5 cursor-pointer bg-zinc-900 text-white hover:bg-zinc-800 dark:bg-white dark:text-zinc-950 shadow-2xs"
+              className="w-full h-8.5 text-xs font-bold gap-1.5 cursor-pointer bg-zinc-900 text-white hover:bg-zinc-800 dark:bg-white dark:text-zinc-950"
             >
               <Sparkles className="w-3.5 h-3.5 text-amber-400" />
               <span>{isSimulating ? 'Simulando...' : 'Simular Campanha'}</span>
@@ -286,7 +286,7 @@ export function PromotionalScenarioSimulator() {
 
           {/* Grid de Impacto Financeiro & Margem */}
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
-            <div className="bg-card p-3 rounded-lg border border-border shadow-2xs">
+            <div className="bg-card p-3 rounded-lg border border-border">
               <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
                 Demanda Incremental
               </span>
@@ -298,7 +298,7 @@ export function PromotionalScenarioSimulator() {
               </span>
             </div>
 
-            <div className="bg-card p-3 rounded-lg border border-border shadow-2xs">
+            <div className="bg-card p-3 rounded-lg border border-border">
               <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
                 Receita Projetada
               </span>
@@ -310,7 +310,7 @@ export function PromotionalScenarioSimulator() {
               </span>
             </div>
 
-            <div className="bg-card p-3 rounded-lg border border-border shadow-2xs">
+            <div className="bg-card p-3 rounded-lg border border-border">
               <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
                 Impacto na Margem Líquida
               </span>
@@ -327,7 +327,7 @@ export function PromotionalScenarioSimulator() {
               </span>
             </div>
 
-            <div className="bg-card p-3 rounded-lg border border-border shadow-2xs">
+            <div className="bg-card p-3 rounded-lg border border-border">
               <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
                 Reposição Extra / CBM
               </span>
@@ -341,7 +341,7 @@ export function PromotionalScenarioSimulator() {
           </div>
 
           {/* Linha do Tempo Semana a Semana */}
-          <div className="bg-card border border-border rounded-lg overflow-hidden shadow-2xs">
+          <div className="bg-card border border-border rounded-lg overflow-hidden">
             <div className="p-3 bg-muted/20 border-b border-border flex items-center justify-between">
               <span className="text-xs font-bold uppercase tracking-wider text-foreground">
                 Cronograma de Demanda, Preço e Saldo de Estoque

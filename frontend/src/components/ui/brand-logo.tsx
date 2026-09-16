@@ -1,4 +1,4 @@
-﻿import * as React from "react"
+import * as React from "react"
 import Image from "next/image"
 import { cn } from "@/lib/utils"
 
@@ -11,6 +11,7 @@ export type BrandIdentifier =
   | "shopee"
   | "amazon"
   | "magalu"
+  | "site"
   | "santander"
   | "caixa"
   | "nubank"
@@ -46,6 +47,7 @@ const BRAND_SRC_MAP: Record<string, string> = {
   amzn: "/logos/amazon.svg",
   magalu: "/logos/magalu.svg",
   "magazine luiza": "/logos/magalu.svg",
+  site: "/logos/site.svg",
 
   // Banks & Payments
   santander: "/logos/santander.svg",

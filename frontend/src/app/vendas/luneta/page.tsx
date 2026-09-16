@@ -86,7 +86,7 @@ function MonthPicker({ value, options, onChange }: {
                 <Button
                     variant="outline"
                     size="action"
-                    className="w-full sm:w-auto shadow-2xs min-w-[155px] justify-between"
+                    className="w-full sm:w-auto min-w-[155px] justify-between"
                 >
                     <div className="flex items-center gap-1.5 truncate">
                         <Calendar className="w-3.5 h-3.5 text-primary shrink-0" />
@@ -629,7 +629,7 @@ export default function GoalsPage() {
                                     <Button
                                         size="action"
                                         variant="outline"
-                                        className="w-full sm:w-auto shadow-2xs"
+                                        className="w-full sm:w-auto"
                                     >
                                         <History className="w-3.5 h-3.5 text-primary" />
                                         Histórico
@@ -690,7 +690,7 @@ export default function GoalsPage() {
                                                 type="button"
                                                 variant="outline"
                                                 size="action"
-                                                className="w-full sm:w-auto shadow-2xs"
+                                                className="w-full sm:w-auto"
                                             >
                                                 Fechar
                                             </Button>
@@ -707,7 +707,7 @@ export default function GoalsPage() {
                                 <Button
                                     size="action"
                                     variant="outline"
-                                    className="w-full sm:w-auto shadow-2xs"
+                                    className="w-full sm:w-auto"
                                 >
                                     <Download className="w-3.5 h-3.5 text-primary" />
                                     Puxar do S&OP
@@ -720,7 +720,7 @@ export default function GoalsPage() {
                             variant="outline"
                             onClick={() => setAddDialogOpen(true)}
                             disabled={isLoading || periods.length === 0}
-                            className="w-full sm:w-auto shadow-2xs"
+                            className="w-full sm:w-auto"
                         >
                             <Plus className="w-3.5 h-3.5 text-primary" />
                             Adicionar Produto
@@ -733,9 +733,9 @@ export default function GoalsPage() {
                                 onClick={() => handleSave("active")}
                                 disabled={!hasChanges || isSaving || products.length === 0}
                                 className={cn(
-                                    "w-full sm:w-auto shadow-2xs transition-all",
+                                    "w-full sm:w-auto transition-all",
                                     hasChanges
-                                        ? "border-emerald-500/40 text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 hover:bg-emerald-500/20 shadow-xs"
+                                        ? "border-emerald-500/40 text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 hover:bg-emerald-500/20"
                                         : "text-muted-foreground hover:text-foreground hover:bg-muted/40 disabled:opacity-50"
                                 )}
                             >
@@ -750,7 +750,7 @@ export default function GoalsPage() {
                 {hasGoal && (
                     <div className="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-4 gap-2 sm:gap-3.5 w-full items-stretch mb-5 sm:mb-6">
                         {/* Card 1: Faturamento Projetado */}
-                        <div className="flex flex-col justify-between bg-card border border-border rounded-lg overflow-hidden shadow-2xs">
+                        <div className="flex flex-col justify-between bg-card border border-border rounded-lg overflow-hidden">
                             <div className="px-3 py-2 sm:px-4 sm:py-2.5 bg-muted/20 border-b border-border flex items-center justify-between gap-1 shrink-0">
                                 <span className="text-[11px] sm:text-xs leading-tight font-medium text-muted-foreground">Faturamento Projetado</span>
                                 {summaryKpis.totalProjectedRevenue > 0 && summaryKpis.totalActualRevenue > 0 && (
@@ -782,7 +782,7 @@ export default function GoalsPage() {
                         </div>
 
                         {/* Card 2: Volume de Vendas */}
-                        <div className="flex flex-col justify-between bg-card border border-border rounded-lg overflow-hidden shadow-2xs">
+                        <div className="flex flex-col justify-between bg-card border border-border rounded-lg overflow-hidden">
                             <div className="px-3 py-2 sm:px-4 sm:py-2.5 bg-muted/20 border-b border-border flex items-center justify-between gap-1 shrink-0">
                                 <span className="text-[11px] sm:text-xs leading-tight font-medium text-muted-foreground">Volume de Vendas</span>
                                 {summaryKpis.volumeProgressPct >= 100 ? (
@@ -819,7 +819,7 @@ export default function GoalsPage() {
                         </div>
 
                         {/* Card 3: Margem Média Alvo */}
-                        <div className="flex flex-col justify-between bg-card border border-border rounded-lg overflow-hidden shadow-2xs">
+                        <div className="flex flex-col justify-between bg-card border border-border rounded-lg overflow-hidden">
                             <div className="px-3 py-2 sm:px-4 sm:py-2.5 bg-muted/20 border-b border-border flex items-center justify-between gap-1 shrink-0">
                                 <span className="text-[11px] sm:text-xs leading-tight font-medium text-muted-foreground">Margem Média Alvo</span>
                                 <MarginBadge value={summaryKpis.avgMarginPct} />
@@ -835,7 +835,7 @@ export default function GoalsPage() {
                         </div>
 
                         {/* Card 4: SKUs na Meta */}
-                        <div className="flex flex-col justify-between bg-card border border-border rounded-lg overflow-hidden shadow-2xs">
+                        <div className="flex flex-col justify-between bg-card border border-border rounded-lg overflow-hidden">
                             <div className="px-3 py-2 sm:px-4 sm:py-2.5 bg-muted/20 border-b border-border flex items-center justify-between gap-1 shrink-0">
                                 <span className="text-[11px] sm:text-xs leading-tight font-medium text-muted-foreground">Produtos na Meta</span>
                             </div>
@@ -883,7 +883,8 @@ export default function GoalsPage() {
                                             <Button
                                                 disabled={periods.length === 0}
                                                 variant="outline"
-                                                className="min-h-11 sm:h-9 gap-1.5 px-3.5 text-xs font-medium bg-card border border-border shadow-2xs text-foreground hover:bg-muted/40 rounded-lg cursor-pointer"
+                                                size="action"
+                                                className="cursor-pointer"
                                             >
                                                 <Download className="w-3.5 h-3.5 text-primary" /> Puxar do S&OP
                                             </Button>
@@ -893,7 +894,8 @@ export default function GoalsPage() {
                                         onClick={() => setAddDialogOpen(true)}
                                         disabled={periods.length === 0}
                                         variant="outline"
-                                        className="min-h-11 sm:h-9 gap-1.5 px-3.5 text-xs font-medium bg-card border border-border shadow-2xs text-foreground hover:bg-muted/40 rounded-lg cursor-pointer"
+                                        size="action"
+                                        className="cursor-pointer"
                                     >
                                         <Plus className="w-3.5 h-3.5 text-primary" /> Adicionar Produto
                                     </Button>

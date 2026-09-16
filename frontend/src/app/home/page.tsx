@@ -214,12 +214,12 @@ export default function Home() {
                         {/* Expanding Lens: Sales */}
                         <div className={`overflow-hidden transition-all duration-500 ease-in-out ${activeLens === 'sales' ? 'max-h-[600px] opacity-100 mt-8 mb-12' : 'max-h-0 opacity-0 m-0'}`}>
                             {isSalesLoading && !salesData ? (
-                                <div className="p-8 bg-card border border-border shadow-2xs rounded-xl flex flex-col items-center justify-center gap-3">
+                                <div className="p-8 bg-card border border-border rounded-xl flex flex-col items-center justify-center gap-3">
                                     <Spinner size="md" color="muted" />
                                     <p className="text-xs text-muted-foreground">Carregando métricas de receita...</p>
                                 </div>
                             ) : isSalesError && !salesData ? (
-                                <div className="p-6 bg-card border border-rose-200 dark:border-rose-900/40 shadow-2xs rounded-xl text-left">
+                                <div className="p-6 bg-card border border-rose-200 dark:border-rose-900/40 rounded-xl text-left">
                                     <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                                         <div className="space-y-1">
                                             <p className="text-sm font-medium text-rose-600 dark:text-rose-400">
@@ -243,7 +243,7 @@ export default function Home() {
                                     </div>
                                 </div>
                             ) : (
-                                <div className="p-4 bg-card border border-border shadow-2xs rounded-xl text-left sm:p-6">
+                                <div className="p-4 bg-card border border-border rounded-xl text-left sm:p-6">
                                     {/* Aviso de dados anteriores / stale */}
                                     {isSalesError && (
                                         <Alert variant="warning" size="compact" className="mb-4">
@@ -372,12 +372,12 @@ export default function Home() {
                         {/* Expanding Lens: Alerts */}
                         <div className={`overflow-hidden transition-all duration-500 ease-in-out ${activeLens === 'alerts' ? 'max-h-[500px] opacity-100 mt-8 mb-12' : 'max-h-0 opacity-0 m-0'}`}>
                             {isInventoryLoading && !inventoryData ? (
-                                <div className="p-8 bg-card border border-border shadow-2xs rounded-xl flex flex-col items-center justify-center gap-3">
+                                <div className="p-8 bg-card border border-border rounded-xl flex flex-col items-center justify-center gap-3">
                                     <Spinner size="md" color="muted" />
                                     <p className="text-xs text-muted-foreground">Carregando níveis de estoque...</p>
                                 </div>
                             ) : isInventoryError && !inventoryData ? (
-                                <div className="p-6 bg-card border border-rose-200 dark:border-rose-900/40 shadow-2xs rounded-xl text-left">
+                                <div className="p-6 bg-card border border-rose-200 dark:border-rose-900/40 rounded-xl text-left">
                                     <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                                         <div className="space-y-1">
                                             <p className="text-sm font-medium text-rose-600 dark:text-rose-400">
@@ -401,7 +401,7 @@ export default function Home() {
                                     </div>
                                 </div>
                             ) : (
-                                <div className={`p-6 border shadow-2xs rounded-xl text-left ${stockAlerts.length > 0 ? 'bg-rose-50/50 border-rose-200 dark:bg-rose-950/20 dark:border-rose-900/40' : 'bg-card border-border'}`}>
+                                <div className={`p-6 border rounded-xl text-left ${stockAlerts.length > 0 ? 'bg-rose-50/50 border-rose-200 dark:bg-rose-950/20 dark:border-rose-900/40' : 'bg-card border-border'}`}>
                                     {/* Aviso de dados anteriores / stale */}
                                     {isInventoryError && (
                                         <Alert variant="warning" size="compact" className="mb-4">

@@ -91,7 +91,7 @@ function KanbanColumn({
         aria-labelledby={`column-title-${column.id}`}
         title={`Clique para expandir ${column.label}`}
       >
-        <div className="[writing-mode:vertical-rl] rotate-180 flex items-center gap-3 py-3 h-full w-full mx-auto select-none">
+        <div className="[writing-mode:vertical-rl] rotate-180 flex flex-1 items-center gap-3 py-3 w-full mx-auto select-none">
           <button
             type="button"
             className="cursor-grab text-muted-foreground/40 hover:text-foreground transition-colors p-0.5 rounded focus-visible:outline-none active:cursor-grabbing shrink-0"
@@ -202,23 +202,17 @@ function KanbanColumn({
           ))}
         </SortableContext>
 
-        {canCreate && items.length === 0 ? (
+        {canCreate ? (
           <button
             type="button"
             onClick={() => onCreate(column.id)}
-            className="flex min-h-24 items-center justify-center rounded-lg border border-dashed border-border bg-card/40 px-4 text-center text-xs font-medium text-muted-foreground transition-colors hover:border-primary/40 hover:bg-card hover:text-foreground cursor-pointer"
+            className={cn(
+              "flex w-full items-center justify-center rounded-lg border border-dashed border-border bg-card/40 px-4 text-center text-xs font-medium text-muted-foreground transition-colors hover:border-primary/40 hover:bg-card hover:text-foreground cursor-pointer",
+              items.length === 0 ? "min-h-24" : "h-9",
+            )}
           >
             <Plus className="mr-1.5 size-3.5" /> Adicionar trabalho
           </button>
-        ) : canCreate ? (
-          <Button
-            variant="ghost"
-            size="sm"
-            className="h-8 justify-start text-xs font-medium text-muted-foreground hover:text-foreground cursor-pointer"
-            onClick={() => onCreate(column.id)}
-          >
-            <Plus className="size-3.5 mr-1.5" /> Adicionar
-          </Button>
         ) : null}
       </div>
     </section>

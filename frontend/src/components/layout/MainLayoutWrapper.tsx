@@ -101,7 +101,7 @@ export default function MainLayoutWrapper({
         className={cn(
           "flex-1 flex flex-col transition-[background-color,width] duration-300 min-w-0 relative min-h-dvh",
           sidebarVariant === "inset" &&
-            "min-h-[calc(100dvh-1.5rem)] bg-card rounded-none md:rounded-xl shadow-xs border-0 md:border md:border-border",
+            "min-h-[calc(100dvh-1.5rem)] bg-card rounded-none md:rounded-xl border-0 md:border md:border-border",
           sidebarVariant === "sidebar" &&
             "min-h-dvh bg-background rounded-none border-none shadow-none",
           sidebarVariant === "floating" &&

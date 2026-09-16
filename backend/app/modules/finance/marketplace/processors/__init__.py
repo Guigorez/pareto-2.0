@@ -4,6 +4,7 @@ from .mercado_livre import MercadoLivreProcessor
 from .magalu import MagaluProcessor
 from .olist import OlistProcessor
 from .madeira_madeira import MadeiraMadeiraProcessor
+from .site import SiteProcessor
 
 __all__ = [
     "ShopeeProcessor",
@@ -12,4 +13,5 @@ __all__ = [
     "MagaluProcessor",
     "OlistProcessor",
     "MadeiraMadeiraProcessor",
+    "SiteProcessor",
 ]

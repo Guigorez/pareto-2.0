@@ -69,9 +69,9 @@ export function TagManagerDialog({
                 value={newTagName}
                 onChange={(e) => setNewTagName(e.target.value)}
                 placeholder="Ex: Troca Imediata, Defeito de Lote..."
-                className="h-11 md:h-10 text-xs bg-card"
+                className="h-11 md:h-9 text-xs bg-card"
               />
-              <Button type="submit" size="field" className="min-h-11 md:min-h-10 gap-1">
+              <Button type="submit" size="action" className="gap-1">
                 <Plus className="size-3.5" /> Adicionar
               </Button>
             </div>
@@ -90,7 +90,7 @@ export function TagManagerDialog({
                   className={cn(
                     "size-5 rounded-full border-2 transition-transform cursor-pointer",
                     selectedColor === color
-                      ? "scale-125 border-foreground shadow-xs ring-2 ring-primary/20"
+                      ? "scale-125 border-foreground ring-2 ring-primary/20"
                       : "border-transparent hover:scale-110",
                   )}
                   style={{ backgroundColor: color }}
@@ -111,7 +111,7 @@ export function TagManagerDialog({
               tags.map((tag) => (
                 <div
                   key={tag.name}
-                  className="flex items-center justify-between rounded-lg border border-border bg-card px-2.5 py-1.5 text-xs shadow-2xs"
+                  className="flex items-center justify-between rounded-lg border border-border bg-card px-2.5 py-1.5 text-xs"
                 >
                   <div className="flex min-w-0 items-center">
                     <TagBadge color={tag.color} className="max-w-[240px] truncate">

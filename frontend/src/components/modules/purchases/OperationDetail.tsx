@@ -201,7 +201,7 @@ export default function OperationDetail({ operationId, initialTab = 'premissas' 
     return (
         <div className="space-y-6">
             {/* ── Barra de Governança & Aprovação de Procurement ── */}
-            <div className="rounded-xl border border-border bg-card p-4 shadow-2xs space-y-3">
+            <div className="rounded-xl border border-border bg-card p-4 space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-3">
                     <div className="flex items-center gap-2.5">
                         <div className="flex size-9 items-center justify-center rounded-lg bg-primary/10 text-primary">
@@ -568,7 +568,7 @@ export const OperationInput = ({
                 onChange={handleTextChange}
                 onFocus={() => setIsFocused(true)}
                 onBlur={handleBlur}
-                className="font-mono tabular-nums text-sm border-slate-200 shadow-sm h-9 focus-visible:ring-1 focus-visible:ring-slate-300 focus-visible:border-slate-300 transition-all"
+                className="font-mono tabular-nums text-sm border-slate-200 h-9 focus-visible:ring-1 focus-visible:ring-slate-300 focus-visible:border-slate-300 transition-all"
             />
         </div>
     );

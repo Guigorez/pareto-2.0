@@ -23,12 +23,12 @@ export function WorkList({ items, tagDefinitions = [], responsibilityDefinitions
         if (columnItems.length === 0) return null
 
         return (
-          <section key={column.id} className="overflow-hidden rounded-xl border border-border bg-card shadow-2xs">
+          <section key={column.id} className="overflow-hidden rounded-xl border border-border bg-card">
             <div className="flex items-center justify-between border-b border-border bg-slate-50/60 px-3 py-2.5 dark:bg-muted/20 md:px-4">
               <div className="flex items-center gap-2">
                 <h2 className="text-xs font-bold uppercase tracking-wider text-foreground">{column.label}</h2>
               </div>
-              <span className="rounded-md border border-border/60 bg-muted/60 px-2 py-0.5 font-mono text-[10px] tabular-nums text-muted-foreground shadow-2xs">
+              <span className="rounded-md border border-border/60 bg-muted/60 px-2 py-0.5 font-mono text-[10px] tabular-nums text-muted-foreground">
                 {columnItems.length} {columnItems.length === 1 ? "item" : "itens"}
               </span>
             </div>

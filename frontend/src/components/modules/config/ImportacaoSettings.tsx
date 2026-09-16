@@ -199,7 +199,7 @@ export function ImportacaoSettings() {
   return (
     <div className="space-y-6">
       {/* ── Card 1: Capacidades de Contêineres (m³) ── */}
-      <Card className="rounded-xl border border-border bg-card shadow-2xs overflow-hidden">
+      <Card className="rounded-xl border border-border bg-card overflow-hidden">
         <CardHeader className="py-3.5 px-5 border-b border-border/60 bg-muted/10">
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
             <div>
@@ -262,7 +262,7 @@ export function ImportacaoSettings() {
       </Card>
 
       {/* ── Card 2: Alíquotas Fiscais & Custos de Venda ── */}
-      <Card className="rounded-xl border border-border bg-card shadow-2xs overflow-hidden">
+      <Card className="rounded-xl border border-border bg-card overflow-hidden">
         <CardHeader className="py-3.5 px-5 border-b border-border/60 bg-muted/10">
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
             <div>

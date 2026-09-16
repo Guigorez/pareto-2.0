@@ -143,7 +143,7 @@ export function ContainerConsolidationSimulator() {
   return (
     <div className="space-y-6">
       {/* ── Premissas de Consolidação & Trava Financeira (Gate 5) ── */}
-      <div className="bg-card p-4 rounded-lg border border-border shadow-2xs space-y-4">
+      <div className="bg-card p-4 rounded-lg border border-border space-y-4">
         <div className="flex items-center justify-between flex-wrap gap-2 border-b border-border/60 pb-3">
           <div className="flex items-center gap-2">
             <Container className="w-4 h-4 text-primary" />
@@ -168,7 +168,7 @@ export function ContainerConsolidationSimulator() {
                 onClick={() => setContainerType('40HC')}
                 className={cn(
                   'flex-1 py-1 px-2 text-[11px] font-medium rounded cursor-pointer transition-all',
-                  containerType === '40HC' ? 'bg-card text-foreground font-bold shadow-2xs' : 'text-muted-foreground'
+                  containerType === '40HC' ? 'bg-card text-foreground font-bold' : 'text-muted-foreground'
                 )}
               >
                 40&apos; High Cube (68 m³)
@@ -178,7 +178,7 @@ export function ContainerConsolidationSimulator() {
                 onClick={() => setContainerType('20DRY')}
                 className={cn(
                   'flex-1 py-1 px-2 text-[11px] font-medium rounded cursor-pointer transition-all',
-                  containerType === '20DRY' ? 'bg-card text-foreground font-bold shadow-2xs' : 'text-muted-foreground'
+                  containerType === '20DRY' ? 'bg-card text-foreground font-bold' : 'text-muted-foreground'
                 )}
               >
                 20&apos; Dry (33 m³)
@@ -228,7 +228,7 @@ export function ContainerConsolidationSimulator() {
               size="sm"
               disabled={isSimulating}
               onClick={handleSimulate}
-              className="w-full h-8.5 text-xs font-bold gap-1.5 cursor-pointer bg-zinc-900 text-white hover:bg-zinc-800 dark:bg-white dark:text-zinc-950 shadow-2xs"
+              className="w-full h-8.5 text-xs font-bold gap-1.5 cursor-pointer bg-zinc-900 text-white hover:bg-zinc-800 dark:bg-white dark:text-zinc-950"
             >
               <Sparkles className="w-3.5 h-3.5 text-amber-400" />
               <span>{isSimulating ? 'Calculando...' : 'Calcular Smart Top-Up'}</span>
@@ -241,7 +241,7 @@ export function ContainerConsolidationSimulator() {
       {result && (
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
           {/* Card Ocupação Volumétrica */}
-          <div className="bg-card p-4 rounded-lg border border-border shadow-2xs space-y-3">
+          <div className="bg-card p-4 rounded-lg border border-border space-y-3">
             <div className="flex items-center justify-between">
               <span className="text-xs font-bold text-muted-foreground uppercase tracking-wider">
                 Ocupação CBM
@@ -266,7 +266,7 @@ export function ContainerConsolidationSimulator() {
           </div>
 
           {/* Card Peso Total */}
-          <div className="bg-card p-4 rounded-lg border border-border shadow-2xs space-y-3">
+          <div className="bg-card p-4 rounded-lg border border-border space-y-3">
             <div className="flex items-center justify-between">
               <span className="text-xs font-bold text-muted-foreground uppercase tracking-wider">
                 Capacidade de Peso
@@ -288,7 +288,7 @@ export function ContainerConsolidationSimulator() {
           </div>
 
           {/* Card Financeiro & Teto Orçamentário */}
-          <div className="bg-card p-4 rounded-lg border border-border shadow-2xs space-y-2">
+          <div className="bg-card p-4 rounded-lg border border-border space-y-2">
             <div className="flex items-center justify-between">
               <span className="text-xs font-bold text-muted-foreground uppercase tracking-wider">
                 Total do Pedido
@@ -351,7 +351,7 @@ export function ContainerConsolidationSimulator() {
       )}
 
       {/* ── Tabela de SKUs do Fornecedor ── */}
-      <div className="bg-card border border-border rounded-lg overflow-hidden shadow-2xs">
+      <div className="bg-card border border-border rounded-lg overflow-hidden">
         <div className="p-3 bg-muted/20 border-b border-border flex items-center justify-between">
           <span className="text-xs font-bold uppercase tracking-wider text-foreground">
             SKUs em Avaliação para Reposição

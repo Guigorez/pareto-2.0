@@ -991,10 +991,10 @@ export function OperationNotesSidebar({ operationId, className }: OperationNotes
     const totalCount = categoryCounts.total > 0 ? categoryCounts.total : notes.length;
 
     return (
-        <section className={cn("flex h-full min-h-[560px] flex-col overflow-hidden rounded-2xl border border-border bg-card text-foreground shadow-sm", className)}>
+        <section className={cn("flex h-full min-h-[560px] flex-col overflow-hidden rounded-2xl border border-border bg-card text-foreground", className)}>
             <header className="flex shrink-0 items-center justify-between gap-3 border-b border-border bg-card px-4 py-3.5">
                 <div className="flex min-w-0 items-center gap-3">
-                    <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-zinc-900 text-white shadow-sm dark:bg-white dark:text-zinc-950">
+                    <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-zinc-900 text-white dark:bg-white dark:text-zinc-950">
                         <MessagesSquare aria-hidden="true" className="h-4 w-4" />
                     </div>
                     <div className="min-w-0">
@@ -1116,7 +1116,7 @@ export function OperationNotesSidebar({ operationId, className }: OperationNotes
                     </div>
                 ) : displayedNotes.length === 0 ? (
                     <div className="flex h-full flex-col items-center justify-center px-6 py-10 text-center">
-                        <div className="flex h-12 w-12 items-center justify-center rounded-2xl border border-border bg-background shadow-sm">
+                        <div className="flex h-12 w-12 items-center justify-center rounded-2xl border border-border bg-background">
                             <Sparkles aria-hidden="true" className="h-5 w-5 text-muted-foreground" />
                         </div>
                         <h3 className="mt-3 text-sm font-semibold text-balance">
@@ -1162,7 +1162,7 @@ export function OperationNotesSidebar({ operationId, className }: OperationNotes
                                         style={{ contentVisibility: 'auto', containIntrinsicSize: '0 80px' }}
                                     >
                                         {!mine ? (
-                                            <Avatar size="sm" className="mt-1 h-7 w-7 shrink-0 rounded-lg shadow-sm">
+                                            <Avatar size="sm" className="mt-1 h-7 w-7 shrink-0 rounded-lg">
                                                 {note.author_avatar ? (
                                                     <AvatarImage
                                                         alt={authorName}
@@ -1183,7 +1183,7 @@ export function OperationNotesSidebar({ operationId, className }: OperationNotes
 
                                         <div className={cn('min-w-0 max-w-[82%]', mine && 'items-end')}>
                                             {editing ? (
-                                                <div className="w-full min-w-64 space-y-2 rounded-2xl rounded-br-md border-2 border-primary/50 bg-background p-3 shadow-md">
+                                                <div className="w-full min-w-64 space-y-2 rounded-2xl rounded-br-md border-2 border-primary/50 bg-background p-3">
                                                     <div className="flex items-center justify-between gap-3 text-[11px]">
                                                         <span className="inline-flex items-center gap-1 font-semibold text-primary">
                                                             <Pencil aria-hidden="true" className="h-3 w-3" />
@@ -1243,7 +1243,7 @@ export function OperationNotesSidebar({ operationId, className }: OperationNotes
                                             ) : (
                                                 <>
                                                     <article className={cn(
-                                                        'rounded-2xl px-3 py-2.5 shadow-sm',
+                                                        'rounded-2xl px-3 py-2.5',
                                                         mine
                                                             ? 'rounded-br-md bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-950'
                                                             : 'rounded-bl-md border border-border bg-background',
@@ -1309,7 +1309,7 @@ export function OperationNotesSidebar({ operationId, className }: OperationNotes
                                         </div>
 
                                         {mine ? (
-                                            <Avatar size="sm" className="mt-1 h-7 w-7 shrink-0 rounded-lg shadow-sm">
+                                            <Avatar size="sm" className="mt-1 h-7 w-7 shrink-0 rounded-lg">
                                                 {currentUser?.avatar || note.author_avatar ? (
                                                     <AvatarImage
                                                         alt={authorName}
@@ -1397,7 +1397,7 @@ export function OperationNotesSidebar({ operationId, className }: OperationNotes
                 ) : null}
 
                 <div className="flex items-start gap-2.5">
-                    <Avatar size="sm" className="mt-1 h-7 w-7 shrink-0 rounded-lg shadow-sm">
+                    <Avatar size="sm" className="mt-1 h-7 w-7 shrink-0 rounded-lg">
                         {currentUser?.avatar ? (
                             <AvatarImage
                                 alt={currentUser.name || 'Você'}
@@ -1414,7 +1414,7 @@ export function OperationNotesSidebar({ operationId, className }: OperationNotes
                             {(currentUser?.name || 'V').charAt(0).toLocaleUpperCase('pt-BR')}
                         </AvatarFallback>
                     </Avatar>
-                    <div className="min-w-0 flex-1 rounded-xl border border-border bg-background p-2 shadow-sm transition-[border-color,box-shadow] focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/15">
+                    <div className="min-w-0 flex-1 rounded-xl border border-border bg-background p-2 transition-[border-color,box-shadow] focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/15">
                         <Textarea
                             aria-label="Mensagem para a equipe da operação"
                             autoComplete="off"
@@ -1451,7 +1451,7 @@ export function OperationNotesSidebar({ operationId, className }: OperationNotes
                                 ) : null}
                             </div>
                             <Button
-                                className="h-8 gap-1.5 rounded-lg bg-zinc-900 px-3.5 text-xs font-semibold text-white shadow-sm hover:bg-zinc-800 dark:bg-white dark:text-zinc-950 dark:hover:bg-zinc-200"
+                                className="h-8 gap-1.5 rounded-lg bg-zinc-900 px-3.5 text-xs font-semibold text-white hover:bg-zinc-800 dark:bg-white dark:text-zinc-950 dark:hover:bg-zinc-200"
                                 disabled={isSubmitting}
                                 type="submit"
                             >

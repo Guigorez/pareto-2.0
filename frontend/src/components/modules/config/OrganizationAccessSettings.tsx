@@ -1033,7 +1033,7 @@ export function OrganizationAccessSettings() {
       </Card>
 
       {guidedSetupOpen && (
-        <Card className="overflow-hidden border-primary/30 shadow-sm">
+        <Card className="overflow-hidden border-primary/30">
           <CardHeader className="border-b border-border/70 bg-primary/[0.03]">
             <div className="flex items-start justify-between gap-4">
               <div>
@@ -1173,7 +1173,7 @@ export function OrganizationAccessSettings() {
             </div>
           </div>
 
-          <Card className="rounded-xl border border-border bg-card shadow-2xs overflow-hidden">
+          <Card className="rounded-xl border border-border bg-card overflow-hidden">
             <CardContent className="p-0">
               <div className="divide-y divide-border/60">
                 {members
@@ -1487,7 +1487,7 @@ export function OrganizationAccessSettings() {
                 return (
                   <Card
                     key={team.id}
-                    className="rounded-xl border border-border bg-card shadow-2xs hover:border-foreground/30 transition-all p-5 space-y-4"
+                    className="rounded-xl border border-border bg-card hover:border-foreground/30 transition-all p-5 space-y-4"
                   >
                     <div className="flex items-start justify-between gap-3">
                       <div className="space-y-1">

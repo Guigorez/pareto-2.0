@@ -84,7 +84,7 @@ export function MarketplaceGapReport() {
   return (
     <div className="space-y-6">
       {/* Filters */}
-      <div className="flex flex-col sm:flex-row gap-4 items-end bg-white p-4 rounded-xl border border-slate-200 shadow-sm">
+      <div className="flex flex-col sm:flex-row gap-4 items-end bg-white p-4 rounded-xl border border-slate-200">
         <div className="space-y-1.5 w-full sm:w-auto">
           <label className="text-xs font-semibold text-slate-500 uppercase tracking-wider">Marketplace</label>
           <Select value={marketplace} onValueChange={setMarketplace}>
@@ -160,21 +160,21 @@ export function MarketplaceGapReport() {
       ) : data ? (
         <div className="space-y-6">
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-            <div className="bg-white p-5 rounded-xl border border-slate-200 shadow-sm flex flex-col justify-center">
+            <div className="bg-white p-5 rounded-xl border border-slate-200 flex flex-col justify-center">
               <p className="text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1">Total ERP</p>
               <p className="text-3xl font-bold text-slate-800">{data.total_erp_sales}</p>
             </div>
-            <div className="bg-white p-5 rounded-xl border border-slate-200 shadow-sm flex flex-col justify-center">
+            <div className="bg-white p-5 rounded-xl border border-slate-200 flex flex-col justify-center">
               <p className="text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1">Consolidados</p>
               <p className="text-3xl font-bold text-emerald-600">{data.consolidated_sales}</p>
             </div>
-            <div className="bg-white p-5 rounded-xl border border-rose-200 shadow-sm flex flex-col justify-center bg-rose-50/50">
+            <div className="bg-white p-5 rounded-xl border border-rose-200 flex flex-col justify-center bg-rose-50/50">
               <p className="text-xs font-semibold text-rose-500 uppercase tracking-wider mb-1">Gap (Faltantes)</p>
               <p className="text-3xl font-bold text-rose-600">{data.gap_sales}</p>
             </div>
           </div>
 
-          <div className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+          <div className="bg-white rounded-xl border border-slate-200 overflow-hidden">
             <div className="p-4 border-b border-slate-200 bg-slate-50/50">
               <h3 className="font-semibold text-slate-800">Pedidos Faltantes ({data.gap_sales})</h3>
               <p className="text-sm text-slate-500">

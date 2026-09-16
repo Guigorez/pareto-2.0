@@ -31,7 +31,7 @@ function getInitials(name: string): string {
 
 export function WorkTable({ items, tagDefinitions = [], responsibilityDefinitions = [], onOpen, onMove, canMove = () => true }: WorkTableProps) {
   return (
-    <div className="overflow-hidden rounded-xl border border-border bg-card shadow-2xs">
+    <div className="overflow-hidden rounded-xl border border-border bg-card">
       <div className="overflow-x-auto">
         <Table>
           <TableHeader>
@@ -103,7 +103,7 @@ export function WorkTable({ items, tagDefinitions = [], responsibilityDefinition
                         <span className="text-xs text-muted-foreground/60 italic">Sem responsável</span>
                       ) : (
                         item.assignees.slice(0, 3).map((assignee) => (
-                          <Avatar key={assignee.id} className="size-6 border border-card shadow-2xs">
+                          <Avatar key={assignee.id} className="size-6 border border-card">
                             <AvatarImage src={assignee.avatar} alt={assignee.name} />
                             <AvatarFallback className="text-[8px] font-semibold">{getInitials(assignee.name)}</AvatarFallback>
                           </Avatar>

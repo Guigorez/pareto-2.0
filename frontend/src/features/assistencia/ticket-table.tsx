@@ -67,7 +67,7 @@ export function TicketTable({
 
   if (tickets.length === 0) {
     return (
-      <div className="flex flex-col items-center justify-center rounded-lg border border-border bg-card p-12 text-center shadow-2xs">
+      <div className="flex flex-col items-center justify-center rounded-lg border border-border bg-card p-12 text-center">
         <Package className="size-10 text-muted-foreground/50 mb-3" />
         <h3 className="text-sm font-semibold text-foreground">Nenhum atendimento encontrado</h3>
         <p className="mt-1 text-xs text-muted-foreground max-w-sm leading-relaxed">

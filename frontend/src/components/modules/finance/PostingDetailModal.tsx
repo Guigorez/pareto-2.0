@@ -26,10 +26,20 @@ import {
     Trash2,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { SegmentedControl, type SegmentedItem } from "@/components/ui/segmented-control";
 import { toast } from "sonner";
 import { useUpdatePosting, useDeletePosting } from "@/hooks/use-finance";
 import { ConfirmDialog } from "@/components/common/ConfirmDialog";
 import { useMyCapability } from "@/hooks/use-organization";
+
+type BottomTabType = 'timeline' | 'audit' | 'comments' | 'ai';
+
+const DETAIL_BOTTOM_TAB_OPTIONS: SegmentedItem<BottomTabType>[] = [
+    { id: 'timeline', label: 'Linha do Tempo' },
+    { id: 'audit', label: 'Auditoria' },
+    { id: 'comments', label: 'Comentários' },
+    { id: 'ai', label: 'Insights de IA' },
+];
 
 interface PostingDetailModalProps {
     posting: FinancialPosting | null;
@@ -37,8 +47,6 @@ interface PostingDetailModalProps {
     onOpenChange: (open: boolean) => void;
     onEditPosting?: (posting: FinancialPosting) => void;
 }
-
-type BottomTabType = 'timeline' | 'audit' | 'comments' | 'ai';
 
 export function PostingDetailModal({
     posting,
@@ -180,7 +188,7 @@ export function PostingDetailModal({
                                     {isReceivable ? '+' : '-'}{formatCurrency(posting.amount)}
                                 </span>
                                 <span className={cn(
-                                    "px-2.5 py-0.5 rounded-full text-[11px] font-semibold border shadow-2xs",
+                                    "px-2.5 py-0.5 rounded-full text-[11px] font-semibold border",
                                     isPaid
                                         ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20"
                                         : "bg-amber-500/10 text-amber-700 dark:text-amber-400 border-amber-500/20"
@@ -198,7 +206,7 @@ export function PostingDetailModal({
                                         onOpenChange(false);
                                         onEditPosting(posting);
                                     }}
-                                    className="h-7 px-2.5 text-xs font-semibold bg-card border-border hover:bg-muted text-foreground rounded-lg shadow-2xs gap-1.5 cursor-pointer"
+                                    className="h-7 px-2.5 text-xs font-semibold bg-card border-border hover:bg-muted text-foreground rounded-lg gap-1.5 cursor-pointer"
                                 >
                                     <Edit2 className="w-3 h-3 text-muted-foreground" />
                                     <span>Editar</span>
@@ -216,14 +224,14 @@ export function PostingDetailModal({
                     <div className="space-y-3 pb-6">
                         
                         {/* 🟢 Forma de Pagamento */}
-                        <div className="rounded-xl border border-border overflow-hidden bg-card transition-all shadow-2xs">
+                        <div className="rounded-xl border border-border overflow-hidden bg-card transition-all">
                             <button
                                 type="button"
                                 onClick={() => setOpenSection(openSection === 'payment' ? null : 'payment')}
                                 className="w-full p-3.5 flex items-center justify-between hover:bg-muted/30 cursor-pointer select-none text-left"
                             >
                                 <div className="flex items-center gap-3">
-                                    <div className="w-7 h-7 rounded-lg bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20 flex items-center justify-center shadow-2xs">
+                                    <div className="w-7 h-7 rounded-lg bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20 flex items-center justify-center">
                                         <Landmark className="w-4 h-4" />
                                     </div>
                                     <span className="text-sm font-semibold text-foreground">
@@ -294,14 +302,14 @@ export function PostingDetailModal({
                         </div>
 
                         {/* 🟣 Classificação & DRE */}
-                        <div className="rounded-xl border border-border overflow-hidden bg-card transition-all shadow-2xs">
+                        <div className="rounded-xl border border-border overflow-hidden bg-card transition-all">
                             <button
                                 type="button"
                                 onClick={() => setOpenSection(openSection === 'categories' ? null : 'categories')}
                                 className="w-full p-3.5 flex items-center justify-between hover:bg-muted/30 cursor-pointer select-none text-left"
                             >
                                 <div className="flex items-center gap-3">
-                                    <div className="w-7 h-7 rounded-lg bg-purple-500/10 text-purple-600 dark:text-purple-400 border border-purple-500/20 flex items-center justify-center shadow-2xs">
+                                    <div className="w-7 h-7 rounded-lg bg-purple-500/10 text-purple-600 dark:text-purple-400 border border-purple-500/20 flex items-center justify-center">
                                         <CreditCard className="w-4 h-4" />
                                     </div>
                                     <span className="text-sm font-semibold text-foreground">
@@ -328,14 +336,14 @@ export function PostingDetailModal({
                         </div>
 
                         {/* 🔵 Transaction details */}
-                        <div className="rounded-xl border border-border overflow-hidden bg-card transition-all shadow-2xs">
+                        <div className="rounded-xl border border-border overflow-hidden bg-card transition-all">
                             <button
                                 type="button"
                                 onClick={() => setOpenSection(openSection === 'details' ? null : 'details')}
                                 className="w-full p-3.5 flex items-center justify-between hover:bg-muted/30 cursor-pointer select-none text-left"
                             >
                                 <div className="flex items-center gap-3">
-                                    <div className="w-7 h-7 rounded-lg bg-blue-500/10 text-blue-600 dark:text-blue-400 border border-blue-500/20 flex items-center justify-center shadow-2xs">
+                                    <div className="w-7 h-7 rounded-lg bg-blue-500/10 text-blue-600 dark:text-blue-400 border border-blue-500/20 flex items-center justify-center">
                                         <ClipboardCheck className="w-4 h-4" />
                                     </div>
                                     <span className="text-sm font-semibold text-foreground">
@@ -411,29 +419,15 @@ export function PostingDetailModal({
                     </div>
 
                     {/* ── 4. Bottom Tabs Card ── */}
-                    <div className="rounded-2xl border border-border bg-card p-4 space-y-4 mb-6 shadow-2xs">
-                        <div className="flex items-center gap-5 border-b border-border pb-2 text-xs font-medium">
-                            {[
-                                { key: 'timeline', label: 'Linha do Tempo' },
-                                { key: 'audit', label: 'Auditoria' },
-                                { key: 'comments', label: 'Comentários' },
-                                { key: 'ai', label: 'Insights de IA' },
-                            ].map(t => (
-                                <button
-                                    key={t.key}
-                                    type="button"
-                                    onClick={() => setBottomTab(t.key as BottomTabType)}
-                                    className={cn(
-                                        "pb-1 transition-all cursor-pointer select-none font-semibold",
-                                        bottomTab === t.key 
-                                            ? "border-b-2 border-emerald-600 text-foreground" 
-                                            : "text-muted-foreground hover:text-foreground"
-                                    )}
-                                >
-                                    {t.label}
-                                </button>
-                            ))}
-                        </div>
+                    <div className="rounded-xl border border-border bg-card p-4 space-y-4 mb-6">
+                        <SegmentedControl<BottomTabType>
+                            size="sm"
+                            fullWidth
+                            layoutId="detail-bottom-tabs"
+                            value={bottomTab}
+                            onChange={setBottomTab}
+                            items={DETAIL_BOTTOM_TAB_OPTIONS}
+                        />
 
                         <div className="space-y-3 text-xs">
                             {isPaid && (
@@ -476,7 +470,7 @@ export function PostingDetailModal({
                             variant="outline" 
                             type="button"
                             onClick={() => setIsConfirmDeleteOpen(true)}
-                            className="h-9 px-3 text-xs font-semibold text-rose-600 border-rose-200 dark:border-rose-900/60 hover:bg-rose-50 dark:hover:bg-rose-950/40 rounded-lg shadow-2xs gap-1.5 cursor-pointer"
+                            className="h-9 px-3 text-xs font-semibold text-rose-600 border-rose-200 dark:border-rose-900/60 hover:bg-rose-50 dark:hover:bg-rose-950/40 rounded-lg gap-1.5 cursor-pointer"
                         >
                             <Trash2 className="w-3.5 h-3.5" />
                             <span>Excluir</span>
@@ -488,7 +482,7 @@ export function PostingDetailModal({
                                     type="button"
                                     variant="outline"
                                     onClick={handleToggleStatus}
-                                    className="h-9 text-xs font-semibold bg-card border-border hover:bg-muted text-amber-700 dark:text-amber-400 rounded-lg shadow-2xs gap-1.5 cursor-pointer"
+                                    className="h-9 text-xs font-semibold bg-card border-border hover:bg-muted text-amber-700 dark:text-amber-400 rounded-lg gap-1.5 cursor-pointer"
                                 >
                                     <RotateCcw className="w-3.5 h-3.5" />
                                     <span>Reverter para Pendente</span>
@@ -497,7 +491,7 @@ export function PostingDetailModal({
                                 <Button
                                     type="button"
                                     onClick={handleToggleStatus}
-                                    className="h-9 px-5 text-xs font-semibold bg-emerald-800 text-white hover:bg-emerald-700 shadow-2xs rounded-lg gap-1.5 cursor-pointer"
+                                    className="h-9 px-5 text-xs font-semibold bg-emerald-800 text-white hover:bg-emerald-700 rounded-lg gap-1.5 cursor-pointer"
                                 >
                                     <Check className="w-3.5 h-3.5 stroke-[2.5]" />
                                     <span>Marcar como Pago</span>

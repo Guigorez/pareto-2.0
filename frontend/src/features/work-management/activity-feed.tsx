@@ -84,7 +84,7 @@ export function ActivityFeed() {
   )
 
   return (
-    <section className="rounded-xl border border-border bg-card p-4 shadow-2xs">
+    <section className="rounded-xl border border-border bg-card p-4">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h2 className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-foreground"><History className="size-3.5 text-primary" /> Histórico operacional</h2>
@@ -101,7 +101,7 @@ export function ActivityFeed() {
             key={option.id}
             type="button"
             onClick={() => setFilter(option.id)}
-            className={cn("min-h-10 flex-1 rounded-md px-2.5 py-1 text-[11px] font-medium transition-colors md:min-h-7 md:flex-none", filter === option.id ? "bg-card text-foreground shadow-2xs" : "text-muted-foreground hover:text-foreground")}
+            className={cn("min-h-10 flex-1 rounded-md px-2.5 py-1 text-[11px] font-medium transition-colors md:min-h-7 md:flex-none", filter === option.id ? "bg-card text-foreground" : "text-muted-foreground hover:text-foreground")}
             aria-pressed={filter === option.id}
           >
             {option.label}

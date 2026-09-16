@@ -317,7 +317,7 @@ export function GuilherminaModalContent({
 
                     <div
                       className={cn(
-                        "w-9 h-9 rounded-xl flex items-center justify-center transition-all duration-200 border shadow-2xs",
+                        "w-9 h-9 rounded-xl flex items-center justify-center transition-all duration-200 border",
                         isCurrent
                           ? cn(agent.activeBg, "scale-105 ring-2 ring-primary/20")
                           : isPast
@@ -370,7 +370,7 @@ export function GuilherminaModalContent({
         {stage === "idle" && (
           <div className="flex flex-col gap-5 max-w-3xl mx-auto w-full pb-8">
             {/* Card Principal de Seleção de Data */}
-            <div className="rounded-xl border border-border bg-card p-5 shadow-2xs space-y-4">
+            <div className="rounded-xl border border-border bg-card p-5 space-y-4">
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2">
                   <div className="w-8 h-8 rounded-lg bg-primary/10 text-primary flex items-center justify-center">
@@ -397,7 +397,7 @@ export function GuilherminaModalContent({
                   <button
                     type="button"
                     onClick={() => setSelectedDate("2026-09-04")}
-                    className="h-8 w-8 rounded-lg flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-muted/60 border border-border bg-card shadow-2xs transition-colors cursor-pointer"
+                    className="h-8 w-8 rounded-lg flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-muted/60 border border-border bg-card transition-colors cursor-pointer"
                     title="Dia anterior"
                   >
                     <ChevronLeft className="w-4 h-4" />
@@ -407,7 +407,7 @@ export function GuilherminaModalContent({
                     <PopoverTrigger asChild>
                       <button
                         type="button"
-                        className="flex-1 sm:flex-none flex items-center justify-center gap-2 px-3 h-8 rounded-lg bg-muted/40 hover:bg-muted/70 border border-border shadow-2xs transition-colors cursor-pointer"
+                        className="flex-1 sm:flex-none flex items-center justify-center gap-2 px-3 h-8 rounded-lg bg-muted/40 hover:bg-muted/70 border border-border transition-colors cursor-pointer"
                       >
                         <CalendarIcon className="w-3.5 h-3.5 text-muted-foreground" />
                         <span className="text-xs font-mono font-semibold text-foreground tabular-nums">
@@ -437,7 +437,7 @@ export function GuilherminaModalContent({
                   <button
                     type="button"
                     onClick={() => setSelectedDate("2026-09-06")}
-                    className="h-8 w-8 rounded-lg flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-muted/60 border border-border bg-card shadow-2xs transition-colors cursor-pointer"
+                    className="h-8 w-8 rounded-lg flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-muted/60 border border-border bg-card transition-colors cursor-pointer"
                     title="Próximo dia"
                   >
                     <ChevronRight className="w-4 h-4" />
@@ -450,7 +450,7 @@ export function GuilherminaModalContent({
                     type="button"
                     onClick={() => setSelectedDate("2026-09-05")}
                     className={cn(
-                      "flex-1 sm:flex-none h-8 px-3 text-xs font-semibold rounded-lg shadow-2xs transition-all cursor-pointer",
+                      "flex-1 sm:flex-none h-8 px-3 text-xs font-semibold rounded-lg transition-all cursor-pointer",
                       selectedDate === "2026-09-05"
                         ? "bg-foreground text-background font-semibold"
                         : "bg-card border border-border text-muted-foreground hover:text-foreground hover:bg-muted/40"
@@ -462,7 +462,7 @@ export function GuilherminaModalContent({
                     type="button"
                     onClick={() => setSelectedDate("2026-09-04")}
                     className={cn(
-                      "flex-1 sm:flex-none h-8 px-3 text-xs font-semibold rounded-lg shadow-2xs transition-all cursor-pointer",
+                      "flex-1 sm:flex-none h-8 px-3 text-xs font-semibold rounded-lg transition-all cursor-pointer",
                       selectedDate === "2026-09-04"
                         ? "bg-foreground text-background font-semibold"
                         : "bg-card border border-border text-muted-foreground hover:text-foreground hover:bg-muted/40"
@@ -480,7 +480,7 @@ export function GuilherminaModalContent({
 
             {/* Prévia de Escopo em 3 Mini KPIs */}
             <div className="grid grid-cols-3 gap-3">
-              <div className="p-3 rounded-xl border border-border bg-card shadow-2xs">
+              <div className="p-3 rounded-xl border border-border bg-card">
                 <span className="text-[10px] font-medium text-muted-foreground uppercase block">
                   SKUs Elegíveis
                 </span>
@@ -488,7 +488,7 @@ export function GuilherminaModalContent({
                   6 produtos
                 </span>
               </div>
-              <div className="p-3 rounded-xl border border-border bg-card shadow-2xs">
+              <div className="p-3 rounded-xl border border-border bg-card">
                 <span className="text-[10px] font-medium text-muted-foreground uppercase block">
                   Investimento Médio
                 </span>
@@ -496,7 +496,7 @@ export function GuilherminaModalContent({
                   R$ 1.010,00
                 </span>
               </div>
-              <div className="p-3 rounded-xl border border-border bg-card shadow-2xs">
+              <div className="p-3 rounded-xl border border-border bg-card">
                 <span className="text-[10px] font-medium text-muted-foreground uppercase block">
                   Meta de ACOS
                 </span>
@@ -526,7 +526,7 @@ export function GuilherminaModalContent({
             {/* Console de Logs */}
             <div
               ref={logContainerRef}
-              className="flex-1 min-h-[260px] p-4 rounded-xl border border-border bg-muted/20 font-mono text-xs flex flex-col gap-2.5 overflow-y-auto shadow-inner"
+              className="flex-1 min-h-[260px] p-4 rounded-xl border border-border bg-muted/20 font-mono text-xs flex flex-col gap-2.5 overflow-y-auto"
             >
               {visibleLogs.map((log, index) => (
                 <div key={index} className="flex items-start gap-3 animate-in fade-in duration-200">
@@ -562,7 +562,7 @@ export function GuilherminaModalContent({
           <div className="flex flex-col gap-4 flex-1">
             {/* Top KPIs executivos */}
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
-              <div className="p-3 rounded-xl border border-border bg-card shadow-2xs">
+              <div className="p-3 rounded-xl border border-border bg-card">
                 <span className="text-[10px] font-medium text-muted-foreground uppercase">
                   Investimento Auditado
                 </span>
@@ -574,7 +574,7 @@ export function GuilherminaModalContent({
                 </span>
               </div>
 
-              <div className="p-3 rounded-xl border border-border bg-card shadow-2xs">
+              <div className="p-3 rounded-xl border border-border bg-card">
                 <span className="text-[10px] font-medium text-muted-foreground uppercase">
                   ACOS Médio
                 </span>
@@ -586,7 +586,7 @@ export function GuilherminaModalContent({
                 </span>
               </div>
 
-              <div className="p-3 rounded-xl border border-emerald-500/30 bg-emerald-500/5 shadow-2xs">
+              <div className="p-3 rounded-xl border border-emerald-500/30 bg-emerald-500/5">
                 <span className="text-[10px] font-bold text-emerald-700 dark:text-emerald-400 uppercase">
                   Oportunidades de Escala
                 </span>
@@ -598,7 +598,7 @@ export function GuilherminaModalContent({
                 </span>
               </div>
 
-              <div className="p-3 rounded-xl border border-amber-500/30 bg-amber-500/5 shadow-2xs">
+              <div className="p-3 rounded-xl border border-amber-500/30 bg-amber-500/5">
                 <span className="text-[10px] font-bold text-amber-700 dark:text-amber-400 uppercase">
                   Cortes & Pausas
                 </span>
@@ -670,7 +670,7 @@ export function GuilherminaModalContent({
                         placeholder="Buscar por produto ou SKU..."
                         value={searchFilter}
                         onChange={(e) => setSearchFilter(e.target.value)}
-                        className="h-8 pl-8 pr-3 text-xs w-full rounded-lg border border-border bg-card text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-primary shadow-2xs"
+                        className="h-8 pl-8 pr-3 text-xs w-full rounded-lg border border-border bg-card text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-primary"
                       />
                     </div>
 
@@ -679,7 +679,7 @@ export function GuilherminaModalContent({
                         <Button
                           variant="outline"
                           size="sm"
-                          className="h-8 gap-1.5 px-3 text-xs font-medium bg-card border-border hover:bg-muted/50 rounded-lg cursor-pointer shadow-2xs"
+                          className="h-8 gap-1.5 px-3 text-xs font-medium bg-card border-border hover:bg-muted/50 rounded-lg cursor-pointer"
                         >
                           <span>{decisionFilter === "all" ? "Todas Ações" : decisionFilter}</span>
                           <ChevronDown className="w-3.5 h-3.5 opacity-60" />
@@ -708,7 +708,7 @@ export function GuilherminaModalContent({
                   {filteredRecommendations.map((rec) => (
                     <div
                       key={rec.id}
-                      className="p-3.5 rounded-xl border border-border bg-card hover:border-primary/40 transition-colors shadow-2xs flex flex-col gap-2"
+                      className="p-3.5 rounded-xl border border-border bg-card hover:border-primary/40 transition-colors flex flex-col gap-2"
                     >
                       {/* Top Row: Produto, SKU, Decisão Atual -> Sugerida */}
                       <div className="flex items-start justify-between gap-3">
@@ -725,11 +725,11 @@ export function GuilherminaModalContent({
                         </div>
 
                         <div className="flex items-center gap-2 shrink-0">
-                          <span className={cn("px-2 py-0.5 rounded-md text-[10px] font-semibold border shadow-2xs opacity-70", getDecisionBadge(rec.currentDecision))}>
+                          <span className={cn("px-2 py-0.5 rounded-md text-[10px] font-semibold border opacity-70", getDecisionBadge(rec.currentDecision))}>
                             {rec.currentDecision}
                           </span>
                           <ArrowRight className="w-3 h-3 text-muted-foreground" />
-                          <span className={cn("px-2 py-0.5 rounded-md text-[10px] font-bold border shadow-2xs", getDecisionBadge(rec.suggestedDecision))}>
+                          <span className={cn("px-2 py-0.5 rounded-md text-[10px] font-bold border", getDecisionBadge(rec.suggestedDecision))}>
                             {rec.suggestedDecision}
                           </span>
                         </div>
@@ -845,7 +845,7 @@ export function GuilherminaModalContent({
             <Button
               size="sm"
               onClick={runSimulatedAnalysis}
-              className="h-8 gap-1.5 px-3.5 text-xs font-semibold bg-foreground hover:bg-foreground/90 text-background rounded-lg shadow-2xs cursor-pointer"
+              className="h-8 gap-1.5 px-3.5 text-xs font-semibold bg-foreground hover:bg-foreground/90 text-background rounded-lg cursor-pointer"
             >
               <Sparkles className="w-3.5 h-3.5" />
               Iniciar Análise
@@ -870,7 +870,7 @@ export function GuilherminaModalContent({
                 size="sm"
                 variant="outline"
                 onClick={() => setStage("idle")}
-                className="h-8 gap-1.5 px-3 text-xs font-medium bg-card border-border hover:bg-muted/50 rounded-lg cursor-pointer shadow-2xs"
+                className="h-8 gap-1.5 px-3 text-xs font-medium bg-card border-border hover:bg-muted/50 rounded-lg cursor-pointer"
               >
                 <RotateCcw className="w-3.5 h-3.5" />
                 Nova Análise
@@ -914,7 +914,7 @@ export function GuilherminaModalContent({
                     toast.error("Erro ao gerar PDF.", { id: toastId });
                   }
                 }}
-                className="h-8 gap-1.5 px-3 text-xs font-medium bg-card border-border hover:bg-muted/50 rounded-lg cursor-pointer shadow-2xs"
+                className="h-8 gap-1.5 px-3 text-xs font-medium bg-card border-border hover:bg-muted/50 rounded-lg cursor-pointer"
               >
                 <FileText className="w-3.5 h-3.5" />
                 Baixar PDF
@@ -923,7 +923,7 @@ export function GuilherminaModalContent({
               <Button
                 size="sm"
                 onClick={onClose}
-                className="h-8 gap-1.5 px-3.5 text-xs font-semibold bg-foreground hover:bg-foreground/90 text-background rounded-lg shadow-2xs cursor-pointer"
+                className="h-8 gap-1.5 px-3.5 text-xs font-semibold bg-foreground hover:bg-foreground/90 text-background rounded-lg cursor-pointer"
               >
                 <Check className="w-3.5 h-3.5" />
                 Aplicar Decisões

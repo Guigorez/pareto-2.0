@@ -14,6 +14,7 @@ export const marketplaces = [
     { id: 'amz', name: 'AMZN', displayName: 'Amazon', commission: 11, color: 'text-[#f5a623]', bgSelected: 'bg-[#f5a623]/10 border-[#f5a623]' },
     { id: 'ml',  name: 'MELI', displayName: 'Mercado Livre', commission: 16, color: 'text-[#ffe600]', bgSelected: 'bg-[#ffe600]/10 border-[#ffe600]' },
     { id: 'sho', name: 'SHOP', displayName: 'Shopee', commission: 20, color: 'text-[#ee4d2d]', bgSelected: 'bg-[#ee4d2d]/10 border-[#ee4d2d]' },
+    { id: 'site', name: 'SITE', displayName: 'Site', commission: 5, color: 'text-[#10b981]', bgSelected: 'bg-[#10b981]/10 border-[#10b981]' },
 ]
 
 export function calcMarketplacePrices(
@@ -34,6 +35,7 @@ export function calcMarketplacePrices(
         'MELI': 'ML',
         'SHOP': 'SHOPEE',
         'Magalu': 'MAGALU',
+        'SITE': 'SITE',
     }
 
     return marketplaces.map(mp => {

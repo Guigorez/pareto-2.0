@@ -56,7 +56,7 @@ function PaginationLink({
           size,
         }),
         "h-8 min-w-8 px-2 text-xs font-medium cursor-pointer transition-colors",
-        isActive && "bg-muted text-foreground font-bold border-border shadow-2xs",
+        isActive && "bg-muted text-foreground font-bold border-border",
         !isActive && "text-muted-foreground hover:text-foreground hover:bg-muted/50",
         className
       )}

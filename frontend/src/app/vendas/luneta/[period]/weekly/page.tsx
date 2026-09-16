@@ -359,7 +359,7 @@ export default function WeeklyGoalsPage({ params }: WeeklyGoalsPageProps) {
                     <Badge className="h-7 px-3 text-xs bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border border-emerald-500/20">
                         Semana atual: {currentWeekNumber}
                     </Badge>
-                    <Button variant="outline" size="action" onClick={() => router.push(`/vendas/luneta/${selectedMonth}`)} className="shadow-2xs">
+                    <Button variant="outline" size="action" onClick={() => router.push(`/vendas/luneta/${selectedMonth}`)} className="">
                         Ajustar meta mensal
                     </Button>
                 </div>
@@ -418,7 +418,7 @@ export default function WeeklyGoalsPage({ params }: WeeklyGoalsPageProps) {
                                                             "rounded-lg border p-3 space-y-2 transition-all duration-200",
                                                             isLocked
                                                                 ? "bg-muted/30 border-border"
-                                                                : "bg-card border-primary/20 hover:border-primary/40 hover:shadow-xs cursor-pointer"
+                                                                : "bg-card border-primary/20 hover:border-primary/40 cursor-pointer"
                                                         )}
                                                         onClick={() => !isLocked && openSimulator(product, index, price, weeklyQty)}
                                                     >
