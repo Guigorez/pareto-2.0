@@ -199,7 +199,7 @@ export function ImportacaoSettings() {
   return (
     <div className="space-y-6">
       {/* ── Card 1: Capacidades de Contêineres (m³) ── */}
-      <Card className="rounded-xl border border-border bg-card shadow-2xs overflow-hidden">
+      <Card className="rounded-xl border border-border bg-card overflow-hidden">
         <CardHeader className="py-3.5 px-5 border-b border-border/60 bg-muted/10">
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
             <div>
@@ -245,7 +245,7 @@ export function ImportacaoSettings() {
                       value={val}
                       placeholder="0.0"
                       onChange={(e) => handleContainerChange(field.key, e.target.value)}
-                      className="pr-10 text-right font-mono text-xs tabular-nums h-9"
+                      className="pr-10 text-right font-mono text-xs tabular-nums h-8"
                     />
                     <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs font-mono text-muted-foreground pointer-events-none">
                       m³
@@ -262,7 +262,7 @@ export function ImportacaoSettings() {
       </Card>
 
       {/* ── Card 2: Alíquotas Fiscais & Custos de Venda ── */}
-      <Card className="rounded-xl border border-border bg-card shadow-2xs overflow-hidden">
+      <Card className="rounded-xl border border-border bg-card overflow-hidden">
         <CardHeader className="py-3.5 px-5 border-b border-border/60 bg-muted/10">
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
             <div>

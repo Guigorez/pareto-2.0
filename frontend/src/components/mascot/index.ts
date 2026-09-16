@@ -1,5 +1,0 @@
-export * from "./mascot"
-export * from "./mascot-widget"
-export * from "./mascot-shop-modal"
-export * from "./use-mascot"
-export * from "./types"

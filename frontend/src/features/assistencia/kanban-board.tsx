@@ -20,9 +20,7 @@ import {
   useSortable,
   verticalListSortingStrategy,
 } from "@dnd-kit/sortable"
-import { CSS } from "@dnd-kit/utilities"
 import {
-  GripVertical,
   Maximize2,
   Minimize2,
   Plus,
@@ -97,7 +95,7 @@ function KanbanColumn({
         )}
         title={`Clique para expandir a coluna "${column.label}"`}
       >
-        <div className="[writing-mode:vertical-rl] rotate-180 flex items-center gap-3 py-3 h-full w-full mx-auto select-none">
+        <div className="[writing-mode:vertical-rl] rotate-180 flex flex-1 items-center gap-3 py-3 w-full mx-auto select-none">
           <span className={cn("size-2 rounded-full shrink-0", column.dotClassName)} />
 
           <h2 className="text-xs font-bold uppercase tracking-wider text-foreground whitespace-nowrap">
@@ -171,16 +169,25 @@ function KanbanColumn({
       <SortableContext items={ticketIds} strategy={verticalListSortingStrategy}>
         <div className="flex-1 space-y-2 overflow-y-auto pr-0.5 min-h-[120px]">
           {tickets.length > 0 ? (
-            tickets.map((ticket) => (
-              <TicketCard
-                key={ticket.id}
-                ticket={ticket}
-                tags={tags}
-                onOpen={onOpenTicket}
-                onMove={onMoveTicket}
-                onDelete={onDeleteTicket}
-              />
-            ))
+            <>
+              {tickets.map((ticket) => (
+                <TicketCard
+                  key={ticket.id}
+                  ticket={ticket}
+                  tags={tags}
+                  onOpen={onOpenTicket}
+                  onMove={onMoveTicket}
+                  onDelete={onDeleteTicket}
+                />
+              ))}
+              <button
+                type="button"
+                onClick={() => onCreateTicket(column.id)}
+                className="flex h-9 w-full items-center justify-center rounded-lg border border-dashed border-border bg-card/40 px-4 text-center text-xs font-medium text-muted-foreground transition-colors hover:border-primary/40 hover:bg-card hover:text-foreground cursor-pointer"
+              >
+                <Plus className="mr-1.5 size-3.5" /> Novo atendimento
+              </button>
+            </>
           ) : (
             <div className="flex flex-col items-center justify-center rounded-lg border border-dashed border-border/80 bg-card/40 p-6 text-center my-auto min-h-[220px]">
               <div className="rounded-full bg-muted/60 p-2.5 text-muted-foreground/60 mb-2">
@@ -280,7 +287,7 @@ export function KanbanBoard({
       onDragStart={handleDragStart}
       onDragEnd={handleDragEnd}
     >
-      <div className="flex gap-3 overflow-x-auto pb-4 pt-1 items-start scrollbar-thin">
+      <div className="flex gap-3 overflow-x-auto pb-4 pt-1 scrollbar-thin">
         {ASSISTENCIA_COLUMNS.map((column) => {
           const colTickets = tickets.filter((t) => t.status === column.id)
           const isCollapsed = collapsedColumns.has(column.id)

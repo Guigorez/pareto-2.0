@@ -80,7 +80,7 @@ export function OperationKPIs({ operation }: Props) {
     ];
 
     return (
-        <section className="bg-white rounded-xl shadow-sm border border-slate-200 grid grid-cols-1 md:grid-cols-5 divide-y md:divide-y-0 md:divide-x divide-slate-100">
+        <section className="bg-white rounded-xl border border-slate-200 grid grid-cols-1 md:grid-cols-5 divide-y md:divide-y-0 md:divide-x divide-slate-100">
             {kpis.map((kpi) => (
                 <div
                     key={kpi.label}

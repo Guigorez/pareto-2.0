@@ -191,7 +191,7 @@ export function AuditSettings() {
 
   if (!canView) {
     return (
-      <section className="rounded-xl border border-amber-500/20 bg-amber-500/5 p-5 text-foreground shadow-2xs">
+      <section className="rounded-xl border border-amber-500/20 bg-amber-500/5 p-5 text-foreground">
         <div className="flex items-start gap-3">
           <ShieldAlert className="mt-0.5 size-5 shrink-0 text-amber-600 dark:text-amber-400" />
           <div>
@@ -208,7 +208,7 @@ export function AuditSettings() {
   const events = eventsQuery.data?.items ?? []
 
   return (
-    <section className="space-y-5 rounded-xl border border-border bg-card p-5 shadow-2xs">
+    <section className="space-y-5 rounded-xl border border-border bg-card p-5">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <div className="flex items-center gap-2.5">
@@ -229,7 +229,7 @@ export function AuditSettings() {
           size="sm"
           onClick={() => eventsQuery.refetch()}
           disabled={eventsQuery.isFetching}
-          className="gap-2 h-9 shrink-0"
+          className="gap-2 h-8 shrink-0"
         >
           <RefreshCw className={cn("size-3.5", eventsQuery.isFetching && "animate-spin")} />
           Atualizar
@@ -248,7 +248,7 @@ export function AuditSettings() {
               variant="ghost"
               size="sm"
               onClick={resetFilters}
-              className="h-7 text-xs text-muted-foreground hover:text-foreground gap-1 px-2"
+              className="h-8 text-xs text-muted-foreground hover:text-foreground gap-1 px-2"
             >
               <RotateCcw className="size-3" />
               Limpar filtros
@@ -265,7 +265,7 @@ export function AuditSettings() {
               value={filters.action}
               onChange={(event) => updateFilter("action", event.target.value)}
               placeholder="ex: finance.posting_updated"
-              className="h-8.5 text-xs bg-card"
+              className="h-8 text-xs bg-card"
             />
           </div>
 
@@ -276,7 +276,7 @@ export function AuditSettings() {
             <select
               value={filters.actor_type}
               onChange={(event) => updateFilter("actor_type", event.target.value)}
-              className="h-8.5 w-full rounded-md border border-input bg-card px-2.5 text-xs outline-none focus-visible:ring-2 focus-visible:ring-ring text-foreground"
+              className="h-8 w-full rounded-md border border-input bg-card px-2.5 text-xs outline-none focus-visible:ring-2 focus-visible:ring-ring text-foreground"
             >
               <option value="">Todos os atores</option>
               <option value="user">Usuário</option>
@@ -294,7 +294,7 @@ export function AuditSettings() {
             <select
               value={filters.outcome}
               onChange={(event) => updateFilter("outcome", event.target.value)}
-              className="h-8.5 w-full rounded-md border border-input bg-card px-2.5 text-xs outline-none focus-visible:ring-2 focus-visible:ring-ring text-foreground"
+              className="h-8 w-full rounded-md border border-input bg-card px-2.5 text-xs outline-none focus-visible:ring-2 focus-visible:ring-ring text-foreground"
             >
               <option value="">Todos os resultados</option>
               <option value="success">Sucesso</option>
@@ -311,7 +311,7 @@ export function AuditSettings() {
               value={filters.request_id}
               onChange={(event) => updateFilter("request_id", event.target.value)}
               placeholder="UUID ou ID da requisição"
-              className="h-8.5 text-xs font-mono bg-card"
+              className="h-8 text-xs font-mono bg-card"
             />
           </div>
         </div>
@@ -327,7 +327,7 @@ export function AuditSettings() {
           </Button>
         </div>
       ) : (
-        <div className="overflow-hidden rounded-xl border border-border bg-card shadow-2xs">
+        <div className="overflow-hidden rounded-xl border border-border bg-card">
           <Table>
             <TableHeader>
               <TableRow className="bg-muted/20 border-b border-border hover:bg-muted/20">

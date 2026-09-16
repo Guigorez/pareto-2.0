@@ -71,7 +71,7 @@ export function OnlineUsersPresence() {
                   className="relative shrink-0 transition-transform group-hover:scale-105"
                   style={{ zIndex: 10 - idx }}
                 >
-                  <Avatar className="h-7 w-7 ring-2 ring-card shadow-2xs border border-border/30">
+                  <Avatar className="h-7 w-7 ring-2 ring-card border border-border/30">
                     <AvatarImage
                       src={user.avatar_base64 || undefined}
                       alt={user.name}
@@ -95,7 +95,7 @@ export function OnlineUsersPresence() {
             {/* Extra users counter */}
             {extraCount > 0 && (
               <div
-                className="relative z-0 flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-muted border border-border/80 ring-2 ring-card text-[10px] font-semibold text-muted-foreground shadow-2xs transition-transform group-hover:scale-105"
+                className="relative z-0 flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-muted border border-border/80 ring-2 ring-card text-[10px] font-semibold text-muted-foreground transition-transform group-hover:scale-105"
               >
                 +{extraCount}
               </div>

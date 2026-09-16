@@ -49,7 +49,7 @@ export function DataTableShell({
             id={id}
             data-slot="data-table-shell"
             className={cn(
-                "bg-card border border-border rounded-lg overflow-hidden shadow-2xs min-w-0 w-full",
+                "bg-card border border-border rounded-lg overflow-hidden min-w-0 w-full",
                 className
             )}
         >

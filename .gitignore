@@ -95,6 +95,7 @@ display-traduzido-pt-br.png
 !/Fluxo de Caixa Novoon - Análise 2026 (1).xlsx
 
 # Local code intelligence/cache
+.agents/
 .codegraph/
 .turbo/
 scratch/

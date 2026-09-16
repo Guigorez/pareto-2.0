@@ -54,7 +54,7 @@ export const SOPKPIStrip = memo(function SOPKPIStrip({ productsCount, monthsCoun
   return (
     <div className="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-4 gap-2 sm:gap-3.5 w-full items-stretch">
       {/* Card 1: Meta de Vendas Total */}
-      <div className="flex flex-col justify-between bg-card border border-border rounded-xl p-4 shadow-2xs">
+      <div className="flex flex-col justify-between bg-card border border-border rounded-xl p-4">
         <div className="flex items-start justify-between gap-1 shrink-0 mb-2">
           <span className="text-[11px] sm:text-xs leading-tight font-medium text-muted-foreground">Meta de Vendas Total</span>
           <span className="inline-flex items-center text-[10px] font-bold text-muted-foreground bg-muted/40 px-1.5 py-0.5 rounded-md border border-border">
@@ -72,7 +72,7 @@ export const SOPKPIStrip = memo(function SOPKPIStrip({ productsCount, monthsCoun
       </div>
 
       {/* Card 2: Compras Planejadas */}
-      <div className="flex flex-col justify-between bg-card border border-border rounded-xl p-4 shadow-2xs">
+      <div className="flex flex-col justify-between bg-card border border-border rounded-xl p-4">
         <div className="flex items-start justify-between gap-1 shrink-0 mb-2">
           <span className="text-[11px] sm:text-xs leading-tight font-medium text-muted-foreground">Compras Planejadas</span>
           <span className="inline-flex items-center text-[10px] font-bold text-emerald-700 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/40 px-1.5 py-0.5 rounded-md border border-emerald-200/60 dark:border-emerald-800/40 font-mono">
@@ -92,7 +92,7 @@ export const SOPKPIStrip = memo(function SOPKPIStrip({ productsCount, monthsCoun
       </div>
 
       {/* Card 3: Estoque Inicial Consolidado */}
-      <div className="flex flex-col justify-between bg-card border border-border rounded-xl p-4 shadow-2xs">
+      <div className="flex flex-col justify-between bg-card border border-border rounded-xl p-4">
         <div className="flex items-start justify-between gap-1 shrink-0 mb-2">
           <span className="text-[11px] sm:text-xs leading-tight font-medium text-muted-foreground">Estoque Inicial</span>
           <span className="inline-flex items-center text-[10px] font-bold text-indigo-700 dark:text-indigo-400 bg-indigo-50 dark:bg-indigo-950/40 px-1.5 py-0.5 rounded-md border border-indigo-200/60 dark:border-indigo-800/40">
@@ -110,7 +110,7 @@ export const SOPKPIStrip = memo(function SOPKPIStrip({ productsCount, monthsCoun
       </div>
 
       {/* Card 4: Sortimento & Ciclo */}
-      <div className="flex flex-col justify-between bg-card border border-border rounded-xl p-4 shadow-2xs">
+      <div className="flex flex-col justify-between bg-card border border-border rounded-xl p-4">
         <div className="flex items-start justify-between gap-1 shrink-0 mb-2">
           <span className="text-[11px] sm:text-xs leading-tight font-medium text-muted-foreground">Sortimento Ativo</span>
           <span className="inline-flex items-center text-[10px] font-bold text-purple-700 dark:text-purple-400 bg-purple-50 dark:bg-purple-950/40 px-1.5 py-0.5 rounded-md border border-purple-200/60 dark:border-purple-800/40">

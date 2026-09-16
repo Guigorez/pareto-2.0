@@ -204,7 +204,7 @@ export function ProductDescriptionEditor({
       ) : (
         /* Rich Text Editor used by the assistance workspace */
         <div className="space-y-2.5 animate-in fade-in duration-200">
-          <div className="border border-border rounded-lg min-h-[140px] flex flex-col bg-card overflow-hidden shadow-2xs">
+          <div className="border border-border rounded-lg min-h-[140px] flex flex-col bg-card overflow-hidden">
             {/* Toolbar */}
             <div className="flex items-center justify-between bg-muted/30 dark:bg-white/[0.02] px-3 py-1.5 border-b border-border text-foreground">
               <div className="flex items-center gap-2 flex-wrap">
@@ -332,7 +332,7 @@ export function ProductDescriptionEditor({
                         <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" strokeWidth={1.5} viewBox="0 0 24 24"><path d="M15.172 7l-6.586 6.586a2 2 0 102.828 2.828l6.414-6.414a4 4 0 00-5.656-5.656l-6.415 6.414a6 6 0 108.486 8.486L20.5 13" strokeLinecap="round" strokeLinejoin="round" /></svg>
                       </button>
                     </TooltipTrigger>
-                    <TooltipContent sideOffset={6} className="bg-card text-foreground border border-border text-xs px-2 py-1 shadow-sm rounded-md">
+                    <TooltipContent sideOffset={6} className="bg-card text-foreground border border-border text-xs px-2 py-1 rounded-md">
                       Anexe uma imagem do computador
                     </TooltipContent>
                   </Tooltip>
@@ -362,7 +362,7 @@ export function ProductDescriptionEditor({
               type="button"
               onClick={handleCancel} 
               disabled={isSaving}
-              className="px-3 py-1.5 text-xs font-medium text-muted-foreground hover:text-foreground bg-card hover:bg-muted border border-border rounded-md transition-colors cursor-pointer shadow-2xs"
+              className="px-3 py-1.5 text-xs font-medium text-muted-foreground hover:text-foreground bg-card hover:bg-muted border border-border rounded-md transition-colors cursor-pointer"
             >
               Cancelar
             </button>
@@ -370,7 +370,7 @@ export function ProductDescriptionEditor({
               type="button"
               onClick={handleSave} 
               disabled={isSaving}
-              className="px-3.5 py-1.5 text-xs font-semibold text-white bg-black dark:bg-white dark:text-black hover:bg-slate-800 dark:hover:bg-slate-200 rounded-md transition-colors cursor-pointer shadow-2xs flex items-center gap-1.5"
+              className="px-3.5 py-1.5 text-xs font-semibold text-white bg-black dark:bg-white dark:text-black hover:bg-slate-800 dark:hover:bg-slate-200 rounded-md transition-colors cursor-pointer flex items-center gap-1.5"
             >
               <Check className="w-3.5 h-3.5" />
               {isSaving ? 'Salvando...' : 'Salvar Descrição'}

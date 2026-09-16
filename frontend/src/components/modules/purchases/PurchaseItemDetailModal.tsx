@@ -76,7 +76,7 @@ export default function PurchaseItemDetailModal({ item, open, onClose }: Purchas
 
                             {/* Base Costs */}
                             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                                <div className="bg-white p-5 rounded-xl border border-slate-200 shadow-sm space-y-4">
+                                <div className="bg-white p-5 rounded-xl border border-slate-200 space-y-4">
                                     <h4 className="font-bold text-slate-700 flex items-center gap-2 text-sm uppercase"><DollarSign size={16} /> Valor FOB & Pagamento</h4>
                                     <div className="space-y-2 text-sm">
                                         <div className="flex justify-between">
@@ -99,7 +99,7 @@ export default function PurchaseItemDetailModal({ item, open, onClose }: Purchas
                                     </div>
                                 </div>
 
-                                <div className="bg-white p-5 rounded-xl border border-slate-200 shadow-sm space-y-4">
+                                <div className="bg-white p-5 rounded-xl border border-slate-200 space-y-4">
                                     <h4 className="font-bold text-slate-700 flex items-center gap-2 text-sm uppercase"><Truck size={16} /> Logística Internacional</h4>
                                     <div className="space-y-2 text-sm">
                                         <div className="flex justify-between">
@@ -123,7 +123,7 @@ export default function PurchaseItemDetailModal({ item, open, onClose }: Purchas
                             </div>
 
                             {/* Local Costs */}
-                            <div className="bg-white p-5 rounded-xl border border-slate-200 shadow-sm space-y-4">
+                            <div className="bg-white p-5 rounded-xl border border-slate-200 space-y-4">
                                 <h4 className="font-bold text-slate-700 flex items-center gap-2 text-sm uppercase"><ShieldCheck size={16} /> Custos Nacionais & Extras</h4>
                                 <div className="grid grid-cols-2 md:grid-cols-4 gap-4 text-sm">
                                     <div className="space-y-1">
@@ -168,7 +168,7 @@ export default function PurchaseItemDetailModal({ item, open, onClose }: Purchas
 
                         {/* --- TAB 2: TRIBUTOS --- */}
                         <TabsContent value="tributos">
-                            <div className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+                            <div className="bg-white rounded-xl border border-slate-200 overflow-hidden">
                                 <table className="w-full text-sm">
                                     <thead className="bg-slate-50 text-slate-500 font-medium">
                                         <tr>
@@ -229,7 +229,7 @@ export default function PurchaseItemDetailModal({ item, open, onClose }: Purchas
 
                             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                                 {/* Sales Price Construction */}
-                                <div className="bg-white p-5 rounded-xl border border-slate-200 shadow-sm space-y-4">
+                                <div className="bg-white p-5 rounded-xl border border-slate-200 space-y-4">
                                     <h4 className="font-bold text-slate-700 flex items-center gap-2 text-sm uppercase"><ShoppingCart size={16} /> Preço e Venda</h4>
                                     <div className="space-y-3">
                                         <div className="flex justify-between items-center bg-slate-50 p-3 rounded-lg border border-slate-100">
@@ -266,7 +266,7 @@ export default function PurchaseItemDetailModal({ item, open, onClose }: Purchas
                                 </div>
 
                                 {/* Profitability */}
-                                <div className="bg-white p-5 rounded-xl border border-slate-200 shadow-sm space-y-4">
+                                <div className="bg-white p-5 rounded-xl border border-slate-200 space-y-4">
                                     <h4 className="font-bold text-slate-700 flex items-center gap-2 text-sm uppercase"><TrendingUp size={16} /> Rentabilidade</h4>
 
                                     <div className="space-y-4">

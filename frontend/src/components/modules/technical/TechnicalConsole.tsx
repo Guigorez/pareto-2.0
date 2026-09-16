@@ -657,7 +657,7 @@ export function TechnicalConsole() {
                 className={cn(
                   "h-7 rounded px-2.5 text-[11px] transition-colors",
                   statusFilter === value
-                    ? "bg-white/[0.09] text-zinc-100 shadow-sm"
+                    ? "bg-white/[0.09] text-zinc-100"
                     : "text-zinc-500 hover:text-zinc-300",
                 )}
                 key={value}

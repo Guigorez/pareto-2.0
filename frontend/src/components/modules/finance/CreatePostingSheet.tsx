@@ -31,9 +31,6 @@ import {
     Paperclip,
     User,
     TrendingUp,
-    ShieldCheck,
-    MessageSquare,
-    Clock,
     FileText,
     UploadCloud
 } from "lucide-react";
@@ -42,6 +39,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
+import { SegmentedControl, type SegmentedItem } from "@/components/ui/segmented-control";
 import { useCreatePosting, useUpdatePosting, useCategories, useDRESubcategories } from "@/hooks/use-finance";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
@@ -63,6 +61,18 @@ interface ApprovalItem {
 
 type PaymentMethodType = 'boleto' | 'pix' | 'transferencia';
 type BottomTabType = 'timeline' | 'audit' | 'comments';
+
+const PAYMENT_METHOD_OPTIONS: SegmentedItem<PaymentMethodType>[] = [
+    { id: 'boleto', label: 'Boleto' },
+    { id: 'pix', label: 'Pix' },
+    { id: 'transferencia', label: 'Transferência' },
+];
+
+const BOTTOM_TAB_OPTIONS: SegmentedItem<BottomTabType>[] = [
+    { id: 'timeline', label: 'Linha do Tempo' },
+    { id: 'audit', label: 'Auditoria' },
+    { id: 'comments', label: 'Comentários' },
+];
 
 export function CreatePostingSheet({
     open,
@@ -482,7 +492,7 @@ export function CreatePostingSheet({
                                 size="sm"
                                 onClick={() => fileInputRef.current?.click()}
                                 disabled={isExtracting}
-                                className="gap-1.5 text-xs font-semibold shadow-2xs border-border cursor-pointer bg-card hover:bg-muted"
+                                className="gap-1.5 text-xs font-semibold border-border cursor-pointer bg-card hover:bg-muted"
                             >
                                 {isExtracting ? (
                                     <Loader2 className="size-3.5 animate-spin text-primary" />
@@ -505,22 +515,22 @@ export function CreatePostingSheet({
                 <div className="space-y-3 pb-5">
                     
                     {/* 1. Forma de Pagamento */}
-                    <div className="rounded-xl border border-border overflow-hidden bg-card transition-all shadow-2xs">
+                    <div className="rounded-xl border border-border overflow-hidden bg-card transition-all">
                         <button
                             type="button"
                             onClick={() => setOpenSection(openSection === 'payment' ? null : 'payment')}
                             className="w-full p-3.5 flex items-center justify-between hover:bg-muted/30 cursor-pointer select-none text-left"
                         >
                             <div className="flex items-center gap-3">
-                                <div className="size-8 rounded-lg border border-border bg-card text-foreground flex items-center justify-center shadow-2xs shrink-0">
+                                <div className="size-8 rounded-lg border border-border bg-card text-foreground flex items-center justify-center shrink-0">
                                     <Landmark className="size-4 text-foreground" />
                                 </div>
                                 <div>
                                     <h4 className="text-xs font-bold uppercase tracking-wider text-foreground">
                                         Forma de Pagamento
                                     </h4>
-                                    <p className="text-[11px] text-muted-foreground capitalize">
-                                        {paymentMethod === 'transferencia' ? 'Transferência Bancária' : paymentMethod.toUpperCase()}
+                                    <p className="text-[11px] text-muted-foreground">
+                                        {paymentMethod === 'transferencia' ? 'Transferência Bancária' : paymentMethod === 'pix' ? 'Pix' : 'Boleto'}
                                     </p>
                                 </div>
                             </div>
@@ -530,22 +540,15 @@ export function CreatePostingSheet({
                         {openSection === 'payment' && (
                             <div className="p-4 pt-0 border-t border-border/60 space-y-3.5 text-xs bg-muted/15">
                                 {/* Segmented Control de Forma de Pagamento */}
-                                <div className="grid grid-cols-3 gap-1 p-1 bg-muted/40 rounded-lg mt-3 font-semibold text-center border border-border">
-                                    {(['boleto', 'pix', 'transferencia'] as const).map(m => (
-                                        <button
-                                            key={m}
-                                            type="button"
-                                            onClick={() => setPaymentMethod(m)}
-                                            className={cn(
-                                                "py-1.5 rounded-md text-xs transition-all capitalize cursor-pointer font-medium",
-                                                paymentMethod === m 
-                                                    ? "bg-card text-foreground shadow-2xs font-semibold" 
-                                                    : "text-muted-foreground hover:text-foreground"
-                                            )}
-                                        >
-                                            {m === 'transferencia' ? 'Transferência' : m.toUpperCase()}
-                                        </button>
-                                    ))}
+                                <div className="pt-3">
+                                    <SegmentedControl<PaymentMethodType>
+                                        size="sm"
+                                        fullWidth
+                                        layoutId="posting-payment-method"
+                                        value={paymentMethod}
+                                        onChange={setPaymentMethod}
+                                        items={PAYMENT_METHOD_OPTIONS}
+                                    />
                                 </div>
 
                                 {paymentMethod === 'boleto' && (
@@ -555,7 +558,7 @@ export function CreatePostingSheet({
                                             placeholder="34191.09008 61000.123456..."
                                             value={barcode}
                                             onChange={(e) => handleBarcodeChange(e.target.value)}
-                                            className="h-9 text-xs font-mono"
+                                            className="h-8 text-xs font-mono"
                                         />
                                     </div>
                                 )}
@@ -568,7 +571,7 @@ export function CreatePostingSheet({
                                                 placeholder="Nome ou Razão Social"
                                                 value={beneficiary}
                                                 onChange={(e) => setBeneficiary(e.target.value)}
-                                                className="h-9 text-xs"
+                                                className="h-8 text-xs"
                                             />
                                         </div>
                                         <div className="space-y-1.5">
@@ -577,7 +580,7 @@ export function CreatePostingSheet({
                                                 placeholder="CNPJ, E-mail, Telefone..."
                                                 value={pixKey}
                                                 onChange={(e) => setPixKey(e.target.value)}
-                                                className="h-9 text-xs font-mono"
+                                                className="h-8 text-xs font-mono"
                                             />
                                         </div>
                                     </div>
@@ -591,7 +594,7 @@ export function CreatePostingSheet({
                                                 placeholder="Nome ou Razão Social"
                                                 value={beneficiary}
                                                 onChange={(e) => setBeneficiary(e.target.value)}
-                                                className="h-9 text-xs"
+                                                className="h-8 text-xs"
                                             />
                                         </div>
                                         <div className="space-y-1.5">
@@ -600,7 +603,7 @@ export function CreatePostingSheet({
                                                 placeholder="Ex: Santander"
                                                 value={bankName}
                                                 onChange={(e) => setBankName(e.target.value)}
-                                                className="h-9 text-xs"
+                                                className="h-8 text-xs"
                                             />
                                         </div>
                                         <div className="space-y-1.5">
@@ -609,7 +612,7 @@ export function CreatePostingSheet({
                                                 placeholder="0000"
                                                 value={agency}
                                                 onChange={(e) => setAgency(e.target.value)}
-                                                className="h-9 text-xs font-mono"
+                                                className="h-8 text-xs font-mono"
                                             />
                                         </div>
                                         <div className="space-y-1.5">
@@ -618,7 +621,7 @@ export function CreatePostingSheet({
                                                 placeholder="00000-0"
                                                 value={account}
                                                 onChange={(e) => setAccount(e.target.value)}
-                                                className="h-9 text-xs font-mono"
+                                                className="h-8 text-xs font-mono"
                                             />
                                         </div>
                                     </div>
@@ -628,14 +631,14 @@ export function CreatePostingSheet({
                     </div>
 
                     {/* 2. Classificação & DRE */}
-                    <div className="rounded-xl border border-border overflow-hidden bg-card transition-all shadow-2xs">
+                    <div className="rounded-xl border border-border overflow-hidden bg-card transition-all">
                         <button
                             type="button"
                             onClick={() => setOpenSection(openSection === 'categories' ? null : 'categories')}
                             className="w-full p-3.5 flex items-center justify-between hover:bg-muted/30 cursor-pointer select-none text-left"
                         >
                             <div className="flex items-center gap-3">
-                                <div className="size-8 rounded-lg border border-border bg-card text-foreground flex items-center justify-center shadow-2xs shrink-0">
+                                <div className="size-8 rounded-lg border border-border bg-card text-foreground flex items-center justify-center shrink-0">
                                     <CreditCard className="size-4 text-foreground" />
                                 </div>
                                 <div>
@@ -659,7 +662,7 @@ export function CreatePostingSheet({
                                             value={categoryId ? String(categoryId) : ""}
                                             onValueChange={(val) => setCategoryId(val ? Number(val) : null)}
                                         >
-                                            <SelectTrigger className="h-9 w-full text-xs">
+                                            <SelectTrigger size="sm" className="h-8 w-full text-xs">
                                                 <SelectValue placeholder="Selecione..." />
                                             </SelectTrigger>
                                             <SelectContent>
@@ -678,7 +681,7 @@ export function CreatePostingSheet({
                                             value={dreSubcategory || ""}
                                             onValueChange={(val) => setDreSubcategory(val || null)}
                                         >
-                                            <SelectTrigger className="h-9 w-full text-xs">
+                                            <SelectTrigger size="sm" className="h-8 w-full text-xs">
                                                 <SelectValue placeholder="Selecione..." />
                                             </SelectTrigger>
                                             <SelectContent>
@@ -706,7 +709,7 @@ export function CreatePostingSheet({
                                     {isRecurrent && (
                                         <div className="grid grid-cols-2 gap-3 mt-2.5">
                                             <Select value={recurrencePeriod} onValueChange={setRecurrencePeriod}>
-                                                <SelectTrigger className="h-9 w-full text-xs">
+                                                <SelectTrigger size="sm" className="h-8 w-full text-xs">
                                                     <SelectValue placeholder="Periodicidade" />
                                                 </SelectTrigger>
                                                 <SelectContent>
@@ -722,7 +725,7 @@ export function CreatePostingSheet({
                                                 value={recurrenceCount}
                                                 onChange={(e) => setRecurrenceCount(e.target.value)}
                                                 placeholder="Nº de parcelas"
-                                                className="h-9 text-xs font-mono"
+                                                className="h-8 text-xs font-mono"
                                             />
                                         </div>
                                     )}
@@ -732,14 +735,14 @@ export function CreatePostingSheet({
                     </div>
 
                     {/* 3. Detalhes da Transação */}
-                    <div className="rounded-xl border border-border overflow-hidden bg-card transition-all shadow-2xs">
+                    <div className="rounded-xl border border-border overflow-hidden bg-card transition-all">
                         <button
                             type="button"
                             onClick={() => setOpenSection(openSection === 'details' ? null : 'details')}
                             className="w-full p-3.5 flex items-center justify-between hover:bg-muted/30 cursor-pointer select-none text-left"
                         >
                             <div className="flex items-center gap-3">
-                                <div className="size-8 rounded-lg border border-border bg-card text-foreground flex items-center justify-center shadow-2xs shrink-0">
+                                <div className="size-8 rounded-lg border border-border bg-card text-foreground flex items-center justify-center shrink-0">
                                     <ClipboardCheck className="size-4 text-foreground" />
                                 </div>
                                 <div>
@@ -765,7 +768,7 @@ export function CreatePostingSheet({
                                             value={amount}
                                             onChange={(e) => setAmount(e.target.value)}
                                             placeholder="0,00"
-                                            className="h-9 text-xs font-mono font-semibold"
+                                            className="h-8 text-xs font-mono font-semibold"
                                         />
                                     </div>
 
@@ -776,7 +779,7 @@ export function CreatePostingSheet({
                                             value={title}
                                             onChange={(e) => setTitle(e.target.value)}
                                             placeholder="Ex: Conta de Energia CEMIG ou Pagamento Fornecedor"
-                                            className="h-9 text-xs"
+                                            className="h-8 text-xs"
                                         />
                                     </div>
 
@@ -787,7 +790,7 @@ export function CreatePostingSheet({
                                             value={beneficiary}
                                             onChange={(e) => setBeneficiary(e.target.value)}
                                             placeholder="Nome do credor ou cliente"
-                                            className="h-9 text-xs"
+                                            className="h-8 text-xs"
                                         />
                                     </div>
 
@@ -799,7 +802,7 @@ export function CreatePostingSheet({
                                                 type="date"
                                                 value={dueDate}
                                                 onChange={(e) => setDueDate(e.target.value)}
-                                                className="h-9 text-xs font-mono"
+                                                className="h-8 text-xs font-mono"
                                             />
                                         </div>
                                         <div className="space-y-1.5">
@@ -808,7 +811,7 @@ export function CreatePostingSheet({
                                                 type="month"
                                                 value={competenceDate}
                                                 onChange={(e) => setCompetenceDate(e.target.value)}
-                                                className="h-9 text-xs font-mono"
+                                                className="h-8 text-xs font-mono"
                                             />
                                         </div>
                                     </div>
@@ -823,7 +826,7 @@ export function CreatePostingSheet({
                                                     href={att.url} 
                                                     target="_blank" 
                                                     rel="noreferrer"
-                                                    className="inline-flex items-center gap-1.5 text-xs font-semibold text-foreground bg-card px-2.5 py-1.5 rounded-lg border border-border shadow-2xs hover:border-primary/40 transition-colors"
+                                                    className="inline-flex items-center gap-1.5 text-xs font-semibold text-foreground bg-card px-2.5 py-1.5 rounded-lg border border-border hover:border-primary/40 transition-colors"
                                                 >
                                                     <FileText className="size-3.5 text-primary" />
                                                     <span className="truncate max-w-[150px]">{att.name || 'Boleto.pdf'}</span>
@@ -835,7 +838,7 @@ export function CreatePostingSheet({
                                                 variant="outline"
                                                 size="sm"
                                                 onClick={() => fileInputRef.current?.click()}
-                                                className="gap-1.5 text-xs font-semibold shadow-2xs border-border"
+                                                className="gap-1.5 text-xs font-semibold border-border"
                                             >
                                                 <UploadCloud className="size-3.5" />
                                                 <span>+ Anexar Boleto/PDF</span>
@@ -864,14 +867,14 @@ export function CreatePostingSheet({
                                 >
                                     {allAccepted ? "Desmarcar Todos" : "Aceitar Todos"}
                                 </button>
-                                <span className="rounded-md border border-border bg-card px-2 py-0.5 font-mono text-[10px] text-muted-foreground shadow-2xs">
+                                <span className="rounded-md border border-border bg-card px-2 py-0.5 font-mono text-[10px] text-muted-foreground">
                                     {acceptedCount}/{approvals.length}
                                 </span>
                             </div>
                         )}
                     </div>
 
-                    <div className="rounded-xl border border-border bg-card p-3.5 space-y-2 shadow-2xs">
+                    <div className="rounded-xl border border-border bg-card p-3.5 space-y-2">
                         {approvals.length === 0 ? (
                             <div className="text-center py-4 space-y-1 text-xs text-muted-foreground">
                                 <FileText className="size-5 mx-auto text-muted-foreground/50 mb-1" />
@@ -890,7 +893,7 @@ export function CreatePostingSheet({
                                         className={cn(
                                             "flex items-center justify-between text-xs gap-2.5 p-2 rounded-lg cursor-pointer transition-all select-none group",
                                             isAccepted 
-                                                ? "hover:bg-muted/40" 
+                                                 ? "hover:bg-muted/40" 
                                                 : "bg-muted/20 opacity-60 hover:opacity-100 hover:bg-muted/40",
                                             idx > 0 && "border-t border-border/30 pt-2"
                                         )}
@@ -898,7 +901,7 @@ export function CreatePostingSheet({
                                     >
                                         <div className="flex items-center gap-2.5 min-w-0">
                                             <div className={cn(
-                                                "size-4 rounded flex items-center justify-center shrink-0 transition-colors shadow-2xs",
+                                                "size-4 rounded flex items-center justify-center shrink-0 transition-colors",
                                                 isAccepted 
                                                     ? "bg-primary text-primary-foreground" 
                                                     : "border border-border bg-card text-transparent"
@@ -937,38 +940,21 @@ export function CreatePostingSheet({
                 </div>
 
                 {/* ── 5. Bottom Card with Tabs (Pareto Standard) ── */}
-                <div className="rounded-xl border border-border bg-card p-4 space-y-4 mb-6 shadow-2xs">
+                <div className="rounded-xl border border-border bg-card p-4 space-y-4 mb-6">
                     {/* Tab Navigation */}
-                    <div className="flex items-center gap-1 rounded-lg border border-border bg-muted/40 p-1">
-                        {[
-                            { key: 'timeline', label: 'Linha do Tempo', icon: Clock },
-                            { key: 'audit', label: 'Auditoria', icon: ShieldCheck },
-                            { key: 'comments', label: 'Comentários', icon: MessageSquare },
-                        ].map(t => {
-                            const IconComponent = t.icon;
-                            return (
-                                <button
-                                    key={t.key}
-                                    type="button"
-                                    onClick={() => setBottomTab(t.key as BottomTabType)}
-                                    className={cn(
-                                        "flex-1 py-1.5 rounded-md text-xs transition-all cursor-pointer font-medium flex items-center justify-center gap-1.5",
-                                        bottomTab === t.key 
-                                            ? "bg-card text-foreground shadow-2xs font-semibold" 
-                                            : "text-muted-foreground hover:text-foreground"
-                                    )}
-                                >
-                                    <IconComponent className="size-3" />
-                                    <span className="truncate">{t.label}</span>
-                                </button>
-                            );
-                        })}
-                    </div>
+                    <SegmentedControl<BottomTabType>
+                        size="sm"
+                        fullWidth
+                        layoutId="posting-bottom-tabs"
+                        value={bottomTab}
+                        onChange={setBottomTab}
+                        items={BOTTOM_TAB_OPTIONS}
+                    />
 
                     {/* Tab Content */}
                     <div className="space-y-3 text-xs">
                         <div className="flex items-start gap-3">
-                            <div className="size-6 rounded-lg border border-border bg-card text-foreground flex items-center justify-center text-[10px] mt-0.5 shrink-0 shadow-2xs">
+                            <div className="size-6 rounded-lg border border-border bg-card text-foreground flex items-center justify-center text-[10px] mt-0.5 shrink-0">
                                 <User className="size-3 text-primary" />
                             </div>
                             <div className="space-y-0.5 min-w-0">
@@ -983,7 +969,7 @@ export function CreatePostingSheet({
                         </div>
 
                         <div className="flex items-start gap-3">
-                            <div className="size-6 rounded-lg border border-border bg-card text-foreground flex items-center justify-center text-[10px] mt-0.5 shrink-0 shadow-2xs">
+                            <div className="size-6 rounded-lg border border-border bg-card text-foreground flex items-center justify-center text-[10px] mt-0.5 shrink-0">
                                 <TrendingUp className="size-3 text-emerald-500" />
                             </div>
                             <div className="space-y-0.5 min-w-0">
@@ -1003,7 +989,8 @@ export function CreatePostingSheet({
                         <Button 
                             variant="outline" 
                             type="button"
-                            className="h-9 px-4 text-xs font-semibold rounded-lg bg-card border-border hover:bg-muted text-foreground shadow-2xs cursor-pointer"
+                            size="sm"
+                            className="h-8 px-4 text-xs font-semibold rounded-lg bg-card border-border hover:bg-muted text-foreground cursor-pointer"
                         >
                             Cancelar
                         </Button>
@@ -1011,9 +998,10 @@ export function CreatePostingSheet({
 
                     <Button
                         type="button"
+                        size="sm"
                         onClick={handleSubmit}
                         disabled={isCreating || isUpdating}
-                        className="h-9 px-6 text-xs font-semibold rounded-lg cursor-pointer shadow-2xs"
+                        className="h-8 px-6 text-xs font-semibold rounded-lg cursor-pointer"
                     >
                         {isCreating || isUpdating ? (
                             <Loader2 className="size-3.5 animate-spin" />

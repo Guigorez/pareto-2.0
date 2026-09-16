@@ -203,7 +203,7 @@ export default function EtiquetasPage() {
       <div className="animate-in fade-in duration-300 space-y-6">
             
             {/* Upload Dropzone & Painel de Métricas */}
-            <div className="bg-card border border-border rounded-lg shadow-2xs overflow-hidden flex flex-col md:flex-row">
+            <div className="bg-card border border-border rounded-lg overflow-hidden flex flex-col md:flex-row">
               
               {/* Drop Area */}
               <div 
@@ -237,7 +237,7 @@ export default function EtiquetasPage() {
                   }} 
                 />
                 
-                <div className="w-12 h-12 rounded-xl bg-zinc-100 dark:bg-zinc-800 text-zinc-900 dark:text-white border border-border flex items-center justify-center mb-3 shadow-2xs">
+                <div className="w-12 h-12 rounded-xl bg-zinc-100 dark:bg-zinc-800 text-zinc-900 dark:text-white border border-border flex items-center justify-center mb-3">
                   {isExporting ? (
                     <Loader2 className="w-6 h-6 animate-spin text-primary" />
                   ) : (
@@ -291,10 +291,10 @@ export default function EtiquetasPage() {
                       Conferência finalizada com {lastResult.totalRecords} itens processados.
                     </span>
                     <Button
-                      size="action"
+                      size="sm"
                       disabled={isDownloading}
                       onClick={handleDownload}
-                      className="w-full sm:w-auto shadow-2xs"
+                      className="w-full sm:w-auto"
                     >
                       {isDownloading ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Download className="w-3.5 h-3.5" />}
                       <span>Baixar Planilha Formatada (Excel)</span>
@@ -309,7 +309,7 @@ export default function EtiquetasPage() {
               <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
                 
                 {/* Left (8 cols): Data Viewer with Sub-Tabs */}
-                <div className="min-w-0 lg:col-span-8 bg-card border border-border rounded-lg overflow-hidden shadow-2xs flex flex-col">
+                <div className="min-w-0 lg:col-span-8 bg-card border border-border rounded-lg overflow-hidden flex flex-col">
                   
                   {/* Toolbar & Underline Tabs (Padrão Planejamento) */}
                   <div className="px-4 border-b border-border bg-card flex flex-col sm:flex-row sm:items-center justify-between gap-3">
@@ -386,7 +386,7 @@ export default function EtiquetasPage() {
                           placeholder="Filtrar por cliente, pedido ou canal..."
                           value={searchTableQuery}
                           onChange={(e) => setSearchTableQuery(e.target.value)}
-                          className="h-9 min-h-9 max-sm:h-11 max-sm:min-h-11 w-full sm:w-72 pl-9 pr-10 text-xs shadow-2xs"
+                          className="h-8 min-h-8 max-sm:h-10 max-sm:min-h-10 w-full sm:w-72 pl-9 pr-10 text-xs"
                           aria-label="Filtrar pedidos da auditoria"
                         />
                         {searchTableQuery && (
@@ -588,7 +588,7 @@ export default function EtiquetasPage() {
 
                 {/* Right (4 cols): Health Panel */}
                 <div className="min-w-0 lg:col-span-4 space-y-4">
-                  <div className="bg-card border border-border rounded-lg p-4 sm:p-6 shadow-2xs space-y-5">
+                  <div className="bg-card border border-border rounded-lg p-4 sm:p-6 space-y-5">
                     <div className="flex items-center justify-between pb-3 border-b border-border">
                       <h3 className="font-semibold text-sm tracking-tight text-foreground flex items-center gap-2">
                         <ShieldCheck className="w-4 h-4 text-emerald-600" />
@@ -657,7 +657,7 @@ export default function EtiquetasPage() {
 
             {/* Empty State / Como Funciona */}
             {!lastResult && (
-            <div className="bg-card border border-border rounded-lg p-6 shadow-2xs space-y-3">
+            <div className="bg-card border border-border rounded-lg p-6 space-y-3">
                 <h3 className="font-bold text-sm text-foreground flex items-center gap-2">
                   <Sparkles className="w-4 h-4 text-primary" />
                   <span>Fluxo de Validação de Etiquetas</span>

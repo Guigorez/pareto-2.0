@@ -269,7 +269,7 @@ export default function SalesPage() {
 
     if (error || !data) {
         return (
-            <div className="flex h-[80vh] items-center justify-center bg-background p-4 rounded-xl shadow-border border-none">
+            <div className="flex h-[80vh] items-center justify-center bg-background p-4 rounded-xl border border-border">
                 <Alert variant="destructive" className="max-w-md bg-red-50 border-red-200 text-red-700">
                     <AlertCircle className="h-4 w-4" />
                     <AlertTitle>Erro ao carregar dados</AlertTitle>

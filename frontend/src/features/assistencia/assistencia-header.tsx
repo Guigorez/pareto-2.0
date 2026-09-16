@@ -22,10 +22,10 @@ export function AssistenciaHeader({ tickets, onOpenCreate, onOpenTagManager }: A
       <PageHeader
         title="Assistência Técnica & RMA"
         actions={<>
-          <Button variant="outline" size="action" onClick={onOpenTagManager}>
+          <Button variant="outline" size="sm" onClick={onOpenTagManager}>
             <Tag className="size-3.5" /> Etiquetas
           </Button>
-          <Button size="action" onClick={onOpenCreate}>
+          <Button size="sm" onClick={onOpenCreate}>
             <Plus className="size-3.5" /> Novo Atendimento
           </Button>
         </>}

@@ -72,7 +72,7 @@ function SegmentedControl<T extends string>({
             className={cn(
               "flex items-center justify-center h-8 px-2 text-xs rounded-md transition-all cursor-pointer select-none outline-none focus:outline-none focus-visible:outline-none focus:ring-0 focus-visible:ring-0 border",
               isSelected
-                ? "bg-card text-foreground border-border shadow-2xs font-semibold"
+                ? "bg-card text-foreground border-border font-semibold"
                 : "bg-transparent text-muted-foreground hover:text-foreground hover:bg-muted/40 border-border/60 font-medium"
             )}
           >
@@ -151,10 +151,10 @@ export function ThemeCustomizer() {
             value={config.themeColor}
             onValueChange={(val) => setThemeColor(val as ThemeColor)}
           >
-            <SelectTrigger className="w-full justify-between h-9 bg-card hover:bg-muted/40 border border-border shadow-2xs rounded-md px-3">
+            <SelectTrigger className="w-full justify-between h-9 bg-card hover:bg-muted/40 border border-border rounded-md px-3">
               <div className="flex items-center gap-2">
                 <span
-                  className="w-3 h-3 rounded-full shrink-0 shadow-xs"
+                  className="w-3 h-3 rounded-full shrink-0"
                   style={{ backgroundColor: selectedThemeColor.dotColor }}
                 />
                 <span className="text-xs font-medium">{selectedThemeColor.name}</span>
@@ -166,7 +166,7 @@ export function ThemeCustomizer() {
                 <SelectItem key={item.id} value={item.id}>
                   <div className="flex items-center gap-2">
                     <span
-                      className="w-3 h-3 rounded-full shrink-0 shadow-xs border border-border/40"
+                      className="w-3 h-3 rounded-full shrink-0 border border-border/40"
                       style={{ backgroundColor: item.dotColor }}
                     />
                     <span className="text-xs font-medium">{item.name}</span>
@@ -186,13 +186,13 @@ export function ThemeCustomizer() {
             value={config.chartColors}
             onValueChange={(val) => setChartColors(val as ChartColorPalette)}
           >
-            <SelectTrigger className="w-full justify-between h-9 bg-card hover:bg-muted/40 border border-border shadow-2xs rounded-md px-3">
+            <SelectTrigger className="w-full justify-between h-9 bg-card hover:bg-muted/40 border border-border rounded-md px-3">
               <div className="flex items-center gap-2">
                 <div className="flex items-center gap-1">
                   {selectedChartPalette.colors.map((c, i) => (
                     <span
                       key={i}
-                      className="w-2 h-2 rounded-full shrink-0 shadow-xs"
+                      className="w-2 h-2 rounded-full shrink-0"
                       style={{ backgroundColor: c }}
                     />
                   ))}
@@ -211,7 +211,7 @@ export function ThemeCustomizer() {
                       {p.colors.map((c, i) => (
                         <span
                           key={i}
-                          className="w-2 h-2 rounded-full shrink-0 shadow-xs"
+                          className="w-2 h-2 rounded-full shrink-0"
                           style={{ backgroundColor: c }}
                         />
                       ))}
@@ -233,7 +233,7 @@ export function ThemeCustomizer() {
             value={config.font}
             onValueChange={(val) => setFont(val as FontFamily)}
           >
-            <SelectTrigger className="w-full justify-between h-9 bg-card hover:bg-muted/40 border border-border shadow-2xs rounded-md px-3">
+            <SelectTrigger className="w-full justify-between h-9 bg-card hover:bg-muted/40 border border-border rounded-md px-3">
               <span className={cn("text-xs font-medium", FONT_OPTIONS.find(f => f.id === config.font)?.fontClass)}>
                 {FONT_OPTIONS.find(f => f.id === config.font)?.name || "Padrão"}
               </span>
@@ -260,7 +260,7 @@ export function ThemeCustomizer() {
             value={config.displayFont}
             onValueChange={(val) => setDisplayFont(val as DisplayFont)}
           >
-            <SelectTrigger className="w-full justify-between h-9 bg-card hover:bg-muted/40 border border-border shadow-2xs rounded-md px-3">
+            <SelectTrigger className="w-full justify-between h-9 bg-card hover:bg-muted/40 border border-border rounded-md px-3">
               <span className={cn("text-xs font-medium", DISPLAY_FONT_OPTIONS.find(f => f.id === config.displayFont)?.fontClass)}>
                 {DISPLAY_FONT_OPTIONS.find(f => f.id === config.displayFont)?.name || "Padrão"}
               </span>
@@ -415,7 +415,7 @@ export function ThemeCustomizer() {
           <button
             type="button"
             onClick={randomize}
-            className="flex-1 inline-flex items-center justify-center gap-2 h-9 px-3 text-xs font-semibold rounded-md border border-border bg-card hover:bg-muted/50 text-foreground transition-all cursor-pointer shadow-2xs active:scale-[0.98] outline-none"
+            className="flex-1 inline-flex items-center justify-center gap-2 h-9 px-3 text-xs font-semibold rounded-md border border-border bg-card hover:bg-muted/50 text-foreground transition-all cursor-pointer active:scale-[0.98] outline-none"
           >
             <Shuffle className="w-3.5 h-3.5 text-muted-foreground" />
             <span>Aleatório</span>
@@ -423,7 +423,7 @@ export function ThemeCustomizer() {
           <button
             type="button"
             onClick={resetToDefault}
-            className="flex-1 inline-flex items-center justify-center gap-2 h-9 px-3 text-xs font-semibold rounded-md bg-foreground text-background hover:bg-foreground/90 transition-all cursor-pointer shadow-2xs active:scale-[0.98] outline-none"
+            className="flex-1 inline-flex items-center justify-center gap-2 h-9 px-3 text-xs font-semibold rounded-md bg-foreground text-background hover:bg-foreground/90 transition-all cursor-pointer active:scale-[0.98] outline-none"
           >
             <RotateCcw className="w-3.5 h-3.5 opacity-80" />
             <span>Restaurar</span>

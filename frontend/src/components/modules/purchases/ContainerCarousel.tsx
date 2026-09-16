@@ -110,7 +110,7 @@ export function ContainerCarousel({ containers, selectedId, onSelect, onAddConta
     }
 
     return (
-        <div className="bg-white rounded-2xl border border-slate-100 p-4 shadow-sm">
+        <div className="bg-white rounded-2xl border border-slate-100 p-4">
             <h3 className="text-xs font-bold uppercase tracking-wider text-slate-400 mb-4 px-1">
                 Contêineres da Operação ({containers.length})
             </h3>
@@ -129,9 +129,9 @@ export function ContainerCarousel({ containers, selectedId, onSelect, onAddConta
                             <button
                                 onClick={() => onSelect(c)}
                                 className={cn(
-                                    'w-[280px] rounded-xl border p-5 text-left transition-all duration-200 shadow-sm cursor-pointer',
+                                    'w-[280px] rounded-xl border p-5 text-left transition-all duration-200 cursor-pointer',
                                     isActive
-                                        ? 'border-blue-200 bg-white shadow-blue-100 ring-1 ring-blue-500/10'
+                                        ? 'border-blue-200 bg-white ring-1 ring-blue-500/10'
                                         : 'border-slate-200 bg-white hover:border-slate-300'
                                 )}
                             >
@@ -220,7 +220,7 @@ export function ContainerCarousel({ containers, selectedId, onSelect, onAddConta
                         </AlertDialogDescription>
                     </AlertDialogHeader>
                     <AlertDialogFooter className="gap-2 mt-4">
-                        <AlertDialogCancel className="rounded-lg border-slate-200 text-slate-600 hover:bg-slate-50 font-semibold h-10 px-4">
+                        <AlertDialogCancel className="rounded-lg border-slate-200 text-slate-600 hover:bg-slate-50 font-semibold h-9 px-4 text-xs">
                             Cancelar
                         </AlertDialogCancel>
                         <AlertDialogAction
@@ -228,7 +228,7 @@ export function ContainerCarousel({ containers, selectedId, onSelect, onAddConta
                                 e.preventDefault();
                                 confirmDelete();
                             }}
-                            className="bg-red-600 text-white hover:bg-red-700 rounded-lg font-bold h-10 px-6 transition-colors shadow-md shadow-red-100"
+                            className="bg-red-600 text-white hover:bg-red-700 rounded-lg font-bold h-9 px-4 text-xs transition-colors"
                         >
                             Sim, Excluir
                         </AlertDialogAction>

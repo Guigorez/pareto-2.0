@@ -100,7 +100,7 @@ function ProductSearchDropdown({
                 }}
                 onFocus={() => setOpen(true)}
                 placeholder={placeholder}
-                className="h-8 text-xs w-full bg-background border-border shadow-2xs font-medium focus-visible:ring-1 focus-visible:ring-primary"
+                className="h-8 text-xs w-full bg-background border-border font-medium focus-visible:ring-1 focus-visible:ring-primary"
             />
             {open && filtered.length > 0 && (
                 <div className="absolute left-0 right-0 top-full z-50 mt-1 max-h-[240px] overflow-y-auto rounded-xl border border-border bg-popover p-1.5 shadow-xl animate-in fade-in-0 zoom-in-95">
@@ -182,7 +182,7 @@ function NcmSearchDropdown({
                 }}
                 onFocus={() => setOpen(true)}
                 placeholder={placeholder}
-                className="h-8 text-xs font-mono font-medium w-full bg-background border-border shadow-2xs focus-visible:ring-1 focus-visible:ring-primary"
+                className="h-8 text-xs font-mono font-medium w-full bg-background border-border focus-visible:ring-1 focus-visible:ring-primary"
             />
             {open && filtered.length > 0 && (
                 <div className="absolute left-0 right-0 top-full z-50 mt-1 max-h-[240px] overflow-y-auto rounded-xl border border-border bg-popover p-1.5 shadow-xl animate-in fade-in-0 zoom-in-95">
@@ -296,9 +296,9 @@ function ProductDetailsSheet({ item }: { item: PurchaseItem }) {
                 <Button 
                     variant="outline" 
                     size="sm" 
-                    className="min-h-11 sm:min-h-0 sm:h-6 px-2 text-[10px] font-semibold text-primary hover:text-primary bg-primary/5 hover:bg-primary/10 border-primary/20 rounded-md cursor-pointer"
+                    className="h-8 px-2.5 text-xs font-semibold text-primary hover:text-primary bg-primary/5 hover:bg-primary/10 border-primary/20 rounded-md cursor-pointer"
                 >
-                    <FileText className="w-3 h-3 mr-1" />
+                    <FileText className="w-3.5 h-3.5 mr-1" />
                     <span>Detalhamento</span>
                 </Button>
             </SheetTrigger>
@@ -318,7 +318,7 @@ function ProductDetailsSheet({ item }: { item: PurchaseItem }) {
                             placeholder="Buscar parâmetro (ex: ICMS, FOB, Margem)..."
                             value={searchTerm}
                             onChange={e => setSearchTerm(e.target.value)}
-                            className="min-h-11 sm:min-h-0 sm:h-8 text-xs pl-8 bg-background border-border shadow-2xs"
+                            className="h-8 text-xs pl-8 bg-background border-border"
                         />
                     </div>
                 </div>
@@ -409,7 +409,7 @@ function QuickPurchaseInput({ value, onChange, placeholder = "0", className, ...
             onChange={handleChange}
             onBlur={handleBlur}
             className={cn(
-                "min-h-11 sm:min-h-0 sm:h-8 text-xs bg-background border-border shadow-2xs font-mono font-medium focus-visible:ring-1 focus-visible:ring-primary",
+                "h-8 text-xs bg-background border-border font-mono font-medium focus-visible:ring-1 focus-visible:ring-primary",
                 className
             )}
         />
@@ -840,7 +840,7 @@ export default function QuickPurchasePage() {
             />
 
             {/* ── 1. Controles e ocupação do contêiner ── */}
-            <div className="rounded-lg border border-border bg-card p-4 shadow-2xs">
+            <div className="rounded-lg border border-border bg-card p-4">
                 <div className="flex flex-wrap items-center justify-between gap-3">
 
                     {/* Top Controls Bar */}
@@ -849,7 +849,7 @@ export default function QuickPurchasePage() {
                         <div className="flex items-center gap-1.5 bg-muted/40 p-1 rounded-lg border border-border">
                             <span className="text-[11px] font-medium text-muted-foreground px-1.5 hidden sm:inline">Container:</span>
                             <Select value={selectedContainerId} onValueChange={setSelectedContainerId}>
-                                <SelectTrigger className="text-xs bg-card border-border shadow-2xs font-semibold focus:ring-0 min-w-[130px]">
+                                <SelectTrigger size="sm" className="h-8 min-h-8 text-xs bg-card border-border font-semibold focus:ring-0 min-w-[130px]">
                                     <SelectValue placeholder="Selecione..." />
                                 </SelectTrigger>
                                 <SelectContent align="end">
@@ -870,8 +870,8 @@ export default function QuickPurchasePage() {
                             <SheetTrigger asChild>
                                 <Button 
                                     variant="outline" 
-                                    size="action" 
-                                    className="bg-card border-border hover:bg-muted text-foreground gap-1.5 shadow-2xs cursor-pointer"
+                                    size="sm" 
+                                    className="h-8 bg-card border-border hover:bg-muted text-foreground gap-1.5 cursor-pointer"
                                 >
                                     <Settings2 className="w-3.5 h-3.5 text-muted-foreground" />
                                     <span>Premissas & Taxas</span>
@@ -1061,7 +1061,7 @@ export default function QuickPurchasePage() {
                                         size="sm"
                                         disabled={savingPremissas}
                                         onClick={handleSavePremissas}
-                                        className="min-h-11 sm:min-h-0 sm:h-8 px-4 text-xs font-semibold shadow-2xs"
+                                        className="h-8 px-4 text-xs font-semibold"
                                     >
                                         <Save className="w-3.5 h-3.5" />
                                         <span>{savingPremissas ? 'Salvando...' : 'Salvar no Banco'}</span>
@@ -1074,7 +1074,7 @@ export default function QuickPurchasePage() {
                         <Button
                             size="sm"
                             onClick={handleAddItem}
-                            className="min-h-11 md:min-h-0 md:h-8 px-3.5 text-xs font-semibold shadow-2xs"
+                            className="h-8 px-3.5 text-xs font-semibold"
                         >
                             <Plus className="w-3.5 h-3.5" />
                             <span>Adicionar Produto</span>
@@ -1136,7 +1136,7 @@ export default function QuickPurchasePage() {
                 {/* ── LEFT COLUMN (5 cols) - Gestor de Produtos ── */}
                 <div className="lg:col-span-5 space-y-4">
                     
-                    <div className="flex items-center justify-between rounded-lg border border-border bg-card p-4 shadow-2xs">
+                    <div className="flex items-center justify-between rounded-lg border border-border bg-card p-4">
                         <div className="flex items-center gap-2">
                             <h3 className="text-xs font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
                                 <Package className="w-3.5 h-3.5 text-primary" />
@@ -1166,7 +1166,7 @@ export default function QuickPurchasePage() {
                                 size="sm" 
                                 variant="outline" 
                                 onClick={handleAddItem} 
-                                className="h-7 text-xs font-medium bg-card border-border hover:bg-muted text-foreground gap-1 px-2.5 rounded-lg cursor-pointer"
+                                className="h-8 text-xs font-medium bg-card border-border hover:bg-muted text-foreground gap-1 px-2.5 rounded-lg cursor-pointer"
                             >
                                 <Plus className="w-3 h-3" />
                                 <span>Adicionar</span>
@@ -1181,7 +1181,7 @@ export default function QuickPurchasePage() {
                             const itemCbmTotal = ((item.quantity || 0) / (item.carton_quantity || 1)) * (item.carton_cbm || 0);
 
                             return (
-                                <div key={item.id} className="overflow-hidden rounded-lg border border-border bg-card shadow-2xs transition-all">
+                                <div key={item.id} className="overflow-hidden rounded-lg border border-border bg-card transition-all">
                                     
                                     {/* Card Header Accordion Bar */}
                                     <div 
@@ -1213,7 +1213,7 @@ export default function QuickPurchasePage() {
                                                     e.stopPropagation()
                                                     handleRemoveItem(item.id!)
                                                 }}
-                                                className="min-h-11 min-w-11 md:min-h-0 md:min-w-0 p-1 rounded text-muted-foreground hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/30 transition-colors cursor-pointer"
+                                                className="h-8 w-8 flex items-center justify-center rounded-md text-muted-foreground hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/30 transition-colors cursor-pointer"
                                                 title="Remover produto"
                                             >
                                                 <Trash2 className="w-3.5 h-3.5" />
@@ -1245,7 +1245,7 @@ export default function QuickPurchasePage() {
                                                             value={item.supplier || ''} 
                                                             onChange={e => handleUpdateItem(item.id!, 'supplier', e.target.value)}
                                                             placeholder="Ex: Midea, Runchen"
-                                                            className="h-8 text-xs bg-background border-border shadow-2xs"
+                                                            className="h-8 text-xs bg-background border-border"
                                                         />
                                                     </div>
                                                     <div>
@@ -1363,9 +1363,9 @@ export default function QuickPurchasePage() {
                                                         type="button"
                                                         onClick={() => handleUpdateItem(item.id!, 'is_auto_quantity', true)}
                                                         className={cn(
-                                                            "h-7 text-xs font-semibold rounded-lg border transition-all cursor-pointer",
+                                                            "h-8 text-xs font-semibold rounded-lg border transition-all cursor-pointer",
                                                             item.is_auto_quantity !== false
-                                                                ? "border-primary bg-primary text-primary-foreground shadow-2xs"
+                                                                ? "border-primary bg-primary text-primary-foreground"
                                                                 : "bg-card text-muted-foreground border-border hover:bg-muted"
                                                         )}
                                                     >
@@ -1375,9 +1375,9 @@ export default function QuickPurchasePage() {
                                                         type="button"
                                                         onClick={() => handleUpdateItem(item.id!, 'is_auto_quantity', false)}
                                                         className={cn(
-                                                            "h-7 text-xs font-semibold rounded-lg border transition-all cursor-pointer",
+                                                            "h-8 text-xs font-semibold rounded-lg border transition-all cursor-pointer",
                                                             item.is_auto_quantity === false
-                                                                ? "border-primary bg-primary text-primary-foreground shadow-2xs"
+                                                                ? "border-primary bg-primary text-primary-foreground"
                                                                 : "bg-card text-muted-foreground border-border hover:bg-muted"
                                                         )}
                                                     >
@@ -1412,7 +1412,7 @@ export default function QuickPurchasePage() {
                                                 onClick={() => handleSaveToCatalog(item)}
                                                 variant="outline"
                                                 size="sm"
-                                                        className="w-full text-xs font-medium bg-card border-border hover:bg-muted text-foreground min-h-11 sm:min-h-0 sm:h-8 gap-1.5 shadow-2xs rounded-lg cursor-pointer"
+                                                className="w-full text-xs font-medium bg-card border-border hover:bg-muted text-foreground h-8 gap-1.5 rounded-lg cursor-pointer"
                                             >
                                                 <Save className="w-3.5 h-3.5 text-muted-foreground" />
                                                 <span>Salvar SKU no Catálogo</span>
@@ -1428,8 +1428,13 @@ export default function QuickPurchasePage() {
                         {items.length === 0 && (
                             <div className="space-y-3 rounded-lg border-2 border-dashed border-border bg-card p-12 text-center text-muted-foreground">
                                 <Package className="w-8 h-8 mx-auto text-muted-foreground/40" />
-                                <p className="text-xs font-medium">Nenhum produto cadastrado na simulação.</p>
-                                <Button size="sm" onClick={handleAddItem} className="min-h-11 sm:min-h-0 sm:h-8 text-xs font-semibold">
+                                <div>
+                                    <p className="text-sm font-semibold text-foreground">Nenhum produto na simulação</p>
+                                    <p className="text-xs text-muted-foreground mt-0.5">
+                                        Adicione produtos manualmente ou importe um arquivo de custos para simular a carga.
+                                    </p>
+                                </div>
+                                <Button size="sm" onClick={handleAddItem} className="h-8 text-xs font-semibold">
                                     <Plus className="w-3.5 h-3.5 mr-1" />
                                     Adicionar Primeiro Produto
                                 </Button>
@@ -1468,7 +1473,7 @@ export default function QuickPurchasePage() {
                     </KpiGrid>
 
                     {/* Breakdown Header */}
-                    <div className="flex items-center justify-between rounded-lg border border-border bg-card p-4 shadow-2xs">
+                    <div className="flex items-center justify-between rounded-lg border border-border bg-card p-4">
                         <div className="flex items-center gap-2">
                             <TrendingUp className="w-4 h-4 text-primary" />
                             <h3 className="text-xs font-bold uppercase tracking-wider text-foreground font-display">
@@ -1491,7 +1496,7 @@ export default function QuickPurchasePage() {
                             const isProfitable = margin > 0
 
                             return (
-                                <div key={resItem.id} className="overflow-hidden rounded-lg border border-border bg-card shadow-2xs">
+                                <div key={resItem.id} className="overflow-hidden rounded-lg border border-border bg-card">
                                     
                                     {/* SKU Result Header */}
                                     <div className="p-3.5 bg-muted/20 border-b border-border flex items-center justify-between">

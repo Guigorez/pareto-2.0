@@ -33,10 +33,10 @@ export default function ErrorBoundary({
 
   return (
     <div className="min-h-[70vh] w-full flex items-center justify-center p-4 sm:p-6 animate-in fade-in duration-200">
-      <div className="w-full max-w-lg rounded-xl border border-border bg-card p-6 sm:p-8 shadow-2xs text-center flex flex-col items-center">
+      <div className="w-full max-w-lg rounded-xl border border-border bg-card p-6 sm:p-8 text-center flex flex-col items-center">
         
         {/* Status Icon */}
-        <div className="w-12 h-12 rounded-full bg-rose-500/10 border border-rose-500/20 text-rose-600 dark:text-rose-400 flex items-center justify-center mb-4 shrink-0 shadow-2xs">
+        <div className="w-12 h-12 rounded-full bg-rose-500/10 border border-rose-500/20 text-rose-600 dark:text-rose-400 flex items-center justify-center mb-4 shrink-0">
           <AlertTriangle className="w-5 h-5" />
         </div>
 
@@ -62,7 +62,7 @@ export default function ErrorBoundary({
         <div className="mt-6 flex flex-wrap items-center justify-center gap-2.5 w-full sm:w-auto">
           <Button
             onClick={() => reset()}
-            className="h-9 px-4 text-xs font-semibold bg-foreground text-background hover:bg-foreground/90 rounded-lg shadow-2xs flex items-center gap-2 cursor-pointer transition-colors"
+            className="h-9 px-4 text-xs font-semibold bg-foreground text-background hover:bg-foreground/90 rounded-lg flex items-center gap-2 cursor-pointer transition-colors"
           >
             <RotateCcw className="w-3.5 h-3.5" />
             <span>Tentar Novamente</span>
@@ -71,7 +71,7 @@ export default function ErrorBoundary({
           <Button
             asChild
             variant="outline"
-            className="h-9 px-4 text-xs font-medium text-muted-foreground hover:text-foreground bg-card hover:bg-muted border border-border rounded-lg shadow-2xs transition-colors cursor-pointer"
+            className="h-9 px-4 text-xs font-medium text-muted-foreground hover:text-foreground bg-card hover:bg-muted border border-border rounded-lg transition-colors cursor-pointer"
           >
             <Link href="/home" className="flex items-center gap-2">
               <Home className="w-3.5 h-3.5" />

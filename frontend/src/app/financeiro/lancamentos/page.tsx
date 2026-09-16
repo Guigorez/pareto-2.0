@@ -277,7 +277,7 @@ export default function FinancePostingsPage() {
                 actions={
                     <div className="flex items-center gap-2 flex-wrap shrink-0">
                         {/* Month Navigator Controls */}
-                        <div className="flex items-center bg-background border border-border rounded-lg p-0.5 shadow-2xs">
+                        <div className="flex h-8 min-h-8 items-center bg-muted/40 border border-border rounded-lg p-0.5">
                             <Button
                                 variant="ghost"
                                 size="icon"
@@ -285,7 +285,7 @@ export default function FinancePostingsPage() {
                                 className="h-7 w-7 text-muted-foreground hover:text-foreground rounded-md cursor-pointer"
                                 title="Mês anterior"
                             >
-                                <ChevronLeft className="w-4 h-4" />
+                                <ChevronLeft className="size-3.5" />
                             </Button>
                             
                             <SmartMonthPicker
@@ -294,7 +294,7 @@ export default function FinancePostingsPage() {
                                     setIsCustomRangeActive(false);
                                     setSelectedMonth(d);
                                 }}
-                                appearance="action"
+                                appearance="segmented"
                             />
 
                             <Button
@@ -304,7 +304,7 @@ export default function FinancePostingsPage() {
                                 className="h-7 w-7 text-muted-foreground hover:text-foreground rounded-md cursor-pointer"
                                 title="Próximo mês"
                             >
-                                <ChevronRight className="w-4 h-4" />
+                                <ChevronRight className="size-3.5" />
                             </Button>
                         </div>
 
@@ -312,9 +312,9 @@ export default function FinancePostingsPage() {
                         <div className="relative">
                             <Button
                                 variant="outline"
-                                size="action"
+                                size="sm"
                                 onClick={() => setIsCategoryDropdownOpen(!isCategoryDropdownOpen)}
-                                className="px-3 text-xs font-medium bg-background border-border hover:bg-muted text-foreground rounded-lg shadow-2xs gap-1.5 cursor-pointer"
+                                className="h-8 px-3 text-xs font-medium bg-background border-border hover:bg-muted text-foreground rounded-lg gap-1.5 cursor-pointer"
                             >
                                 <Tag className="w-3.5 h-3.5 text-muted-foreground" />
                                 <span>Categorias</span>
@@ -357,14 +357,14 @@ export default function FinancePostingsPage() {
 
                         {/* Primary New Posting Button */}
                         <Button
-                            size="action"
+                            size="sm"
                             onClick={() => {
                                 setIsCreateOpen(true);
                                 const params = new URLSearchParams(searchParams.toString());
                                 params.set("create", "true");
                                 router.push(`${window.location.pathname}?${params.toString()}`, { scroll: false });
                             }}
-                            className="px-3.5 gap-1.5 text-xs font-semibold shadow-2xs"
+                            className="h-8 px-3.5 gap-1.5 text-xs font-semibold"
                         >
                             <Plus className="w-3.5 h-3.5" />
                             <span>Novo Lançamento</span>

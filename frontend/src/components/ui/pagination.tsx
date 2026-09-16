@@ -51,13 +51,10 @@ function PaginationLink({
       data-slot="pagination-link"
       data-active={isActive}
       className={cn(
-        buttonVariants({
-          variant: isActive ? "outline" : "ghost",
-          size,
-        }),
-        "h-8 min-w-8 px-2 text-xs font-medium cursor-pointer transition-colors",
-        isActive && "bg-muted text-foreground font-bold border-border shadow-2xs",
-        !isActive && "text-muted-foreground hover:text-foreground hover:bg-muted/50",
+        "size-11 sm:size-[26px] text-xs rounded-md flex items-center justify-center transition-colors cursor-pointer disabled:opacity-30 disabled:pointer-events-none select-none",
+        isActive
+          ? "border border-border bg-transparent text-foreground font-bold"
+          : "text-muted-foreground hover:text-foreground font-normal hover:bg-muted/40",
         className
       )}
       {...props}
@@ -76,12 +73,15 @@ function PaginationPrevious({
 }) {
   return (
     <PaginationLink
-      aria-label="Ir para a página anterior"
+      aria-label="Página anterior"
       size={showLabel ? "sm" : "icon"}
-      className={cn("gap-1 text-xs", className)}
+      className={cn(
+        "size-11 sm:size-[26px] rounded-md border border-border bg-transparent hover:bg-muted/40 disabled:opacity-30 disabled:pointer-events-none flex items-center justify-center text-muted-foreground transition-colors cursor-pointer",
+        className
+      )}
       {...props}
     >
-      <ChevronLeft className="size-3.5" />
+      <ChevronLeft className="w-3 h-3" />
       {showLabel && <span>{label}</span>}
     </PaginationLink>
   )
@@ -98,13 +98,16 @@ function PaginationNext({
 }) {
   return (
     <PaginationLink
-      aria-label="Ir para a próxima página"
+      aria-label="Próxima página"
       size={showLabel ? "sm" : "icon"}
-      className={cn("gap-1 text-xs", className)}
+      className={cn(
+        "size-11 sm:size-[26px] rounded-md border border-border bg-transparent hover:bg-muted/40 disabled:opacity-30 disabled:pointer-events-none flex items-center justify-center text-muted-foreground transition-colors cursor-pointer",
+        className
+      )}
       {...props}
     >
       {showLabel && <span>{label}</span>}
-      <ChevronRight className="size-3.5" />
+      <ChevronRight className="w-3 h-3" />
     </PaginationLink>
   )
 }
@@ -117,11 +120,10 @@ function PaginationEllipsis({
     <span
       aria-hidden
       data-slot="pagination-ellipsis"
-      className={cn("flex size-8 items-center justify-center text-muted-foreground", className)}
+      className={cn("px-1 text-xs text-muted-foreground select-none flex items-center justify-center", className)}
       {...props}
     >
-      <MoreHorizontal className="size-3.5" />
-      <span className="sr-only">Mais páginas</span>
+      ...
     </span>
   )
 }
@@ -142,6 +144,7 @@ export interface DataTablePaginationProps {
   disabled?: boolean
   className?: string
   siblingCount?: number
+  formatSummary?: "of" | "de"
 }
 
 export function DataTablePagination({
@@ -152,16 +155,29 @@ export function DataTablePagination({
   pageSize,
   pageSizeOptions,
   onPageSizeChange,
-  itemLabel = "itens",
+  itemLabel,
   disabled = false,
   className,
   siblingCount = 1,
+  formatSummary = "of",
 }: DataTablePaginationProps) {
   const safePage = Math.max(1, Math.min(currentPage, Math.max(1, totalPages)))
   const safeTotalPages = Math.max(1, totalPages)
 
   const startIndex = pageSize ? (safePage - 1) * pageSize : 0
   const endIndex = pageSize && totalItems !== undefined ? Math.min(startIndex + pageSize, totalItems) : 0
+
+  const summaryText = React.useMemo(() => {
+    if (totalItems === undefined) return null
+    if (totalItems === 0) return formatSummary === "of" ? "0 of 0" : `0 de 0 ${itemLabel || "itens"}`
+    if (pageSize !== undefined) {
+      if (formatSummary === "of") {
+        return `${startIndex + 1} - ${endIndex} of ${totalItems}`
+      }
+      return `${startIndex + 1} - ${endIndex} de ${totalItems} ${itemLabel || "itens"}`
+    }
+    return `${totalItems} ${itemLabel || "itens"}`
+  }, [totalItems, pageSize, startIndex, endIndex, formatSummary, itemLabel])
 
   // Generates page list with ellipsis
   const pages = React.useMemo(() => {
@@ -200,36 +216,24 @@ export function DataTablePagination({
     <div
       data-slot="data-table-pagination"
       className={cn(
-        "flex w-full flex-col sm:flex-row items-center justify-between gap-3 text-xs text-muted-foreground",
+        "flex w-full flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 text-xs text-muted-foreground",
         className
       )}
     >
-      {/* Items Summary & Optional Page Size */}
-      <div className="flex items-center gap-3">
-        {totalItems !== undefined && pageSize !== undefined ? (
-          <span className="tabular-nums font-mono">
-            {totalItems > 0
-              ? `${startIndex + 1} - ${endIndex} de ${totalItems} ${itemLabel}`
-              : `0 de 0 ${itemLabel}`}
-          </span>
-        ) : totalItems !== undefined ? (
-          <span className="tabular-nums font-mono">
-            {totalItems} {itemLabel}
-          </span>
-        ) : null}
-
+      {/* Left: Page Size Selector */}
+      <div className="flex items-center gap-2">
         {pageSizeOptions && onPageSizeChange && pageSize && (
-          <div className="flex items-center gap-1.5 pl-2 border-l border-border">
-            <span>Linhas:</span>
+          <div className="flex items-center gap-2">
+            <span className="text-xs text-muted-foreground">Rows per page</span>
             <select
               value={pageSize}
               onChange={(e) => onPageSizeChange(Number(e.target.value))}
               disabled={disabled}
-              className="h-7 rounded-md border border-border bg-card px-2 text-xs font-medium text-foreground outline-none focus:ring-1 focus:ring-ring"
+              className="min-h-11 sm:h-[26px] px-2 bg-transparent border border-border rounded-md text-xs text-foreground flex items-center gap-1.5 hover:bg-muted/40 transition-colors cursor-pointer outline-none"
               aria-label="Quantidade de linhas por página"
             >
               {pageSizeOptions.map((opt) => (
-                <option key={opt} value={opt}>
+                <option key={opt} value={opt} className="bg-popover text-foreground">
                   {opt}
                 </option>
               ))}
@@ -238,18 +242,27 @@ export function DataTablePagination({
         )}
       </div>
 
-      {/* Pagination Controls */}
-      <div className="flex items-center gap-1">
-        <PaginationPrevious
-          disabled={disabled || safePage <= 1}
-          onClick={() => onPageChange(safePage - 1)}
-          className="disabled:opacity-40 disabled:cursor-not-allowed"
-        />
+      {/* Right: Summary & Pagination Controls */}
+      <div className="flex items-center justify-between sm:justify-end gap-3 sm:gap-4">
+        {summaryText && (
+          <span className="text-xs text-muted-foreground tabular-nums">
+            {summaryText}
+          </span>
+        )}
 
-        <div className="flex items-center gap-1">
+        <div className="flex items-center gap-1.5">
+          <PaginationPrevious
+            disabled={disabled || safePage <= 1}
+            onClick={() => onPageChange(safePage - 1)}
+          />
+
           {pages.map((item, idx) => {
             if (item === "ellipsis") {
-              return <PaginationEllipsis key={`ellipsis-${idx}`} />
+              return (
+                <span key={`ellipsis-${idx}`} className="px-1 text-xs text-muted-foreground select-none">
+                  ...
+                </span>
+              )
             }
             return (
               <PaginationLink
@@ -262,13 +275,12 @@ export function DataTablePagination({
               </PaginationLink>
             )
           })}
-        </div>
 
-        <PaginationNext
-          disabled={disabled || safePage >= safeTotalPages}
-          onClick={() => onPageChange(safePage + 1)}
-          className="disabled:opacity-40 disabled:cursor-not-allowed"
-        />
+          <PaginationNext
+            disabled={disabled || safePage >= safeTotalPages}
+            onClick={() => onPageChange(safePage + 1)}
+          />
+        </div>
       </div>
     </div>
   )

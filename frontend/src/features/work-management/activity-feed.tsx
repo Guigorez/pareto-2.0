@@ -4,6 +4,7 @@ import { useMemo, useState } from "react"
 import { CalendarClock, CheckCircle2, CircleAlert, Flag, History, Loader2, Pause, RefreshCw, ShieldAlert, Target, UserRound } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
+import { SegmentedControl } from "@/components/ui/segmented-control"
 import { cn } from "@/lib/utils"
 
 import { useWorkActivityFeed } from "./use-work-items"
@@ -84,29 +85,25 @@ export function ActivityFeed() {
   )
 
   return (
-    <section className="rounded-xl border border-border bg-card p-4 shadow-2xs">
+    <section className="rounded-xl border border-border bg-card p-4">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h2 className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-foreground"><History className="size-3.5 text-primary" /> Histórico operacional</h2>
           <p className="mt-1 text-[11px] text-muted-foreground">Bloqueios, foco, mudanças de prioridade e decisões recentes nos trabalhos que você pode visualizar.</p>
         </div>
-        <Button type="button" variant="ghost" size="icon-xs" onClick={() => feedQuery.refetch()} disabled={feedQuery.isFetching} aria-label="Atualizar histórico" className="size-10 md:size-7">
+        <Button type="button" variant="ghost" size="icon" onClick={() => feedQuery.refetch()} disabled={feedQuery.isFetching} aria-label="Atualizar histórico" className="size-8">
           <RefreshCw className={cn("size-3.5", feedQuery.isFetching && "animate-spin")} />
         </Button>
       </div>
 
-      <div className="mt-3 flex flex-wrap gap-1 rounded-lg border border-border bg-muted/30 p-1">
-        {FILTERS.map((option) => (
-          <button
-            key={option.id}
-            type="button"
-            onClick={() => setFilter(option.id)}
-            className={cn("min-h-10 flex-1 rounded-md px-2.5 py-1 text-[11px] font-medium transition-colors md:min-h-7 md:flex-none", filter === option.id ? "bg-card text-foreground shadow-2xs" : "text-muted-foreground hover:text-foreground")}
-            aria-pressed={filter === option.id}
-          >
-            {option.label}
-          </button>
-        ))}
+      <div className="mt-3">
+        <SegmentedControl
+          size="sm"
+          value={filter}
+          onChange={(val) => setFilter(val as ActivityFilter)}
+          items={FILTERS}
+          fullWidth
+        />
       </div>
 
       {feedQuery.isLoading ? (

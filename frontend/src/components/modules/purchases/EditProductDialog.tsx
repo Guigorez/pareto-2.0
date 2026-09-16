@@ -50,7 +50,7 @@ const LabeledInput = ({ label, className, unit, ...props }: LabeledInputProps) =
         )}
         <Input 
             className={cn(
-                "h-8 text-xs bg-background border-border rounded-md shadow-2xs font-medium focus-visible:ring-1 focus-visible:ring-primary", 
+                "h-8 text-xs bg-background border-border rounded-md font-medium focus-visible:ring-1 focus-visible:ring-primary", 
                 className
             )} 
             {...props} 
@@ -70,7 +70,7 @@ const LabeledSelect = ({ label, options, value, onChange, placeholder }: Labeled
     <div className="space-y-1 w-full">
         {label && <Label className="text-[11px] font-medium text-muted-foreground">{label}</Label>}
         <Select value={value} onValueChange={onChange}>
-            <SelectTrigger className="h-8 text-xs bg-background border-border rounded-md shadow-2xs font-medium">
+            <SelectTrigger className="h-8 text-xs bg-background border-border rounded-md font-medium">
                 <SelectValue placeholder={placeholder} />
             </SelectTrigger>
             <SelectContent className="text-xs">
@@ -314,7 +314,7 @@ export function EditProductDialog({ item, container, open, onOpenChange, onSucce
                             
                             <div className="lg:col-span-8 space-y-6">
                                 
-                                <div className="bg-card border border-border rounded-lg p-4 shadow-2xs space-y-3">
+                                <div className="bg-card border border-border rounded-lg p-4 space-y-3">
                                     <div className="flex items-center gap-2 pb-2 border-b border-border">
                                         <Tag className="w-3.5 h-3.5 text-muted-foreground" />
                                         <h3 className="text-xs font-semibold tracking-tight text-foreground font-display">
@@ -367,7 +367,7 @@ export function EditProductDialog({ item, container, open, onOpenChange, onSucce
                                     </div>
                                 </div>
 
-                                <div className="bg-card border border-border rounded-lg p-4 shadow-2xs space-y-4">
+                                <div className="bg-card border border-border rounded-lg p-4 space-y-4">
                                     <div className="flex items-center justify-between pb-2 border-b border-border">
                                         <div className="flex items-center gap-2">
                                             <Zap className="w-3.5 h-3.5 text-amber-500" />
@@ -383,7 +383,7 @@ export function EditProductDialog({ item, container, open, onOpenChange, onSucce
                                                 className={cn(
                                                     "px-2.5 py-0.5 text-[11px] font-medium rounded-md transition-all cursor-pointer",
                                                     formData.voltage_mode !== "dual"
-                                                        ? "bg-white text-foreground shadow-2xs border border-border/80 font-semibold"
+                                                        ? "bg-white text-foreground border border-border/80 font-semibold"
                                                         : "text-muted-foreground hover:text-foreground"
                                                 )}
                                             >
@@ -395,7 +395,7 @@ export function EditProductDialog({ item, container, open, onOpenChange, onSucce
                                                 className={cn(
                                                     "px-2.5 py-0.5 text-[11px] font-medium rounded-md transition-all cursor-pointer",
                                                     formData.voltage_mode === "dual"
-                                                        ? "bg-white text-foreground shadow-2xs border border-border/80 font-semibold"
+                                                        ? "bg-white text-foreground border border-border/80 font-semibold"
                                                         : "text-muted-foreground hover:text-foreground"
                                                 )}
                                             >
@@ -536,7 +536,7 @@ export function EditProductDialog({ item, container, open, onOpenChange, onSucce
                                     )}
                                 </div>
 
-                                <div className="bg-card border border-border rounded-lg p-4 shadow-2xs space-y-3">
+                                <div className="bg-card border border-border rounded-lg p-4 space-y-3">
                                     <div className="flex items-center gap-2 pb-2 border-b border-border">
                                         <Box className="w-3.5 h-3.5 text-muted-foreground" />
                                         <h3 className="text-xs font-semibold tracking-tight text-foreground font-display">
@@ -590,7 +590,7 @@ export function EditProductDialog({ item, container, open, onOpenChange, onSucce
                                     </div>
                                 </div>
 
-                                <div className="bg-card border border-border rounded-lg p-4 shadow-2xs space-y-3">
+                                <div className="bg-card border border-border rounded-lg p-4 space-y-3">
                                     <div className="flex items-center gap-2 pb-2 border-b border-border">
                                         <Building2 className="w-3.5 h-3.5 text-muted-foreground" />
                                         <h3 className="text-xs font-semibold tracking-tight text-foreground font-display">
@@ -631,7 +631,7 @@ export function EditProductDialog({ item, container, open, onOpenChange, onSucce
                             </div>
 
                             <div className="lg:col-span-4 sticky top-0 space-y-4">
-                                <div className="bg-card border border-border rounded-xl p-5 shadow-2xs space-y-4">
+                                <div className="bg-card border border-border rounded-xl p-5 space-y-4">
                                     
                                     <div className="flex items-center justify-between pb-3 border-b border-border">
                                         <h3 className="text-xs font-bold tracking-tight text-foreground font-display">
@@ -699,7 +699,7 @@ export function EditProductDialog({ item, container, open, onOpenChange, onSucce
                                         type="button"
                                         disabled={loading}
                                         onClick={handleSubmit}
-                                        className="w-full h-9 mt-2 text-xs font-semibold bg-zinc-900 text-white hover:bg-zinc-800 dark:bg-white dark:text-zinc-950 dark:hover:bg-zinc-100 rounded-lg shadow-2xs transition-all flex items-center justify-center gap-2 cursor-pointer"
+                                        className="w-full h-9 mt-2 text-xs font-semibold bg-zinc-900 text-white hover:bg-zinc-800 dark:bg-white dark:text-zinc-950 dark:hover:bg-zinc-100 rounded-lg transition-all flex items-center justify-center gap-2 cursor-pointer"
                                     >
                                         {loading ? (
                                             <>

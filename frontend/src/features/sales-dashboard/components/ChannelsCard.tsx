@@ -8,7 +8,7 @@ interface ChannelsCardProps {
 
 export function ChannelsCard({ channels }: ChannelsCardProps) {
     return (
-        <div className="flex flex-col border border-border rounded-lg bg-card overflow-hidden shadow-2xs min-w-0">
+        <div className="flex flex-col border border-border rounded-lg bg-card overflow-hidden min-w-0">
             {/* Header Bar */}
             <div className="px-4 py-3 sm:px-6 sm:py-4 flex items-center justify-between border-b border-border bg-muted/20">
                 <h3 className="text-sm font-semibold text-foreground tracking-tight">Canais</h3>

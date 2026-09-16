@@ -120,7 +120,7 @@ export function CreateOperationDialog({ open, onOpenChange }: CreateOperationDia
                 <div className="px-6 py-4.5 bg-muted/20 border-b border-border">
                     <DialogHeader>
                         <div className="flex items-center gap-2.5">
-                            <div className="w-8 h-8 rounded-lg bg-card border border-border flex items-center justify-center text-foreground shadow-2xs">
+                            <div className="w-8 h-8 rounded-lg bg-card border border-border flex items-center justify-center text-foreground">
                                 <Ship className="w-4 h-4" />
                             </div>
                             <div>
@@ -151,7 +151,7 @@ export function CreateOperationDialog({ open, onOpenChange }: CreateOperationDia
                                 onChange={(e) => setName(e.target.value)}
                                 required
                                 autoFocus
-                                className="h-9 text-xs bg-card border-border rounded-lg placeholder:text-muted-foreground focus-visible:ring-1 focus-visible:ring-primary/20 shadow-2xs font-medium"
+                                className="h-9 text-xs bg-card border-border rounded-lg placeholder:text-muted-foreground focus-visible:ring-1 focus-visible:ring-primary/20 font-medium"
                             />
                         </div>
                         <div className="sm:col-span-4 space-y-1.5">
@@ -163,7 +163,7 @@ export function CreateOperationDialog({ open, onOpenChange }: CreateOperationDia
                                 placeholder="Ex: #026"
                                 value={invoiceNumber}
                                 onChange={(e) => setInvoiceNumber(e.target.value)}
-                                className="h-9 text-xs font-mono bg-card border-border rounded-lg placeholder:text-muted-foreground/60 shadow-2xs font-bold"
+                                className="h-9 text-xs font-mono bg-card border-border rounded-lg placeholder:text-muted-foreground/60 font-bold"
                             />
                         </div>
                     </div>
@@ -175,10 +175,10 @@ export function CreateOperationDialog({ open, onOpenChange }: CreateOperationDia
                                 Tipo de Contêiner <span className="text-rose-500">*</span>
                             </Label>
                             <Select value={containerType} onValueChange={setContainerType}>
-                                <SelectTrigger className="h-9 text-xs bg-card border-border rounded-lg shadow-2xs">
+                                <SelectTrigger className="h-9 text-xs bg-card border-border rounded-lg">
                                     <SelectValue placeholder="Selecione o tipo" />
                                 </SelectTrigger>
-                                <SelectContent className="bg-popover border border-border shadow-md">
+                                <SelectContent className="bg-popover border border-border">
                                     {CONTAINER_TYPES.map((type) => (
                                         <SelectItem key={type.id} value={type.id} className="text-xs">
                                             {type.label}
@@ -201,7 +201,7 @@ export function CreateOperationDialog({ open, onOpenChange }: CreateOperationDia
                                     value={exchangeRate}
                                     onChange={(e) => setExchangeRate(e.target.value)}
                                     placeholder="5.60"
-                                    className="h-9 pl-9 text-xs font-mono bg-card border-border rounded-lg placeholder:text-muted-foreground shadow-2xs font-medium"
+                                    className="h-9 pl-9 text-xs font-mono bg-card border-border rounded-lg placeholder:text-muted-foreground font-medium"
                                 />
                             </div>
                         </div>
@@ -218,7 +218,7 @@ export function CreateOperationDialog({ open, onOpenChange }: CreateOperationDia
                                 placeholder="Ningbo (CN)"
                                 value={dispatchPort}
                                 onChange={(e) => setDispatchPort(e.target.value)}
-                                className="h-9 text-xs bg-card border-border rounded-lg placeholder:text-muted-foreground/60 shadow-2xs font-medium"
+                                className="h-9 text-xs bg-card border-border rounded-lg placeholder:text-muted-foreground/60 font-medium"
                             />
                         </div>
 
@@ -231,7 +231,7 @@ export function CreateOperationDialog({ open, onOpenChange }: CreateOperationDia
                                 placeholder="Ex: CD Itajaí (SC)"
                                 value={dispatchDestination}
                                 onChange={(e) => setDispatchDestination(e.target.value)}
-                                className="h-9 text-xs bg-card border-border rounded-lg placeholder:text-muted-foreground/60 shadow-2xs font-medium"
+                                className="h-9 text-xs bg-card border-border rounded-lg placeholder:text-muted-foreground/60 font-medium"
                             />
                         </div>
                     </div>
@@ -247,7 +247,7 @@ export function CreateOperationDialog({ open, onOpenChange }: CreateOperationDia
                                 placeholder="Ex: Allog, GNH, DHL"
                                 value={dispatchCompany}
                                 onChange={(e) => setDispatchCompany(e.target.value)}
-                                className="h-9 text-xs bg-card border-border rounded-lg placeholder:text-muted-foreground/60 shadow-2xs font-medium"
+                                className="h-9 text-xs bg-card border-border rounded-lg placeholder:text-muted-foreground/60 font-medium"
                             />
                         </div>
 
@@ -256,10 +256,10 @@ export function CreateOperationDialog({ open, onOpenChange }: CreateOperationDia
                                 Incoterm
                             </Label>
                             <Select value={incoterm} onValueChange={setIncoterm}>
-                                <SelectTrigger className="h-9 text-xs bg-card border-border rounded-lg shadow-2xs">
+                                <SelectTrigger className="h-9 text-xs bg-card border-border rounded-lg">
                                     <SelectValue placeholder="Selecione o incoterm" />
                                 </SelectTrigger>
-                                <SelectContent className="bg-popover border border-border shadow-md">
+                                <SelectContent className="bg-popover border border-border">
                                     {INCOTERMS.map((inc) => (
                                         <SelectItem key={inc.id} value={inc.id} className="text-xs">
                                             {inc.label}
@@ -281,7 +281,7 @@ export function CreateOperationDialog({ open, onOpenChange }: CreateOperationDia
                             value={description}
                             onChange={(e) => setDescription(e.target.value)}
                             rows={2}
-                            className="text-xs bg-card border-border rounded-lg placeholder:text-muted-foreground resize-none shadow-2xs font-medium"
+                            className="text-xs bg-card border-border rounded-lg placeholder:text-muted-foreground resize-none font-medium"
                         />
                     </div>
 
@@ -301,7 +301,7 @@ export function CreateOperationDialog({ open, onOpenChange }: CreateOperationDia
                             type="submit"
                             size="sm"
                             disabled={loading}
-                            className="h-8 px-4 text-xs font-semibold bg-zinc-900 text-white hover:bg-zinc-800 dark:bg-white dark:text-zinc-950 dark:hover:bg-zinc-100 rounded-lg shadow-2xs flex items-center gap-1.5 cursor-pointer transition-colors"
+                            className="h-8 px-4 text-xs font-semibold bg-zinc-900 text-white hover:bg-zinc-800 dark:bg-white dark:text-zinc-950 dark:hover:bg-zinc-100 rounded-lg flex items-center gap-1.5 cursor-pointer transition-colors"
                         >
                             {loading ? (
                                 <>

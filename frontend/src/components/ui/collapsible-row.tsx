@@ -24,11 +24,25 @@ export function CollapsibleRow({
   duration = 0.22,
 }: CollapsibleRowProps) {
   const shouldReduceMotion = useReducedMotion()
+  const [isMounted, setIsMounted] = React.useState(isExpanded)
+
+  React.useEffect(() => {
+    if (isExpanded) {
+      setIsMounted(true)
+    }
+  }, [isExpanded])
+
+  if (!isMounted && !isExpanded) {
+    return null
+  }
 
   return (
-    <tr className={cn("border-0 p-0", className)}>
-      <td colSpan={colSpan} className={cn("p-0 border-0", tdClassName)}>
-        <AnimatePresence initial={false}>
+    <tr className={cn("border-0 p-0 m-0", className)}>
+      <td colSpan={colSpan} className="p-0 border-0 m-0">
+        <AnimatePresence
+          initial={false}
+          onExitComplete={() => setIsMounted(false)}
+        >
           {isExpanded && (
             <motion.div
               initial={
@@ -60,7 +74,7 @@ export function CollapsibleRow({
               }
               className="overflow-hidden"
             >
-              <div className={cn("w-full", contentClassName)}>
+              <div className={cn("w-full", tdClassName, contentClassName)}>
                 {children}
               </div>
             </motion.div>

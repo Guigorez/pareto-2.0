@@ -171,13 +171,11 @@ export default function MarketplacePage() {
         subtitle="Audite extratos, identifique lacunas e acompanhe a rentabilidade por canal."
         actions={
           <div className="flex items-center gap-2 flex-wrap shrink-0">
-            <div className="flex items-center bg-background border border-border rounded-lg p-0.5 shadow-2xs">
-              <SmartMonthPicker
-                value={selectedDate}
-                onChange={(d) => setSelectedDate(d)}
-                appearance="action"
-              />
-            </div>
+            <SmartMonthPicker
+              value={selectedDate}
+              onChange={(d) => setSelectedDate(d)}
+              appearance="action"
+            />
           </div>
         }
       />
@@ -253,11 +251,11 @@ export default function MarketplacePage() {
                 return (
                   <div 
                     key={mk.marketplace} 
-                    className="space-y-4 rounded-lg border border-border bg-card p-5 shadow-2xs transition-all hover:border-border/80"
+                    className="space-y-4 rounded-lg border border-border bg-card p-5 transition-all hover:border-border/80"
                   >
                     <div className="flex justify-between items-start">
                       <div className="flex items-center gap-2.5">
-                        <div className={cn("w-8 h-8 rounded-lg flex items-center justify-center font-bold text-xs shadow-2xs border", style.bg, style.border, style.color)}>
+                        <div className={cn("w-8 h-8 rounded-lg flex items-center justify-center font-bold text-xs border", style.bg, style.border, style.color)}>
                           <Store className="w-4 h-4" />
                         </div>
                         <div>
@@ -296,7 +294,7 @@ export default function MarketplacePage() {
               })}
 
               {(!summaryData || summaryData.length === 0) && (
-                <div className="col-span-full rounded-lg border border-border bg-card p-12 text-center text-muted-foreground shadow-2xs">
+                <div className="col-span-full rounded-lg border border-border bg-card p-12 text-center text-muted-foreground">
                   <Store className="w-8 h-8 mx-auto text-muted-foreground/50 mb-2" />
                   <p className="text-xs font-semibold">Nenhum dado consolidado encontrado para o período de {format(selectedDate, "MMMM 'de' yyyy", { locale: ptBR })}.</p>
                   <p className="text-[11px] text-muted-foreground mt-1">Faça o upload do extrato na aba &quot;Auditoria &amp; Consolidação&quot;.</p>
@@ -312,7 +310,7 @@ export default function MarketplacePage() {
         <div className="space-y-6 animate-page-enter">
           
           {/* Upload Dropzone & Extrato Processado Hero */}
-          <div className="flex flex-col overflow-hidden rounded-lg border border-border bg-card shadow-2xs md:flex-row">
+          <div className="flex flex-col overflow-hidden rounded-lg border border-border bg-card md:flex-row">
             
             {/* Upload Drag & Drop Area */}
             <div 
@@ -334,7 +332,7 @@ export default function MarketplacePage() {
                 onChange={(e) => e.target.files?.[0] && handleFile(e.target.files[0])} 
               />
               
-              <div className="mb-3 flex size-12 items-center justify-center rounded-lg border border-border bg-muted/40 text-foreground shadow-2xs">
+              <div className="mb-3 flex size-12 items-center justify-center rounded-lg border border-border bg-muted/40 text-foreground">
                 {isUploading ? (
                   <Spinner size="md" variant="primary" />
                 ) : (
@@ -394,10 +392,10 @@ export default function MarketplacePage() {
                     Arquivo: {lastResult.original_filename}
                   </span>
                   <Button
-                    size="action"
+                    size="sm"
                     disabled={isConfirming || !canConfirmMarketplace}
                     onClick={handleConsolidate}
-                    className="px-3 text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg shadow-2xs gap-1.5 cursor-pointer"
+                    className="px-3 text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg gap-1.5 cursor-pointer"
                   >
                     {isConfirming ? <Spinner size="xs" variant="inverted" /> : <ShieldCheck className="w-3.5 h-3.5" />}
                     <span>Confirmar Consolidação</span>
@@ -487,7 +485,7 @@ export default function MarketplacePage() {
                         placeholder="Filtrar produtos..."
                         value={searchTableQuery}
                         onChange={(e) => setSearchTableQuery(e.target.value)}
-                        className="h-9 min-h-9 max-sm:h-11 max-sm:min-h-11 w-full sm:w-48 pl-8 pr-7 text-xs bg-card border-border shadow-2xs"
+                        className="h-8 min-h-8 max-sm:h-10 max-sm:min-h-10 w-full sm:w-48 pl-8 pr-7 text-xs bg-card border-border"
                       />
                       {searchTableQuery && (
                         <button onClick={() => setSearchTableQuery("")} className="absolute right-2 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground cursor-pointer">
@@ -647,7 +645,7 @@ export default function MarketplacePage() {
 
               {/* Right Column (4 cols): Health Panel */}
               <div className="lg:col-span-4 space-y-4">
-                <div className="space-y-5 rounded-lg border border-border bg-card p-5 shadow-2xs">
+                <div className="space-y-5 rounded-lg border border-border bg-card p-5">
                   <div className="flex items-center justify-between pb-3 border-b border-border">
                     <h3 className="font-bold text-xs uppercase tracking-wider text-foreground flex items-center gap-2">
                       <ShieldCheck className="w-4 h-4 text-emerald-600" />

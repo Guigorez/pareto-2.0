@@ -83,13 +83,13 @@ export function DateRangeFilter() {
     }, [date])
 
     return (
-        <div className="flex items-center gap-1 bg-card p-1 rounded-lg shadow-2xs border border-border h-9 shrink-0">
+        <div className="flex items-center gap-1 bg-card p-1 rounded-lg border border-border h-9 shrink-0">
             <button
                 onClick={setToday}
                 className={cn(
                     "px-3 h-7 text-[11px] font-bold uppercase tracking-tight rounded-md transition-all duration-200 cursor-pointer",
                     isToday
-                        ? "bg-primary text-primary-foreground shadow-xs"
+                        ? "bg-primary text-primary-foreground"
                         : "text-muted-foreground hover:text-foreground hover:bg-muted/60"
                 )}
             >
@@ -101,7 +101,7 @@ export function DateRangeFilter() {
                 className={cn(
                     "px-3 h-7 text-[11px] font-bold uppercase tracking-tight rounded-md transition-all duration-200 cursor-pointer",
                     isYesterday
-                        ? "bg-primary text-primary-foreground shadow-xs"
+                        ? "bg-primary text-primary-foreground"
                         : "text-muted-foreground hover:text-foreground hover:bg-muted/60"
                 )}
             >
@@ -113,7 +113,7 @@ export function DateRangeFilter() {
                 className={cn(
                     "px-3 h-7 text-[11px] font-bold uppercase tracking-tight rounded-md transition-all duration-200 cursor-pointer",
                     isCurrentMonth
-                        ? "bg-primary text-primary-foreground shadow-xs"
+                        ? "bg-primary text-primary-foreground"
                         : "text-muted-foreground hover:text-foreground hover:bg-muted/60"
                 )}
             >
@@ -126,7 +126,7 @@ export function DateRangeFilter() {
                         className={cn(
                             "px-3 h-7 text-[11px] font-bold uppercase tracking-tight rounded-md transition-all duration-200 flex items-center gap-2 cursor-pointer",
                             (!isToday && !isYesterday && !isCurrentMonth)
-                                ? "bg-primary text-primary-foreground shadow-xs"
+                                ? "bg-primary text-primary-foreground"
                                 : "text-muted-foreground hover:text-foreground hover:bg-muted/60"
                         )}
                     >

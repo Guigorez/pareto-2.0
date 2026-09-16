@@ -387,7 +387,7 @@ export function EditDatesDialog({
                     <DialogHeader>
                         <div className="flex items-center justify-between">
                             <div className="flex items-center gap-3">
-                                <div className="w-9 h-9 rounded-lg bg-card border border-border flex items-center justify-center text-foreground shadow-2xs">
+                                <div className="w-9 h-9 rounded-lg bg-card border border-border flex items-center justify-center text-foreground">
                                     <Sliders className="w-4 h-4 text-foreground" />
                                 </div>
                                 <div>
@@ -407,7 +407,7 @@ export function EditDatesDialog({
                 <div className="p-6 space-y-6 max-h-[75vh] overflow-y-auto no-scrollbar">
                     
                     {/* ── Live Interactive Gantt Ribbon Preview ── */}
-                    <div className="bg-muted/30 border border-border rounded-xl p-4 space-y-3 shadow-2xs">
+                    <div className="bg-muted/30 border border-border rounded-xl p-4 space-y-3">
                         
                         <div className="flex items-center justify-between flex-wrap gap-2 text-xs">
                             <div className="flex items-center gap-2">
@@ -425,7 +425,7 @@ export function EditDatesDialog({
                         </div>
 
                         {/* Visual Segmented Ribbon */}
-                        <div className="w-full h-8 rounded-lg border border-border overflow-hidden flex shadow-2xs">
+                        <div className="w-full h-8 rounded-lg border border-border overflow-hidden flex">
                             {phaseTimeline.map(seg => (
                                 <div
                                     key={seg.config.id}
@@ -436,7 +436,7 @@ export function EditDatesDialog({
                                     )}
                                     title={`${seg.config.label}: ${seg.durationDays} dias (${formatDisplayDate(seg.startDate)} até ${formatDisplayDate(seg.endDate)})`}
                                 >
-                                    <span className="truncate px-1 drop-shadow-xs">
+                                    <span className="truncate px-1">
                                         {seg.durationDays}d
                                     </span>
                                 </div>
@@ -453,21 +453,21 @@ export function EditDatesDialog({
                                 <button
                                     type="button"
                                     onClick={() => applyPreset('standard')}
-                                    className="px-2.5 py-1 rounded-md text-[11px] font-medium bg-card border border-border hover:bg-muted text-foreground transition-all cursor-pointer shadow-2xs"
+                                    className="px-2.5 py-1 rounded-md text-[11px] font-medium bg-card border border-border hover:bg-muted text-foreground transition-all cursor-pointer"
                                 >
                                     🚢 Padrão China (45d + 45d)
                                 </button>
                                 <button
                                     type="button"
                                     onClick={() => applyPreset('fast')}
-                                    className="px-2.5 py-1 rounded-md text-[11px] font-medium bg-card border border-border hover:bg-muted text-foreground transition-all cursor-pointer shadow-2xs"
+                                    className="px-2.5 py-1 rounded-md text-[11px] font-medium bg-card border border-border hover:bg-muted text-foreground transition-all cursor-pointer"
                                 >
                                     ⚡ Fast-track (20d + 35d)
                                 </button>
                                 <button
                                     type="button"
                                     onClick={() => applyPreset('spot')}
-                                    className="px-2.5 py-1 rounded-md text-[11px] font-medium bg-card border border-border hover:bg-muted text-foreground transition-all cursor-pointer shadow-2xs"
+                                    className="px-2.5 py-1 rounded-md text-[11px] font-medium bg-card border border-border hover:bg-muted text-foreground transition-all cursor-pointer"
                                 >
                                     📦 Carga Pronta Spot
                                 </button>
@@ -477,7 +477,7 @@ export function EditDatesDialog({
                     </div>
 
                     {/* ── Start Date Selector ── */}
-                    <div className="bg-card border border-border p-3.5 rounded-lg flex items-center justify-between gap-4 shadow-2xs">
+                    <div className="bg-card border border-border p-3.5 rounded-lg flex items-center justify-between gap-4">
                         <div className="flex items-center gap-2.5">
                             <div className="w-8 h-8 rounded-lg bg-primary/10 text-primary flex items-center justify-center">
                                 <Calendar className="w-4 h-4" />
@@ -491,7 +491,7 @@ export function EditDatesDialog({
                             type="date"
                             value={startDate}
                             onChange={(e) => setStartDate(e.target.value)}
-                            className="h-8 px-3 text-xs font-mono font-bold bg-background border border-border rounded-lg shadow-2xs focus:ring-1 focus:ring-primary outline-none"
+                            className="h-8 px-3 text-xs font-mono font-bold bg-background border border-border rounded-lg focus:ring-1 focus:ring-primary outline-none"
                         />
                     </div>
 
@@ -515,13 +515,13 @@ export function EditDatesDialog({
                                 return (
                                     <div 
                                         key={seg.config.id}
-                                        className="bg-card border border-border hover:border-zinc-300 dark:hover:border-zinc-700 p-3 rounded-lg space-y-2 transition-all shadow-2xs"
+                                        className="bg-card border border-border hover:border-zinc-300 dark:hover:border-zinc-700 p-3 rounded-lg space-y-2 transition-all"
                                     >
                                         <div className="flex items-center justify-between gap-3">
                                             {/* Phase Header */}
                                             <div className="flex items-center gap-2 min-w-0">
                                                 <div 
-                                                    className="w-6 h-6 rounded-md flex items-center justify-center text-white shrink-0 shadow-2xs"
+                                                    className="w-6 h-6 rounded-md flex items-center justify-center text-white shrink-0"
                                                     style={{ backgroundColor: seg.config.colorHex }}
                                                 >
                                                     <Icon className="w-3.5 h-3.5" />
@@ -542,7 +542,7 @@ export function EditDatesDialog({
                                                     <button
                                                         type="button"
                                                         onClick={() => handleDurationChange(seg.config.id, -1)}
-                                                        className="w-6 h-6 rounded bg-card hover:bg-muted border border-border flex items-center justify-center text-xs font-bold text-foreground cursor-pointer shadow-2xs"
+                                                        className="w-6 h-6 rounded bg-card hover:bg-muted border border-border flex items-center justify-center text-xs font-bold text-foreground cursor-pointer"
                                                     >
                                                         <Minus className="w-3 h-3" />
                                                     </button>
@@ -552,7 +552,7 @@ export function EditDatesDialog({
                                                     <button
                                                         type="button"
                                                         onClick={() => handleDurationChange(seg.config.id, 1)}
-                                                        className="w-6 h-6 rounded bg-card hover:bg-muted border border-border flex items-center justify-center text-xs font-bold text-foreground cursor-pointer shadow-2xs"
+                                                        className="w-6 h-6 rounded bg-card hover:bg-muted border border-border flex items-center justify-center text-xs font-bold text-foreground cursor-pointer"
                                                     >
                                                         <Plus className="w-3 h-3" />
                                                     </button>
@@ -581,7 +581,7 @@ export function EditDatesDialog({
                     </div>
 
                     {/* ── Financial Milestones Synchronization ── */}
-                    <div className="space-y-3 bg-muted/20 border border-border p-4 rounded-xl shadow-2xs">
+                    <div className="space-y-3 bg-muted/20 border border-border p-4 rounded-xl">
                         <div className="flex items-center justify-between">
                             <div className="flex items-center gap-2">
                                 <DollarSign className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
@@ -609,7 +609,7 @@ export function EditDatesDialog({
                                     value={dateP1}
                                     onChange={(e) => setDateP1(e.target.value)}
                                     disabled={syncFinancial}
-                                    className="w-full h-8 text-xs bg-card border border-border rounded-lg px-2.5 font-mono shadow-2xs disabled:opacity-70"
+                                    className="w-full h-8 text-xs bg-card border border-border rounded-lg px-2.5 font-mono disabled:opacity-70"
                                 />
                             </div>
 
@@ -620,7 +620,7 @@ export function EditDatesDialog({
                                     value={dateP2}
                                     onChange={(e) => setDateP2(e.target.value)}
                                     disabled={syncFinancial}
-                                    className="w-full h-8 text-xs bg-card border border-border rounded-lg px-2.5 font-mono shadow-2xs disabled:opacity-70"
+                                    className="w-full h-8 text-xs bg-card border border-border rounded-lg px-2.5 font-mono disabled:opacity-70"
                                 />
                             </div>
 
@@ -631,7 +631,7 @@ export function EditDatesDialog({
                                     value={dateNac}
                                     onChange={(e) => setDateNac(e.target.value)}
                                     disabled={syncFinancial}
-                                    className="w-full h-8 text-xs bg-card border border-border rounded-lg px-2.5 font-mono shadow-2xs disabled:opacity-70"
+                                    className="w-full h-8 text-xs bg-card border border-border rounded-lg px-2.5 font-mono disabled:opacity-70"
                                 />
                             </div>
                         </div>
@@ -652,7 +652,7 @@ export function EditDatesDialog({
                             size="sm"
                             onClick={() => onOpenChange(false)}
                             disabled={isSaving}
-                            className="h-8 text-xs font-medium bg-card border-border hover:bg-muted text-foreground cursor-pointer rounded-lg shadow-2xs"
+                            className="h-8 text-xs font-medium bg-card border-border hover:bg-muted text-foreground cursor-pointer rounded-lg"
                         >
                             Cancelar
                         </Button>
@@ -661,7 +661,7 @@ export function EditDatesDialog({
                             size="sm"
                             onClick={handleSave}
                             disabled={isSaving}
-                            className="h-8 px-4 text-xs font-semibold bg-zinc-900 text-white hover:bg-zinc-800 dark:bg-white dark:text-zinc-950 dark:hover:bg-zinc-100 rounded-lg shadow-2xs gap-1.5 cursor-pointer transition-colors"
+                            className="h-8 px-4 text-xs font-semibold bg-zinc-900 text-white hover:bg-zinc-800 dark:bg-white dark:text-zinc-950 dark:hover:bg-zinc-100 rounded-lg gap-1.5 cursor-pointer transition-colors"
                         >
                             {isSaving ? (
                                 <>

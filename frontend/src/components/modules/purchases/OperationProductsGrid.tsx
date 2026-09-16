@@ -80,7 +80,7 @@ export function OperationProductsGrid({ operation, selectedContainer, onAddProdu
                     {onAddProductClick && !isDefinitiveMode ? (
                         <div 
                             onClick={onAddProductClick}
-                            className="bg-slate-50 border-2 border-dashed border-slate-300 rounded-xl p-5 flex flex-col items-center justify-center gap-2 hover:border-slate-400 hover:bg-slate-100 transition-colors cursor-pointer min-h-[140px] text-slate-500 hover:text-slate-700 shadow-sm"
+                            className="bg-slate-50 border-2 border-dashed border-slate-300 rounded-xl p-5 flex flex-col items-center justify-center gap-2 hover:border-slate-400 hover:bg-slate-100 transition-colors cursor-pointer min-h-[140px] text-slate-500 hover:text-slate-700"
                         >
                             <span className="text-2xl font-light mb-1">+</span>
                             <span className="text-sm font-medium">Adicionar Produto</span>
@@ -109,7 +109,7 @@ export function OperationProductsGrid({ operation, selectedContainer, onAddProdu
                     const ocupacao = volume > 0 ? (volume / containerCapacity) * 100 : 0;
                     
                     return (
-                        <div key={index} className="bg-white border border-slate-200 rounded-xl p-5 flex flex-col gap-3 hover:border-slate-300 transition-all shadow-sm relative overflow-hidden group">
+                        <div key={index} className="bg-white border border-slate-200 rounded-xl p-5 flex flex-col gap-3 hover:border-slate-300 transition-all relative overflow-hidden group">
                             {/* Product Image Full Background Effect */}
                             {item.photo_url && (
                                 <div className="absolute right-0 top-0 bottom-0 w-2/3 pointer-events-none overflow-hidden flex items-center justify-end z-0">
@@ -217,7 +217,7 @@ export function OperationProductsGrid({ operation, selectedContainer, onAddProdu
                 {onAddProductClick && !isDefinitiveMode && (
                     <div 
                         onClick={onAddProductClick}
-                        className="bg-slate-50 border-2 border-dashed border-slate-300 rounded-xl p-5 flex flex-col items-center justify-center gap-2 hover:border-slate-400 hover:bg-slate-100 transition-colors cursor-pointer min-h-[140px] text-slate-500 hover:text-slate-700 shadow-sm"
+                        className="bg-slate-50 border-2 border-dashed border-slate-300 rounded-xl p-5 flex flex-col items-center justify-center gap-2 hover:border-slate-400 hover:bg-slate-100 transition-colors cursor-pointer min-h-[140px] text-slate-500 hover:text-slate-700"
                     >
                         <span className="text-2xl font-light mb-1">+</span>
                         <span className="text-sm font-medium">Adicionar Produto</span>

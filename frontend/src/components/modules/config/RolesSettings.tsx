@@ -154,7 +154,7 @@ export function RolesSettings() {
                     <h2 className="text-xl font-semibold text-slate-900 tracking-tight">Funções e Permissões</h2>
                     <p className="text-sm text-slate-500 mt-1">Configure o nível de acesso e controle para proteger os recursos do sistema.</p>
                 </div>
-                <Button onClick={() => setIsCreating(true)} className="gap-2" disabled={isCreating}>
+                <Button onClick={() => setIsCreating(true)} size="sm" className="gap-2 h-8" disabled={isCreating}>
                     <Plus className="h-4 w-4" />
                     Nova Função
                 </Button>
@@ -167,17 +167,17 @@ export function RolesSettings() {
                         <div className="flex items-end gap-4">
                             <div className="flex-1 space-y-2">
                                 <Label className="text-sm font-semibold">{t('settingsModules.roles.roleName')}</Label>
-                                <Input value={newRoleName} onChange={(e) => setNewRoleName(e.target.value)} placeholder="Ex: Gerente de Vendas" className="bg-white" autoFocus />
+                                <Input value={newRoleName} onChange={(e) => setNewRoleName(e.target.value)} placeholder="Ex: Gerente de Vendas" className="bg-white h-8 text-xs" autoFocus />
                             </div>
                             <div className="flex-1 space-y-2">
                                 <Label className="text-sm font-semibold">Descrição (opcional)</Label>
-                                <Input value={newRoleDesc} onChange={(e) => setNewRoleDesc(e.target.value)} placeholder="Ex: Acesso total ao módulo de vendas" className="bg-white" />
+                                <Input value={newRoleDesc} onChange={(e) => setNewRoleDesc(e.target.value)} placeholder="Ex: Acesso total ao módulo de vendas" className="bg-white h-8 text-xs" />
                             </div>
-                            <Button onClick={handleCreateRole} disabled={createRole.isPending} className="gap-2">
+                            <Button onClick={handleCreateRole} disabled={createRole.isPending} size="sm" className="gap-2 h-8">
                                 {createRole.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Plus className="h-4 w-4" />}
                                 Criar
                             </Button>
-                            <Button variant="ghost" onClick={() => setIsCreating(false)} size="icon"><X className="h-4 w-4" /></Button>
+                            <Button variant="ghost" onClick={() => setIsCreating(false)} size="icon" className="h-8 w-8"><X className="h-4 w-4" /></Button>
                         </div>
                     </CardContent>
                 </Card>
@@ -200,8 +200,8 @@ export function RolesSettings() {
                             className={cn(
                                 "w-full text-left px-4 py-3 rounded-lg border transition-all group cursor-pointer",
                                 selectedRoleId === role.id
-                                    ? "bg-primary text-white border-primary shadow-md shadow-primary/20"
-                                    : "bg-white border-slate-200 hover:border-slate-300 hover:shadow-sm"
+                                    ? "bg-primary text-white border-primary"
+                                    : "bg-white border-slate-200 hover:border-slate-300"
                             )}
                         >
                             <div className="flex items-center justify-between">
@@ -243,15 +243,15 @@ export function RolesSettings() {
                                         <CardDescription>{selectedRole.description || "Gerencie o acesso desta função"}</CardDescription>
                                     </div>
                                     <div className="flex gap-2">
-                                        <Button variant="outline" size="sm" onClick={() => handleDeleteRole(selectedRole.id)}>
-                                            <Trash2 className="h-4 w-4 text-red-500 mr-2" />
-                                            Excluir
-                                        </Button>
-                                        <Button onClick={handleSavePermissions} disabled={!hasChanges || updatePermissions.isPending}>
-                                            {updatePermissions.isPending ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : <Save className="h-4 w-4 mr-2" />}
-                                            Salvar Alterações
-                                        </Button>
-                                    </div>
+                                         <Button variant="outline" size="sm" onClick={() => handleDeleteRole(selectedRole.id)} className="h-8">
+                                             <Trash2 className="h-4 w-4 text-red-500 mr-2" />
+                                             Excluir
+                                         </Button>
+                                         <Button size="sm" onClick={handleSavePermissions} disabled={!hasChanges || updatePermissions.isPending} className="h-8">
+                                             {updatePermissions.isPending ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : <Save className="h-4 w-4 mr-2" />}
+                                             Salvar Alterações
+                                         </Button>
+                                     </div>
                                 </div>
                             </CardHeader>
                             <CardContent className="h-[600px] overflow-y-auto pr-6 pt-2">
@@ -264,7 +264,7 @@ export function RolesSettings() {
                                         }).length
 
                                         return (
-                                            <div key={moduleName} className="border rounded-lg overflow-hidden bg-white shadow-sm">
+                                            <div key={moduleName} className="border rounded-lg overflow-hidden bg-white">
                                                 <button
                                                     onClick={() => toggleModule(moduleName)}
                                                     className={cn(

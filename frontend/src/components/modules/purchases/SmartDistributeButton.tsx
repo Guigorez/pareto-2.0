@@ -204,7 +204,7 @@ export function SmartDistributeButton({ operation, containers, containerType, on
                                 e.preventDefault();
                                 handleDistribute();
                             }}
-                            className="bg-amber-600 text-white hover:bg-amber-700 rounded-lg font-bold h-10 px-6 transition-colors shadow-md shadow-amber-100"
+                            className="bg-amber-600 text-white hover:bg-amber-700 rounded-lg font-bold h-10 px-6 transition-colors shadow-amber-100"
                         >
                             Sim, Otimizar
                         </AlertDialogAction>

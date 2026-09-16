@@ -68,7 +68,7 @@ export function ShadowAccuracyViewer() {
   return (
     <div className="space-y-6">
       {/* ── Header Toolbar ── */}
-      <div className="bg-card p-4 rounded-lg border border-border shadow-2xs space-y-4">
+      <div className="bg-card p-4 rounded-lg border border-border space-y-4">
         <div className="flex items-center justify-between flex-wrap gap-4 border-b border-border/60 pb-3">
           <div className="flex items-center gap-2">
             <div className="p-1.5 rounded-md bg-primary/10 text-primary">
@@ -223,7 +223,7 @@ export function ShadowAccuracyViewer() {
       </div>
 
       {/* ── Per-SKU Accuracy Breakdown Table ── */}
-      <div className="bg-card rounded-lg border border-border shadow-2xs overflow-hidden">
+      <div className="bg-card rounded-lg border border-border overflow-hidden">
         <div className="p-4 border-b border-border/60 flex items-center justify-between">
           <div className="flex items-center gap-2">
             <Layers className="w-4 h-4 text-primary" />

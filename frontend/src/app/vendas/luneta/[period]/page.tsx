@@ -211,7 +211,7 @@ export default function GoalsPage({ params }: GoalsPageProps) {
                         setSelectedMonth(val)
                         router.push(`/vendas/luneta/${val}`)
                     }}>
-                        <SelectTrigger className="w-40 shadow-2xs">
+                        <SelectTrigger className="w-40">
                             <Calendar className="h-3.5 w-3.5 mr-2 text-muted-foreground" />
                             <SelectValue placeholder="Selecione o mês" />
                         </SelectTrigger>
@@ -221,7 +221,7 @@ export default function GoalsPage({ params }: GoalsPageProps) {
                             ))}
                         </SelectContent>
                     </Select>
-                    <Button variant="outline" size="action" onClick={() => router.push("/vendas/luneta")} className="shadow-2xs">
+                    <Button variant="outline" size="sm" onClick={() => router.push("/vendas/luneta")} className="">
                         Voltar para Lista
                     </Button>
                 </div>
@@ -323,7 +323,7 @@ export default function GoalsPage({ params }: GoalsPageProps) {
                                 size="sm"
                                 onClick={() => setPage(prev => Math.max(1, prev - 1))}
                                 disabled={page === 1}
-                                className="min-h-11 md:min-h-0 md:h-8"
+                                className="h-8 text-xs"
                             >
                                 Anterior
                             </Button>
@@ -333,12 +333,12 @@ export default function GoalsPage({ params }: GoalsPageProps) {
                                 size="sm"
                                 onClick={() => setPage(prev => Math.min(totalPages, prev + 1))}
                                 disabled={page === totalPages}
-                                className="min-h-11 md:min-h-0 md:h-8"
+                                className="h-8 text-xs"
                             >
                                 Proxima
                             </Button>
                         </div>
-                        <Button size="sm" disabled={selectedCount === 0 || isSaving} onClick={handleContinue} className="min-h-11 md:min-h-0 md:h-8">
+                        <Button size="sm" disabled={selectedCount === 0 || isSaving} onClick={handleContinue} className="h-8 text-xs">
                             {isSaving ? "Salvando rascunho..." : "Continuar para Meta Semanal"}
                         </Button>
                     </div>

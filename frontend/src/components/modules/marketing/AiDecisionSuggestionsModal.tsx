@@ -802,7 +802,7 @@ export function AiDecisionSuggestionsModal({
 
                       <div
                         className={cn(
-                          "w-9 h-9 rounded-xl flex items-center justify-center transition-all duration-200 border shadow-2xs",
+                          "w-9 h-9 rounded-xl flex items-center justify-center transition-all duration-200 border",
                           isCurrent
                             ? cn(agent.activeBg, "scale-105 ring-2 ring-primary/20")
                             : isPast
@@ -856,7 +856,7 @@ export function AiDecisionSuggestionsModal({
             <div className="flex flex-col gap-5 max-w-4xl mx-auto w-full pb-8">
               {/* Alerta de Investimento Zerado com Atalho para Última Data com Dados */}
               {dailySpend === 0 && (
-                <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 dark:bg-amber-950/25 p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs shadow-2xs">
+                <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 dark:bg-amber-950/25 p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
                   <div className="flex items-start sm:items-center gap-2.5 text-amber-800 dark:text-amber-200">
                     <AlertTriangle className="w-4 h-4 shrink-0 text-amber-600 dark:text-amber-400 mt-0.5 sm:mt-0" />
                     <span>
@@ -879,7 +879,7 @@ export function AiDecisionSuggestionsModal({
               )}
 
               {/* Card Principal: Configuração de Escopo e Parâmetros */}
-              <div className="rounded-2xl border border-border bg-card p-5 shadow-2xs space-y-5">
+              <div className="rounded-2xl border border-border bg-card p-5 space-y-5">
                 <div className="flex items-start justify-between gap-4">
                   <div className="flex items-center gap-3">
                     <div className="w-9 h-9 rounded-xl bg-primary/10 text-primary flex items-center justify-center shrink-0">
@@ -917,7 +917,7 @@ export function AiDecisionSuggestionsModal({
                       <button
                         type="button"
                         onClick={() => navigateDate(-1)}
-                        className="h-8 w-8 rounded-lg flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-muted/60 border border-border bg-card shadow-2xs transition-colors cursor-pointer"
+                        className="h-8 w-8 rounded-lg flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-muted/60 border border-border bg-card transition-colors cursor-pointer"
                         title="Dia anterior"
                       >
                         <ChevronLeft className="w-4 h-4" />
@@ -927,7 +927,7 @@ export function AiDecisionSuggestionsModal({
                         <PopoverTrigger asChild>
                           <button
                             type="button"
-                            className="flex-1 sm:flex-none flex items-center justify-center gap-2 px-3 h-8 rounded-lg bg-muted/40 hover:bg-muted/70 border border-border shadow-2xs transition-colors cursor-pointer"
+                            className="flex-1 sm:flex-none flex items-center justify-center gap-2 px-3 h-8 rounded-lg bg-muted/40 hover:bg-muted/70 border border-border transition-colors cursor-pointer"
                           >
                             <CalendarIcon className="w-3.5 h-3.5 text-muted-foreground" />
                             <span className="text-xs font-mono font-semibold text-foreground tabular-nums">
@@ -956,7 +956,7 @@ export function AiDecisionSuggestionsModal({
                         type="button"
                         onClick={() => navigateDate(1)}
                         disabled={selectedDate >= toApiDate(new Date())}
-                        className="h-8 w-8 rounded-lg flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-muted/60 border border-border bg-card shadow-2xs disabled:opacity-30 transition-colors cursor-pointer"
+                        className="h-8 w-8 rounded-lg flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-muted/60 border border-border bg-card disabled:opacity-30 transition-colors cursor-pointer"
                         title="Próximo dia"
                       >
                         <ChevronRight className="w-4 h-4" />
@@ -969,7 +969,7 @@ export function AiDecisionSuggestionsModal({
                         type="button"
                         onClick={() => setPresetDate("ontem")}
                         className={cn(
-                          "flex-1 sm:flex-none h-8 px-3 text-xs font-semibold rounded-lg shadow-2xs transition-all cursor-pointer whitespace-nowrap",
+                          "flex-1 sm:flex-none h-8 px-3 text-xs font-semibold rounded-lg transition-all cursor-pointer whitespace-nowrap",
                           selectedDate === getYesterdayStr()
                             ? "bg-foreground text-background font-semibold"
                             : "bg-card border border-border text-muted-foreground hover:text-foreground hover:bg-muted/40"
@@ -981,7 +981,7 @@ export function AiDecisionSuggestionsModal({
                         type="button"
                         onClick={() => setPresetDate("anteontem")}
                         className={cn(
-                          "flex-1 sm:flex-none h-8 px-3 text-xs font-semibold rounded-lg shadow-2xs transition-all cursor-pointer whitespace-nowrap",
+                          "flex-1 sm:flex-none h-8 px-3 text-xs font-semibold rounded-lg transition-all cursor-pointer whitespace-nowrap",
                           selectedDate === getAnteontemStr()
                             ? "bg-foreground text-background font-semibold"
                             : "bg-card border border-border text-muted-foreground hover:text-foreground hover:bg-muted/40"
@@ -994,7 +994,7 @@ export function AiDecisionSuggestionsModal({
                           type="button"
                           onClick={() => setSelectedDate(availableDatesWithSpend[0].date)}
                           className={cn(
-                            "flex-1 sm:flex-none h-8 px-3 text-xs font-semibold rounded-lg shadow-2xs transition-all cursor-pointer whitespace-nowrap",
+                            "flex-1 sm:flex-none h-8 px-3 text-xs font-semibold rounded-lg transition-all cursor-pointer whitespace-nowrap",
                             selectedDate === availableDatesWithSpend[0].date
                               ? "bg-foreground text-background font-semibold"
                               : "bg-card border border-border text-muted-foreground hover:text-foreground hover:bg-muted/40"
@@ -1029,7 +1029,7 @@ export function AiDecisionSuggestionsModal({
                           className={cn(
                             "h-8 text-xs rounded-lg font-mono font-semibold transition-all cursor-pointer",
                             targetAcos === val
-                              ? "bg-foreground text-background shadow-2xs"
+                              ? "bg-foreground text-background"
                               : "bg-card border border-border text-muted-foreground hover:text-foreground hover:bg-muted/40"
                           )}
                         >
@@ -1058,7 +1058,7 @@ export function AiDecisionSuggestionsModal({
                           className={cn(
                             "h-8 px-2 text-xs rounded-lg font-semibold transition-all cursor-pointer truncate",
                             strategyMode === mode.id
-                              ? "bg-foreground text-background shadow-2xs"
+                              ? "bg-foreground text-background"
                               : "bg-card border border-border text-muted-foreground hover:text-foreground hover:bg-muted/40"
                           )}
                           title={mode.desc}
@@ -1073,7 +1073,7 @@ export function AiDecisionSuggestionsModal({
 
               {/* 4 Mini KPIs do Escopo */}
               <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-                <div className="p-3.5 rounded-xl border border-border bg-card shadow-2xs">
+                <div className="p-3.5 rounded-xl border border-border bg-card">
                   <span className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider block">
                     Catálogo Analisado
                   </span>
@@ -1085,7 +1085,7 @@ export function AiDecisionSuggestionsModal({
                   </span>
                 </div>
 
-                <div className="p-3.5 rounded-xl border border-border bg-card shadow-2xs">
+                <div className="p-3.5 rounded-xl border border-border bg-card">
                   <span className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider block">
                     Investimento no Dia
                   </span>
@@ -1097,7 +1097,7 @@ export function AiDecisionSuggestionsModal({
                   </span>
                 </div>
 
-                <div className="p-3.5 rounded-xl border border-border bg-card shadow-2xs">
+                <div className="p-3.5 rounded-xl border border-border bg-card">
                   <span className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider block">
                     Meta de ACOS
                   </span>
@@ -1109,7 +1109,7 @@ export function AiDecisionSuggestionsModal({
                   </span>
                 </div>
 
-                <div className="p-3.5 rounded-xl border border-border bg-card shadow-2xs">
+                <div className="p-3.5 rounded-xl border border-border bg-card">
                   <span className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider block">
                     Diretriz Ativa
                   </span>
@@ -1123,7 +1123,7 @@ export function AiDecisionSuggestionsModal({
               </div>
 
               {/* Lista Prévia dos Produtos no Escopo */}
-              <div className="rounded-2xl border border-border bg-card overflow-hidden shadow-2xs flex flex-col">
+              <div className="rounded-2xl border border-border bg-card overflow-hidden flex flex-col">
                 <div className="px-5 py-3.5 border-b border-border bg-muted/20 flex items-center justify-between">
                   <div>
                     <h4 className="text-xs font-semibold text-foreground flex items-center gap-2">
@@ -1179,7 +1179,7 @@ export function AiDecisionSuggestionsModal({
                               </span>
                             </div>
 
-                            <span className={cn("px-2 py-0.5 rounded-md text-[10px] font-semibold border shadow-2xs", getDecisionBadge(currentDecision))}>
+                            <span className={cn("px-2 py-0.5 rounded-md text-[10px] font-semibold border", getDecisionBadge(currentDecision))}>
                               {currentDecision}
                             </span>
                           </div>
@@ -1208,7 +1208,7 @@ export function AiDecisionSuggestionsModal({
 
                 <Button
                   onClick={runAnalysis}
-                  className="w-full sm:w-auto h-9 px-5 text-xs font-semibold bg-foreground hover:bg-foreground/90 text-background rounded-xl shadow-2xs cursor-pointer gap-2 shrink-0"
+                  className="w-full sm:w-auto h-9 px-5 text-xs font-semibold bg-foreground hover:bg-foreground/90 text-background rounded-xl cursor-pointer gap-2 shrink-0"
                 >
                   <Sparkles className="w-3.5 h-3.5" />
                   Iniciar Auditoria Guilhermina IA
@@ -1235,7 +1235,7 @@ export function AiDecisionSuggestionsModal({
               {/* Console de Logs */}
               <div
                 ref={logContainerRef}
-                className="flex-1 min-h-[280px] p-4 rounded-xl border border-border bg-muted/20 font-mono text-xs flex flex-col gap-2.5 overflow-y-auto shadow-inner"
+                className="flex-1 min-h-[280px] p-4 rounded-xl border border-border bg-muted/20 font-mono text-xs flex flex-col gap-2.5 overflow-y-auto"
               >
                 {visibleLogs.map((log, index) => (
                   <div key={index} className="flex items-start gap-3 animate-in fade-in duration-200">
@@ -1279,7 +1279,7 @@ export function AiDecisionSuggestionsModal({
               <Button
                 size="sm"
                 onClick={runAnalysis}
-                className="mt-2 h-8 gap-1.5 px-3.5 text-xs font-semibold bg-foreground hover:bg-foreground/90 text-background rounded-lg shadow-2xs cursor-pointer"
+                className="mt-2 h-8 gap-1.5 px-3.5 text-xs font-semibold bg-foreground hover:bg-foreground/90 text-background rounded-lg cursor-pointer"
               >
                 <RotateCcw className="w-3.5 h-3.5" />
                 Tentar Novamente
@@ -1292,7 +1292,7 @@ export function AiDecisionSuggestionsModal({
             <div className="flex flex-col gap-4 flex-1">
               {/* Top KPIs Executivos */}
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
-                <div className="p-3 rounded-xl border border-border bg-card shadow-2xs">
+                <div className="p-3 rounded-xl border border-border bg-card">
                   <span className="text-[10px] font-medium text-muted-foreground uppercase">
                     Investimento Auditado
                   </span>
@@ -1304,7 +1304,7 @@ export function AiDecisionSuggestionsModal({
                   </span>
                 </div>
 
-                <div className="p-3 rounded-xl border border-border bg-card shadow-2xs">
+                <div className="p-3 rounded-xl border border-border bg-card">
                   <span className="text-[10px] font-medium text-muted-foreground uppercase">
                     Status Geral
                   </span>
@@ -1320,7 +1320,7 @@ export function AiDecisionSuggestionsModal({
                   </span>
                 </div>
 
-                <div className="p-3 rounded-xl border border-emerald-500/30 bg-emerald-500/5 shadow-2xs">
+                <div className="p-3 rounded-xl border border-emerald-500/30 bg-emerald-500/5">
                   <span className="text-[10px] font-bold text-emerald-700 dark:text-emerald-400 uppercase">
                     Oportunidades de Escala
                   </span>
@@ -1332,7 +1332,7 @@ export function AiDecisionSuggestionsModal({
                   </span>
                 </div>
 
-                <div className="p-3 rounded-xl border border-amber-500/30 bg-amber-500/5 shadow-2xs">
+                <div className="p-3 rounded-xl border border-amber-500/30 bg-amber-500/5">
                   <span className="text-[10px] font-bold text-amber-700 dark:text-amber-400 uppercase">
                     Cortes & Pausas
                   </span>
@@ -1404,7 +1404,7 @@ export function AiDecisionSuggestionsModal({
                           placeholder="Buscar por produto ou SKU..."
                           value={searchFilter}
                           onChange={(e) => setSearchFilter(e.target.value)}
-                          className="h-8 pl-8 pr-3 text-xs w-full rounded-lg border border-border bg-card text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-primary shadow-2xs"
+                          className="h-8 pl-8 pr-3 text-xs w-full rounded-lg border border-border bg-card text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-primary"
                         />
                       </div>
 
@@ -1413,7 +1413,7 @@ export function AiDecisionSuggestionsModal({
                           <Button
                             variant="outline"
                             size="sm"
-                            className="h-8 gap-1.5 px-3 text-xs font-medium bg-card border-border hover:bg-muted/50 rounded-lg cursor-pointer shadow-2xs"
+                            className="h-8 gap-1.5 px-3 text-xs font-medium bg-card border-border hover:bg-muted/50 rounded-lg cursor-pointer"
                           >
                             <span>{decisionFilter === "all" ? "Todas Ações" : decisionFilter}</span>
                             <ChevronDown className="w-3.5 h-3.5 opacity-60" />
@@ -1446,7 +1446,7 @@ export function AiDecisionSuggestionsModal({
                     {filteredRecommendations.map((rec) => (
                       <div
                         key={rec.id}
-                        className="p-3.5 rounded-xl border border-border bg-card hover:border-primary/40 transition-colors shadow-2xs flex flex-col gap-2"
+                        className="p-3.5 rounded-xl border border-border bg-card hover:border-primary/40 transition-colors flex flex-col gap-2"
                       >
                         {/* Top Row: Produto, SKU, Decisão Atual -> Sugerida */}
                         <div className="flex items-start justify-between gap-3">
@@ -1465,11 +1465,11 @@ export function AiDecisionSuggestionsModal({
                           </div>
 
                           <div className="flex items-center gap-2 shrink-0">
-                            <span className={cn("px-2 py-0.5 rounded-md text-[10px] font-semibold border shadow-2xs opacity-70", getDecisionBadge(rec.currentDecision))}>
+                            <span className={cn("px-2 py-0.5 rounded-md text-[10px] font-semibold border opacity-70", getDecisionBadge(rec.currentDecision))}>
                               {rec.currentDecision}
                             </span>
                             <ArrowRight className="w-3 h-3 text-muted-foreground" />
-                            <span className={cn("px-2 py-0.5 rounded-md text-[10px] font-bold border shadow-2xs", getDecisionBadge(rec.suggestedDecision))}>
+                            <span className={cn("px-2 py-0.5 rounded-md text-[10px] font-bold border", getDecisionBadge(rec.suggestedDecision))}>
                               {rec.suggestedDecision}
                             </span>
                           </div>
@@ -1606,7 +1606,7 @@ export function AiDecisionSuggestionsModal({
               <Button
                 size="sm"
                 onClick={runAnalysis}
-                className="h-8 gap-1.5 px-3.5 text-xs font-semibold bg-foreground hover:bg-foreground/90 text-background rounded-lg shadow-2xs cursor-pointer"
+                className="h-8 gap-1.5 px-3.5 text-xs font-semibold bg-foreground hover:bg-foreground/90 text-background rounded-lg cursor-pointer"
               >
                 <Sparkles className="w-3.5 h-3.5" />
                 Iniciar Análise
@@ -1631,7 +1631,7 @@ export function AiDecisionSuggestionsModal({
                   size="sm"
                   variant="outline"
                   onClick={() => setStage("idle")}
-                  className="h-8 gap-1.5 px-3 text-xs font-medium bg-card border-border hover:bg-muted/50 rounded-lg cursor-pointer shadow-2xs"
+                  className="h-8 gap-1.5 px-3 text-xs font-medium bg-card border-border hover:bg-muted/50 rounded-lg cursor-pointer"
                 >
                   <RotateCcw className="w-3.5 h-3.5" />
                   Nova Análise
@@ -1644,7 +1644,7 @@ export function AiDecisionSuggestionsModal({
                       variant="outline"
                       disabled={isExportingPdf}
                       onClick={handleDownloadPdf}
-                      className="h-8 gap-1.5 px-3 text-xs font-medium bg-card border-border hover:bg-muted/50 rounded-lg cursor-pointer shadow-2xs"
+                      className="h-8 gap-1.5 px-3 text-xs font-medium bg-card border-border hover:bg-muted/50 rounded-lg cursor-pointer"
                     >
                       <FileText className="w-3.5 h-3.5" />
                       Baixar PDF
@@ -1653,7 +1653,7 @@ export function AiDecisionSuggestionsModal({
                     <Button
                       size="sm"
                       onClick={onClose}
-                      className="h-8 gap-1.5 px-3.5 text-xs font-semibold bg-foreground hover:bg-foreground/90 text-background rounded-lg shadow-2xs cursor-pointer"
+                      className="h-8 gap-1.5 px-3.5 text-xs font-semibold bg-foreground hover:bg-foreground/90 text-background rounded-lg cursor-pointer"
                     >
                       <Check className="w-3.5 h-3.5" />
                       Confirmar

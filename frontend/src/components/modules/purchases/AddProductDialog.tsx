@@ -46,7 +46,7 @@ const LabeledInput = ({ label, className, unit, ...props }: any) => (
         )}
         <Input 
             className={cn(
-                "h-8 text-xs bg-background border-border rounded-md shadow-2xs font-medium focus-visible:ring-1 focus-visible:ring-primary", 
+                "h-9 text-xs bg-background border-border rounded-md font-medium focus-visible:ring-1 focus-visible:ring-primary", 
                 className
             )} 
             {...props} 
@@ -58,7 +58,7 @@ const LabeledSelect = ({ label, options, value, onChange, placeholder }: any) =>
     <div className="space-y-1 w-full">
         {label && <Label className="text-[11px] font-medium text-muted-foreground">{label}</Label>}
         <Select value={value} onValueChange={onChange}>
-            <SelectTrigger className="h-8 text-xs bg-background border-border rounded-md shadow-2xs font-medium">
+            <SelectTrigger className="h-9 text-xs bg-background border-border rounded-md font-medium">
                 <SelectValue placeholder={placeholder} />
             </SelectTrigger>
             <SelectContent className="text-xs">
@@ -465,7 +465,7 @@ export function AddProductDialog({ container, operationId, allContainers = [], o
                 </DialogTrigger>
             ) : externalOpen === undefined ? (
                 <DialogTrigger asChild>
-                    <Button size="sm" className="h-8 text-xs font-semibold bg-zinc-900 text-white hover:bg-zinc-800 rounded-lg shadow-2xs gap-1.5 cursor-pointer">
+                    <Button size="sm" className="px-3.5 font-semibold bg-zinc-900 text-white hover:bg-zinc-800 rounded-lg gap-1.5 cursor-pointer">
                         <Plus className="w-3.5 h-3.5" />
                         <span>Adicionar Produto</span>
                     </Button>
@@ -506,7 +506,7 @@ export function AddProductDialog({ container, operationId, allContainers = [], o
                             <div className="lg:col-span-8 space-y-6">
                                 
                                 {/* 1. Informações Básicas */}
-                                <div className="bg-card border border-border rounded-lg p-4 shadow-2xs space-y-3">
+                                <div className="bg-card border border-border rounded-lg p-4 space-y-3">
                                     <div className="flex items-center gap-2 pb-2 border-b border-border">
                                         <Tag className="w-3.5 h-3.5 text-muted-foreground" />
                                         <h3 className="text-xs font-semibold tracking-tight text-foreground font-display">
@@ -561,7 +561,7 @@ export function AddProductDialog({ container, operationId, allContainers = [], o
                                 </div>
 
                                 {/* 2. Voltagem & Precificação */}
-                                <div className="bg-card border border-border rounded-lg p-4 shadow-2xs space-y-4">
+                                <div className="bg-card border border-border rounded-lg p-4 space-y-4">
                                     <div className="flex items-center justify-between pb-2 border-b border-border">
                                         <div className="flex items-center gap-2">
                                             <Zap className="w-3.5 h-3.5 text-amber-500" />
@@ -578,7 +578,7 @@ export function AddProductDialog({ container, operationId, allContainers = [], o
                                                 className={cn(
                                                     "px-2.5 py-0.5 text-[11px] font-medium rounded-md transition-all cursor-pointer",
                                                     formData.voltage_mode !== "dual"
-                                                        ? "bg-white text-foreground shadow-2xs border border-border/80 font-semibold"
+                                                        ? "bg-white text-foreground border border-border/80 font-semibold"
                                                         : "text-muted-foreground hover:text-foreground"
                                                 )}
                                             >
@@ -590,7 +590,7 @@ export function AddProductDialog({ container, operationId, allContainers = [], o
                                                 className={cn(
                                                     "px-2.5 py-0.5 text-[11px] font-medium rounded-md transition-all cursor-pointer",
                                                     formData.voltage_mode === "dual"
-                                                        ? "bg-white text-foreground shadow-2xs border border-border/80 font-semibold"
+                                                        ? "bg-white text-foreground border border-border/80 font-semibold"
                                                         : "text-muted-foreground hover:text-foreground"
                                                 )}
                                             >
@@ -736,7 +736,7 @@ export function AddProductDialog({ container, operationId, allContainers = [], o
                                 </div>
 
                                 {/* 3. Dados de Embalagem & Envio */}
-                                <div className="bg-card border border-border rounded-lg p-4 shadow-2xs space-y-3">
+                                <div className="bg-card border border-border rounded-lg p-4 space-y-3">
                                     <div className="flex items-center gap-2 pb-2 border-b border-border">
                                         <Box className="w-3.5 h-3.5 text-muted-foreground" />
                                         <h3 className="text-xs font-semibold tracking-tight text-foreground font-display">
@@ -791,7 +791,7 @@ export function AddProductDialog({ container, operationId, allContainers = [], o
                                 </div>
 
                                 {/* 4. Dados Fiscais & Fabricante */}
-                                <div className="bg-card border border-border rounded-lg p-4 shadow-2xs space-y-3">
+                                <div className="bg-card border border-border rounded-lg p-4 space-y-3">
                                     <div className="flex items-center gap-2 pb-2 border-b border-border">
                                         <Building2 className="w-3.5 h-3.5 text-muted-foreground" />
                                         <h3 className="text-xs font-semibold tracking-tight text-foreground font-display">
@@ -833,7 +833,7 @@ export function AddProductDialog({ container, operationId, allContainers = [], o
 
                             {/* ── Right 4 Columns (Executive Summary & Live Preview) ── */}
                             <div className="lg:col-span-4 sticky top-0 space-y-4">
-                                <div className="bg-card border border-border rounded-xl p-5 shadow-2xs space-y-4">
+                                <div className="bg-card border border-border rounded-xl p-5 space-y-4">
                                     
                                     {/* Sidebar Header */}
                                     <div className="flex items-center justify-between pb-3 border-b border-border">
@@ -905,7 +905,7 @@ export function AddProductDialog({ container, operationId, allContainers = [], o
                                         type="button"
                                         disabled={loading}
                                         onClick={handleInitialSubmit as any}
-                                        className="w-full h-9 mt-2 text-xs font-semibold bg-zinc-900 text-white hover:bg-zinc-800 dark:bg-white dark:text-zinc-950 dark:hover:bg-zinc-100 rounded-lg shadow-2xs transition-all flex items-center justify-center gap-2 cursor-pointer"
+                                        className="w-full h-9 mt-2 text-xs font-semibold bg-zinc-900 text-white hover:bg-zinc-800 dark:bg-white dark:text-zinc-950 dark:hover:bg-zinc-100 rounded-lg transition-all flex items-center justify-center gap-2 cursor-pointer"
                                     >
                                         {loading ? (
                                             <>
@@ -979,7 +979,7 @@ export function AddProductDialog({ container, operationId, allContainers = [], o
                         <Button
                             disabled={overflowLoading}
                             onClick={handleSmartDistribute}
-                            className="h-8 px-3.5 text-xs font-semibold bg-zinc-900 text-white hover:bg-zinc-800 rounded-lg shadow-2xs cursor-pointer"
+                            className="h-8 px-3.5 text-xs font-semibold bg-zinc-900 text-white hover:bg-zinc-800 rounded-lg cursor-pointer"
                         >
                             {overflowLoading ? "Distribuindo..." : "Confirmar Distribuição"}
                         </Button>

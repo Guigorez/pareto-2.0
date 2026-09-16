@@ -126,7 +126,7 @@ function ChannelV1({
 
     if (renderMode === 'cards') {
         return (
-            <article className="rounded-xl border border-border bg-card p-4 shadow-2xs">
+            <article className="rounded-xl border border-border bg-card p-4">
                 <div className="flex items-start justify-between gap-3">
                     <div className="min-w-0">
                         <span className={cn(
@@ -210,7 +210,7 @@ function ChannelV1({
                             className={cn(
                                 "w-6 h-6 rounded-md border border-border flex items-center justify-center shrink-0 transition-colors cursor-pointer",
                                 isExpanded
-                                    ? "bg-muted text-foreground shadow-2xs"
+                                    ? "bg-muted text-foreground"
                                     : "bg-muted/30 text-muted-foreground hover:bg-muted hover:text-foreground"
                             )}
                             title={isExpanded ? "Recolher detalhes" : "Expandir detalhes"}
@@ -218,7 +218,7 @@ function ChannelV1({
                             {isExpanded ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
                         </button>
                         <span className={cn(
-                            "inline-flex items-center px-2 py-0.5 rounded text-[11px] font-bold border tracking-wide uppercase shadow-2xs",
+                            "inline-flex items-center px-2 py-0.5 rounded text-[11px] font-bold border tracking-wide uppercase",
                             getChannelBadgeStyle(rawName)
                         )}>
                             {rawName}
@@ -263,7 +263,7 @@ function ChannelV1({
                 className="border-b border-border bg-card"
                 tdClassName="p-3 sm:p-5 bg-muted/5"
             >
-                <div className="border border-border rounded-lg overflow-hidden bg-card shadow-2xs">
+                <div className="border border-border rounded-lg overflow-hidden bg-card">
                     <div className="flex flex-col md:flex-row">
                         {/* Receipt Ledger */}
                                 <div className="flex-[2] p-4 md:p-6 border-r border-border min-w-0 bg-card">

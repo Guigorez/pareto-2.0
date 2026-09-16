@@ -296,7 +296,7 @@ function ProductCompactRow({ product, productIndex, isExpanded, isSelected, onEx
             className={cn(
                 "flex flex-col md:flex-row md:items-center justify-between px-4 py-3.5 cursor-pointer hover:bg-muted/30 transition-all group/row border-b border-border/60",
                 isExpanded && "bg-muted/20",
-                isSelected && "bg-purple-100/90 dark:bg-purple-950/70 border-l-4 border-l-purple-600 pl-3 hover:bg-purple-200/70 dark:hover:bg-purple-900/60 shadow-2xs"
+                isSelected && "bg-purple-100/90 dark:bg-purple-950/70 border-l-4 border-l-purple-600 pl-3 hover:bg-purple-200/70 dark:hover:bg-purple-900/60"
             )}
             onClick={() => {
                 onSelect?.()
@@ -309,7 +309,7 @@ function ProductCompactRow({ product, productIndex, isExpanded, isSelected, onEx
                         e.stopPropagation()
                         onExpand()
                     }}
-                    className="w-6 h-6 rounded-md bg-muted/30 hover:bg-muted/60 border border-border flex items-center justify-center text-muted-foreground shrink-0 shadow-2xs transition-transform cursor-pointer"
+                    className="w-6 h-6 rounded-md bg-muted/30 hover:bg-muted/60 border border-border flex items-center justify-center text-muted-foreground shrink-0 transition-transform cursor-pointer"
                     title={isExpanded ? "Recolher canais" : "Expandir canais"}
                 >
                     {isExpanded ? <ChevronUp className="w-3.5 h-3.5 text-foreground" /> : <ChevronDown className="w-3.5 h-3.5" />}
@@ -363,7 +363,7 @@ function ProductCompactRow({ product, productIndex, isExpanded, isSelected, onEx
                             <span className={cn(
                                 "w-1.5 h-1.5 rounded-full shrink-0",
                                 product.coverageDays < (product.leadTime || 45) * 0.5
-                                    ? "bg-rose-500 shadow-[0_0_6px_rgba(244,63,94,0.6)]"
+                                    ? "bg-rose-500"
                                     : product.coverageDays > (product.leadTime || 45) * 1.5
                                         ? "bg-emerald-500"
                                         : "bg-amber-500"
@@ -586,7 +586,7 @@ export function CreateTagDialog({ products, onTagUpdate, trigger }: { products: 
                         size="sm"
                         onClick={handleSave} 
                         disabled={!tagName.trim() || selectedSkus.length === 0}
-                        className="h-8 px-3.5 text-xs font-semibold rounded-lg bg-foreground text-background hover:bg-foreground/90 shadow-2xs gap-1.5 cursor-pointer disabled:opacity-50"
+                        className="h-8 px-3.5 text-xs font-semibold rounded-lg bg-foreground text-background hover:bg-foreground/90 gap-1.5 cursor-pointer disabled:opacity-50"
                     >
                         <Plus className="h-3.5 w-3.5" />
                         Criar e Atribuir Tag
@@ -808,7 +808,7 @@ export function LunetaTable({
 
     return (
         <div className="space-y-4">
-            <div className="border border-border bg-card rounded-lg overflow-hidden shadow-2xs">
+            <div className="border border-border bg-card rounded-lg overflow-hidden">
                 {/* ── Top Toolbar (Estilo Inventário) ── */}
                 <div className="px-4 py-3 border-b border-border flex flex-wrap items-center justify-between gap-3 bg-card">
                     {/* Left: Search & Filter Chips */}
@@ -845,7 +845,7 @@ export function LunetaTable({
                                         color={getTagColor(tag)}
                                         className={cn(
                                             "px-2.5 py-0.5 text-[11px]",
-                                            active && "font-semibold shadow-2xs ring-1 ring-current/20",
+                                            active && "font-semibold ring-1 ring-current/20",
                                         )}
                                     >
                                         {getTagName(tag)}
@@ -871,14 +871,14 @@ export function LunetaTable({
                     {/* Right: Mode Toggle + Create Tag */}
                     <div className="flex items-center gap-2.5 shrink-0">
                         {/* Calculation Mode Toggle */}
-                        <div className="flex items-center rounded-lg border border-border bg-muted/30 p-0.5">
+                        <div className="flex h-8 items-center rounded-lg border border-border bg-muted/40 p-1">
                             <button
                                 type="button"
                                 onClick={() => onCalculationModeChange('price')}
                                 className={cn(
-                                    "px-2.5 py-1 text-xs font-semibold rounded-md transition-all cursor-pointer",
+                                    "h-full px-2.5 text-xs font-medium rounded-md flex items-center justify-center transition-all cursor-pointer",
                                     calculationMode === 'price'
-                                        ? "bg-white text-foreground shadow-2xs"
+                                        ? "bg-card text-foreground font-semibold"
                                         : "text-muted-foreground hover:text-foreground"
                                     )}
                             >
@@ -888,9 +888,9 @@ export function LunetaTable({
                                 type="button"
                                 onClick={() => onCalculationModeChange('margin')}
                                 className={cn(
-                                    "px-2.5 py-1 text-xs font-semibold rounded-md transition-all cursor-pointer",
+                                    "h-full px-2.5 text-xs font-medium rounded-md flex items-center justify-center transition-all cursor-pointer",
                                     calculationMode === 'margin'
-                                        ? "bg-white text-foreground shadow-2xs"
+                                        ? "bg-card text-foreground font-semibold"
                                         : "text-muted-foreground hover:text-foreground"
                                 )}
                             >
@@ -906,7 +906,7 @@ export function LunetaTable({
                                 <Button
                                     size="sm"
                                     variant="outline"
-                                    className="h-8 gap-1.5 px-3 text-xs font-medium bg-card border border-border shadow-2xs text-foreground hover:bg-muted/40 rounded-lg cursor-pointer"
+                                    className="h-8 gap-1.5 px-3 text-xs font-medium bg-card border border-border text-foreground hover:bg-muted/40 rounded-lg cursor-pointer"
                                 >
                                     <Tag className="w-3.5 h-3.5 text-muted-foreground" />
                                     Nova Tag
@@ -1008,7 +1008,7 @@ export function LunetaTable({
                                         "border-t border-border p-3 sm:p-4 animate-in slide-in-from-top-2 duration-300",
                                         selectedSku === product.sku ? "bg-purple-50/30 dark:bg-purple-950/20" : "bg-muted/10"
                                     )}>
-                                        <div className="border border-border rounded-lg overflow-hidden bg-white shadow-2xs">
+                                        <div className="border border-border rounded-lg overflow-hidden bg-white">
                                             <div className="overflow-x-auto">
                                                 <table className="w-full text-left text-xs whitespace-nowrap">
                                                     <thead>
@@ -1154,7 +1154,7 @@ export function LunetaTable({
                                                                                             key={m.id} 
                                                                                             type="button"
                                                                                             onClick={() => setSimulatingPeriod({ productIndex: pi, periodIndex: wi, marketplaceId: m.id, productName: product.name, sku: product.sku, weekNumber: period.number, volumeGoal: planVol, currentMargin: targetMargin, cost: product.cost, taxCredit: product.taxCredit || 0 })}
-                                                                                            className="flex flex-col bg-white border border-border hover:border-blue-400 hover:shadow-2xs transition-all rounded-md overflow-hidden text-[11px] text-left cursor-pointer"
+                                                                                            className="flex flex-col bg-white border border-border hover:border-blue-400 transition-all rounded-md overflow-hidden text-[11px] text-left cursor-pointer"
                                                                                         >
                                                                                             <div className="flex items-center gap-2 px-2.5 py-1 w-full justify-between">
                                                                                                 <span className={`font-semibold ${m.color}`}>{m.name}</span>
@@ -1181,7 +1181,7 @@ export function LunetaTable({
                                                                                         key={m.id} 
                                                                                         type="button"
                                                                                         onClick={() => setSimulatingPeriod({ productIndex: pi, periodIndex: wi, marketplaceId: m.id, productName: product.name, sku: product.sku, weekNumber: period.number, volumeGoal: planVol, currentMargin: targetMargin, cost: product.cost, taxCredit: product.taxCredit || 0 })}
-                                                                                        className="flex items-center gap-2 bg-white border border-border hover:border-blue-400 hover:shadow-2xs transition-all px-2.5 py-1 rounded-md text-[11px] text-left cursor-pointer"
+                                                                                        className="flex items-center gap-2 bg-white border border-border hover:border-blue-400 transition-all px-2.5 py-1 rounded-md text-[11px] text-left cursor-pointer"
                                                                                     >
                                                                                         <span className={`font-semibold ${m.color}`}>{m.name}</span>
                                                                                         <span className={`font-mono font-bold ${m.marginPct < finalMinMargin ? 'text-rose-600' : 'text-foreground'}`}>

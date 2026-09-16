@@ -117,7 +117,7 @@ export function GoalPriceSimulator({
 
                         {/* Identity */}
                         <div className="flex gap-3 items-start">
-                            <div className="w-12 h-12 bg-white border rounded-lg flex items-center justify-center shadow-sm shrink-0">
+                            <div className="w-12 h-12 bg-white border rounded-lg flex items-center justify-center shrink-0">
                                 <ShoppingCart className="w-6 h-6 text-slate-300" />
                             </div>
                             <div className="space-y-0.5">
@@ -138,14 +138,14 @@ export function GoalPriceSimulator({
                                 Mês Anterior
                             </h4>
                             <div className="grid grid-cols-2 gap-3">
-                                <div className="bg-white p-3 rounded-lg border border-slate-100 shadow-sm">
+                                <div className="bg-white p-3 rounded-lg border border-slate-100">
                                     <p className="text-[9px] text-muted-foreground uppercase font-semibold">Volume</p>
                                     <div className="flex items-center gap-1 mt-0.5">
                                         <p className="font-bold text-lg text-slate-800">{contextData.lastMonthSales}</p>
                                         <ArrowUpRight className="w-3 h-3 text-emerald-500" />
                                     </div>
                                 </div>
-                                <div className="bg-white p-3 rounded-lg border border-slate-100 shadow-sm">
+                                <div className="bg-white p-3 rounded-lg border border-slate-100">
                                     <p className="text-[9px] text-muted-foreground uppercase font-semibold">Preço Médio</p>
                                     <p className="font-bold text-lg text-slate-800 mt-0.5">
                                         <span className="text-[10px] align-top text-slate-400 mr-0.5 font-medium">R$</span>
@@ -162,7 +162,7 @@ export function GoalPriceSimulator({
                                 Mercado & IA
                             </h4>
 
-                            <div className="bg-white p-3 rounded-lg border border-slate-100 shadow-sm flex justify-between items-center group hover:border-blue-100 transition-colors">
+                            <div className="bg-white p-3 rounded-lg border border-slate-100 flex justify-between items-center group hover:border-blue-100 transition-colors">
                                 <div>
                                     <p className="text-[9px] text-muted-foreground uppercase font-semibold mb-0.5">Menor Concorr.</p>
                                     <p className="font-bold text-slate-800 text-base">R$ {contextData.competitorPrice.toFixed(2)}</p>
@@ -185,7 +185,7 @@ export function GoalPriceSimulator({
                                 <Store className="w-3 h-3" />
                                 Sugestão Marketplaces
                             </h4>
-                            <div className="bg-white rounded-lg border border-slate-100 shadow-sm overflow-hidden">
+                            <div className="bg-white rounded-lg border border-slate-100 overflow-hidden">
                                 {[
                                     { name: 'Shopee', multiplier: 1.18, icon: ShoppingBag, color: 'text-orange-500' },
                                     { name: 'Mercado Livre', multiplier: 1.16, icon: ShoppingCart, color: 'text-yellow-500' },
@@ -205,7 +205,7 @@ export function GoalPriceSimulator({
                         </div>
 
                         {isPriceTooHigh && (
-                            <div className="bg-amber-50 border border-amber-200 rounded-lg p-3 text-[10px] text-amber-800 flex items-start gap-2 shadow-sm">
+                            <div className="bg-amber-50 border border-amber-200 rounded-lg p-3 text-[10px] text-amber-800 flex items-start gap-2">
                                 <AlertTriangle className="w-3.5 h-3.5 shrink-0 text-amber-600" />
                                 <p className="leading-snug"><strong>Atenção:</strong> Sua oferta está 20% acima da concorrência direta.</p>
                             </div>
@@ -235,7 +235,7 @@ export function GoalPriceSimulator({
                                 </p>
                             </div>
                             <div className={cn(
-                                "flex items-center gap-1.5 px-2 py-0.5 rounded-full border text-[10px] font-black tracking-tight transition-colors shadow-sm",
+                                "flex items-center gap-1.5 px-2 py-0.5 rounded-full border text-[10px] font-black tracking-tight transition-colors",
                                 isProfitable ? "bg-emerald-50 text-emerald-700 border-emerald-200" : "bg-red-50 text-red-700 border-red-200"
                             )}>
                                 {isProfitable ? "LUCRO" : "PREJUÍZO"}
@@ -245,14 +245,14 @@ export function GoalPriceSimulator({
                         <div className="p-5 flex-1 space-y-5">
 
                             {/* Input de Preço Compacto */}
-                            <div className="flex items-end gap-5 bg-slate-50/50 p-3 rounded-xl border border-slate-100 shadow-inner">
+                            <div className="flex items-end gap-5 bg-muted/20 p-3 rounded-lg border border-border">
                                 <div className="flex-1 space-y-1">
                                     <Label className="text-[9px] text-muted-foreground uppercase font-bold tracking-wider">Preço Sugerido</Label>
                                     <div className="relative group">
-                                        <span className="absolute left-3 top-2.5 text-slate-400 font-bold text-sm group-focus-within:text-emerald-500 transition-colors">R$</span>
+                                        <span className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground font-bold text-xs group-focus-within:text-primary transition-colors">R$</span>
                                         <Input
                                             type="number"
-                                            className="pl-9 h-10 text-xl font-bold text-slate-900 border-slate-200 focus-visible:ring-emerald-500 bg-white transition-all shadow-sm"
+                                            className="pl-8 h-9 text-base font-bold text-foreground border-border bg-card transition-all"
                                             value={price}
                                             onChange={(e) => setPrice(Number(e.target.value))}
                                             step="0.10"
@@ -263,7 +263,7 @@ export function GoalPriceSimulator({
                                 <div className="text-right pb-0.5">
                                     <p className="text-[9px] text-muted-foreground uppercase font-bold mb-0.5">Margem</p>
                                     <div className={cn(
-                                        "text-2xl font-black tracking-tighter tabular-nums drop-shadow-sm",
+                                        "text-2xl font-black tracking-tighter tabular-nums",
                                         isProfitable ? "text-emerald-500" : "text-red-500"
                                     )}>
                                         {financial.marginPct.toFixed(1)}%
@@ -298,13 +298,13 @@ export function GoalPriceSimulator({
                                 </div>
 
                                 {/* Resultado Final Compacto */}
-                                <div className="mt-4 p-3 bg-slate-900 rounded-lg text-white shadow-xl shadow-slate-900/10 flex justify-between items-center group transition-all hover:bg-black">
+                                <div className="mt-4 p-3 bg-slate-900 rounded-lg text-white flex justify-between items-center group transition-all hover:bg-black">
                                     <div className="space-y-0.5">
                                         <span className="text-[9px] font-bold text-slate-400 uppercase tracking-widest">Resultado Líquido</span>
                                         <p className="text-[10px] text-slate-300 opacity-80 leading-none">Lucro por unidade</p>
                                     </div>
                                     <div className={cn(
-                                        "text-xl font-black tabular-nums drop-shadow-md",
+                                        "text-xl font-black tabular-nums",
                                         isProfitable ? "text-emerald-400" : "text-red-400"
                                     )}>
                                         {new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(financial.profit)}

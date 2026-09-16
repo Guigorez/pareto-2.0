@@ -123,7 +123,7 @@ export function ShippingCalculatorModal({
         <DialogHeader className="space-y-2 pb-2 border-b border-border">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2.5">
-              <div className="w-9 h-9 rounded-xl bg-amber-500/10 border border-amber-500/30 flex items-center justify-center text-amber-600 dark:text-amber-400 shadow-2xs">
+              <div className="w-9 h-9 rounded-xl bg-amber-500/10 border border-amber-500/30 flex items-center justify-center text-amber-600 dark:text-amber-400">
                 <Truck className="w-5 h-5" />
               </div>
               <div>
@@ -181,7 +181,7 @@ export function ShippingCalculatorModal({
                     placeholder="00000-000"
                     value={destCep}
                     onChange={(e) => setDestCep(formatCepInput(e.target.value))}
-                    className="pl-9 h-9 text-xs font-mono font-bold bg-background border-border shadow-2xs"
+                    className="pl-9 h-9 text-xs font-mono font-bold bg-background border-border"
                     maxLength={9}
                     required
                   />
@@ -189,7 +189,7 @@ export function ShippingCalculatorModal({
                 <Button
                   type="submit"
                   disabled={isPending || destCep.replace(/\D/g, "").length !== 8}
-                  className="h-9 px-4 text-xs font-bold bg-primary text-primary-foreground hover:bg-primary/90 shadow-2xs cursor-pointer"
+                  className="h-9 px-4 text-xs font-bold bg-primary text-primary-foreground hover:bg-primary/90 cursor-pointer"
                 >
                   {isPending ? (
                     <>
@@ -217,7 +217,7 @@ export function ShippingCalculatorModal({
                   min="0.01"
                   value={weightKg}
                   onChange={(e) => setWeightKg(Number(e.target.value))}
-                  className="pl-8 h-8 text-xs font-mono bg-background border-border shadow-2xs"
+                  className="pl-8 h-8 text-xs font-mono bg-background border-border"
                 />
               </div>
             </div>
@@ -229,7 +229,7 @@ export function ShippingCalculatorModal({
                 min="1"
                 value={quantity}
                 onChange={(e) => setQuantity(Number(e.target.value))}
-                className="h-8 text-xs font-mono bg-background border-border shadow-2xs"
+                className="h-8 text-xs font-mono bg-background border-border"
               />
             </div>
 
@@ -245,7 +245,7 @@ export function ShippingCalculatorModal({
                     min="1"
                     value={lengthCm}
                     onChange={(e) => setLengthCm(Number(e.target.value))}
-                    className="h-8 text-xs font-mono bg-background border-border shadow-2xs"
+                    className="h-8 text-xs font-mono bg-background border-border"
                     placeholder="C (cm)"
                   />
                 </div>
@@ -257,7 +257,7 @@ export function ShippingCalculatorModal({
                     min="1"
                     value={widthCm}
                     onChange={(e) => setWidthCm(Number(e.target.value))}
-                    className="h-8 text-xs font-mono bg-background border-border shadow-2xs"
+                    className="h-8 text-xs font-mono bg-background border-border"
                     placeholder="L (cm)"
                   />
                 </div>
@@ -269,7 +269,7 @@ export function ShippingCalculatorModal({
                     min="1"
                     value={heightCm}
                     onChange={(e) => setHeightCm(Number(e.target.value))}
-                    className="h-8 text-xs font-mono bg-background border-border shadow-2xs"
+                    className="h-8 text-xs font-mono bg-background border-border"
                     placeholder="A (cm)"
                   />
                 </div>
@@ -301,7 +301,7 @@ export function ShippingCalculatorModal({
                     min="0"
                     value={decVal}
                     onChange={(e) => setDecVal(Number(e.target.value))}
-                    className="h-8 text-xs font-mono bg-background border-border shadow-2xs"
+                    className="h-8 text-xs font-mono bg-background border-border"
                     placeholder="Valor para seguro"
                   />
                 </div>
@@ -410,7 +410,7 @@ export function ShippingCalculatorModal({
                         onOpenChange(false)
                       }}
                       className={cn(
-                        "w-full h-8 text-xs font-bold gap-1.5 cursor-pointer shadow-2xs",
+                        "w-full h-8 text-xs font-bold gap-1.5 cursor-pointer",
                         option.service_code === "SEDEX"
                           ? "bg-amber-600 hover:bg-amber-700 text-white"
                           : "bg-emerald-600 hover:bg-emerald-700 text-white"

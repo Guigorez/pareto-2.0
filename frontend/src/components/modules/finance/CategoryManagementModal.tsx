@@ -125,7 +125,7 @@ export function CategoryManagementModal({ isOpen, onOpenChange, initialMode = "l
                 <div className="flex-1 overflow-y-auto p-5 flex flex-col gap-4">
                     {/* Form Area */}
                     {isFormOpen ? (
-                        <div className="bg-muted/30 p-4 rounded-xl border border-border space-y-3 shadow-2xs">
+                        <div className="bg-muted/30 p-4 rounded-xl border border-border space-y-3">
                             <h3 className="font-bold text-xs uppercase tracking-wider text-foreground">
                                 {editingCategory ? "Editar Categoria" : "Nova Categoria"}
                             </h3>
@@ -136,7 +136,7 @@ export function CategoryManagementModal({ isOpen, onOpenChange, initialMode = "l
                                         value={name}
                                         onChange={(e) => setName(e.target.value)}
                                         placeholder="Ex: Água, Luz, Internet, Fornecedores..."
-                                        className="h-8 text-xs bg-background border-border shadow-2xs"
+                                        className="h-8 text-xs bg-background border-border"
                                     />
                                 </div>
                                 <div className="space-y-1.5 w-[70px]">
@@ -145,7 +145,7 @@ export function CategoryManagementModal({ isOpen, onOpenChange, initialMode = "l
                                         type="color"
                                         value={color}
                                         onChange={(e) => setColor(e.target.value)}
-                                        className="h-8 p-1 bg-background border-border shadow-2xs cursor-pointer"
+                                        className="h-8 p-1 bg-background border-border cursor-pointer"
                                     />
                                 </div>
                             </div>
@@ -157,7 +157,7 @@ export function CategoryManagementModal({ isOpen, onOpenChange, initialMode = "l
                                     onClick={handleSave} 
                                     size="sm" 
                                     disabled={isCreating || isUpdating}
-                                    className="h-8 px-4 text-xs font-semibold bg-zinc-900 text-white hover:bg-zinc-800 dark:bg-white dark:text-zinc-950 shadow-2xs"
+                                    className="h-8 px-4 font-semibold bg-zinc-900 text-white hover:bg-zinc-800 dark:bg-white dark:text-zinc-950"
                                 >
                                     {(isCreating || isUpdating) && <Loader2 className="w-3.5 h-3.5 mr-1.5 animate-spin" />}
                                     Salvar Categoria
@@ -169,7 +169,7 @@ export function CategoryManagementModal({ isOpen, onOpenChange, initialMode = "l
                             <Button 
                                 onClick={() => setIsFormOpen(true)} 
                                 size="sm" 
-                                className="h-8 px-3 text-xs font-semibold bg-zinc-900 text-white hover:bg-zinc-800 dark:bg-white dark:text-zinc-950 rounded-lg shadow-2xs gap-1.5 cursor-pointer"
+                                className="h-8 px-3 font-semibold bg-zinc-900 text-white hover:bg-zinc-800 dark:bg-white dark:text-zinc-950 rounded-lg gap-1.5 cursor-pointer"
                             >
                                 <Plus className="w-3.5 h-3.5" />
                                 <span>Adicionar Categoria</span>
@@ -178,7 +178,7 @@ export function CategoryManagementModal({ isOpen, onOpenChange, initialMode = "l
                     )}
 
                     {/* List Area */}
-                    <div className="border border-border rounded-xl overflow-hidden shadow-2xs bg-card">
+                    <div className="border border-border rounded-xl overflow-hidden bg-card">
                         <Table className="text-xs">
                             <TableHeader className="bg-muted/40 text-muted-foreground font-bold uppercase tracking-wider text-[10px] border-b border-border">
                                 <TableRow className="hover:bg-transparent border-none">
@@ -205,7 +205,7 @@ export function CategoryManagementModal({ isOpen, onOpenChange, initialMode = "l
                                         <TableRow key={category.id} className="hover:bg-muted/30 transition-colors">
                                             <TableCell className="px-3 py-2.5">
                                                 <div
-                                                    className="w-3.5 h-3.5 rounded-full border border-black/10 shadow-2xs"
+                                                    className="w-3.5 h-3.5 rounded-full border border-black/10"
                                                     style={{ backgroundColor: category.color || "#64748b" }}
                                                 />
                                             </TableCell>
@@ -217,7 +217,7 @@ export function CategoryManagementModal({ isOpen, onOpenChange, initialMode = "l
                                                     <Button
                                                         variant="ghost"
                                                         size="icon"
-                                                        className="w-7 h-7 text-muted-foreground hover:text-foreground hover:bg-muted rounded-md cursor-pointer"
+                                                        className="w-8 h-8 text-muted-foreground hover:text-foreground hover:bg-muted rounded-md cursor-pointer"
                                                         onClick={() => handleOpenEdit(category)}
                                                     >
                                                         <Edit2 className="w-3.5 h-3.5" />
@@ -225,7 +225,7 @@ export function CategoryManagementModal({ isOpen, onOpenChange, initialMode = "l
                                                     <Button
                                                         variant="ghost"
                                                         size="icon"
-                                                        className="w-7 h-7 text-muted-foreground hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/30 rounded-md cursor-pointer"
+                                                        className="w-8 h-8 text-muted-foreground hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/30 rounded-md cursor-pointer"
                                                         onClick={() => setCategoryToDelete(category)}
                                                     >
                                                         <Trash2 className="w-3.5 h-3.5" />

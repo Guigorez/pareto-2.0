@@ -391,12 +391,12 @@ export function MultiOperationGantt({
     }, [globalStart, totalDays])
 
     return (
-        <div className="bg-card text-foreground border border-border rounded-lg shadow-2xs overflow-hidden font-sans">
+        <div className="bg-card text-foreground border border-border rounded-lg overflow-hidden font-sans">
             
             {/* ── Top Header Bar (Padrão Pareto 2.0: bg-slate-50/60 border-b border-border) ── */}
             <div className="px-4 py-3 bg-muted/20 border-b border-border flex items-center justify-between flex-wrap gap-4">
                 <div className="flex items-center gap-3">
-                    <div className="w-8 h-8 rounded-md bg-card border border-border flex items-center justify-center text-muted-foreground shadow-2xs">
+                    <div className="w-8 h-8 rounded-md bg-card border border-border flex items-center justify-center text-muted-foreground">
                         <CalendarIcon className="w-4 h-4" />
                     </div>
                     <div>
@@ -420,10 +420,10 @@ export function MultiOperationGantt({
                     <Button
                         type="button"
                         variant="outline"
-                        size="action"
+                        size="sm"
                         onClick={() => setShowInactive(!showInactive)}
                         className={cn(
-                            "px-3 border text-xs font-medium flex items-center gap-1.5 cursor-pointer transition-all shadow-2xs",
+                            "h-8 px-3 border text-xs font-medium flex items-center gap-1.5 cursor-pointer transition-all",
                             showInactive 
                                 ? "bg-primary/10 text-primary border-primary/30 font-semibold" 
                                 : "bg-card border-border hover:bg-muted text-muted-foreground hover:text-foreground"
@@ -435,15 +435,15 @@ export function MultiOperationGantt({
                     </Button>
 
                     {/* Time Scale Segmented Controls */}
-                    <div className="flex items-center p-0.5 rounded-lg bg-muted/40 border border-border text-xs">
+                    <div className="flex h-8 items-center p-1 rounded-lg bg-muted/40 border border-border text-xs">
                         <Button
                             type="button"
                             variant="ghost"
-                            size="segmented"
+                            size="sm"
                             onClick={() => setTimeScale('week')}
                             className={cn(
-                                "font-medium transition-all cursor-pointer text-xs",
-                                timeScale === 'week' ? "bg-card text-foreground font-semibold shadow-2xs" : "text-muted-foreground hover:text-foreground"
+                                "h-full px-2.5 rounded-md font-medium transition-all cursor-pointer text-xs",
+                                timeScale === 'week' ? "bg-card text-foreground font-semibold" : "text-muted-foreground hover:text-foreground"
                             )}
                         >
                             1 Sem
@@ -451,11 +451,11 @@ export function MultiOperationGantt({
                         <Button
                             type="button"
                             variant="ghost"
-                            size="segmented"
+                            size="sm"
                             onClick={() => setTimeScale('month')}
                             className={cn(
-                                "font-medium transition-all cursor-pointer text-xs",
-                                timeScale === 'month' ? "bg-card text-foreground font-semibold shadow-2xs" : "text-muted-foreground hover:text-foreground"
+                                "h-full px-2.5 rounded-md font-medium transition-all cursor-pointer text-xs",
+                                timeScale === 'month' ? "bg-card text-foreground font-semibold" : "text-muted-foreground hover:text-foreground"
                             )}
                         >
                             1 Mês
@@ -463,11 +463,11 @@ export function MultiOperationGantt({
                         <Button
                             type="button"
                             variant="ghost"
-                            size="segmented"
+                            size="sm"
                             onClick={() => setTimeScale('year')}
                             className={cn(
-                                "font-medium transition-all cursor-pointer text-xs",
-                                timeScale === 'year' ? "bg-card text-foreground font-semibold shadow-2xs" : "text-muted-foreground hover:text-foreground"
+                                "h-full px-2.5 rounded-md font-medium transition-all cursor-pointer text-xs",
+                                timeScale === 'year' ? "bg-card text-foreground font-semibold" : "text-muted-foreground hover:text-foreground"
                             )}
                         >
                             1 Ano
@@ -475,11 +475,11 @@ export function MultiOperationGantt({
                         <Button
                             type="button"
                             variant="ghost"
-                            size="segmented"
+                            size="sm"
                             onClick={() => setTimeScale('full')}
                             className={cn(
-                                "font-medium transition-all cursor-pointer text-xs",
-                                timeScale === 'full' ? "bg-card text-foreground font-semibold shadow-2xs" : "text-muted-foreground hover:text-foreground"
+                                "h-full px-2.5 rounded-md font-medium transition-all cursor-pointer text-xs",
+                                timeScale === 'full' ? "bg-card text-foreground font-semibold" : "text-muted-foreground hover:text-foreground"
                             )}
                         >
                             Completo
@@ -489,9 +489,9 @@ export function MultiOperationGantt({
                     {onAddOperation && (
                         <Button
                             type="button"
-                            size="action"
+                            size="sm"
                             onClick={onAddOperation}
-                            className="px-3 rounded-lg bg-zinc-900 text-white hover:bg-zinc-800 dark:bg-white dark:text-zinc-950 dark:hover:bg-zinc-100 text-xs font-semibold flex items-center gap-1.5 shadow-2xs cursor-pointer transition-colors"
+                            className="h-8 px-3 rounded-lg bg-zinc-900 text-white hover:bg-zinc-800 dark:bg-white dark:text-zinc-950 dark:hover:bg-zinc-100 text-xs font-semibold flex items-center gap-1.5 cursor-pointer transition-colors"
                         >
                             <Plus className="w-3.5 h-3.5" />
                             <span>Nova Operação</span>
@@ -553,10 +553,10 @@ export function MultiOperationGantt({
                     {/* Today Vertical Line Indicator */}
                     {todayPct >= 0 && todayPct <= 100 && (
                         <div
-                            className="absolute top-0 bottom-0 w-px bg-rose-500 z-30 pointer-events-none shadow-xs"
+                            className="absolute top-0 bottom-0 w-px bg-rose-500 z-30 pointer-events-none"
                             style={{ left: `${todayPct}%` }}
                         >
-                            <div className="absolute -top-1.5 -left-1.5 w-3 h-3 rounded-full bg-rose-500 border-2 border-card shadow-xs" />
+                            <div className="absolute -top-1.5 -left-1.5 w-3 h-3 rounded-full bg-rose-500 border-2 border-card" />
                         </div>
                     )}
 
@@ -588,10 +588,10 @@ export function MultiOperationGantt({
                                             width: `${widthPct}%`
                                         }}
                                         className={cn(
-                                            "absolute h-10 rounded-lg border overflow-hidden cursor-pointer transition-all shadow-2xs group/bar",
+                                            "absolute h-10 rounded-lg border overflow-hidden cursor-pointer transition-all group/bar",
                                             currentPhase.borderClass,
                                             isInactive && "opacity-60 grayscale-30 hover:opacity-100 transition-opacity",
-                                            isSelected ? "ring-2 ring-primary/50 shadow-md" : "hover:shadow-sm"
+                                            isSelected ? "ring-2 ring-primary/50" : ""
                                         )}
                                         title={`${operation.name} — ${currentPhase.label} (${progress}%)`}
                                     >
@@ -624,7 +624,7 @@ export function MultiOperationGantt({
                                             
                                             {/* Left: Dynamic Icon, Tag & Name */}
                                             <div className="flex items-center gap-2 min-w-0 pr-2">
-                                                <div className="w-6 h-6 rounded-md bg-white/95 dark:bg-zinc-900/95 border border-border/80 flex items-center justify-center shrink-0 shadow-2xs">
+                                                <div className="w-6 h-6 rounded-md bg-white/95 dark:bg-zinc-900/95 border border-border/80 flex items-center justify-center shrink-0">
                                                     <ActiveIcon 
                                                         className="w-3.5 h-3.5"
                                                         style={{ color: currentPhase.colorHex }}

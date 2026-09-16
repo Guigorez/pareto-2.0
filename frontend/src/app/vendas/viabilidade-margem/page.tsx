@@ -206,11 +206,11 @@ export default function RevenueCalculatorPage() {
         title="Margem Rápida"
         actions={
           <div className="flex items-center gap-2 flex-wrap text-xs">
-            <div className="px-3 py-1.5 bg-muted/40 border border-border rounded-lg flex items-center gap-2 shadow-2xs">
+            <div className="px-3 py-1.5 bg-muted/40 border border-border rounded-lg flex items-center gap-2">
               <span className="text-muted-foreground">Impostos Ativos:</span>
               <span className="font-mono font-bold text-foreground">{(taxRate * 100).toFixed(1)}%</span>
             </div>
-            <div className="px-3 py-1.5 bg-muted/40 border border-border rounded-lg flex items-center gap-2 shadow-2xs">
+            <div className="px-3 py-1.5 bg-muted/40 border border-border rounded-lg flex items-center gap-2">
               <span className="text-muted-foreground">Logística/Pedido:</span>
               <span className="font-mono font-bold text-foreground">{formatCurrency(logisticsPerUnit)}</span>
             </div>
@@ -225,7 +225,7 @@ export default function RevenueCalculatorPage() {
         <div className="lg:col-span-4 space-y-4">
           
           {/* Card: Seleção de Produto */}
-          <div className="bg-card border border-border rounded-xl p-5 shadow-2xs space-y-3">
+          <div className="bg-card border border-border rounded-xl p-5 space-y-3">
             <h3 className="font-bold text-xs uppercase tracking-wider text-muted-foreground flex items-center gap-2">
               <Package className="w-3.5 h-3.5 text-primary" />
               <span>1. Produto Base</span>
@@ -239,7 +239,7 @@ export default function RevenueCalculatorPage() {
                     variant="outline"
                     role="combobox"
                     aria-expanded={comboboxOpen}
-                    className="w-full justify-between h-9 px-3 text-xs bg-background border-border text-foreground hover:bg-muted/40 font-normal shadow-2xs cursor-pointer"
+                    className="w-full justify-between h-8 px-3 text-xs bg-background border-border text-foreground hover:bg-muted/40 font-normal cursor-pointer"
                   >
                     <span className="truncate">
                       {productName ? productName : isLoading ? "Carregando produtos..." : "Selecionar produto..."}
@@ -247,7 +247,7 @@ export default function RevenueCalculatorPage() {
                     <ChevronDown className="ml-2 h-3.5 w-3.5 shrink-0 opacity-50" />
                   </Button>
                 </PopoverTrigger>
-                <PopoverContent className="w-[var(--radix-popover-trigger-width)] p-0 bg-card border-border shadow-md" align="start">
+                <PopoverContent className="w-[var(--radix-popover-trigger-width)] p-0 bg-card border-border" align="start">
                   <Command className="w-full bg-transparent">
                     <CommandInput 
                       placeholder="Buscar por nome ou SKU..." 
@@ -299,7 +299,7 @@ export default function RevenueCalculatorPage() {
           </div>
 
           {/* Card: Pricing e Volume */}
-          <div className="bg-card border border-border rounded-xl p-5 shadow-2xs space-y-4">
+          <div className="bg-card border border-border rounded-xl p-5 space-y-4">
             <div className="flex items-center justify-between">
               <h3 className="font-bold text-xs uppercase tracking-wider text-muted-foreground flex items-center gap-2">
                 <DollarSign className="w-3.5 h-3.5 text-primary" />
@@ -307,7 +307,7 @@ export default function RevenueCalculatorPage() {
               </h3>
 
               {/* Toggle Definir por Preço vs Margem */}
-              <div className="flex bg-muted p-0.5 rounded-lg border border-border text-[10px]">
+              <div className="flex h-8 items-center bg-muted/40 p-1 rounded-lg border border-border text-xs">
                 <button
                   type="button"
                   onClick={() => {
@@ -315,8 +315,8 @@ export default function RevenueCalculatorPage() {
                     setInputType('price')
                   }}
                   className={cn(
-                    "px-2 py-0.5 font-bold rounded-md transition-all cursor-pointer",
-                    inputType === 'price' ? "bg-card text-foreground shadow-2xs" : "text-muted-foreground hover:text-foreground"
+                    "h-full px-2.5 font-medium rounded-md flex items-center justify-center transition-all cursor-pointer",
+                    inputType === 'price' ? "bg-card text-foreground font-semibold" : "text-muted-foreground hover:text-foreground"
                   )}
                 >
                   Preço
@@ -325,8 +325,8 @@ export default function RevenueCalculatorPage() {
                   type="button"
                   onClick={() => setInputType('margin')}
                   className={cn(
-                    "px-2 py-0.5 font-bold rounded-md transition-all cursor-pointer",
-                    inputType === 'margin' ? "bg-card text-foreground shadow-2xs" : "text-muted-foreground hover:text-foreground"
+                    "h-full px-2.5 font-medium rounded-md flex items-center justify-center transition-all cursor-pointer",
+                    inputType === 'margin' ? "bg-card text-foreground font-semibold" : "text-muted-foreground hover:text-foreground"
                   )}
                 >
                   Margem %
@@ -353,7 +353,7 @@ export default function RevenueCalculatorPage() {
                       if (inputType === 'price') setPrice(val)
                       else setMarginInput(val)
                     }}
-                    className="pl-9 h-9 text-xs font-mono font-bold bg-background border-border shadow-2xs" 
+                    className="pl-9 h-8 text-xs font-mono font-bold bg-background border-border" 
                   />
                 </div>
               </div>
@@ -369,7 +369,7 @@ export default function RevenueCalculatorPage() {
                     type="number"
                     value={volume}
                     onChange={(e) => setVolume(Number(e.target.value))}
-                    className="pl-9 h-9 text-xs font-mono font-bold bg-background border-border shadow-2xs" 
+                    className="pl-9 h-8 text-xs font-mono font-bold bg-background border-border" 
                   />
                 </div>
               </div>
@@ -377,7 +377,7 @@ export default function RevenueCalculatorPage() {
           </div>
 
           {/* Card: Custos da Mercadoria & Operação */}
-          <div className="bg-card border border-border rounded-xl p-5 shadow-2xs space-y-3">
+          <div className="bg-card border border-border rounded-xl p-5 space-y-3">
             <h3 className="font-bold text-xs uppercase tracking-wider text-muted-foreground flex items-center gap-2">
               <Boxes className="w-3.5 h-3.5 text-primary" />
               <span>3. Custos & Deduções</span>
@@ -394,7 +394,7 @@ export default function RevenueCalculatorPage() {
                     step="0.01"
                     value={cmv}
                     onChange={(e) => setCmv(Number(e.target.value))}
-                    className="pl-8 h-8 text-xs font-mono bg-background border-border shadow-2xs" 
+                    className="pl-8 h-8 text-xs font-mono bg-background border-border" 
                   />
                 </div>
               </div>
@@ -413,7 +413,7 @@ export default function RevenueCalculatorPage() {
                       if (selectedSku) setTaxCreditOverride(value)
                       else setTaxCredit(value)
                     }}
-                    className="pl-8 h-8 text-xs font-mono font-bold text-emerald-600 dark:text-emerald-400 bg-background border-emerald-500/30 shadow-2xs" 
+                    className="pl-8 h-8 text-xs font-mono font-bold text-emerald-600 dark:text-emerald-400 bg-background border-emerald-500/30" 
                   />
                 </div>
               </div>
@@ -427,7 +427,7 @@ export default function RevenueCalculatorPage() {
                     type="number"
                     value={ads}
                     onChange={(e) => setAds(Number(e.target.value))}
-                    className="pl-8 h-8 text-xs font-mono bg-background border-border shadow-2xs" 
+                    className="pl-8 h-8 text-xs font-mono bg-background border-border" 
                   />
                 </div>
               </div>
@@ -441,7 +441,7 @@ export default function RevenueCalculatorPage() {
                     type="number"
                     value={otherCosts}
                     onChange={(e) => setOtherCosts(Number(e.target.value))}
-                    className="pl-8 h-8 text-xs font-mono bg-background border-border shadow-2xs" 
+                    className="pl-8 h-8 text-xs font-mono bg-background border-border" 
                   />
                 </div>
               </div>
@@ -459,9 +459,9 @@ export default function RevenueCalculatorPage() {
                   variant="outline"
                   size="sm"
                   onClick={() => setShippingModalOpen(true)}
-                  className="h-6 px-2 text-[10px] font-bold text-primary hover:bg-primary/10 border-primary/30 gap-1 cursor-pointer shadow-2xs"
+                  className="h-8 px-2.5 text-xs font-medium text-primary hover:bg-primary/10 border-primary/30 gap-1.5 cursor-pointer"
                 >
-                  <Truck className="w-3 h-3" />
+                  <Truck className="w-3.5 h-3.5" />
                   Calcular Correios
                 </Button>
               </div>
@@ -508,7 +508,7 @@ export default function RevenueCalculatorPage() {
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
             
             {/* Lucro Total Estimado */}
-            <div className="bg-card border border-border rounded-xl p-4 shadow-2xs space-y-1 relative overflow-hidden">
+            <div className="bg-card border border-border rounded-xl p-4 space-y-1 relative overflow-hidden">
               <div className="flex justify-between items-start">
                 <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">Lucro Líquido (Mês)</span>
                 <MarginBadge value={simulation.marginPct} suffix="% margem" />
@@ -525,7 +525,7 @@ export default function RevenueCalculatorPage() {
             </div>
 
             {/* Lucro Unitário por Venda */}
-            <div className="bg-card border border-border rounded-xl p-4 shadow-2xs space-y-1">
+            <div className="bg-card border border-border rounded-xl p-4 space-y-1">
               <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">Lucro por Unidade</span>
               <div className={cn(
                 "text-2xl font-bold font-display tabular-nums pt-1",
@@ -539,7 +539,7 @@ export default function RevenueCalculatorPage() {
             </div>
 
             {/* Ponto de Equilíbrio */}
-            <div className="bg-card border border-border rounded-xl p-4 shadow-2xs space-y-1">
+            <div className="bg-card border border-border rounded-xl p-4 space-y-1">
               <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">Break-Even Point</span>
               <div className="text-2xl font-bold font-display text-foreground tabular-nums pt-1">
                 {simulation.breakEven} <span className="text-xs font-normal text-muted-foreground">unidades</span>
@@ -550,7 +550,7 @@ export default function RevenueCalculatorPage() {
             </div>
 
             {/* Receita Projetada Anual */}
-            <div className="bg-card border border-border rounded-xl p-4 shadow-2xs space-y-1">
+            <div className="bg-card border border-border rounded-xl p-4 space-y-1">
               <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">Receita Anualizada</span>
               <div className="text-2xl font-bold font-display text-foreground tabular-nums pt-1">
                 {formatCurrency(simulation.annualRevenue)}
@@ -563,7 +563,7 @@ export default function RevenueCalculatorPage() {
           </div>
 
           {/* 2. Seletor de Marketplace & Comparador */}
-          <div className="bg-card border border-border rounded-xl p-5 shadow-2xs space-y-4">
+          <div className="bg-card border border-border rounded-xl p-5 space-y-4">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div>
                 <h3 className="text-xs font-bold uppercase tracking-wider text-foreground font-display flex items-center gap-2">
@@ -580,7 +580,7 @@ export default function RevenueCalculatorPage() {
                 type="button"
                 onClick={() => setIsCompareMode(!isCompareMode)}
                 className={cn(
-                  "px-3 py-1.5 rounded-lg text-xs font-semibold border transition-all flex items-center gap-1.5 cursor-pointer shadow-2xs self-start sm:self-auto",
+                  "h-8 px-3 rounded-lg text-xs font-semibold border transition-all flex items-center gap-1.5 cursor-pointer self-start sm:self-auto",
                   isCompareMode 
                     ? "bg-zinc-900 text-white dark:bg-white dark:text-zinc-950 border-transparent" 
                     : "bg-muted/40 text-muted-foreground hover:text-foreground border-border"
@@ -601,7 +601,7 @@ export default function RevenueCalculatorPage() {
                     type="button"
                     onClick={() => setMarketplace(mkt.id)}
                     className={cn(
-                      "h-11 px-3 rounded-lg border text-xs font-semibold transition-all flex items-center justify-center gap-2 cursor-pointer shadow-2xs",
+                      "h-8 px-3 rounded-lg border text-xs font-semibold transition-all flex items-center justify-center gap-2 cursor-pointer",
                       isSelected
                         ? mkt.activeStyles
                         : "bg-card border-border text-muted-foreground hover:text-foreground hover:bg-muted/40",
@@ -613,8 +613,8 @@ export default function RevenueCalculatorPage() {
                         src={mkt.logo} 
                         alt={mkt.label} 
                         width={100}
-                        height={28}
-                        className="h-6.5 w-auto max-w-[95px] object-contain transition-transform duration-200" 
+                        height={24}
+                        className="h-5 w-auto max-w-[85px] object-contain transition-transform duration-200" 
                       />
                     ) : (
                       <span>{mkt.label}</span>
@@ -653,7 +653,7 @@ export default function RevenueCalculatorPage() {
                         key={mkt} 
                         className={cn(
                           "p-3 rounded-lg border text-xs space-y-1",
-                          marketplace === mkt ? "bg-card border-primary shadow-2xs" : "bg-card/60 border-border"
+                          marketplace === mkt ? "bg-card border-primary" : "bg-card/60 border-border"
                         )}
                       >
                         <div className="flex justify-between items-center text-[10px] font-bold text-muted-foreground uppercase">
@@ -675,7 +675,7 @@ export default function RevenueCalculatorPage() {
           </div>
 
           {/* 3. Detalhamento de Custos (Waterfall Progress Breakdown) */}
-          <div className="bg-card border border-border rounded-xl p-5 shadow-2xs space-y-4">
+          <div className="bg-card border border-border rounded-xl p-5 space-y-4">
             <div className="flex items-center justify-between">
               <h3 className="text-xs font-bold uppercase tracking-wider text-foreground font-display flex items-center gap-2">
                 <SlidersHorizontal className="w-3.5 h-3.5 text-primary" />

@@ -8,7 +8,7 @@ import { cn } from "@/lib/utils"
 import { Spinner } from "@/components/ui/spinner"
 
 const searchInputVariants = cva(
-  "w-full min-w-0 rounded-lg border border-border bg-card text-foreground transition-colors outline-none placeholder:text-muted-foreground/70 disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-50 focus-visible:border-ring focus-visible:ring-1 focus-visible:ring-ring/30 aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 aria-invalid:border-destructive shadow-2xs",
+  "w-full min-w-0 rounded-lg border border-border bg-card text-foreground transition-colors outline-none placeholder:text-muted-foreground/70 disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-50 focus-visible:border-ring focus-visible:ring-1 focus-visible:ring-ring/30 aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 aria-invalid:border-destructive",
   {
     variants: {
       sizeVariant: {
@@ -48,6 +48,7 @@ const actionRightOffsetMap = {
 export interface SearchInputProps
   extends Omit<React.InputHTMLAttributes<HTMLInputElement>, "size">,
     VariantProps<typeof searchInputVariants> {
+  size?: "default" | "sm" | "xs" | "lg" | number
   onClear?: () => void
   isLoading?: boolean
   shortcut?: string
@@ -59,7 +60,8 @@ const SearchInput = React.forwardRef<HTMLInputElement, SearchInputProps>(
     {
       className,
       wrapperClassName,
-      sizeVariant = "default",
+      sizeVariant,
+      size,
       onClear,
       isLoading = false,
       shortcut,
@@ -72,13 +74,15 @@ const SearchInput = React.forwardRef<HTMLInputElement, SearchInputProps>(
     ref
   ) => {
     const hasValue = value !== undefined && value !== null && String(value).length > 0
-    const resolvedSize = sizeVariant || "default"
+    const isVariantSize = typeof size === "string" && ["default", "sm", "xs", "lg"].includes(size)
+    const resolvedSize = sizeVariant || (isVariantSize ? (size as "default" | "sm" | "xs" | "lg") : "default")
+    const htmlSize = typeof size === "number" ? size : undefined
     const iconClass = iconSizeMap[resolvedSize] || iconSizeMap.default
     const leftOffset = iconLeftOffsetMap[resolvedSize] || iconLeftOffsetMap.default
     const rightOffset = actionRightOffsetMap[resolvedSize] || actionRightOffsetMap.default
 
     return (
-      <div className={cn("relative flex items-center w-full min-w-0", wrapperClassName)}>
+      <div data-slot="search-input-wrapper" className={cn("relative flex items-center w-full min-w-0", wrapperClassName)}>
         <span
           className={cn(
             "absolute pointer-events-none text-muted-foreground flex items-center justify-center",
@@ -93,6 +97,8 @@ const SearchInput = React.forwardRef<HTMLInputElement, SearchInputProps>(
           ref={ref}
           type="search"
           role="searchbox"
+          data-slot="search-input"
+          data-size={resolvedSize}
           value={value}
           onChange={onChange}
           disabled={disabled}

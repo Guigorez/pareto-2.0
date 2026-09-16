@@ -60,13 +60,13 @@ export function NalaPlanningDrawer({
   const getUrgencyBadge = (level?: string) => {
     switch (level) {
       case "critica":
-        return <Badge className="bg-rose-500 hover:bg-rose-600 text-white font-bold px-2 py-0.5 text-xs shadow-sm">Urgência Crítica</Badge>;
+        return <Badge className="bg-rose-500 hover:bg-rose-600 text-white font-bold px-2 py-0.5 text-xs">Urgência Crítica</Badge>;
       case "alta":
-        return <Badge className="bg-amber-500 hover:bg-amber-600 text-white font-bold px-2 py-0.5 text-xs shadow-sm">Atenção Alta</Badge>;
+        return <Badge className="bg-amber-500 hover:bg-amber-600 text-white font-bold px-2 py-0.5 text-xs">Atenção Alta</Badge>;
       case "moderada":
-        return <Badge className="bg-blue-500 hover:bg-blue-600 text-white font-bold px-2 py-0.5 text-xs shadow-sm">Moderada</Badge>;
+        return <Badge className="bg-blue-500 hover:bg-blue-600 text-white font-bold px-2 py-0.5 text-xs">Moderada</Badge>;
       default:
-        return <Badge className="bg-emerald-500 hover:bg-emerald-600 text-white font-bold px-2 py-0.5 text-xs shadow-sm">Equilibrada</Badge>;
+        return <Badge className="bg-emerald-500 hover:bg-emerald-600 text-white font-bold px-2 py-0.5 text-xs">Equilibrada</Badge>;
     }
   };
 
@@ -86,7 +86,7 @@ export function NalaPlanningDrawer({
           <SheetHeader className="text-left space-y-0 p-0 mb-0">
             <div className="flex items-center justify-between gap-3">
               <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-purple-500 to-indigo-500 flex items-center justify-center text-white shadow-lg shadow-purple-500/30">
+                <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-purple-500 to-indigo-500 flex items-center justify-center text-white">
                   <Sparkles className="w-5 h-5" />
                 </div>
                 <div>
@@ -155,7 +155,7 @@ export function NalaPlanningDrawer({
                     onOpenChange(false);
                   }}
                   size="sm"
-                  className="min-h-11 md:min-h-0 md:h-8 flex-1 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs gap-1.5 shadow-md cursor-pointer"
+                  className="min-h-11 md:min-h-0 md:h-8 flex-1 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs gap-1.5 cursor-pointer"
                 >
                   <Check className="w-4 h-4" />
                   <span>{isProposalApplied ? "Proposta Já Aplicada" : "Aceitar Sugestões na Matriz"}</span>
@@ -221,7 +221,7 @@ export function NalaPlanningDrawer({
             <>
               {/* Executive Summary */}
               {macro && (
-                <div className="bg-purple-50 border-l-4 border-purple-600 rounded-r-xl p-4 shadow-2xs">
+                <div className="bg-purple-50 border-l-4 border-purple-600 rounded-r-xl p-4">
                   <div className="font-bold text-purple-950 text-sm flex items-center gap-1.5">
                     <Zap className="w-4 h-4 text-purple-600 shrink-0" />
                     {macro.headline}
@@ -251,7 +251,7 @@ export function NalaPlanningDrawer({
                       return (
                         <div
                           key={idx}
-                          className="bg-white border border-slate-200 rounded-xl overflow-hidden shadow-2xs transition-all"
+                          className="bg-white border border-slate-200 rounded-xl overflow-hidden transition-all"
                         >
                           <div
                             onClick={() => setExpandedPeriod(isExpanded ? null : item.period)}
@@ -321,7 +321,7 @@ export function NalaPlanningDrawer({
                     {adjustments.map((adj, idx) => (
                       <div
                         key={idx}
-                        className="bg-white border border-purple-200 rounded-xl p-3.5 shadow-2xs bg-purple-50/20"
+                        className="bg-white border border-purple-200 rounded-xl p-3.5 bg-purple-50/20"
                       >
                         <div className="flex items-start justify-between gap-2 mb-2">
                           <div>
@@ -391,7 +391,7 @@ export function NalaPlanningDrawer({
                     {containers.map((cont, idx) => {
                       const numContainersEst = Math.max(1, Math.round(cont.total_cbm / 68));
                       return (
-                        <div key={idx} className="bg-white border border-slate-200 rounded-xl p-4 shadow-2xs">
+                        <div key={idx} className="bg-white border border-slate-200 rounded-xl p-4">
                           <div className="flex items-center justify-between gap-3 mb-2">
                             <div className="flex items-center gap-2">
                               <div className="w-8 h-8 rounded-lg bg-indigo-600 text-white flex items-center justify-center font-bold text-xs">
@@ -451,9 +451,9 @@ export function NalaPlanningTriggerButton({
   return (
     <Button
       onClick={onClick}
-      size="action"
+      size="sm"
       disabled={isLoading}
-      className={`px-3.5 text-xs font-bold shadow-2xs gap-1.5 cursor-pointer transition-all border ${
+      className={`px-3.5 text-xs font-bold gap-1.5 cursor-pointer transition-all border ${
         hasActiveProposal
           ? "bg-purple-700 hover:bg-purple-800 text-white border-purple-400 ring-2 ring-purple-400/50"
           : "bg-gradient-to-r from-purple-700 to-indigo-600 hover:from-purple-800 hover:to-indigo-700 text-white border-purple-400/30"
@@ -514,7 +514,7 @@ export function NalaProposalTopBanner({
           onClick={onOpenDrawer}
           variant="outline"
           size="sm"
-          className="min-h-11 md:min-h-0 md:h-7.5 px-3 bg-white/10 hover:bg-white/20 text-white border-white/20 text-xs font-semibold cursor-pointer backdrop-blur-sm"
+          className="min-h-11 md:min-h-0 md:h-8 px-3 bg-white/10 hover:bg-white/20 text-white border-white/20 text-xs font-semibold cursor-pointer backdrop-blur-sm"
         >
           <Info className="w-3.5 h-3.5 mr-1" />
           Ver Relatório
@@ -523,7 +523,7 @@ export function NalaProposalTopBanner({
         <Button
           onClick={onAccept}
           size="sm"
-          className="min-h-11 md:min-h-0 md:h-7.5 px-3.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-md cursor-pointer gap-1"
+          className="min-h-11 md:min-h-0 md:h-8 px-3.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold cursor-pointer gap-1"
         >
           <Check className="w-3.5 h-3.5" />
           <span>Aceitar Sugestões</span>
@@ -533,7 +533,7 @@ export function NalaProposalTopBanner({
           onClick={onReject}
           variant="ghost"
           size="sm"
-          className="min-h-11 md:min-h-0 md:h-7.5 px-2 text-purple-200 hover:text-white hover:bg-white/10 text-xs cursor-pointer"
+          className="min-h-11 md:min-h-0 md:h-8 px-2 text-purple-200 hover:text-white hover:bg-white/10 text-xs cursor-pointer"
           title="Descartar proposta da Nala e voltar aos números originais"
         >
           <X className="w-3.5 h-3.5 mr-1" />

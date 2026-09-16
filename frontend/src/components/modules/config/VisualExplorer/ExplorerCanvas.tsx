@@ -236,7 +236,7 @@ const ExplorerCanvas = () => {
     if (error) {
         return (
             <div className="w-full h-full flex items-center justify-center bg-slate-50 dark:bg-slate-950">
-                <div className="flex flex-col items-center gap-4 max-w-md text-center p-6 bg-white dark:bg-slate-900 rounded-xl shadow-sm border border-destructive/20">
+                <div className="flex flex-col items-center gap-4 max-w-md text-center p-6 bg-white dark:bg-slate-900 rounded-xl border border-destructive/20">
                     <div className="p-3 bg-red-100 dark:bg-red-900/20 rounded-full">
                         <RefreshCw className="w-6 h-6 text-red-600 dark:text-red-400" />
                     </div>
@@ -253,7 +253,7 @@ const ExplorerCanvas = () => {
         <div className="w-full h-full relative group bg-slate-50/50 dark:bg-slate-950/50">
             {/* Toolbar */}
             <div className="absolute top-4 left-4 right-4 z-10 flex flex-wrap items-center justify-between gap-4 pointer-events-none">
-                <div className="pointer-events-auto flex items-center gap-4 bg-white/80 dark:bg-slate-900/80 backdrop-blur-sm p-1.5 rounded-lg border shadow-sm">
+                <div className="pointer-events-auto flex items-center gap-4 bg-white/80 dark:bg-slate-900/80 backdrop-blur-sm p-1.5 rounded-lg border">
 
                     {/* Route Selector */}
                     <Select value={selectedRoute} onValueChange={setSelectedRoute}>
@@ -283,18 +283,18 @@ const ExplorerCanvas = () => {
 
                 <div className="pointer-events-auto flex items-center gap-2">
                     {schema?.connection?.server && (
-                        <div className="hidden md:flex items-center gap-2 text-[10px] text-muted-foreground bg-white/80 dark:bg-slate-900/80 backdrop-blur-sm px-2.5 py-1.5 rounded-full border shadow-sm">
+                        <div className="hidden md:flex items-center gap-2 text-[10px] text-muted-foreground bg-white/80 dark:bg-slate-900/80 backdrop-blur-sm px-2.5 py-1.5 rounded-full border">
                             <span className="w-2 h-2 rounded-full bg-green-500 animate-pulse"></span>
                             <span className="font-semibold text-foreground">{schema.connection.server}</span>
                             <span className="text-slate-400">/</span>
                             <span>{schema.connection.database}</span>
                         </div>
                     )}
-                    <Button variant="outline" size="sm" className="gap-2 bg-white dark:bg-slate-900 shadow-sm" onClick={fetchSchema}>
+                    <Button variant="outline" size="sm" className="gap-2 bg-white dark:bg-slate-900" onClick={fetchSchema}>
                         <RefreshCw className="w-3.5 h-3.5" />
                         <span className="hidden sm:inline">Refresh</span>
                     </Button>
-                    <Button variant="outline" size="sm" className="gap-2 bg-white dark:bg-slate-900 shadow-sm">
+                    <Button variant="outline" size="sm" className="gap-2 bg-white dark:bg-slate-900">
                         <Download className="w-3.5 h-3.5" />
                         <span className="hidden sm:inline">Export PNG</span>
                     </Button>
@@ -312,9 +312,9 @@ const ExplorerCanvas = () => {
                 className="bg-slate-50 dark:bg-slate-950"
                 minZoom={0.1}
             >
-                <Controls className="bg-white dark:bg-slate-900 border-border shadow-sm" />
+                <Controls className="bg-white dark:bg-slate-900 border-border" />
                 <MiniMap
-                    className="bg-white dark:bg-slate-900 border-border shadow-sm"
+                    className="bg-white dark:bg-slate-900 border-border"
                     nodeColor={(node) => {
                         // Color minimap nodes by module?
                         // Simple logic for now

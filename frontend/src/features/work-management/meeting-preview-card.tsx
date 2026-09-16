@@ -167,7 +167,7 @@ export function MeetingPreviewCard({
             <div className="flex items-center gap-3 min-w-0">
               <div
                 className={cn(
-                  "size-10 rounded-xl flex items-center justify-center shrink-0 border border-border/80 bg-muted/40 shadow-2xs transition-colors",
+                  "size-10 rounded-xl flex items-center justify-center shrink-0 border border-border/80 bg-muted/40 transition-colors",
                   isTeams && "border-indigo-500/30 bg-indigo-500/10",
                   isMeet && "border-blue-500/30 bg-blue-500/10",
                 )}
@@ -196,7 +196,7 @@ export function MeetingPreviewCard({
                 {participants.slice(0, 3).map((p, idx) => (
                   <div
                     key={p.id || idx}
-                    className="inline-flex size-6 items-center justify-center rounded-full border-2 border-card bg-muted text-[10px] font-bold text-foreground shadow-2xs ring-1 ring-border/40 uppercase"
+                    className="inline-flex size-6 items-center justify-center rounded-full border-2 border-card bg-muted text-[10px] font-bold text-foreground ring-1 ring-border/40 uppercase"
                     title={p.name}
                   >
                     {p.name.charAt(0)}
@@ -230,7 +230,7 @@ export function MeetingPreviewCard({
               <CalendarIcon className="size-3.5" />
               <span>Data</span>
             </div>
-            <div className="rounded-lg border border-border/80 bg-muted/30 px-2.5 py-1 text-xs font-medium text-foreground shadow-2xs capitalize font-sans">
+            <div className="rounded-lg border border-border/80 bg-muted/30 px-2.5 py-1 text-xs font-medium text-foreground capitalize font-sans">
               {dateFormatted}
             </div>
           </div>
@@ -242,11 +242,11 @@ export function MeetingPreviewCard({
               <span>Horário</span>
             </div>
             <div className="flex items-center gap-1.5 font-mono text-xs">
-              <span className="rounded-lg border border-border/80 bg-muted/30 px-2 py-1 font-semibold text-foreground shadow-2xs">
+              <span className="rounded-lg border border-border/80 bg-muted/30 px-2 py-1 font-semibold text-foreground">
                 {timeRangeText.split(" às ")[0]}
               </span>
               <span className="text-muted-foreground text-[10px]">às</span>
-              <span className="rounded-lg border border-border/80 bg-muted/30 px-2 py-1 font-semibold text-foreground shadow-2xs">
+              <span className="rounded-lg border border-border/80 bg-muted/30 px-2 py-1 font-semibold text-foreground">
                 {timeRangeText.split(" às ")[1] || "14:00"}
               </span>
               <span className="text-muted-foreground text-[11px] font-sans">
@@ -266,7 +266,7 @@ export function MeetingPreviewCard({
                 href={entryData.meet_url}
                 target="_blank"
                 rel="noreferrer"
-                className="inline-flex items-center gap-1.5 rounded-lg border border-border/80 bg-card px-2.5 py-1 text-xs font-semibold text-foreground shadow-2xs hover:border-primary/50 hover:bg-muted/30 transition-all cursor-pointer group"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-border/80 bg-card px-2.5 py-1 text-xs font-semibold text-foreground hover:border-primary/50 hover:bg-muted/30 transition-all cursor-pointer group"
               >
                 {isTeams ? (
                   <img src="/logos/microsoft-teams.svg" alt="Teams" className="size-3.5" />
@@ -291,7 +291,7 @@ export function MeetingPreviewCard({
               <Bell className="size-3.5" />
               <span>Notificação</span>
             </div>
-            <div className="rounded-lg border border-border/80 bg-muted/30 px-2.5 py-1 text-xs font-medium text-foreground shadow-2xs">
+            <div className="rounded-lg border border-border/80 bg-muted/30 px-2.5 py-1 text-xs font-medium text-foreground">
               30 minutos antes
             </div>
           </div>
@@ -339,12 +339,12 @@ export function MeetingPreviewCard({
               <span>Integração</span>
             </div>
             <div className="flex items-center gap-1.5">
-              <span className="inline-flex items-center gap-1 rounded-lg border border-border/80 bg-muted/40 px-2 py-0.5 text-[11px] font-semibold text-foreground shadow-2xs font-mono">
+              <span className="inline-flex items-center gap-1 rounded-lg border border-border/80 bg-muted/40 px-2 py-0.5 text-[11px] font-semibold text-foreground font-mono">
                 {isTeams ? "Microsoft 365" : isMeet ? "Google Workspace" : "Pareto Flow"}
               </span>
               <button
                 type="button"
-                className="size-5 rounded-md border border-border bg-card hover:bg-muted text-muted-foreground hover:text-foreground flex items-center justify-center text-xs font-bold cursor-pointer transition-colors shadow-2xs"
+                className="size-5 rounded-md border border-border bg-card hover:bg-muted text-muted-foreground hover:text-foreground flex items-center justify-center text-xs font-bold cursor-pointer transition-colors"
                 title="Adicionar integração"
               >
                 +
@@ -364,7 +364,7 @@ export function MeetingPreviewCard({
               return (
                 <div
                   key={p.id || idx}
-                  className="inline-flex items-center gap-1.5 rounded-full border border-border bg-muted/30 pl-1 pr-2 py-0.5 text-xs font-medium text-foreground shadow-2xs"
+                  className="inline-flex items-center gap-1.5 rounded-full border border-border bg-muted/30 pl-1 pr-2 py-0.5 text-xs font-medium text-foreground"
                 >
                   <div className="size-4.5 rounded-full bg-primary/15 text-primary flex items-center justify-center text-[9px] font-bold uppercase">
                     {p.name.charAt(0)}
@@ -380,7 +380,7 @@ export function MeetingPreviewCard({
             })}
             <button
               type="button"
-              className="size-6 rounded-full border border-dashed border-border hover:border-primary/50 text-muted-foreground hover:text-primary flex items-center justify-center text-xs cursor-pointer transition-colors shadow-2xs"
+              className="size-6 rounded-full border border-dashed border-border hover:border-primary/50 text-muted-foreground hover:text-primary flex items-center justify-center text-xs cursor-pointer transition-colors"
               title="Convidar participante"
             >
               <UserPlus className="size-3" />
@@ -413,14 +413,14 @@ export function MeetingPreviewCard({
         <div className="p-3 border-t border-border bg-slate-50/50 dark:bg-muted/20 flex items-center justify-between gap-3">
           <div className="flex items-center gap-2">
             <span className="text-xs font-bold text-foreground">Vai participar?</span>
-            <div className="flex items-center gap-1 rounded-xl border border-border bg-card p-0.5 shadow-2xs">
+            <div className="flex items-center gap-1 rounded-xl border border-border bg-card p-0.5">
               <button
                 type="button"
                 onClick={() => handleRsvpChange("yes")}
                 className={cn(
                   "px-3 py-1 text-xs font-semibold rounded-lg transition-all cursor-pointer",
                   rsvpStatus === "yes"
-                    ? "bg-primary text-primary-foreground shadow-2xs"
+                    ? "bg-primary text-primary-foreground"
                     : "text-muted-foreground hover:text-foreground"
                 )}
               >
@@ -432,7 +432,7 @@ export function MeetingPreviewCard({
                 className={cn(
                   "px-3 py-1 text-xs font-semibold rounded-lg transition-all cursor-pointer",
                   rsvpStatus === "no"
-                    ? "bg-destructive text-destructive-foreground shadow-2xs"
+                    ? "bg-destructive text-destructive-foreground"
                     : "text-muted-foreground hover:text-foreground"
                 )}
               >
@@ -444,7 +444,7 @@ export function MeetingPreviewCard({
                 className={cn(
                   "px-3 py-1 text-xs font-semibold rounded-lg transition-all cursor-pointer",
                   rsvpStatus === "maybe"
-                    ? "bg-amber-500 text-white shadow-2xs"
+                    ? "bg-amber-500 text-white"
                     : "text-muted-foreground hover:text-foreground"
                 )}
               >
@@ -459,7 +459,7 @@ export function MeetingPreviewCard({
                 size="sm"
                 onClick={() => window.open(entryData.meet_url, "_blank")}
                 className={cn(
-                  "h-8 px-3 text-xs font-semibold gap-1.5 shadow-2xs cursor-pointer",
+                  "h-8 px-3 text-xs font-semibold gap-1.5 cursor-pointer",
                   isTeams
                     ? "bg-indigo-600 hover:bg-indigo-700 text-white"
                     : "bg-primary text-primary-foreground"

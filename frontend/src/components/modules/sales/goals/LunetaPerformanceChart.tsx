@@ -123,7 +123,7 @@ export function LunetaPerformanceChart({
     if (periods.length === 0 || products.length === 0) return null
 
     return (
-        <div className="border border-border rounded-lg bg-card overflow-hidden shadow-2xs w-full mb-5 sm:mb-6">
+        <div className="border border-border rounded-lg bg-card overflow-hidden w-full mb-5 sm:mb-6">
             {/* Header & Controls */}
             <div className="px-4 py-3 sm:px-6 sm:py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-border bg-muted/20">
                 <div className="flex items-center gap-2.5">
@@ -148,14 +148,14 @@ export function LunetaPerformanceChart({
                 </div>
 
                 {/* View Mode Toggle */}
-                <div className="flex items-center rounded-lg border border-border bg-muted/40 p-0.5 shrink-0 self-start sm:self-auto">
+                <div className="flex h-8 items-center rounded-lg border border-border bg-muted/40 p-1 shrink-0 self-start sm:self-auto">
                     <button
                         type="button"
                         onClick={() => setViewMode('volume')}
                         className={cn(
-                            "px-2.5 py-1 text-xs font-medium rounded-md transition-all cursor-pointer",
+                            "h-full px-2.5 text-xs font-medium rounded-md flex items-center justify-center transition-all cursor-pointer",
                             viewMode === 'volume'
-                                ? "bg-card text-foreground font-semibold shadow-2xs"
+                                ? "bg-card text-foreground font-semibold"
                                 : "text-muted-foreground hover:text-foreground"
                         )}
                     >
@@ -165,9 +165,9 @@ export function LunetaPerformanceChart({
                         type="button"
                         onClick={() => setViewMode('revenue')}
                         className={cn(
-                            "px-2.5 py-1 text-xs font-medium rounded-md transition-all cursor-pointer",
+                            "h-full px-2.5 text-xs font-medium rounded-md flex items-center justify-center transition-all cursor-pointer",
                             viewMode === 'revenue'
-                                ? "bg-card text-foreground font-semibold shadow-2xs"
+                                ? "bg-card text-foreground font-semibold"
                                 : "text-muted-foreground hover:text-foreground"
                         )}
                     >

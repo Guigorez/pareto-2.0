@@ -93,13 +93,13 @@ export function TagCreator({ open, onOpenChange, onCreated }: TagCreatorProps) {
                   key={preset}
                   type="button"
                   onClick={() => setColor(preset)}
-                  className="size-7 rounded-full border-2 border-card shadow-sm outline-none ring-offset-2 transition-transform hover:scale-110 focus-visible:ring-2 focus-visible:ring-ring"
+                  className="size-7 rounded-full border-2 border-card outline-none ring-offset-2 transition-transform hover:scale-110 focus-visible:ring-2 focus-visible:ring-ring"
                   style={{ backgroundColor: preset, boxShadow: color === preset ? `0 0 0 2px ${preset}` : undefined }}
                   aria-label={`Selecionar cor ${preset}`}
                   aria-pressed={color === preset}
                 />
               ))}
-              <label className="relative flex size-7 cursor-pointer items-center justify-center overflow-hidden rounded-full border border-border bg-card shadow-sm">
+              <label className="relative flex size-7 cursor-pointer items-center justify-center overflow-hidden rounded-full border border-border bg-card">
                 <input
                   type="color"
                   value={color}

@@ -464,7 +464,7 @@ function EditorForm({ item, boardId, initialStatus, initialScope, allowedScopes,
             onChange={(event) => setTitle(event.target.value)}
             placeholder="Ex.: Aprovar orçamento de fornecedor"
             autoFocus
-            className="h-11 w-full rounded-lg border border-border bg-card px-3 text-sm text-foreground outline-none transition-colors focus:border-ring focus:ring-1 focus:ring-ring/30 placeholder:text-muted-foreground/50 sm:h-10 sm:text-xs"
+            className="h-9 w-full rounded-lg border border-border bg-card px-3 text-sm text-foreground outline-none transition-colors focus:border-ring focus:ring-1 focus:ring-ring/30 placeholder:text-muted-foreground/50"
           />
           <p className="text-[11px] text-muted-foreground">Comece com um verbo e descreva uma entrega observável.</p>
         </div>
@@ -528,7 +528,7 @@ function EditorForm({ item, boardId, initialStatus, initialScope, allowedScopes,
           <div className="space-y-1.5">
             <Label className="text-xs font-medium text-foreground">Etapa</Label>
             <Select value={status} onValueChange={(value) => setStatus(value as WorkItemStatus)} disabled={isReadOnly}>
-              <SelectTrigger className="h-10 w-full rounded-lg border border-border bg-card px-3 text-xs text-foreground outline-none transition-colors focus:border-ring focus:ring-1 focus:ring-ring/30">
+              <SelectTrigger className="h-9 w-full rounded-lg border border-border bg-card px-3 text-xs text-foreground outline-none transition-colors focus:border-ring focus:ring-1 focus:ring-ring/30">
                 <SelectValue placeholder="Selecione a etapa">
                   <span className="truncate text-xs text-foreground">{WORKFLOW_COLUMNS.find((c) => c.id === status)?.label ?? (status === "blocked" ? "Bloqueada" : status)}</span>
                 </SelectValue>
@@ -546,7 +546,7 @@ function EditorForm({ item, boardId, initialStatus, initialScope, allowedScopes,
           <div className="space-y-1.5">
             <Label className="text-xs font-medium text-foreground">Prioridade</Label>
             <Select value={priority} onValueChange={(value) => setPriority(value as WorkItemPriority)} disabled={isReadOnly}>
-              <SelectTrigger className="h-10 w-full rounded-lg border border-border bg-card px-3 text-xs text-foreground outline-none transition-colors focus:border-ring focus:ring-1 focus:ring-ring/30">
+              <SelectTrigger className="h-9 w-full rounded-lg border border-border bg-card px-3 text-xs text-foreground outline-none transition-colors focus:border-ring focus:ring-1 focus:ring-ring/30">
                 <SelectValue placeholder="Selecione a prioridade">
                   <div className="flex items-center gap-2">
                     <span className={cn("size-2 shrink-0 rounded-full", PRIORITY_META[priority].dotClassName)} />
@@ -587,7 +587,7 @@ function EditorForm({ item, boardId, initialStatus, initialScope, allowedScopes,
                 }
               }}
             >
-              <SelectTrigger className="h-10 w-full rounded-lg border border-border bg-card px-3 text-xs text-foreground outline-none transition-colors focus:border-ring focus:ring-1 focus:ring-ring/30">
+              <SelectTrigger className="h-9 w-full rounded-lg border border-border bg-card px-3 text-xs text-foreground outline-none transition-colors focus:border-ring focus:ring-1 focus:ring-ring/30">
                 <SelectValue placeholder={canUseGeneral ? "Geral (Toda a empresa)" : "Escolha uma equipe"} />
               </SelectTrigger>
               <SelectContent>
@@ -610,7 +610,7 @@ function EditorForm({ item, boardId, initialStatus, initialScope, allowedScopes,
             onValueChange={(value) => setResponsibilityId(value === "none" ? "" : value)}
             disabled={isReadOnly || responsibilitiesQuery.isLoading}
           >
-            <SelectTrigger className="h-10 w-full rounded-lg border border-border bg-card px-3 text-xs text-foreground outline-none transition-colors focus:border-ring focus:ring-1 focus:ring-ring/30">
+            <SelectTrigger className="h-9 w-full rounded-lg border border-border bg-card px-3 text-xs text-foreground outline-none transition-colors focus:border-ring focus:ring-1 focus:ring-ring/30">
               <SelectValue placeholder="Sem responsabilidade" />
             </SelectTrigger>
             <SelectContent>
@@ -657,7 +657,7 @@ function EditorForm({ item, boardId, initialStatus, initialScope, allowedScopes,
                     value={waitingThirdPartyEntity}
                     disabled={isReadOnly}
                     onChange={(e) => setWaitingThirdPartyEntity(e.target.value)}
-                    className="h-10 text-xs"
+                    className="h-9 text-xs"
                   />
                 </div>
                 <div className="space-y-1">
@@ -667,7 +667,7 @@ function EditorForm({ item, boardId, initialStatus, initialScope, allowedScopes,
                     value={evidenceProtocol}
                     disabled={isReadOnly}
                     onChange={(e) => setEvidenceProtocol(e.target.value)}
-                    className="h-10 text-xs font-mono"
+                    className="h-9 text-xs font-mono"
                   />
                 </div>
               </div>
@@ -679,7 +679,7 @@ function EditorForm({ item, boardId, initialStatus, initialScope, allowedScopes,
                   value={evidenceUrl}
                   disabled={isReadOnly}
                   onChange={(e) => setEvidenceUrl(e.target.value)}
-                  className="h-10 text-xs"
+                  className="h-9 text-xs"
                 />
               </div>
 
@@ -712,7 +712,7 @@ function EditorForm({ item, boardId, initialStatus, initialScope, allowedScopes,
             value={dueDate}
             disabled={isReadOnly}
             onChange={(event) => setDueDate(event.target.value)}
-            className="h-10 w-full rounded-lg border border-border bg-card px-3 text-xs font-mono text-foreground outline-none transition-colors focus:border-ring focus:ring-1 focus:ring-ring/30"
+            className="h-9 w-full rounded-lg border border-border bg-card px-3 text-xs font-mono text-foreground outline-none transition-colors focus:border-ring focus:ring-1 focus:ring-ring/30"
           />
         </div>
 
@@ -735,7 +735,7 @@ function EditorForm({ item, boardId, initialStatus, initialScope, allowedScopes,
                 }
               }}
               placeholder="Digite uma etiqueta e pressione Enter"
-              className="h-10 min-w-0 flex-1 rounded-lg border border-border bg-card px-3 text-xs text-foreground outline-none transition-colors focus:border-ring focus:ring-1 focus:ring-ring/30 placeholder:text-muted-foreground/50"
+              className="h-9 min-w-0 flex-1 rounded-lg border border-border bg-card px-3 text-xs text-foreground outline-none transition-colors focus:border-ring focus:ring-1 focus:ring-ring/30 placeholder:text-muted-foreground/50"
             />
         <Button
               type="button"
@@ -785,7 +785,7 @@ function EditorForm({ item, boardId, initialStatus, initialScope, allowedScopes,
                       color={definition.color}
                       className={cn(
                         "px-2 py-1 text-[11px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                        selected ? "font-semibold shadow-2xs ring-1 ring-current/20" : "hover:brightness-95",
+                        selected ? "font-semibold ring-1 ring-current/20" : "hover:brightness-95",
                       )}
                       aria-pressed={selected}
                     >
@@ -866,7 +866,7 @@ function EditorForm({ item, boardId, initialStatus, initialScope, allowedScopes,
             onValueChange={(value) => setSupervisorId(value === "none" ? "" : value)}
             disabled={!canAssign}
           >
-            <SelectTrigger className="h-10 w-full rounded-lg border border-border bg-card px-3 text-xs text-foreground outline-none transition-colors focus:border-ring focus:ring-1 focus:ring-ring/30">
+            <SelectTrigger className="h-9 w-full rounded-lg border border-border bg-card px-3 text-xs text-foreground outline-none transition-colors focus:border-ring focus:ring-1 focus:ring-ring/30">
               <SelectValue placeholder="Sem supervisor" />
             </SelectTrigger>
             <SelectContent>
@@ -1086,8 +1086,8 @@ function EditorForm({ item, boardId, initialStatus, initialScope, allowedScopes,
           <Button
             type="button"
             variant="ghost"
-            size="touch"
-            className="text-destructive hover:bg-destructive/10 hover:text-destructive h-11 px-2.5 text-xs gap-1.5 cursor-pointer sm:h-8"
+            size="sm"
+            className="text-destructive hover:bg-destructive/10 hover:text-destructive h-8 px-2.5 text-xs gap-1.5 cursor-pointer"
             onClick={handleDelete}
             disabled={deleteMutation.isPending}
           >
@@ -1099,7 +1099,7 @@ function EditorForm({ item, boardId, initialStatus, initialScope, allowedScopes,
           <Button
             type="button"
             variant="outline"
-            size="action"
+            size="sm"
             onClick={() => onOpenChange(false)}
             className="px-3"
           >
@@ -1107,9 +1107,9 @@ function EditorForm({ item, boardId, initialStatus, initialScope, allowedScopes,
           </Button>
           <Button
             type="submit"
-            size="action"
+            size="sm"
             disabled={isSaving || isReadOnly}
-            className="px-3.5 shadow-2xs"
+            className="px-3.5"
           >
             {isSaving ? <Loader2 className="size-3.5 animate-spin" /> : null}
             {item ? (isReadOnly ? "Somente visualização" : "Salvar Alterações") : "Criar Tarefa"}

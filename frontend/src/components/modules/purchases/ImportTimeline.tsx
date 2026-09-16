@@ -81,7 +81,7 @@ export function ImportTimeline({ operation, virtualContainers, onDataChanged }: 
     return (
         <div className="grid grid-cols-1 xl:grid-cols-2 gap-4 mt-2">
             {/* Left: Timeline Stepper */}
-            <section className="bg-white rounded-xl border border-slate-200 p-5 shadow-sm flex flex-col gap-2">
+            <section className="bg-white rounded-xl border border-slate-200 p-5 flex flex-col gap-2">
                 <div className="flex items-center justify-between">
                     <h3 className="font-mono text-[10px] font-bold uppercase tracking-widest text-slate-500">
                         TIMELINE DA IMPORTAÇÃO
@@ -120,9 +120,9 @@ export function ImportTimeline({ operation, virtualContainers, onDataChanged }: 
                                     <div className="flex flex-col items-center gap-3 w-16 group cursor-pointer relative z-10">
                                         <div
                                             className={cn(
-                                                'w-8 h-8 rounded-full flex items-center justify-center transition-all duration-300 group-hover:scale-110 shadow-sm',
+                                                'w-8 h-8 rounded-full flex items-center justify-center transition-all duration-300 group-hover:scale-110',
                                                 isCompleted && 'bg-emerald-50 border border-emerald-200 text-emerald-600',
-                                                isCurrent && 'bg-slate-900 text-white shadow-md',
+                                                isCurrent && 'bg-slate-900 text-white',
                                                 isFuture && 'bg-white border border-slate-200 text-slate-300 group-hover:border-slate-400 group-hover:text-slate-600'
                                             )}
                                         >
@@ -221,7 +221,7 @@ export function ImportTimeline({ operation, virtualContainers, onDataChanged }: 
                                             <button
                                                 onClick={() => handleDateSubmit(step.id)}
                                                 disabled={isSavingDate}
-                                                className="px-4 py-1.5 text-xs font-semibold text-white bg-blue-600 hover:bg-blue-700 active:bg-blue-800 rounded-md shadow-sm transition-all disabled:opacity-50 flex items-center gap-1.5"
+                                                className="px-4 py-1.5 text-xs font-semibold text-white bg-blue-600 hover:bg-blue-700 active:bg-blue-800 rounded-md transition-all disabled:opacity-50 flex items-center gap-1.5"
                                             >
                                                 {isSavingDate ? (
                                                     <>
@@ -242,7 +242,7 @@ export function ImportTimeline({ operation, virtualContainers, onDataChanged }: 
             </section>
 
             {/* Right: Gantt Chart (Calendar) */}
-            <section className="bg-white rounded-xl border border-slate-200 p-5 shadow-sm flex flex-col gap-2">
+            <section className="bg-white rounded-xl border border-slate-200 p-5 flex flex-col gap-2">
                 <div className="flex items-center justify-between">
                     <h3 className="font-mono text-[10px] font-bold uppercase tracking-widest text-slate-500">
                         CALENDÁRIO DE IMPORTAÇÃO

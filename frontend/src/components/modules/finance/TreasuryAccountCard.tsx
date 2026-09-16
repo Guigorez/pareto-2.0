@@ -66,7 +66,7 @@ export function TreasuryAccountCard({
   const accountAccentColor = currentAccount.color || "#3b82f6";
 
   return (
-    <div className="bg-card border border-border rounded-xl p-5 shadow-2xs space-y-4">
+    <div className="bg-card border border-border rounded-xl p-5 space-y-4">
       {/* ── 1. Header do Módulo ── */}
       <div className="flex items-center justify-between">
         <div>
@@ -83,9 +83,9 @@ export function TreasuryAccountCard({
           variant="outline"
           size="sm"
           onClick={onAddAccount}
-          className="h-7 px-2.5 text-[11px] font-semibold bg-background border-border hover:bg-muted text-foreground rounded-lg shadow-2xs gap-1 cursor-pointer"
+          className="h-8 px-2.5 text-xs font-semibold bg-background border-border hover:bg-muted text-foreground rounded-lg gap-1 cursor-pointer"
         >
-          <Plus className="w-3 h-3" />
+          <Plus className="w-3.5 h-3.5" />
           <span>Nova Conta</span>
         </Button>
       </div>
@@ -103,7 +103,7 @@ export function TreasuryAccountCard({
                 className={cn(
                   "flex items-center gap-2 px-2.5 py-1.5 rounded-lg text-xs transition-all shrink-0 cursor-pointer border",
                   isActive
-                    ? "bg-zinc-900 text-white border-zinc-900 shadow-xs dark:bg-white dark:text-zinc-950 dark:border-white font-semibold"
+                    ? "bg-zinc-900 text-white border-zinc-900 dark:bg-white dark:text-zinc-950 dark:border-white font-semibold"
                     : "bg-muted/40 text-muted-foreground hover:text-foreground hover:bg-muted/80 border-border/60 font-medium"
                 )}
               >
@@ -130,7 +130,7 @@ export function TreasuryAccountCard({
 
       {/* ── 3. Hero Card de Tesouraria Integrado (Estilo Obsidian Fintech) ── */}
       <div
-        className="rounded-xl p-5 text-white border border-zinc-800 shadow-md relative overflow-hidden transition-all duration-300"
+        className="rounded-xl p-5 text-white border border-zinc-800 relative overflow-hidden transition-all duration-300"
         style={{
           background: `radial-gradient(circle at 85% 15%, ${accountAccentColor}28 0%, transparent 60%), #09090b`,
         }}
@@ -142,7 +142,7 @@ export function TreasuryAccountCard({
         <div className="flex items-start justify-between gap-3 relative z-10">
           <div className="flex items-center gap-3">
             {/* Logo do Banco em container nítido */}
-            <div className="w-10 h-10 rounded-xl bg-white flex items-center justify-center p-2 shadow-xs border border-white/20 shrink-0">
+            <div className="w-10 h-10 rounded-xl bg-white flex items-center justify-center p-2 border border-white/20 shrink-0">
               {currentAccount.logoUrl ? (
                 <Image
                   src={currentAccount.logoUrl}
@@ -237,7 +237,7 @@ export function TreasuryAccountCard({
           <Link href="/financeiro/lancamentos?create=true" className="w-full">
             <Button
               size="sm"
-              className="h-8 w-full text-xs font-semibold bg-white text-zinc-950 hover:bg-zinc-100 rounded-lg shadow-xs gap-1.5 cursor-pointer transition-colors"
+              className="h-8 w-full text-xs font-semibold bg-white text-zinc-950 hover:bg-zinc-100 rounded-lg gap-1.5 cursor-pointer transition-colors"
             >
               <Plus className="w-3.5 h-3.5 text-zinc-950 shrink-0" />
               <span>Lançar</span>

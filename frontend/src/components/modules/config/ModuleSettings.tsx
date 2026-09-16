@@ -79,7 +79,7 @@ export function ModuleSettings() {
     return (
         <div className="space-y-6">
             {/* Vendas */}
-            <Card className="rounded-xl border border-border bg-card shadow-2xs">
+            <Card className="rounded-xl border border-border bg-card">
                 <CardHeader className="pb-4">
                     <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
                         <div>
@@ -113,7 +113,7 @@ export function ModuleSettings() {
                                     type="number"
                                     value={localConfigs['sales_min_markup'] || '30'}
                                     onChange={(e) => handleChange('sales_min_markup', e.target.value)}
-                                    className="pr-10 font-mono text-xs tabular-nums h-9"
+                                    className="pr-10 font-mono text-xs tabular-nums h-8"
                                 />
                                 <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs font-mono text-muted-foreground pointer-events-none">
                                     %
@@ -137,7 +137,7 @@ export function ModuleSettings() {
                                 id="goalType"
                                 value="Sazonalidade + Crescimento Histórico"
                                 disabled
-                                className="text-xs h-9"
+                                className="text-xs h-8"
                             />
                             <p className="text-[11px] text-muted-foreground">
                                 Modelo de previsão utilizado para cálculo de metas automáticas e sazonalidade.
@@ -148,7 +148,7 @@ export function ModuleSettings() {
             </Card>
 
             {/* Suprimentos */}
-            <Card className="rounded-xl border border-border bg-card shadow-2xs">
+            <Card className="rounded-xl border border-border bg-card">
                 <CardHeader className="pb-4">
                     <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
                         <div>
@@ -182,7 +182,7 @@ export function ModuleSettings() {
                                     type="number"
                                     value={localConfigs['procurement_leadtime'] || '45'}
                                     onChange={(e) => handleChange('procurement_leadtime', e.target.value)}
-                                    className="pr-12 font-mono text-xs tabular-nums h-9"
+                                    className="pr-12 font-mono text-xs tabular-nums h-8"
                                 />
                                 <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs font-mono text-muted-foreground pointer-events-none">
                                     dias
@@ -203,7 +203,7 @@ export function ModuleSettings() {
                                     type="number"
                                     value={localConfigs['procurement_safety_stock'] || '15'}
                                     onChange={(e) => handleChange('procurement_safety_stock', e.target.value)}
-                                    className="pr-10 font-mono text-xs tabular-nums h-9"
+                                    className="pr-10 font-mono text-xs tabular-nums h-8"
                                 />
                                 <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs font-mono text-muted-foreground pointer-events-none">
                                     %
@@ -218,7 +218,7 @@ export function ModuleSettings() {
             </Card>
 
             {/* Simulador de Preço */}
-            <Card className="rounded-xl border border-border bg-card shadow-2xs">
+            <Card className="rounded-xl border border-border bg-card">
                 <CardHeader className="pb-3">
                     <CardTitle className="text-sm font-semibold text-foreground">
                         Simulador de Preço (Configurações Globais)

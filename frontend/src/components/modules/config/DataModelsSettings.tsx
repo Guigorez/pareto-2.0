@@ -123,7 +123,7 @@ function ConnectionTab() {
 
     return (
         <div className="space-y-6">
-            <Card className="rounded-xl border border-border bg-card shadow-2xs">
+            <Card className="rounded-xl border border-border bg-card">
                 <CardHeader className="pb-4">
                     <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
                         <div className="flex items-center gap-2.5">
@@ -157,7 +157,7 @@ function ConnectionTab() {
                             size="sm"
                             onClick={handleTestConnection}
                             disabled={testing}
-                            className="gap-2 shrink-0 h-9"
+                            className="gap-2 shrink-0 h-8"
                         >
                             {testing ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <RefreshCw className="h-3.5 w-3.5" />}
                             {testing ? t('settingsModules.dataModels.testing') : t('settingsModules.dataModels.testConnection')}
@@ -175,7 +175,7 @@ function ConnectionTab() {
                                     <Server className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground pointer-events-none" />
                                     <Input
                                         id="erp_server"
-                                        className="pl-9 font-mono text-xs h-9"
+                                        className="pl-9 font-mono text-xs h-8"
                                         placeholder="ex: 192.168.0.10:1433"
                                         value={localConfigs['erp_server'] || ''}
                                         onChange={(e) => handleChange('erp_server', e.target.value)}
@@ -194,7 +194,7 @@ function ConnectionTab() {
                                         placeholder="ex: AmbarAnimoShop"
                                         value={localConfigs['erp_database'] || ''}
                                         onChange={(e) => handleChange('erp_database', e.target.value)}
-                                        className="pl-9 font-mono text-xs h-9"
+                                        className="pl-9 font-mono text-xs h-8"
                                     />
                                 </div>
                             </div>
@@ -208,7 +208,7 @@ function ConnectionTab() {
                                     placeholder="ex: sa ou readonly_user"
                                     value={localConfigs['erp_user'] || ''}
                                     onChange={(e) => handleChange('erp_user', e.target.value)}
-                                    className="font-mono text-xs h-9"
+                                    className="font-mono text-xs h-8"
                                 />
                             </div>
 
@@ -221,7 +221,7 @@ function ConnectionTab() {
                                     <Input
                                         id="erp_password"
                                         type={showPassword ? "text" : "password"}
-                                        className="pl-9 pr-10 font-mono text-xs h-9"
+                                        className="pl-9 pr-10 font-mono text-xs h-8"
                                         placeholder="••••••••••••"
                                         value={localConfigs['erp_password'] || ''}
                                         onChange={(e) => handleChange('erp_password', e.target.value)}
@@ -238,7 +238,7 @@ function ConnectionTab() {
                         </div>
 
                         <div className="flex items-center justify-end gap-3 pt-2">
-                            <Button type="submit" disabled={updateConfig.isPending} className="gap-2 px-5 h-9">
+                            <Button type="submit" size="sm" disabled={updateConfig.isPending} className="gap-2 px-5 h-8">
                                 {updateConfig.isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Save className="h-3.5 w-3.5" />}
                                 Salvar Configurações
                             </Button>
@@ -266,7 +266,7 @@ function ConnectionTab() {
 
 function ExplorerTab() {
     return (
-        <div className="rounded-xl border border-border overflow-hidden bg-card h-[calc(100dvh-12rem)] min-h-[480px] md:h-[calc(100vh-280px)] shadow-2xs">
+        <div className="rounded-xl border border-border overflow-hidden bg-card h-[calc(100dvh-12rem)] min-h-[480px] md:h-[calc(100vh-280px)]">
             <ExplorerCanvas />
         </div>
     )

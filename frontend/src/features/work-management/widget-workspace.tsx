@@ -164,10 +164,10 @@ export default function WidgetWorkspace() {
               <span className="shrink-0 font-mono text-lg font-semibold tabular-nums text-blue-200">{formatElapsed(activeElapsed)}</span>
             </div>
             <div className="mt-3 flex items-center gap-2">
-              <Button type="button" size="sm" variant="secondary" className="min-h-11 md:min-h-0 md:h-8 bg-white/10 text-white hover:bg-white/15" onClick={() => pauseMutation.mutate(undefined, { onError: () => toast.error("Não foi possível pausar o foco.") })} disabled={busy}>
+              <Button type="button" size="sm" variant="secondary" className="h-8 text-xs bg-white/10 text-white hover:bg-white/15" onClick={() => pauseMutation.mutate(undefined, { onError: () => toast.error("Não foi possível pausar o foco.") })} disabled={busy}>
                 {pauseMutation.isPending ? <Loader2 className="size-3.5 animate-spin" /> : <Pause className="size-3.5" />} Pausar
               </Button>
-              <Button type="button" size="sm" className="min-h-11 md:min-h-0 md:h-8 bg-blue-500 text-white hover:bg-blue-400" onClick={() => handleComplete(activeTaskId!)} disabled={busy}>
+              <Button type="button" size="sm" className="h-8 text-xs bg-blue-500 text-white hover:bg-blue-400" onClick={() => handleComplete(activeTaskId!)} disabled={busy}>
                 {completeMutation.isPending ? <Loader2 className="size-3.5 animate-spin" /> : <Check className="size-3.5" />} Concluir
               </Button>
             </div>
@@ -218,11 +218,8 @@ export default function WidgetWorkspace() {
 
         <div className="px-4 py-4">
           <div className="mb-2.5 flex items-center justify-between">
-            <div>
-              <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-white/40">Fila protegida</p>
-              <p className="mt-0.5 text-xs text-white/60">{commitments.length} de 3 compromissos</p>
-            </div>
-            <Link href="/tarefas/meu-dia" className="text-[11px] font-medium text-blue-300 hover:text-blue-200">Gerenciar</Link>
+            <span className="text-[10px] font-semibold uppercase tracking-[0.16em] text-white/45">Compromissos do dia ({commitments.length}/3)</span>
+            <Link href="/tarefas/meu-dia" className="text-[10px] font-semibold text-blue-300 hover:text-blue-200">Ver plano</Link>
           </div>
 
           <div className="space-y-2">
@@ -236,20 +233,20 @@ export default function WidgetWorkspace() {
 
               return (
                 <div key={commitment.id} className={cn("flex items-center gap-2.5 rounded-xl border px-2.5 py-2.5 transition-colors", isActive ? "border-blue-400/40 bg-blue-500/10" : "border-white/8 bg-white/[0.025] hover:border-white/15")}>
-                  <button type="button" onClick={() => handleComplete(task.id)} disabled={busy} aria-label={`Concluir ${task.title}`} className={cn("flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-full border transition-colors md:min-h-0 md:min-w-0 md:size-5", isActive ? "border-blue-300/80" : "border-white/25 hover:border-blue-300")}>
+                  <button type="button" onClick={() => handleComplete(task.id)} disabled={busy} aria-label={`Concluir ${task.title}`} className={cn("flex shrink-0 items-center justify-center rounded-full border transition-colors size-5", isActive ? "border-blue-300/80" : "border-white/25 hover:border-blue-300")}>
                     {isActive ? <span className="size-1.5 rounded-full bg-blue-300" /> : null}
                   </button>
                   <div className="min-w-0 flex-1">
                     <p className="truncate text-xs font-medium text-white/90">{task.title}</p>
                     <div className="mt-1 flex items-center gap-2 text-[10px] text-white/45">
                       <span className={cn("rounded px-1.5 py-0.5 font-semibold", priority.className)}>{priority.label}</span>
-                      <span className={cn("inline-flex items-center gap-1", overdue && "font-semibold text-rose-300")}><CalendarDays className="size-3" />{overdue ? "Atrasada" : formatDueDate(task.due_date)}</span>
+                      <span className="inline-flex items-center gap-1"><CalendarDays className="size-3" />{overdue ? "Atrasada" : formatDueDate(task.due_date)}</span>
                       {formatWidgetTime(commitment.scheduled_start_at) ? (
                         <span className="inline-flex items-center gap-1 text-violet-200/80"><CalendarClock className="size-3" />{formatWidgetTime(commitment.scheduled_start_at)}{formatWidgetTime(commitment.scheduled_end_at) ? `–${formatWidgetTime(commitment.scheduled_end_at)}` : ""}</span>
                       ) : null}
                     </div>
                   </div>
-                  <Button type="button" size="icon-xs" variant="ghost" className="min-h-11 min-w-11 md:min-h-0 md:min-w-0 md:size-5 text-white/45 hover:bg-white/8 hover:text-white" onClick={() => handleStart(task.id)} disabled={busy || isActive} aria-label={isActive ? "Foco ativo" : `Iniciar ${task.title}`}>
+                  <Button type="button" size="icon-xs" variant="ghost" className="size-6 text-white/45 hover:bg-white/8 hover:text-white" onClick={() => handleStart(task.id)} disabled={busy || isActive} aria-label={isActive ? "Foco ativo" : `Iniciar ${task.title}`}>
                     {startMutation.isPending && startMutation.variables === task.id ? <Loader2 className="size-3 animate-spin" /> : isActive ? <Clock3 className="size-3" /> : <Play className="size-3" />}
                   </Button>
                 </div>
@@ -258,9 +255,9 @@ export default function WidgetWorkspace() {
           </div>
 
           <form onSubmit={handleQuickCapture} className="mt-3 flex items-center gap-2">
-            <Input value={captureTitle} onChange={(event) => setCaptureTitle(event.target.value)} placeholder="Capturar uma demanda…" className="h-9 border-white/10 bg-white/[0.04] text-xs text-white placeholder:text-white/35 focus-visible:border-blue-400/50 focus-visible:ring-blue-400/20" disabled={quickCaptureMutation.isPending} />
-            <Button type="submit" size="icon" className="size-11 shrink-0 bg-blue-500 text-white hover:bg-blue-400" disabled={!captureTitle.trim() || quickCaptureMutation.isPending} aria-label="Adicionar demanda">
-              {quickCaptureMutation.isPending ? <Loader2 className="size-4 animate-spin" /> : <Plus className="size-4" />}
+            <Input value={captureTitle} onChange={(event) => setCaptureTitle(event.target.value)} placeholder="Capturar uma demanda…" className="h-8 border-white/10 bg-white/[0.04] text-xs text-white placeholder:text-white/35 focus-visible:border-blue-400/50 focus-visible:ring-blue-400/20" disabled={quickCaptureMutation.isPending} />
+            <Button type="submit" size="icon" className="size-8 shrink-0 bg-blue-500 text-white hover:bg-blue-400" disabled={!captureTitle.trim() || quickCaptureMutation.isPending} aria-label="Adicionar demanda">
+              {quickCaptureMutation.isPending ? <Loader2 className="size-3.5 animate-spin" /> : <Plus className="size-3.5" />}
             </Button>
           </form>
         </div>

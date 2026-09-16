@@ -55,7 +55,7 @@ export function SkuForecastViewer() {
   return (
     <div className="space-y-6">
       {/* ── Input Toolbar ── */}
-      <div className="bg-card p-4 rounded-lg border border-border shadow-2xs space-y-4">
+      <div className="bg-card p-4 rounded-lg border border-border space-y-4">
         <div className="flex items-center justify-between flex-wrap gap-2 border-b border-border/60 pb-3">
           <div className="flex items-center gap-2">
             <TrendingUp className="w-4 h-4 text-primary" />
@@ -130,7 +130,7 @@ export function SkuForecastViewer() {
               size="sm"
               disabled={isLoading || !sku}
               onClick={() => handleRunForecast()}
-              className="w-full h-8.5 text-xs font-bold gap-1.5 cursor-pointer bg-zinc-900 text-white hover:bg-zinc-800 dark:bg-white dark:text-zinc-950 shadow-2xs"
+              className="w-full h-8.5 text-xs font-bold gap-1.5 cursor-pointer bg-zinc-900 text-white hover:bg-zinc-800 dark:bg-white dark:text-zinc-950"
             >
               <Sparkles className="w-3.5 h-3.5 text-amber-400" />
               <span>{isLoading ? 'Calculando...' : 'Gerar Projeção'}</span>
@@ -167,7 +167,7 @@ export function SkuForecastViewer() {
         <div className="space-y-4">
           {/* Métricas de Validação / Acurácia */}
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
-            <div className="bg-card p-3 rounded-lg border border-border shadow-2xs">
+            <div className="bg-card p-3 rounded-lg border border-border">
               <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
                 Modelo Selecionado
               </span>
@@ -177,7 +177,7 @@ export function SkuForecastViewer() {
               <span className="text-[10px] text-muted-foreground">Frequência Semanal</span>
             </div>
 
-            <div className="bg-card p-3 rounded-lg border border-border shadow-2xs">
+            <div className="bg-card p-3 rounded-lg border border-border">
               <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
                 WAPE (Backtest)
               </span>
@@ -187,7 +187,7 @@ export function SkuForecastViewer() {
               <span className="text-[10px] text-muted-foreground">Erro Percentual Ponderado</span>
             </div>
 
-            <div className="bg-card p-3 rounded-lg border border-border shadow-2xs">
+            <div className="bg-card p-3 rounded-lg border border-border">
               <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
                 MASE
               </span>
@@ -197,7 +197,7 @@ export function SkuForecastViewer() {
               <span className="text-[10px] text-muted-foreground">Escala relativa ao baseline</span>
             </div>
 
-            <div className="bg-card p-3 rounded-lg border border-border shadow-2xs">
+            <div className="bg-card p-3 rounded-lg border border-border">
               <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
                 Demanda Total Projetada
               </span>
@@ -209,7 +209,7 @@ export function SkuForecastViewer() {
           </div>
 
           {/* Tabela Semana a Semana */}
-          <div className="bg-card border border-border rounded-lg overflow-hidden shadow-2xs">
+          <div className="bg-card border border-border rounded-lg overflow-hidden">
             <div className="p-3 bg-muted/20 border-b border-border flex items-center justify-between">
               <span className="text-xs font-bold uppercase tracking-wider text-foreground">
                 Distribuição Quantílica por Semana (P10, P50, P90)

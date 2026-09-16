@@ -136,28 +136,28 @@ export function MoldFormDialog({ open, onOpenChange, mold }: MoldFormDialogProps
                                 <FormField control={form.control} name="name" render={({ field }) => (
                                     <FormItem className="sm:col-span-2">
                                         <FormLabel className="text-[11px] font-medium text-foreground">Nome Principal (Alias)</FormLabel>
-                                        <FormControl><Input placeholder="Ex: Ramlly Kitchen (Molds)" className="h-8 text-xs bg-background border-border shadow-2xs font-medium" {...field} /></FormControl>
+                                        <FormControl><Input placeholder="Ex: Ramlly Kitchen (Molds)" className="h-8 text-xs bg-background border-border font-medium" {...field} /></FormControl>
                                         <FormMessage />
                                     </FormItem>
                                 )} />
                                 <FormField control={form.control} name="signatory_company" render={({ field }) => (
                                     <FormItem>
                                         <FormLabel className="text-[11px] font-medium text-foreground">Signatory Company</FormLabel>
-                                        <FormControl><Input placeholder="Ex: Ningbo Chendian..." className="h-8 text-xs bg-background border-border shadow-2xs font-medium" {...field} /></FormControl>
+                                        <FormControl><Input placeholder="Ex: Ningbo Chendian..." className="h-8 text-xs bg-background border-border font-medium" {...field} /></FormControl>
                                         <FormMessage />
                                     </FormItem>
                                 )} />
                                 <FormField control={form.control} name="authorized_signatory" render={({ field }) => (
                                     <FormItem>
                                         <FormLabel className="text-[11px] font-medium text-foreground">Signatário Autorizado 1</FormLabel>
-                                        <FormControl><Input placeholder="Ex: Jiliang Fan" className="h-8 text-xs bg-background border-border shadow-2xs font-medium" {...field} /></FormControl>
+                                        <FormControl><Input placeholder="Ex: Jiliang Fan" className="h-8 text-xs bg-background border-border font-medium" {...field} /></FormControl>
                                         <FormMessage />
                                     </FormItem>
                                 )} />
                                 <FormField control={form.control} name="authorized_signatory_2" render={({ field }) => (
                                     <FormItem className="sm:col-span-2">
                                         <FormLabel className="text-[11px] font-medium text-foreground">Signatário Autorizado 2</FormLabel>
-                                        <FormControl><Input placeholder="Ex: Tao" className="h-8 text-xs bg-background border-border shadow-2xs font-medium" {...field} /></FormControl>
+                                        <FormControl><Input placeholder="Ex: Tao" className="h-8 text-xs bg-background border-border font-medium" {...field} /></FormControl>
                                         <FormMessage />
                                     </FormItem>
                                 )} />
@@ -168,28 +168,28 @@ export function MoldFormDialog({ open, onOpenChange, mold }: MoldFormDialogProps
                                 <FormField control={form.control} name="seller_name" render={({ field }) => (
                                     <FormItem>
                                         <FormLabel className="text-[11px] font-medium text-foreground">Seller (Vendedor)</FormLabel>
-                                        <FormControl><Input placeholder="Ex: Ningbo Chendian..." className="h-8 text-xs bg-background border-border shadow-2xs font-medium" {...field} /></FormControl>
+                                        <FormControl><Input placeholder="Ex: Ningbo Chendian..." className="h-8 text-xs bg-background border-border font-medium" {...field} /></FormControl>
                                         <FormMessage />
                                     </FormItem>
                                 )} />
                                 <FormField control={form.control} name="port_of_loading" render={({ field }) => (
                                     <FormItem>
                                         <FormLabel className="text-[11px] font-medium text-foreground">Port of Loading (Porto)</FormLabel>
-                                        <FormControl><Input placeholder="Ex: Ningbo" className="h-8 text-xs bg-background border-border shadow-2xs font-medium" {...field} /></FormControl>
+                                        <FormControl><Input placeholder="Ex: Ningbo" className="h-8 text-xs bg-background border-border font-medium" {...field} /></FormControl>
                                         <FormMessage />
                                     </FormItem>
                                 )} />
                                 <FormField control={form.control} name="seller_phone" render={({ field }) => (
                                     <FormItem className="sm:col-span-2">
                                         <FormLabel className="text-[11px] font-medium text-foreground">Telefone / Celular</FormLabel>
-                                        <FormControl><Input placeholder="Ex: +86-138..." className="h-8 text-xs bg-background border-border shadow-2xs font-medium" {...field} /></FormControl>
+                                        <FormControl><Input placeholder="Ex: +86-138..." className="h-8 text-xs bg-background border-border font-medium" {...field} /></FormControl>
                                         <FormMessage />
                                     </FormItem>
                                 )} />
                                 <FormField control={form.control} name="seller_address" render={({ field }) => (
                                     <FormItem className="sm:col-span-2">
                                         <FormLabel className="text-[11px] font-medium text-foreground">Endereço do Vendedor</FormLabel>
-                                        <FormControl><Input placeholder="No. 169 Weiyi Road..." className="h-8 text-xs bg-background border-border shadow-2xs font-medium" {...field} /></FormControl>
+                                        <FormControl><Input placeholder="No. 169 Weiyi Road..." className="h-8 text-xs bg-background border-border font-medium" {...field} /></FormControl>
                                         <FormMessage />
                                     </FormItem>
                                 )} />
@@ -200,56 +200,56 @@ export function MoldFormDialog({ open, onOpenChange, mold }: MoldFormDialogProps
                                 <FormField control={form.control} name="beneficiary_name" render={({ field }) => (
                                     <FormItem className="sm:col-span-2">
                                         <FormLabel className="text-[11px] font-medium text-foreground">Nome do Beneficiário (Beneficiary Name)</FormLabel>
-                                        <FormControl><Input placeholder="Ningbo Chendian..." className="h-8 text-xs bg-background border-border shadow-2xs font-medium" {...field} /></FormControl>
+                                        <FormControl><Input placeholder="Ningbo Chendian..." className="h-8 text-xs bg-background border-border font-medium" {...field} /></FormControl>
                                         <FormMessage />
                                     </FormItem>
                                 )} />
                                 <FormField control={form.control} name="beneficiary_account" render={({ field }) => (
                                     <FormItem>
                                         <FormLabel className="text-[11px] font-medium text-foreground">Número da Conta (Account No.)</FormLabel>
-                                        <FormControl><Input placeholder="86041..." className="h-8 text-xs bg-background border-border shadow-2xs font-mono font-medium" {...field} /></FormControl>
+                                        <FormControl><Input placeholder="86041..." className="h-8 text-xs bg-background border-border font-mono font-medium" {...field} /></FormControl>
                                         <FormMessage />
                                     </FormItem>
                                 )} />
                                 <FormField control={form.control} name="swift_code" render={({ field }) => (
                                     <FormItem>
                                         <FormLabel className="text-[11px] font-medium text-foreground">SWIFT / BIC Code</FormLabel>
-                                        <FormControl><Input placeholder="BKNBCN2N" className="h-8 text-xs bg-background border-border shadow-2xs font-mono font-medium uppercase" {...field} /></FormControl>
+                                        <FormControl><Input placeholder="BKNBCN2N" className="h-8 text-xs bg-background border-border font-mono font-medium uppercase" {...field} /></FormControl>
                                         <FormMessage />
                                     </FormItem>
                                 )} />
                                 <FormField control={form.control} name="bank_code" render={({ field }) => (
                                     <FormItem>
                                         <FormLabel className="text-[11px] font-medium text-foreground">Bank Code</FormLabel>
-                                        <FormControl><Input placeholder="Ex: 12345" className="h-8 text-xs bg-background border-border shadow-2xs font-mono font-medium" {...field} /></FormControl>
+                                        <FormControl><Input placeholder="Ex: 12345" className="h-8 text-xs bg-background border-border font-mono font-medium" {...field} /></FormControl>
                                         <FormMessage />
                                     </FormItem>
                                 )} />
                                 <FormField control={form.control} name="branch_code" render={({ field }) => (
                                     <FormItem>
                                         <FormLabel className="text-[11px] font-medium text-foreground">Branch Code</FormLabel>
-                                        <FormControl><Input placeholder="Ex: 001" className="h-8 text-xs bg-background border-border shadow-2xs font-mono font-medium" {...field} /></FormControl>
+                                        <FormControl><Input placeholder="Ex: 001" className="h-8 text-xs bg-background border-border font-mono font-medium" {...field} /></FormControl>
                                         <FormMessage />
                                     </FormItem>
                                 )} />
                                 <FormField control={form.control} name="beneficiary_bank" render={({ field }) => (
                                     <FormItem className="sm:col-span-2">
                                         <FormLabel className="text-[11px] font-medium text-foreground">Nome do Banco (Beneficiary Bank)</FormLabel>
-                                        <FormControl><Input placeholder="BANK OF NINGBO" className="h-8 text-xs bg-background border-border shadow-2xs font-medium" {...field} /></FormControl>
+                                        <FormControl><Input placeholder="BANK OF NINGBO" className="h-8 text-xs bg-background border-border font-medium" {...field} /></FormControl>
                                         <FormMessage />
                                     </FormItem>
                                 )} />
                                 <FormField control={form.control} name="beneficiary_bank_address" render={({ field }) => (
                                     <FormItem className="sm:col-span-2">
                                         <FormLabel className="text-[11px] font-medium text-foreground">Endereço da Agência Bancária</FormLabel>
-                                        <FormControl><Input placeholder="NO. 345 NINGDONG ROAD..." className="h-8 text-xs bg-background border-border shadow-2xs font-medium" {...field} /></FormControl>
+                                        <FormControl><Input placeholder="NO. 345 NINGDONG ROAD..." className="h-8 text-xs bg-background border-border font-medium" {...field} /></FormControl>
                                         <FormMessage />
                                     </FormItem>
                                 )} />
                                 <FormField control={form.control} name="beneficiary_address" render={({ field }) => (
                                     <FormItem className="sm:col-span-2">
                                         <FormLabel className="text-[11px] font-medium text-foreground">Endereço do Beneficiário</FormLabel>
-                                        <FormControl><Input placeholder="No. 169 Weiyi Road..." className="h-8 text-xs bg-background border-border shadow-2xs font-medium" {...field} /></FormControl>
+                                        <FormControl><Input placeholder="No. 169 Weiyi Road..." className="h-8 text-xs bg-background border-border font-medium" {...field} /></FormControl>
                                         <FormMessage />
                                     </FormItem>
                                 )} />
@@ -267,7 +267,7 @@ export function MoldFormDialog({ open, onOpenChange, mold }: MoldFormDialogProps
                         size="sm"
                         form="mold-form" 
                         disabled={mutation.isPending}
-                        className="h-8 px-4 text-xs font-semibold bg-zinc-900 text-white hover:bg-zinc-800 dark:bg-white dark:text-zinc-950 shadow-2xs cursor-pointer"
+                        className="h-8 px-4 text-xs font-semibold bg-zinc-900 text-white hover:bg-zinc-800 dark:bg-white dark:text-zinc-950 cursor-pointer"
                     >
                         {mutation.isPending ? 'Salvando...' : isEdit ? 'Salvar Alterações' : 'Cadastrar Molde'}
                     </Button>

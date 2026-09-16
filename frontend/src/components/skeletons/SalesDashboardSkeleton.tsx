@@ -29,7 +29,7 @@ export function SalesDashboardSkeleton({ className }: { className?: string }) {
                 {/* 2. Hero 4-Card Row Skeleton */}
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5 w-full items-stretch">
                     {[1, 2, 3, 4].map((i) => (
-                        <div key={i} className="flex flex-col justify-between bg-card border border-border rounded-lg overflow-hidden shadow-2xs">
+                        <div key={i} className="flex flex-col justify-between bg-card border border-border rounded-lg overflow-hidden">
                             {/* Card Header */}
                             <div className="px-4 py-2.5 bg-muted/20 border-b border-border flex items-center justify-between">
                                 <Skeleton className="h-3.5 w-28" />
@@ -45,7 +45,7 @@ export function SalesDashboardSkeleton({ className }: { className?: string }) {
                 </div>
 
                 {/* 3. Main Multi-Line Chart Skeleton */}
-                <div className="flex flex-col justify-between border border-border rounded-lg bg-card overflow-hidden shadow-2xs min-w-0 w-full">
+                <div className="flex flex-col justify-between border border-border rounded-lg bg-card overflow-hidden min-w-0 w-full">
                     {/* Header Bar */}
                     <div className="px-6 py-4 flex items-center justify-between gap-4 border-b border-border bg-muted/20 flex-wrap">
                         <div className="space-y-1.5">
@@ -85,7 +85,7 @@ export function SalesDashboardSkeleton({ className }: { className?: string }) {
                     
                     {/* Left: Top Products Table (8 cols) */}
                     <div className="lg:col-span-8 flex flex-col min-w-0">
-                        <div className="border border-border rounded-lg bg-card overflow-hidden shadow-2xs min-w-0 w-full">
+                        <div className="border border-border rounded-lg bg-card overflow-hidden min-w-0 w-full">
                             {/* Table Header Bar */}
                             <div className="px-6 py-4 flex items-center justify-between gap-4 border-b border-border bg-muted/20 flex-wrap">
                                 <Skeleton className="h-4 w-36" />
@@ -130,7 +130,7 @@ export function SalesDashboardSkeleton({ className }: { className?: string }) {
                     <div className="lg:col-span-4 flex flex-col gap-6 min-w-0">
                         
                         {/* Card 1: Canais (Pipeline Distribution) */}
-                        <div className="flex flex-col border border-border rounded-lg bg-card overflow-hidden shadow-2xs min-w-0">
+                        <div className="flex flex-col border border-border rounded-lg bg-card overflow-hidden min-w-0">
                             <div className="px-6 py-4 border-b border-border bg-muted/20">
                                 <Skeleton className="h-4 w-24" />
                             </div>
@@ -153,7 +153,7 @@ export function SalesDashboardSkeleton({ className }: { className?: string }) {
                         </div>
 
                         {/* Card 2: Localização */}
-                        <div className="flex flex-col justify-between border border-border rounded-lg bg-card overflow-hidden shadow-2xs min-w-0">
+                        <div className="flex flex-col justify-between border border-border rounded-lg bg-card overflow-hidden min-w-0">
                             <div className="px-6 py-4 flex items-center justify-between border-b border-border bg-muted/20">
                                 <Skeleton className="h-4 w-28" />
                                 <Skeleton className="h-6 w-20" />

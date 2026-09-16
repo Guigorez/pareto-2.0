@@ -422,10 +422,10 @@ function ProductDetailContent({
                 <div className="flex items-center gap-2 shrink-0">
                     <Button 
                         onClick={() => setIsEditDialogOpen(true)}
-                        size="action"
-                        className="shadow-2xs"
+                        size="sm"
+                        className=""
                     >
-                        <Pencil className="w-3.5 h-3.5 mr-1.5" />
+                        <Pencil className="w-3.5 h-3.5" />
                         Editar Ficha
                     </Button>
                 </div>
@@ -436,7 +436,7 @@ function ProductDetailContent({
                 
                 {/* Left: Main Active Image with Navigation Arrows */}
                 <div className="lg:col-span-5">
-                    <div className="relative w-full aspect-square rounded-2xl overflow-hidden bg-slate-900 border border-slate-200/80 dark:border-white/10 group shadow-sm h-full flex items-center justify-center">
+                    <div className="relative w-full aspect-square rounded-2xl overflow-hidden bg-slate-900 border border-slate-200/80 dark:border-white/10 group h-full flex items-center justify-center">
                         <Image
                             src={activePhoto} 
                             alt={formData.displayName || `Produto ${sku}`}
@@ -450,7 +450,7 @@ function ProductDetailContent({
                             <>
                                 <button 
                                     onClick={prevImage}
-                                    className="absolute left-2.5 top-1/2 -translate-y-1/2 w-8 h-8 flex items-center justify-center text-white/80 hover:text-white bg-black/40 hover:bg-black/70 rounded-full transition-colors backdrop-blur-sm shadow-sm"
+                                    className="absolute left-2.5 top-1/2 -translate-y-1/2 w-8 h-8 flex items-center justify-center text-white/80 hover:text-white bg-black/40 hover:bg-black/70 rounded-full transition-colors backdrop-blur-sm"
                                     aria-label="Imagem anterior"
                                 >
                                     <ChevronLeft className="w-5 h-5 stroke-[2]" />
@@ -458,7 +458,7 @@ function ProductDetailContent({
 
                                 <button 
                                     onClick={nextImage}
-                                    className="absolute right-2.5 top-1/2 -translate-y-1/2 w-8 h-8 flex items-center justify-center text-white/80 hover:text-white bg-black/40 hover:bg-black/70 rounded-full transition-colors backdrop-blur-sm shadow-sm"
+                                    className="absolute right-2.5 top-1/2 -translate-y-1/2 w-8 h-8 flex items-center justify-center text-white/80 hover:text-white bg-black/40 hover:bg-black/70 rounded-full transition-colors backdrop-blur-sm"
                                     aria-label="Próxima imagem"
                                 >
                                     <ChevronRight className="w-5 h-5 stroke-[2]" />
@@ -482,7 +482,7 @@ function ProductDetailContent({
                     <div className="grid grid-cols-2 sm:grid-cols-4 gap-3.5 shrink-0">
                         
                         {/* 1. Custo de Importação */}
-                        <div className="flex flex-col justify-between bg-card border border-border rounded-lg overflow-hidden shadow-2xs">
+                        <div className="flex flex-col justify-between bg-card border border-border rounded-lg overflow-hidden">
                             <div className="px-4 py-2 bg-muted/20 border-b border-border flex items-center justify-between shrink-0">
                                 <span className="text-xs font-medium text-muted-foreground truncate">Custo Importação</span>
                             </div>
@@ -494,7 +494,7 @@ function ProductDetailContent({
                         </div>
 
                         {/* 2. Estoque */}
-                        <div className="flex flex-col justify-between bg-card border border-border rounded-lg overflow-hidden shadow-2xs">
+                        <div className="flex flex-col justify-between bg-card border border-border rounded-lg overflow-hidden">
                             <div className="px-4 py-2 bg-muted/20 border-b border-border flex items-center justify-between shrink-0">
                                 <span className="text-xs font-medium text-muted-foreground truncate">Estoque</span>
                             </div>
@@ -506,7 +506,7 @@ function ProductDetailContent({
                         </div>
 
                         {/* 3. CMV */}
-                        <div className="flex flex-col justify-between bg-card border border-border rounded-lg overflow-hidden shadow-2xs">
+                        <div className="flex flex-col justify-between bg-card border border-border rounded-lg overflow-hidden">
                             <div className="px-4 py-2 bg-muted/20 border-b border-border flex items-center justify-between shrink-0">
                                 <span className="text-xs font-medium text-muted-foreground truncate">CMV</span>
                             </div>
@@ -518,7 +518,7 @@ function ProductDetailContent({
                         </div>
 
                         {/* 4. Crédito de ICMS */}
-                        <div className="flex flex-col justify-between bg-card border border-border rounded-lg overflow-hidden shadow-2xs">
+                        <div className="flex flex-col justify-between bg-card border border-border rounded-lg overflow-hidden">
                             <div className="px-4 py-2 bg-muted/20 border-b border-border flex items-center justify-between shrink-0">
                                 <span className="text-xs font-medium text-muted-foreground truncate">Crédito de ICMS</span>
                             </div>
@@ -532,7 +532,7 @@ function ProductDetailContent({
                     </div>
 
                     {/* Product Specs & Description Box */}
-                    <div className="bg-card border border-border rounded-lg p-5 shadow-2xs flex-1 flex flex-col justify-between">
+                    <div className="bg-card border border-border rounded-lg p-5 flex-1 flex flex-col justify-between">
                         {/* Top: 4 Horizontal Specs Columns */}
                         <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 items-start w-full">
                             <div className="flex flex-col">
@@ -593,7 +593,7 @@ function ProductDetailContent({
                                 className={cn(
                                     "group relative aspect-square rounded-xl overflow-hidden bg-muted transition-all p-0.5 cursor-pointer",
                                     isActive 
-                                        ? "border-2 border-primary shadow-xs" 
+                                        ? "border-2 border-primary" 
                                         : "border border-border opacity-75 hover:opacity-100"
                                 )}
                             >
@@ -622,7 +622,7 @@ function ProductDetailContent({
                         <button
                             type="button"
                             onClick={() => setIsAddPhotoOpen(true)}
-                            className="aspect-square rounded-xl border-2 border-dashed border-border hover:border-primary/50 flex flex-col items-center justify-center text-muted-foreground hover:text-foreground bg-muted/20 hover:bg-muted/40 transition-all cursor-pointer group shadow-2xs"
+                            className="aspect-square rounded-xl border-2 border-dashed border-border hover:border-primary/50 flex flex-col items-center justify-center text-muted-foreground hover:text-foreground bg-muted/20 hover:bg-muted/40 transition-all cursor-pointer group"
                             title="Adicionar mais fotos (limite de 4)"
                         >
                             <Plus className="w-5 h-5 text-muted-foreground group-hover:scale-110 group-hover:text-foreground transition-transform" />
@@ -635,7 +635,7 @@ function ProductDetailContent({
             </div>
 
             {/* Kardex (Extrato de Movimentação) Card - Enters after, spanning full width */}
-            <div className="bg-card border border-border rounded-lg overflow-hidden shadow-2xs w-full">
+            <div className="bg-card border border-border rounded-lg overflow-hidden w-full">
                 
                 {/* Header Row */}
                 <div className="p-5 flex items-center justify-between border-b border-border bg-muted/20">
@@ -649,9 +649,9 @@ function ProductDetailContent({
                         variant="outline"
                         size="sm"
                         onClick={() => setModalStep(1)}
-                        className="shadow-2xs"
+                        className=""
                     >
-                        <PlusCircle className="w-3.5 h-3.5 mr-1.5" />
+                        <PlusCircle className="w-3.5 h-3.5" />
                         Nova Entrada
                     </Button>
                 </div>
@@ -849,8 +849,8 @@ function ProductDetailContent({
                         <Button variant="ghost" size="sm" onClick={() => setIsEditDialogOpen(false)}>
                             Cancelar
                         </Button>
-                        <Button size="sm" onClick={handleSaveProfile} disabled={isSavingProfile} className="shadow-sm">
-                            <Save className="w-3.5 h-3.5 mr-1.5" />
+                        <Button size="sm" onClick={handleSaveProfile} disabled={isSavingProfile} className="">
+                            <Save className="w-3.5 h-3.5" />
                             {isSavingProfile ? 'Salvando...' : 'Salvar Alterações'}
                         </Button>
                     </DialogFooter>
@@ -902,9 +902,9 @@ function ProductDetailContent({
                             type="button"
                             onClick={handleAddPhoto}
                             disabled={!newPhotoUrl.trim() || isSavingProfile}
-                            className="shadow-sm"
+                            className=""
                         >
-                            <Plus className="w-3.5 h-3.5 mr-1.5" />
+                            <Plus className="w-3.5 h-3.5" />
                             {isSavingProfile ? 'Salvando...' : 'Adicionar Foto'}
                         </Button>
                     </DialogFooter>
@@ -966,9 +966,10 @@ function ProductDetailContent({
                                 <button 
                                     onClick={() => setModalStep(2)}
                                     disabled={newStock <= 0}
-                                    className="bg-blue-600 hover:bg-blue-700 text-white px-8 py-2.5 rounded-lg text-sm font-medium transition-colors shadow-sm flex items-center gap-2 disabled:cursor-not-allowed disabled:opacity-50"
+                                    className="bg-blue-600 hover:bg-blue-700 text-white px-5 h-8 rounded-lg text-xs font-semibold transition-colors flex items-center gap-1.5 disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer"
                                 >
-                                    Salvar Movimentação <ArrowDownRight className="w-4 h-4 rotate-[-90deg]" />
+                                    <span>Salvar Movimentação</span>
+                                    <ArrowDownRight className="w-3.5 h-3.5 rotate-[-90deg]" />
                                 </button>
                             </div>
                         </div>
@@ -1033,16 +1034,17 @@ function ProductDetailContent({
                             <div className="p-4 bg-muted/40 border-t border-border flex gap-3">
                                 <button 
                                     onClick={() => setModalStep(1)}
-                                    className="flex-1 bg-background border border-border text-foreground py-3 rounded-lg text-sm font-medium hover:bg-muted/40 transition-colors"
+                                    className="flex-1 bg-background border border-border text-foreground h-8 rounded-lg text-xs font-semibold hover:bg-muted/40 transition-colors cursor-pointer"
                                 >
                                     Voltar
                                 </button>
                                 <button 
                                     onClick={handleSaveNewEntry}
                                     disabled={isCreatingInventoryEntry || newStock <= 0}
-                                    className="flex-1 bg-emerald-600 hover:bg-emerald-700 text-white py-3 rounded-lg text-sm font-medium transition-colors shadow-sm flex items-center justify-center gap-2 disabled:cursor-not-allowed disabled:opacity-50"
+                                    className="flex-1 bg-emerald-600 hover:bg-emerald-700 text-white h-8 rounded-lg text-xs font-semibold transition-colors flex items-center justify-center gap-1.5 disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer"
                                 >
-                                    <CheckCircle2 className="w-4 h-4" /> Aprovar e Salvar Tudo
+                                    <CheckCircle2 className="w-3.5 h-3.5" />
+                                    <span>Aprovar e Salvar Tudo</span>
                                 </button>
                             </div>
                         </div>

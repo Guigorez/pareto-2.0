@@ -101,7 +101,7 @@ export function InventoryAlertsTable({
       )}
 
       {/* ── Toolbar: Search, Filters & Action Button ── */}
-      <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 bg-card p-3 rounded-lg border border-border shadow-2xs">
+      <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 bg-card p-3 rounded-lg border border-border">
         <div className="flex items-center gap-2 flex-1 max-w-md">
           <div className="relative w-full">
             <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
@@ -109,21 +109,21 @@ export function InventoryAlertsTable({
               placeholder="Buscar por SKU ou descrição do produto..."
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
-              className="h-8.5 pl-8 text-xs bg-muted/20 border-border"
+              className="h-8 pl-8 text-xs bg-muted/20 border-border"
             />
           </div>
         </div>
 
         <div className="flex items-center gap-2 flex-wrap">
           {/* Severity Filters */}
-          <div className="flex items-center p-0.5 rounded-lg border border-border bg-muted/30 text-xs">
+          <div className="flex h-8 items-center p-0.5 rounded-lg border border-border bg-muted/30 text-xs">
             <button
               type="button"
               onClick={() => setSeverityFilter('all')}
               className={cn(
-                'px-2.5 py-1 text-[11px] font-medium rounded-md transition-all cursor-pointer',
+                'h-full px-2.5 text-xs font-medium rounded-md transition-all cursor-pointer inline-flex items-center justify-center',
                 severityFilter === 'all'
-                  ? 'bg-card text-foreground shadow-2xs font-semibold'
+                  ? 'bg-card text-foreground font-semibold shadow-xs'
                   : 'text-muted-foreground hover:text-foreground'
               )}
             >
@@ -133,9 +133,9 @@ export function InventoryAlertsTable({
               type="button"
               onClick={() => setSeverityFilter('critical')}
               className={cn(
-                'px-2.5 py-1 text-[11px] font-medium rounded-md transition-all cursor-pointer flex items-center gap-1',
+                'h-full px-2.5 text-xs font-medium rounded-md transition-all cursor-pointer inline-flex items-center justify-center gap-1',
                 severityFilter === 'critical'
-                  ? 'bg-rose-500/15 text-rose-700 dark:text-rose-300 font-semibold'
+                  ? 'bg-rose-500/15 text-rose-700 dark:text-rose-300 font-semibold shadow-xs'
                   : 'text-muted-foreground hover:text-foreground'
               )}
             >
@@ -146,9 +146,9 @@ export function InventoryAlertsTable({
               type="button"
               onClick={() => setSeverityFilter('warning')}
               className={cn(
-                'px-2.5 py-1 text-[11px] font-medium rounded-md transition-all cursor-pointer flex items-center gap-1',
+                'h-full px-2.5 text-xs font-medium rounded-md transition-all cursor-pointer inline-flex items-center justify-center gap-1',
                 severityFilter === 'warning'
-                  ? 'bg-amber-500/15 text-amber-700 dark:text-amber-300 font-semibold'
+                  ? 'bg-amber-500/15 text-amber-700 dark:text-amber-300 font-semibold shadow-xs'
                   : 'text-muted-foreground hover:text-foreground'
               )}
             >
@@ -160,9 +160,9 @@ export function InventoryAlertsTable({
                 type="button"
                 onClick={() => setSeverityFilter('stale')}
                 className={cn(
-                  'px-2.5 py-1 text-[11px] font-medium rounded-md transition-all cursor-pointer flex items-center gap-1',
+                  'h-full px-2.5 text-xs font-medium rounded-md transition-all cursor-pointer inline-flex items-center justify-center gap-1',
                   severityFilter === 'stale'
-                    ? 'bg-amber-500/20 text-amber-800 dark:text-amber-200 font-bold'
+                    ? 'bg-amber-500/20 text-amber-800 dark:text-amber-200 font-bold shadow-xs'
                     : 'text-muted-foreground hover:text-foreground'
                 )}
               >
@@ -178,7 +178,7 @@ export function InventoryAlertsTable({
             variant="outline"
             disabled={isScanning || isLoading}
             onClick={handleTriggerScan}
-            className="h-8.5 px-3 text-xs font-medium gap-1.5 cursor-pointer bg-card shadow-2xs"
+            className="h-8 px-3 text-xs font-medium gap-1.5 cursor-pointer bg-card"
           >
             <RefreshCw className={cn('w-3.5 h-3.5 text-muted-foreground', isScanning && 'animate-spin')} />
             <span>{isScanning ? 'Auditando...' : 'Reescanear'}</span>
@@ -187,7 +187,7 @@ export function InventoryAlertsTable({
       </div>
 
       {/* ── Table Container ── */}
-      <div className="bg-card border border-border rounded-lg overflow-hidden shadow-2xs">
+      <div className="bg-card border border-border rounded-lg overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse text-xs">
             <thead>
@@ -371,7 +371,7 @@ export function InventoryAlertsTable({
                             variant="outline"
                             disabled={acknowledgingId === alert.id}
                             onClick={() => handleAcknowledge(alert.id)}
-                            className="h-7 px-2.5 text-[11px] font-semibold hover:bg-emerald-500/10 hover:text-emerald-700 hover:border-emerald-500/30 cursor-pointer shadow-2xs"
+                            className="h-8 px-2.5 text-xs font-semibold hover:bg-emerald-500/10 hover:text-emerald-700 hover:border-emerald-500/30 cursor-pointer"
                           >
                             {acknowledgingId === alert.id ? (
                               <RefreshCw className="w-3 h-3 animate-spin" />

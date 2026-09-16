@@ -180,7 +180,7 @@ export function ProfileSettings() {
       </div>
 
       {/* ── Card 1: Dados Pessoais & Foto ── */}
-      <Card className="rounded-xl border border-border bg-card shadow-2xs overflow-hidden">
+      <Card className="rounded-xl border border-border bg-card overflow-hidden">
         <CardHeader className="border-b border-border/60 bg-muted/10 py-3.5 px-5">
           <CardTitle className="text-sm font-semibold tracking-tight flex items-center gap-2">
             <User className="w-4 h-4 text-muted-foreground" />
@@ -253,7 +253,7 @@ export function ProfileSettings() {
                   id="profile_name"
                   value={name}
                   onChange={(e) => setName(e.target.value)}
-                  className="h-9 text-xs"
+                  className="h-8 text-xs"
                 />
               </div>
 
@@ -269,7 +269,7 @@ export function ProfileSettings() {
                     id="profile_nickname"
                     value={nickname}
                     onChange={(e) => setNickname(e.target.value)}
-                    className="h-9 text-xs pl-7"
+                    className="h-8 text-xs pl-7"
                     placeholder="usuario"
                   />
                 </div>
@@ -284,7 +284,7 @@ export function ProfileSettings() {
                   type="email"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
-                  className="h-9 text-xs"
+                  className="h-8 text-xs"
                 />
               </div>
             </div>
@@ -301,7 +301,7 @@ export function ProfileSettings() {
       </Card>
 
       {/* ── Card 2: Preferências Regionais ── */}
-      <Card className="rounded-xl border border-border bg-card shadow-2xs overflow-hidden">
+      <Card className="rounded-xl border border-border bg-card overflow-hidden">
         <CardHeader className="border-b border-border/60 bg-muted/10 py-3.5 px-5">
           <CardTitle className="text-sm font-semibold tracking-tight flex items-center gap-2">
             <Globe className="w-4 h-4 text-muted-foreground" />
@@ -318,7 +318,7 @@ export function ProfileSettings() {
                 {t('settings.regional.systemLanguage')}
               </Label>
               <Select value={language} onValueChange={setLanguage}>
-                <SelectTrigger className="h-9 text-xs bg-muted/20 border-border/80">
+                <SelectTrigger className="h-8 text-xs bg-muted/20 border-border/80">
                   <SelectValue placeholder={t('settings.regional.selectLanguage') as string} />
                 </SelectTrigger>
                 <SelectContent>
@@ -334,7 +334,7 @@ export function ProfileSettings() {
                 {t('settings.regional.defaultCurrency')}
               </Label>
               <Select value={currency} onValueChange={setCurrency}>
-                <SelectTrigger className="h-9 text-xs bg-muted/20 border-border/80">
+                <SelectTrigger className="h-8 text-xs bg-muted/20 border-border/80">
                   <SelectValue placeholder={t('settings.regional.selectCurrency') as string} />
                 </SelectTrigger>
                 <SelectContent>
@@ -350,7 +350,7 @@ export function ProfileSettings() {
                 {t('settings.regional.timezone')}
               </Label>
               <Select value={timezone} onValueChange={setTimezone}>
-                <SelectTrigger className="h-9 text-xs bg-muted/20 border-border/80">
+                <SelectTrigger className="h-8 text-xs bg-muted/20 border-border/80">
                   <SelectValue placeholder={t('settings.regional.selectTimezone') as string} />
                 </SelectTrigger>
                 <SelectContent>
@@ -380,7 +380,7 @@ export function ProfileSettings() {
       </Card>
 
       {/* ── Card 3: Segurança & Senha ── */}
-      <Card className="rounded-xl border border-border bg-card shadow-2xs overflow-hidden">
+      <Card className="rounded-xl border border-border bg-card overflow-hidden">
         <CardHeader className="border-b border-border/60 bg-muted/10 py-3.5 px-5">
           <CardTitle className="text-sm font-semibold tracking-tight flex items-center gap-2">
             <Lock className="w-4 h-4 text-muted-foreground" />
@@ -403,7 +403,7 @@ export function ProfileSettings() {
                   value={oldPassword}
                   onChange={(e) => setOldPassword(e.target.value)}
                   placeholder="••••••••"
-                  className="h-9 text-xs font-mono"
+                  className="h-8 text-xs font-mono"
                 />
               </div>
 
@@ -417,7 +417,7 @@ export function ProfileSettings() {
                   value={newPassword}
                   onChange={(e) => setNewPassword(e.target.value)}
                   placeholder="Mínimo 6 caracteres"
-                  className="h-9 text-xs font-mono"
+                  className="h-8 text-xs font-mono"
                 />
               </div>
 
@@ -431,7 +431,7 @@ export function ProfileSettings() {
                   value={confirmPassword}
                   onChange={(e) => setConfirmPassword(e.target.value)}
                   placeholder="Repita a nova senha"
-                  className="h-9 text-xs font-mono"
+                  className="h-8 text-xs font-mono"
                 />
               </div>
             </div>

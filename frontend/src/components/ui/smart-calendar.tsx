@@ -125,8 +125,8 @@ export function SmartDatePicker({ value, onChange, defaultPreset = "Mês atual",
       <style>{calendarStyles}</style>
       <Popover>
         <PopoverTrigger asChild>
-          <div className="flex flex-row bg-slate-100 dark:bg-white/[0.04] border border-slate-200 dark:border-white/[0.08] rounded-md p-0.5 items-center cursor-pointer shadow-sm dark:shadow-lg w-fit">
-            <button className="px-4 py-1.5 rounded text-[10px] font-mono uppercase tracking-wider transition-all flex items-center justify-center gap-1.5 whitespace-nowrap bg-white dark:bg-[#0a0a0a] text-slate-900 dark:text-[#ededed] shadow-sm font-semibold">
+          <div className="flex flex-row bg-slate-100 dark:bg-white/[0.04] border border-slate-200 dark:border-white/[0.08] rounded-md p-0.5 items-center cursor-pointer w-fit">
+            <button className="px-4 py-1.5 rounded text-[10px] font-mono uppercase tracking-wider transition-all flex items-center justify-center gap-1.5 whitespace-nowrap bg-white dark:bg-[#0a0a0a] text-slate-900 dark:text-[#ededed] font-semibold">
               <CalendarIcon className="w-3 h-3 text-slate-500 dark:opacity-60" />
               <span>{displayString}</span>
             </button>
@@ -236,13 +236,13 @@ export function SmartSingleDatePicker({ value, onChange, appearance = "default" 
       <Popover>
         <PopoverTrigger asChild>
           {appearance === "action" ? (
-            <Button type="button" variant="outline" size="action" className="shadow-2xs">
+            <Button type="button" variant="outline" size="sm">
               <CalendarIcon className="size-3.5" />
               <span>{displayString}</span>
             </Button>
           ) : (
-            <div className="flex flex-row bg-slate-100 dark:bg-white/[0.04] border border-slate-200 dark:border-white/[0.08] rounded-md p-0.5 items-center cursor-pointer shadow-sm dark:shadow-lg w-fit">
-            <button className="px-4 py-1.5 rounded text-[10px] font-mono uppercase tracking-wider transition-all flex items-center justify-center gap-1.5 whitespace-nowrap bg-white dark:bg-[#0a0a0a] text-slate-900 dark:text-[#ededed] shadow-sm font-semibold">
+            <div className="flex flex-row bg-slate-100 dark:bg-white/[0.04] border border-slate-200 dark:border-white/[0.08] rounded-md p-0.5 items-center cursor-pointer w-fit">
+            <button className="px-4 py-1.5 rounded text-[10px] font-mono uppercase tracking-wider transition-all flex items-center justify-center gap-1.5 whitespace-nowrap bg-white dark:bg-[#0a0a0a] text-slate-900 dark:text-[#ededed] font-semibold">
               <CalendarIcon className="w-3 h-3 text-slate-500 dark:opacity-60" />
               <span>{displayString}</span>
             </button>
@@ -291,10 +291,11 @@ export function SmartSingleDatePicker({ value, onChange, appearance = "default" 
 export interface SmartMonthPickerProps {
   value?: Date;
   onChange?: (date: Date) => void;
-  appearance?: "default" | "action";
+  appearance?: "default" | "action" | "segmented";
+  className?: string;
 }
 
-export function SmartMonthPicker({ value, onChange, appearance = "default" }: SmartMonthPickerProps) {
+export function SmartMonthPicker({ value, onChange, appearance = "default", className }: SmartMonthPickerProps) {
   const [internalDate, setInternalDate] = useState<Date>(new Date());
   const [displayYear, setDisplayYear] = useState<number>((value || internalDate).getFullYear());
 
@@ -323,14 +324,25 @@ export function SmartMonthPicker({ value, onChange, appearance = "default" }: Sm
     <>
       <Popover>
         <PopoverTrigger asChild>
-          {appearance === "action" ? (
-            <Button type="button" variant="outline" size="action" className="shadow-2xs">
+          {appearance === "segmented" ? (
+            <button
+              type="button"
+              className={cn(
+                "h-7 px-2.5 rounded-md bg-card border border-border/60 text-xs font-semibold text-foreground shadow-2xs hover:bg-muted/40 transition-colors flex items-center justify-center gap-1.5 whitespace-nowrap cursor-pointer select-none",
+                className
+              )}
+            >
+              <CalendarIcon className="size-3.5 text-muted-foreground" />
+              <span>{displayString}</span>
+            </button>
+          ) : appearance === "action" ? (
+            <Button type="button" variant="outline" size="sm" className={className}>
               <CalendarIcon className="size-3.5" />
               <span>{displayString}</span>
             </Button>
           ) : (
-            <div className="flex flex-row bg-slate-100 dark:bg-white/[0.04] border border-slate-200 dark:border-white/[0.08] rounded-md p-0.5 items-center cursor-pointer shadow-sm dark:shadow-lg w-fit">
-            <button className="px-4 py-1.5 rounded text-[10px] font-mono uppercase tracking-wider transition-all flex items-center justify-center gap-1.5 whitespace-nowrap bg-white dark:bg-[#0a0a0a] text-slate-900 dark:text-[#ededed] shadow-sm font-semibold">
+            <div className="flex flex-row bg-slate-100 dark:bg-white/[0.04] border border-slate-200 dark:border-white/[0.08] rounded-md p-0.5 items-center cursor-pointer w-fit">
+            <button className="px-4 py-1.5 rounded text-[10px] font-mono uppercase tracking-wider transition-all flex items-center justify-center gap-1.5 whitespace-nowrap bg-white dark:bg-[#0a0a0a] text-slate-900 dark:text-[#ededed] font-semibold">
               <CalendarIcon className="w-3 h-3 text-slate-500 dark:opacity-60" />
               <span>{displayString}</span>
             </button>

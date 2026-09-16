@@ -174,7 +174,7 @@ export function AddProductDialog({
                         size="sm"
                         onClick={handleAdd}
                         disabled={!selectedItem || targetVolume <= 0}
-                        className="h-8 px-3.5 text-xs font-semibold rounded-lg bg-foreground text-background hover:bg-foreground/90 shadow-2xs gap-1.5 cursor-pointer disabled:opacity-50"
+                        className="h-8 px-3.5 text-xs font-semibold rounded-lg bg-foreground text-background hover:bg-foreground/90 gap-1.5 cursor-pointer disabled:opacity-50"
                     >
                         <Plus className="h-3.5 w-3.5" />
                         Adicionar

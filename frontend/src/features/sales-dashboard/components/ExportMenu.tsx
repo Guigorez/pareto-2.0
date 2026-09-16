@@ -17,7 +17,7 @@ export function ExportMenu({ onExportExcel, onExportImage }: ExportMenuProps) {
     return (
         <DropdownMenu>
             <DropdownMenuTrigger asChild>
-                <Button variant="outline" size="action" className="w-full sm:w-auto shadow-2xs">
+                <Button variant="outline" size="sm" className="w-full sm:w-auto">
                     <FolderUp className="w-3.5 h-3.5 text-primary" />
                     Exportar Relatório
                     <ChevronDown className="w-3.5 h-3.5 opacity-60 ml-0.5" />

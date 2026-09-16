@@ -190,7 +190,7 @@ export function TicketEditor({
           <SheetHeader className="shrink-0 px-4 py-4 sm:px-6 border-b border-border bg-muted/20 gap-2">
             <div className="flex items-center justify-between gap-3 pr-11">
               <div className="flex items-center gap-2 flex-wrap">
-                <span className="inline-flex items-center gap-1.5 rounded-full border border-border bg-card px-2.5 py-0.5 font-mono text-[10px] font-bold text-foreground shadow-2xs">
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-border bg-card px-2.5 py-0.5 font-mono text-[10px] font-bold text-foreground">
                   <Package className="size-3 text-muted-foreground" />
                   {isEditing ? `RMA #${ticket?.id}` : "NOVO ATENDIMENTO"}
                 </span>
@@ -242,9 +242,9 @@ export function TicketEditor({
                       onClick={() => setStatus(col.id)}
                       aria-pressed={isActive}
                       className={cn(
-                        "flex min-h-11 sm:min-h-10 items-center justify-center gap-1.5 px-2.5 py-2 rounded-md text-xs font-semibold transition-all cursor-pointer",
+                        "flex h-8 items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-md text-xs font-semibold transition-all cursor-pointer",
                         isActive
-                          ? "bg-card text-foreground shadow-xs border border-border font-bold"
+                          ? "bg-card text-foreground border border-border font-bold"
                           : "text-muted-foreground hover:text-foreground hover:bg-muted/40",
                       )}
                     >
@@ -267,7 +267,7 @@ export function TicketEditor({
                   value={sku}
                   onChange={(e) => setSku(e.target.value.toUpperCase())}
                   placeholder="EX: PLACA-MAE-V2"
-                  className="font-mono text-xs uppercase"
+                  className="h-8 font-mono text-xs uppercase"
                   required
                 />
               </div>
@@ -282,7 +282,7 @@ export function TicketEditor({
                   min={1}
                   value={quantity}
                   onChange={(e) => setQuantity(Math.max(1, Number(e.target.value) || 1))}
-                  className="font-mono text-xs"
+                  className="h-8 font-mono text-xs"
                 />
               </div>
             </div>
@@ -297,7 +297,7 @@ export function TicketEditor({
                 value={productName}
                 onChange={(e) => setProductName(e.target.value)}
                 placeholder="Ex: Fritadeira Sem Óleo Air Fryer 4L Inox"
-                className="text-xs"
+                className="h-8 text-xs"
               />
             </div>
 
@@ -312,7 +312,7 @@ export function TicketEditor({
                   value={customerInfo}
                   onChange={(e) => setCustomerInfo(e.target.value)}
                   placeholder="Nome do cliente ou empresa"
-                  className="text-xs"
+                  className="h-8 text-xs"
                 />
               </div>
 
@@ -325,7 +325,7 @@ export function TicketEditor({
                   value={orderId}
                   onChange={(e) => setOrderId(e.target.value)}
                   placeholder="#12345"
-                  className="font-mono text-xs"
+                  className="h-8 font-mono text-xs"
                 />
               </div>
             </div>
@@ -342,7 +342,7 @@ export function TicketEditor({
                     value={technician}
                     onChange={(e) => setTechnician(e.target.value)}
                     placeholder="Nome do técnico"
-                    className="text-xs pr-7"
+                    className="h-8 text-xs pr-7"
                     list="technicians-list"
                   />
                   <datalist id="technicians-list">
@@ -362,7 +362,7 @@ export function TicketEditor({
                   type="datetime-local"
                   value={scheduledDate}
                   onChange={(e) => setScheduledDate(e.target.value)}
-                  className="text-xs font-mono"
+                  className="h-8 text-xs font-mono"
                 />
               </div>
 
@@ -375,7 +375,7 @@ export function TicketEditor({
                   type="datetime-local"
                   value={dueDate}
                   onChange={(e) => setDueDate(e.target.value)}
-                  className="text-xs font-mono"
+                  className="h-8 text-xs font-mono"
                 />
               </div>
             </div>
@@ -400,7 +400,7 @@ export function TicketEditor({
                         className={cn(
                           "px-2.5 py-1 text-xs",
                           isSelected
-                            ? "font-semibold shadow-2xs ring-1 ring-current/20"
+                            ? "font-semibold ring-1 ring-current/20"
                             : "hover:brightness-95",
                         )}
                       >
@@ -422,7 +422,7 @@ export function TicketEditor({
               <Label className="text-xs font-semibold text-foreground">
                 Diagnóstico Técnico & Observações
               </Label>
-              <div className="rounded-lg border border-border overflow-hidden shadow-2xs bg-card">
+              <div className="rounded-lg border border-border overflow-hidden bg-card">
                 <RichTextEditor
                   value={notes}
                   onChange={setNotes}
@@ -438,7 +438,7 @@ export function TicketEditor({
             <Button
               type="button"
               variant="outline"
-              size="action"
+              size="sm"
               className="text-xs cursor-pointer"
               onClick={() => onOpenChange(false)}
               disabled={isSubmitting}
@@ -448,7 +448,7 @@ export function TicketEditor({
             <Button
               form="ticket-editor-form"
               type="submit"
-              size="action"
+              size="sm"
               className="text-xs gap-1.5 cursor-pointer"
               disabled={isSubmitting || !sku.trim()}
             >

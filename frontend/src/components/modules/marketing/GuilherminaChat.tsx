@@ -508,7 +508,7 @@ export function GuilherminaChat() {
   }, []);
 
   return (
-    <div className="flex flex-col h-full w-full overflow-hidden border border-border rounded-lg bg-card shadow-2xs">
+    <div className="flex flex-col h-full w-full overflow-hidden border border-border rounded-lg bg-card">
       {/* Header */}
       <div className="px-6 py-3.5 border-b border-border bg-muted/20 flex items-center justify-between shrink-0">
         <div className="flex items-center gap-2.5">

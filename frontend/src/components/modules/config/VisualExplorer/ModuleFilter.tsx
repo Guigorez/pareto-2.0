@@ -23,7 +23,7 @@ export function ModuleFilter({ availableModules, selectedModules, onToggleModule
     if (availableModules.length === 0) return null;
 
     return (
-        <div className="flex items-center gap-2 bg-white/80 dark:bg-slate-900/80 backdrop-blur-sm p-1.5 rounded-lg border shadow-sm">
+        <div className="flex items-center gap-2 bg-white/80 dark:bg-slate-900/80 backdrop-blur-sm p-1.5 rounded-lg border">
             <div className="flex items-center gap-1.5 px-2 py-0.5 border-r border-border mr-1">
                 <Filter className="w-3.5 h-3.5 text-muted-foreground" />
                 <span className="text-xs font-medium text-muted-foreground">Filtros</span>

@@ -77,7 +77,7 @@ function CustomLineTooltip({
     const orders = Number(payload.find(item => item.dataKey === 'orders')?.value ?? 0)
 
     return (
-        <div className="bg-card border border-border text-foreground rounded-lg p-3 shadow-md text-xs min-w-[180px]">
+        <div className="bg-card border border-border text-foreground rounded-lg p-3 text-xs min-w-[180px]">
             <p className="text-muted-foreground text-[11px] font-mono mb-1">{label}</p>
             <p className="font-bold text-sm" style={{ color: primaryColor }}>
                 Faturamento: {formatCurrency(revenue)}
@@ -106,7 +106,7 @@ export const SalesTrendChart = memo(function SalesTrendChart({
     const secondaryColor = chartPalette?.[1] || chartPalette?.[2] || "var(--chart-2)"
 
     return (
-        <div className="flex flex-col justify-between border border-border rounded-lg bg-card overflow-hidden shadow-2xs min-w-0 w-full mb-6">
+        <div className="flex flex-col justify-between border border-border rounded-lg bg-card overflow-hidden min-w-0 w-full mb-6">
             <div className="px-6 py-4 flex items-center justify-between gap-4 border-b border-border bg-muted/20 flex-wrap">
                 <div>
                     <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wider block">

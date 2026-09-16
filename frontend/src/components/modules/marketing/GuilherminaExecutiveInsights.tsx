@@ -109,7 +109,7 @@ export function GuilherminaExecutiveInsights({
   }, [kpis, grid, range]);
 
   return (
-    <div className="flex flex-col bg-card border border-border rounded-lg overflow-hidden shadow-2xs transition-all">
+    <div className="flex flex-col bg-card border border-border rounded-lg overflow-hidden transition-all">
       {/* Micro-Header Bar */}
       <div className="px-4 py-2.5 bg-muted/20 border-b border-border flex items-center justify-between shrink-0">
         <div className="flex items-center gap-2.5">
@@ -195,7 +195,7 @@ export function GuilherminaExecutiveInsights({
               <Button
                 size="sm"
                 onClick={onOpenAiModal}
-                className="h-7 px-3 text-xs font-semibold bg-foreground hover:bg-foreground/90 text-background rounded-lg gap-1.5 shrink-0 shadow-2xs cursor-pointer"
+                className="h-8 px-3 text-xs font-semibold bg-foreground hover:bg-foreground/90 text-background rounded-lg gap-1.5 shrink-0 cursor-pointer"
               >
                 <Sparkles className="w-3.5 h-3.5" />
                 Análise

@@ -440,7 +440,7 @@ function CapabilitySelector({
       </div>
       {displayCapabilities.length > 0 && <div className="relative">
         <Search className="pointer-events-none absolute left-3 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" />
-        <Input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Buscar ação..." aria-label="Buscar ação" className="h-9 pl-9 text-xs" />
+        <Input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Buscar ação..." aria-label="Buscar ação" className="h-8 pl-9 text-xs" />
       </div>}
       {displayCapabilities.length > 0 ? (filteredCapabilities.length > 0 ? <div className="space-y-3">
         {Object.entries(grouped).map(([group, items]) => {
@@ -988,10 +988,10 @@ export function OrganizationAccessSettings() {
               </CardDescription>
             </div>
             <div className="flex flex-wrap items-center gap-2">
-              <Button type="button" size="sm" variant="outline" className="gap-1.5" onClick={openGuidedSetup}>
+              <Button type="button" size="sm" variant="outline" className="h-8 gap-1.5 text-xs" onClick={openGuidedSetup}>
                 <WandSparkles className="size-3.5" /> Configuração guiada
               </Button>
-              <div className="flex items-center gap-2 rounded-lg border border-border bg-card px-3 py-2 text-[11px] text-muted-foreground">
+              <div className="flex h-8 items-center gap-2 rounded-lg border border-border bg-card px-3 text-xs text-muted-foreground">
                 <Clock3 className="size-3.5 text-primary" />
                 Alterações auditadas
               </div>
@@ -1033,7 +1033,7 @@ export function OrganizationAccessSettings() {
       </Card>
 
       {guidedSetupOpen && (
-        <Card className="overflow-hidden border-primary/30 shadow-sm">
+        <Card className="overflow-hidden border-primary/30">
           <CardHeader className="border-b border-border/70 bg-primary/[0.03]">
             <div className="flex items-start justify-between gap-4">
               <div>
@@ -1061,7 +1061,7 @@ export function OrganizationAccessSettings() {
               <div className="grid gap-4 sm:grid-cols-2">
                 <div className="space-y-2">
                   <Label htmlFor="guided-member">Pessoa</Label>
-                  <select id="guided-member" value={guidedDraft.memberId} onChange={(event) => setGuidedDraft((draft) => ({ ...draft, memberId: event.target.value }))} className="flex h-9 w-full rounded-lg border border-border bg-card px-3 text-xs text-foreground outline-none focus-visible:ring-1 focus-visible:ring-ring/30">
+                  <select id="guided-member" value={guidedDraft.memberId} onChange={(event) => setGuidedDraft((draft) => ({ ...draft, memberId: event.target.value }))} className="flex h-8 w-full rounded-lg border border-border bg-card px-3 text-xs text-foreground outline-none focus-visible:ring-1 focus-visible:ring-ring/30">
                     <option value="">Selecione uma pessoa</option>
                     {members.filter((member) => member.is_active).map((member) => <option key={member.id} value={member.id}>{member.full_name || member.email}</option>)}
                   </select>
@@ -1070,11 +1070,11 @@ export function OrganizationAccessSettings() {
                 <div className="space-y-2">
                   <Label htmlFor="guided-team">Equipe <span className="font-normal text-muted-foreground">(opcional)</span></Label>
                   <div className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_140px]">
-                    <select id="guided-team" value={guidedDraft.teamId} onChange={(event) => setGuidedDraft((draft) => ({ ...draft, teamId: event.target.value }))} className="flex h-9 w-full rounded-lg border border-border bg-card px-3 text-xs text-foreground outline-none focus-visible:ring-1 focus-visible:ring-ring/30">
+                    <select id="guided-team" value={guidedDraft.teamId} onChange={(event) => setGuidedDraft((draft) => ({ ...draft, teamId: event.target.value }))} className="flex h-8 w-full rounded-lg border border-border bg-card px-3 text-xs text-foreground outline-none focus-visible:ring-1 focus-visible:ring-ring/30">
                       <option value="">Sem equipe agora</option>
                       {teams.map((team) => <option key={team.id} value={team.id}>{team.name}</option>)}
                     </select>
-                    <select aria-label="Função no time" value={guidedDraft.teamAuthority} onChange={(event) => setGuidedDraft((draft) => ({ ...draft, teamAuthority: event.target.value as GuidedSetupDraft['teamAuthority'] }))} disabled={!guidedDraft.teamId} className="flex h-9 w-full rounded-lg border border-border bg-card px-3 text-xs text-foreground outline-none disabled:cursor-not-allowed disabled:opacity-50 focus-visible:ring-1 focus-visible:ring-ring/30">
+                    <select aria-label="Função no time" value={guidedDraft.teamAuthority} onChange={(event) => setGuidedDraft((draft) => ({ ...draft, teamAuthority: event.target.value as GuidedSetupDraft['teamAuthority'] }))} disabled={!guidedDraft.teamId} className="flex h-8 w-full rounded-lg border border-border bg-card px-3 text-xs text-foreground outline-none disabled:cursor-not-allowed disabled:opacity-50 focus-visible:ring-1 focus-visible:ring-ring/30">
                       {Object.entries(authorityLevelLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
                     </select>
                   </div>
@@ -1112,7 +1112,7 @@ export function OrganizationAccessSettings() {
 
       <Tabs defaultValue="people" className="space-y-4">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <TabsList className="h-9 p-1 bg-muted/30 border border-border/80 rounded-lg flex overflow-x-auto no-scrollbar">
+          <TabsList className="h-8 p-1 bg-muted/30 border border-border/80 rounded-lg flex overflow-x-auto no-scrollbar">
             <TabsTrigger value="people" className="gap-1.5 text-xs">
               <Users className="size-3.5" /> Pessoas
               <span className="ml-1 px-1.5 py-0.2 rounded-full text-[10px] font-mono bg-muted text-muted-foreground">
@@ -1173,7 +1173,7 @@ export function OrganizationAccessSettings() {
             </div>
           </div>
 
-          <Card className="rounded-xl border border-border bg-card shadow-2xs overflow-hidden">
+          <Card className="rounded-xl border border-border bg-card overflow-hidden">
             <CardContent className="p-0">
               <div className="divide-y divide-border/60">
                 {members
@@ -1396,10 +1396,10 @@ export function OrganizationAccessSettings() {
                 <form onSubmit={handleAssignUserTeam} className="space-y-3 rounded-xl border border-border/70 bg-muted/10 p-4">
                   <div className="flex items-center gap-2"><Users className="size-4 text-primary" /><p className="text-sm font-semibold">Equipes da pessoa</p><span className="text-[11px] text-muted-foreground">(contexto de visibilidade)</span></div>
                   <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,160px)_minmax(0,1fr)_auto] sm:items-end">
-                    <div className="space-y-2"><Label htmlFor="assignment-team">Equipe</Label><select id="assignment-team" value={teamAssignmentDraft.team_id} onChange={(event) => setTeamAssignmentDraft((draft) => ({ ...draft, team_id: event.target.value }))} className="flex h-9 w-full rounded-lg border border-border bg-card px-3 text-xs text-foreground outline-none focus-visible:ring-1 focus-visible:ring-ring/30"><option value="">Selecione uma equipe</option>{teams.map((team) => <option key={team.id} value={team.id}>{team.name}</option>)}</select></div>
-                    <div className="space-y-2"><Label htmlFor="assignment-team-authority">Função no time</Label><select id="assignment-team-authority" value={teamAssignmentDraft.authority_level} onChange={(event) => setTeamAssignmentDraft((draft) => ({ ...draft, authority_level: event.target.value as AuthorityLevel }))} className="flex h-9 w-full rounded-lg border border-border bg-card px-3 py-2 text-xs text-foreground outline-none focus-visible:ring-1 focus-visible:ring-ring/30">{Object.entries(authorityLevelLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></div>
-                    <div className="space-y-2"><Label htmlFor="assignment-team-reason">Observação (opcional)</Label><Input id="assignment-team-reason" value={teamAssignmentDraft.reason} onChange={(event) => setTeamAssignmentDraft((draft) => ({ ...draft, reason: event.target.value }))} placeholder="Ex.: cobertura de férias" /></div>
-                    <Button type="submit" size="sm" className="gap-1.5" disabled={assignUserTeam.isPending || !teamAssignmentDraft.team_id}><Plus className="size-3.5" /> Vincular</Button>
+                    <div className="space-y-2"><Label htmlFor="assignment-team">Equipe</Label><select id="assignment-team" value={teamAssignmentDraft.team_id} onChange={(event) => setTeamAssignmentDraft((draft) => ({ ...draft, team_id: event.target.value }))} className="flex h-8 w-full rounded-lg border border-border bg-card px-3 text-xs text-foreground outline-none focus-visible:ring-1 focus-visible:ring-ring/30"><option value="">Selecione uma equipe</option>{teams.map((team) => <option key={team.id} value={team.id}>{team.name}</option>)}</select></div>
+                    <div className="space-y-2"><Label htmlFor="assignment-team-authority">Função no time</Label><select id="assignment-team-authority" value={teamAssignmentDraft.authority_level} onChange={(event) => setTeamAssignmentDraft((draft) => ({ ...draft, authority_level: event.target.value as AuthorityLevel }))} className="flex h-8 w-full rounded-lg border border-border bg-card px-3 py-1.5 text-xs text-foreground outline-none focus-visible:ring-1 focus-visible:ring-ring/30">{Object.entries(authorityLevelLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></div>
+                    <div className="space-y-2"><Label htmlFor="assignment-team-reason">Observação (opcional)</Label><Input id="assignment-team-reason" value={teamAssignmentDraft.reason} onChange={(event) => setTeamAssignmentDraft((draft) => ({ ...draft, reason: event.target.value }))} placeholder="Ex.: cobertura de férias" className="h-8 text-xs" /></div>
+                    <Button type="submit" size="sm" className="gap-1.5 h-8" disabled={assignUserTeam.isPending || !teamAssignmentDraft.team_id}><Plus className="size-3.5" /> Vincular</Button>
                   </div>
                   <div className="flex flex-wrap gap-1.5">
                     {selectedMemberTeamsQuery.data?.map((membership) => <Badge key={membership.id} variant="secondary" className="gap-1.5">{teams.find((team) => team.id === membership.team_id)?.name || `Equipe #${membership.team_id}`} · {membership.authority_level ? authorityLevelLabels[membership.authority_level] : 'Execução'}<button type="button" className="rounded-full text-muted-foreground transition-colors hover:text-destructive" onClick={() => handleRemoveUserTeam(membership.team_id)} disabled={removeUserTeam.isPending} aria-label="Remover vínculo de equipe"><Trash2 className="size-3" /></button></Badge>)}
@@ -1410,18 +1410,18 @@ export function OrganizationAccessSettings() {
                 <form onSubmit={handleAssignUserFunction} className="space-y-3 rounded-xl border border-border/70 bg-muted/10 p-4">
                   <div className="flex items-center gap-2"><BriefcaseBusiness className="size-4 text-primary" /><p className="text-sm font-semibold">Funções profissionais da pessoa</p><span className="text-[11px] text-muted-foreground">(descritivas)</span></div>
                   <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)_auto] sm:items-end">
-                    <div className="space-y-2"><Label htmlFor="assignment-function">Função</Label><select id="assignment-function" value={functionAssignmentDraft.function_id} onChange={(event) => setFunctionAssignmentDraft((draft) => ({ ...draft, function_id: event.target.value }))} className="flex h-9 w-full rounded-lg border border-border bg-card px-3 text-xs text-foreground outline-none focus-visible:ring-1 focus-visible:ring-ring/30"><option value="">Selecione uma função</option>{functions.filter((item) => item.is_active).map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></div>
-                    <label className="flex h-9 items-center gap-2 text-xs"><Checkbox checked={functionAssignmentDraft.is_primary} onCheckedChange={(value) => setFunctionAssignmentDraft((draft) => ({ ...draft, is_primary: value === true }))} /> Principal</label>
-                    <div className="space-y-2"><Label htmlFor="assignment-function-reason">Observação (opcional)</Label><Input id="assignment-function-reason" value={functionAssignmentDraft.reason} onChange={(event) => setFunctionAssignmentDraft((draft) => ({ ...draft, reason: event.target.value }))} placeholder="Ex.: atua também em operação" /></div>
-                    <Button type="submit" size="sm" className="gap-1.5" disabled={assignUserFunction.isPending || !functionAssignmentDraft.function_id}><Plus className="size-3.5" /> Vincular</Button>
+                    <div className="space-y-2"><Label htmlFor="assignment-function">Função</Label><select id="assignment-function" value={functionAssignmentDraft.function_id} onChange={(event) => setFunctionAssignmentDraft((draft) => ({ ...draft, function_id: event.target.value }))} className="flex h-8 w-full rounded-lg border border-border bg-card px-3 text-xs text-foreground outline-none focus-visible:ring-1 focus-visible:ring-ring/30"><option value="">Selecione uma função</option>{functions.filter((item) => item.is_active).map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></div>
+                    <label className="flex h-8 items-center gap-2 text-xs"><Checkbox checked={functionAssignmentDraft.is_primary} onCheckedChange={(value) => setFunctionAssignmentDraft((draft) => ({ ...draft, is_primary: value === true }))} /> Principal</label>
+                    <div className="space-y-2"><Label htmlFor="assignment-function-reason">Observação (opcional)</Label><Input id="assignment-function-reason" value={functionAssignmentDraft.reason} onChange={(event) => setFunctionAssignmentDraft((draft) => ({ ...draft, reason: event.target.value }))} placeholder="Ex.: atua também em operação" className="h-8 text-xs" /></div>
+                    <Button type="submit" size="sm" className="gap-1.5 h-8" disabled={assignUserFunction.isPending || !functionAssignmentDraft.function_id}><Plus className="size-3.5" /> Vincular</Button>
                   </div>
                   <div className="flex flex-wrap gap-1.5">{selectedMemberFunctionsQuery.data?.map((assignment) => <Badge key={assignment.id} variant={assignment.is_primary ? 'secondary' : 'outline'}>{functions.find((item) => item.id === assignment.function_id)?.name || `Função #${assignment.function_id}`}{assignment.is_primary ? ' · principal' : ''}</Badge>)}{!selectedMemberFunctionsQuery.data?.length && <span className="text-[11px] text-muted-foreground">Nenhuma função profissional vinculada.</span>}</div>
                 </form>
 
                 <form onSubmit={handleAssignResponsibility} className="space-y-3 rounded-xl border border-border/70 bg-muted/10 p-4">
                     <div className="flex items-center gap-2"><GitBranch className="size-4 text-primary" /><p className="text-sm font-semibold">Atribuir responsabilidade</p></div>
-                    <div className="space-y-2"><Label htmlFor="assignment-responsibility">Responsabilidade</Label><select id="assignment-responsibility" value={responsibilityAssignmentDraft.responsibility_id} onChange={(event) => setResponsibilityAssignmentDraft((draft) => ({ ...draft, responsibility_id: event.target.value }))} className="flex h-9 w-full rounded-lg border border-border bg-card px-3 text-xs text-foreground outline-none focus-visible:ring-1 focus-visible:ring-ring/30"><option value="">Selecione uma responsabilidade</option>{responsibilities.filter((item) => item.is_active).map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></div>
-                    <div className="grid gap-3 sm:grid-cols-2"><div className="space-y-2"><Label htmlFor="assignment-kind">Tipo</Label><select id="assignment-kind" value={responsibilityAssignmentDraft.assignment_kind} onChange={(event) => setResponsibilityAssignmentDraft((draft) => ({ ...draft, assignment_kind: event.target.value as 'permanent' | 'temporary' }))} className="flex h-9 w-full rounded-lg border border-border bg-card px-3 text-xs text-foreground outline-none focus-visible:ring-1 focus-visible:ring-ring/30"><option value="permanent">Permanente</option><option value="temporary">Temporária</option></select></div><div className="space-y-2"><Label htmlFor="assignment-responsibility-end">Fim (opcional)</Label><Input id="assignment-responsibility-end" type="datetime-local" value={responsibilityAssignmentDraft.ends_at} onChange={(event) => setResponsibilityAssignmentDraft((draft) => ({ ...draft, ends_at: event.target.value }))} /></div></div>
+                    <div className="space-y-2"><Label htmlFor="assignment-responsibility">Responsabilidade</Label><select id="assignment-responsibility" value={responsibilityAssignmentDraft.responsibility_id} onChange={(event) => setResponsibilityAssignmentDraft((draft) => ({ ...draft, responsibility_id: event.target.value }))} className="flex h-8 w-full rounded-lg border border-border bg-card px-3 text-xs text-foreground outline-none focus-visible:ring-1 focus-visible:ring-ring/30"><option value="">Selecione uma responsabilidade</option>{responsibilities.filter((item) => item.is_active).map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></div>
+                    <div className="grid gap-3 sm:grid-cols-2"><div className="space-y-2"><Label htmlFor="assignment-kind">Tipo</Label><select id="assignment-kind" value={responsibilityAssignmentDraft.assignment_kind} onChange={(event) => setResponsibilityAssignmentDraft((draft) => ({ ...draft, assignment_kind: event.target.value as 'permanent' | 'temporary' }))} className="flex h-8 w-full rounded-lg border border-border bg-card px-3 text-xs text-foreground outline-none focus-visible:ring-1 focus-visible:ring-ring/30"><option value="permanent">Permanente</option><option value="temporary">Temporária</option></select></div><div className="space-y-2"><Label htmlFor="assignment-responsibility-end">Fim (opcional)</Label><Input id="assignment-responsibility-end" type="datetime-local" value={responsibilityAssignmentDraft.ends_at} onChange={(event) => setResponsibilityAssignmentDraft((draft) => ({ ...draft, ends_at: event.target.value }))} className="h-8 text-xs" /></div></div>
                     <div className="space-y-2"><Label htmlFor="assignment-responsibility-start">Início (opcional)</Label><Input id="assignment-responsibility-start" type="datetime-local" value={responsibilityAssignmentDraft.starts_at} onChange={(event) => setResponsibilityAssignmentDraft((draft) => ({ ...draft, starts_at: event.target.value }))} /></div>
                     <div className="space-y-2"><Label htmlFor="assignment-responsibility-reason">Motivo (opcional)</Label><Input id="assignment-responsibility-reason" value={responsibilityAssignmentDraft.reason} onChange={(event) => setResponsibilityAssignmentDraft((draft) => ({ ...draft, reason: event.target.value }))} placeholder="Ex.: responsabilidade principal" /></div>
                     <Button type="submit" size="sm" className="w-full gap-1.5" disabled={assignResponsibility.isPending || !responsibilityAssignmentDraft.responsibility_id}><Plus className="size-3.5" /> Atribuir responsabilidade</Button>
@@ -1487,7 +1487,7 @@ export function OrganizationAccessSettings() {
                 return (
                   <Card
                     key={team.id}
-                    className="rounded-xl border border-border bg-card shadow-2xs hover:border-foreground/30 transition-all p-5 space-y-4"
+                    className="rounded-xl border border-border bg-card hover:border-foreground/30 transition-all p-5 space-y-4"
                   >
                     <div className="flex items-start justify-between gap-3">
                       <div className="space-y-1">
@@ -1749,20 +1749,20 @@ export function OrganizationAccessSettings() {
             <CardContent>
               <form onSubmit={handleCreateCoverage} className="space-y-5">
                 <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-                  <div className="space-y-2 lg:col-span-2"><Label htmlFor="coverage-absent">Pessoa ausente</Label><select id="coverage-absent" value={coverageDraft.absent_user_id} onChange={(event) => setCoverageDraft((draft) => ({ ...draft, absent_user_id: event.target.value }))} className="flex h-9 w-full rounded-lg border border-border bg-card px-3 text-xs text-foreground outline-none focus-visible:ring-1 focus-visible:ring-ring/30"><option value="">Selecione uma pessoa</option>{members.map((member) => <option key={member.id} value={member.id}>{member.full_name || member.email}</option>)}</select></div>
-                  <div className="space-y-2"><Label htmlFor="coverage-start">Início</Label><Input id="coverage-start" type="datetime-local" value={coverageDraft.starts_at} onChange={(event) => setCoverageDraft((draft) => ({ ...draft, starts_at: event.target.value }))} required /></div>
-                  <div className="space-y-2"><Label htmlFor="coverage-end">Fim</Label><Input id="coverage-end" type="datetime-local" value={coverageDraft.ends_at} onChange={(event) => setCoverageDraft((draft) => ({ ...draft, ends_at: event.target.value }))} required /></div>
+                  <div className="space-y-2 lg:col-span-2"><Label htmlFor="coverage-absent">Pessoa ausente</Label><select id="coverage-absent" value={coverageDraft.absent_user_id} onChange={(event) => setCoverageDraft((draft) => ({ ...draft, absent_user_id: event.target.value }))} className="flex h-8 w-full rounded-lg border border-border bg-card px-3 text-xs text-foreground outline-none focus-visible:ring-1 focus-visible:ring-ring/30"><option value="">Selecione uma pessoa</option>{members.map((member) => <option key={member.id} value={member.id}>{member.full_name || member.email}</option>)}</select></div>
+                  <div className="space-y-2"><Label htmlFor="coverage-start">Início</Label><Input id="coverage-start" type="datetime-local" value={coverageDraft.starts_at} onChange={(event) => setCoverageDraft((draft) => ({ ...draft, starts_at: event.target.value }))} required className="h-8 text-xs" /></div>
+                  <div className="space-y-2"><Label htmlFor="coverage-end">Fim</Label><Input id="coverage-end" type="datetime-local" value={coverageDraft.ends_at} onChange={(event) => setCoverageDraft((draft) => ({ ...draft, ends_at: event.target.value }))} required className="h-8 text-xs" /></div>
                 </div>
-                <div className="space-y-2"><Label htmlFor="coverage-reason">Motivo (opcional)</Label><Input id="coverage-reason" value={coverageDraft.reason} onChange={(event) => setCoverageDraft((draft) => ({ ...draft, reason: event.target.value }))} placeholder="Ex.: férias do responsável por etiquetas" /></div>
+                <div className="space-y-2"><Label htmlFor="coverage-reason">Motivo (opcional)</Label><Input id="coverage-reason" value={coverageDraft.reason} onChange={(event) => setCoverageDraft((draft) => ({ ...draft, reason: event.target.value }))} placeholder="Ex.: férias do responsável por etiquetas" className="h-8 text-xs" /></div>
 
                 <div className="space-y-3 rounded-xl border border-border/70 bg-muted/10 p-4">
-                  <div className="flex flex-col justify-between gap-2 sm:flex-row sm:items-center"><div><p className="text-sm font-semibold">Distribuição de responsabilidades</p><p className="text-[11px] text-muted-foreground">Uma responsabilidade pode ser compartilhada entre várias pessoas.</p></div><Button type="button" variant="outline" size="sm" className="gap-1.5" onClick={addCoverageAssignment}><Plus className="size-3.5" /> Adicionar linha</Button></div>
+                  <div className="flex flex-col justify-between gap-2 sm:flex-row sm:items-center"><div><p className="text-sm font-semibold">Distribuição de responsabilidades</p><p className="text-[11px] text-muted-foreground">Uma responsabilidade pode ser compartilhada entre várias pessoas.</p></div><Button type="button" variant="outline" size="sm" className="gap-1.5 h-8" onClick={addCoverageAssignment}><Plus className="size-3.5" /> Adicionar linha</Button></div>
                   {coverageDraft.assignments.map((assignment, index) => (
                     <div key={`${index}-${assignment.responsibility_id}`} className="grid gap-3 rounded-lg border border-border/60 bg-card p-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_150px_auto] sm:items-end">
-                      <div className="space-y-2"><Label htmlFor={`coverage-responsibility-${index}`}>Responsabilidade</Label><select id={`coverage-responsibility-${index}`} value={assignment.responsibility_id} onChange={(event) => updateCoverageAssignment(index, { responsibility_id: event.target.value })} className="flex h-9 w-full rounded-lg border border-border bg-card px-3 text-xs text-foreground outline-none focus-visible:ring-1 focus-visible:ring-ring/30"><option value="">Selecione</option>{responsibilities.filter((item) => item.is_active).map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></div>
-                      <div className="space-y-2"><Label htmlFor={`coverage-target-${index}`}>Cobertura</Label><select id={`coverage-target-${index}`} value={assignment.target_user_id} onChange={(event) => updateCoverageAssignment(index, { target_user_id: event.target.value })} className="flex h-9 w-full rounded-lg border border-border bg-card px-3 text-xs text-foreground outline-none focus-visible:ring-1 focus-visible:ring-ring/30"><option value="">Selecione</option>{members.filter((member) => member.id !== coverageDraft.absent_user_id).map((member) => <option key={member.id} value={member.id}>{member.full_name || member.email}</option>)}</select></div>
-                      <div className="space-y-2"><Label htmlFor={`coverage-mode-${index}`}>Modo</Label><select id={`coverage-mode-${index}`} value={assignment.mode} onChange={(event) => updateCoverageAssignment(index, { mode: event.target.value as CoverageDraftAssignment['mode'] })} className="flex h-9 w-full rounded-lg border border-border bg-card px-3 text-xs text-foreground outline-none focus-visible:ring-1 focus-visible:ring-ring/30"><option value="share">Compartilhar</option><option value="replace">Substituir</option><option value="read_only">Somente ler</option></select></div>
-                      <Button type="button" variant="ghost" size="icon" className="size-9 text-muted-foreground hover:text-destructive" onClick={() => removeCoverageAssignment(index)} aria-label="Remover linha"><X className="size-4" /></Button>
+                      <div className="space-y-2"><Label htmlFor={`coverage-responsibility-${index}`}>Responsabilidade</Label><select id={`coverage-responsibility-${index}`} value={assignment.responsibility_id} onChange={(event) => updateCoverageAssignment(index, { responsibility_id: event.target.value })} className="flex h-8 w-full rounded-lg border border-border bg-card px-3 text-xs text-foreground outline-none focus-visible:ring-1 focus-visible:ring-ring/30"><option value="">Selecione</option>{responsibilities.filter((item) => item.is_active).map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></div>
+                      <div className="space-y-2"><Label htmlFor={`coverage-target-${index}`}>Cobertura</Label><select id={`coverage-target-${index}`} value={assignment.target_user_id} onChange={(event) => updateCoverageAssignment(index, { target_user_id: event.target.value })} className="flex h-8 w-full rounded-lg border border-border bg-card px-3 text-xs text-foreground outline-none focus-visible:ring-1 focus-visible:ring-ring/30"><option value="">Selecione</option>{members.filter((member) => member.id !== coverageDraft.absent_user_id).map((member) => <option key={member.id} value={member.id}>{member.full_name || member.email}</option>)}</select></div>
+                      <div className="space-y-2"><Label htmlFor={`coverage-mode-${index}`}>Modo</Label><select id={`coverage-mode-${index}`} value={assignment.mode} onChange={(event) => updateCoverageAssignment(index, { mode: event.target.value as CoverageDraftAssignment['mode'] })} className="flex h-8 w-full rounded-lg border border-border bg-card px-3 text-xs text-foreground outline-none focus-visible:ring-1 focus-visible:ring-ring/30"><option value="share">Compartilhar</option><option value="replace">Substituir</option><option value="read_only">Somente ler</option></select></div>
+                      <Button type="button" variant="ghost" size="icon" className="size-8 text-muted-foreground hover:text-destructive" onClick={() => removeCoverageAssignment(index)} aria-label="Remover linha"><X className="size-4" /></Button>
                     </div>
                   ))}
                   {!coverageDraft.assignments.length && <div className="rounded-lg border border-dashed border-border p-5 text-center text-xs text-muted-foreground">Adicione pelo menos uma responsabilidade para gerar a prévia.</div>}
@@ -1803,7 +1803,7 @@ export function OrganizationAccessSettings() {
                 value={newTeamName}
                 onChange={(e) => setNewTeamName(e.target.value)}
                 placeholder="Ex: Comercial Sul"
-                className="h-9 text-xs bg-muted/20 border-border/80"
+                className="h-8 text-xs bg-muted/20 border-border/80"
                 required
               />
             </div>
@@ -1816,7 +1816,7 @@ export function OrganizationAccessSettings() {
                 value={newTeamDesc}
                 onChange={(e) => setNewTeamDesc(e.target.value)}
                 placeholder="Ex: Responsável pelas operações comerciais da região sul"
-                className="h-9 text-xs bg-muted/20 border-border/80"
+                className="h-8 text-xs bg-muted/20 border-border/80"
               />
             </div>
             <DialogFooter className="gap-2 pt-2">

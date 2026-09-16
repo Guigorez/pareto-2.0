@@ -8,10 +8,10 @@ const cardVariants = cva(
   {
     variants: {
       variant: {
-        default: "bg-card shadow-2xs",
+        default: "bg-card shadow-none",
         muted: "bg-muted/30 border-border/80 shadow-none",
         interactive:
-          "bg-card shadow-2xs hover:border-primary/40 hover:shadow-xs active:scale-[0.99] cursor-pointer select-none",
+          "bg-card shadow-none hover:border-primary/40 active:scale-[0.99] cursor-pointer select-none",
       },
     },
     defaultVariants: {
