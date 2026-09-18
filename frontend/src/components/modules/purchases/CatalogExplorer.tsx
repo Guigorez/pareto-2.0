@@ -18,6 +18,7 @@ import { Label } from "@/components/ui/label"
 import { Separator } from "@/components/ui/separator"
 import { Button } from "@/components/ui/button"
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from "@/components/ui/sheet"
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { 
     Package, Plus, Search, Trash2, Edit2, Save, AlertTriangle, 
     Globe, FileText, DollarSign, Layers, CheckCircle2, Factory, Wrench, X, Calculator
@@ -59,7 +60,7 @@ function AutocompleteInput({ value, onChange, options, placeholder }: { value: s
                 }}
                 onFocus={() => setIsOpen(true)}
                 placeholder={placeholder}
-                className="h-11 text-sm sm:h-9 sm:text-xs bg-card"
+                className="h-8 text-xs bg-card"
             />
             {isOpen && filteredOptions.length > 0 && (
                 <div className="absolute z-50 min-w-[120%] w-max max-w-[320px] mt-1 bg-popover border border-border rounded-md max-h-60 overflow-auto py-1">
@@ -155,7 +156,7 @@ export function CatalogExplorer() {
 
     // Aggregates
     const totalItems = catalog.length
-    const uniqueSuppliersList = Array.from(new Set(catalog.map(item => item.supplier).filter(Boolean)))
+    const uniqueSuppliersList = Array.from(new Set(catalog.map(item => item.supplier).filter((s): s is string => Boolean(s))))
     const uniqueSuppliers = uniqueSuppliersList.length
     const avgFob = catalog.length > 0 
         ? catalog.reduce((acc, item) => acc + (item.unit_fob || 0), 0) / catalog.length 
@@ -274,7 +275,7 @@ export function CatalogExplorer() {
                             value={search}
                             onChange={(e) => setSearch(e.target.value)}
                             placeholder="Buscar produto, SKU, NCM, fabricante..."
-                            className="h-11 pl-8 pr-7 text-sm bg-background border-border sm:h-9 sm:text-xs"
+                            className="h-8 pl-8 pr-7 text-xs bg-background border-border"
                         />
                         {search && (
                             <button
@@ -288,16 +289,17 @@ export function CatalogExplorer() {
 
                     {/* Filter by Supplier */}
                     {uniqueSuppliersList.length > 0 && (
-                        <select
-                            value={selectedSupplierFilter}
-                            onChange={(e) => setSelectedSupplierFilter(e.target.value)}
-                            className="h-11 px-2.5 text-sm rounded-md border border-border bg-background text-foreground shadow-none outline-none cursor-pointer sm:h-9 sm:text-xs"
-                        >
-                            <option value="all">Todos os Fabricantes ({uniqueSuppliersList.length})</option>
-                            {uniqueSuppliersList.map(s => (
-                                <option key={s} value={s}>{s}</option>
-                            ))}
-                        </select>
+                        <Select value={selectedSupplierFilter} onValueChange={setSelectedSupplierFilter}>
+                            <SelectTrigger size="sm" className="h-8 text-xs bg-background border-border min-w-[200px]">
+                                <SelectValue placeholder="Fabricante" />
+                            </SelectTrigger>
+                            <SelectContent>
+                                <SelectItem value="all">Todos os Fabricantes ({uniqueSuppliersList.length})</SelectItem>
+                                {uniqueSuppliersList.map(s => (
+                                    <SelectItem key={s} value={s}>{s}</SelectItem>
+                                ))}
+                            </SelectContent>
+                        </Select>
                     )}
 
                     <span className="text-[11px] font-medium text-muted-foreground pl-1 tabular-nums">
@@ -307,9 +309,9 @@ export function CatalogExplorer() {
 
                 {/* New Product Action Button */}
                 <Button 
-                    size="action"
+                    size="sm"
                     onClick={handleOpenCreate}
-                    className="px-3.5 text-xs font-semibold bg-zinc-900 text-white hover:bg-zinc-800 dark:bg-white dark:text-zinc-950 dark:hover:bg-zinc-100 rounded-lg gap-1.5 cursor-pointer shrink-0"
+                    className="h-8 px-3 text-xs font-semibold bg-zinc-900 text-white hover:bg-zinc-800 dark:bg-white dark:text-zinc-950 dark:hover:bg-zinc-100 rounded-lg gap-1.5 cursor-pointer shrink-0"
                 >
                     <Plus className="w-3.5 h-3.5" />
                     <span>Novo Produto</span>
@@ -328,9 +330,9 @@ export function CatalogExplorer() {
                                 : "Comece cadastrando os primeiros produtos do catálogo de importação."}
                         </p>
                         <Button 
-                            size="action"
+                            size="sm"
                             onClick={handleOpenCreate} 
-                            className="mt-4 px-4 text-xs font-semibold bg-zinc-900 text-white hover:bg-zinc-800 dark:bg-white dark:text-zinc-950 dark:hover:bg-zinc-100 rounded-lg gap-1.5 cursor-pointer"
+                            className="mt-4 h-8 px-3 text-xs font-semibold bg-zinc-900 text-white hover:bg-zinc-800 dark:bg-white dark:text-zinc-950 dark:hover:bg-zinc-100 rounded-lg gap-1.5 cursor-pointer"
                         >
                             <Plus className="w-3.5 h-3.5" />
                             <span>Adicionar Produto</span>
@@ -475,7 +477,7 @@ export function CatalogExplorer() {
                                                         size="sm" 
                                                         variant="ghost" 
                                                         onClick={() => handleOpenEdit(product)}
-                                                        className="h-7 w-7 p-0 text-muted-foreground hover:text-foreground hover:bg-muted rounded-md cursor-pointer"
+                                                        className="h-8 w-8 p-0 text-muted-foreground hover:text-foreground hover:bg-muted rounded-md cursor-pointer"
                                                         title="Editar produto"
                                                     >
                                                         <Edit2 className="w-3.5 h-3.5" />
@@ -484,7 +486,7 @@ export function CatalogExplorer() {
                                                         size="sm" 
                                                         variant="ghost" 
                                                         onClick={() => setProductToDelete(product)}
-                                                        className="h-7 w-7 p-0 text-muted-foreground hover:text-rose-600 hover:bg-rose-500/10 rounded-md cursor-pointer"
+                                                        className="h-8 w-8 p-0 text-muted-foreground hover:text-rose-600 hover:bg-rose-500/10 rounded-md cursor-pointer"
                                                         title="Excluir produto"
                                                     >
                                                         <Trash2 className="w-3.5 h-3.5" />
@@ -536,7 +538,7 @@ export function CatalogExplorer() {
                                                 value={editingProduct.product_name || ""} 
                                                 onChange={(e) => setEditingProduct({ ...editingProduct, product_name: e.target.value })}
                                                 placeholder="Ex: Air Fryer 12L Digital"
-                                                className="h-11 text-sm bg-background border-border font-medium sm:h-9 sm:text-xs"
+                                                className="h-8 text-xs bg-background border-border font-medium"
                                             />
                                         </div>
                                         <div className="col-span-1 space-y-1">
@@ -545,7 +547,7 @@ export function CatalogExplorer() {
                                                 value={editingProduct.product_code || ""} 
                                                 onChange={(e) => setEditingProduct({ ...editingProduct, product_code: e.target.value })}
                                                 placeholder="Ex: AF-12L"
-                                                className="h-11 text-sm bg-background border-border font-mono sm:h-9 sm:text-xs"
+                                                className="h-8 text-xs bg-background border-border font-mono"
                                             />
                                         </div>
                                     </div>
@@ -556,7 +558,7 @@ export function CatalogExplorer() {
                                             <select
                                                 value={editingProduct.supplier || ""}
                                                 onChange={(e) => setEditingProduct({ ...editingProduct, supplier: e.target.value })}
-                                                className="flex h-11 w-full rounded-lg border border-border bg-background px-2.5 py-1 text-sm outline-none cursor-pointer font-medium sm:h-9 sm:text-xs"
+                                                className="flex h-8 w-full rounded-md border border-border bg-background px-2.5 text-xs outline-none cursor-pointer font-medium"
                                             >
                                                 <option value="">Selecione a Fábrica...</option>
                                                 {factories.map(f => (
@@ -569,7 +571,7 @@ export function CatalogExplorer() {
                                             <select
                                                 value={editingProduct.mold_supplier || ""}
                                                 onChange={(e) => setEditingProduct({ ...editingProduct, mold_supplier: e.target.value })}
-                                                className="flex h-11 w-full rounded-lg border border-border bg-background px-2.5 py-1 text-sm outline-none cursor-pointer font-medium sm:h-9 sm:text-xs"
+                                                className="flex h-8 w-full rounded-md border border-border bg-background px-2.5 text-xs outline-none cursor-pointer font-medium"
                                             >
                                                 <option value="">Selecione o Molde...</option>
                                                 {moldFactories.map(f => (
@@ -586,7 +588,7 @@ export function CatalogExplorer() {
                                                 value={editingProduct.ncm_code || ""} 
                                                 onChange={(e) => setEditingProduct({ ...editingProduct, ncm_code: e.target.value })}
                                                 placeholder="Ex: 85167920"
-                                                className="h-11 text-sm bg-background border-border font-mono font-bold sm:h-9 sm:text-xs"
+                                                className="h-8 text-xs bg-background border-border font-mono font-bold"
                                             />
                                         </div>
                                         <div className="col-span-2 space-y-1">
@@ -595,7 +597,7 @@ export function CatalogExplorer() {
                                                 value={editingProduct.photo_url || ""} 
                                                 onChange={(e) => setEditingProduct({ ...editingProduct, photo_url: e.target.value })}
                                                 placeholder="https://..."
-                                                className="h-11 text-sm bg-background border-border sm:h-9 sm:text-xs"
+                                                className="h-8 text-xs bg-background border-border"
                                             />
                                         </div>
                                     </div>
@@ -606,7 +608,7 @@ export function CatalogExplorer() {
                                             value={editingProduct.description || ""} 
                                             onChange={(e) => setEditingProduct({ ...editingProduct, description: e.target.value })}
                                             placeholder="Ex: 1800W, visor digital touch, acabamento inox..."
-                                            className="h-11 text-sm bg-background border-border sm:h-9 sm:text-xs"
+                                            className="h-8 text-xs bg-background border-border"
                                         />
                                     </div>
                                 </div>
@@ -675,7 +677,7 @@ export function CatalogExplorer() {
                                                 type="number"
                                                 value={editingProduct.quantity_per_carton || 1} 
                                                 onChange={(e) => setEditingProduct({ ...editingProduct, quantity_per_carton: Number(e.target.value) })}
-                                                className="h-11 text-sm bg-background border-border font-mono font-bold sm:h-9 sm:text-xs"
+                                                className="h-8 text-xs bg-background border-border font-mono font-bold"
                                             />
                                         </div>
                                         <div className="space-y-1">
@@ -684,7 +686,7 @@ export function CatalogExplorer() {
                                                 type="number"
                                                 value={editingProduct.carton_length || 0} 
                                                 onChange={(e) => setEditingProduct({ ...editingProduct, carton_length: Number(e.target.value) })}
-                                                className="h-11 text-sm bg-background border-border font-mono sm:h-9 sm:text-xs"
+                                                className="h-8 text-xs bg-background border-border font-mono"
                                             />
                                         </div>
                                         <div className="space-y-1">
@@ -693,7 +695,7 @@ export function CatalogExplorer() {
                                                 type="number"
                                                 value={editingProduct.carton_width || 0} 
                                                 onChange={(e) => setEditingProduct({ ...editingProduct, carton_width: Number(e.target.value) })}
-                                                className="h-11 text-sm bg-background border-border font-mono sm:h-9 sm:text-xs"
+                                                className="h-8 text-xs bg-background border-border font-mono"
                                             />
                                         </div>
                                         <div className="space-y-1">
@@ -702,7 +704,7 @@ export function CatalogExplorer() {
                                                 type="number"
                                                 value={editingProduct.carton_height || 0} 
                                                 onChange={(e) => setEditingProduct({ ...editingProduct, carton_height: Number(e.target.value) })}
-                                                className="h-11 text-sm bg-background border-border font-mono sm:h-9 sm:text-xs"
+                                                className="h-8 text-xs bg-background border-border font-mono"
                                             />
                                         </div>
                                     </div>
@@ -714,7 +716,7 @@ export function CatalogExplorer() {
                                                 type="number" step="0.1"
                                                 value={editingProduct.carton_net_weight || 0} 
                                                 onChange={(e) => setEditingProduct({ ...editingProduct, carton_net_weight: Number(e.target.value) })}
-                                                className="h-11 text-sm bg-background border-border font-mono sm:h-9 sm:text-xs"
+                                                className="h-8 text-xs bg-background border-border font-mono"
                                             />
                                         </div>
                                         <div className="space-y-1">
@@ -723,7 +725,7 @@ export function CatalogExplorer() {
                                                 type="number" step="0.1"
                                                 value={editingProduct.carton_gross_weight || 0} 
                                                 onChange={(e) => setEditingProduct({ ...editingProduct, carton_gross_weight: Number(e.target.value) })}
-                                                className="h-11 text-sm bg-background border-border font-mono sm:h-9 sm:text-xs"
+                                                className="h-8 text-xs bg-background border-border font-mono"
                                             />
                                         </div>
                                     </div>
@@ -743,7 +745,7 @@ export function CatalogExplorer() {
                                                 type="number" step="0.01"
                                                 value={editingProduct.unit_fob || 0} 
                                                 onChange={(e) => setEditingProduct({ ...editingProduct, unit_fob: Number(e.target.value) })}
-                                                className="h-11 text-sm bg-background border-border font-mono font-bold sm:h-9 sm:text-xs"
+                                                className="h-8 text-xs bg-background border-border font-mono font-bold"
                                             />
                                         </div>
                                         <div className="space-y-1">
@@ -752,7 +754,7 @@ export function CatalogExplorer() {
                                                 type="number" step="0.10"
                                                 value={editingProduct.sale_price || 0} 
                                                 onChange={(e) => setEditingProduct({ ...editingProduct, sale_price: Number(e.target.value) })}
-                                                className="h-11 text-sm bg-background border-blue-200 dark:border-blue-800 text-blue-600 dark:text-blue-400 font-mono font-bold sm:h-9 sm:text-xs"
+                                                className="h-8 text-xs bg-background border-blue-200 dark:border-blue-800 text-blue-600 dark:text-blue-400 font-mono font-bold"
                                             />
                                         </div>
                                     </div>
@@ -763,67 +765,67 @@ export function CatalogExplorer() {
                             <div className="shrink-0 border-t border-border bg-card px-6 py-4 flex items-center justify-end gap-2.5">
                                 <Button 
                                     variant="outline" 
-                                    size="action"
+                                    size="sm"
                                     onClick={() => {
                                         setIsSheetOpen(false)
                                         setEditingProduct(null)
                                     }}
-                                    className="px-4 text-xs font-semibold cursor-pointer"
-                                >
-                                    Cancelar
-                                </Button>
-                                <Button 
-                                    size="action"
-                                    onClick={handleSave} 
-                                    disabled={isSaving}
-                                    className="px-5 text-xs font-semibold bg-zinc-900 text-white hover:bg-zinc-800 dark:bg-white dark:text-zinc-950 dark:hover:bg-zinc-100 rounded-lg flex items-center gap-1.5 cursor-pointer"
-                                >
-                                    {isSaving ? (
-                                        <>
-                                            <span className="w-3 h-3 border-2 border-white dark:border-zinc-950 border-t-transparent rounded-full animate-spin"></span>
-                                            <span>Salvando...</span>
-                                        </>
-                                    ) : (
-                                        <>
-                                            <Save className="w-3.5 h-3.5" />
-                                            <span>Salvar Produto</span>
-                                        </>
-                                    )}
-                                </Button>
-                            </div>
-                        </div>
-                    )}
-                </SheetContent>
-            </Sheet>
+                                    className="h-8 px-4 text-xs font-semibold cursor-pointer"
+                                 >
+                                     Cancelar
+                                 </Button>
+                                 <Button 
+                                     size="sm"
+                                     onClick={handleSave} 
+                                     disabled={isSaving}
+                                     className="h-8 px-4 text-xs font-semibold bg-zinc-900 text-white hover:bg-zinc-800 dark:bg-white dark:text-zinc-950 dark:hover:bg-zinc-100 rounded-lg flex items-center gap-1.5 cursor-pointer"
+                                 >
+                                     {isSaving ? (
+                                         <>
+                                             <span className="w-3 h-3 border-2 border-white dark:border-zinc-950 border-t-transparent rounded-full animate-spin"></span>
+                                             <span>Salvando...</span>
+                                         </>
+                                     ) : (
+                                         <>
+                                             <Save className="w-3.5 h-3.5" />
+                                             <span>Salvar Produto</span>
+                                         </>
+                                     )}
+                                 </Button>
+                             </div>
+                         </div>
+                     )}
+                 </SheetContent>
+             </Sheet>
 
-            {/* ── 5. Confirm Delete Modal (Pareto Standard) ── */}
-            {productToDelete && (
-                <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4 animate-in fade-in-0">
-                    <div className="bg-card border border-border rounded-lg p-6 max-w-sm w-full shadow-xl space-y-4 animate-in zoom-in-95">
-                        <div className="flex items-center gap-2.5 text-destructive">
-                            <AlertTriangle className="w-5 h-5" />
-                            <h3 className="font-bold text-foreground text-sm font-display">Excluir Produto do Catálogo?</h3>
-                        </div>
-                        <p className="text-xs text-muted-foreground leading-relaxed">
-                            Tem certeza que deseja remover <strong>"{productToDelete.product_name}"</strong>? O item deixará de aparecer nas sugestões rápidas de contêineres.
-                        </p>
-                        <div className="flex items-center justify-end gap-2 pt-2">
-                            <Button 
-                                variant="outline" 
-                                size="action"
-                                onClick={() => setProductToDelete(null)}
-                                className="text-xs font-semibold cursor-pointer"
-                            >
-                                Cancelar
-                            </Button>
-                            <Button 
-                                variant="destructive" 
-                                size="action"
-                                onClick={() => handleDelete(productToDelete.id)}
-                                className="text-xs font-semibold bg-destructive text-destructive-foreground hover:bg-destructive/90 cursor-pointer"
-                            >
-                                Sim, Excluir
-                            </Button>
+             {/* ── 5. Confirm Delete Modal (Pareto Standard) ── */}
+             {productToDelete && (
+                 <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4 animate-in fade-in-0">
+                     <div className="bg-card border border-border rounded-lg p-6 max-w-sm w-full shadow-xl space-y-4 animate-in zoom-in-95">
+                         <div className="flex items-center gap-2.5 text-destructive">
+                             <AlertTriangle className="w-5 h-5" />
+                             <h3 className="font-bold text-foreground text-sm font-display">Excluir Produto do Catálogo?</h3>
+                         </div>
+                         <p className="text-xs text-muted-foreground leading-relaxed">
+                             Tem certeza que deseja remover <strong>"{productToDelete.product_name}"</strong>? O item deixará de aparecer nas sugestões rápidas de contêineres.
+                         </p>
+                         <div className="flex items-center justify-end gap-2 pt-2">
+                             <Button 
+                                 variant="outline" 
+                                 size="sm"
+                                 onClick={() => setProductToDelete(null)}
+                                 className="h-8 px-3 text-xs font-semibold cursor-pointer"
+                             >
+                                 Cancelar
+                             </Button>
+                             <Button 
+                                 variant="destructive" 
+                                 size="sm"
+                                 onClick={() => handleDelete(productToDelete.id)}
+                                 className="h-8 px-3 text-xs font-semibold bg-destructive text-destructive-foreground hover:bg-destructive/90 cursor-pointer"
+                             >
+                                 Sim, Excluir
+                             </Button>
                         </div>
                     </div>
                 </div>

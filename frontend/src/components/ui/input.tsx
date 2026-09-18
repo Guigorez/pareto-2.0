@@ -23,14 +23,22 @@ const inputVariants = cva(
 
 export interface InputProps
   extends Omit<React.ComponentProps<"input">, "size">,
-    VariantProps<typeof inputVariants> {}
+    VariantProps<typeof inputVariants> {
+  size?: "default" | "md" | "sm" | "xs" | "lg" | number
+}
 
-function Input({ className, type, sizeVariant, ...props }: InputProps) {
+function Input({ className, type, sizeVariant, size, ...props }: InputProps) {
+  const isVariantSize = typeof size === "string" && ["default", "md", "sm", "xs", "lg"].includes(size)
+  const resolvedSize = sizeVariant || (isVariantSize ? (size as "default" | "md" | "sm" | "xs" | "lg") : "default")
+  const htmlSize = typeof size === "number" ? size : undefined
+
   return (
     <input
       type={type}
+      size={htmlSize}
       data-slot="input"
-      className={cn(inputVariants({ sizeVariant }), className)}
+      data-size={resolvedSize}
+      className={cn(inputVariants({ sizeVariant: resolvedSize }), className)}
       {...props}
     />
   )

@@ -27,6 +27,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select"
+import { SegmentedControl } from "@/components/ui/segmented-control"
 import {
   Sheet,
   SheetContent,
@@ -235,11 +236,12 @@ export default function AssistenciaWorkspace() {
           <div className="relative w-full md:w-72">
             <Search className="pointer-events-none absolute left-3 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground/60" />
             <Input
+              size="sm"
               value={filters.search}
               onChange={(e) => updateFilter("search", e.target.value)}
               placeholder="Buscar SKU, produto, cliente, pedido..."
               aria-label="Buscar atendimento"
-              className="w-full rounded-md border border-border bg-card pl-9 text-xs text-foreground outline-none transition-colors focus:border-ring focus:ring-1 focus:ring-ring/30 placeholder:text-muted-foreground/50"
+              className="w-full h-8 rounded-md border border-border bg-card pl-9 text-xs text-foreground outline-none transition-colors focus:border-ring focus:ring-1 focus:ring-ring/30 placeholder:text-muted-foreground/50"
             />
           </div>
 
@@ -249,7 +251,7 @@ export default function AssistenciaWorkspace() {
               value={filters.status}
               onValueChange={(val) => updateFilter("status", val as AssistenciaFilters["status"])}
             >
-              <SelectTrigger className="w-38 rounded-md border border-border bg-card px-3 text-xs text-foreground">
+              <SelectTrigger size="sm" className="w-38 h-8 rounded-md border border-border bg-card px-3 text-xs text-foreground">
                 <SelectValue placeholder="Todas as etapas">
                   {filters.status === "all" ? (
                     "Todas as etapas"
@@ -288,7 +290,7 @@ export default function AssistenciaWorkspace() {
               value={filters.technician}
               onValueChange={(val) => updateFilter("technician", val)}
             >
-              <SelectTrigger className="w-38 rounded-md border border-border bg-card px-3 text-xs text-foreground">
+              <SelectTrigger size="sm" className="w-38 h-8 rounded-md border border-border bg-card px-3 text-xs text-foreground">
                 <SelectValue placeholder="Técnico">
                   {filters.technician === "all" ? "Todos os técnicos" : filters.technician}
                 </SelectValue>
@@ -310,7 +312,7 @@ export default function AssistenciaWorkspace() {
               value={filters.tag}
               onValueChange={(val) => updateFilter("tag", val)}
             >
-              <SelectTrigger className="w-36 rounded-md border border-border bg-card px-3 text-xs text-foreground">
+              <SelectTrigger size="sm" className="w-36 h-8 rounded-md border border-border bg-card px-3 text-xs text-foreground">
                 <SelectValue placeholder="Etiquetas">
                   {filters.tag === "all" ? "Todas etiquetas" : filters.tag}
                 </SelectValue>
@@ -333,10 +335,10 @@ export default function AssistenciaWorkspace() {
             <Button
               type="button"
               variant={filters.hideFinalized ? "secondary" : "outline"}
-              size="action"
+              size="sm"
               onClick={() => updateFilter("hideFinalized", !filters.hideFinalized)}
               aria-pressed={filters.hideFinalized}
-              className="gap-1.5 border-border text-xs cursor-pointer"
+              className="h-8 gap-1.5 border-border text-xs cursor-pointer"
             >
               <Check className={cn("size-3.5", filters.hideFinalized ? "text-primary" : "opacity-40")} />
               <span>Ocultar concluídos</span>
@@ -345,11 +347,11 @@ export default function AssistenciaWorkspace() {
             <Button
               type="button"
               variant={filters.overdueOnly ? "secondary" : "outline"}
-              size="action"
+              size="sm"
               onClick={() => updateFilter("overdueOnly", !filters.overdueOnly)}
               aria-pressed={filters.overdueOnly}
               className={cn(
-                "gap-1.5 border-border text-xs cursor-pointer",
+                "h-8 gap-1.5 border-border text-xs cursor-pointer",
                 filters.overdueOnly && "border-rose-300 text-rose-700 dark:text-rose-300 bg-rose-50/50 dark:bg-rose-950/30",
               )}
             >
@@ -363,7 +365,7 @@ export default function AssistenciaWorkspace() {
             <Button
               type="button"
               variant="ghost"
-              size="action"
+              size="sm"
               onClick={() => setFilters(DEFAULT_FILTERS)}
               className="gap-1 text-xs text-muted-foreground hover:text-foreground cursor-pointer"
             >
@@ -376,7 +378,7 @@ export default function AssistenciaWorkspace() {
             <Button
               type="button"
               variant={activeFilterCount > 0 ? "secondary" : "outline"}
-              size="action"
+              size="sm"
               onClick={() => setMobileFiltersOpen(true)}
               className="flex-1 gap-1.5 text-xs cursor-pointer border-border"
             >
@@ -387,30 +389,14 @@ export default function AssistenciaWorkspace() {
         </div>
 
         {/* ── Seletor de Modo de Visualização (Quadro / Tabela / Lista) ── */}
-        <div className="flex w-full items-center gap-1 md:w-auto rounded-lg border border-border bg-muted/40 p-1 md:self-auto">
-          {VIEW_OPTIONS.map((opt) => {
-            const Icon = opt.icon
-            const isActive = view === opt.id
-            return (
-              <button
-                key={opt.id}
-                type="button"
-                data-slot="tabs-trigger"
-                onClick={() => setView(opt.id)}
-                aria-pressed={isActive}
-                className={cn(
-                  "flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-md px-3 py-1 text-xs font-medium transition-colors cursor-pointer md:h-7.5 md:min-h-0 md:flex-none",
-                  isActive
-                    ? "bg-card text-foreground font-bold"
-                    : "text-muted-foreground hover:text-foreground",
-                )}
-                title={`Visualizar em ${opt.label}`}
-              >
-                <Icon className="size-3.5" />
-                <span>{opt.label}</span>
-              </button>
-            )
-          })}
+        <div className="w-full md:w-auto">
+          <SegmentedControl
+            size="sm"
+            value={view}
+            onChange={(val) => setView(val as AssistenciaWorkspaceView)}
+            items={VIEW_OPTIONS}
+            className="w-full md:w-auto"
+          />
         </div>
       </div>
 
@@ -482,7 +468,7 @@ export default function AssistenciaWorkspace() {
                 value={filters.status}
                 onValueChange={(val) => updateFilter("status", val as AssistenciaFilters["status"])}
               >
-                <SelectTrigger className="h-11 md:h-9 w-full text-xs">
+                <SelectTrigger size="sm" className="h-8 w-full text-xs">
                   <SelectValue placeholder="Todas as etapas" />
                 </SelectTrigger>
                 <SelectContent>
@@ -502,7 +488,7 @@ export default function AssistenciaWorkspace() {
                 value={filters.technician}
                 onValueChange={(val) => updateFilter("technician", val)}
               >
-                <SelectTrigger className="h-11 md:h-9 w-full text-xs">
+                <SelectTrigger size="sm" className="h-8 w-full text-xs">
                   <SelectValue placeholder="Todos os técnicos" />
                 </SelectTrigger>
                 <SelectContent>
@@ -522,7 +508,7 @@ export default function AssistenciaWorkspace() {
                 value={filters.tag}
                 onValueChange={(val) => updateFilter("tag", val)}
               >
-                <SelectTrigger className="h-11 md:h-9 w-full text-xs">
+                <SelectTrigger size="sm" className="h-8 w-full text-xs">
                   <SelectValue placeholder="Todas etiquetas" />
                 </SelectTrigger>
                 <SelectContent>
@@ -542,7 +528,7 @@ export default function AssistenciaWorkspace() {
               <Button
                 type="button"
                 variant={filters.hideFinalized ? "secondary" : "outline"}
-                size="action"
+                size="sm"
                 onClick={() => updateFilter("hideFinalized", !filters.hideFinalized)}
               aria-pressed={filters.hideFinalized}
                 className="justify-between text-xs"
@@ -554,7 +540,7 @@ export default function AssistenciaWorkspace() {
               <Button
                 type="button"
                 variant={filters.overdueOnly ? "secondary" : "outline"}
-                size="action"
+                size="sm"
                 onClick={() => updateFilter("overdueOnly", !filters.overdueOnly)}
               aria-pressed={filters.overdueOnly}
                 className="justify-between text-xs"
@@ -568,7 +554,7 @@ export default function AssistenciaWorkspace() {
               <Button
                 type="button"
                 variant="outline"
-                size="action"
+                size="sm"
                 onClick={() => setFilters(DEFAULT_FILTERS)}
                 className="flex-1 text-xs"
               >
@@ -576,7 +562,7 @@ export default function AssistenciaWorkspace() {
               </Button>
               <Button
                 type="button"
-                size="action"
+                size="sm"
                 onClick={() => setMobileFiltersOpen(false)}
                 className="flex-1 text-xs"
               >

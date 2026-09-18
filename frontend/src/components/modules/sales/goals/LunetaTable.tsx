@@ -10,6 +10,7 @@ import { ParetoDelete } from "@/components/ui/pareto-delete"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog"
 import { Button } from "@/components/ui/button"
 import { TagBadge, TagBadgeButton } from "@/components/ui/tag-badge"
+import { SortArrow } from "@/components/ui/sort-arrow"
 import { cn } from "@/lib/utils"
 
 export interface LunetaProduct {
@@ -294,7 +295,7 @@ function ProductCompactRow({ product, productIndex, isExpanded, isSelected, onEx
     return (
         <div 
             className={cn(
-                "flex flex-col md:flex-row md:items-center justify-between px-4 py-3.5 cursor-pointer hover:bg-muted/30 transition-all group/row border-b border-border/60",
+                "flex flex-col md:flex-row md:items-center justify-between px-4 py-3.5 cursor-pointer hover:bg-muted/30 transition-all group/row border-b border-border",
                 isExpanded && "bg-muted/20",
                 isSelected && "bg-purple-100/90 dark:bg-purple-950/70 border-l-4 border-l-purple-600 pl-3 hover:bg-purple-200/70 dark:hover:bg-purple-900/60"
             )}
@@ -871,14 +872,14 @@ export function LunetaTable({
                     {/* Right: Mode Toggle + Create Tag */}
                     <div className="flex items-center gap-2.5 shrink-0">
                         {/* Calculation Mode Toggle */}
-                        <div className="flex items-center rounded-lg border border-border bg-muted/30 p-0.5">
+                        <div className="flex h-8 items-center rounded-lg border border-border bg-muted/40 p-1">
                             <button
                                 type="button"
                                 onClick={() => onCalculationModeChange('price')}
                                 className={cn(
-                                    "px-2.5 py-1 text-xs font-semibold rounded-md transition-all cursor-pointer",
+                                    "h-full px-2.5 text-xs font-medium rounded-md flex items-center justify-center transition-all cursor-pointer",
                                     calculationMode === 'price'
-                                        ? "bg-white text-foreground"
+                                        ? "bg-card text-foreground font-semibold"
                                         : "text-muted-foreground hover:text-foreground"
                                     )}
                             >
@@ -888,9 +889,9 @@ export function LunetaTable({
                                 type="button"
                                 onClick={() => onCalculationModeChange('margin')}
                                 className={cn(
-                                    "px-2.5 py-1 text-xs font-semibold rounded-md transition-all cursor-pointer",
+                                    "h-full px-2.5 text-xs font-medium rounded-md flex items-center justify-center transition-all cursor-pointer",
                                     calculationMode === 'margin'
-                                        ? "bg-white text-foreground"
+                                        ? "bg-card text-foreground font-semibold"
                                         : "text-muted-foreground hover:text-foreground"
                                 )}
                             >
@@ -933,11 +934,7 @@ export function LunetaTable({
                             className="flex items-center gap-1 hover:text-slate-900 dark:hover:text-white transition-colors cursor-pointer font-medium"
                         >
                             <span>Produto / SKU</span>
-                            {sort.column === 'product' ? (
-                                sort.direction === 'asc' ? <ArrowUp className="w-3 h-3 text-foreground" /> : <ArrowDown className="w-3 h-3 text-foreground" />
-                            ) : (
-                                <ChevronsUpDown className="w-3 h-3 text-slate-400" />
-                            )}
+                            <SortArrow active={sort.column === 'product'} direction={sort.direction} />
                         </button>
                     </div>
                     
@@ -947,33 +944,21 @@ export function LunetaTable({
                             className="flex items-center justify-start gap-1 hover:text-slate-900 dark:hover:text-white transition-colors w-28 text-left cursor-pointer font-medium"
                         >
                             <span>Estoque</span>
-                            {sort.column === 'stock' ? (
-                                sort.direction === 'asc' ? <ArrowUp className="w-3 h-3 text-foreground" /> : <ArrowDown className="w-3 h-3 text-foreground" />
-                            ) : (
-                                <ChevronsUpDown className="w-3 h-3 text-slate-400" />
-                            )}
+                            <SortArrow active={sort.column === 'stock'} direction={sort.direction} />
                         </button>
                         <button 
                             onClick={() => handleSort('volume')}
                             className="flex items-center justify-start gap-1 hover:text-slate-900 dark:hover:text-white transition-colors w-16 text-left cursor-pointer font-medium"
                         >
                             <span>Meta</span>
-                            {sort.column === 'volume' ? (
-                                sort.direction === 'asc' ? <ArrowUp className="w-3 h-3 text-foreground" /> : <ArrowDown className="w-3 h-3 text-foreground" />
-                            ) : (
-                                <ChevronsUpDown className="w-3 h-3 text-slate-400" />
-                            )}
+                            <SortArrow active={sort.column === 'volume'} direction={sort.direction} />
                         </button>
                         <button 
                             onClick={() => handleSort('progress')}
                             className="w-28 sm:w-36 flex items-center justify-start gap-1 hover:text-slate-900 dark:hover:text-white transition-colors text-left cursor-pointer font-medium"
                         >
                             <span>Progresso</span>
-                            {sort.column === 'progress' ? (
-                                sort.direction === 'asc' ? <ArrowUp className="w-3 h-3 text-foreground" /> : <ArrowDown className="w-3 h-3 text-foreground" />
-                            ) : (
-                                <ChevronsUpDown className="w-3 h-3 text-slate-400" />
-                            )}
+                            <SortArrow active={sort.column === 'progress'} direction={sort.direction} />
                         </button>
                         <div className="w-7 shrink-0" /> {/* spacer for row trash icon */}
                     </div>

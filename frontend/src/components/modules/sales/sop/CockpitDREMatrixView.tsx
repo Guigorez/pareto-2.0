@@ -296,7 +296,7 @@ export function CockpitDREMatrixView() {
           </div>
 
           {/* Alternador Sintética vs Analítica em estilo Notion */}
-          <div className="flex items-center rounded-md border border-border bg-muted/40 p-0.5 text-xs">
+          <div className="flex h-8 items-center rounded-lg border border-border bg-muted/40 p-1 text-xs">
             <button
               type="button"
               onClick={() => {
@@ -306,14 +306,14 @@ export function CockpitDREMatrixView() {
                 setShowExpensesEngine(false);
               }}
               className={cn(
-                "px-2.5 py-1 rounded-[4px] text-[11px] font-normal transition-all cursor-pointer flex items-center gap-1",
+                "h-full px-2.5 rounded-md text-xs font-normal transition-all cursor-pointer flex items-center gap-1.5",
                 !isAnalytical
                   ? "bg-card text-foreground font-medium"
                   : "text-muted-foreground hover:text-foreground"
               )}
               title="Visão resumida com os totais consolidados"
             >
-              <EyeOff className="w-3 h-3 text-zinc-400" />
+              <EyeOff className="w-3.5 h-3.5 text-zinc-400" />
               <span>Visão Sintética</span>
             </button>
             <button
@@ -325,14 +325,14 @@ export function CockpitDREMatrixView() {
                 setShowExpensesEngine(true);
               }}
               className={cn(
-                "px-2.5 py-1 rounded-[4px] text-[11px] font-normal transition-all cursor-pointer flex items-center gap-1",
+                "h-full px-2.5 rounded-md text-xs font-normal transition-all cursor-pointer flex items-center gap-1.5",
                 isAnalytical
                   ? "bg-card text-foreground font-medium"
                   : "text-muted-foreground hover:text-foreground"
               )}
               title="Visão analítica detalhada com deduções e semanas abertas"
             >
-              <Eye className="w-3 h-3 text-zinc-400" />
+              <Eye className="w-3.5 h-3.5 text-zinc-400" />
               <span>Visão Analítica</span>
             </button>
           </div>

@@ -276,14 +276,14 @@ export default function WorkManagementWorkspace() {
         actions={
           <div data-slot="page-actions" className="flex w-full items-center justify-end gap-2 md:w-auto">
             {canManageTags ? (
-              <Button variant="outline" size="action" onClick={() => setTagDialogOpen(true)}>
+              <Button variant="outline" size="sm" onClick={() => setTagDialogOpen(true)}>
                 <Tag className="size-3.5" /> Etiqueta
               </Button>
             ) : null}
             {canCreateTask || canManageBoards ? (
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
-                  <Button size="action">
+                  <Button size="sm">
                     <Plus className="size-4" /> Adicionar <ChevronDown className="size-3.5 opacity-60" />
                   </Button>
                 </DropdownMenuTrigger>
@@ -314,6 +314,7 @@ export default function WorkManagementWorkspace() {
           {/* Busca textual */}
           <div className="w-full md:w-72">
             <SearchInput
+              size="sm"
               value={filters.search}
               onChange={(event) => updateFilter("search", event.target.value)}
               onClear={() => updateFilter("search", "")}
@@ -339,7 +340,7 @@ export default function WorkManagementWorkspace() {
           {/* Filtro de Prioridade */}
           <div className="hidden md:block">
             <Select value={filters.priority} onValueChange={(value) => updateFilter("priority", value as WorkFilters["priority"])}>
-            <SelectTrigger className="w-36">
+            <SelectTrigger size="sm" className="w-36">
               <SelectValue placeholder="Prioridades">
                 {filters.priority === "all" ? (
                   <span className="truncate text-xs text-foreground">
@@ -370,7 +371,7 @@ export default function WorkManagementWorkspace() {
           {/* Filtro de Etiquetas */}
           <div className="hidden md:block">
             <Select value={filters.tag} onValueChange={(value) => updateFilter("tag", value)}>
-            <SelectTrigger className="w-40">
+            <SelectTrigger size="sm" className="w-40">
               <SelectValue placeholder="Etiquetas">
                 <span className="truncate text-xs text-foreground">
                   {filters.tag === "all" ? "Etiquetas" : filters.tag}
@@ -392,7 +393,7 @@ export default function WorkManagementWorkspace() {
           <div className="hidden items-center gap-2 md:flex">
             <Button
               variant={filters.ownership === "mine" ? "secondary" : "outline"}
-              size="action"
+              size="sm"
               onClick={() => updateFilter("ownership", filters.ownership === "mine" ? "all" : "mine")}
               aria-pressed={filters.ownership === "mine"}
             >
@@ -402,7 +403,7 @@ export default function WorkManagementWorkspace() {
             </Button>
             <Button
               variant={filters.hideCompleted ? "secondary" : "outline"}
-              size="action"
+              size="sm"
               onClick={() => updateFilter("hideCompleted", !filters.hideCompleted)}
               aria-pressed={filters.hideCompleted}
             >
@@ -413,7 +414,7 @@ export default function WorkManagementWorkspace() {
 
           {/* Limpar Filtros */}
           {activeFilterCount > 0 ? (
-            <Button variant="ghost" size="action" onClick={() => setFilters(DEFAULT_FILTERS)} className="gap-1 text-muted-foreground hover:text-foreground">
+            <Button variant="ghost" size="sm" onClick={() => setFilters(DEFAULT_FILTERS)} className="gap-1 text-muted-foreground hover:text-foreground">
               <FilterX className="size-3.5" /> Limpar ({activeFilterCount})
             </Button>
           ) : null}
@@ -421,7 +422,7 @@ export default function WorkManagementWorkspace() {
           <div className="flex gap-2 md:hidden">
             <Button
               variant={activeFilterCount > 0 ? "secondary" : "outline"}
-              size="action"
+              size="sm"
               onClick={() => setFiltersOpen(true)}
               className="flex-1 justify-center gap-2 text-xs"
             >
@@ -429,7 +430,7 @@ export default function WorkManagementWorkspace() {
               Filtros{activeFilterCount > 0 ? ` (${activeFilterCount})` : ""}
             </Button>
             {activeFilterCount > 0 ? (
-              <Button variant="ghost" size="action" onClick={() => setFilters(DEFAULT_FILTERS)} className="gap-1 text-xs text-muted-foreground">
+              <Button variant="ghost" size="sm" onClick={() => setFilters(DEFAULT_FILTERS)} className="gap-1 text-xs text-muted-foreground">
                 <FilterX className="size-4" /> Limpar
               </Button>
             ) : null}
@@ -466,7 +467,7 @@ export default function WorkManagementWorkspace() {
                     type="button"
                     onClick={() => updateFilter("scope", scope)}
                     className={cn(
-                      "min-h-11 rounded-md px-2 text-xs font-medium transition-colors cursor-pointer",
+                      "h-8 rounded-md px-2 text-xs font-medium transition-colors cursor-pointer",
                       filters.scope === scope ? "bg-card text-foreground font-semibold" : "text-muted-foreground hover:text-foreground",
                     )}
                   >
@@ -478,7 +479,7 @@ export default function WorkManagementWorkspace() {
             <div className="space-y-2">
               <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Prioridade</p>
               <Select value={filters.priority} onValueChange={(value) => updateFilter("priority", value as WorkFilters["priority"])}>
-                <SelectTrigger className="h-9 w-full rounded-lg border-border bg-card px-3 text-xs">
+                <SelectTrigger size="sm" className="h-8 w-full rounded-lg border-border bg-card px-3 text-xs">
                   <SelectValue placeholder="Prioridades" />
                 </SelectTrigger>
                 <SelectContent>
@@ -492,7 +493,7 @@ export default function WorkManagementWorkspace() {
             <div className="space-y-2">
               <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Etiqueta</p>
               <Select value={filters.tag} onValueChange={(value) => updateFilter("tag", value)}>
-                <SelectTrigger className="h-9 w-full rounded-lg border-border bg-card px-3 text-xs">
+                <SelectTrigger size="sm" className="h-8 w-full rounded-lg border-border bg-card px-3 text-xs">
                   <SelectValue placeholder="Etiquetas" />
                 </SelectTrigger>
                 <SelectContent>
@@ -504,26 +505,26 @@ export default function WorkManagementWorkspace() {
             <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
               <Button
                 variant={filters.ownership === "mine" ? "secondary" : "outline"}
-                size="touch"
+                size="sm"
                 onClick={() => updateFilter("ownership", filters.ownership === "mine" ? "all" : "mine")}
-                className="justify-center gap-2 border-border"
+                className="h-8 text-xs justify-center gap-2 border-border"
               >
-                <UserRound className="size-4" /> Minhas demandas
-                {filters.ownership === "mine" ? <Check className="size-4 text-primary" /> : null}
+                <UserRound className="size-3.5" /> Minhas demandas
+                {filters.ownership === "mine" ? <Check className="size-3.5 text-primary" /> : null}
               </Button>
               <Button
                 variant={filters.hideCompleted ? "secondary" : "outline"}
-                size="touch"
+                size="sm"
                 onClick={() => updateFilter("hideCompleted", !filters.hideCompleted)}
-                className="justify-center gap-2 border-border"
+                className="h-8 text-xs justify-center gap-2 border-border"
               >
-                <Check className="size-4" /> Ocultar concluídas
+                <Check className="size-3.5" /> Ocultar concluídas
               </Button>
             </div>
           </div>
           <SheetFooter className="border-t border-border bg-card px-4 py-3">
             <SheetClose asChild>
-              <Button size="touch" className="w-full">Aplicar filtros</Button>
+              <Button size="sm" className="w-full h-8 text-xs">Aplicar filtros</Button>
             </SheetClose>
           </SheetFooter>
         </SheetContent>
@@ -543,7 +544,7 @@ export default function WorkManagementWorkspace() {
           <span className="inline-flex items-center gap-2">
             <AlertCircle className="size-4" /> Não foi possível carregar as tarefas do servidor.
           </span>
-          <Button variant="outline" size="touch" onClick={() => workItemsQuery.refetch()} className="md:h-8 md:min-h-0 md:px-3 md:py-2 md:text-xs">
+          <Button variant="outline" size="sm" onClick={() => workItemsQuery.refetch()} className="h-8 text-xs">
             Tentar novamente
           </Button>
         </div>
@@ -563,7 +564,7 @@ export default function WorkManagementWorkspace() {
             <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-border bg-card py-16 text-center">
               <Archive className="mb-3 size-6 text-muted-foreground" />
               <p className="text-sm font-medium">Nenhum trabalho corresponde aos filtros.</p>
-              <Button variant="ghost" size="touch" className="mt-2" onClick={() => setFilters(DEFAULT_FILTERS)}>
+              <Button variant="ghost" size="sm" className="mt-2 h-8 text-xs" onClick={() => setFilters(DEFAULT_FILTERS)}>
                 <FilterX className="size-3.5 mr-1" /> Limpar filtros
               </Button>
             </div>

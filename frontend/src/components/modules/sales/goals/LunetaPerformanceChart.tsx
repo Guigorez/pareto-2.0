@@ -148,12 +148,12 @@ export function LunetaPerformanceChart({
                 </div>
 
                 {/* View Mode Toggle */}
-                <div className="flex items-center rounded-lg border border-border bg-muted/40 p-0.5 shrink-0 self-start sm:self-auto">
+                <div className="flex h-8 items-center rounded-lg border border-border bg-muted/40 p-1 shrink-0 self-start sm:self-auto">
                     <button
                         type="button"
                         onClick={() => setViewMode('volume')}
                         className={cn(
-                            "px-2.5 py-1 text-xs font-medium rounded-md transition-all cursor-pointer",
+                            "h-full px-2.5 text-xs font-medium rounded-md flex items-center justify-center transition-all cursor-pointer",
                             viewMode === 'volume'
                                 ? "bg-card text-foreground font-semibold"
                                 : "text-muted-foreground hover:text-foreground"
@@ -165,7 +165,7 @@ export function LunetaPerformanceChart({
                         type="button"
                         onClick={() => setViewMode('revenue')}
                         className={cn(
-                            "px-2.5 py-1 text-xs font-medium rounded-md transition-all cursor-pointer",
+                            "h-full px-2.5 text-xs font-medium rounded-md flex items-center justify-center transition-all cursor-pointer",
                             viewMode === 'revenue'
                                 ? "bg-card text-foreground font-semibold"
                                 : "text-muted-foreground hover:text-foreground"

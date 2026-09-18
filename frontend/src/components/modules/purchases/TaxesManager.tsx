@@ -270,7 +270,7 @@ export default function TaxesManager() {
                                 value={search}
                                 onChange={(event) => setSearch(event.target.value)}
                                 placeholder="Buscar código NCM ou descrição..."
-                                className="h-9 w-full pl-8 pr-8 text-xs"
+                                className="h-8 w-full pl-8 pr-8 text-xs"
                             />
                             {search && (
                                 <Button
@@ -285,7 +285,7 @@ export default function TaxesManager() {
                                 </Button>
                             )}
                         </div>
-                        <Button type="button" size="sm" onClick={openAdd} className="w-full sm:w-auto">
+                        <Button type="button" size="sm" onClick={openAdd} className="h-8 w-full sm:w-auto">
                             <Plus className="size-3.5 mr-1.5" />
                             Novo NCM
                         </Button>
@@ -364,9 +364,9 @@ export default function TaxesManager() {
                                                     <Button
                                                         type="button"
                                                         variant="ghost"
-                                                        size="icon-xs"
+                                                        size="sm"
                                                         onClick={() => openEdit(ncm)}
-                                                        className="text-muted-foreground hover:text-foreground"
+                                                        className="h-8 w-8 p-0 text-muted-foreground hover:text-foreground"
                                                         title="Editar alíquotas"
                                                     >
                                                         <Edit2 className="size-3.5" />
@@ -374,9 +374,9 @@ export default function TaxesManager() {
                                                     <Button
                                                         type="button"
                                                         variant="ghost"
-                                                        size="icon-xs"
+                                                        size="sm"
                                                         onClick={() => openDeleteNcm(ncm.ncm_code)}
-                                                        className="text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
+                                                        className="h-8 w-8 p-0 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
                                                         title="Excluir NCM"
                                                     >
                                                         <Trash2 className="size-3.5" />

@@ -1637,18 +1637,18 @@ export function SOPTable({
       <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2.5 border-b border-border bg-card px-4 py-3 sm:px-6">
         <div className="flex flex-wrap items-center gap-2">
           {/* Ratio Selector (Notion Segmented Pills) */}
-          <div className="flex items-center gap-0.5 rounded-md border border-border bg-muted/40 p-0.5 text-xs">
+          <div className="flex h-8 items-center gap-0.5 rounded-lg border border-border bg-muted/40 p-1 text-xs">
             <button
               type="button"
               onClick={() => setSplitPercent(100)}
               className={cn(
-                "flex items-center gap-1.5 px-2.5 py-1 rounded-[4px] text-[11px] font-normal transition-all cursor-pointer",
+                "flex items-center gap-1.5 h-full px-2.5 rounded-md text-xs font-normal transition-all cursor-pointer",
                 isCommercialOnly
                   ? "bg-card text-foreground font-medium"
                   : "text-muted-foreground hover:text-foreground"
               )}
             >
-              <Target className="w-3 h-3 text-zinc-400" />
+              <Target className="w-3.5 h-3.5 text-zinc-400" />
               <span>100% Vendas</span>
             </button>
 
@@ -1656,7 +1656,7 @@ export function SOPTable({
               type="button"
               onClick={() => setSplitPercent(70)}
               className={cn(
-                "px-2.5 py-1 rounded-[4px] text-[11px] font-normal transition-all cursor-pointer",
+                "h-full px-2.5 rounded-md text-xs font-normal transition-all cursor-pointer flex items-center justify-center",
                 splitPercent === 70
                   ? "bg-card text-foreground font-medium"
                   : "text-muted-foreground hover:text-foreground"
@@ -1669,13 +1669,13 @@ export function SOPTable({
               type="button"
               onClick={() => setSplitPercent(50)}
               className={cn(
-                "flex items-center gap-1.5 px-2.5 py-1 rounded-[4px] text-[11px] font-normal transition-all cursor-pointer",
+                "flex items-center gap-1.5 h-full px-2.5 rounded-md text-xs font-normal transition-all cursor-pointer",
                 splitPercent === 50
                   ? "bg-card text-foreground font-medium"
                   : "text-muted-foreground hover:text-foreground"
               )}
             >
-              <Columns2 className="w-3 h-3 text-zinc-400" />
+              <Columns2 className="w-3.5 h-3.5 text-zinc-400" />
               <span>50 / 50</span>
             </button>
 
@@ -1683,7 +1683,7 @@ export function SOPTable({
               type="button"
               onClick={() => setSplitPercent(30)}
               className={cn(
-                "px-2.5 py-1 rounded-[4px] text-[11px] font-normal transition-all cursor-pointer",
+                "h-full px-2.5 rounded-md text-xs font-normal transition-all cursor-pointer flex items-center justify-center",
                 splitPercent === 30
                   ? "bg-card text-foreground font-medium"
                   : "text-muted-foreground hover:text-foreground"
@@ -1696,13 +1696,13 @@ export function SOPTable({
               type="button"
               onClick={() => setSplitPercent(0)}
               className={cn(
-                "flex items-center gap-1.5 px-2.5 py-1 rounded-[4px] text-[11px] font-normal transition-all cursor-pointer",
+                "flex items-center gap-1.5 h-full px-2.5 rounded-md text-xs font-normal transition-all cursor-pointer",
                 isSupplyOnly
                   ? "bg-card text-foreground font-medium"
                   : "text-muted-foreground hover:text-foreground"
               )}
             >
-              <Boxes className="w-3 h-3 text-zinc-400" />
+              <Boxes className="w-3.5 h-3.5 text-zinc-400" />
               <span>100% Estoque</span>
             </button>
           </div>
@@ -1715,19 +1715,19 @@ export function SOPTable({
           />
 
           {/* Highlighting Toolbar (Notion Pill) */}
-          <div className="flex items-center gap-1 rounded-md border border-border bg-muted/40 p-0.5 text-xs">
+          <div className="flex h-8 items-center gap-1 rounded-lg border border-border bg-muted/40 p-1 text-xs">
             <button
               type="button"
               onClick={() => setIsHighlightToolActive(!isHighlightToolActive)}
               className={cn(
-                "flex items-center gap-1.5 px-2.5 py-1 rounded-[4px] text-[11px] font-normal transition-all cursor-pointer",
+                "flex items-center gap-1.5 h-full px-2.5 rounded-md text-xs font-normal transition-all cursor-pointer",
                 isHighlightToolActive
                   ? "bg-amber-100 text-amber-900 dark:bg-amber-950/60 dark:text-amber-200 font-medium"
                   : "text-muted-foreground hover:text-foreground"
               )}
               title="Ativar ferramenta de marca-texto"
             >
-              <Highlighter className="w-3 h-3 text-zinc-400" />
+              <Highlighter className="w-3.5 h-3.5 text-zinc-400" />
               <span>Destacar</span>
             </button>
 

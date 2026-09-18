@@ -11,13 +11,14 @@ import { Button } from "@/components/ui/button"
 interface ExportMenuProps {
     onExportExcel: () => void
     onExportImage: () => void
+    size?: "default" | "sm"
 }
 
-export function ExportMenu({ onExportExcel, onExportImage }: ExportMenuProps) {
+export function ExportMenu({ onExportExcel, onExportImage, size = "default" }: ExportMenuProps) {
     return (
         <DropdownMenu>
             <DropdownMenuTrigger asChild>
-                <Button variant="outline" size="action" className="w-full sm:w-auto">
+                <Button variant="outline" size={size} className="w-full sm:w-auto">
                     <FolderUp className="w-3.5 h-3.5 text-primary" />
                     Exportar Relatório
                     <ChevronDown className="w-3.5 h-3.5 opacity-60 ml-0.5" />
@@ -25,7 +26,7 @@ export function ExportMenu({ onExportExcel, onExportImage }: ExportMenuProps) {
             </DropdownMenuTrigger>
             <DropdownMenuContent
                 align="end"
-                className="w-[var(--radix-dropdown-menu-trigger-width)] p-1 bg-card border border-border rounded-lg shadow-xl"
+                className="w-auto min-w-0 p-1 bg-popover border border-border/80 rounded-xl shadow-xl shadow-black/5 dark:shadow-black/30"
             >
                 <DropdownMenuItem
                     onClick={onExportExcel}

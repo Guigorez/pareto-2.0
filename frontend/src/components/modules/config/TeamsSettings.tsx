@@ -70,27 +70,27 @@ export function TeamsSettings() {
         
         <div className="flex items-center gap-3">
           <div className="relative">
-            <Search className="absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
+            <Search className="absolute left-3 top-2 h-4 w-4 text-slate-400" />
             <Input
               placeholder={t('settingsModules.teams.searchTeams') as string}
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="pl-9 w-[260px] h-9 bg-white border-slate-200"
+              className="pl-9 w-[260px] h-8 text-xs bg-white border-slate-200"
             />
             {/* Shortcut hint symbol if we want: */}
-            <div className="absolute right-3 top-2.5 flex items-center gap-1">
+            <div className="absolute right-3 top-2 flex items-center gap-1">
               <kbd className="hidden sm:inline-flex h-4 items-center gap-1 rounded border border-slate-200 bg-slate-50 px-1.5 font-mono text-[10px] font-medium text-slate-500">
                 <span className="text-xs">⌘</span>K
               </kbd>
             </div>
           </div>
-          <Button variant="outline" className="h-9 gap-2 w-full sm:w-auto text-slate-700 font-medium border-slate-200 bg-white">
+          <Button variant="outline" size="sm" className="h-8 gap-2 w-full sm:w-auto text-slate-700 font-medium border-slate-200 bg-white">
             <Download className="h-4 w-4" />
             Exportar
           </Button>
           <Dialog open={isCreateModalOpen} onOpenChange={setIsCreateModalOpen}>
             <DialogTrigger asChild>
-              <Button className="h-9 gap-2 whitespace-nowrap">
+              <Button size="sm" className="h-8 gap-2 whitespace-nowrap">
                 <Plus className="h-4 w-4" />
                 Nova Equipe
               </Button>
@@ -109,6 +109,7 @@ export function TeamsSettings() {
                             placeholder="Ex: Time de Vendas B2B" 
                             value={newTeamName} 
                             onChange={(e) => setNewTeamName(e.target.value)}
+                            className="h-8 text-xs"
                         />
                     </div>
                     <div className="space-y-2">
@@ -117,12 +118,13 @@ export function TeamsSettings() {
                             placeholder="Responsável por grandes parcerias..." 
                             value={newTeamDesc} 
                             onChange={(e) => setNewTeamDesc(e.target.value)}
+                            className="h-8 text-xs"
                         />
                     </div>
                 </div>
                 <DialogFooter>
-                    <Button variant="outline" onClick={() => setIsCreateModalOpen(false)}>{t('settingsModules.teams.cancel')}</Button>
-                    <Button onClick={handleCreateTeam} disabled={createTeam.isPending}>
+                    <Button variant="outline" size="sm" className="h-8" onClick={() => setIsCreateModalOpen(false)}>{t('settingsModules.teams.cancel')}</Button>
+                    <Button size="sm" className="h-8" onClick={handleCreateTeam} disabled={createTeam.isPending}>
                         {createTeam.isPending && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
                         Salvar
                     </Button>
@@ -141,7 +143,7 @@ export function TeamsSettings() {
                 <h3 className="font-semibold text-slate-900 text-[15px]">{team.name}</h3>
                 <DropdownMenu>
                   <DropdownMenuTrigger asChild>
-                    <button className="h-7 w-7 rounded-md flex items-center justify-center text-slate-400 hover:text-slate-600 hover:bg-slate-100 transition-colors focus:outline-none">
+                    <button className="h-8 w-8 rounded-md flex items-center justify-center text-slate-400 hover:text-slate-600 hover:bg-slate-100 transition-colors focus:outline-none">
                       <MoreVertical className="h-4 w-4" />
                     </button>
                   </DropdownMenuTrigger>

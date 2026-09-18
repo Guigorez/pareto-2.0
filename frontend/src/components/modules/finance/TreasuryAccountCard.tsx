@@ -83,9 +83,9 @@ export function TreasuryAccountCard({
           variant="outline"
           size="sm"
           onClick={onAddAccount}
-          className="h-7 px-2.5 text-[11px] font-semibold bg-background border-border hover:bg-muted text-foreground rounded-lg gap-1 cursor-pointer"
+          className="h-8 px-2.5 text-xs font-semibold bg-background border-border hover:bg-muted text-foreground rounded-lg gap-1 cursor-pointer"
         >
-          <Plus className="w-3 h-3" />
+          <Plus className="w-3.5 h-3.5" />
           <span>Nova Conta</span>
         </Button>
       </div>

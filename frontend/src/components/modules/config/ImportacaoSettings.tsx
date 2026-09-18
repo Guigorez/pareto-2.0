@@ -245,7 +245,7 @@ export function ImportacaoSettings() {
                       value={val}
                       placeholder="0.0"
                       onChange={(e) => handleContainerChange(field.key, e.target.value)}
-                      className="pr-10 text-right font-mono text-xs tabular-nums h-9"
+                      className="pr-10 text-right font-mono text-xs tabular-nums h-8"
                     />
                     <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs font-mono text-muted-foreground pointer-events-none">
                       m³

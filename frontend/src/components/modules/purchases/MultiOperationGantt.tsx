@@ -5,6 +5,7 @@ import { ImportOperation } from "@/api/purchase"
 import { cn } from "@/lib/utils"
 import { TagBadge } from "@/components/ui/tag-badge"
 import { Button } from "@/components/ui/button"
+import { SegmentedControl } from "@/components/ui/segmented-control"
 import { 
     Calendar as CalendarIcon, 
     Ship, 
@@ -420,10 +421,10 @@ export function MultiOperationGantt({
                     <Button
                         type="button"
                         variant="outline"
-                        size="action"
+                        size="sm"
                         onClick={() => setShowInactive(!showInactive)}
                         className={cn(
-                            "px-3 border text-xs font-medium flex items-center gap-1.5 cursor-pointer transition-all",
+                            "h-8 px-3 border text-xs font-medium flex items-center gap-1.5 cursor-pointer transition-all",
                             showInactive 
                                 ? "bg-primary/10 text-primary border-primary/30 font-semibold" 
                                 : "bg-card border-border hover:bg-muted text-muted-foreground hover:text-foreground"
@@ -435,63 +436,24 @@ export function MultiOperationGantt({
                     </Button>
 
                     {/* Time Scale Segmented Controls */}
-                    <div className="flex items-center p-0.5 rounded-lg bg-muted/40 border border-border text-xs">
-                        <Button
-                            type="button"
-                            variant="ghost"
-                            size="segmented"
-                            onClick={() => setTimeScale('week')}
-                            className={cn(
-                                "font-medium transition-all cursor-pointer text-xs",
-                                timeScale === 'week' ? "bg-card text-foreground font-semibold" : "text-muted-foreground hover:text-foreground"
-                            )}
-                        >
-                            1 Sem
-                        </Button>
-                        <Button
-                            type="button"
-                            variant="ghost"
-                            size="segmented"
-                            onClick={() => setTimeScale('month')}
-                            className={cn(
-                                "font-medium transition-all cursor-pointer text-xs",
-                                timeScale === 'month' ? "bg-card text-foreground font-semibold" : "text-muted-foreground hover:text-foreground"
-                            )}
-                        >
-                            1 Mês
-                        </Button>
-                        <Button
-                            type="button"
-                            variant="ghost"
-                            size="segmented"
-                            onClick={() => setTimeScale('year')}
-                            className={cn(
-                                "font-medium transition-all cursor-pointer text-xs",
-                                timeScale === 'year' ? "bg-card text-foreground font-semibold" : "text-muted-foreground hover:text-foreground"
-                            )}
-                        >
-                            1 Ano
-                        </Button>
-                        <Button
-                            type="button"
-                            variant="ghost"
-                            size="segmented"
-                            onClick={() => setTimeScale('full')}
-                            className={cn(
-                                "font-medium transition-all cursor-pointer text-xs",
-                                timeScale === 'full' ? "bg-card text-foreground font-semibold" : "text-muted-foreground hover:text-foreground"
-                            )}
-                        >
-                            Completo
-                        </Button>
-                    </div>
+                    <SegmentedControl<'week' | 'month' | 'year' | 'full'>
+                        size="sm"
+                        value={timeScale}
+                        onChange={setTimeScale}
+                        items={[
+                            { id: 'week', label: '1 Sem' },
+                            { id: 'month', label: '1 Mês' },
+                            { id: 'year', label: '1 Ano' },
+                            { id: 'full', label: 'Completo' },
+                        ]}
+                    />
 
                     {onAddOperation && (
                         <Button
                             type="button"
-                            size="action"
+                            size="sm"
                             onClick={onAddOperation}
-                            className="px-3 rounded-lg bg-zinc-900 text-white hover:bg-zinc-800 dark:bg-white dark:text-zinc-950 dark:hover:bg-zinc-100 text-xs font-semibold flex items-center gap-1.5 cursor-pointer transition-colors"
+                            className="h-8 px-3 rounded-lg bg-zinc-900 text-white hover:bg-zinc-800 dark:bg-white dark:text-zinc-950 dark:hover:bg-zinc-100 text-xs font-semibold flex items-center gap-1.5 cursor-pointer transition-colors"
                         >
                             <Plus className="w-3.5 h-3.5" />
                             <span>Nova Operação</span>
@@ -588,8 +550,7 @@ export function MultiOperationGantt({
                                             width: `${widthPct}%`
                                         }}
                                         className={cn(
-                                            "absolute h-10 rounded-lg border overflow-hidden cursor-pointer transition-all group/bar",
-                                            currentPhase.borderClass,
+                                            "absolute h-10 rounded-lg border border-border/80 hover:border-border dark:border-border/60 overflow-hidden cursor-pointer shadow-xs hover:shadow-sm transition-all group/bar",
                                             isInactive && "opacity-60 grayscale-30 hover:opacity-100 transition-opacity",
                                             isSelected ? "ring-2 ring-primary/50" : ""
                                         )}

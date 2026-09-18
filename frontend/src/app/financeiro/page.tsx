@@ -614,7 +614,7 @@ function GrowthBadge({ deltaPct, inverse = false }: { deltaPct: number; inverse?
                     <div className="flex w-full items-center justify-end gap-2 flex-wrap sm:w-auto shrink-0">
                         <Button
                             variant="outline"
-                            size="action"
+                            size="sm"
                             onClick={openEditMetrics}
                             className="w-full sm:w-auto"
                         >
@@ -624,7 +624,7 @@ function GrowthBadge({ deltaPct, inverse = false }: { deltaPct: number; inverse?
 
                         <Button
                             variant="outline"
-                            size="action"
+                            size="sm"
                             onClick={() => setShowBalances(!showBalances)}
                             className="w-full sm:w-auto"
                         >
@@ -633,7 +633,7 @@ function GrowthBadge({ deltaPct, inverse = false }: { deltaPct: number; inverse?
                         </Button>
 
                         <Button
-                            size="action"
+                            size="sm"
                             onClick={() => { setFormData({}); setIsAddOpen(true); }}
                             className="w-full sm:w-auto"
                         >
@@ -778,6 +778,7 @@ function GrowthBadge({ deltaPct, inverse = false }: { deltaPct: number; inverse?
                                 <div className="flex flex-wrap items-center gap-2">
                                 <div className="w-44 sm:w-52">
                                     <SearchInput 
+                                        size="sm"
                                         placeholder="Filtrar extrato..." 
                                         value={transactionSearch}
                                         onChange={(e) => setTransactionSearch(e.target.value)}
@@ -786,7 +787,7 @@ function GrowthBadge({ deltaPct, inverse = false }: { deltaPct: number; inverse?
                                 </div>
 
                                 <Select value={transactionStatusFilter} onValueChange={setTransactionStatusFilter}>
-                                    <SelectTrigger>
+                                    <SelectTrigger size="sm">
                                         <Filter className="w-3.5 h-3.5 text-muted-foreground" />
                                         <SelectValue />
                                     </SelectTrigger>
@@ -801,7 +802,7 @@ function GrowthBadge({ deltaPct, inverse = false }: { deltaPct: number; inverse?
                                 </Select>
 
                                 <Link href="/financeiro/lancamentos">
-                                    <Button variant="outline" size="action">
+                                    <Button variant="outline" size="sm">
                                         <span>Ver Todos</span>
                                         <ArrowRight className="w-3.5 h-3.5" />
                                     </Button>
@@ -1166,8 +1167,8 @@ function GrowthBadge({ deltaPct, inverse = false }: { deltaPct: number; inverse?
                         </div>
                     </div>
                     <DialogFooter className="gap-2">
-                        <Button variant="outline" size="action" onClick={() => setIsAddOpen(false)}>Cancelar</Button>
-                        <Button size="action" onClick={handleAddAccount} disabled={!formData.bankId}>Adicionar Conta</Button>
+                        <Button variant="outline" size="sm" onClick={() => setIsAddOpen(false)}>Cancelar</Button>
+                        <Button size="sm" onClick={handleAddAccount} disabled={!formData.bankId}>Adicionar Conta</Button>
                     </DialogFooter>
                 </DialogContent>
             </Dialog>
@@ -1219,7 +1220,7 @@ function GrowthBadge({ deltaPct, inverse = false }: { deltaPct: number; inverse?
                     <DialogFooter className="gap-2 justify-between">
                         <Button 
                             variant="ghost" 
-                            size="action" 
+                            size="sm" 
                             className="text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40"
                             onClick={() => {
                                 setIsEditOpen(false);
@@ -1229,8 +1230,8 @@ function GrowthBadge({ deltaPct, inverse = false }: { deltaPct: number; inverse?
                             Excluir Conta
                         </Button>
                         <div className="flex gap-2">
-                            <Button variant="outline" size="action" onClick={() => setIsEditOpen(false)}>Cancelar</Button>
-                            <Button size="action" onClick={handleEditAccount} disabled={!formData.bankId}>Salvar</Button>
+                            <Button variant="outline" size="sm" onClick={() => setIsEditOpen(false)}>Cancelar</Button>
+                            <Button size="sm" onClick={handleEditAccount} disabled={!formData.bankId}>Salvar</Button>
                         </div>
                     </DialogFooter>
                 </DialogContent>
@@ -1254,17 +1255,17 @@ function GrowthBadge({ deltaPct, inverse = false }: { deltaPct: number; inverse?
                             <Input 
                                 id="adjust-balance" 
                                 type="number" 
-                                step="0.01"
+                                step="0.01" 
                                 placeholder="0.00" 
-                                className="h-9 text-base font-bold font-display" 
+                                className="h-8 text-sm font-bold font-display" 
                                 value={formData.balance ?? ''} 
                                 onChange={(e) => setFormData({...formData, balance: e.target.value === '' ? undefined : Number(e.target.value)})} 
                             />
                         </div>
                     </div>
                     <DialogFooter className="gap-2">
-                        <Button variant="outline" size="action" onClick={() => setIsAdjustOpen(false)}>Cancelar</Button>
-                        <Button size="action" variant="default" className="bg-emerald-600 hover:bg-emerald-700 text-white" onClick={handleAdjustBalance}>Atualizar Saldo</Button>
+                        <Button variant="outline" size="sm" onClick={() => setIsAdjustOpen(false)}>Cancelar</Button>
+                        <Button size="sm" variant="default" className="bg-emerald-600 hover:bg-emerald-700 text-white" onClick={handleAdjustBalance}>Atualizar Saldo</Button>
                     </DialogFooter>
                 </DialogContent>
             </Dialog>
@@ -1282,8 +1283,8 @@ function GrowthBadge({ deltaPct, inverse = false }: { deltaPct: number; inverse?
                         </DialogDescription>
                     </DialogHeader>
                     <DialogFooter className="gap-2 mt-4">
-                        <Button variant="outline" size="action" onClick={() => setIsDeleteOpen(false)}>Cancelar</Button>
-                        <Button size="action" variant="destructive" onClick={handleDeleteAccount}>Sim, excluir conta</Button>
+                        <Button variant="outline" size="sm" onClick={() => setIsDeleteOpen(false)}>Cancelar</Button>
+                        <Button size="sm" variant="destructive" onClick={handleDeleteAccount}>Sim, excluir conta</Button>
                     </DialogFooter>
                 </DialogContent>
             </Dialog>
@@ -1442,7 +1443,7 @@ function GrowthBadge({ deltaPct, inverse = false }: { deltaPct: number; inverse?
                     <DialogFooter className="flex flex-col-reverse sm:flex-row sm:justify-between items-center gap-2 pt-3 border-t border-border">
                         <Button 
                             variant="ghost" 
-                            size="action" 
+                            size="sm" 
                             className="text-muted-foreground hover:text-foreground"
                             onClick={handleResetMetrics}
                         >
@@ -1451,13 +1452,13 @@ function GrowthBadge({ deltaPct, inverse = false }: { deltaPct: number; inverse?
                         <div className="flex gap-2 w-full sm:w-auto justify-end">
                             <Button 
                                 variant="outline" 
-                                size="action"
+                                size="sm"
                                 onClick={() => setIsEditMetricsOpen(false)}
                             >
                                 Cancelar
                             </Button>
                             <Button 
-                                size="action"
+                                size="sm"
                                 onClick={handleSaveMetrics}
                             >
                                 Salvar Valores
@@ -1558,7 +1559,7 @@ function GrowthBadge({ deltaPct, inverse = false }: { deltaPct: number; inverse?
                     </div>
 
                     <DialogFooter>
-                        <Button size="action" className="px-4 font-semibold bg-zinc-900 text-white hover:bg-zinc-800 dark:bg-white dark:text-zinc-950 rounded-lg" onClick={() => setIsPatrimonioDetailsOpen(false)}>Fechar</Button>
+                        <Button size="sm" className="px-4 font-semibold bg-zinc-900 text-white hover:bg-zinc-800 dark:bg-white dark:text-zinc-950 rounded-lg" onClick={() => setIsPatrimonioDetailsOpen(false)}>Fechar</Button>
                     </DialogFooter>
                 </DialogContent>
             </Dialog>

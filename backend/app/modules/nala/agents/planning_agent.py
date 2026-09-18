@@ -137,7 +137,7 @@ class PlanningAgent(BaseNalaAgent):
         formatted_text = NalaPlanningContextBuilder.format_planning_text(ctx)
         user_prompt = f"""Aqui estão os dados completos de planejamento, CBM, estoque e giro de vendas:\n\n{formatted_text}\n\nEstruture a proposta de Contêineres (Full Monoproduto vs Mix Compartilhado) e as recomendações individuais seguindo rigorosamente as diretrizes e o formato JSON."""
 
-        # 3. Call Gemini 3.7 Flash
+        # 3. Call Gemini 3.8 Flash
         try:
             response_json = await NalaLLMClient.call_llm(
                 system_prompt=PLANNING_AGENT_SYSTEM_PROMPT,
@@ -596,7 +596,7 @@ class PlanningAgent(BaseNalaAgent):
             "container_proposals": container_proposals,
         }
 
-        # 3. Enrich with Gemini 3.7 Flash Executive Rationale
+        # 3. Enrich with Gemini 3.8 Flash Executive Rationale
         try:
             prompt = (
                 f"Analise a matriz S&OP da família '{matrix_context.get('sheet_name')}' com os dados pré-calculados abaixo:\n\n"

@@ -180,7 +180,7 @@ function StripMetric({ title, value, sub, color, pct, setPct, label, date, setDa
                 <div className="text-muted-foreground text-xs mb-1.5 font-medium">{title}</div>
                 <div className={cn("text-2xl font-mono tracking-tight font-bold tabular-nums", color)}>{value}</div>
                 {sub ? (
-                    <div className="text-muted-foreground text-xs mt-1.5 h-[26px] flex items-center font-mono">{sub}</div>
+                    <div className="text-muted-foreground text-xs mt-1.5 h-8 flex items-center font-mono">{sub}</div>
                 ) : (
                     <div className="flex items-center gap-2 mt-1.5">
                         <div className="relative flex items-center">
@@ -195,7 +195,7 @@ function StripMetric({ title, value, sub, color, pct, setPct, label, date, setDa
                                     if (v > 100) v = 100;
                                     setPct(v);
                                 }}
-                                className="w-16 bg-card hover:bg-muted/30 focus:bg-card transition-colors rounded-lg py-1 px-2 pr-5 text-foreground text-xs font-mono outline-none border border-border focus:border-primary"
+                                className="w-16 h-8 bg-card hover:bg-muted/30 focus:bg-card transition-colors rounded-lg px-2 pr-5 text-foreground text-xs font-mono outline-none border border-border focus:border-primary"
                             />
                             <span className="absolute right-2 top-1/2 -translate-y-1/2 text-muted-foreground text-[10px] font-medium">%</span>
                         </div>
@@ -213,7 +213,7 @@ function StripMetric({ title, value, sub, color, pct, setPct, label, date, setDa
                         onChange={(e) => setDate(e.target.value)}
                         className="absolute inset-0 opacity-0 cursor-pointer w-full h-full z-10"
                     />
-                    <div className="bg-card group-hover/date:bg-muted/30 transition-colors rounded-lg px-3 py-1 flex items-center justify-center border border-border group-focus-within/date:border-primary pointer-events-none">
+                    <div className="h-8 bg-card group-hover/date:bg-muted/30 transition-colors rounded-lg px-3 flex items-center justify-center border border-border group-focus-within/date:border-primary pointer-events-none">
                         <span className={cn("text-xs font-mono font-semibold", date ? "text-foreground" : "text-muted-foreground")}>
                             {date ? date.split('-').reverse().join('/') : '--/--/----'}
                         </span>

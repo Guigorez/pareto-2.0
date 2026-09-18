@@ -464,7 +464,7 @@ export default function SOPExplorer() {
 
               <Button
                 variant="outline"
-                size="action"
+                size="sm"
                 onClick={handleExport}
                 disabled={loading || isExporting}
                 className="bg-white dark:bg-zinc-900 border border-border hover:bg-muted/40 text-foreground gap-1.5 cursor-pointer"
@@ -474,7 +474,7 @@ export default function SOPExplorer() {
               </Button>
 
               <Button
-                size="action"
+                size="sm"
                 onClick={handleSave}
                 disabled={pendingUpdates.size === 0 || isSaving}
                 className={cn(

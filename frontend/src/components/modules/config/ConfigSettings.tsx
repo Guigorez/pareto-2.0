@@ -252,11 +252,11 @@ export function ConfigSettings() {
               <Button 
                 size="sm" 
                 variant="outline" 
-                className="h-7 text-xs border-border"
+                className="h-8 text-xs border-border"
                 onClick={handleRecalculate}
                 disabled={isRecalculating}
               >
-                {isRecalculating ? <Loader2 className="h-3 w-3 animate-spin mr-1.5" /> : <RefreshCw className="h-3 w-3 mr-1.5" />}
+                {isRecalculating ? <Loader2 className="h-3.5 w-3.5 animate-spin mr-1.5" /> : <RefreshCw className="h-3.5 w-3.5 mr-1.5" />}
                 {t('settingsModules.config.recalculateNow')}
               </Button>
             </div>
@@ -326,11 +326,11 @@ export function ConfigSettings() {
                   <Button
                     size="sm"
                     variant="outline"
-                    className="h-7 text-xs border-border"
+                    className="h-8 text-xs border-border"
                     onClick={() => handleSaveMarketplace(mkt)}
                     disabled={updateConfigsBatch.isPending}
                   >
-                    <Save className="mr-1.5 h-3 w-3" /> {t('settingsModules.config.saveMarketplace', { mkt })}
+                    <Save className="mr-1.5 h-3.5 w-3.5" /> {t('settingsModules.config.saveMarketplace', { mkt })}
                   </Button>
                 </div>
 
@@ -397,13 +397,13 @@ export function ConfigSettings() {
                             type="button"
                             size="sm"
                             variant="outline"
-                            className="h-7 text-xs border-border"
+                            className="h-8 text-xs border-border"
                             onClick={(e) => {
                               e.stopPropagation()
                               addMarketplaceRule(mkt)
                             }}
                           >
-                            <Plus className="mr-1 h-3 w-3" />
+                            <Plus className="mr-1 h-3.5 w-3.5" />
                             Adicionar
                           </Button>
                           <ChevronDown className={cn("h-4 w-4 text-muted-foreground transition-transform", isExpanded && "rotate-180")} />
@@ -428,7 +428,7 @@ export function ConfigSettings() {
                                   type="button"
                                   size="sm"
                                   variant="ghost"
-                                  className="h-6 w-6 p-0 text-muted-foreground hover:text-rose-600"
+                                  className="h-8 w-8 p-0 text-muted-foreground hover:text-rose-600"
                                   onClick={() => removeMarketplaceRule(mkt, rule.id)}
                                 >
                                   <Trash2 className="h-3.5 w-3.5" />

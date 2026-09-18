@@ -85,7 +85,7 @@ function MonthPicker({ value, options, onChange }: {
             <PopoverTrigger asChild>
                 <Button
                     variant="outline"
-                    size="action"
+                    size="sm"
                     className="w-full sm:w-auto min-w-[155px] justify-between"
                 >
                     <div className="flex items-center gap-1.5 truncate">
@@ -627,7 +627,7 @@ export default function GoalsPage() {
                             <Dialog>
                                 <DialogTrigger asChild>
                                     <Button
-                                        size="action"
+                                        size="sm"
                                         variant="outline"
                                         className="w-full sm:w-auto"
                                     >
@@ -689,7 +689,7 @@ export default function GoalsPage() {
                                             <Button
                                                 type="button"
                                                 variant="outline"
-                                                size="action"
+                                                size="sm"
                                                 className="w-full sm:w-auto"
                                             >
                                                 Fechar
@@ -705,7 +705,7 @@ export default function GoalsPage() {
                             onImport={handleImportSOP}
                             trigger={
                                 <Button
-                                    size="action"
+                                    size="sm"
                                     variant="outline"
                                     className="w-full sm:w-auto"
                                 >
@@ -716,7 +716,7 @@ export default function GoalsPage() {
                         />
 
                         <Button
-                            size="action"
+                            size="sm"
                             variant="outline"
                             onClick={() => setAddDialogOpen(true)}
                             disabled={isLoading || periods.length === 0}
@@ -728,7 +728,7 @@ export default function GoalsPage() {
 
                         {hasGoal && (
                             <Button
-                                size="action"
+                                size="sm"
                                 variant="outline"
                                 onClick={() => handleSave("active")}
                                 disabled={!hasChanges || isSaving || products.length === 0}
@@ -883,7 +883,7 @@ export default function GoalsPage() {
                                             <Button
                                                 disabled={periods.length === 0}
                                                 variant="outline"
-                                                size="action"
+                                                size="sm"
                                                 className="cursor-pointer"
                                             >
                                                 <Download className="w-3.5 h-3.5 text-primary" /> Puxar do S&OP
@@ -894,7 +894,7 @@ export default function GoalsPage() {
                                         onClick={() => setAddDialogOpen(true)}
                                         disabled={periods.length === 0}
                                         variant="outline"
-                                        size="action"
+                                        size="sm"
                                         className="cursor-pointer"
                                     >
                                         <Plus className="w-3.5 h-3.5 text-primary" /> Adicionar Produto

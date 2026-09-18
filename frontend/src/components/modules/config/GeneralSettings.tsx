@@ -107,7 +107,7 @@ function ExpandableField({
           variant="outline"
           size="sm"
           onClick={addItem}
-          className="h-7 text-xs gap-1.5 shrink-0"
+          className="h-8 text-xs gap-1.5 shrink-0"
         >
           <Plus className="h-3 w-3" />
           Adicionar linha
@@ -319,10 +319,10 @@ export function GeneralSettings() {
                     type="button"
                     variant="outline"
                     size="sm"
-                    className="h-7 text-xs gap-1.5"
+                    className="h-8 text-xs gap-1.5"
                     onClick={() => fileInputRef.current?.click()}
                   >
-                    <Upload className="h-3 w-3" />
+                    <Upload className="h-3.5 w-3.5" />
                     {logoPreview ? 'Trocar logotipo' : 'Enviar logotipo'}
                   </Button>
                   <input
@@ -347,7 +347,7 @@ export function GeneralSettings() {
                   placeholder="Ex: Pareto Comércio de Importações LTDA"
                   value={localConfigs['company_name'] || ''}
                   onChange={(e) => handleChange('company_name', e.target.value)}
-                  className="h-9 text-xs"
+                  className="h-8 text-xs"
                 />
               </div>
               <div className="space-y-1.5">
@@ -359,7 +359,7 @@ export function GeneralSettings() {
                   placeholder="Ex: Pareto"
                   value={localConfigs['company_trading_name'] || ''}
                   onChange={(e) => handleChange('company_trading_name', e.target.value)}
-                  className="h-9 text-xs"
+                  className="h-8 text-xs"
                 />
               </div>
             </div>

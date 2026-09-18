@@ -9,13 +9,18 @@ from app.core.config import settings
 logger = logging.getLogger(__name__)
 
 DIRECT_GEMINI_MODELS = ["gemini-2.5-flash"]
-OPENROUTER_MODELS = ["google/gemini-3.7-flash", "google/gemini-2.5-flash", "openai/gpt-4o-mini"]
+OPENROUTER_MODELS = [
+    "google/gemini-3.8-flash",
+    "google/gemini-3.7-flash",
+    "google/gemini-2.5-flash",
+    "openai/gpt-4o-mini",
+]
 
 
 class GuilherminaLLMClient:
     """
     Unified LLM Client for Guilhermina Megatron and her specialist subagents.
-    Prioritizes Gemini 3.7 Flash (OpenRouter / Direct), enforcing zero-math qualitative reasoning.
+    Prioritizes Gemini 3.8 Flash (OpenRouter / Direct), enforcing zero-math qualitative reasoning.
     """
 
     @classmethod
@@ -68,7 +73,7 @@ class GuilherminaLLMClient:
         gemini_key = settings.GEMINI_API_KEY or ""
         errors = []
 
-        # Option 1: OpenRouter (Primary for Gemini 3.7 Flash)
+        # Option 1: OpenRouter (Primary for Gemini 3.8 Flash)
         if openrouter_key:
             for model in OPENROUTER_MODELS:
                 try:
@@ -186,7 +191,10 @@ class GuilherminaLLMClient:
             choices = data.get("choices")
             if not choices or not isinstance(choices, list) or len(choices) == 0:
                 raise ValueError(f"OpenRouter returned empty choices: {data}")
-            return choices[0]["message"]["content"].strip()
+            content = choices[0]["message"].get("content")
+            if content is None:
+                raise ValueError(f"OpenRouter returned message without content: {choices[0]}")
+            return content.strip()
 
     @staticmethod
     def _extract_json(text: str) -> Optional[Dict[str, Any]]:

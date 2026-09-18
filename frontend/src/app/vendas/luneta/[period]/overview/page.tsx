@@ -191,12 +191,12 @@ export default function OverviewPage({ params }: OverviewPageProps) {
                     </p>
                 </div>
                 <div data-slot="page-actions" className="flex flex-col sm:flex-row gap-2 w-full sm:w-auto">
-                    <Button variant="outline" size="action" disabled={isSaving} onClick={() => router.push(`/vendas/luneta/${period}/weekly`)} className="w-full sm:w-auto">
+                    <Button variant="outline" size="sm" disabled={isSaving} onClick={() => router.push(`/vendas/luneta/${period}/weekly`)} className="w-full sm:w-auto">
                         <ArrowLeft className="h-3.5 w-3.5 mr-1" />
                         Voltar e Editar
                     </Button>
                     <Button
-                        size="action"
+                        size="sm"
                         className="w-full sm:w-auto bg-emerald-600 hover:bg-emerald-700 font-semibold text-white"
                         onClick={handleConfirm}
                         disabled={isSaving}

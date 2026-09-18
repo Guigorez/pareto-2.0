@@ -573,7 +573,7 @@ tarefa em um plano revisável:
   justificativa e riscos;
 - a resposta não é persistida automaticamente e nunca inventa evidências;
 - o usuário aplica a sugestão no editor e salva pelo endpoint normal de plano;
-- o provedor atual usa Gemini 3.7 Flash via OpenRouter, com fallback para a
+- o provedor atual usa Gemini 3.8 Flash via OpenRouter, com fallback para a
   chave direta do Gemini já usada pelos módulos de IA existentes;
 - o endpoint respeita a mesma autorização da tarefa e envia somente o contexto
   necessário, sem identidade ou permissões do usuário.

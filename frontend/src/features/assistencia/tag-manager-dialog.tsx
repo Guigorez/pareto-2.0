@@ -69,9 +69,9 @@ export function TagManagerDialog({
                 value={newTagName}
                 onChange={(e) => setNewTagName(e.target.value)}
                 placeholder="Ex: Troca Imediata, Defeito de Lote..."
-                className="h-11 md:h-9 text-xs bg-card"
+                className="h-8 text-xs bg-card"
               />
-              <Button type="submit" size="action" className="gap-1">
+              <Button type="submit" size="sm" className="gap-1">
                 <Plus className="size-3.5" /> Adicionar
               </Button>
             </div>
@@ -122,7 +122,7 @@ export function TagManagerDialog({
                     type="button"
                     variant="ghost"
                     size="icon"
-                    className="size-6 text-muted-foreground hover:text-rose-600 cursor-pointer"
+                    className="size-8 text-muted-foreground hover:text-rose-600 cursor-pointer"
                     onClick={() => onDeleteTag(tag.name)}
                     title={`Excluir etiqueta "${tag.name}"`}
                   >

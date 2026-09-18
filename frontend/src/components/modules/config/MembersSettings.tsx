@@ -85,7 +85,7 @@ export function MembersSettings() {
                 </div>
                 <Dialog open={isCreateModalOpen} onOpenChange={setIsCreateModalOpen}>
                     <DialogTrigger asChild>
-                        <Button className="gap-2">
+                        <Button size="sm" className="gap-2 h-8">
                             <Plus className="h-4 w-4" />
                             Novo Membro
                         </Button>
@@ -104,6 +104,7 @@ export function MembersSettings() {
                                     placeholder="Ex: Ana Silva" 
                                     value={newMemberName} 
                                     onChange={(e) => setNewMemberName(e.target.value)}
+                                    className="h-8 text-xs"
                                 />
                             </div>
                             <div className="space-y-2">
@@ -113,12 +114,13 @@ export function MembersSettings() {
                                     placeholder="nome@animoshop.com.br" 
                                     value={newMemberEmail} 
                                     onChange={(e) => setNewMemberEmail(e.target.value)}
+                                    className="h-8 text-xs"
                                 />
                             </div>
                             <div className="space-y-2">
                                 <Label>Função (Acesso)</Label>
                                 <Select value={newMemberRole} onValueChange={setNewMemberRole}>
-                                    <SelectTrigger>
+                                    <SelectTrigger size="sm" className="h-8 text-xs">
                                         <SelectValue placeholder="Selecione uma função" />
                                     </SelectTrigger>
                                     <SelectContent>
@@ -133,8 +135,8 @@ export function MembersSettings() {
                             </div>
                         </div>
                         <DialogFooter>
-                            <Button variant="outline" onClick={() => setIsCreateModalOpen(false)}>Cancelar</Button>
-                            <Button onClick={handleCreateMember} disabled={createMember.isPending}>
+                            <Button variant="outline" size="sm" className="h-8" onClick={() => setIsCreateModalOpen(false)}>Cancelar</Button>
+                            <Button size="sm" className="h-8" onClick={handleCreateMember} disabled={createMember.isPending}>
                                 {createMember.isPending && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
                                 Criar Membro
                             </Button>
@@ -147,12 +149,12 @@ export function MembersSettings() {
                 <CardHeader className="pb-3">
                     <div className="flex items-center gap-4">
                         <div className="relative flex-1 max-w-sm">
-                            <Search className="absolute left-3 top-2.5 h-4 w-4 text-slate-400 dark:text-white/40" />
+                            <Search className="absolute left-3 top-2 h-4 w-4 text-slate-400 dark:text-white/40" />
                             <Input
                                 placeholder="Buscar por nome ou email..."
                                 value={search}
                                 onChange={(e) => setSearch(e.target.value)}
-                                className="pl-9 h-9"
+                                className="pl-9 h-8 text-xs"
                             />
                         </div>
                         <div className="text-sm text-slate-500 dark:text-white/50">

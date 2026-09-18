@@ -184,7 +184,7 @@ class PurchaseContextBuilder:
     @classmethod
     def format_operation_text(cls, ctx: Dict[str, Any]) -> str:
         """
-        Formats the operation data into a clean, markdown structured string for Gemini 3.7 Flash.
+        Formats the operation data into a clean, markdown structured string for Gemini 3.8 Flash.
         """
         if not ctx:
             return "Nenhuma operação de importação encontrada."

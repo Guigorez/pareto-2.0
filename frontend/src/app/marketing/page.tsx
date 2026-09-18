@@ -744,7 +744,7 @@ export default function MarketingPage() {
             <Popover open={calendarOpen} onOpenChange={setCalendarOpen}>
               <PopoverTrigger asChild>
                 <Button
-                  size="action"
+                  size="sm"
                   variant="outline"
                   className={cn(
                     "col-span-2 sm:col-span-1 w-full sm:w-auto justify-start gap-2",
@@ -986,8 +986,8 @@ export default function MarketingPage() {
                       Cancelar
                     </button>
                     <Button
-                      size="touch"
-                      className="h-11 px-4 text-xs font-semibold bg-primary hover:bg-primary/90 text-primary-foreground rounded-lg sm:h-8"
+                      size="sm"
+                      className="h-8 px-4 text-xs font-semibold bg-primary hover:bg-primary/90 text-primary-foreground rounded-lg"
                       onClick={() => setCalendarOpen(false)}
                     >
                       Aplicar

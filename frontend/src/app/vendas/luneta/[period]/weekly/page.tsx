@@ -359,7 +359,7 @@ export default function WeeklyGoalsPage({ params }: WeeklyGoalsPageProps) {
                     <Badge className="h-7 px-3 text-xs bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border border-emerald-500/20">
                         Semana atual: {currentWeekNumber}
                     </Badge>
-                    <Button variant="outline" size="action" onClick={() => router.push(`/vendas/luneta/${selectedMonth}`)} className="">
+                    <Button variant="outline" size="sm" onClick={() => router.push(`/vendas/luneta/${selectedMonth}`)} className="">
                         Ajustar meta mensal
                     </Button>
                 </div>
@@ -451,7 +451,7 @@ export default function WeeklyGoalsPage({ params }: WeeklyGoalsPageProps) {
                         <p className="text-xs text-muted-foreground">
                             Apenas o período atual (Período {currentWeekNumber}) permite editar preço. Períodos passados ou futuros ficam bloqueados.
                         </p>
-                        <Button size="sm" onClick={handleSaveWeeklyGoals} disabled={isSaving} className="min-h-11 md:min-h-0 md:h-8">
+                        <Button size="sm" onClick={handleSaveWeeklyGoals} disabled={isSaving} className="h-8 text-xs">
                             {isSaving ? "Salvando..." : "Finalizar e Ver Resumo"}
                         </Button>
                     </div>

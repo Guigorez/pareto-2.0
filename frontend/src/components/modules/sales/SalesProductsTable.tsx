@@ -3,7 +3,7 @@
 import { memo, Fragment, useEffect, useMemo, useState } from 'react'
 import { format } from 'date-fns'
 import { ptBR } from 'date-fns/locale'
-import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp } from 'lucide-react'
+import { ChevronDown, ChevronUp } from 'lucide-react'
 
 import { useSyncStatus } from '@/hooks/use-sales'
 import { formatCurrencyWithCents, formatNumber, cn } from '@/lib/utils'
@@ -11,12 +11,7 @@ import type { ProductPerformance } from '@/types/dashboard'
 import { SortArrow } from '@/components/ui/sort-arrow'
 import { Input } from '@/components/ui/input'
 import { MarginBadge } from '@/components/ui/margin-badge'
-import {
-    DropdownMenu,
-    DropdownMenuContent,
-    DropdownMenuItem,
-    DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu'
+import { DataTablePagination } from '@/components/ui/pagination'
 import { ProductChannelBreakdown } from '@/components/modules/sales/ProductChannelBreakdown'
 import { ProductThumbnail } from '@/components/ui/product-thumbnail'
 import { StatusDot } from '@/components/ui/status-dot'
@@ -163,7 +158,7 @@ export const SalesProductsTable = memo(function SalesProductsTable({
                             setProductSearch(event.target.value)
                             setCurrentPage(1)
                         }}
-                        className="h-11 sm:h-9 px-3 text-sm sm:text-xs bg-card border border-border rounded-lg placeholder:text-muted-foreground text-foreground shadow-none"
+                        className="h-10 sm:h-8 px-3 text-xs bg-card border border-border rounded-lg placeholder:text-muted-foreground text-foreground shadow-none"
                     />
                 </div>
             </div>
@@ -171,7 +166,7 @@ export const SalesProductsTable = memo(function SalesProductsTable({
             <div className="hidden md:block w-full overflow-x-auto">
                 <table className="w-full text-left border-collapse font-sans">
                     <thead>
-                        <tr className="border-b border-border text-xs font-semibold text-foreground bg-card">
+                        <tr className="border-b border-border text-xs font-medium text-muted-foreground bg-card">
                             {([
                                 ['product_name', 'Produto', 'px-6'],
                                 ['total_revenue', 'Faturamento', 'px-4'],
@@ -182,10 +177,10 @@ export const SalesProductsTable = memo(function SalesProductsTable({
                             ] as const).map(([key, label, padding]) => (
                                 <th
                                     key={key}
-                                    className={`${padding} py-3 font-semibold text-xs text-foreground text-left cursor-pointer select-none group`}
+                                    className={`${padding} py-3 font-medium text-xs text-muted-foreground hover:text-foreground transition-colors text-left cursor-pointer select-none group`}
                                     onClick={() => handleSort(key)}
                                 >
-                                    <div className="flex items-center gap-1.5">
+                                    <div className="flex items-center gap-1">
                                         <span>{label}</span>
                                         <SortArrow
                                             active={sortConfig.key === key}
@@ -196,7 +191,7 @@ export const SalesProductsTable = memo(function SalesProductsTable({
                             ))}
                         </tr>
                     </thead>
-                    <tbody>
+                    <tbody className="[&_tr:last-child]:border-b-0">
                         {filteredAndSortedProducts.length === 0 ? (
                             <tr>
                                 <td colSpan={6} className="px-6 py-10 text-center text-xs text-muted-foreground">
@@ -214,7 +209,7 @@ export const SalesProductsTable = memo(function SalesProductsTable({
                                         <tr
                                             onClick={() => setExpandedSku(isExpanded ? null : (product.product_sku || null))}
                                             className={cn(
-                                                "border-b border-border/60 hover:bg-muted/40 transition-colors cursor-pointer group",
+                                                "border-b border-border hover:bg-muted/40 transition-colors cursor-pointer group",
                                                 isExpanded && "bg-muted/20"
                                             )}
                                         >
@@ -356,90 +351,20 @@ export const SalesProductsTable = memo(function SalesProductsTable({
                 )}
             </div>
 
-            <div className="border-t border-border px-4 py-3 sm:px-6 flex flex-col sm:flex-row items-stretch sm:items-center justify-between flex-wrap gap-3 sm:gap-4 text-xs text-muted-foreground">
-                <div className="flex items-center gap-2">
-                    <span className="text-xs text-muted-foreground">Rows per page</span>
-                    <DropdownMenu>
-                        <DropdownMenuTrigger asChild>
-                            <button
-                                type="button"
-                                className="min-h-11 sm:h-[26px] px-2 bg-transparent border border-border rounded-md text-xs text-foreground flex items-center gap-1.5 hover:bg-muted/40 transition-colors cursor-pointer"
-                            >
-                                <span>{pageSize}</span>
-                                <ChevronDown className="w-3 h-3 text-muted-foreground" />
-                            </button>
-                        </DropdownMenuTrigger>
-                        <DropdownMenuContent align="start" className="min-w-[65px] p-1 bg-popover border border-border rounded-md">
-                            {[10, 20, 50, 100].map((size) => (
-                                <DropdownMenuItem
-                                    key={size}
-                                    onClick={() => {
-                                        setPageSize(size)
-                                        setCurrentPage(1)
-                                    }}
-                                    className={cn(
-                                        'text-xs px-2.5 py-1 rounded cursor-pointer justify-center',
-                                        pageSize === size ? 'bg-muted text-foreground font-semibold' : 'text-muted-foreground',
-                                    )}
-                                >
-                                    {size}
-                                </DropdownMenuItem>
-                            ))}
-                        </DropdownMenuContent>
-                    </DropdownMenu>
-                </div>
-
-                <div className="flex items-center justify-between gap-3 sm:gap-4">
-                    <span className="text-xs text-muted-foreground tabular-nums">
-                        {filteredAndSortedProducts.length === 0 ? '0 of 0' : `${startIndex + 1} - ${endIndex} of ${filteredAndSortedProducts.length}`}
-                    </span>
-                    <div className="flex items-center gap-1.5">
-                        <button
-                            type="button"
-                            aria-label="Página anterior"
-                            disabled={safeCurrentPage <= 1}
-                            onClick={() => setCurrentPage((page) => Math.max(page - 1, 1))}
-                            className="size-11 sm:size-[26px] rounded-md border border-border bg-transparent hover:bg-muted/40 disabled:opacity-30 disabled:pointer-events-none flex items-center justify-center text-muted-foreground transition-colors cursor-pointer"
-                        >
-                            <ChevronLeft className="w-3 h-3" />
-                        </button>
-
-                        {Array.from({ length: totalPages }, (_, index) => index + 1)
-                            .filter((page) => page === 1 || page === totalPages || Math.abs(page - safeCurrentPage) <= 1)
-                            .map((page, index, pages) => {
-                                const previousPage = pages[index - 1]
-                                const showEllipsis = previousPage && page - previousPage > 1
-
-                                return (
-                                    <Fragment key={page}>
-                                        {showEllipsis && <span className="px-1 text-xs text-muted-foreground">...</span>}
-                                        <button
-                                            type="button"
-                                            onClick={() => setCurrentPage(page)}
-                                            className={cn(
-                                                'size-11 sm:size-[26px] text-xs rounded-md flex items-center justify-center transition-colors cursor-pointer',
-                                                safeCurrentPage === page
-                                                    ? 'border border-border bg-transparent text-foreground font-bold'
-                                                    : 'text-muted-foreground hover:text-foreground font-normal',
-                                            )}
-                                        >
-                                            {page}
-                                        </button>
-                                    </Fragment>
-                                )
-                            })}
-
-                        <button
-                            type="button"
-                            aria-label="Próxima página"
-                            disabled={safeCurrentPage >= totalPages}
-                            onClick={() => setCurrentPage((page) => Math.min(page + 1, totalPages))}
-                            className="size-11 sm:size-[26px] rounded-md border border-border bg-transparent hover:bg-muted/40 disabled:opacity-30 disabled:pointer-events-none flex items-center justify-center text-muted-foreground transition-colors cursor-pointer"
-                        >
-                            <ChevronRight className="w-3 h-3" />
-                        </button>
-                    </div>
-                </div>
+            <div className="border-t border-border px-4 py-3 sm:px-6 bg-card">
+                <DataTablePagination
+                    currentPage={safeCurrentPage}
+                    totalPages={totalPages}
+                    onPageChange={setCurrentPage}
+                    totalItems={filteredAndSortedProducts.length}
+                    pageSize={pageSize}
+                    pageSizeOptions={[10, 20, 50]}
+                    onPageSizeChange={(size) => {
+                        setPageSize(size)
+                        setCurrentPage(1)
+                    }}
+                    itemLabel="produtos"
+                />
             </div>
         </div>
     )

@@ -246,7 +246,7 @@ export default function OperationDetail({ operationId, initialTab = 'premissas' 
                             <Button
                                 size="sm"
                                 onClick={() => setIsSubmitModalOpen(true)}
-                                className="gap-1.5 bg-primary text-primary-foreground text-xs"
+                                className="h-8 gap-1.5 bg-primary text-primary-foreground text-xs"
                             >
                                 <Send className="size-3.5" /> Enviar para Aprovação
                             </Button>
@@ -260,7 +260,7 @@ export default function OperationDetail({ operationId, initialTab = 'premissas' 
                                         setDecisionType('approve');
                                         setIsDecisionModalOpen(true);
                                     }}
-                                    className="gap-1.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs"
+                                    className="h-8 gap-1.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs"
                                 >
                                     <CheckCircle className="size-3.5" /> Aprovar Operação
                                 </Button>
@@ -271,7 +271,7 @@ export default function OperationDetail({ operationId, initialTab = 'premissas' 
                                         setDecisionType('changes_requested');
                                         setIsDecisionModalOpen(true);
                                     }}
-                                    className="gap-1.5 text-rose-600 border-rose-200 hover:bg-rose-50 text-xs"
+                                    className="h-8 gap-1.5 text-rose-600 border-rose-200 hover:bg-rose-50 text-xs"
                                 >
                                     <AlertTriangle className="size-3.5" /> Solicitar Ajustes
                                 </Button>
@@ -286,7 +286,7 @@ export default function OperationDetail({ operationId, initialTab = 'premissas' 
                                     setDecisionType('reopen');
                                     setIsDecisionModalOpen(true);
                                 }}
-                                className="gap-1.5 text-muted-foreground text-xs"
+                                className="h-8 gap-1.5 text-muted-foreground text-xs"
                             >
                                 <RotateCcw className="size-3.5" /> Reabrir Operação
                             </Button>
@@ -568,7 +568,7 @@ export const OperationInput = ({
                 onChange={handleTextChange}
                 onFocus={() => setIsFocused(true)}
                 onBlur={handleBlur}
-                className="font-mono tabular-nums text-sm border-slate-200 h-9 focus-visible:ring-1 focus-visible:ring-slate-300 focus-visible:border-slate-300 transition-all"
+                className="font-mono tabular-nums text-xs border-slate-200 h-8 focus-visible:ring-1 focus-visible:ring-slate-300 focus-visible:border-slate-300 transition-all"
             />
         </div>
     );

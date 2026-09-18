@@ -8,8 +8,8 @@ interface OperationNotasProps {
 
 export function OperationNotas({ operationId, className }: OperationNotasProps) {
     return (
-        <div className={className || "w-full min-h-[600px] h-[calc(100vh-260px)]"}>
-            <OperationNotesSidebar operationId={operationId} className="h-full" />
+        <div className={className || "w-full min-h-[600px] h-[calc(100vh-260px)] max-w-4xl mx-auto"}>
+            <OperationNotesSidebar operationId={operationId} className="h-full w-full" />
         </div>
     );
 }

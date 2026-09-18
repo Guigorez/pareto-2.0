@@ -45,17 +45,19 @@ export function ConfirmDialog({
                 <DialogFooter className="mt-8 flex gap-3 sm:justify-end">
                     <Button
                         variant="outline"
+                        size="sm"
                         onClick={onClose}
-                        className="flex-1 sm:flex-none h-11 sm:h-9 px-5 rounded-lg font-bold text-xs border-none bg-[#FFDEDE] text-[#702D4E] hover:bg-[#FFDEDE]/80 transition-all active:scale-95"
+                        className="flex-1 sm:flex-none h-8 px-5 rounded-lg font-bold text-xs border-none bg-[#FFDEDE] text-[#702D4E] hover:bg-[#FFDEDE]/80 transition-all active:scale-95"
                     >
                         {cancelLabel}
                     </Button>
                     <Button
+                        size="sm"
                         onClick={() => {
                             onConfirm()
                             onClose()
                         }}
-                        className="flex-1 sm:flex-none h-11 sm:h-9 px-6 rounded-lg font-bold text-xs text-white bg-[#702D4E] hover:bg-[#702D4E]/90 transition-all active:scale-95"
+                        className="flex-1 sm:flex-none h-8 px-6 rounded-lg font-bold text-xs text-white bg-[#702D4E] hover:bg-[#702D4E]/90 transition-all active:scale-95"
                     >
                         {confirmLabel}
                     </Button>

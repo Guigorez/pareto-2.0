@@ -135,7 +135,7 @@ export const ProductRow = React.memo(function ProductRow({
   return (
     <div key={group.id} className="flex flex-col">
       <div
-        className="grid grid-cols-12 gap-4 p-4 items-center hover:bg-muted/40 cursor-pointer transition-colors group border-b border-border/40"
+        className="grid grid-cols-12 gap-4 p-4 items-center hover:bg-muted/40 cursor-pointer transition-colors group border-b border-border"
         onClick={() => onToggleExpand(group.id)}
       >
         <div className="col-span-3 flex items-center gap-3 truncate">
@@ -324,7 +324,7 @@ export const ProductRowExpanded = React.memo(function ProductRowExpanded(
                           onSelectMarketplace(group.id, mktId);
                         }}
                         className={cn(
-                          "flex items-center gap-2 w-full px-2.5 py-1.5 text-xs rounded-lg transition-all",
+                          "flex h-8 items-center gap-2 w-full px-2.5 text-xs rounded-lg transition-all",
                           isActive
                             ? "bg-card border border-border text-foreground font-semibold"
                             : "text-muted-foreground hover:bg-card/60 hover:text-foreground font-medium"
@@ -369,7 +369,7 @@ export const ProductRowExpanded = React.memo(function ProductRowExpanded(
                       addingMktGroupId === group.id ? null : group.id,
                     );
                   }}
-                  className="flex items-center gap-2 w-full px-2.5 py-1.5 text-xs font-medium rounded-lg border border-dashed border-border/80 text-muted-foreground hover:text-foreground hover:border-border hover:bg-card/50 transition-colors"
+                  className="flex h-8 items-center gap-2 w-full px-2.5 text-xs font-medium rounded-lg border border-dashed border-border text-muted-foreground hover:text-foreground hover:border-border hover:bg-card/50 transition-colors"
                 >
                   <Plus className="w-3.5 h-3.5 shrink-0" />
                   <span className="flex-1 text-left truncate">Add Marketplace</span>
@@ -381,7 +381,7 @@ export const ProductRowExpanded = React.memo(function ProductRowExpanded(
                     onClick={(e) => e.stopPropagation()}
                   >
                     <div className="flex flex-col gap-1">
-                      <div className="px-2 py-1 text-[10px] font-bold uppercase text-muted-foreground tracking-wider mb-1 flex justify-between items-center border-b border-border/60">
+                      <div className="px-2 py-1 text-[10px] font-bold uppercase text-muted-foreground tracking-wider mb-1 flex justify-between items-center border-b border-border">
                         Escolher MKT
                         <button
                           className="hover:text-foreground transition-colors"
@@ -449,7 +449,7 @@ export const ProductRowExpanded = React.memo(function ProductRowExpanded(
                               : "bg-card border-2 border-primary ring-2 ring-primary/15"
                             : hasMoreAdsOrders
                               ? "bg-card border border-destructive/40 hover:border-destructive/70"
-                              : "bg-card border border-border/80 hover:border-border hover:bg-card/90"
+                              : "bg-card border border-border hover:border-border hover:bg-card/90"
                         )}
                       >
                         <div className="flex items-center gap-1.5">
@@ -475,7 +475,7 @@ export const ProductRowExpanded = React.memo(function ProductRowExpanded(
                           </span>
                         </div>
 
-                        <div className="w-full border-t border-border/60 my-1.5 shrink-0" />
+                        <div className="w-full border-t border-border my-1.5 shrink-0" />
 
                         <div className="grid grid-cols-2 w-full gap-1.5">
                           <div className="flex flex-col items-center bg-muted/40 dark:bg-muted/20 rounded-md py-1 px-1">
@@ -510,7 +510,7 @@ export const ProductRowExpanded = React.memo(function ProductRowExpanded(
                           </div>
                         </div>
 
-                        <div className="w-full border-t border-border/60 my-1.5 shrink-0" />
+                        <div className="w-full border-t border-border my-1.5 shrink-0" />
 
                         <div className="flex items-center justify-center">
                           <span
@@ -547,7 +547,7 @@ export const ProductRowExpanded = React.memo(function ProductRowExpanded(
                     );
                     return (
                       <section className="bg-card rounded-xl border border-border p-4 sm:p-5 mt-1 animate-in fade-in slide-in-from-top-2">
-                        <div className="flex justify-between items-center mb-4 pb-2 border-b border-border/60">
+                        <div className="flex justify-between items-center mb-4 pb-2 border-b border-border">
                           <div className="flex items-center gap-2">
                             <span className="w-2 h-2 rounded-full bg-primary animate-pulse" />
                             <h2 className="text-xs font-bold uppercase tracking-wider text-foreground">
@@ -558,7 +558,7 @@ export const ProductRowExpanded = React.memo(function ProductRowExpanded(
                           <button
                             type="button"
                             onClick={() => setActiveDetailedDay(null)}
-                            className="text-xs font-medium text-muted-foreground hover:text-foreground transition-colors cursor-pointer px-2 py-0.5 rounded-md hover:bg-muted/50"
+                            className="h-7 px-2.5 text-xs font-medium text-muted-foreground hover:text-foreground transition-colors cursor-pointer rounded-md hover:bg-muted/50 inline-flex items-center"
                           >
                             Fechar
                           </button>

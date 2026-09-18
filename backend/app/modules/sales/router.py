@@ -803,7 +803,7 @@ async def get_luneta_ai_insights_endpoint(
     request: Request,
     year: int,
     month: int,
-    force_refresh: bool = Query(False, description="Força reanálise com Gemini 3.7 Flash"),
+    force_refresh: bool = Query(False, description="Força reanálise com Gemini 3.8 Flash"),
     session: Session = Depends(get_tenant_db_sync)
 ):
     """Gera ou recupera do cache o diagnóstico tático da Luneta via GuilherminaService."""

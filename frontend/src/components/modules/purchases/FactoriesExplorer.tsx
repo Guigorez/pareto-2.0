@@ -183,7 +183,7 @@ export function FactoriesExplorer({ initialTab = "products", hideHeader = false 
                             placeholder="Buscar fornecedor, shipper, porto..." 
                             value={search}
                             onChange={(e) => setSearch(e.target.value)}
-                            className="h-11 pl-8 pr-7 text-sm bg-background border-border font-medium sm:h-9 sm:text-xs"
+                            className="h-8 pl-8 pr-7 text-xs bg-background border-border font-medium"
                         />
                         {search && (
                             <button 
@@ -209,8 +209,8 @@ export function FactoriesExplorer({ initialTab = "products", hideHeader = false 
                         }
                         setIsFormOpen(true)
                     }}
-                    size="action"
-                    className="px-3.5 text-xs font-semibold bg-zinc-900 text-white hover:bg-zinc-800 dark:bg-white dark:text-zinc-950 dark:hover:bg-zinc-100 rounded-lg gap-1.5 cursor-pointer shrink-0"
+                    size="sm"
+                    className="h-8 px-3 text-xs font-semibold bg-zinc-900 text-white hover:bg-zinc-800 dark:bg-white dark:text-zinc-950 dark:hover:bg-zinc-100 rounded-lg gap-1.5 cursor-pointer shrink-0"
                 >
                     <Plus className="w-3.5 h-3.5" />
                     <span>{activeTab === "products" ? "Nova Fábrica" : "Novo Molde"}</span>
@@ -350,7 +350,7 @@ export function FactoriesExplorer({ initialTab = "products", hideHeader = false 
                                                 variant="outline" 
                                                 size="sm" 
                                                 onClick={() => handleEditFactory(factory)}
-                                                className="h-7 px-2.5 text-xs font-medium bg-card border-border hover:bg-muted text-foreground gap-1 rounded-lg cursor-pointer"
+                                                className="h-8 px-2.5 text-xs font-medium bg-card border-border hover:bg-muted text-foreground gap-1 rounded-lg cursor-pointer"
                                             >
                                                 <Edit2 className="w-3 h-3" />
                                                 <span>Editar</span>
@@ -359,7 +359,7 @@ export function FactoriesExplorer({ initialTab = "products", hideHeader = false 
                                                 variant="ghost" 
                                                 size="sm" 
                                                 onClick={() => setDeletingItem({ id: factory.id, name: factory.name, type: "factory" })}
-                                                className="h-7 px-2 text-xs text-muted-foreground hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/30 rounded-lg cursor-pointer"
+                                                className="h-8 px-2 text-xs text-muted-foreground hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/30 rounded-lg cursor-pointer"
                                                 title="Excluir fábrica"
                                             >
                                                 <Trash2 className="w-3.5 h-3.5" />
@@ -380,9 +380,9 @@ export function FactoriesExplorer({ initialTab = "products", hideHeader = false 
                                         </p>
                                     </div>
                                     <Button 
-                                        size="action"
+                                        size="sm"
                                         onClick={() => { setEditingFactory(null); setIsFormOpen(true); }}
-                                        className="text-xs font-semibold bg-zinc-900 text-white rounded-lg cursor-pointer"
+                                        className="h-8 px-3 text-xs font-semibold bg-zinc-900 text-white rounded-lg cursor-pointer"
                                     >
                                         <Plus className="w-3.5 h-3.5 mr-1" />
                                         Cadastrar Fábrica
@@ -528,7 +528,7 @@ export function FactoriesExplorer({ initialTab = "products", hideHeader = false 
                                                 variant="outline" 
                                                 size="sm" 
                                                 onClick={() => handleEditMold(mold)}
-                                                className="h-7 px-2.5 text-xs font-medium bg-card border-border hover:bg-muted text-foreground gap-1 rounded-lg cursor-pointer"
+                                                className="h-8 px-2.5 text-xs font-medium bg-card border-border hover:bg-muted text-foreground gap-1 rounded-lg cursor-pointer"
                                             >
                                                 <Edit2 className="w-3 h-3" />
                                                 <span>Editar</span>
@@ -537,7 +537,7 @@ export function FactoriesExplorer({ initialTab = "products", hideHeader = false 
                                                 variant="ghost" 
                                                 size="sm" 
                                                 onClick={() => setDeletingItem({ id: mold.id, name: mold.name, type: "mold" })}
-                                                className="h-7 px-2 text-xs text-muted-foreground hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/30 rounded-lg cursor-pointer"
+                                                className="h-8 px-2 text-xs text-muted-foreground hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/30 rounded-lg cursor-pointer"
                                                 title="Excluir molde"
                                             >
                                                 <Trash2 className="w-3.5 h-3.5" />
@@ -558,9 +558,9 @@ export function FactoriesExplorer({ initialTab = "products", hideHeader = false 
                                         </p>
                                     </div>
                                     <Button 
-                                        size="action"
+                                        size="sm"
                                         onClick={() => { setEditingMold(null); setIsFormOpen(true); }}
-                                        className="text-xs font-semibold bg-zinc-900 text-white rounded-lg cursor-pointer"
+                                        className="h-8 px-3 text-xs font-semibold bg-zinc-900 text-white rounded-lg cursor-pointer"
                                     >
                                         <Plus className="w-3.5 h-3.5 mr-1" />
                                         Cadastrar Molde

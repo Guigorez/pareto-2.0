@@ -1086,8 +1086,8 @@ function EditorForm({ item, boardId, initialStatus, initialScope, allowedScopes,
           <Button
             type="button"
             variant="ghost"
-            size="touch"
-            className="text-destructive hover:bg-destructive/10 hover:text-destructive h-11 px-2.5 text-xs gap-1.5 cursor-pointer sm:h-8"
+            size="sm"
+            className="text-destructive hover:bg-destructive/10 hover:text-destructive h-8 px-2.5 text-xs gap-1.5 cursor-pointer"
             onClick={handleDelete}
             disabled={deleteMutation.isPending}
           >
@@ -1099,7 +1099,7 @@ function EditorForm({ item, boardId, initialStatus, initialScope, allowedScopes,
           <Button
             type="button"
             variant="outline"
-            size="action"
+            size="sm"
             onClick={() => onOpenChange(false)}
             className="px-3"
           >
@@ -1107,7 +1107,7 @@ function EditorForm({ item, boardId, initialStatus, initialScope, allowedScopes,
           </Button>
           <Button
             type="submit"
-            size="action"
+            size="sm"
             disabled={isSaving || isReadOnly}
             className="px-3.5"
           >

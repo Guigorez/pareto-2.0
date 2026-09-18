@@ -422,7 +422,7 @@ function ProductDetailContent({
                 <div className="flex items-center gap-2 shrink-0">
                     <Button 
                         onClick={() => setIsEditDialogOpen(true)}
-                        size="action"
+                        size="sm"
                         className=""
                     >
                         <Pencil className="w-3.5 h-3.5" />
@@ -647,7 +647,7 @@ function ProductDetailContent({
                     </div>
                     <Button 
                         variant="outline"
-                        size="action"
+                        size="sm"
                         onClick={() => setModalStep(1)}
                         className=""
                     >
@@ -846,10 +846,10 @@ function ProductDetailContent({
                     </div>
 
                     <DialogFooter>
-                        <Button variant="ghost" size="action" onClick={() => setIsEditDialogOpen(false)}>
+                        <Button variant="ghost" size="sm" onClick={() => setIsEditDialogOpen(false)}>
                             Cancelar
                         </Button>
-                        <Button size="action" onClick={handleSaveProfile} disabled={isSavingProfile} className="">
+                        <Button size="sm" onClick={handleSaveProfile} disabled={isSavingProfile} className="">
                             <Save className="w-3.5 h-3.5" />
                             {isSavingProfile ? 'Salvando...' : 'Salvar Alterações'}
                         </Button>
@@ -894,11 +894,11 @@ function ProductDetailContent({
                         )}
                     </div>
                     <DialogFooter>
-                        <Button variant="ghost" size="action" type="button" onClick={() => { setIsAddPhotoOpen(false); setNewPhotoUrl('') }}>
+                        <Button variant="ghost" size="sm" type="button" onClick={() => { setIsAddPhotoOpen(false); setNewPhotoUrl('') }}>
                             Cancelar
                         </Button>
                         <Button
-                            size="action"
+                            size="sm"
                             type="button"
                             onClick={handleAddPhoto}
                             disabled={!newPhotoUrl.trim() || isSavingProfile}
@@ -966,7 +966,7 @@ function ProductDetailContent({
                                 <button 
                                     onClick={() => setModalStep(2)}
                                     disabled={newStock <= 0}
-                                    className="bg-blue-600 hover:bg-blue-700 text-white px-5 h-11 sm:h-9 rounded-lg text-xs font-semibold transition-colors flex items-center gap-1.5 disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer"
+                                    className="bg-blue-600 hover:bg-blue-700 text-white px-5 h-8 rounded-lg text-xs font-semibold transition-colors flex items-center gap-1.5 disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer"
                                 >
                                     <span>Salvar Movimentação</span>
                                     <ArrowDownRight className="w-3.5 h-3.5 rotate-[-90deg]" />
@@ -1034,14 +1034,14 @@ function ProductDetailContent({
                             <div className="p-4 bg-muted/40 border-t border-border flex gap-3">
                                 <button 
                                     onClick={() => setModalStep(1)}
-                                    className="flex-1 bg-background border border-border text-foreground h-11 sm:h-9 rounded-lg text-xs font-semibold hover:bg-muted/40 transition-colors cursor-pointer"
+                                    className="flex-1 bg-background border border-border text-foreground h-8 rounded-lg text-xs font-semibold hover:bg-muted/40 transition-colors cursor-pointer"
                                 >
                                     Voltar
                                 </button>
                                 <button 
                                     onClick={handleSaveNewEntry}
                                     disabled={isCreatingInventoryEntry || newStock <= 0}
-                                    className="flex-1 bg-emerald-600 hover:bg-emerald-700 text-white h-11 sm:h-9 rounded-lg text-xs font-semibold transition-colors flex items-center justify-center gap-1.5 disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer"
+                                    className="flex-1 bg-emerald-600 hover:bg-emerald-700 text-white h-8 rounded-lg text-xs font-semibold transition-colors flex items-center justify-center gap-1.5 disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer"
                                 >
                                     <CheckCircle2 className="w-3.5 h-3.5" />
                                     <span>Aprovar e Salvar Tudo</span>

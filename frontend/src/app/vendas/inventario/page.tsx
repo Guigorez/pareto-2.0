@@ -26,6 +26,7 @@ import { Input } from "@/components/ui/input"
 import { ProductThumbnail } from "@/components/ui/product-thumbnail"
 import { PageShell, PageHeader, KpiGrid, KpiCard, DataTableShell } from "@/components/layout/page"
 import { DataTablePagination } from "@/components/ui/pagination"
+import { SortArrow } from "@/components/ui/sort-arrow"
 
 export default function InventoryPage() {
     const { data: inventoryItems, isLoading: isInvLoading, error: invError } = useInventory(2000)
@@ -191,7 +192,7 @@ export default function InventoryPage() {
                 actions={
                     <>
                         <Button 
-                            size="action"
+                            size="sm"
                             variant="outline"
                             onClick={() => setIsDrawerOpen(true)}
                             className=""
@@ -202,7 +203,7 @@ export default function InventoryPage() {
 
                         <DropdownMenu open={isColumnsDropdownOpen} onOpenChange={setIsColumnsDropdownOpen}>
                             <DropdownMenuTrigger asChild>
-                                <Button size="action" variant="outline" className="">
+                                <Button size="sm" variant="outline" className="">
                                     <Columns3 className="size-3.5" /> Colunas
                                 </Button>
                             </DropdownMenuTrigger>
@@ -274,7 +275,7 @@ export default function InventoryPage() {
                         onPageChange={setCurrentPage}
                         totalItems={sortedProducts.length}
                         pageSize={pageSize}
-                        pageSizeOptions={[10, 25, 50, 100]}
+                        pageSizeOptions={[10, 25, 50]}
                         onPageSizeChange={(size) => {
                             setPageSize(size)
                             setCurrentPage(1)
@@ -292,13 +293,13 @@ export default function InventoryPage() {
                                     setSearchTerm(e.target.value)
                                     setCurrentPage(1)
                                 }}
-                                className="h-11 md:h-9 text-xs"
+                                className="h-8 text-xs"
                                 aria-label="Filtrar produtos"
                             />
                         </div>
 
                         {/* PRODUTOS OCULTOS - TOGGLE */}
-                        <label className="flex min-h-11 md:min-h-9 items-center gap-2 cursor-pointer group">
+                        <label className="flex h-8 items-center gap-2 cursor-pointer group">
                             <Switch checked={showHidden} onCheckedChange={(checked) => {
                                 setShowHidden(checked)
                                 setCurrentPage(1)
@@ -318,7 +319,7 @@ export default function InventoryPage() {
                                     <th className="px-4 sm:px-6 py-3 cursor-pointer select-none hover:text-foreground transition-colors min-w-[240px]" onClick={() => handleSort('name')}>
                                         <div className="flex items-center gap-1">
                                             <span>Produto / SKU</span>
-                                            <ChevronsUpDown className="w-3 h-3 text-muted-foreground/60" />
+                                            <SortArrow active={sortField === 'name'} direction={sortDirection} />
                                         </div>
                                     </th>
                                 )}
@@ -326,7 +327,7 @@ export default function InventoryPage() {
                                     <th className="px-4 py-3 cursor-pointer select-none hover:text-foreground transition-colors w-[150px] min-w-[130px] whitespace-nowrap" onClick={() => handleSort('group')}>
                                         <div className="flex items-center gap-1">
                                             <span>Grupo</span>
-                                            <ChevronsUpDown className="w-3 h-3 text-muted-foreground/60" />
+                                            <SortArrow active={sortField === 'group'} direction={sortDirection} />
                                         </div>
                                     </th>
                                 )}
@@ -334,7 +335,7 @@ export default function InventoryPage() {
                                     <th className="px-4 py-3 cursor-pointer select-none hover:text-foreground transition-colors text-right w-[110px] min-w-[90px] whitespace-nowrap" onClick={() => handleSort('stock')}>
                                         <div className="flex items-center justify-end gap-1">
                                             <span>Saldo Físico</span>
-                                            <ChevronsUpDown className="w-3 h-3 text-muted-foreground/60" />
+                                            <SortArrow active={sortField === 'stock'} direction={sortDirection} />
                                         </div>
                                     </th>
                                 )}
@@ -342,7 +343,7 @@ export default function InventoryPage() {
                                     <th className="px-4 py-3 cursor-pointer select-none hover:text-foreground transition-colors text-right w-[110px] min-w-[90px] whitespace-nowrap" onClick={() => handleSort('cost')}>
                                         <div className="flex items-center justify-end gap-1">
                                             <span>Custo</span>
-                                            <ChevronsUpDown className="w-3 h-3 text-muted-foreground/60" />
+                                            <SortArrow active={sortField === 'cost'} direction={sortDirection} />
                                         </div>
                                     </th>
                                 )}
@@ -350,7 +351,7 @@ export default function InventoryPage() {
                                     <th className="px-4 py-3 cursor-pointer select-none hover:text-foreground transition-colors text-right w-[120px] min-w-[100px] whitespace-nowrap" onClick={() => handleSort('cmv')}>
                                         <div className="flex items-center justify-end gap-1">
                                             <span>CMV</span>
-                                            <ChevronsUpDown className="w-3 h-3 text-muted-foreground/60" />
+                                            <SortArrow active={sortField === 'cmv'} direction={sortDirection} />
                                         </div>
                                     </th>
                                 )}
@@ -358,7 +359,7 @@ export default function InventoryPage() {
                                     <th className="px-4 py-3 cursor-pointer select-none hover:text-foreground transition-colors text-center w-[110px] min-w-[90px] whitespace-nowrap" onClick={() => handleSort('status')}>
                                         <div className="flex items-center justify-center gap-1">
                                             <span>Saúde</span>
-                                            <ChevronsUpDown className="w-3 h-3 text-muted-foreground/60" />
+                                            <SortArrow active={sortField === 'status'} direction={sortDirection} />
                                         </div>
                                     </th>
                                 )}

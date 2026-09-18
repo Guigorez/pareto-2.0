@@ -319,6 +319,29 @@
     }
   }
 
+  /* --------------------------------------------------------------------------
+     Hierarchy: Dense / Operational (32px / h-8) vs Standard Page / Form (36px / h-9)
+     Ensures that all controls inside toolbars and tables inherit 32px automatically
+     -------------------------------------------------------------------------- */
+  @media (min-width: 769px) {
+    [data-slot="table-toolbar"] [data-slot="button"]:not([data-size^="icon"]):not([data-size="xs"]):not([data-size="lg"]):not([data-size="touch"]),
+    [data-slot="table-toolbar"] [data-slot="input"]:not([data-size="lg"]):not([data-size="xs"]),
+    [data-slot="table-toolbar"] [data-slot="select-trigger"]:not([data-size="lg"]):not([data-size="xs"]),
+    [data-slot="table-toolbar"] [data-slot="search-input"]:not([data-size="lg"]):not([data-size="xs"]) {
+      height: 2rem;
+      min-height: 2rem;
+      font-size: 0.75rem;
+    }
+
+    table tbody [data-slot="button"]:not([data-size^="icon"]):not([data-size="xs"]):not([data-size="lg"]):not([data-size="touch"]),
+    table tbody [data-slot="input"]:not([data-size="lg"]):not([data-size="xs"]),
+    table tbody [data-slot="select-trigger"]:not([data-size="lg"]):not([data-size="xs"]) {
+      height: 2rem;
+      min-height: 2rem;
+      font-size: 0.75rem;
+    }
+  }
+
   @media (prefers-reduced-motion: reduce) {
     *,
     *::before,

@@ -36,6 +36,7 @@ from app.modules.organization.models import *
 from app.modules.audit.models import *
 from app.modules.mercado_livre.models import *
 from app.modules.rma.models import *
+from app.modules.home.models import *
 from app.core.company import Company, UserCompany
 
 target_metadata = SQLModel.metadata

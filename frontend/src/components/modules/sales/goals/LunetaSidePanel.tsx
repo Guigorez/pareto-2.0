@@ -150,13 +150,13 @@ export function LunetaSidePanel({
                     </div>
 
                     {/* SKU Sub-tabs */}
-                    <div className="flex items-center rounded-lg border border-border bg-muted/40 p-0.5 mt-2">
+                    <div className="flex h-8 items-center rounded-lg border border-border bg-muted/40 p-1 mt-2">
                         <button
                             type="button"
                             onClick={() => setSkuTab('ai')}
                             className={cn(
-                                'flex-1 flex items-center justify-center gap-1.5 py-1 text-xs font-semibold rounded-md transition-all cursor-pointer',
-                                skuTab === 'ai' ? 'bg-white text-foreground' : 'text-muted-foreground hover:text-foreground'
+                                'h-full flex-1 flex items-center justify-center gap-1.5 text-xs font-semibold rounded-md transition-all cursor-pointer',
+                                skuTab === 'ai' ? 'bg-card text-foreground shadow-xs' : 'text-muted-foreground hover:text-foreground'
                             )}
                         >
                             <Sparkles className="w-3 h-3 text-purple-600" />
@@ -166,8 +166,8 @@ export function LunetaSidePanel({
                             type="button"
                             onClick={() => setSkuTab('logs')}
                             className={cn(
-                                'flex-1 flex items-center justify-center gap-1.5 py-1 text-xs font-semibold rounded-md transition-all cursor-pointer',
-                                skuTab === 'logs' ? 'bg-white text-foreground' : 'text-muted-foreground hover:text-foreground'
+                                'h-full flex-1 flex items-center justify-center gap-1.5 text-xs font-semibold rounded-md transition-all cursor-pointer',
+                                skuTab === 'logs' ? 'bg-card text-foreground shadow-xs' : 'text-muted-foreground hover:text-foreground'
                             )}
                         >
                             <History className="w-3 h-3" />
@@ -182,8 +182,8 @@ export function LunetaSidePanel({
                             type="button"
                             onClick={() => setSkuTab('metrics')}
                             className={cn(
-                                'flex-1 flex items-center justify-center gap-1.5 py-1 text-xs font-semibold rounded-md transition-all cursor-pointer',
-                                skuTab === 'metrics' ? 'bg-white text-foreground' : 'text-muted-foreground hover:text-foreground'
+                                'h-full flex-1 flex items-center justify-center gap-1.5 text-xs font-semibold rounded-md transition-all cursor-pointer',
+                                skuTab === 'metrics' ? 'bg-card text-foreground shadow-xs' : 'text-muted-foreground hover:text-foreground'
                             )}
                         >
                             <TrendingUp className="w-3 h-3" />
@@ -206,13 +206,13 @@ export function LunetaSidePanel({
                     </div>
 
                     {/* Global Sub-tabs */}
-                    <div className="flex items-center rounded-lg border border-border bg-muted/40 p-0.5">
+                    <div className="flex h-8 items-center rounded-lg border border-border bg-muted/40 p-1">
                         <button
                             type="button"
                             onClick={() => setGlobalTab('ai')}
                             className={cn(
-                                'flex-1 flex items-center justify-center gap-1.5 py-1 text-xs font-semibold rounded-md transition-all cursor-pointer',
-                                globalTab === 'ai' ? 'bg-white text-foreground' : 'text-muted-foreground hover:text-foreground'
+                                'h-full flex-1 flex items-center justify-center gap-1.5 text-xs font-semibold rounded-md transition-all cursor-pointer',
+                                globalTab === 'ai' ? 'bg-card text-foreground shadow-xs' : 'text-muted-foreground hover:text-foreground'
                             )}
                         >
                             <Sparkles className="w-3.5 h-3.5 text-purple-600" />
@@ -222,8 +222,8 @@ export function LunetaSidePanel({
                             type="button"
                             onClick={() => setGlobalTab('logs')}
                             className={cn(
-                                'flex-1 flex items-center justify-center gap-1.5 py-1 text-xs font-semibold rounded-md transition-all cursor-pointer',
-                                globalTab === 'logs' ? 'bg-white text-foreground' : 'text-muted-foreground hover:text-foreground'
+                                'h-full flex-1 flex items-center justify-center gap-1.5 text-xs font-semibold rounded-md transition-all cursor-pointer',
+                                globalTab === 'logs' ? 'bg-card text-foreground shadow-xs' : 'text-muted-foreground hover:text-foreground'
                             )}
                         >
                             <History className="w-3.5 h-3.5" />

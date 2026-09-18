@@ -195,7 +195,7 @@ export function GuilherminaExecutiveInsights({
               <Button
                 size="sm"
                 onClick={onOpenAiModal}
-                className="h-7 px-3 text-xs font-semibold bg-foreground hover:bg-foreground/90 text-background rounded-lg gap-1.5 shrink-0 cursor-pointer"
+                className="h-8 px-3 text-xs font-semibold bg-foreground hover:bg-foreground/90 text-background rounded-lg gap-1.5 shrink-0 cursor-pointer"
               >
                 <Sparkles className="w-3.5 h-3.5" />
                 Análise

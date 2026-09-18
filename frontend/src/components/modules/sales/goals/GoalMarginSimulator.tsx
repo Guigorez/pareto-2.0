@@ -293,7 +293,7 @@ export function GoalMarginSimulator({
                                             variant="outline"
                                             role="combobox"
                                             aria-expanded={comboboxOpen}
-                                            className="w-full justify-between h-9 px-3 text-xs bg-background border-border text-foreground hover:bg-muted/40 font-normal cursor-pointer"
+                                            className="w-full justify-between h-8 px-3 text-xs bg-background border-border text-foreground hover:bg-muted/40 font-normal cursor-pointer"
                                         >
                                             <span className="truncate">
                                                 {productName ? productName : isLoading ? "Carregando produtos..." : "Selecionar produto..."}
@@ -361,7 +361,7 @@ export function GoalMarginSimulator({
                                 </h3>
 
                                 {/* Toggle Definir por Preço vs Margem */}
-                                <div className="flex bg-muted p-0.5 rounded-lg border border-border text-[10px]">
+                                <div className="flex h-8 items-center bg-muted/40 p-1 rounded-lg border border-border text-xs">
                                     <button
                                         type="button"
                                         onClick={() => {
@@ -369,8 +369,8 @@ export function GoalMarginSimulator({
                                             setInputType('price')
                                         }}
                                         className={cn(
-                                            "px-2 py-0.5 font-bold rounded-md transition-all cursor-pointer",
-                                            inputType === 'price' ? "bg-card text-foreground" : "text-muted-foreground hover:text-foreground"
+                                            "h-full px-2.5 font-medium rounded-md flex items-center justify-center transition-all cursor-pointer",
+                                            inputType === 'price' ? "bg-card text-foreground font-semibold" : "text-muted-foreground hover:text-foreground"
                                         )}
                                     >
                                         Preço
@@ -382,8 +382,8 @@ export function GoalMarginSimulator({
                                             setInputType('margin')
                                         }}
                                         className={cn(
-                                            "px-2 py-0.5 font-bold rounded-md transition-all cursor-pointer",
-                                            inputType === 'margin' ? "bg-card text-foreground" : "text-muted-foreground hover:text-foreground"
+                                            "h-full px-2.5 font-medium rounded-md flex items-center justify-center transition-all cursor-pointer",
+                                            inputType === 'margin' ? "bg-card text-foreground font-semibold" : "text-muted-foreground hover:text-foreground"
                                         )}
                                     >
                                         Margem %
@@ -410,7 +410,7 @@ export function GoalMarginSimulator({
                                                 if (inputType === 'price') setPrice(val)
                                                 else setMarginInput(val)
                                             }}
-                                            className="pl-9 h-9 text-xs font-mono font-bold bg-background border-border" 
+                                            className="pl-9 h-8 text-xs font-mono font-bold bg-background border-border" 
                                         />
                                     </div>
                                 </div>
@@ -426,7 +426,7 @@ export function GoalMarginSimulator({
                                             type="number"
                                             value={volume}
                                             onChange={(e) => setVolume(Number(e.target.value))}
-                                            className="pl-9 h-9 text-xs font-mono font-bold bg-background border-border" 
+                                            className="pl-9 h-8 text-xs font-mono font-bold bg-background border-border" 
                                         />
                                     </div>
                                 </div>
@@ -586,7 +586,7 @@ export function GoalMarginSimulator({
                                     type="button"
                                     onClick={() => setIsCompareMode(!isCompareMode)}
                                     className={cn(
-                                        "h-9 px-3 rounded-lg text-xs font-semibold border transition-all flex items-center gap-1.5 cursor-pointer self-start sm:self-auto",
+                                        "h-8 px-3 rounded-lg text-xs font-semibold border transition-all flex items-center gap-1.5 cursor-pointer self-start sm:self-auto",
                                         isCompareMode 
                                             ? "bg-foreground text-background border-transparent" 
                                             : "bg-muted/40 text-muted-foreground hover:text-foreground border-border"
@@ -607,7 +607,7 @@ export function GoalMarginSimulator({
                                             type="button"
                                             onClick={() => setMarketplace(mkt.id)}
                                             className={cn(
-                                                "h-9 px-2.5 rounded-lg border text-xs font-semibold transition-all flex items-center justify-center gap-2 cursor-pointer",
+                                                "h-8 px-2.5 rounded-lg border text-xs font-semibold transition-all flex items-center justify-center gap-2 cursor-pointer",
                                                 isSelected
                                                     ? mkt.activeStyles
                                                     : "bg-card border-border text-muted-foreground hover:text-foreground hover:bg-muted/40",

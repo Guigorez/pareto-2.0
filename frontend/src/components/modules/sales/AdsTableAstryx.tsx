@@ -20,7 +20,6 @@ import {
   Calendar,
   ChevronDown,
   ChevronRight,
-  ChevronsUpDown,
   History,
   MoreHorizontal,
   Package,
@@ -37,7 +36,19 @@ import { useDecisionTags } from "@/hooks/use-decision-tags";
 import { DecisionTagSelector } from "@/components/modules/sales/DecisionTagSelector";
 import { ProductThumbnail } from "@/components/ui/product-thumbnail";
 import { DataTablePagination } from "@/components/ui/pagination";
+import { SortArrow } from "@/components/ui/sort-arrow";
 import { getMonday } from "./ads-utils";
+
+export type AdsSortField =
+  | "product"
+  | "decision"
+  | "category"
+  | "budget"
+  | "spent"
+  | "ads"
+  | "total"
+  | "acos_week"
+  | "tacos_week";
 
 export interface AdsItem extends Record<string, unknown> {
   id: string;
@@ -120,10 +131,26 @@ export default function AdsTableAstryx({
   const [isDecisionsModalOpen, setIsDecisionsModalOpen] = useState(false);
   const [isAiModalOpen, setIsAiModalOpen] = useState(false);
 
-  // Pagination & selection state
+  // Sorting, pagination & selection state
+  const [sortField, setSortField] = useState<AdsSortField | null>(null);
+  const [sortDirection, setSortDirection] = useState<"asc" | "desc">("desc");
   const [currentPage, setCurrentPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
   const [selectedRows, setSelectedRows] = useState<string[]>([]);
+
+  const handleSort = (field: AdsSortField) => {
+    if (sortField === field) {
+      setSortDirection((prev) => (prev === "asc" ? "desc" : "asc"));
+    } else {
+      setSortField(field);
+      setSortDirection(
+        field === "product" || field === "decision" || field === "category"
+          ? "asc"
+          : "desc",
+      );
+    }
+    setCurrentPage(1);
+  };
 
   const { tags } = useDecisionTags();
 
@@ -133,8 +160,10 @@ export default function AdsTableAstryx({
     return end;
   }, [currentMonday]);
 
-  const filteredData = useMemo(() => {
-    return data.filter((item) => {
+  const filteredAndSortedParents = useMemo(() => {
+    const parents = data.filter((item) => !item.isDailyRowContainer);
+
+    const filtered = parents.filter((item) => {
       let matches = true;
       if (filters["product"]) {
         const productVal = String(item.product || "").toLowerCase();
@@ -157,15 +186,80 @@ export default function AdsTableAstryx({
       }
       return matches;
     });
-  }, [data, filters]);
 
-  const totalItems = filteredData.length;
+    if (!sortField) {
+      return filtered;
+    }
+
+    return [...filtered].sort((a, b) => {
+      let aVal = a[sortField];
+      let bVal = b[sortField];
+
+      if (sortField === "product") {
+        aVal = a.product || a.sku || "";
+        bVal = b.product || b.sku || "";
+      }
+
+      if (typeof aVal === "string" || typeof bVal === "string") {
+        const strA = String(aVal || "");
+        const strB = String(bVal || "");
+        const cmp = strA.localeCompare(strB, "pt-BR", { numeric: true, sensitivity: "base" });
+        return sortDirection === "asc" ? cmp : -cmp;
+      }
+
+      const numA = Number(aVal ?? 0);
+      const numB = Number(bVal ?? 0);
+      return sortDirection === "asc" ? numA - numB : numB - numA;
+    });
+  }, [data, filters, sortField, sortDirection]);
+
+  const totalItems = filteredAndSortedParents.length;
   const totalPages = Math.max(1, Math.ceil(totalItems / pageSize));
   const startIndex = (currentPage - 1) * pageSize;
-  const paginatedRows = filteredData.slice(
+  const paginatedParents = filteredAndSortedParents.slice(
     startIndex,
     startIndex + pageSize,
   );
+
+  const paginatedRows = useMemo(() => {
+    const rows: AdsItem[] = [];
+    const containerMap = new Map<string, AdsItem>();
+    for (const item of data) {
+      if (item.isDailyRowContainer) {
+        containerMap.set(item.id, item);
+        if (item.originalRow?.id) {
+          containerMap.set(`${item.originalRow.id}-days-container`, item);
+        }
+      }
+    }
+
+    for (const parent of paginatedParents) {
+      rows.push(parent);
+      if (parent.isExpanded) {
+        const container =
+          containerMap.get(`${parent.id}-days-container`) ||
+          containerMap.get(parent.id) || {
+            id: `${parent.id}-days-container`,
+            category: parent.category,
+            product: "",
+            sku: "",
+            image_url: parent.image_url,
+            decision: "",
+            budget: 0,
+            spent: 0,
+            usage: 0,
+            ads: 0,
+            total: 0,
+            acos_week: 0,
+            tacos_week: 0,
+            isDailyRowContainer: true,
+            originalRow: parent.originalRow,
+          };
+        rows.push(container);
+      }
+    }
+    return rows;
+  }, [data, paginatedParents]);
 
   const toggleSelectRow = (id: string) => {
     setSelectedRows((prev) =>
@@ -174,10 +268,10 @@ export default function AdsTableAstryx({
   };
 
   const toggleSelectAll = () => {
-    if (selectedRows.length === paginatedRows.length) {
+    if (selectedRows.length === paginatedParents.length) {
       setSelectedRows([]);
     } else {
-      setSelectedRows(paginatedRows.map((r) => r.id));
+      setSelectedRows(paginatedParents.map((r) => r.id));
     }
   };
 
@@ -189,13 +283,14 @@ export default function AdsTableAstryx({
         <div className="flex flex-wrap items-center gap-3">
           <div className="w-64 sm:w-80">
             <Input
+              size="sm"
               placeholder="Filtrar campanhas ou produtos..."
               value={filters["product"] || ""}
               onChange={(e) => {
                 setFilters((prev) => ({ ...prev, product: e.target.value }));
                 setCurrentPage(1);
               }}
-              className="px-3 text-xs bg-card border border-border rounded-lg placeholder:text-muted-foreground text-foreground w-full"
+              className="h-8 px-3 text-xs bg-card border border-border rounded-lg placeholder:text-muted-foreground text-foreground w-full"
             />
           </div>
 
@@ -246,9 +341,9 @@ export default function AdsTableAstryx({
                   <DropdownMenuTrigger asChild>
                     <Button
                       variant="outline"
-                      size="action"
+                      size="sm"
                       className={cn(
-                        "gap-2 px-2.5 text-xs font-medium border rounded-lg cursor-pointer transition-colors shrink-0",
+                        "h-8 gap-2 px-2.5 text-xs font-medium border rounded-lg cursor-pointer transition-colors shrink-0",
                         isCurrentWeekSelected
                           ? "bg-card border-border text-foreground hover:bg-muted/40"
                           : "bg-amber-500/10 border-amber-500/25 text-amber-900 dark:text-amber-200 hover:bg-amber-500/15"
@@ -273,7 +368,7 @@ export default function AdsTableAstryx({
                   </DropdownMenuTrigger>
 
                   <DropdownMenuContent align="start" className="w-[310px] p-1.5">
-                    <DropdownMenuActionHeader className="px-2 py-1.5 text-[11px] font-semibold tracking-wider uppercase text-muted-foreground flex items-center justify-between border-b border-border/60 mb-1">
+                    <DropdownMenuActionHeader className="px-2 py-1.5 text-[11px] font-semibold tracking-wider uppercase text-muted-foreground flex items-center justify-between border-b border-border mb-1">
                       <span className="flex items-center gap-1.5">
                         <Calendar className="w-3.5 h-3.5 text-primary" />
                         Período de Análise
@@ -315,7 +410,7 @@ export default function AdsTableAstryx({
                                   "inline-flex items-center justify-center text-[10px] font-sans font-medium px-1.5 py-0.5 rounded",
                                   isCurrent
                                     ? "bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border border-emerald-500/20"
-                                    : "bg-muted text-muted-foreground border border-border/60"
+                                    : "bg-muted text-muted-foreground border border-border"
                                 )}
                               >
                                 {label}
@@ -387,35 +482,35 @@ export default function AdsTableAstryx({
         {/* Right Actions */}
         <div className="flex items-center gap-2">
           <Button
-            size="action"
+            size="sm"
             variant="outline"
             onClick={() => setIsAiModalOpen(true)}
-            className="gap-1.5 px-3 text-xs font-semibold bg-primary/10 hover:bg-primary/20 text-primary border border-primary/20 rounded-lg cursor-pointer"
+            className="h-8 gap-1.5 px-3 text-xs font-semibold bg-primary/10 hover:bg-primary/20 text-primary border border-primary/20 rounded-lg cursor-pointer"
           >
             <Sparkles className="w-3.5 h-3.5 text-primary" />
             Análise
           </Button>
           <Button
-            size="action"
+            size="sm"
             variant="outline"
             onClick={() => setIsDecisionsModalOpen(true)}
-            className="gap-1.5 px-3 text-xs font-medium bg-card border border-border text-foreground hover:bg-muted/40 rounded-lg cursor-pointer"
+            className="h-8 gap-1.5 px-3 text-xs font-medium bg-card border border-border text-foreground hover:bg-muted/40 rounded-lg cursor-pointer"
           >
             Ação
           </Button>
           <Button
-            size="action"
+            size="sm"
             variant="outline"
             onClick={onImportCsv}
-            className="gap-1.5 px-3 text-xs font-medium bg-card border border-border text-foreground hover:bg-muted/40 rounded-lg cursor-pointer"
+            className="h-8 gap-1.5 px-3 text-xs font-medium bg-card border border-border text-foreground hover:bg-muted/40 rounded-lg cursor-pointer"
           >
             Importar
           </Button>
           <Button
-            size="action"
+            size="sm"
             variant="outline"
             onClick={onExportExcel}
-            className="gap-1.5 px-3 text-xs font-medium bg-card border border-border text-foreground hover:bg-muted/40 rounded-lg cursor-pointer"
+            className="h-8 gap-1.5 px-3 text-xs font-medium bg-card border border-border text-foreground hover:bg-muted/40 rounded-lg cursor-pointer"
           >
             Exportar
           </Button>
@@ -423,9 +518,9 @@ export default function AdsTableAstryx({
           <div className="relative">
             <div className="flex items-center">
               <Button
-                size="action"
+                size="sm"
                 onClick={onNewPlan}
-                className="gap-1.5 px-3 text-xs font-semibold bg-foreground text-background hover:bg-foreground/90 rounded-lg cursor-pointer"
+                className="h-8 gap-1.5 px-3 text-xs font-semibold bg-foreground text-background hover:bg-foreground/90 rounded-lg cursor-pointer"
               >
                 <Plus className="w-3.5 h-3.5" />
                 Novo Planejamento
@@ -439,62 +534,89 @@ export default function AdsTableAstryx({
       <div className="w-full overflow-x-auto">
         <table className="w-full text-left border-collapse text-xs">
           <thead>
-            <tr className="border-b border-border text-muted-foreground font-medium">
-              <th className="px-4 py-3.5 select-none">
+            <tr className="border-b border-border text-muted-foreground font-medium bg-card">
+              <th
+                className="px-4 py-3 cursor-pointer select-none hover:text-foreground transition-colors min-w-[240px]"
+                onClick={() => handleSort("product")}
+              >
                 <div className="flex items-center gap-1">
                   <span>Produto / SKU</span>
-                  <ChevronsUpDown className="w-3 h-3 text-muted-foreground/60" />
+                  <SortArrow active={sortField === "product"} direction={sortDirection} />
                 </div>
               </th>
-              <th className="px-4 py-3.5 select-none text-center">
+              <th
+                className="px-4 py-3 cursor-pointer select-none hover:text-foreground transition-colors text-center w-[120px] whitespace-nowrap"
+                onClick={() => handleSort("decision")}
+              >
                 <div className="flex items-center justify-center gap-1">
                   <span>Ação</span>
-                  <ChevronsUpDown className="w-3 h-3 text-muted-foreground/60" />
+                  <SortArrow active={sortField === "decision"} direction={sortDirection} />
                 </div>
               </th>
-              <th className="px-4 py-3.5 select-none text-center">
+              <th
+                className="px-4 py-3 cursor-pointer select-none hover:text-foreground transition-colors text-center w-[140px] whitespace-nowrap"
+                onClick={() => handleSort("category")}
+              >
                 <div className="flex items-center justify-center gap-1">
                   <span>Campanha</span>
-                  <ChevronsUpDown className="w-3 h-3 text-muted-foreground/60" />
+                  <SortArrow active={sortField === "category"} direction={sortDirection} />
                 </div>
               </th>
-              <th className="px-4 py-3.5 select-none text-right">
+              <th
+                className="px-4 py-3 cursor-pointer select-none hover:text-foreground transition-colors text-right w-[110px] whitespace-nowrap"
+                onClick={() => handleSort("budget")}
+              >
                 <div className="flex items-center justify-end gap-1">
                   <span>Orçamento</span>
-                  <ChevronsUpDown className="w-3 h-3 text-muted-foreground/60" />
+                  <SortArrow active={sortField === "budget"} direction={sortDirection} />
                 </div>
               </th>
-              <th className="px-4 py-3.5 select-none text-right">
+              <th
+                className="px-4 py-3 cursor-pointer select-none hover:text-foreground transition-colors text-right w-[110px] whitespace-nowrap"
+                onClick={() => handleSort("spent")}
+              >
                 <div className="flex items-center justify-end gap-1">
                   <span>Gasto Ads</span>
-                  <ChevronsUpDown className="w-3 h-3 text-muted-foreground/60" />
+                  <SortArrow active={sortField === "spent"} direction={sortDirection} />
                 </div>
               </th>
-              <th className="px-4 py-3.5 select-none text-right">
+              <th
+                className="px-4 py-3 cursor-pointer select-none hover:text-foreground transition-colors text-right w-[110px] whitespace-nowrap"
+                onClick={() => handleSort("ads")}
+              >
                 <div className="flex items-center justify-end gap-1">
                   <span>Pedidos Ads</span>
-                  <ChevronsUpDown className="w-3 h-3 text-muted-foreground/60" />
+                  <SortArrow active={sortField === "ads"} direction={sortDirection} />
                 </div>
               </th>
-              <th className="px-4 py-3.5 select-none text-right">
+              <th
+                className="px-4 py-3 cursor-pointer select-none hover:text-foreground transition-colors text-right w-[100px] whitespace-nowrap"
+                onClick={() => handleSort("total")}
+              >
                 <div className="flex items-center justify-end gap-1">
                   <span>Total Ped.</span>
-                  <ChevronsUpDown className="w-3 h-3 text-muted-foreground/60" />
+                  <SortArrow active={sortField === "total"} direction={sortDirection} />
                 </div>
               </th>
-              <th className="px-4 py-3.5 select-none text-center">
+              <th
+                className="px-4 py-3 cursor-pointer select-none hover:text-foreground transition-colors text-center w-[110px] whitespace-nowrap"
+                onClick={() => handleSort("acos_week")}
+              >
                 <div className="flex items-center justify-center gap-1">
                   <span>ACOS Médio</span>
-                  <ChevronsUpDown className="w-3 h-3 text-muted-foreground/60" />
+                  <SortArrow active={sortField === "acos_week"} direction={sortDirection} />
                 </div>
               </th>
-              <th className="px-4 py-3.5 select-none text-center">
+              <th
+                className="px-4 py-3 cursor-pointer select-none hover:text-foreground transition-colors text-center w-[110px] whitespace-nowrap"
+                onClick={() => handleSort("tacos_week")}
+              >
                 <div className="flex items-center justify-center gap-1">
                   <span>TACOS Médio</span>
-                  <ChevronsUpDown className="w-3 h-3 text-muted-foreground/60" />
+                  <SortArrow active={sortField === "tacos_week"} direction={sortDirection} />
                 </div>
               </th>
-              <th className="px-4 py-3.5 w-12 text-center"></th>
+              <th className="px-4 py-3 w-12 text-center"></th>
             </tr>
           </thead>
           <tbody className="divide-y divide-border">
@@ -671,7 +793,7 @@ export default function AdsTableAstryx({
           onPageChange={setCurrentPage}
           totalItems={totalItems}
           pageSize={pageSize}
-          pageSizeOptions={[5, 10, 25, 50]}
+          pageSizeOptions={[10, 25, 50]}
           onPageSizeChange={(size) => {
             setPageSize(size);
             setCurrentPage(1);

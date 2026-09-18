@@ -46,14 +46,14 @@ export function SOPScenarioSimulator({
           size="sm"
           disabled={disabled}
           className={cn(
-            "h-7.5 px-2.5 text-[11px] font-normal gap-1.5 transition-all cursor-pointer rounded-md border",
+            "h-8 px-2.5 text-xs font-medium gap-1.5 transition-all cursor-pointer rounded-lg border",
             isActive
               ? "bg-amber-100 hover:bg-amber-200/70 text-amber-900 border-amber-300 dark:bg-amber-950/60 dark:text-amber-200 dark:border-amber-700 font-medium"
-              : "bg-white dark:bg-zinc-900 text-zinc-700 dark:text-zinc-200 hover:bg-zinc-50 dark:hover:bg-zinc-800 border-zinc-200 dark:border-zinc-800"
+              : "bg-card text-foreground hover:bg-muted/40 border-border"
           )}
           title="Simular cenários de metas (+/- X%)"
         >
-          <SlidersHorizontal className="w-3 h-3 text-zinc-400" />
+          <SlidersHorizontal className="w-3.5 h-3.5 text-muted-foreground" />
           <span>Simular Metas</span>
           {isActive && (
             <Badge

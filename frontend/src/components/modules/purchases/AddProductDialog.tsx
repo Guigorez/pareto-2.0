@@ -465,7 +465,7 @@ export function AddProductDialog({ container, operationId, allContainers = [], o
                 </DialogTrigger>
             ) : externalOpen === undefined ? (
                 <DialogTrigger asChild>
-                    <Button size="action" className="px-3.5 font-semibold bg-zinc-900 text-white hover:bg-zinc-800 rounded-lg gap-1.5 cursor-pointer">
+                    <Button size="sm" className="px-3.5 font-semibold bg-zinc-900 text-white hover:bg-zinc-800 rounded-lg gap-1.5 cursor-pointer">
                         <Plus className="w-3.5 h-3.5" />
                         <span>Adicionar Produto</span>
                     </Button>
@@ -973,13 +973,13 @@ export function AddProductDialog({ container, operationId, allContainers = [], o
                         </AlertDialogDescription>
                     </AlertDialogHeader>
                     <AlertDialogFooter className="flex-row items-center justify-end gap-2 mt-4">
-                        <AlertDialogCancel disabled={overflowLoading} className="h-9 text-xs font-medium bg-card border-border hover:bg-muted text-foreground rounded-lg cursor-pointer">
+                        <AlertDialogCancel disabled={overflowLoading} className="h-8 text-xs font-medium bg-card border-border hover:bg-muted text-foreground rounded-lg cursor-pointer">
                             Cancelar
                         </AlertDialogCancel>
                         <Button
                             disabled={overflowLoading}
                             onClick={handleSmartDistribute}
-                            className="h-9 px-3.5 text-xs font-semibold bg-zinc-900 text-white hover:bg-zinc-800 rounded-lg cursor-pointer"
+                            className="h-8 px-3.5 text-xs font-semibold bg-zinc-900 text-white hover:bg-zinc-800 rounded-lg cursor-pointer"
                         >
                             {overflowLoading ? "Distribuindo..." : "Confirmar Distribuição"}
                         </Button>

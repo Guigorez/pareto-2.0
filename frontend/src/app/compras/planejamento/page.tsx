@@ -568,7 +568,7 @@ function PlanningContent() {
                             <DropdownMenuTrigger asChild>
                                 <Button
                                     variant="outline"
-                                    size="action"
+                                    size="sm"
                                     className="bg-card border border-border hover:bg-muted/40 text-foreground cursor-pointer"
                                 >
                                     <Download className="w-3.5 h-3.5 text-muted-foreground" />
@@ -599,7 +599,7 @@ function PlanningContent() {
                         {/* Edit Dispatch / Operation */}
                         <Button
                             variant="outline"
-                            size="action"
+                            size="sm"
                             onClick={() => setIsDispatchDialogOpen(true)}
                             className="bg-card border border-border hover:bg-muted/40 text-foreground cursor-pointer"
                         >
@@ -610,7 +610,7 @@ function PlanningContent() {
                         {/* Primary Button */}
                         {currentTab === 'premissas' ? (
                             <Button
-                                size="action"
+                                size="sm"
                                 onClick={() => window.dispatchEvent(new CustomEvent('operation-trigger-save'))}
                                 disabled={savingPremissas}
                                 className="bg-zinc-900 text-white hover:bg-zinc-800 dark:bg-white dark:text-zinc-950 dark:hover:bg-zinc-100 cursor-pointer"
@@ -620,7 +620,7 @@ function PlanningContent() {
                             </Button>
                         ) : isDefinitiveMode ? (
                             <Button
-                                size="action"
+                                size="sm"
                                 disabled
                                 title="Carga consolidada no modo Preço Definitivo. Para adicionar novos produtos, alterne para o modo Premissas."
                                 className="bg-emerald-500/10 text-emerald-800 dark:text-emerald-300 border border-emerald-500/30 cursor-not-allowed opacity-80"
@@ -630,7 +630,7 @@ function PlanningContent() {
                             </Button>
                         ) : (
                             <Button
-                                size="action"
+                                size="sm"
                                 onClick={() => setIsAddProductOpen(true)}
                                 className="bg-zinc-900 text-white hover:bg-zinc-800 dark:bg-white dark:text-zinc-950 dark:hover:bg-zinc-100 cursor-pointer transition-all"
                             >
@@ -754,7 +754,7 @@ function PlanningContent() {
                                     disabled={changingCalculationMode}
                                     aria-pressed={!isDefinitiveMode}
                                     className={cn(
-                                        "h-6 px-2.5 text-xs font-medium rounded-md transition-all cursor-pointer inline-flex items-center justify-center gap-1.5 whitespace-nowrap active:scale-95 select-none",
+                                        "h-full px-2.5 text-xs font-medium rounded-md transition-all cursor-pointer inline-flex items-center justify-center gap-1.5 whitespace-nowrap active:scale-95 select-none",
                                         changingCalculationMode && "cursor-wait opacity-70",
                                         !isDefinitiveMode
                                             ? "bg-card text-foreground font-semibold border border-border/50"
@@ -771,7 +771,7 @@ function PlanningContent() {
                                     aria-pressed={isDefinitiveMode}
                                     title={!hasDefinitiveCosts ? "Bloqueado: Preencha e salve os custos na aba Preço Definitivo para habilitar esta base de cálculo." : undefined}
                                     className={cn(
-                                        "h-6 px-2.5 text-xs font-medium rounded-md transition-all inline-flex items-center justify-center gap-1.5 whitespace-nowrap active:scale-95 select-none",
+                                        "h-full px-2.5 text-xs font-medium rounded-md transition-all inline-flex items-center justify-center gap-1.5 whitespace-nowrap active:scale-95 select-none",
                                         changingCalculationMode && "cursor-wait opacity-70",
                                         !hasDefinitiveCosts
                                             ? "opacity-40 cursor-not-allowed text-muted-foreground hover:text-muted-foreground"
@@ -842,10 +842,10 @@ function PlanningContent() {
             <div className="w-full">
                 
                 {currentTab === 'overview' && (
-                    <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch animate-in fade-in-50 duration-200">
+                    <div className="flex flex-col lg:flex-row gap-6 items-start animate-in fade-in-50 duration-200">
                         
-                        {/* ── Left Column (2/3 width - 8 cols) ── */}
-                        <div className="lg:col-span-8 space-y-6">
+                        {/* ── Left Column (Produtos & Ciclo - expande ocupando a largura disponível) ── */}
+                        <div className="flex-1 min-w-0 space-y-6 w-full">
                             
                             {/* Card A: Pipeline & Cronograma da Operação (Como o Card PROPOSAL da Referência) */}
                             <div className="bg-card border border-border rounded-lg p-5">
@@ -962,7 +962,7 @@ function PlanningContent() {
                                             variant="ghost"
                                             size="sm"
                                             onClick={() => setIsAddProductOpen(true)}
-                                            className="h-7 text-xs text-muted-foreground hover:text-foreground gap-1 px-2 cursor-pointer"
+                                            className="h-8 text-xs text-muted-foreground hover:text-foreground gap-1 px-2.5 cursor-pointer"
                                         >
                                             <Plus className="w-3.5 h-3.5" />
                                             <span>Adicionar</span>
@@ -1073,7 +1073,7 @@ function PlanningContent() {
                                                     <div className="shrink-0 flex items-center">
                                                         <DropdownMenu>
                                                             <DropdownMenuTrigger asChild>
-                                                                <Button variant="ghost" size="icon" className="h-7 w-7 text-muted-foreground hover:text-foreground cursor-pointer">
+                                                                <Button variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground hover:text-foreground cursor-pointer">
                                                                     <MoreHorizontal className="h-4 w-4" />
                                                                 </Button>
                                                             </DropdownMenuTrigger>
@@ -1119,12 +1119,15 @@ function PlanningContent() {
 
                         </div>
 
-                        {/* ── Right Column (1/3 width - 4 cols - Notas & Diário) ── */}
-                        <div className="lg:col-span-4 flex flex-col h-full">
+                        {/* ── Right Column (Chat & Diário - 380px fixo alinhado à direita e sticky) ── */}
+                        <div className="w-full lg:w-[380px] shrink-0 flex flex-col lg:sticky lg:top-4">
                             
                             {/* Card: Notas & Diário de Bordo da Operação */}
                             {(activeOperation?.id || operationId) && (
-                                <OperationNotesSidebar operationId={activeOperation?.id || Number(operationId)} />
+                                <OperationNotesSidebar 
+                                    operationId={activeOperation?.id || Number(operationId)} 
+                                    className="w-full h-[660px] max-h-[calc(100vh-80px)]"
+                                />
                             )}
 
                         </div>

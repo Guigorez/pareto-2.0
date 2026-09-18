@@ -229,7 +229,7 @@ export function AuditSettings() {
           size="sm"
           onClick={() => eventsQuery.refetch()}
           disabled={eventsQuery.isFetching}
-          className="gap-2 h-9 shrink-0"
+          className="gap-2 h-8 shrink-0"
         >
           <RefreshCw className={cn("size-3.5", eventsQuery.isFetching && "animate-spin")} />
           Atualizar
@@ -248,7 +248,7 @@ export function AuditSettings() {
               variant="ghost"
               size="sm"
               onClick={resetFilters}
-              className="h-7 text-xs text-muted-foreground hover:text-foreground gap-1 px-2"
+              className="h-8 text-xs text-muted-foreground hover:text-foreground gap-1 px-2"
             >
               <RotateCcw className="size-3" />
               Limpar filtros
@@ -265,7 +265,7 @@ export function AuditSettings() {
               value={filters.action}
               onChange={(event) => updateFilter("action", event.target.value)}
               placeholder="ex: finance.posting_updated"
-              className="h-8.5 text-xs bg-card"
+              className="h-8 text-xs bg-card"
             />
           </div>
 
@@ -276,7 +276,7 @@ export function AuditSettings() {
             <select
               value={filters.actor_type}
               onChange={(event) => updateFilter("actor_type", event.target.value)}
-              className="h-8.5 w-full rounded-md border border-input bg-card px-2.5 text-xs outline-none focus-visible:ring-2 focus-visible:ring-ring text-foreground"
+              className="h-8 w-full rounded-md border border-input bg-card px-2.5 text-xs outline-none focus-visible:ring-2 focus-visible:ring-ring text-foreground"
             >
               <option value="">Todos os atores</option>
               <option value="user">Usuário</option>
@@ -294,7 +294,7 @@ export function AuditSettings() {
             <select
               value={filters.outcome}
               onChange={(event) => updateFilter("outcome", event.target.value)}
-              className="h-8.5 w-full rounded-md border border-input bg-card px-2.5 text-xs outline-none focus-visible:ring-2 focus-visible:ring-ring text-foreground"
+              className="h-8 w-full rounded-md border border-input bg-card px-2.5 text-xs outline-none focus-visible:ring-2 focus-visible:ring-ring text-foreground"
             >
               <option value="">Todos os resultados</option>
               <option value="success">Sucesso</option>
@@ -311,7 +311,7 @@ export function AuditSettings() {
               value={filters.request_id}
               onChange={(event) => updateFilter("request_id", event.target.value)}
               placeholder="UUID ou ID da requisição"
-              className="h-8.5 text-xs font-mono bg-card"
+              className="h-8 text-xs font-mono bg-card"
             />
           </div>
         </div>

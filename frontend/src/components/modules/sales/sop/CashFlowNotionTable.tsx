@@ -814,44 +814,44 @@ export function CashFlowNotionTable({
           </div>
 
           {/* Granularidade: Semana & Mês vs Mês Consolidado */}
-          <div className="flex items-center rounded-md border border-border bg-muted/40 p-0.5 text-xs">
+          <div className="flex h-8 items-center rounded-lg border border-border bg-muted/40 p-1 text-xs">
             <button
               type="button"
               onClick={() => setGranularity("week_and_month")}
               className={cn(
-                "px-2.5 py-1 rounded-[4px] text-[11px] font-normal transition-all cursor-pointer flex items-center gap-1",
+                "h-full px-2.5 rounded-md text-xs font-normal transition-all cursor-pointer flex items-center gap-1.5",
                 granularity === "week_and_month"
                   ? "bg-card text-foreground font-medium"
                   : "text-muted-foreground hover:text-foreground"
               )}
               title="Cabeçalho duplo com Meses no topo e Semanas embaixo"
             >
-              <Calendar className="w-3 h-3 text-zinc-400" />
+              <Calendar className="w-3.5 h-3.5 text-zinc-400" />
               <span>Por Semana e Mês</span>
             </button>
             <button
               type="button"
               onClick={() => setGranularity("month_only")}
               className={cn(
-                "px-2.5 py-1 rounded-[4px] text-[11px] font-normal transition-all cursor-pointer flex items-center gap-1",
+                "h-full px-2.5 rounded-md text-xs font-normal transition-all cursor-pointer flex items-center gap-1.5",
                 granularity === "month_only"
                   ? "bg-card text-foreground font-medium"
                   : "text-muted-foreground hover:text-foreground"
               )}
               title="Consolidado apenas por Mês"
             >
-              <Layers className="w-3 h-3 text-zinc-400" />
+              <Layers className="w-3.5 h-3.5 text-zinc-400" />
               <span>Consolidado por Mês</span>
             </button>
           </div>
 
           {/* Filtro de Período / Ano */}
-          <div className="flex items-center rounded-md border border-border bg-muted/40 p-0.5 text-xs">
+          <div className="flex h-8 items-center rounded-lg border border-border bg-muted/40 p-1 text-xs">
             <button
               type="button"
               onClick={() => setYearFilter("2026")}
               className={cn(
-                "px-2.5 py-1 rounded-[4px] text-[11px] font-normal transition-all cursor-pointer",
+                "h-full px-2.5 rounded-md text-xs font-normal transition-all cursor-pointer flex items-center justify-center",
                 yearFilter === "2026"
                   ? "bg-card text-foreground font-medium"
                   : "text-muted-foreground hover:text-foreground"
@@ -863,7 +863,7 @@ export function CashFlowNotionTable({
               type="button"
               onClick={() => setYearFilter("2027")}
               className={cn(
-                "px-2.5 py-1 rounded-[4px] text-[11px] font-normal transition-all cursor-pointer",
+                "h-full px-2.5 rounded-md text-xs font-normal transition-all cursor-pointer flex items-center justify-center",
                 yearFilter === "2027"
                   ? "bg-card text-foreground font-medium"
                   : "text-muted-foreground hover:text-foreground"
@@ -875,7 +875,7 @@ export function CashFlowNotionTable({
               type="button"
               onClick={() => setYearFilter("all")}
               className={cn(
-                "px-2.5 py-1 rounded-[4px] text-[11px] font-normal transition-all cursor-pointer",
+                "h-full px-2.5 rounded-md text-xs font-normal transition-all cursor-pointer flex items-center justify-center",
                 yearFilter === "all"
                   ? "bg-card text-foreground font-medium"
                   : "text-muted-foreground hover:text-foreground"

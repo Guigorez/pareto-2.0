@@ -171,13 +171,11 @@ export default function MarketplacePage() {
         subtitle="Audite extratos, identifique lacunas e acompanhe a rentabilidade por canal."
         actions={
           <div className="flex items-center gap-2 flex-wrap shrink-0">
-            <div className="flex items-center bg-background border border-border rounded-lg p-0.5">
-              <SmartMonthPicker
-                value={selectedDate}
-                onChange={(d) => setSelectedDate(d)}
-                appearance="action"
-              />
-            </div>
+            <SmartMonthPicker
+              value={selectedDate}
+              onChange={(d) => setSelectedDate(d)}
+              appearance="action"
+            />
           </div>
         }
       />
@@ -394,7 +392,7 @@ export default function MarketplacePage() {
                     Arquivo: {lastResult.original_filename}
                   </span>
                   <Button
-                    size="action"
+                    size="sm"
                     disabled={isConfirming || !canConfirmMarketplace}
                     onClick={handleConsolidate}
                     className="px-3 text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg gap-1.5 cursor-pointer"
@@ -487,7 +485,7 @@ export default function MarketplacePage() {
                         placeholder="Filtrar produtos..."
                         value={searchTableQuery}
                         onChange={(e) => setSearchTableQuery(e.target.value)}
-                        className="h-9 min-h-9 max-sm:h-11 max-sm:min-h-11 w-full sm:w-48 pl-8 pr-7 text-xs bg-card border-border"
+                        className="h-8 min-h-8 max-sm:h-10 max-sm:min-h-10 w-full sm:w-48 pl-8 pr-7 text-xs bg-card border-border"
                       />
                       {searchTableQuery && (
                         <button onClick={() => setSearchTableQuery("")} className="absolute right-2 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground cursor-pointer">

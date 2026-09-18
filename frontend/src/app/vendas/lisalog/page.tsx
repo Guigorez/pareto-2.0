@@ -291,7 +291,7 @@ export default function EtiquetasPage() {
                       Conferência finalizada com {lastResult.totalRecords} itens processados.
                     </span>
                     <Button
-                      size="action"
+                      size="sm"
                       disabled={isDownloading}
                       onClick={handleDownload}
                       className="w-full sm:w-auto"
@@ -386,7 +386,7 @@ export default function EtiquetasPage() {
                           placeholder="Filtrar por cliente, pedido ou canal..."
                           value={searchTableQuery}
                           onChange={(e) => setSearchTableQuery(e.target.value)}
-                          className="h-9 min-h-9 max-sm:h-11 max-sm:min-h-11 w-full sm:w-72 pl-9 pr-10 text-xs"
+                          className="h-8 min-h-8 max-sm:h-10 max-sm:min-h-10 w-full sm:w-72 pl-9 pr-10 text-xs"
                           aria-label="Filtrar pedidos da auditoria"
                         />
                         {searchTableQuery && (

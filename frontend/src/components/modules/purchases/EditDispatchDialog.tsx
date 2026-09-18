@@ -47,7 +47,7 @@ const LabeledInput = ({ label, icon: Icon, className, ...props }: LabeledInputPr
         )}
         <Input 
             className={cn(
-                "h-9 text-xs bg-background border-border rounded-md font-medium focus-visible:ring-1 focus-visible:ring-primary", 
+                "h-8 text-xs bg-background border-border rounded-md font-medium focus-visible:ring-1 focus-visible:ring-primary", 
                 className
             )} 
             {...props} 
@@ -152,7 +152,7 @@ export function EditDispatchDialog({
                             <div className="sm:col-span-2 space-y-1">
                                 <Label className="text-[11px] font-medium text-muted-foreground">Tipo de Contêiner</Label>
                                 <Select value={containerType} onValueChange={setContainerType}>
-                                    <SelectTrigger className="h-9 text-xs bg-background border-border rounded-md font-medium">
+                                    <SelectTrigger className="h-8 text-xs bg-background border-border rounded-md font-medium">
                                         <SelectValue placeholder="Selecione o tipo..." />
                                     </SelectTrigger>
                                     <SelectContent className="text-xs">
@@ -222,7 +222,7 @@ export function EditDispatchDialog({
                     <Button
                         type="button"
                         variant="outline"
-                        size="action"
+                        size="sm"
                         onClick={() => onOpenChange(false)}
                         disabled={isSaving}
                         className="font-medium bg-card border-border hover:bg-muted text-foreground cursor-pointer"
@@ -231,7 +231,7 @@ export function EditDispatchDialog({
                     </Button>
                     <Button
                         type="button"
-                        size="action"
+                        size="sm"
                         onClick={handleSave}
                         disabled={isSaving}
                         className="px-4 font-semibold bg-zinc-900 text-white hover:bg-zinc-800 dark:bg-white dark:text-zinc-950 rounded-lg gap-1.5 cursor-pointer"

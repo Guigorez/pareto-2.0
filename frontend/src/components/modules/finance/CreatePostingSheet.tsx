@@ -558,7 +558,7 @@ export function CreatePostingSheet({
                                             placeholder="34191.09008 61000.123456..."
                                             value={barcode}
                                             onChange={(e) => handleBarcodeChange(e.target.value)}
-                                            className="h-9 text-xs font-mono"
+                                            className="h-8 text-xs font-mono"
                                         />
                                     </div>
                                 )}
@@ -571,7 +571,7 @@ export function CreatePostingSheet({
                                                 placeholder="Nome ou Razão Social"
                                                 value={beneficiary}
                                                 onChange={(e) => setBeneficiary(e.target.value)}
-                                                className="h-9 text-xs"
+                                                className="h-8 text-xs"
                                             />
                                         </div>
                                         <div className="space-y-1.5">
@@ -580,7 +580,7 @@ export function CreatePostingSheet({
                                                 placeholder="CNPJ, E-mail, Telefone..."
                                                 value={pixKey}
                                                 onChange={(e) => setPixKey(e.target.value)}
-                                                className="h-9 text-xs font-mono"
+                                                className="h-8 text-xs font-mono"
                                             />
                                         </div>
                                     </div>
@@ -594,7 +594,7 @@ export function CreatePostingSheet({
                                                 placeholder="Nome ou Razão Social"
                                                 value={beneficiary}
                                                 onChange={(e) => setBeneficiary(e.target.value)}
-                                                className="h-9 text-xs"
+                                                className="h-8 text-xs"
                                             />
                                         </div>
                                         <div className="space-y-1.5">
@@ -603,7 +603,7 @@ export function CreatePostingSheet({
                                                 placeholder="Ex: Santander"
                                                 value={bankName}
                                                 onChange={(e) => setBankName(e.target.value)}
-                                                className="h-9 text-xs"
+                                                className="h-8 text-xs"
                                             />
                                         </div>
                                         <div className="space-y-1.5">
@@ -612,7 +612,7 @@ export function CreatePostingSheet({
                                                 placeholder="0000"
                                                 value={agency}
                                                 onChange={(e) => setAgency(e.target.value)}
-                                                className="h-9 text-xs font-mono"
+                                                className="h-8 text-xs font-mono"
                                             />
                                         </div>
                                         <div className="space-y-1.5">
@@ -621,7 +621,7 @@ export function CreatePostingSheet({
                                                 placeholder="00000-0"
                                                 value={account}
                                                 onChange={(e) => setAccount(e.target.value)}
-                                                className="h-9 text-xs font-mono"
+                                                className="h-8 text-xs font-mono"
                                             />
                                         </div>
                                     </div>
@@ -662,7 +662,7 @@ export function CreatePostingSheet({
                                             value={categoryId ? String(categoryId) : ""}
                                             onValueChange={(val) => setCategoryId(val ? Number(val) : null)}
                                         >
-                                            <SelectTrigger className="h-9 w-full text-xs">
+                                            <SelectTrigger size="sm" className="h-8 w-full text-xs">
                                                 <SelectValue placeholder="Selecione..." />
                                             </SelectTrigger>
                                             <SelectContent>
@@ -681,7 +681,7 @@ export function CreatePostingSheet({
                                             value={dreSubcategory || ""}
                                             onValueChange={(val) => setDreSubcategory(val || null)}
                                         >
-                                            <SelectTrigger className="h-9 w-full text-xs">
+                                            <SelectTrigger size="sm" className="h-8 w-full text-xs">
                                                 <SelectValue placeholder="Selecione..." />
                                             </SelectTrigger>
                                             <SelectContent>
@@ -709,7 +709,7 @@ export function CreatePostingSheet({
                                     {isRecurrent && (
                                         <div className="grid grid-cols-2 gap-3 mt-2.5">
                                             <Select value={recurrencePeriod} onValueChange={setRecurrencePeriod}>
-                                                <SelectTrigger className="h-9 w-full text-xs">
+                                                <SelectTrigger size="sm" className="h-8 w-full text-xs">
                                                     <SelectValue placeholder="Periodicidade" />
                                                 </SelectTrigger>
                                                 <SelectContent>
@@ -725,7 +725,7 @@ export function CreatePostingSheet({
                                                 value={recurrenceCount}
                                                 onChange={(e) => setRecurrenceCount(e.target.value)}
                                                 placeholder="Nº de parcelas"
-                                                className="h-9 text-xs font-mono"
+                                                className="h-8 text-xs font-mono"
                                             />
                                         </div>
                                     )}
@@ -768,7 +768,7 @@ export function CreatePostingSheet({
                                             value={amount}
                                             onChange={(e) => setAmount(e.target.value)}
                                             placeholder="0,00"
-                                            className="h-9 text-xs font-mono font-semibold"
+                                            className="h-8 text-xs font-mono font-semibold"
                                         />
                                     </div>
 
@@ -779,7 +779,7 @@ export function CreatePostingSheet({
                                             value={title}
                                             onChange={(e) => setTitle(e.target.value)}
                                             placeholder="Ex: Conta de Energia CEMIG ou Pagamento Fornecedor"
-                                            className="h-9 text-xs"
+                                            className="h-8 text-xs"
                                         />
                                     </div>
 
@@ -790,7 +790,7 @@ export function CreatePostingSheet({
                                             value={beneficiary}
                                             onChange={(e) => setBeneficiary(e.target.value)}
                                             placeholder="Nome do credor ou cliente"
-                                            className="h-9 text-xs"
+                                            className="h-8 text-xs"
                                         />
                                     </div>
 
@@ -802,7 +802,7 @@ export function CreatePostingSheet({
                                                 type="date"
                                                 value={dueDate}
                                                 onChange={(e) => setDueDate(e.target.value)}
-                                                className="h-9 text-xs font-mono"
+                                                className="h-8 text-xs font-mono"
                                             />
                                         </div>
                                         <div className="space-y-1.5">
@@ -811,7 +811,7 @@ export function CreatePostingSheet({
                                                 type="month"
                                                 value={competenceDate}
                                                 onChange={(e) => setCompetenceDate(e.target.value)}
-                                                className="h-9 text-xs font-mono"
+                                                className="h-8 text-xs font-mono"
                                             />
                                         </div>
                                     </div>
@@ -989,7 +989,8 @@ export function CreatePostingSheet({
                         <Button 
                             variant="outline" 
                             type="button"
-                            className="h-9 px-4 text-xs font-semibold rounded-lg bg-card border-border hover:bg-muted text-foreground cursor-pointer"
+                            size="sm"
+                            className="h-8 px-4 text-xs font-semibold rounded-lg bg-card border-border hover:bg-muted text-foreground cursor-pointer"
                         >
                             Cancelar
                         </Button>
@@ -997,9 +998,10 @@ export function CreatePostingSheet({
 
                     <Button
                         type="button"
+                        size="sm"
                         onClick={handleSubmit}
                         disabled={isCreating || isUpdating}
-                        className="h-9 px-6 text-xs font-semibold rounded-lg cursor-pointer"
+                        className="h-8 px-6 text-xs font-semibold rounded-lg cursor-pointer"
                     >
                         {isCreating || isUpdating ? (
                             <Loader2 className="size-3.5 animate-spin" />

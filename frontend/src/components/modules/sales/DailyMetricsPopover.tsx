@@ -22,7 +22,7 @@ export function DailyMetricsPopover({ row, day, saveDailyField }: DailyMetricsPo
         variant="ghost" 
         size="sm"
         onClick={() => setIsOpen(!isOpen)}
-        className="w-full h-7 px-2 text-[10px] uppercase font-bold text-muted-foreground bg-card hover:bg-muted hover:text-foreground border border-border transition-colors"
+        className="w-full h-8 px-2.5 text-xs font-semibold text-muted-foreground bg-card hover:bg-muted hover:text-foreground border border-border transition-colors cursor-pointer"
       >
         <Settings2 className="h-3 w-3 mr-1.5" />
         {isOpen ? 'Fechar' : 'Editar'}

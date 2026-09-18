@@ -157,7 +157,7 @@ export function CategoryManagementModal({ isOpen, onOpenChange, initialMode = "l
                                     onClick={handleSave} 
                                     size="sm" 
                                     disabled={isCreating || isUpdating}
-                                    className="h-8 px-4 text-xs font-semibold bg-zinc-900 text-white hover:bg-zinc-800 dark:bg-white dark:text-zinc-950"
+                                    className="h-8 px-4 font-semibold bg-zinc-900 text-white hover:bg-zinc-800 dark:bg-white dark:text-zinc-950"
                                 >
                                     {(isCreating || isUpdating) && <Loader2 className="w-3.5 h-3.5 mr-1.5 animate-spin" />}
                                     Salvar Categoria
@@ -169,7 +169,7 @@ export function CategoryManagementModal({ isOpen, onOpenChange, initialMode = "l
                             <Button 
                                 onClick={() => setIsFormOpen(true)} 
                                 size="sm" 
-                                className="h-8 px-3 text-xs font-semibold bg-zinc-900 text-white hover:bg-zinc-800 dark:bg-white dark:text-zinc-950 rounded-lg gap-1.5 cursor-pointer"
+                                className="h-8 px-3 font-semibold bg-zinc-900 text-white hover:bg-zinc-800 dark:bg-white dark:text-zinc-950 rounded-lg gap-1.5 cursor-pointer"
                             >
                                 <Plus className="w-3.5 h-3.5" />
                                 <span>Adicionar Categoria</span>
@@ -217,7 +217,7 @@ export function CategoryManagementModal({ isOpen, onOpenChange, initialMode = "l
                                                     <Button
                                                         variant="ghost"
                                                         size="icon"
-                                                        className="w-7 h-7 text-muted-foreground hover:text-foreground hover:bg-muted rounded-md cursor-pointer"
+                                                        className="w-8 h-8 text-muted-foreground hover:text-foreground hover:bg-muted rounded-md cursor-pointer"
                                                         onClick={() => handleOpenEdit(category)}
                                                     >
                                                         <Edit2 className="w-3.5 h-3.5" />
@@ -225,7 +225,7 @@ export function CategoryManagementModal({ isOpen, onOpenChange, initialMode = "l
                                                     <Button
                                                         variant="ghost"
                                                         size="icon"
-                                                        className="w-7 h-7 text-muted-foreground hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/30 rounded-md cursor-pointer"
+                                                        className="w-8 h-8 text-muted-foreground hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/30 rounded-md cursor-pointer"
                                                         onClick={() => setCategoryToDelete(category)}
                                                     >
                                                         <Trash2 className="w-3.5 h-3.5" />

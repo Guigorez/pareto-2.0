@@ -44,6 +44,7 @@ import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
+import { SegmentedControl } from "@/components/ui/segmented-control"
 import { Switch } from "@/components/ui/switch"
 import { Textarea } from "@/components/ui/textarea"
 import { cn } from "@/lib/utils"
@@ -463,7 +464,7 @@ export default function CalendarWorkspace() {
           <div className="flex w-full flex-wrap items-center justify-end gap-2 md:w-auto">
             <Button
               variant="outline"
-              size="action"
+              size="sm"
               onClick={() => setSyncIntegrationsOpen(true)}
               className="gap-2 border-border bg-card text-xs font-medium hover:bg-muted/30 cursor-pointer"
             >
@@ -472,7 +473,7 @@ export default function CalendarWorkspace() {
             </Button>
 
             <Button
-              size="action"
+              size="sm"
               onClick={() => {
                 setNewEventDate(selectedDate)
                 setCreateEventOpen(true)
@@ -497,13 +498,13 @@ export default function CalendarWorkspace() {
               <span className="min-w-0 flex-1 truncate text-xs font-bold capitalize text-foreground md:min-w-44 md:flex-none">
                 {periodHeaderLabel}
               </span>
-              <div className="flex items-center gap-1 rounded-lg border border-border bg-card p-0.5">
+              <div className="flex h-8 items-center gap-1 rounded-lg border border-border bg-card p-0.5">
                 <Button
                   variant="ghost"
                   size="icon-xs"
                   onClick={() => navigatePeriod(-1)}
                   aria-label="Período anterior"
-                  className="size-10 cursor-pointer md:size-7"
+                  className="size-7 cursor-pointer"
                 >
                   <ChevronLeft className="size-3.5" />
                 </Button>
@@ -512,47 +513,33 @@ export default function CalendarWorkspace() {
                   size="icon-xs"
                   onClick={() => navigatePeriod(1)}
                   aria-label="Próximo período"
-                  className="size-10 cursor-pointer md:size-7"
+                  className="size-7 cursor-pointer"
                 >
                   <ChevronRight className="size-3.5" />
                 </Button>
               </div>
               <Button
                 variant="outline"
-                size="touch"
+                size="sm"
                 onClick={handleGoToday}
-                className="text-xs font-medium cursor-pointer border-border md:h-9 md:min-h-0 md:px-3 md:py-2"
+                className="cursor-pointer border-border text-xs font-medium h-8"
               >
                 Hoje
               </Button>
             </div>
 
             {/* Alternância de Visão (Dia / Semana / Mês) */}
-            <div className="inline-flex w-full rounded-lg border border-border bg-muted/40 p-1 md:w-auto">
-              {(
-                [
-                  ["day", "Dia"],
-                  ["week", "Semana"],
-                  ["month", "Mês"],
-                ] as const
-              ).map(([val, label]) => (
-                <Button
-                  key={val}
-                  type="button"
-                  variant="ghost"
-                  size="segmented"
-                  onClick={() => setView(val)}
-                  className={cn(
-                    "flex-1 font-medium transition-colors cursor-pointer md:flex-none",
-                    view === val
-                      ? "bg-card text-foreground font-semibold"
-                      : "text-muted-foreground hover:text-foreground",
-                  )}
-                >
-                  {label}
-                </Button>
-              ))}
-            </div>
+            <SegmentedControl
+              size="sm"
+              value={view}
+              onChange={(val) => setView(val as "day" | "week" | "month")}
+              items={[
+                { id: "day", label: "Dia" },
+                { id: "week", label: "Semana" },
+                { id: "month", label: "Mês" },
+              ]}
+              className="w-full md:w-auto"
+            />
           </div>
 
           {/* ── VISÃO SEMANAL DE HORÁRIOS (TIMELINE GRID) ── */}
@@ -1029,10 +1016,10 @@ export default function CalendarWorkspace() {
                           {entry.meet_url ? (
                             <div className="mt-3">
                               <Button
-                                size="touch"
+                                size="sm"
                                 onClick={() => window.open(entry.meet_url, "_blank")}
                                 className={cn(
-                                  "gap-2 text-xs font-semibold cursor-pointer md:h-8 md:min-h-0 md:px-3 md:py-2",
+                                  "h-8 text-xs font-semibold gap-2 cursor-pointer",
                                   isTeams ? "bg-indigo-600 hover:bg-indigo-700 text-white" : "",
                                 )}
                               >
@@ -1404,7 +1391,7 @@ export default function CalendarWorkspace() {
                 <span>Categoria</span>
               </div>
               <Select value={newEventCategory} onValueChange={setNewEventCategory}>
-                <SelectTrigger className="h-7 w-auto min-w-[150px] text-xs font-mono rounded-lg border-border/80 bg-muted/40">
+                <SelectTrigger className="h-8 w-auto min-w-[150px] text-xs font-mono rounded-lg border-border/80 bg-muted/40">
                   <SelectValue placeholder="Selecione a categoria" />
                 </SelectTrigger>
                 <SelectContent>
@@ -1569,7 +1556,7 @@ export default function CalendarWorkspace() {
           </div>
 
           <DialogFooter>
-            <Button type="button" variant="outline" onClick={() => setSyncIntegrationsOpen(false)}>
+            <Button type="button" variant="outline" size="sm" onClick={() => setSyncIntegrationsOpen(false)}>
               Fechar
             </Button>
           </DialogFooter>

@@ -61,17 +61,17 @@ export const SOPTabBar = memo(function SOPTabBar({
         
         {/* Left Side: Family Tabs (Executive Segmented Tabs) */}
         <div className="flex items-center gap-2 flex-wrap">
-          <div className="flex items-center rounded-md border border-zinc-200 dark:border-zinc-800 bg-zinc-100/70 dark:bg-zinc-850 p-0.5 text-xs gap-0.5">
+          <div className="flex h-8 items-center rounded-lg border border-border bg-muted/40 p-1 text-xs gap-1">
             {sheets.map((sheet) => {
               const isActive = sheet.id === activeSheetId;
               return (
                 <div
                   key={sheet.id}
                   className={cn(
-                    "group relative flex items-center px-2.5 py-1 rounded-[4px] text-[11px] font-normal transition-all cursor-pointer select-none",
+                    "group relative flex items-center h-full px-2.5 rounded-md text-xs font-normal transition-all cursor-pointer select-none",
                     isActive
-                      ? "bg-white text-zinc-900 dark:bg-zinc-900 dark:text-zinc-100 font-medium"
-                      : "text-zinc-500 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-100"
+                      ? "bg-card text-foreground font-medium"
+                      : "text-muted-foreground hover:text-foreground"
                   )}
                   onClick={() => onSelect(sheet.id)}
                   onDoubleClick={() => handleStartEdit(sheet)}
@@ -84,7 +84,7 @@ export const SOPTabBar = memo(function SOPTabBar({
                       onBlur={handleSaveEdit}
                       onKeyDown={handleKeyDown}
                       onClick={(e) => e.stopPropagation()}
-                      className="h-5 w-24 bg-white dark:bg-zinc-900 border border-zinc-300 dark:border-zinc-700 rounded px-1.5 text-[11px] font-medium outline-none text-zinc-900 dark:text-zinc-100"
+                      className="h-5 w-24 bg-card border border-border rounded px-1.5 text-xs font-medium outline-none text-foreground"
                     />
                   ) : (
                     <span>{sheet.name}</span>
@@ -93,11 +93,11 @@ export const SOPTabBar = memo(function SOPTabBar({
                   <div className="ml-1.5 opacity-0 group-hover:opacity-100 transition-opacity">
                     <DropdownMenu>
                       <DropdownMenuTrigger asChild onClick={(e) => e.stopPropagation()}>
-                        <button className="p-0.5 rounded hover:bg-zinc-200/50 dark:hover:bg-zinc-700/50 text-inherit cursor-pointer">
+                        <button className="p-0.5 rounded hover:bg-muted/60 text-inherit cursor-pointer">
                           <MoreVertical className="w-3 h-3" />
                         </button>
                       </DropdownMenuTrigger>
-                      <DropdownMenuContent align="end" className="w-36 bg-white dark:bg-zinc-900 border-zinc-200 dark:border-zinc-800 shadow-lg rounded-md text-xs">
+                      <DropdownMenuContent align="end" className="w-36 bg-card border-border shadow-lg rounded-md text-xs">
                         <DropdownMenuItem onClick={() => handleStartEdit(sheet)} className="text-xs cursor-pointer gap-2">
                           <Edit2 className="w-3.5 h-3.5" />
                           <span>Renomear</span>
@@ -118,9 +118,9 @@ export const SOPTabBar = memo(function SOPTabBar({
             variant="outline"
             size="sm"
             onClick={() => setIsCreateOpen(true)}
-            className="h-7.5 px-2.5 text-[11px] font-normal bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 hover:bg-zinc-50 dark:hover:bg-zinc-800 text-zinc-700 dark:text-zinc-200 gap-1.5 rounded-md cursor-pointer"
+            className="h-8 px-3 text-xs font-medium bg-card border border-border hover:bg-muted/40 text-foreground gap-1.5 rounded-lg cursor-pointer"
           >
-            <Plus className="w-3.5 h-3.5 text-zinc-400" />
+            <Plus className="w-3.5 h-3.5 text-muted-foreground" />
             <span>Nova Família</span>
           </Button>
         </div>

@@ -318,7 +318,7 @@ export function PostingList({
                     onPageChange={setCurrentPage}
                     totalItems={sortedPostings.length}
                     pageSize={pageSize}
-                    pageSizeOptions={[5, 10, 25, 50, 100]}
+                    pageSizeOptions={[5, 10, 25, 50]}
                     onPageSizeChange={(size) => {
                         setPageSize(size);
                         setCurrentPage(1);
@@ -330,12 +330,13 @@ export function PostingList({
             <h1 className="sr-only">Lançamentos Financeiros</h1>
 
             {/* ── 1. Top Integrated Toolbar (Pareto Standard) ── */}
-            <div className="px-5 py-4 border-b border-border flex flex-wrap items-center justify-between gap-3.5">
+            <div data-slot="table-toolbar" className="px-5 py-4 border-b border-border flex flex-wrap items-center justify-between gap-3.5">
                 
                 {/* Left: Search & Segmented Filters */}
                 <div className="flex flex-wrap items-center gap-3">
                     {/* Search Input */}
                     <SearchInput
+                        size="sm"
                         placeholder="Filtrar lançamentos..."
                         value={searchTerm}
                         onChange={(e) => {
@@ -348,16 +349,16 @@ export function PostingList({
 
                     {/* Segmented Type Toggle [A Pagar / A Receber / Todos] */}
                     {onTabChange && (
-                        <div className="flex items-center gap-1 bg-muted/40 p-0.5 rounded-lg border border-border">
+                        <div className="flex h-8 items-center gap-1 bg-muted/40 p-0.5 rounded-lg border border-border">
                             <Button
                                 type="button"
                                 variant="ghost"
                                 size="segmented"
                                 onClick={() => { onTabChange('payable'); setCurrentPage(1); }}
                                 className={cn(
-                                    "font-semibold transition-all cursor-pointer",
+                                    "h-full px-2.5 text-xs font-semibold transition-all cursor-pointer",
                                     activeTab === 'payable'
-                                        ? "bg-card text-foreground"
+                                        ? "bg-card text-foreground shadow-2xs"
                                         : "text-muted-foreground hover:text-foreground"
                                 )}
                             >
@@ -369,9 +370,9 @@ export function PostingList({
                                 size="segmented"
                                 onClick={() => { onTabChange('receivable'); setCurrentPage(1); }}
                                 className={cn(
-                                    "font-semibold transition-all cursor-pointer",
+                                    "h-full px-2.5 text-xs font-semibold transition-all cursor-pointer",
                                     activeTab === 'receivable'
-                                        ? "bg-card text-foreground"
+                                        ? "bg-card text-foreground shadow-2xs"
                                         : "text-muted-foreground hover:text-foreground"
                                 )}
                             >
@@ -383,9 +384,9 @@ export function PostingList({
                                 size="segmented"
                                 onClick={() => { onTabChange('all'); setCurrentPage(1); }}
                                 className={cn(
-                                    "font-semibold transition-all cursor-pointer",
+                                    "h-full px-2.5 text-xs font-semibold transition-all cursor-pointer",
                                     activeTab === 'all'
-                                        ? "bg-card text-foreground"
+                                        ? "bg-card text-foreground shadow-2xs"
                                         : "text-muted-foreground hover:text-foreground"
                                 )}
                             >
@@ -459,7 +460,7 @@ export function PostingList({
                 <div className="flex items-center gap-2.5">
                     {onOpenCategories && canManageCategories && (
                         <Button 
-                            size="action"
+                            size="sm"
                             variant="outline"
                             onClick={onOpenCategories}
                             className="gap-1.5 px-3 text-xs font-medium bg-card border border-border text-foreground hover:bg-muted/40 rounded-lg cursor-pointer"
@@ -472,7 +473,7 @@ export function PostingList({
                     {/* COLUNAS SELECTOR DROPDOWN */}
                     <div className="relative">
                         <Button 
-                            size="action"
+                            size="sm"
                             variant="outline"
                             onClick={() => setIsColumnsDropdownOpen(!isColumnsDropdownOpen)}
                             className={cn(
@@ -516,7 +517,7 @@ export function PostingList({
 
                     {onOpenCreate && canManageFinance && (
                         <Button
-                            size="action"
+                            size="sm"
                             onClick={onOpenCreate}
                             className="px-3.5 gap-1.5 text-xs font-semibold"
                         >

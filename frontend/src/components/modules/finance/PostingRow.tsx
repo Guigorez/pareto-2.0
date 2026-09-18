@@ -191,7 +191,7 @@ export function PostingRow({
                     <DropdownMenuTrigger asChild>
                         <button
                             type="button"
-                            className="w-7 h-7 flex items-center justify-center rounded-lg text-muted-foreground hover:text-foreground hover:bg-muted transition-colors cursor-pointer"
+                            className="w-8 h-8 flex items-center justify-center rounded-lg text-muted-foreground hover:text-foreground hover:bg-muted transition-colors cursor-pointer"
                             title="Ações do lançamento"
                         >
                             <MoreHorizontal className="w-4 h-4" />

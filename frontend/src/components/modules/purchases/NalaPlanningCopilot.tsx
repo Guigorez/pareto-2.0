@@ -451,7 +451,7 @@ export function NalaPlanningTriggerButton({
   return (
     <Button
       onClick={onClick}
-      size="action"
+      size="sm"
       disabled={isLoading}
       className={`px-3.5 text-xs font-bold gap-1.5 cursor-pointer transition-all border ${
         hasActiveProposal
@@ -514,7 +514,7 @@ export function NalaProposalTopBanner({
           onClick={onOpenDrawer}
           variant="outline"
           size="sm"
-          className="min-h-11 md:min-h-0 md:h-7.5 px-3 bg-white/10 hover:bg-white/20 text-white border-white/20 text-xs font-semibold cursor-pointer backdrop-blur-sm"
+          className="min-h-11 md:min-h-0 md:h-8 px-3 bg-white/10 hover:bg-white/20 text-white border-white/20 text-xs font-semibold cursor-pointer backdrop-blur-sm"
         >
           <Info className="w-3.5 h-3.5 mr-1" />
           Ver Relatório
@@ -523,7 +523,7 @@ export function NalaProposalTopBanner({
         <Button
           onClick={onAccept}
           size="sm"
-          className="min-h-11 md:min-h-0 md:h-7.5 px-3.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold cursor-pointer gap-1"
+          className="min-h-11 md:min-h-0 md:h-8 px-3.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold cursor-pointer gap-1"
         >
           <Check className="w-3.5 h-3.5" />
           <span>Aceitar Sugestões</span>
@@ -533,7 +533,7 @@ export function NalaProposalTopBanner({
           onClick={onReject}
           variant="ghost"
           size="sm"
-          className="min-h-11 md:min-h-0 md:h-7.5 px-2 text-purple-200 hover:text-white hover:bg-white/10 text-xs cursor-pointer"
+          className="min-h-11 md:min-h-0 md:h-8 px-2 text-purple-200 hover:text-white hover:bg-white/10 text-xs cursor-pointer"
           title="Descartar proposta da Nala e voltar aos números originais"
         >
           <X className="w-3.5 h-3.5 mr-1" />

@@ -193,7 +193,7 @@ function ChannelV1({
             <tr
                 onClick={toggleExpand}
                 className={cn(
-                    "border-b border-border/40 hover:bg-muted/30 transition-colors cursor-pointer group/channel bg-muted/10 animate-in fade-in-50 duration-200",
+                    "border-b border-border hover:bg-muted/30 transition-colors cursor-pointer group/channel bg-muted/10 animate-in fade-in-50 duration-200",
                     isExpanded && "bg-muted/20"
                 )}
             >

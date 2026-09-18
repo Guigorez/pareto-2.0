@@ -201,10 +201,14 @@ export function useOperationChatRealtime(
                     socket?.close();
                 });
 
-                socket.addEventListener('close', () => {
+                socket.addEventListener('close', (event) => {
                     socket = null;
                     connecting = false;
                     clearTimers();
+                    if (event.code === 4401 || event.code === 4403 || event.code === 1000) {
+                        setStatus('offline');
+                        return;
+                    }
                     scheduleReconnect();
                 });
             } catch {
@@ -221,9 +225,8 @@ export function useOperationChatRealtime(
                     reconnectTimer = null;
                     void connect();
                 } else if (socket.readyState === WebSocket.OPEN) {
-                    // Send immediate ping and sync
+                    // Connection is alive, just verify with ping without forcing full refetch
                     socket.send(JSON.stringify({ type: 'ping' }));
-                    onReconnectRef.current?.();
                 }
             }
         };

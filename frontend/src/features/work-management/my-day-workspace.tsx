@@ -205,11 +205,11 @@ function SortableCommitment({ commitment, active, onStart, onComplete, onRemove,
         <div className="grid gap-2 border-t border-border pt-3 sm:grid-cols-[1fr_1fr_auto_auto] sm:items-end">
           <label className="space-y-1 text-[10px] font-medium text-muted-foreground">
             Início
-            <Input type="datetime-local" value={scheduledStart} onChange={(event) => setScheduledStart(event.target.value)} className="h-8 text-[11px]" />
+            <Input type="datetime-local" value={scheduledStart} onChange={(event) => setScheduledStart(event.target.value)} className="h-8 text-xs" />
           </label>
           <label className="space-y-1 text-[10px] font-medium text-muted-foreground">
             Fim
-            <Input type="datetime-local" value={scheduledEnd} onChange={(event) => setScheduledEnd(event.target.value)} className="h-8 text-[11px]" />
+            <Input type="datetime-local" value={scheduledEnd} onChange={(event) => setScheduledEnd(event.target.value)} className="h-8 text-xs" />
           </label>
           <Button
             type="button"
@@ -224,7 +224,7 @@ function SortableCommitment({ commitment, active, onStart, onComplete, onRemove,
               setShowSchedule(false)
             }}
             disabled={busy}
-            className="h-8 gap-1 text-[11px]"
+            className="gap-1 text-xs"
           >
             <CheckCircle2 className="size-3.5" /> Salvar
           </Button>
@@ -238,12 +238,12 @@ function SortableCommitment({ commitment, active, onStart, onComplete, onRemove,
                 setShowSchedule(false)
               }}
               disabled={busy}
-              className="h-8 text-[11px] text-muted-foreground hover:text-destructive"
+              className="text-xs text-muted-foreground hover:text-destructive"
             >
               Limpar
             </Button>
           ) : null}
-          <Button type="button" size="sm" variant="ghost" onClick={() => setShowSchedule(false)} className="h-8 text-[11px]">Cancelar</Button>
+          <Button type="button" size="sm" variant="ghost" onClick={() => setShowSchedule(false)} className="text-xs">Cancelar</Button>
         </div>
       ) : null}
     </article>
@@ -365,20 +365,20 @@ export default function MyDayWorkspace() {
         statusLabel="EXECUÇÃO PESSOAL"
         actions={
           <div className="flex w-full flex-wrap items-center justify-end gap-2 md:w-auto">
-            <div className="flex min-w-0 flex-1 items-center gap-1 rounded-lg border border-border bg-card p-1 md:flex-none">
-              <Button variant="ghost" size="icon-xs" onClick={() => setDate((value) => shiftDate(value, -1))} aria-label="Dia anterior" className="size-10 md:size-7">
+            <div className="flex h-8 min-w-0 flex-1 items-center gap-1 rounded-lg border border-border bg-card px-1.5 py-0.5 md:flex-none">
+              <Button variant="ghost" size="icon-xs" onClick={() => setDate((value) => shiftDate(value, -1))} aria-label="Dia anterior" className="size-7">
                 <ChevronLeft className="size-3.5" />
               </Button>
-              <div className="min-w-0 flex-1 px-1 text-center md:min-w-40 md:flex-none md:px-2">
-                <p className="text-xs font-semibold capitalize text-foreground">{dateIsToday ? "Hoje" : formatLongDate(date)}</p>
-                <p className="font-mono text-[10px] text-muted-foreground">{date}</p>
+              <div className="min-w-0 flex-1 px-1 text-center md:min-w-36 md:flex-none leading-tight">
+                <p className="text-xs font-semibold capitalize text-foreground leading-none">{dateIsToday ? "Hoje" : formatLongDate(date)}</p>
+                <p className="font-mono text-[9px] text-muted-foreground leading-none mt-0.5">{date}</p>
               </div>
-              <Button variant="ghost" size="icon-xs" onClick={() => setDate((value) => shiftDate(value, 1))} aria-label="Próximo dia" className="size-10 md:size-7">
+              <Button variant="ghost" size="icon-xs" onClick={() => setDate((value) => shiftDate(value, 1))} aria-label="Próximo dia" className="size-7">
                 <ChevronRight className="size-3.5" />
               </Button>
             </div>
             {!dateIsToday ? (
-              <Button variant="outline" size="action" onClick={() => setDate(localDateKey())} className="gap-1 text-xs cursor-pointer border-border">
+              <Button variant="outline" size="sm" onClick={() => setDate(localDateKey())} className="gap-1 text-xs cursor-pointer border-border h-8">
                 <RotateCcw className="size-3" /> Hoje
               </Button>
             ) : null}
@@ -392,7 +392,7 @@ export default function MyDayWorkspace() {
           <span className="inline-flex items-center gap-2">
             <CircleAlert className="size-4" /> Não foi possível carregar seu plano do dia.
           </span>
-          <Button variant="outline" size="touch" onClick={() => stateQuery.refetch()} className="md:h-9 md:min-h-0 md:px-3 md:py-2 md:text-xs">
+          <Button variant="outline" size="sm" onClick={() => stateQuery.refetch()} className="h-8 text-xs">
             Tentar novamente
           </Button>
         </div>
@@ -534,17 +534,18 @@ export default function MyDayWorkspace() {
                   onChange={(event) => setCaptureTitle(event.target.value)}
                   placeholder="Ex.: Revisar orçamento de frete"
                   aria-label="Título da nova tarefa"
-                  className="h-11 text-sm border-border bg-card md:h-9 md:text-xs"
+                  className="h-8 text-xs border-border bg-card"
                 />
                 <Textarea
                   value={captureDescription}
                   onChange={(event) => setCaptureDescription(event.target.value)}
                   placeholder="Contexto opcional (links, requisitos)..."
-                  className="min-h-20 resize-none text-sm border-border bg-card md:min-h-16 md:text-xs"
+                  className="min-h-20 resize-none text-xs border-border bg-card md:min-h-16"
                 />
                 <Button
                   type="submit"
-                  className="w-full h-11 gap-1.5 text-sm font-medium cursor-pointer md:h-9 md:text-xs"
+                  size="sm"
+                  className="w-full h-8 gap-1.5 text-xs font-medium cursor-pointer"
                   disabled={!captureTitle.trim() || quickCaptureMutation.isPending}
                 >
                   <Plus className="size-3.5" />
@@ -594,7 +595,7 @@ export default function MyDayWorkspace() {
                           onClick={() => handleAdd(item.id)}
                           disabled={!canAdd || addMutation.isPending}
                           aria-label={`Adicionar ${item.title}`}
-                          className="size-10 cursor-pointer text-muted-foreground hover:text-foreground md:size-7"
+                          className="size-7 cursor-pointer text-muted-foreground hover:text-foreground"
                         >
                           <Plus className="size-3.5" />
                         </Button>

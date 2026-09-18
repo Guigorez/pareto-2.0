@@ -29,6 +29,7 @@ interface DateFilterPopoverProps {
     activeCalendarTab: "primary" | "compare"
     onActiveCalendarTabChange: (tab: "primary" | "compare") => void
     isMobileViewport?: boolean
+    size?: "default" | "sm"
 }
 
 export function DateFilterPopover({
@@ -51,12 +52,13 @@ export function DateFilterPopover({
     activeCalendarTab,
     onActiveCalendarTabChange,
     isMobileViewport = false,
+    size = "default",
 }: DateFilterPopoverProps) {
     return (
         <Popover open={open} onOpenChange={onOpenChange}>
             <PopoverTrigger asChild>
                 <Button
-                    size="action"
+                    size={size}
                     variant="outline"
                     className={cn(
                         "col-span-2 sm:col-span-1 w-full sm:w-auto justify-start gap-2",
@@ -99,7 +101,7 @@ export function DateFilterPopover({
                                             type="button"
                                             onClick={() => onSelectPreset(preset)}
                                             className={cn(
-                                                "w-full min-h-11 flex items-center justify-between px-3 py-2 text-xs rounded-lg transition-colors cursor-pointer select-none text-left",
+                                                "w-full h-8 flex items-center justify-between px-3 py-1.5 text-xs rounded-lg transition-colors cursor-pointer select-none text-left",
                                                 isSelected
                                                     ? "bg-primary/10 text-primary font-semibold"
                                                     : "text-foreground/80 hover:bg-muted/50 hover:text-foreground font-normal",
@@ -138,7 +140,7 @@ export function DateFilterPopover({
                                         type="button"
                                         onClick={() => onComparisonTypeChange("previous_period")}
                                         className={cn(
-                                            "w-full min-h-11 text-left px-2 py-2 text-xs rounded transition-colors cursor-pointer",
+                                            "w-full h-8 text-left px-2 py-1.5 text-xs rounded transition-colors cursor-pointer",
                                             comparisonType === "previous_period"
                                                 ? "bg-primary text-primary-foreground font-semibold"
                                                 : "text-muted-foreground hover:text-foreground",
@@ -150,7 +152,7 @@ export function DateFilterPopover({
                                         type="button"
                                         onClick={() => onComparisonTypeChange("same_period_last_year")}
                                         className={cn(
-                                            "w-full min-h-11 text-left px-2 py-2 text-xs rounded transition-colors cursor-pointer",
+                                            "w-full h-8 text-left px-2 py-1.5 text-xs rounded transition-colors cursor-pointer",
                                             comparisonType === "same_period_last_year"
                                                 ? "bg-primary text-primary-foreground font-semibold"
                                                 : "text-muted-foreground hover:text-foreground",
@@ -172,7 +174,7 @@ export function DateFilterPopover({
                                         type="button"
                                         onClick={() => onActiveCalendarTabChange("primary")}
                                         className={cn(
-                                            "min-h-11 px-3 py-1 text-xs font-medium rounded-md transition-all cursor-pointer",
+                                            "h-8 px-3 py-1 text-xs font-medium rounded-md transition-all cursor-pointer",
                                             activeCalendarTab === "primary"
                                                 ? "bg-background text-foreground"
                                                 : "text-muted-foreground hover:text-foreground",
@@ -184,7 +186,7 @@ export function DateFilterPopover({
                                         type="button"
                                         onClick={() => onActiveCalendarTabChange("compare")}
                                         className={cn(
-                                            "min-h-11 px-3 py-1 text-xs font-medium rounded-md transition-all cursor-pointer",
+                                            "h-8 px-3 py-1 text-xs font-medium rounded-md transition-all cursor-pointer",
                                             activeCalendarTab === "compare"
                                                 ? "bg-background text-foreground"
                                                 : "text-muted-foreground hover:text-foreground",
@@ -235,7 +237,7 @@ export function DateFilterPopover({
                             onSelectPreset({ label: "Hoje", key: "hoje" })
                             onOpenChange(false)
                         }}
-                        className="min-h-11 sm:min-h-0 sm:h-9 px-2 text-xs font-semibold text-primary hover:underline cursor-pointer"
+                        className="h-8 px-2 text-xs font-semibold text-primary hover:underline cursor-pointer"
                     >
                         Hoje
                     </button>
@@ -243,13 +245,13 @@ export function DateFilterPopover({
                         <button
                             type="button"
                             onClick={() => onOpenChange(false)}
-                            className="min-h-11 sm:min-h-0 sm:h-9 px-3.5 py-1.5 text-xs font-medium text-muted-foreground hover:text-foreground hover:bg-muted/40 rounded-lg transition-colors cursor-pointer"
+                            className="h-8 px-3.5 py-1.5 text-xs font-medium text-muted-foreground hover:text-foreground hover:bg-muted/40 rounded-lg transition-colors cursor-pointer"
                         >
                             Cancelar
                         </button>
                         <Button
-                            size="action"
-                            className="px-4 font-semibold"
+                            size="sm"
+                            className="px-4 font-semibold h-8 text-xs"
                             onClick={() => onOpenChange(false)}
                         >
                             Aplicar

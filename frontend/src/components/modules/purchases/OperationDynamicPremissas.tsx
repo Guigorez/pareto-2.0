@@ -560,7 +560,7 @@ export function OperationDynamicPremissas({ operation, onChange }: Props) {
                                 placeholder="ex: Demurrage, Inspeção SGS, Capatazia Extra..."
                                 value={newCostName}
                                 onChange={(e) => setNewCostName(e.target.value)}
-                                className="h-9 text-xs"
+                                className="h-8 text-xs"
                                 autoFocus
                             />
                         </div>
@@ -571,7 +571,7 @@ export function OperationDynamicPremissas({ operation, onChange }: Props) {
                                 <select
                                     value={targetCategory}
                                     onChange={(e) => setTargetCategory(e.target.value as DynamicCostItem['category'])}
-                                    className="w-full h-9 rounded-md border border-input bg-background px-3 py-1 text-xs"
+                                    className="w-full h-8 rounded-md border border-input bg-background px-3 py-1 text-xs"
                                 >
                                     <option value="origem">1. Câmbio e Origem</option>
                                     <option value="nacionalizacao">2. Nacionalização & Porto</option>
@@ -584,7 +584,7 @@ export function OperationDynamicPremissas({ operation, onChange }: Props) {
                                 <select
                                     value={newCostCurrency}
                                     onChange={(e) => setNewCostCurrency(e.target.value as DynamicCostItem['currency'])}
-                                    className="w-full h-9 rounded-md border border-input bg-background px-3 py-1 text-xs"
+                                    className="w-full h-8 rounded-md border border-input bg-background px-3 py-1 text-xs"
                                 >
                                     <option value="BRL">R$ (Reais)</option>
                                     <option value="USD">US$ (Dólar)</option>
@@ -601,15 +601,15 @@ export function OperationDynamicPremissas({ operation, onChange }: Props) {
                                 placeholder="0.00"
                                 value={newCostValue || ''}
                                 onChange={(e) => setNewCostValue(parseFloat(e.target.value) || 0)}
-                                className="h-9 text-xs font-mono"
+                                className="h-8 text-xs font-mono"
                             />
                         </div>
                     </div>
                     <DialogFooter>
-                        <Button variant="outline" size="sm" onClick={() => setIsAddCostOpen(false)}>
+                        <Button variant="outline" size="sm" className="h-8" onClick={() => setIsAddCostOpen(false)}>
                             Cancelar
                         </Button>
-                        <Button size="sm" onClick={handleAddCost} className="bg-zinc-900 text-white dark:bg-white dark:text-zinc-950 font-semibold">
+                        <Button size="sm" onClick={handleAddCost} className="h-8 bg-zinc-900 text-white dark:bg-white dark:text-zinc-950 font-semibold">
                             Adicionar ao Layout
                         </Button>
                     </DialogFooter>
@@ -634,16 +634,16 @@ export function OperationDynamicPremissas({ operation, onChange }: Props) {
                                 placeholder="ex: Padrão Santos 40HQ, Importação Aérea Express..."
                                 value={newTemplateName}
                                 onChange={(e) => setNewTemplateName(e.target.value)}
-                                className="h-9 text-xs"
+                                className="h-8 text-xs"
                                 autoFocus
                             />
                         </div>
                     </div>
                     <DialogFooter>
-                        <Button variant="outline" size="sm" onClick={() => setIsSaveTemplateOpen(false)}>
+                        <Button variant="outline" size="sm" className="h-8" onClick={() => setIsSaveTemplateOpen(false)}>
                             Cancelar
                         </Button>
-                        <Button size="sm" onClick={handleSaveTemplate} className="bg-zinc-900 text-white dark:bg-white dark:text-zinc-950 font-semibold">
+                        <Button size="sm" onClick={handleSaveTemplate} className="h-8 bg-zinc-900 text-white dark:bg-white dark:text-zinc-950 font-semibold">
                             Salvar Modelo
                         </Button>
                     </DialogFooter>

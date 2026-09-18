@@ -236,7 +236,7 @@ export function SmartSingleDatePicker({ value, onChange, appearance = "default" 
       <Popover>
         <PopoverTrigger asChild>
           {appearance === "action" ? (
-            <Button type="button" variant="outline" size="action">
+            <Button type="button" variant="outline" size="sm">
               <CalendarIcon className="size-3.5" />
               <span>{displayString}</span>
             </Button>
@@ -291,10 +291,11 @@ export function SmartSingleDatePicker({ value, onChange, appearance = "default" 
 export interface SmartMonthPickerProps {
   value?: Date;
   onChange?: (date: Date) => void;
-  appearance?: "default" | "action";
+  appearance?: "default" | "action" | "segmented";
+  className?: string;
 }
 
-export function SmartMonthPicker({ value, onChange, appearance = "default" }: SmartMonthPickerProps) {
+export function SmartMonthPicker({ value, onChange, appearance = "default", className }: SmartMonthPickerProps) {
   const [internalDate, setInternalDate] = useState<Date>(new Date());
   const [displayYear, setDisplayYear] = useState<number>((value || internalDate).getFullYear());
 
@@ -323,8 +324,19 @@ export function SmartMonthPicker({ value, onChange, appearance = "default" }: Sm
     <>
       <Popover>
         <PopoverTrigger asChild>
-          {appearance === "action" ? (
-            <Button type="button" variant="outline" size="action">
+          {appearance === "segmented" ? (
+            <button
+              type="button"
+              className={cn(
+                "h-7 px-2.5 rounded-md bg-card border border-border/60 text-xs font-semibold text-foreground shadow-2xs hover:bg-muted/40 transition-colors flex items-center justify-center gap-1.5 whitespace-nowrap cursor-pointer select-none",
+                className
+              )}
+            >
+              <CalendarIcon className="size-3.5 text-muted-foreground" />
+              <span>{displayString}</span>
+            </button>
+          ) : appearance === "action" ? (
+            <Button type="button" variant="outline" size="sm" className={className}>
               <CalendarIcon className="size-3.5" />
               <span>{displayString}</span>
             </Button>

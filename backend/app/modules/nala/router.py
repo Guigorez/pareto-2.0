@@ -26,7 +26,7 @@ def get_nala_status(request: Request):
         "status": "operational",
         "orchestrator": "Nala AI",
         "role": "Head de Compras & COMEX",
-        "ai_engine": "Gemini 3.7 Flash",
+        "ai_engine": "Gemini 3.8 Flash",
         "provider_configured": has_key,
         "specialist_agents": [
             {"name": "Agente de Importação & COMEX", "domain": "Auditoria de Operações e Contêineres", "status": "active"},
@@ -40,7 +40,7 @@ def get_nala_status(request: Request):
 async def get_operation_insights(
     request: Request,
     operation_id: int,
-    force_refresh: bool = Query(False, description="Força reanálise com Gemini 3.7 Flash"),
+    force_refresh: bool = Query(False, description="Força reanálise com Gemini 3.8 Flash"),
     session: Session = Depends(get_tenant_db_sync),
 ) -> Dict[str, Any]:
     """
@@ -61,7 +61,7 @@ async def get_procurement_suggestions(
     request: Request,
     year: Optional[int] = Query(None, description="Ano do ciclo (ex: 2026)"),
     month: Optional[int] = Query(None, description="Mês do ciclo (ex: 8)"),
-    force_refresh: bool = Query(False, description="Força reanálise com Gemini 3.7 Flash"),
+    force_refresh: bool = Query(False, description="Força reanálise com Gemini 3.8 Flash"),
     session: Session = Depends(get_tenant_db_sync),
 ) -> Dict[str, Any]:
     """
@@ -82,7 +82,7 @@ async def get_planning_analysis(
     request: Request,
     year: Optional[int] = Query(None, description="Ano do ciclo (ex: 2026)"),
     month: Optional[int] = Query(None, description="Mês do ciclo (ex: 8)"),
-    force_refresh: bool = Query(False, description="Força reanálise com Gemini 3.7 Flash"),
+    force_refresh: bool = Query(False, description="Força reanálise com Gemini 3.8 Flash"),
     session: Session = Depends(get_tenant_db_sync),
 ) -> Dict[str, Any]:
     """
@@ -103,7 +103,7 @@ async def get_planning_analysis(
 async def get_sop_matrix_analysis(
     request: Request,
     sheet_id: int = Query(..., description="ID da família S&OP"),
-    force_refresh: bool = Query(False, description="Força reanálise com Gemini 3.7 Flash"),
+    force_refresh: bool = Query(False, description="Força reanálise com Gemini 3.8 Flash"),
     session: Session = Depends(get_tenant_db_sync),
 ) -> Dict[str, Any]:
     """

@@ -51,7 +51,7 @@ export function SegmentedControl<T extends string = string>({
   items,
   value,
   onChange,
-  size = "md",
+  size = "sm",
   className,
   itemClassName,
   layoutId,
@@ -61,11 +61,13 @@ export function SegmentedControl<T extends string = string>({
   const generatedId = React.useId()
   const activeLayoutId = layoutId || `segmented-pill-${generatedId}`
   const shouldReduceMotion = useReducedMotion()
-  const currentSize = sizeStyles[size] || sizeStyles.md
+  const currentSize = sizeStyles[size] || sizeStyles.sm
 
   return (
     <div
       role="tablist"
+      data-slot="segmented-control"
+      data-size={size}
       aria-orientation="horizontal"
       className={cn(
         "inline-flex items-center bg-muted/40 border border-border/80 text-muted-foreground select-none relative",
@@ -112,7 +114,7 @@ export function SegmentedControl<T extends string = string>({
                     ? { duration: 0 }
                     : { type: "spring", stiffness: 450, damping: 35, mass: 0.8 }
                 }
-                className="absolute inset-0 z-[-1] rounded-[inherit] bg-card"
+                className="absolute inset-0 z-[-1] rounded-[inherit] bg-card shadow-xs"
               />
             )}
 

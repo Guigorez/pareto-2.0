@@ -27,7 +27,7 @@ def get_guilhermina_status(request: Request):
     return {
         "status": "operational",
         "orchestrator": "Guilhermina Megatron",
-        "ai_engine": "Gemini 3.7 Flash",
+        "ai_engine": "Gemini 3.8 Flash",
         "providers_configured": {
             "gemini_direct": has_gemini,
             "openrouter": has_openrouter,
@@ -44,14 +44,14 @@ def get_guilhermina_status(request: Request):
 async def get_luneta_insights(
     request: Request,
     period: Optional[str] = Query(None, description="Formato YYYY-MM, ex: 2026-08"),
-    force_refresh: bool = Query(False, description="Força reanálise com Gemini 3.7 Flash"),
+    force_refresh: bool = Query(False, description="Força reanálise com Gemini 3.8 Flash"),
     target_date: Optional[str] = Query(None, description="Formato YYYY-MM-DD"),
     session: Session = Depends(get_tenant_db_sync),
 ) -> Dict[str, Any]:
     """
     Retorna o diagnóstico da Luneta.
     Por padrão busca o relatório salvo no banco (8h da manhã).
-    Se force_refresh=True, gera um novo diagnóstico na hora com Gemini 3.7 Flash.
+    Se force_refresh=True, gera um novo diagnóstico na hora com Gemini 3.8 Flash.
     """
     company_id = request.state.company["id"]
     

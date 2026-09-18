@@ -68,7 +68,7 @@ function CostInput({ label, value, onChange }: { label: string; value: number; o
                     onChange={handleChange}
                     onFocus={() => setIsFocused(true)}
                     onBlur={handleBlur}
-                    className="w-32 h-9 text-right font-mono tabular-nums text-sm border-slate-200 focus-visible:ring-1 focus-visible:ring-slate-300 focus-visible:border-slate-300 transition-all"
+                    className="w-32 h-8 text-right font-mono tabular-nums text-xs border-slate-200 dark:border-border focus-visible:ring-1 focus-visible:ring-slate-300 focus-visible:border-slate-300 transition-all"
                 />
             </div>
         </div>
@@ -227,7 +227,7 @@ export function OperationPrecoDefinitivo({ operationId, operation }: Props) {
                                             setData({ ...data, dynamic_costs: newDict });
                                         }}
                                         placeholder="Nome do Custo"
-                                        className="w-full sm:w-1/2 h-9 text-sm border-slate-200"
+                                        className="w-full sm:w-1/2 h-8 text-xs border-slate-200 dark:border-border"
                                     />
                                     <div className="relative w-full sm:w-1/3">
                                         <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400 text-xs font-semibold">R$</span>
@@ -239,7 +239,7 @@ export function OperationPrecoDefinitivo({ operationId, operation }: Props) {
                                                 setData({ ...data, dynamic_costs: newDict });
                                             }}
                                             onFocus={(e) => e.target.select()}
-                                            className="w-full h-9 pl-8 pr-3 text-sm text-right font-mono border-slate-200"
+                                            className="w-full h-8 pl-8 pr-3 text-xs text-right font-mono border-slate-200 dark:border-border"
                                             step="0.01"
                                             placeholder="0.00"
                                         />
@@ -247,7 +247,7 @@ export function OperationPrecoDefinitivo({ operationId, operation }: Props) {
                                     <Button 
                                         variant="ghost" 
                                         size="icon"
-                                        className="h-9 w-9 text-slate-400 hover:text-red-500 hover:bg-red-50"
+                                        className="h-8 w-8 text-slate-400 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-950/30"
                                         onClick={() => {
                                             const newDict = { ...data.dynamic_costs };
                                             delete newDict[key];
@@ -260,13 +260,14 @@ export function OperationPrecoDefinitivo({ operationId, operation }: Props) {
                             ))}
                             <Button 
                                 variant="outline" 
-                                className="w-full h-9 border-dashed text-slate-500 hover:text-slate-800"
+                                size="sm"
+                                className="w-full h-8 border-dashed text-xs text-slate-500 hover:text-slate-800 dark:hover:text-foreground cursor-pointer"
                                 onClick={() => {
                                     const newDict = { ...data.dynamic_costs, [`Novo Custo ${Object.keys(data.dynamic_costs || {}).length + 1}`]: 0 };
                                     setData({ ...data, dynamic_costs: newDict });
                                 }}
                             >
-                                <Plus className="w-4 h-4 mr-2" />
+                                <Plus className="w-3.5 h-3.5 mr-1.5" />
                                 Adicionar Custo
                             </Button>
                         </CardContent>
@@ -290,7 +291,7 @@ export function OperationPrecoDefinitivo({ operationId, operation }: Props) {
                                     value={data.inmetro_name || ''}
                                     onChange={(e) => update('inmetro_name', e.target.value)}
                                     placeholder="Nome..."
-                                    className="w-32 h-9 text-sm border-slate-200 focus-visible:ring-1 focus-visible:ring-slate-300 transition-all"
+                                    className="w-32 h-8 text-xs border-slate-200 dark:border-border focus-visible:ring-1 focus-visible:ring-slate-300 transition-all"
                                 />
                             </div>
                             <CostInput label="Valor" value={data.inmetro_value || 0} onChange={(v) => update('inmetro_value', v)} />
