@@ -58,7 +58,9 @@ class AmazonProcessor(MarketplaceProcessor):
             ]
 
             if filename.lower().endswith(('.xlsx', '.xls')):
-                df_raw = pd.read_excel(io.BytesIO(file_bytes), header=None)
+                df_raw = self._read_excel_bytes(file_bytes, header=None)
+                if df_raw is None or df_raw.empty:
+                    return None
                 header_idx = -1
                 for i in range(min(30, len(df_raw))):
                     row_text = " ".join([str(val).lower() for val in df_raw.iloc[i] if pd.notna(val)])
@@ -69,9 +71,10 @@ class AmazonProcessor(MarketplaceProcessor):
                         break
                 
                 if header_idx != -1:
-                    df = pd.read_excel(io.BytesIO(file_bytes), header=header_idx)
-                    df.columns = [str(c).replace('"', '').strip() for c in df.columns]
-                    return df
+                    df = self._read_excel_bytes(file_bytes, header=header_idx)
+                    if df is not None:
+                        df.columns = [str(c).replace('"', '').strip().lower() for c in df.columns]
+                        return df
                 return None
 
             # Fallback for CSV
@@ -87,7 +90,10 @@ class AmazonProcessor(MarketplaceProcessor):
                     break
 
             if header_idx == -1:
-                return self._read_csv_bytes(file_bytes)
+                df = self._read_csv_bytes(file_bytes)
+                if df is not None:
+                    df.columns = [str(c).replace('"', '').strip().lower() for c in df.columns]
+                return df
 
             csv_data = "\n".join(line.rstrip(";") for line in lines[header_idx:])
             df = pd.read_csv(
@@ -97,19 +103,21 @@ class AmazonProcessor(MarketplaceProcessor):
                 engine='python',
                 on_bad_lines='skip'
             )
-            # Limpa quotes residuais nos nomes das colunas
-            df.columns = [c.replace('"', '').strip() for c in df.columns]
+            # Limpa quotes residuais nos nomes das colunas e padroniza para minusculo
+            df.columns = [c.replace('"', '').strip().lower() for c in df.columns]
             return df
         except Exception:
             return None
 
     def _filter_cancelations(self) -> None:
-        # Amazon: filtrar por tipo de transacao
+        # Amazon: padroniza colunas para minusculo e filtra por tipo de transacao
+        self.df.columns = [str(c).strip().lower() for c in self.df.columns]
         if "tipo" in self.df.columns:
-            self.df = self.df[self.df["tipo"].isin(TIPOS_MANTER)]
+            tipos_manter_lower = [t.lower() for t in TIPOS_MANTER]
+            self.df = self.df[self.df["tipo"].astype(str).str.lower().isin(tipos_manter_lower)]
         if "descrição" in self.df.columns:
             self.df = self.df[
-                ~self.df["descrição"].str.contains("Estorno do frete", case=False, na=False)
+                ~self.df["descrição"].astype(str).str.contains("Estorno do frete", case=False, na=False)
             ]
 
     def _custom_preprocessing(self) -> None:
@@ -183,7 +191,7 @@ class AmazonProcessor(MarketplaceProcessor):
             'tarifas de venda', 'selling-fees',
             'vendas do produto', 'product-sales',
             'descontos promocionais', 'promotional-discounts',
-            'outro', 'other'
+            'outro', 'other', 'outros'
         ]
         for col in cols_valor:
             self._clean_numeric_col(col)
@@ -208,14 +216,14 @@ class AmazonProcessor(MarketplaceProcessor):
         ])
         
         self.df["custo_operacional"] = self.df["comissoes"] + self.df["frete"]
-        self.df["lucro_liquido"] = self.df["faturamento"] + self.df["custo_operacional"] + _get_sum(['outro', 'other'])
+        self.df["lucro_liquido"] = self.df["faturamento"] + self.df["custo_operacional"] + _get_sum(['outro', 'other', 'outros'])
 
         # Adaptação para o banco de dados: transformar as taxas (negativas) em custos (positivos)
         self.df["frete"] = -self.df["frete"]
         self.df["comissoes"] = -self.df["comissoes"]
 
         if "Status" in self.df.columns:
-            self.df["contagem_pedidos"] = (self.df["Status"] == "Pedido").astype(int)
+            self.df["contagem_pedidos"] = (self.df["Status"].astype(str).str.lower() == "pedido").astype(int)
         else:
             self.df["contagem_pedidos"] = 0
 

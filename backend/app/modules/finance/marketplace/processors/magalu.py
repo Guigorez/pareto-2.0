@@ -34,13 +34,10 @@ class MagaluProcessor(MarketplaceProcessor):
         if df is not None and not df.empty:
             return df
 
-        try:
-            return pd.read_csv(io.BytesIO(file_bytes), encoding="utf-8", sep=",")
-        except Exception:
-            try:
-                return pd.read_csv(io.BytesIO(file_bytes), encoding="latin-1", sep=";")
-            except Exception:
-                return None
+        df_csv = self._read_csv_bytes(file_bytes, sep=",", encoding="utf-8")
+        if df_csv is not None and not df_csv.empty:
+            return df_csv
+        return self._read_csv_bytes(file_bytes, sep=";", encoding="latin-1")
 
     def _custom_preprocessing(self) -> None:
         def normalize_col(c: str) -> str:

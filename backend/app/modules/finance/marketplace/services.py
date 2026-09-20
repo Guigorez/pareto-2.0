@@ -198,9 +198,13 @@ class MarketplaceService:
                     continue
         else:
             try:
-                df = pd.read_excel(io.BytesIO(file_bytes), nrows=15)
+                import polars as pl
+                df = pl.read_excel(io.BytesIO(file_bytes), read_options={"n_rows": 15}).to_pandas()
             except Exception:
-                pass
+                try:
+                    df = pd.read_excel(io.BytesIO(file_bytes), nrows=15)
+                except Exception:
+                    pass
 
         if df is None:
             raise ValueError("Falha ao ler o cabeçalho do arquivo. Verifique se é um CSV ou Excel válido.")
@@ -313,11 +317,12 @@ class MarketplaceService:
         session.add(upload)
         await session.flush()  # garante upload.id antes de inserir records
 
-        # Persiste cada linha
+        # Persiste cada linha de forma otimizada em lote
         records_db: List[MarketplaceSalesRecord] = []
         records_schema: List[MarketplaceSalesRecordSchema] = []
 
-        for _, row in df.iterrows():
+        rows_dict = df.to_dict(orient="records")
+        for row in rows_dict:
             rec = MarketplaceSalesRecord(
                 upload_id=upload.id,  # type: ignore[arg-type]
                 company_id=company_id,
@@ -335,7 +340,6 @@ class MarketplaceService:
                 ano=_safe_int(row.get("ano")) or None,
                 empresa_tag=str(row.get("empresa_tag", "")),
             )
-            session.add(rec)
             records_db.append(rec)
 
             records_schema.append(
@@ -355,6 +359,9 @@ class MarketplaceService:
                     marketplace=marketplace,
                 )
             )
+
+        if records_db:
+            session.add_all(records_db)
 
         await session.commit()
         await session.refresh(upload)

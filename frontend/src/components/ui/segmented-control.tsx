@@ -26,24 +26,24 @@ export interface SegmentedControlProps<T extends string = string> {
 
 const sizeStyles = {
   xs: {
-    container: "h-7 p-0.5 rounded-lg text-[11px]",
+    container: "h-7 p-0.5 rounded-lg text-[11px] gap-0.5",
     item: "px-2 py-0.5 rounded-md text-[11px] gap-1",
-    icon: "w-3 h-3",
+    icon: "size-3",
   },
   sm: {
-    container: "h-8 p-1 rounded-lg text-xs",
-    item: "px-2.5 py-1 rounded-md text-xs gap-1.5",
-    icon: "w-3.5 h-3.5",
+    container: "p-1 rounded-lg text-xs gap-1",
+    item: "px-2.5 py-1 rounded-md text-xs gap-1.5 md:h-7.5",
+    icon: "size-3.5",
   },
   md: {
-    container: "h-9 p-1 rounded-xl text-xs",
-    item: "px-3 py-1.5 rounded-lg text-xs gap-2",
-    icon: "w-4 h-4",
+    container: "p-1 rounded-lg text-xs gap-1",
+    item: "px-3 py-1.5 rounded-md text-xs gap-2 md:h-8",
+    icon: "size-3.5",
   },
   lg: {
-    container: "h-10 p-1.5 rounded-xl text-sm",
+    container: "p-1.5 rounded-xl text-sm gap-1.5",
     item: "px-4 py-2 rounded-lg text-sm gap-2",
-    icon: "w-4 h-4",
+    icon: "size-4",
   },
 }
 
@@ -70,7 +70,7 @@ export function SegmentedControl<T extends string = string>({
       data-size={size}
       aria-orientation="horizontal"
       className={cn(
-        "inline-flex items-center bg-muted/40 border border-border/80 text-muted-foreground select-none relative",
+        "inline-flex items-center gap-1 rounded-lg border border-border bg-muted/40 p-1 text-muted-foreground select-none relative shadow-2xs",
         fullWidth ? "w-full" : "w-fit",
         disabled && "opacity-50 pointer-events-none",
         currentSize.container,
@@ -95,7 +95,7 @@ export function SegmentedControl<T extends string = string>({
               }
             }}
             className={cn(
-              "relative z-10 inline-flex items-center justify-center font-medium transition-colors cursor-pointer outline-hidden whitespace-nowrap",
+              "relative z-10 inline-flex items-center justify-center font-medium transition-colors cursor-pointer outline-hidden whitespace-nowrap rounded-md",
               fullWidth && "flex-1",
               isSelected
                 ? "text-foreground font-semibold"
@@ -114,7 +114,7 @@ export function SegmentedControl<T extends string = string>({
                     ? { duration: 0 }
                     : { type: "spring", stiffness: 450, damping: 35, mass: 0.8 }
                 }
-                className="absolute inset-0 z-[-1] rounded-[inherit] bg-card"
+                className="absolute inset-0 z-[-1] rounded-[inherit] bg-card shadow-2xs"
               />
             )}
 

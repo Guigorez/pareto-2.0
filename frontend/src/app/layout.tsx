@@ -10,6 +10,7 @@ import { PresenceProvider } from "@/context/PresenceContext";
 import MainLayoutWrapper from "@/components/layout/MainLayoutWrapper";
 
 import { CommandPaletteProvider } from "@/providers/CommandPaletteProvider";
+import { SandboxProvider } from "@/providers/SandboxProvider";
 import { cn } from "@/lib/utils";
 import Script from "next/script";
 import { ClerkProvider } from '@clerk/nextjs'
@@ -100,9 +101,11 @@ export default function RootLayout({
                   <UserProvider>
                     <PresenceProvider>
                       <CommandPaletteProvider>
-                        <MainLayoutWrapper>
-                          {children}
-                        </MainLayoutWrapper>
+                        <SandboxProvider>
+                          <MainLayoutWrapper>
+                            {children}
+                          </MainLayoutWrapper>
+                        </SandboxProvider>
                       </CommandPaletteProvider>
                       <Toaster />
                     </PresenceProvider>

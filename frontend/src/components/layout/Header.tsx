@@ -13,6 +13,7 @@ import {
   Settings, 
 } from "lucide-react"
 import { NotificationMenu } from "./NotificationMenu"
+import { SandboxMenu } from "./SandboxMenu"
 import { ThemeCustomizer } from "./ThemeCustomizer"
 import { MarketSourcingHeaderTicker } from "./MarketSourcingHeaderTicker"
 import { OnlineUsersPresence } from "./OnlineUsersPresence"
@@ -128,6 +129,13 @@ export function Header() {
 
         {/* Online Members (Teams-style Facepile) */}
         <OnlineUsersPresence />
+
+        <div className="hidden md:block h-4 w-px bg-border/60 mx-0.5" />
+
+        {/* Sandbox Test Mode Trigger */}
+        <div className="hidden md:block">
+          <SandboxMenu />
+        </div>
 
         {/* Notifications */}
         <NotificationMenu />

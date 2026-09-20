@@ -1,6 +1,8 @@
 "use client"
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
+import { useSandbox } from "@/providers/SandboxProvider"
+import { getSandboxWorkItems } from "@/data/sandbox-data"
 
 import {
   blockWorkItem,
@@ -58,10 +60,20 @@ function invalidateWorkItemContext(queryClient: ReturnType<typeof useQueryClient
 }
 
 export function useWorkItems() {
+  const { scenario } = useSandbox()
+
   return useQuery({
-    queryKey: WORK_ITEMS_QUERY_KEY,
-    queryFn: fetchWorkItems,
-    staleTime: 30_000,
+    queryKey: [...WORK_ITEMS_QUERY_KEY, scenario],
+    queryFn: async () => {
+      if (scenario === "skeleton") {
+        return new Promise<WorkItem[]>(() => {})
+      }
+      if (scenario !== "off") {
+        return getSandboxWorkItems(scenario)
+      }
+      return fetchWorkItems()
+    },
+    staleTime: scenario !== "off" ? Infinity : 30_000,
   })
 }
 

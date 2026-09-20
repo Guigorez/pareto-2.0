@@ -31,8 +31,10 @@ import { PageHeader } from "@/components/layout/page/PageHeader";
 import { KpiCard, KpiGrid } from "@/components/layout/page/KpiCard";
 import { TagBadge } from "@/components/ui/tag-badge";
 
-const formatCurrency = (value: number) => {
-    return new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(value);
+const formatCurrency = (value: number | string | null | undefined) => {
+    const num = typeof value === "number" ? value : parseFloat(String(value ?? 0));
+    const safeNum = Number.isFinite(num) ? num : 0;
+    return new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(safeNum);
 };
 
 export default function FinancePostingsPage() {
@@ -114,26 +116,27 @@ export default function FinancePostingsPage() {
         monthPostings.forEach((p) => {
             const dueDate = p.due_date ? new Date(p.due_date + "T00:00:00") : null;
             const isOverdue = dueDate && !isNaN(dueDate.getTime()) && isBefore(dueDate, today) && p.status !== "paid";
+            const amount = typeof p.amount === "number" ? p.amount : (parseFloat(String(p.amount)) || 0);
 
             if (p.type === "payable") {
-                totalPayableAmount += p.amount;
+                totalPayableAmount += amount;
                 if (p.status === "paid") {
-                    paidPayablesAmount += p.amount;
+                    paidPayablesAmount += amount;
                 } else {
-                    pendingPayablesAmount += p.amount;
+                    pendingPayablesAmount += amount;
                     pendingPayablesCount++;
                     if (isOverdue) {
-                        overduePayablesAmount += p.amount;
+                        overduePayablesAmount += amount;
                         overduePayablesCount++;
                     }
                 }
             } else if (p.type === "receivable") {
-                totalReceivableAmount += p.amount;
+                totalReceivableAmount += amount;
                 if (p.status === "paid") {
-                    paidReceivablesAmount += p.amount;
+                    paidReceivablesAmount += amount;
                     paidReceivablesCount++;
                 } else {
-                    pendingReceivablesAmount += p.amount;
+                    pendingReceivablesAmount += amount;
                     pendingReceivablesCount++;
                 }
             }
@@ -395,9 +398,9 @@ export default function FinancePostingsPage() {
                 />
                 <KpiCard
                     title="Resultado operacional"
-                    value={`${stats.netOperatingResult >= 0 ? '+' : ''}${formatCurrency(stats.netOperatingResult)}`}
-                    numericValue={stats.netOperatingResult}
-                    prefix={stats.netOperatingResult >= 0 ? "+R$ " : "R$ "}
+                    value={`${stats.netOperatingResult > 0 ? '+' : stats.netOperatingResult < 0 ? '-' : ''}${formatCurrency(Math.abs(stats.netOperatingResult))}`}
+                    numericValue={Math.abs(stats.netOperatingResult)}
+                    prefix={stats.netOperatingResult > 0 ? "+R$ " : stats.netOperatingResult < 0 ? "-R$ " : "R$ "}
                     decimals={2}
                     subtitle="Entradas vs. saídas do período"
                     badge={<TagBadge color={stats.netOperatingResult >= 0 ? "#059669" : "#f43f5e"} className="font-semibold">{stats.netOperatingResult >= 0 ? <TrendingUp className="size-3" /> : <TrendingDown className="size-3" />}{stats.netOperatingResult >= 0 ? 'Superávit' : 'Déficit'}</TagBadge>}

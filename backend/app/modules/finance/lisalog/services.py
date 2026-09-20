@@ -67,6 +67,21 @@ def _parse_br_decimal(raw: str) -> Decimal:
 
 
 def _extract_pdf_text(file_bytes: bytes) -> str:
+    # 1. Fast-Path com PyMuPDF (fitz): alta performance nativa em memória (~4ms)
+    try:
+        try:
+            import pymupdf as fitz
+        except ImportError:
+            import fitz
+        doc = fitz.open(stream=file_bytes, filetype="pdf")
+        pages_text = [page.get_text() or "" for page in doc]
+        text = "\n".join(pages_text).strip()
+        if text:
+            return text
+    except Exception:
+        pass
+
+    # 2. Fallback secundário com pypdf
     try:
         from pypdf import PdfReader  # type: ignore
 
@@ -78,8 +93,7 @@ def _extract_pdf_text(file_bytes: bytes) -> str:
     except Exception:
         pass
 
-    # Fallback parser sem dependencias externas:
-    # extrai tokens textuais de streams flate e tenta recompor um texto util.
+    # 3. Fallback legado para streams comprimidos
     try:
         fallback = _extract_text_from_pdf_streams(file_bytes)
         if fallback and "SERV" in fallback.upper():
@@ -91,7 +105,7 @@ def _extract_pdf_text(file_bytes: bytes) -> str:
     if "SERV" not in raw_text.upper():
         raise RuntimeError(
             "Nao foi possivel extrair texto do PDF. "
-            "Instale o parser de PDF no backend (pip install pypdf) ou use um PDF com texto selecionavel."
+            "Instale o parser de PDF no backend (pip install PyMuPDF) ou use um PDF com texto selecionavel."
         )
     return raw_text
 

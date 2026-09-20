@@ -53,22 +53,31 @@ export async function downloadFile(url: string, filename: string) {
     }
 }
 
-export const formatCurrency = (value: number) =>
-  new Intl.NumberFormat('pt-BR', { 
+export const formatCurrency = (value: number | string | null | undefined) => {
+  const num = typeof value === 'number' ? value : parseFloat(String(value ?? 0));
+  const safeNum = Number.isFinite(num) ? num : 0;
+  return new Intl.NumberFormat('pt-BR', { 
     style: 'currency', 
     currency: 'BRL', 
     minimumFractionDigits: 2,
     maximumFractionDigits: 2 
-  }).format(value ?? 0)
+  }).format(safeNum);
+};
 
-export const formatCurrencyWithCents = formatCurrency
+export const formatCurrencyWithCents = formatCurrency;
 
-export const formatNumber = (value: number) =>
-  new Intl.NumberFormat('pt-BR').format(value ?? 0)
+export const formatNumber = (value: number | string | null | undefined) => {
+  const num = typeof value === 'number' ? value : parseFloat(String(value ?? 0));
+  const safeNum = Number.isFinite(num) ? num : 0;
+  return new Intl.NumberFormat('pt-BR').format(safeNum);
+};
 
-export const formatPercent = (value: number) =>
-  new Intl.NumberFormat('pt-BR', {
+export const formatPercent = (value: number | string | null | undefined) => {
+  const num = typeof value === 'number' ? value : parseFloat(String(value ?? 0));
+  const safeNum = Number.isFinite(num) ? num : 0;
+  return new Intl.NumberFormat('pt-BR', {
     style: 'percent',
     minimumFractionDigits: 1,
     maximumFractionDigits: 1
-  }).format(value / 100) // Assuming the input is a percentage like 15.5 meaning 15.5%
+  }).format(safeNum / 100);
+};

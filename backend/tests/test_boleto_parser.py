@@ -84,3 +84,126 @@ def test_extrair_linhas_digitaveis_do_texto():
 
     beneficiario = extrair_beneficiario(texto)
     assert beneficiario == "ACME SERVICOS E PRODUTOS LTDA"
+
+
+def test_extrair_dados_boleto_de_pdf_digital():
+    from pathlib import Path
+    from app.modules.finance.boleto_parser import extrair_dados_boleto_de_pdf
+
+    caminho = Path("boletos_teste/boleto_amostra_itau.pdf")
+    if caminho.exists():
+        pdf_bytes = caminho.read_bytes()
+        res = extrair_dados_boleto_de_pdf(pdf_bytes)
+        assert res is not None
+        assert res["bank_code"] == "341"
+        assert res["amount"] == 125.0
+        assert res["is_valid"] is True
+
+
+def test_extrair_dados_boleto_de_pdf_scanned():
+    from pathlib import Path
+    from app.modules.finance.boleto_parser import extrair_dados_boleto_de_pdf
+
+    caminho = Path("boletos_teste/011504_boleto_20260903142559.pdf")
+    if caminho.exists():
+        pdf_bytes = caminho.read_bytes()
+        res = extrair_dados_boleto_de_pdf(pdf_bytes)
+        assert res is not None
+        assert res["bank_code"] == "341"
+        assert res["amount"] == 20827.48
+        assert res["is_valid"] is True
+        assert res.get("optical_verified") is True
+
+
+def test_extrair_dados_boleto_de_imagem():
+    from pathlib import Path
+    import fitz
+    from app.modules.finance.boleto_parser import extrair_dados_boleto_de_imagem
+
+    caminho = Path("boletos_teste/boleto_amostra_itau.pdf")
+    if caminho.exists():
+        doc = fitz.open(caminho)
+        pix = doc[0].get_pixmap(matrix=fitz.Matrix(2.0, 2.0))
+        img_bytes = pix.tobytes("png")
+
+        res = extrair_dados_boleto_de_imagem(img_bytes)
+        assert res is not None
+        assert res["bank_code"] == "341"
+        assert res["amount"] == 125.0
+        assert res["is_valid"] is True
+        assert res.get("optical_verified") is True
+
+
+def test_extrair_todos_boletos_de_pdf():
+    from pathlib import Path
+    from app.modules.finance.boleto_parser import extrair_todos_boletos_de_pdf
+
+    caminho = Path("boletos_teste/DOCS FECHAMENTO 26J090-DA (1).pdf")
+    if caminho.exists():
+        pdf_bytes = caminho.read_bytes()
+        todos = extrair_todos_boletos_de_pdf(pdf_bytes)
+        assert len(todos) >= 5
+        for b in todos:
+            assert b["is_valid"] is True
+
+
+def test_extrair_dados_boleto_novoon_confialtiva():
+    """Valida que o boleto da Novoon extrai a Razão Social real (CONFIALTIVA) e não o endereço."""
+    from pathlib import Path
+    from app.modules.finance.boleto_parser import extrair_dados_boleto_de_pdf
+
+    caminho = Path("boletos_teste/CLI838278_NOVOON COMERCIO VAREJISTA DE ELETRODOMESTICOS LTDA_ADM000002_REF092026.pdf")
+    if caminho.exists():
+        pdf_bytes = caminho.read_bytes()
+        res = extrair_dados_boleto_de_pdf(pdf_bytes)
+        assert res is not None
+        assert res["beneficiary"] == "CONFIALTIVA CONSULTORES ASSOC SS LTDA"
+        assert res["cnpj"] == "05.314.926/0001-75"
+        assert res["payer_name"] == "NOVOON COMERCIO VAREJISTA DE ELETRODOMESTICOS LTDA"
+        assert res["payer_cnpj"] == "55.842.202/0002-53"
+        assert res["amount"] == 320.0
+        assert res["due_date"] == "2026-09-17"
+
+
+def test_beneficiario_nunca_retorna_endereco():
+    """Garante que linhas com logradouros, CEP ou padrão de endereço nunca sejam tratadas como Beneficiário."""
+    from app.modules.finance.boleto_parser import extrair_beneficiario
+
+    texto = """
+    Beneficiário
+    Rua RUA MONSENHOR CELSO, 154 - 4 ANDAR - CENTRO - 80.010-150 - Curitiba / PR
+    Agência / Código do Beneficiário: 1234/5678
+    """
+    assert extrair_beneficiario(texto) is None
+
+
+def test_motor_nativo_rust_aceleracao():
+    """Valida a aceleração em Rust nativo (DLL C-ABI) em nível de CPU."""
+    from pathlib import Path
+    from app.modules.finance.boleto_parser import extrair_com_motor_rust
+
+    # 1. Novoon / Confialtiva
+    novoon_path = Path("boletos_teste/CLI838278_NOVOON COMERCIO VAREJISTA DE ELETRODOMESTICOS LTDA_ADM000002_REF092026.pdf")
+    if novoon_path.exists():
+        res = extrair_com_motor_rust(novoon_path.read_bytes())
+        assert res is not None
+        assert res["rust_accelerated"] is True
+        assert res["beneficiary"] == "CONFIALTIVA CONSULTORES ASSOC SS LTDA"
+        assert res["cnpj"] == "05.314.926/0001-75"
+        assert res["amount"] == 320.0
+        assert res["due_date"] == "2026-09-17"
+        assert res["execution_time_us"] > 0
+
+    # 2. Santander
+    santander_path = Path("boletos_teste/Boleto_007725.pdf")
+    if santander_path.exists():
+        res = extrair_com_motor_rust(santander_path.read_bytes())
+        assert res is not None
+        assert res["rust_accelerated"] is True
+        assert res["bank_code"] == "033"
+        assert res["bank_name"] == "Santander"
+        assert res["beneficiary"] == "AMBAR X SOFTWARE LTDA EPP"
+        assert res["cnpj"] == "17.845.837/0001-34"
+        assert res["amount"] == 1002.0
+        assert res["due_date"] == "2026-09-05"
+

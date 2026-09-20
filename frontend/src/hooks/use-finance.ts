@@ -34,6 +34,17 @@ export const dreSubcategoryKeys = {
     lists: () => [...dreSubcategoryKeys.all, "list"] as const,
 };
 
+// --- Normalization helper ---
+export const normalizePosting = (p: any): FinancialPosting => {
+    if (!p) return p;
+    return {
+        ...p,
+        amount: typeof p.amount === "number" ? p.amount : (parseFloat(String(p.amount)) || 0),
+        fines: p.fines != null ? (typeof p.fines === "number" ? p.fines : (parseFloat(String(p.fines)) || 0)) : 0,
+        interest: p.interest != null ? (typeof p.interest === "number" ? p.interest : (parseFloat(String(p.interest)) || 0)) : 0,
+    };
+};
+
 // --- API Functions ---
 const fetchPostings = async (filters: PostingFilters) => {
     const params = new URLSearchParams();
@@ -46,17 +57,17 @@ const fetchPostings = async (filters: PostingFilters) => {
     if (filters.limit) params.append("limit", filters.limit.toString());
 
     const { data } = await api.get<FinancialPosting[]>("/finance/postings", { params });
-    return data;
+    return (data || []).map(normalizePosting);
 };
 
 const fetchPosting = async (id: number) => {
     const { data } = await api.get<FinancialPosting>(`/finance/postings/${id}`);
-    return data;
+    return data ? normalizePosting(data) : data;
 };
 
 const createPosting = async (posting: PostingCreate) => {
     const { data } = await api.post<FinancialPosting>("/finance/postings", posting);
-    return data;
+    return data ? normalizePosting(data) : data;
 };
 
 const updatePosting = async ({ id, data }: { id: number; data: PostingUpdate }) => {
@@ -64,7 +75,7 @@ const updatePosting = async ({ id, data }: { id: number; data: PostingUpdate }) 
         `/finance/postings/${id}`,
         data
     );
-    return updated;
+    return updated ? normalizePosting(updated) : updated;
 };
 
 const deletePosting = async (id: number) => {

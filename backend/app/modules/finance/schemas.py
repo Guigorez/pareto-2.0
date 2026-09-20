@@ -184,6 +184,8 @@ class BoletoData(BaseModel):
     amount: Decimal = Decimal("0.0")
     beneficiary: Optional[str] = None
     cnpj: Optional[str] = None
+    payer_name: Optional[str] = None
+    payer_cnpj: Optional[str] = None
     is_valid: bool = True
 
 
