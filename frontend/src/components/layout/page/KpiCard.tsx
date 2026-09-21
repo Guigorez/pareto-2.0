@@ -119,27 +119,32 @@ export function KpiCard({
         }
 
         if (numericValue !== undefined) {
-            return (
-                <NumberTicker
-                    value={numericValue}
-                    decimals={decimals ?? 0}
-                    prefix={prefix}
-                    suffix={suffix}
-                    duration={duration}
-                />
-            )
+            const num = typeof numericValue === 'number' ? numericValue : parseFloat(String(numericValue));
+            if (Number.isFinite(num)) {
+                return (
+                    <NumberTicker
+                        value={num}
+                        decimals={decimals ?? 0}
+                        prefix={prefix}
+                        suffix={suffix}
+                        duration={duration}
+                    />
+                )
+            }
         }
 
         if (typeof value === 'number') {
-            return (
-                <NumberTicker
-                    value={value}
-                    decimals={decimals ?? 0}
-                    prefix={prefix}
-                    suffix={suffix}
-                    duration={duration}
-                />
-            )
+            if (Number.isFinite(value)) {
+                return (
+                    <NumberTicker
+                        value={value}
+                        decimals={decimals ?? 0}
+                        prefix={prefix}
+                        suffix={suffix}
+                        duration={duration}
+                    />
+                )
+            }
         }
 
         if (typeof value === 'string') {

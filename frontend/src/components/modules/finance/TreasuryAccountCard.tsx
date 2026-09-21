@@ -6,19 +6,9 @@ import Link from "next/link";
 import { Plus, DollarSign, Edit2, Landmark } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import type { BankAccount } from "@/types/finance";
 
-export interface BankAccount {
-  id: number;
-  bankId?: string;
-  bankName: string;
-  accountNumber: string;
-  balance: number;
-  color: string;
-  logo: string;
-  logoUrl?: string;
-  brand?: string;
-  description?: string;
-}
+export type { BankAccount };
 
 interface TreasuryAccountCardProps {
   accounts: BankAccount[];

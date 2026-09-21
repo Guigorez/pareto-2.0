@@ -17,6 +17,7 @@ from app.modules.sales.product_filters import is_animoshop_company
 from .access import require_finance_capability
 from .boleto_parser import (
     decodificar_linha_digitavel,
+    extrair_dados_boleto_de_imagem,
     extrair_dados_boleto_de_pdf,
 )
 from .models import FinancialPosting, PostingStatus, PostingType
@@ -770,6 +771,11 @@ async def parse_boleto(
             parsed_boleto_dict = extrair_dados_boleto_de_pdf(bytes(content_bytes))
         except Exception:
             parsed_boleto_dict = None
+    elif ext in {".png", ".jpg", ".jpeg"}:
+        try:
+            parsed_boleto_dict = extrair_dados_boleto_de_imagem(bytes(content_bytes))
+        except Exception:
+            parsed_boleto_dict = None
 
     if parsed_boleto_dict:
         boleto_data = BoletoData(
@@ -783,6 +789,8 @@ async def parse_boleto(
             amount=Decimal(str(parsed_boleto_dict.get("amount", 0.0))),
             beneficiary=parsed_boleto_dict.get("beneficiary"),
             cnpj=parsed_boleto_dict.get("cnpj"),
+            payer_name=parsed_boleto_dict.get("payer_name"),
+            payer_cnpj=parsed_boleto_dict.get("payer_cnpj"),
             is_valid=parsed_boleto_dict.get("is_valid", True),
         )
         return BoletoParseResponse(

@@ -18,6 +18,8 @@ env/
 .next/
 out/
 build/
+target/
+**/target/
 
 # Python
 __pycache__/

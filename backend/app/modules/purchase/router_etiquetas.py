@@ -50,13 +50,13 @@ async def exportar_etiquetas(request: Request, file: UploadFile = File(...), db:
     if df is None or df.empty:
         raise HTTPException(status_code=400, detail="Planilha vazia ou em formato incorreto.")
 
-    # Extrai os order_ids
-    order_ids = []
-    for _, row in df.iterrows():
-        oid = _safe_str(row.get("Id do Pedido Unificado") or row.get("order_id"))
-        if oid:
-            oid = oid.replace("LU-", "")
-            order_ids.append(oid)
+    # Extrai os order_ids de forma vetorizada
+    id_col = "Id do Pedido Unificado" if "Id do Pedido Unificado" in df.columns else ("order_id" if "order_id" in df.columns else None)
+    if id_col:
+        raw_ids = df[id_col].dropna().astype(str).str.strip()
+        order_ids = [oid.replace("LU-", "") for oid in raw_ids if oid and oid != "nan" and oid != "-"]
+    else:
+        order_ids = []
     
     all_order_ids = list(set(order_ids))
             

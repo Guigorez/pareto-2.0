@@ -4,6 +4,8 @@ import {
   useQueryClient,
 } from "@tanstack/react-query";
 import api from "@/services/api";
+import { useSandbox } from "@/providers/SandboxProvider";
+import { getSandboxAds } from "@/data/sandbox-data";
 
 export interface AdSpendEntry {
   id?: number;
@@ -227,14 +229,20 @@ export function useAdsSpend(filters: AdsFilters = {}) {
 export function useAdsDashboard(
   filters: { start_date?: string; end_date?: string } = {},
 ) {
+  const { scenario } = useSandbox();
   const params = new URLSearchParams();
   if (filters.start_date) params.append("start_date", filters.start_date);
   if (filters.end_date) params.append("end_date", filters.end_date);
 
   return useQuery({
-    queryKey: ["ads-dashboard", filters],
-    staleTime: 5 * 60 * 1000,
+    queryKey: ["ads-dashboard", scenario !== 'off' ? `sandbox-${scenario}` : filters],
+    staleTime: scenario !== 'off' ? Infinity : 5 * 60 * 1000,
     queryFn: async () => {
+      if (scenario === 'skeleton') {
+        return new Promise<AdsDashboardKPIs>(() => {});
+      }
+      if (scenario !== 'off') return getSandboxAds(scenario);
+
       const { data } = await api.get<AdsDashboardKPIs>(
         `/ads/dashboard?${params.toString()}`,
       );

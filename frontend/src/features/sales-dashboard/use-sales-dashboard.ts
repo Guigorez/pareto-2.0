@@ -1,6 +1,8 @@
 import { useQuery, keepPreviousData } from "@tanstack/react-query"
 import { format } from "date-fns"
 import api from "@/services/api"
+import { useSandbox } from "@/providers/SandboxProvider"
+import { getSandboxDashboard } from "@/data/sandbox-data"
 import { DashboardResponse } from "./types"
 
 export interface UseSalesDashboardParams {
@@ -15,6 +17,8 @@ export interface UseSalesDashboardParams {
 }
 
 export function useSalesDashboard(params: UseSalesDashboardParams) {
+    const { scenario } = useSandbox()
+
     const {
         startDate,
         endDate,
@@ -42,11 +46,19 @@ export function useSalesDashboard(params: UseSalesDashboardParams) {
     }
 
     const query = useQuery<DashboardResponse>({
-        queryKey: ["sales-dashboard-unified", serializedParams],
+        queryKey: ["sales-dashboard-unified", scenario !== "off" ? `sandbox-${scenario}` : serializedParams],
         enabled,
-        placeholderData: keepPreviousData,
-        staleTime: 60 * 1000,
+        placeholderData: scenario === "skeleton" ? undefined : keepPreviousData,
+        staleTime: scenario !== "off" ? Infinity : 60 * 1000,
         queryFn: async () => {
+            if (scenario === "skeleton") {
+                return new Promise<DashboardResponse>(() => {})
+            }
+
+            if (scenario !== "off") {
+                return getSandboxDashboard(scenario)
+            }
+
             const searchParams = new URLSearchParams({
                 start_date: startStr,
                 end_date: endStr,

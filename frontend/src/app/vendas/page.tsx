@@ -11,6 +11,7 @@ import { SalesDashboardSkeleton } from "@/components/skeletons/SalesDashboardSke
 import { SalesKpiGrid } from "@/components/modules/sales/SalesKpiGrid"
 import { SalesProductsTable } from "@/components/modules/sales/SalesProductsTable"
 import { useThemeCustomizer } from "@/providers/ThemeCustomizerProvider"
+import { useSandbox } from "@/providers/SandboxProvider"
 import { buildSalesChartSeries } from "@/lib/sales-chart-series"
 import { cn } from "@/lib/utils"
 
@@ -52,6 +53,7 @@ const SalesTrendChart = dynamic(
 
 export default function SalesPage() {
     const { chartPalette } = useThemeCustomizer()
+    const { scenario } = useSandbox()
 
     // Filters & Navigation State
     const [dateFilter, setDateFilter] = useState<PeriodPresetKey>("hoje")
@@ -263,7 +265,7 @@ export default function SalesPage() {
         return { stateSegments, cityItems }
     }, [data?.city_performance, chartPalette])
 
-    if (isLoading) {
+    if (isLoading || scenario === "skeleton") {
         return <SalesDashboardSkeleton />
     }
 

@@ -36,7 +36,8 @@ export function NumberTicker({
   const formatNumber = useCallback(
     (val: number): string => {
       if (format) return format(val);
-      return `${prefix}${val.toLocaleString("pt-BR", {
+      const safeVal = typeof val === 'number' && Number.isFinite(val) ? val : 0;
+      return `${prefix}${safeVal.toLocaleString("pt-BR", {
         minimumFractionDigits: decimals,
         maximumFractionDigits: decimals,
       })}${suffix}`;
@@ -48,15 +49,17 @@ export function NumberTicker({
     const el = spanRef.current;
     if (!el) return;
 
+    const safeTarget = typeof value === 'number' && Number.isFinite(value) ? value : 0;
+
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-      el.textContent = formatNumber(value);
-      prevValueRef.current = value;
+      el.textContent = formatNumber(safeTarget);
+      prevValueRef.current = safeTarget;
       return;
     }
 
-    const startValue = isFirstRender.current ? 0 : prevValueRef.current;
+    const startValue = isFirstRender.current ? 0 : (Number.isFinite(prevValueRef.current) ? prevValueRef.current : 0);
     isFirstRender.current = false;
-    const targetValue = value;
+    const targetValue = safeTarget;
     const diff = targetValue - startValue;
 
     if (diff === 0) {
