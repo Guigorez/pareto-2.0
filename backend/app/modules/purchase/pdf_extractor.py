@@ -141,6 +141,38 @@ def extract_import_costs_from_pdf(pdf_bytes: bytes) -> Dict[str, Any]:
     if not pdf_bytes:
         return {}
 
+    # 0. Fast-Path Nativo em Rust (sub-milissegundo, Zero GC, thread-safe)
+    try:
+        from app.core.rust_engine import extrair_fechamento_importacao_rust
+        res_rust = extrair_fechamento_importacao_rust(pdf_bytes)
+        if res_rust and res_rust.get("sucesso"):
+            return {
+                "ii_value": res_rust.get("ii_value", 0.0),
+                "ipi_value": res_rust.get("ipi_value", 0.0),
+                "pis_value": res_rust.get("pis_value", 0.0),
+                "cofins_value": res_rust.get("cofins_value", 0.0),
+                "icms_value": res_rust.get("icms_value", 0.0),
+                "freight_value": res_rust.get("freight_value", 0.0),
+                "insurance_value": res_rust.get("insurance_value", 0.0),
+                "storage_fee": res_rust.get("storage_fee", 0.0),
+                "freight_agent_fee": res_rust.get("freight_agent_fee", 0.0),
+                "customs_broker_fee": res_rust.get("customs_broker_fee", 0.0),
+                "merchant_marine_tax": res_rust.get("merchant_marine_tax", 0.0),
+                "siscomex_value": res_rust.get("siscomex_value", 0.0),
+                "li_licensing_fee": res_rust.get("li_licensing_fee", 0.0),
+                "exchange_rate": res_rust.get("exchange_rate", 1.0),
+                "thc_value": res_rust.get("thc_value", 0.0),
+                "process_number": res_rust.get("process_number"),
+                "di_number": res_rust.get("di_number"),
+                "invoice_number": res_rust.get("invoice_number"),
+                "ship_name": res_rust.get("ship_name"),
+                "closing_date": res_rust.get("closing_date"),
+                "importer": res_rust.get("importer"),
+                "page_found": res_rust.get("page_found", 1),
+            }
+    except Exception:
+        pass
+
     text = ""
     page_found = 0
 

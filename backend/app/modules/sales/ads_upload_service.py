@@ -93,55 +93,88 @@ class AdsUploadService:
         session: Session, company_id: int, file: UploadFile
     ) -> Dict[str, Any]:
         content = await file.read()
-        text = AdsUploadService._decode_csv(content)
-        reader = AdsUploadService._build_reader(text)
 
-        header_row = None
+        # 0. Fast-Path Nativo em Rust (sub-milissegundo, parsing vetorial sem GC)
         period_str = None
         rows_data: List[Dict[str, str]] = []
+        is_campaign = False
+        rust_ok = False
 
-        # Localiza o cabeçalho real da tabela após blocos de metadados
-        for row in reader:
-            if not row:
-                continue
+        try:
+            from app.core.rust_engine import extrair_shopee_ads_csv_rust
+            res_rust = extrair_shopee_ads_csv_rust(content)
+            if res_rust and res_rust.get("sucesso"):
+                period_str = res_rust.get("periodo")
+                is_campaign = bool(res_rust.get("is_campaign", False))
+                itens = res_rust.get("itens") or []
+                if itens:
+                    rows_data = [
+                        {
+                            "ID do produto": it["shopee_product_id"],
+                            "Nome do Anúncio": it["nome"],
+                            "Nome do Produto": it["nome"],
+                            "Status": it["status"],
+                            "Despesas": str(it["despesas"]),
+                            "Impressões": str(it["impressoes"]),
+                            "Cliques": str(it["cliques"]),
+                            "Itens Vendidos Diretos": str(it["conversoes"]),
+                            "Adições ao carrinho": str(it["add_to_cart"]),
+                            "Adicionar ao carrinho": str(it["add_to_cart"]),
+                        }
+                        for it in itens
+                    ]
+                    rust_ok = True
+        except Exception:
+            rust_ok = False
 
-            cleaned_row = [col.strip().lstrip("\ufeff") for col in row if col is not None]
-            if not cleaned_row:
-                continue
+        if not rust_ok:
+            text = AdsUploadService._decode_csv(content)
+            reader = AdsUploadService._build_reader(text)
 
-            first_col_norm = AdsUploadService._normalize_label(cleaned_row[0])
+            header_row = None
 
-            # Encontra o período no bloco de metadados
-            if first_col_norm == "periodo" and len(cleaned_row) > 1:
-                period_str = cleaned_row[1].strip()
-            elif first_col_norm.startswith("periodo") and ":" in cleaned_row[0]:
-                period_str = cleaned_row[0].split(":", 1)[1].strip()
+            # Localiza o cabeçalho real da tabela após blocos de metadados
+            for row in reader:
+                if not row:
+                    continue
 
-            normalized_cols = {
-                AdsUploadService._normalize_label(col)
-                for col in cleaned_row
-                if col.strip()
-            }
+                cleaned_row = [col.strip().lstrip("\ufeff") for col in row if col is not None]
+                if not cleaned_row:
+                    continue
 
-            # Detecção de cabeçalho: id do produto e nome do anúncio ou nome do produto
-            if "id do produto" in normalized_cols and ("nome do anuncio" in normalized_cols or "nome do produto" in normalized_cols):
-                header_row = cleaned_row
-                break
+                first_col_norm = AdsUploadService._normalize_label(cleaned_row[0])
 
-        if not header_row:
-            raise HTTPException(status_code=400, detail="Cabeçalho da tabela não encontrado no CSV.")
+                # Encontra o período no bloco de metadados
+                if first_col_norm == "periodo" and len(cleaned_row) > 1:
+                    period_str = cleaned_row[1].strip()
+                elif first_col_norm.startswith("periodo") and ":" in cleaned_row[0]:
+                    period_str = cleaned_row[0].split(":", 1)[1].strip()
 
-        # Detecta tipo do CSV: Campanha possui "Nome do Produto" mas NÃO "Nome do Anúncio"
-        normalized_header = {AdsUploadService._normalize_label(col) for col in header_row if col.strip()}
-        is_campaign = "nome do produto" in normalized_header and "nome do anuncio" not in normalized_header
+                normalized_cols = {
+                    AdsUploadService._normalize_label(col)
+                    for col in cleaned_row
+                    if col.strip()
+                }
 
-        for row in reader:
-            if not row:
-                continue
-            cleaned = [c.strip() if isinstance(c, str) else c for c in row]
-            if not cleaned or not str(cleaned[0]).strip():
-                continue
-            rows_data.append(dict(zip(header_row, cleaned)))
+                # Detecção de cabeçalho: id do produto e nome do anúncio ou nome do produto
+                if "id do produto" in normalized_cols and ("nome do anuncio" in normalized_cols or "nome do produto" in normalized_cols):
+                    header_row = cleaned_row
+                    break
+
+            if not header_row:
+                raise HTTPException(status_code=400, detail="Cabeçalho da tabela não encontrado no CSV.")
+
+            # Detecta tipo do CSV: Campanha possui "Nome do Produto" mas NÃO "Nome do Anúncio"
+            normalized_header = {AdsUploadService._normalize_label(col) for col in header_row if col.strip()}
+            is_campaign = "nome do produto" in normalized_header and "nome do anuncio" not in normalized_header
+
+            for row in reader:
+                if not row:
+                    continue
+                cleaned = [c.strip() if isinstance(c, str) else c for c in row]
+                if not cleaned or not str(cleaned[0]).strip():
+                    continue
+                rows_data.append(dict(zip(header_row, cleaned)))
 
         # Extrai target_date do período (formato padrão: "25/06/2026 - 25/06/2026")
         target_date = datetime.date.today()

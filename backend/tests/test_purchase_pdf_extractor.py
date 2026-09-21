@@ -1,7 +1,10 @@
 import time
 from pathlib import Path
 import pytest
-import fitz
+try:
+    import fitz
+except ImportError:
+    fitz = None
 
 from app.modules.purchase.pdf_extractor import (
     extract_import_costs_from_pdf,
@@ -60,6 +63,8 @@ def test_extract_import_costs_real_dossier():
 
 
 def test_extract_dynamic_page_discovery():
+    if fitz is None:
+        pytest.skip("PyMuPDF (fitz) não disponível no ambiente Python")
     # Cria um PDF sintético de 3 páginas:
     # Página 0: Capa / Sumário genérico sem custos
     # Página 1: Fechamento de Importação com custos reais
