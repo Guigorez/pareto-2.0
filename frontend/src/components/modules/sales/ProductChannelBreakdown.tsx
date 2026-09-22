@@ -299,7 +299,7 @@ function ChannelV1({
                                             )}
                                             {pixSubsidyAmount > 0 && (
                                                 <div className="flex justify-between py-0.5 text-muted-foreground hover:text-foreground transition-colors">
-                                                    <span>- Subsídio Pix <span className="text-[10px] opacity-75 ml-1">{pixSubsidyPct.toFixed(1)}%</span></span>
+                                                    <span>- Cupom / Subsídio <span className="text-[10px] opacity-75 ml-1">{pixSubsidyPct.toFixed(1)}%</span></span>
                                                     <span>R$ {formatCurrencyRaw(pixSubsidyAmount)}</span>
                                                 </div>
                                             )}

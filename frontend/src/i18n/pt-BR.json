@@ -127,7 +127,7 @@
       "minPrice": "Valor mínimo (R$)",
       "maxPrice": "Valor máximo (R$)",
       "fixedValue": "Valor fixo (R$)",
-      "pixSubsidy": "Subsídio Pix (%)",
+      "pixSubsidy": "Cupom / Subsídio (%)",
       "fallbackDesc": "A comissão base continua como fallback. Se o preço cair em alguma faixa avançada, a regra da faixa passa a valer.",
       "whatsappTemplate": "Template de WhatsApp (Lançamentos)",
       "whatsappDesc": "Personalize o modelo da mensagem copiada no resumo do lançamento financeiro.",
