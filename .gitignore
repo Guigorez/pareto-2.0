@@ -110,3 +110,7 @@ forecast-lab/.venv/
 forecast-lab/dataset*.json
 forecast-lab/results/
 forecast-lab/*.log
+
+# Test artifacts
+test-results/
+playwright-report/

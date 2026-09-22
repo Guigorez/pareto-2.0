@@ -195,6 +195,7 @@ def register_sqlmodel_metadata() -> None:
     import app.modules.organization.models  # noqa: F401
     import app.modules.audit.models  # noqa: F401
     import app.modules.workflow.models  # noqa: F401
+    import app.modules.home.models  # noqa: F401
 
     import app.core.company  # noqa: F401
 
@@ -387,6 +388,10 @@ async def init_db():
                 await conn.execute(text("CREATE INDEX IF NOT EXISTS ix_tasks_board_id ON tasks (board_id)"))
             except Exception:
                 pass
+            try:
+                await conn.execute(text('ALTER TABLE "user" ADD COLUMN IF NOT EXISTS is_active BOOLEAN DEFAULT TRUE'))
+            except Exception:
+                pass
 
         if settings.DATABASE_URL.startswith("sqlite"):
             await conn.execute(text("""
@@ -399,7 +404,8 @@ async def init_db():
                     "updatedAt" DATETIME,
                     role_id INTEGER,
                     image TEXT,
-                    nickname TEXT
+                    nickname TEXT,
+                    is_active BOOLEAN DEFAULT 1
                 )
             """))
 
