@@ -19,6 +19,7 @@ export const PERMISSIONS = {
   PAGE_FINANCE_POSTINGS: 'Financeiro / Lançamentos',
   PAGE_FINANCE_MARKETPLACE: 'Financeiro / Marketplaces',
   PAGE_FINANCE_LISALOG: 'Financeiro / Extrato LisaLog',
+  PAGE_FINANCE_DRE: 'Financeiro / DRE',
 
   PAGE_SYSTEM_SETTINGS: 'Sistema / Configuração',
   PAGE_SYSTEM_AUDIT: 'Sistema / Auditoria',

@@ -166,3 +166,24 @@ ID do produto,Nome do Produto,Impressões,Cliques,Itens Vendidos Diretos,Despesa
     for s in captured_upserts:
         assert s.ads_category == "CAMPANHA"
         assert s.spend_date == datetime.date(2026, 9, 5)
+
+
+def test_rust_shopee_ads_extractor():
+    from app.core.rust_engine import is_rust_available, extrair_shopee_ads_csv_rust
+
+    assert is_rust_available() is True
+    csv_content = """Período: 01/09/2026 - 01/09/2026
+ID do produto,Nome do Anúncio,Status,Impressões,Cliques,Itens Vendidos Diretos,Despesas,Adições ao carrinho
+1001,Air Fryer Mondial 4L,em andamento,1500,75,5,"45,00",12
+1002,Mixer Gourmet Inox,em andamento,800,30,2,"20,50",4
+"""
+    res = extrair_shopee_ads_csv_rust(csv_content.encode("utf-8"))
+    assert res is not None
+    assert res["sucesso"] is True
+    assert res["is_campaign"] is False
+    assert res["periodo"] == "01/09/2026 - 01/09/2026"
+    assert res["total_despesas"] == 65.50
+    assert len(res["itens"]) == 2
+    assert res["itens"][0]["shopee_product_id"] == "1001"
+    assert res["itens"][0]["despesas"] == 45.0
+

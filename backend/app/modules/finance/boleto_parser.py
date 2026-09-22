@@ -18,69 +18,50 @@ _RUST_LIB_TRIED = False
 
 def _obter_motor_rust():
     """Carrega o motor nativo em Rust compilado via C-ABI (.dll)."""
-    global _RUST_LIB, _RUST_LIB_TRIED
-    if _RUST_LIB_TRIED:
-        return _RUST_LIB
-    _RUST_LIB_TRIED = True
     try:
-        base_dir = os.path.abspath(os.path.join(os.path.dirname(__file__), "../../../../../"))
-        caminhos_possiveis = [
-            os.path.join(base_dir, "extratores_boleto/rust_extractor/target/release/boleto_extractor_rust.dll"),
-            os.path.abspath("extratores_boleto/rust_extractor/target/release/boleto_extractor_rust.dll"),
-        ]
-        for p in caminhos_possiveis:
-            if os.path.exists(p):
-                lib = ctypes.CDLL(p)
-                lib.rust_extrair_de_pdf_bytes.argtypes = [ctypes.c_char_p, ctypes.c_size_t]
-                lib.rust_extrair_de_pdf_bytes.restype = ctypes.c_char_p
-                lib.rust_validar_linha.argtypes = [ctypes.c_char_p]
-                lib.rust_validar_linha.restype = ctypes.c_char_p
-                _RUST_LIB = lib
-                break
+        from app.core.rust_engine import _obter_motor_rust as _get_engine
+        return _get_engine()
     except Exception:
-        _RUST_LIB = None
-    return _RUST_LIB
+        return None
 
 
 def extrair_com_motor_rust(pdf_bytes: bytes) -> Optional[Dict[str, Any]]:
     """Extração de altíssima performance (sub-milissegundo, Zero GC) utilizando o motor nativo em Rust."""
-    lib = _obter_motor_rust()
-    if not lib or not pdf_bytes:
+    if not pdf_bytes:
         return None
     try:
-        ptr = lib.rust_extrair_de_pdf_bytes(pdf_bytes, len(pdf_bytes))
-        if ptr:
-            data = json.loads(ptr.decode("utf-8"))
-            if data.get("sucesso"):
-                linha_dig = data.get("linha_digitavel") or ""
-                tipo = data.get("tipo", "bancario")
-                fmt = (
-                    formatar_linha_digitavel_bancaria(linha_dig)
-                    if tipo == "titulo_bancario"
-                    else (
-                        formatar_linha_digitavel_concessionaria(linha_dig)
-                        if tipo == "concessionaria"
-                        else linha_dig
-                    )
+        from app.core.rust_engine import extrair_boleto_rust
+        data = extrair_boleto_rust(pdf_bytes)
+        if data and data.get("sucesso"):
+            linha_dig = data.get("linha_digitavel") or ""
+            tipo = data.get("tipo", "bancario")
+            fmt = (
+                formatar_linha_digitavel_bancaria(linha_dig)
+                if tipo == "titulo_bancario"
+                else (
+                    formatar_linha_digitavel_concessionaria(linha_dig)
+                    if tipo == "concessionaria"
+                    else linha_dig
                 )
-                return {
-                    "type": "bancario" if tipo == "titulo_bancario" else tipo,
-                    "barcode": linha_dig,
-                    "barcode_formatted": fmt,
-                    "barcode_44": data.get("codigo_barras"),
-                    "bank_code": data.get("banco"),
-                    "bank_name": data.get("banco_nome"),
-                    "due_date": data.get("vencimento"),
-                    "amount": data.get("valor") or 0.0,
-                    "is_valid": True,
-                    "beneficiary": data.get("beneficiario"),
-                    "beneficiary_cnpj": data.get("beneficiario_cnpj"),
-                    "cnpj": data.get("beneficiario_cnpj"),
-                    "payer_name": data.get("pagador"),
-                    "payer_cnpj": data.get("pagador_cnpj"),
-                    "rust_accelerated": True,
-                    "execution_time_us": data.get("tempo_microssegundos"),
-                }
+            )
+            return {
+                "type": "bancario" if tipo == "titulo_bancario" else tipo,
+                "barcode": linha_dig,
+                "barcode_formatted": fmt,
+                "barcode_44": data.get("codigo_barras"),
+                "bank_code": data.get("banco"),
+                "bank_name": data.get("banco_nome"),
+                "due_date": data.get("vencimento"),
+                "amount": data.get("valor") or 0.0,
+                "is_valid": True,
+                "beneficiary": data.get("beneficiario"),
+                "beneficiary_cnpj": data.get("beneficiario_cnpj"),
+                "cnpj": data.get("beneficiario_cnpj"),
+                "payer_name": data.get("pagador"),
+                "payer_cnpj": data.get("pagador_cnpj"),
+                "rust_accelerated": True,
+                "execution_time_us": data.get("tempo_microssegundos"),
+            }
     except Exception:
         pass
     return None

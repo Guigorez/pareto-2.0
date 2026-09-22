@@ -263,6 +263,52 @@ def _default_competence(due_date: date) -> date:
     return date(year, month, 1)
 
 
+def parse_lisalog_invoice(file_bytes: bytes) -> Dict[str, Any]:
+    """
+    Extrai período, totais e linhas de serviços de fatura LisaLog.
+    Prioriza o motor nativo em Rust (sub-milissegundo, Zero-GC) com fallback em Python.
+    """
+    try:
+        from app.core.rust_engine import extrair_fatura_lisalog_rust
+        res_rust = extrair_fatura_lisalog_rust(file_bytes)
+        if res_rust and res_rust.get("sucesso"):
+            return res_rust
+    except Exception:
+        pass
+
+    text = _extract_pdf_text(file_bytes)
+    start_d, end_d = _parse_period(text)
+    total_svc = _parse_total_services(text)
+    lines = _parse_service_lines(text)
+    linhas_out = []
+    tot_fixo = Decimal("0")
+    tot_var = Decimal("0")
+    for s_name, u_price, qty, l_total in lines:
+        cat = _suggest_class(s_name)
+        if cat == "fixed":
+            tot_fixo += l_total
+        elif cat == "variable":
+            tot_var += l_total
+        linhas_out.append({
+            "servico": s_name,
+            "categoria": cat,
+            "valor_unitario": float(u_price),
+            "quantidade": float(qty),
+            "valor_total": float(l_total),
+        })
+
+    return {
+        "sucesso": bool(linhas_out or total_svc > 0),
+        "periodo_inicio": start_d.isoformat() if start_d else None,
+        "periodo_fim": end_d.isoformat() if end_d else None,
+        "total_servicos": float(total_svc),
+        "total_fixo": float(tot_fixo),
+        "total_variavel": float(tot_var),
+        "linhas": linhas_out,
+        "erro": None,
+    }
+
+
 class LisaLogService:
     @staticmethod
     async def _get_upload_with_lines(
@@ -296,12 +342,25 @@ class LisaLogService:
         filename: str,
         file_bytes: bytes,
     ) -> LisaLogUploadResponse:
-        text = _extract_pdf_text(file_bytes)
-        reference_start, reference_end = _parse_period(text)
-        total_services = _parse_total_services(text)
-        parsed_lines = _parse_service_lines(text)
-        if not parsed_lines:
+        parsed_data = parse_lisalog_invoice(file_bytes)
+        raw_lines = parsed_data.get("linhas") or []
+        if not raw_lines:
             raise RuntimeError("Nenhuma linha de servico foi identificada no extrato.")
+
+        p_ini = parsed_data.get("periodo_inicio")
+        p_fim = parsed_data.get("periodo_fim")
+        reference_start = date.fromisoformat(p_ini) if p_ini else None
+        reference_end = date.fromisoformat(p_fim) if p_fim else None
+        total_services = Decimal(str(parsed_data.get("total_servicos", 0.0)))
+        parsed_lines = [
+            (
+                l["servico"],
+                Decimal(str(l["valor_unitario"])),
+                Decimal(str(l["quantidade"])),
+                Decimal(str(l["valor_total"])),
+            )
+            for l in raw_lines
+        ]
 
         fixed_total = Decimal("0")
         variable_total = Decimal("0")

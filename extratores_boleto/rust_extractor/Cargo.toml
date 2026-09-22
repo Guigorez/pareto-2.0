@@ -6,7 +6,12 @@ authors = ["Pareto Financial Tech"]
 description = "Extrator de boletos bancários brasileiros em Rust de alta performance (sub-milissegundo)"
 
 [lib]
+name = "boleto_extractor_rust"
 crate-type = ["cdylib", "rlib"]
+
+[[bin]]
+name = "boleto_cli"
+path = "src/main.rs"
 
 [dependencies]
 lopdf = "0.33"

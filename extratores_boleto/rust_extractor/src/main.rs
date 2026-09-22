@@ -1,7 +1,7 @@
 use std::env;
 use std::fs;
 use std::path::Path;
-use boleto_extractor_rust::{extrair_de_pdf_bytes, BoletoResultado};
+use boleto_extractor_rust::extrair_de_pdf_bytes;
 
 fn main() {
     let args: Vec<String> = env::args().collect();
