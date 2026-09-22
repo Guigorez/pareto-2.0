@@ -59,11 +59,12 @@ export function useSalesDashboard(params: UseSalesDashboardParams) {
                 return getSandboxDashboard(scenario)
             }
 
+            const hasComparison = isComparing || Boolean(prevStartStr)
             const searchParams = new URLSearchParams({
                 start_date: startStr,
                 end_date: endStr,
                 include_products: String(includeProducts),
-                include_previous: String(isComparing),
+                include_previous: String(hasComparison),
                 include_month: String(includeMonth),
             })
             if (prevStartStr) searchParams.append("previous_start", prevStartStr)

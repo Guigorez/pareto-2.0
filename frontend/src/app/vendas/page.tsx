@@ -152,7 +152,7 @@ export default function SalesPage() {
 
     // KPI Metrics calculation
     const kpis = data?.kpis
-    const prevKpis = isComparing ? previous?.kpis : currentMonth?.kpis
+    const prevKpis = previous?.kpis || currentMonth?.kpis
 
     const revenue = kpis?.total_revenue || 0
     const prevRevenue = prevKpis?.total_revenue || 0

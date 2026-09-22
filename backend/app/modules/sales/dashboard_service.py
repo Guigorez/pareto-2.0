@@ -113,6 +113,9 @@ class DashboardService:
         total_cmv = sum(getattr(r, "total_cmv", 0.0) or 0.0 for r in rows)
         total_difal = sum(getattr(r, "total_difal", 0.0) or 0.0 for r in rows)
 
+        if total_cmv == 0.0 and total_rev > 0.0:
+            return None
+
         gross_profit = total_rev - total_cmv
         net_profit = gross_profit - total_difal
 
