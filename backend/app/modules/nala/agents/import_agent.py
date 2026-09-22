@@ -115,7 +115,7 @@ class ImportAgent(BaseNalaAgent):
         formatted_text = PurchaseContextBuilder.format_operation_text(ctx)
         user_prompt = f"""Aqui estão os dados completos da Operação de Importação:\n\n{formatted_text}\n\nGere o diagnóstico macro e as análises por item seguindo estritamente as instruções de COMEX e o formato JSON."""
 
-        # 3. Call Gemini 3.7 Flash via NalaLLMClient
+        # 3. Call Gemini 3.8 Flash via NalaLLMClient
         try:
             response_json = await NalaLLMClient.call_llm(
                 system_prompt=IMPORT_AGENT_SYSTEM_PROMPT,

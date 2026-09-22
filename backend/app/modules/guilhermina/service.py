@@ -43,7 +43,7 @@ class GuilherminaService:
     ) -> Dict[str, Any]:
         """
         Retrieves the latest cached report from the database (cost = $0),
-        or triggers Gemini 3.7 Flash if force_refresh=True or no report exists yet.
+        or triggers Gemini 3.8 Flash if force_refresh=True or no report exists yet.
         """
         cls.ensure_tables()
         period_str = f"{year:04d}-{month:02d}"
@@ -76,7 +76,7 @@ class GuilherminaService:
                     },
                 }
 
-        # 2. Trigger Gemini 3.7 Flash analysis
+        # 2. Trigger Gemini 3.8 Flash analysis
         logger.info(f"[GuilherminaService] Generating fresh Luneta report for Company {company_id}, Period {period_str} (by: {generated_by})")
         agent = LunetaAgent()
         fresh_data = await agent.analyze(

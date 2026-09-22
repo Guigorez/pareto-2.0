@@ -26,9 +26,6 @@ import {
     Box, 
     ChevronDown, 
     ChevronRight, 
-    ChevronsUpDown,
-    ArrowUp,
-    ArrowDown,
     ArrowUpRight, 
     Calendar,
     Factory,
@@ -43,11 +40,13 @@ import {
     Filter,
     Clock,
     Ship,
+    Layers,
     type LucideIcon
 } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { KpiCard, KpiGrid, PageHeader, PageShell } from "@/components/layout/page"
 import { TagBadge } from "@/components/ui/tag-badge"
+import { SortArrow } from "@/components/ui/sort-arrow"
 
 const STATUS_CONFIG: Record<string, { label: string; color: string; dot: string; icon: LucideIcon }> = {
     planning: { 
@@ -594,125 +593,93 @@ export function PurchasesExplorer({ operations, onRefresh, companySlug, isLoadin
                     <div className="w-full overflow-x-auto bg-card">
                         <table className="min-w-[980px] w-full text-left border-collapse text-xs font-sans">
                             <thead>
-                                <tr className="border-b border-border bg-muted/20 text-muted-foreground font-medium">
+                                <tr className="border-b border-border bg-card text-muted-foreground font-medium">
                                     
                                     {/* Operação / Contêiner */}
                                     <th 
                                         onClick={() => handleSort('name')}
-                                        className="px-4 py-3.5 select-none text-left cursor-pointer hover:bg-slate-100/70 transition-colors group"
+                                        className="px-4 py-3.5 select-none text-left cursor-pointer hover:text-foreground transition-colors group"
                                     >
-                                        <div className="flex items-center gap-1.5">
+                                        <div className="flex items-center gap-1">
                                             <span className={cn(sortField === 'name' && "font-bold text-foreground")}>Operação / Contêiner</span>
-                                            {sortField === 'name' ? (
-                                                sortDirection === 'asc' ? <ArrowUp className="w-3.5 h-3.5 text-foreground stroke-[2.5]" /> : <ArrowDown className="w-3.5 h-3.5 text-foreground stroke-[2.5]" />
-                                            ) : (
-                                                <ChevronsUpDown className="w-3 h-3 text-slate-400 group-hover:text-slate-600" />
-                                            )}
+                                            <SortArrow active={sortField === 'name'} direction={sortDirection} />
                                         </div>
                                     </th>
 
                                     {/* Status */}
                                     <th 
                                         onClick={() => handleSort('status')}
-                                        className="px-4 py-3.5 select-none text-center cursor-pointer hover:bg-slate-100/70 transition-colors group"
+                                        className="px-4 py-3.5 select-none text-center cursor-pointer hover:text-foreground transition-colors group"
                                     >
-                                        <div className="flex items-center justify-center gap-1.5">
+                                        <div className="flex items-center justify-center gap-1">
                                             <span className={cn(sortField === 'status' && "font-bold text-foreground")}>Status</span>
-                                            {sortField === 'status' ? (
-                                                sortDirection === 'asc' ? <ArrowUp className="w-3.5 h-3.5 text-foreground stroke-[2.5]" /> : <ArrowDown className="w-3.5 h-3.5 text-foreground stroke-[2.5]" />
-                                            ) : (
-                                                <ChevronsUpDown className="w-3 h-3 text-slate-400 group-hover:text-slate-600" />
-                                            )}
+                                            <SortArrow active={sortField === 'status'} direction={sortDirection} />
                                         </div>
                                     </th>
 
                                     {/* Rota Logística */}
                                     <th 
                                         onClick={() => handleSort('route')}
-                                        className="px-4 py-3.5 select-none text-left cursor-pointer hover:bg-slate-100/70 transition-colors group"
+                                        className="px-4 py-3.5 select-none text-left cursor-pointer hover:text-foreground transition-colors group"
                                     >
-                                        <div className="flex items-center gap-1.5">
+                                        <div className="flex items-center gap-1">
                                             <span className={cn(sortField === 'route' && "font-bold text-foreground")}>Rota Logística</span>
-                                            {sortField === 'route' ? (
-                                                sortDirection === 'asc' ? <ArrowUp className="w-3.5 h-3.5 text-foreground stroke-[2.5]" /> : <ArrowDown className="w-3.5 h-3.5 text-foreground stroke-[2.5]" />
-                                            ) : (
-                                                <ChevronsUpDown className="w-3 h-3 text-slate-400 group-hover:text-slate-600" />
-                                            )}
+                                            <SortArrow active={sortField === 'route'} direction={sortDirection} />
                                         </div>
                                     </th>
 
                                     {/* Contêiner / CBM */}
                                     <th 
                                         onClick={() => handleSort('cbm')}
-                                        className="px-4 py-3.5 select-none text-left cursor-pointer hover:bg-slate-100/70 transition-colors group"
+                                        className="px-4 py-3.5 select-none text-left cursor-pointer hover:text-foreground transition-colors group"
                                     >
-                                        <div className="flex items-center gap-1.5">
+                                        <div className="flex items-center gap-1">
                                             <span className={cn(sortField === 'cbm' && "font-bold text-foreground")}>Contêiner / CBM</span>
-                                            {sortField === 'cbm' ? (
-                                                sortDirection === 'asc' ? <ArrowUp className="w-3.5 h-3.5 text-foreground stroke-[2.5]" /> : <ArrowDown className="w-3.5 h-3.5 text-foreground stroke-[2.5]" />
-                                            ) : (
-                                                <ChevronsUpDown className="w-3 h-3 text-slate-400 group-hover:text-slate-600" />
-                                            )}
+                                            <SortArrow active={sortField === 'cbm'} direction={sortDirection} />
                                         </div>
                                     </th>
 
                                     {/* ETD (Saída) */}
                                     <th 
                                         onClick={() => handleSort('etd')}
-                                        className="px-4 py-3.5 select-none text-center cursor-pointer hover:bg-slate-100/70 transition-colors group"
+                                        className="px-4 py-3.5 select-none text-center cursor-pointer hover:text-foreground transition-colors group"
                                     >
-                                        <div className="flex items-center justify-center gap-1.5">
+                                        <div className="flex items-center justify-center gap-1">
                                             <span className={cn(sortField === 'etd' && "font-bold text-foreground")}>ETD (Saída)</span>
-                                            {sortField === 'etd' ? (
-                                                sortDirection === 'asc' ? <ArrowUp className="w-3.5 h-3.5 text-foreground stroke-[2.5]" /> : <ArrowDown className="w-3.5 h-3.5 text-foreground stroke-[2.5]" />
-                                            ) : (
-                                                <ChevronsUpDown className="w-3 h-3 text-slate-400 group-hover:text-slate-600" />
-                                            )}
+                                            <SortArrow active={sortField === 'etd'} direction={sortDirection} />
                                         </div>
                                     </th>
 
                                     {/* ETA (Entrega) */}
                                     <th 
                                         onClick={() => handleSort('eta')}
-                                        className="px-4 py-3.5 select-none text-center cursor-pointer hover:bg-slate-100/70 transition-colors group"
+                                        className="px-4 py-3.5 select-none text-center cursor-pointer hover:text-foreground transition-colors group"
                                     >
-                                        <div className="flex items-center justify-center gap-1.5">
+                                        <div className="flex items-center justify-center gap-1">
                                             <span className={cn(sortField === 'eta' && "font-bold text-foreground")}>ETA (Entrega)</span>
-                                            {sortField === 'eta' ? (
-                                                sortDirection === 'asc' ? <ArrowUp className="w-3.5 h-3.5 text-foreground stroke-[2.5]" /> : <ArrowDown className="w-3.5 h-3.5 text-foreground stroke-[2.5]" />
-                                            ) : (
-                                                <ChevronsUpDown className="w-3 h-3 text-slate-400 group-hover:text-slate-600" />
-                                            )}
+                                            <SortArrow active={sortField === 'eta'} direction={sortDirection} />
                                         </div>
                                     </th>
 
                                     {/* Progresso */}
                                     <th 
                                         onClick={() => handleSort('progress')}
-                                        className="px-4 py-3.5 select-none text-center cursor-pointer hover:bg-slate-100/70 transition-colors group"
+                                        className="px-4 py-3.5 select-none text-center cursor-pointer hover:text-foreground transition-colors group"
                                     >
-                                        <div className="flex items-center justify-center gap-1.5">
+                                        <div className="flex items-center justify-center gap-1">
                                             <span className={cn(sortField === 'progress' && "font-bold text-foreground")}>Progresso</span>
-                                            {sortField === 'progress' ? (
-                                                sortDirection === 'asc' ? <ArrowUp className="w-3.5 h-3.5 text-foreground stroke-[2.5]" /> : <ArrowDown className="w-3.5 h-3.5 text-foreground stroke-[2.5]" />
-                                            ) : (
-                                                <ChevronsUpDown className="w-3 h-3 text-slate-400 group-hover:text-slate-600" />
-                                            )}
+                                            <SortArrow active={sortField === 'progress'} direction={sortDirection} />
                                         </div>
                                     </th>
 
                                     {/* Custo CIF Final */}
                                     <th 
                                         onClick={() => handleSort('cif')}
-                                        className="px-4 py-3.5 select-none text-right cursor-pointer hover:bg-slate-100/70 transition-colors group"
+                                        className="px-4 py-3.5 select-none text-right cursor-pointer hover:text-foreground transition-colors group"
                                     >
-                                        <div className="flex items-center justify-end gap-1.5">
+                                        <div className="flex items-center justify-end gap-1">
                                             <span className={cn(sortField === 'cif' && "font-bold text-foreground")}>Custo CIF Final</span>
-                                            {sortField === 'cif' ? (
-                                                sortDirection === 'asc' ? <ArrowUp className="w-3.5 h-3.5 text-foreground stroke-[2.5]" /> : <ArrowDown className="w-3.5 h-3.5 text-foreground stroke-[2.5]" />
-                                            ) : (
-                                                <ChevronsUpDown className="w-3 h-3 text-slate-400 group-hover:text-slate-600" />
-                                            )}
+                                            <SortArrow active={sortField === 'cif'} direction={sortDirection} />
                                         </div>
                                     </th>
 

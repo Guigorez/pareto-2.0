@@ -98,7 +98,7 @@ export function DailyInputCell({
         <div
           onClick={() => setIsFocused(true)}
           className={cn(
-            'w-full h-8 px-2 rounded-lg border border-border/80 bg-background hover:border-primary/40 hover:bg-muted/20 text-foreground font-mono text-xs font-bold flex items-center justify-between cursor-pointer transition-all group',
+            'w-full h-8 px-2 rounded-lg border border-border bg-background hover:border-primary/40 hover:bg-muted/20 text-foreground font-mono text-xs font-bold flex items-center justify-between cursor-pointer transition-all group',
             type === 'spent' && isOverBudget && 'border-destructive/40 bg-destructive/5 text-destructive',
             type === 'spent' && isDirty && 'border-amber-500/40 bg-amber-500/5 text-amber-600 dark:text-amber-400'
           )}

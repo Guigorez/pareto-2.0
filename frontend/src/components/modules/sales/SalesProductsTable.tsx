@@ -166,7 +166,7 @@ export const SalesProductsTable = memo(function SalesProductsTable({
             <div className="hidden md:block w-full overflow-x-auto">
                 <table className="w-full text-left border-collapse font-sans">
                     <thead>
-                        <tr className="border-b border-border text-xs font-semibold text-foreground bg-card">
+                        <tr className="border-b border-border text-xs font-medium text-muted-foreground bg-card">
                             {([
                                 ['product_name', 'Produto', 'px-6'],
                                 ['total_revenue', 'Faturamento', 'px-4'],
@@ -177,10 +177,10 @@ export const SalesProductsTable = memo(function SalesProductsTable({
                             ] as const).map(([key, label, padding]) => (
                                 <th
                                     key={key}
-                                    className={`${padding} py-3 font-semibold text-xs text-foreground text-left cursor-pointer select-none group`}
+                                    className={`${padding} py-3 font-medium text-xs text-muted-foreground hover:text-foreground transition-colors text-left cursor-pointer select-none group`}
                                     onClick={() => handleSort(key)}
                                 >
-                                    <div className="flex items-center gap-1.5">
+                                    <div className="flex items-center gap-1">
                                         <span>{label}</span>
                                         <SortArrow
                                             active={sortConfig.key === key}
@@ -191,7 +191,7 @@ export const SalesProductsTable = memo(function SalesProductsTable({
                             ))}
                         </tr>
                     </thead>
-                    <tbody>
+                    <tbody className="[&_tr:last-child]:border-b-0">
                         {filteredAndSortedProducts.length === 0 ? (
                             <tr>
                                 <td colSpan={6} className="px-6 py-10 text-center text-xs text-muted-foreground">
@@ -209,7 +209,7 @@ export const SalesProductsTable = memo(function SalesProductsTable({
                                         <tr
                                             onClick={() => setExpandedSku(isExpanded ? null : (product.product_sku || null))}
                                             className={cn(
-                                                "border-b border-border/60 hover:bg-muted/40 transition-colors cursor-pointer group",
+                                                "border-b border-border hover:bg-muted/40 transition-colors cursor-pointer group",
                                                 isExpanded && "bg-muted/20"
                                             )}
                                         >
@@ -358,12 +358,12 @@ export const SalesProductsTable = memo(function SalesProductsTable({
                     onPageChange={setCurrentPage}
                     totalItems={filteredAndSortedProducts.length}
                     pageSize={pageSize}
-                    pageSizeOptions={[10, 20, 50, 100]}
+                    pageSizeOptions={[10, 20, 50]}
                     onPageSizeChange={(size) => {
                         setPageSize(size)
                         setCurrentPage(1)
                     }}
-                    formatSummary="of"
+                    itemLabel="produtos"
                 />
             </div>
         </div>

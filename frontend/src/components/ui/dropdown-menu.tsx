@@ -44,7 +44,7 @@ function DropdownMenuContent({
       data-slot="dropdown-menu-content"
       sideOffset={sideOffset}
       className={cn(
-        "bg-popover text-popover-foreground data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 z-50 max-h-(--radix-dropdown-menu-content-available-height) min-w-[13rem] origin-(--radix-dropdown-menu-content-transform-origin) overflow-x-hidden overflow-y-auto rounded-2xl border border-border/80 p-1.5 shadow-2xl shadow-black/8 dark:shadow-black/40 outline-none",
+        "bg-popover text-popover-foreground data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 z-50 max-h-(--radix-dropdown-menu-content-available-height) min-w-[8rem] origin-(--radix-dropdown-menu-content-transform-origin) overflow-x-hidden overflow-y-auto rounded-2xl border border-border/80 p-1.5 shadow-2xl shadow-black/8 dark:shadow-black/40 outline-none",
         className
       )}
       {...props}
@@ -113,9 +113,8 @@ function DropdownMenuCheckboxItem({
     <DropdownMenuPrimitive.CheckboxItem
       data-slot="dropdown-menu-checkbox-item"
       className={cn(
-        "relative flex cursor-pointer items-center gap-2.5 rounded-lg py-1.5 pr-2.5 pl-8 text-[13px] font-medium outline-hidden select-none transition-colors duration-100 ease-out",
-        "focus:bg-muted/70 focus:text-foreground text-foreground/90",
-        "data-[state=checked]:bg-muted data-[state=checked]:text-foreground data-[state=checked]:font-semibold",
+        "group relative flex cursor-pointer items-center gap-2.5 rounded-lg py-1.5 pr-2.5 pl-8 text-[13px] font-medium outline-hidden select-none transition-colors duration-100 ease-out",
+        "focus:bg-muted/70 focus:text-foreground text-foreground/90 hover:bg-muted/50",
         "data-[disabled]:pointer-events-none data-[disabled]:opacity-45",
         "[&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
         className
@@ -123,9 +122,9 @@ function DropdownMenuCheckboxItem({
       checked={checked}
       {...props}
     >
-      <span className="pointer-events-none absolute left-2.5 flex size-3.5 items-center justify-center">
-        <DropdownMenuPrimitive.ItemIndicator>
-          <CheckIcon className="size-4 text-foreground stroke-[2.25]" />
+      <span className="pointer-events-none absolute left-2.5 flex size-4 items-center justify-center rounded-[4px] border border-border/80 bg-background transition-all duration-100 group-data-[state=checked]:border-primary group-data-[state=checked]:bg-primary group-data-[state=checked]:text-primary-foreground">
+        <DropdownMenuPrimitive.ItemIndicator className="flex items-center justify-center text-current">
+          <CheckIcon className="size-3 text-primary-foreground stroke-[2.75]" />
         </DropdownMenuPrimitive.ItemIndicator>
       </span>
       {children}
@@ -153,18 +152,17 @@ function DropdownMenuRadioItem({
     <DropdownMenuPrimitive.RadioItem
       data-slot="dropdown-menu-radio-item"
       className={cn(
-        "relative flex cursor-pointer items-center gap-2.5 rounded-lg py-1.5 pr-2.5 pl-8 text-[13px] font-medium outline-hidden select-none transition-colors duration-100 ease-out",
-        "focus:bg-muted/70 focus:text-foreground text-foreground/90",
-        "data-[state=checked]:bg-muted data-[state=checked]:text-foreground data-[state=checked]:font-semibold",
+        "group relative flex cursor-pointer items-center gap-2.5 rounded-lg py-1.5 pr-2.5 pl-8 text-[13px] font-medium outline-hidden select-none transition-colors duration-100 ease-out",
+        "focus:bg-muted/70 focus:text-foreground text-foreground/90 hover:bg-muted/50",
         "data-[disabled]:pointer-events-none data-[disabled]:opacity-45",
         "[&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
         className
       )}
       {...props}
     >
-      <span className="pointer-events-none absolute left-2.5 flex size-3.5 items-center justify-center">
-        <DropdownMenuPrimitive.ItemIndicator>
-          <CircleIcon className="size-2 fill-current text-foreground" />
+      <span className="pointer-events-none absolute left-2.5 flex size-4 items-center justify-center rounded-full border border-border/80 bg-background transition-all duration-100 group-data-[state=checked]:border-primary">
+        <DropdownMenuPrimitive.ItemIndicator className="flex items-center justify-center">
+          <CircleIcon className="size-2 fill-primary text-primary" />
         </DropdownMenuPrimitive.ItemIndicator>
       </span>
       {children}

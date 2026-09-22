@@ -41,7 +41,7 @@ class NalaService:
         force_refresh: bool = False,
     ) -> Dict[str, Any]:
         """
-        Retrieves cached audit for an import operation or triggers Gemini 3.7 Flash.
+        Retrieves cached audit for an import operation or triggers Gemini 3.8 Flash.
         """
         cls.ensure_tables()
         ref_id = str(operation_id)

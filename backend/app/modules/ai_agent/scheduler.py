@@ -22,7 +22,7 @@ async def run_daily_analysis():
         with SessionLocal() as session:
             context_json = AdsContextBuilder.build_daily_context(session, company_id, target_date)
             
-        logger.info("[Guilhermina Megatron] Contexto coletado. Acionando OpenRouter (Claude 3.5 Sonnet)...")
+        logger.info("[Guilhermina Megatron] Contexto coletado. Acionando OpenRouter (Gemini 3.8 Flash)...")
         llm_client = OpenRouterClient()
         analysis = await llm_client.generate_analysis(context_json)
         

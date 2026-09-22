@@ -239,7 +239,7 @@ class NalaPlanningContextBuilder:
     @classmethod
     def format_planning_text(cls, ctx: Dict[str, Any]) -> str:
         """
-        Formats planning data into markdown for Gemini 3.7 Flash.
+        Formats planning data into markdown for Gemini 3.8 Flash.
         """
         meta = ctx.get("metadata", {})
         macro = ctx.get("macro_totals", {})

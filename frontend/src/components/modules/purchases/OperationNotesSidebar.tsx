@@ -3,20 +3,15 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useUser } from '@clerk/nextjs';
 import {
-    AlertCircle,
     AtSign,
     Check,
     Clock3,
     Copy,
-    DollarSign,
-    FileText,
     Loader2,
     MessageSquare,
-    MessagesSquare,
     Pencil,
     RefreshCw,
     Send,
-    Ship,
     Sparkles,
     Trash2,
     WifiOff,
@@ -28,12 +23,9 @@ import {
     createOperationNote,
     deleteOperationNote,
     getMentionableUsers,
-    getOperationNotes,
-    getOperationNotesCounts,
     getOperationNotesWithMeta,
     type OperationNote,
     type OperationNoteCategory,
-    type OperationNoteCounts,
     updateOperationNote,
 } from '@/api/purchase';
 import {
@@ -70,53 +62,6 @@ interface OperationNotesSidebarProps {
     className?: string;
 }
 
-interface CategoryConfig {
-    id: OperationNoteCategory;
-    label: string;
-    icon: typeof MessageSquare;
-    badgeClassName: string;
-    selectedClassName: string;
-}
-
-const CATEGORIES: CategoryConfig[] = [
-    {
-        id: 'geral',
-        label: 'Geral',
-        icon: MessageSquare,
-        badgeClassName: 'border-zinc-200 bg-zinc-100 text-zinc-700 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200',
-        selectedClassName: 'border-zinc-900 bg-zinc-900 text-white dark:border-white dark:bg-white dark:text-zinc-950',
-    },
-    {
-        id: 'logistica',
-        label: 'Logística',
-        icon: Ship,
-        badgeClassName: 'border-blue-200 bg-blue-50 text-blue-700 dark:border-blue-900 dark:bg-blue-950/60 dark:text-blue-300',
-        selectedClassName: 'border-blue-600 bg-blue-600 text-white',
-    },
-    {
-        id: 'financeiro',
-        label: 'Financeiro',
-        icon: DollarSign,
-        badgeClassName: 'border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-900 dark:bg-emerald-950/60 dark:text-emerald-300',
-        selectedClassName: 'border-emerald-600 bg-emerald-600 text-white',
-    },
-    {
-        id: 'documentos',
-        label: 'Documentos',
-        icon: FileText,
-        badgeClassName: 'border-violet-200 bg-violet-50 text-violet-700 dark:border-violet-900 dark:bg-violet-950/60 dark:text-violet-300',
-        selectedClassName: 'border-violet-600 bg-violet-600 text-white',
-    },
-    {
-        id: 'urgente',
-        label: 'Urgente',
-        icon: AlertCircle,
-        badgeClassName: 'border-rose-200 bg-rose-50 text-rose-700 dark:border-rose-900 dark:bg-rose-950/60 dark:text-rose-300',
-        selectedClassName: 'border-rose-600 bg-rose-600 text-white',
-    },
-];
-
-const CATEGORY_BY_ID = new Map(CATEGORIES.map((category) => [category.id, category]));
 const EDIT_WINDOW_SECONDS = 120;
 const MESSAGE_LIMIT = 4000;
 const AVATAR_COLORS = [
@@ -138,16 +83,23 @@ const DATE_FORMATTER = new Intl.DateTimeFormat('pt-BR', {
 
 function sortNotes(notes: OperationNote[]): OperationNote[] {
     return [...notes].sort(
-        (left, right) => new Date(left.created_at).getTime() - new Date(right.created_at).getTime() || left.id - right.id,
+        (a, b) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime() || a.id - b.id,
     );
 }
 
 function upsertNote(notes: OperationNote[], incoming: OperationNote): OperationNote[] {
-    const existingIndex = notes.findIndex((note) => note.id === incoming.id);
-    if (existingIndex === -1) return sortNotes([...notes, incoming]);
     const next = [...notes];
-    next[existingIndex] = incoming;
-    return next;
+    const index = next.findIndex((item) => (
+        item.id === incoming.id
+        || (incoming.client_id && item.client_id && incoming.client_id === item.client_id)
+    ));
+
+    if (index >= 0) {
+        next[index] = { ...next[index], ...incoming };
+    } else {
+        next.push(incoming);
+    }
+    return sortNotes(next);
 }
 
 export function reconcileSnapshot(
@@ -171,7 +123,6 @@ export function reconcileSnapshot(
         if (!existing) {
             map.set(inc.id, inc);
         } else {
-            // Coordinate timestamps: do not allow older snapshot to overwrite newer edit
             const existingTime = new Date(existing.edited_at || existing.created_at).getTime();
             const incomingTime = new Date(inc.edited_at || inc.created_at).getTime();
             if (incomingTime >= existingTime) {
@@ -180,8 +131,6 @@ export function reconcileSnapshot(
         }
     }
 
-    // Authoritative range sync: if notes loaded in client memory within [rangeMinId, ...] are missing
-    // from the authoritative snapshot, they were deleted on the server while offline!
     if (options?.isAuthoritativeRange && options.rangeMinId !== undefined) {
         for (const [id] of map.entries()) {
             if (id >= options.rangeMinId && !incomingIds.has(id)) {
@@ -222,7 +171,6 @@ export function resolveMentionedUserIds(
     const matchedIds = new Set<string>();
     let remaining = content;
 
-    // 1. Match explicit mention tokens selected from dropdown
     for (const exp of explicitMentions) {
         if (remaining.includes(exp.token) || (exp.email && remaining.includes(exp.email))) {
             matchedIds.add(exp.id);
@@ -230,7 +178,6 @@ export function resolveMentionedUserIds(
         }
     }
 
-    // 2. Match email-qualified manual mentions: @Name (email@example.com)
     const emailQualifiedRegex = /@([^()]+)\s+\(([a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,})\)/g;
     let eqMatch: RegExpExecArray | null;
     while ((eqMatch = emailQualifiedRegex.exec(content)) !== null) {
@@ -242,7 +189,6 @@ export function resolveMentionedUserIds(
         }
     }
 
-    // 3. Match plain @Name, sorted descending by name length to prioritize longer names (e.g. "@Ana Paula" over "@Ana")
     const sorted = [...availableUsers].sort((a, b) => b.name.length - a.name.length);
     for (const user of sorted) {
         const escapedName = user.name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -255,7 +201,6 @@ export function resolveMentionedUserIds(
                 matchedIds.add(user.id);
                 remaining = remaining.replace(regex, ' ');
             } else {
-                // Ambiguous homonym typed manually without selection or email: do NOT pick arbitrarily!
                 remaining = remaining.replace(regex, ' ');
             }
         }
@@ -321,43 +266,22 @@ function getConnectionCopy(status: OperationChatConnectionStatus) {
     return { label: 'Sem conexão', dotClassName: 'bg-zinc-400' };
 }
 
-function MessageContent({ note, mine }: { note: OperationNote; mine: boolean }) {
-    const category = CATEGORY_BY_ID.get(note.category) ?? CATEGORY_BY_ID.get('geral')!;
-    const Icon = category.icon;
-    const parts = note.content.split(/(@[\p{L}\p{N}._-]+(?:\s+[\p{L}\p{N}._-]+)?)/gu);
+function MessageContent({ content }: { content: string }) {
+    const parts = content.split(/(@[\p{L}\p{N}._-]+(?:\s+[\p{L}\p{N}._-]+)?)/gu);
 
     return (
-        <div className="space-y-1.5">
-            {note.category !== 'geral' ? (
-                <span className={cn(
-                    'inline-flex items-center gap-1 rounded-md border px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide',
-                    mine
-                        ? 'border-white/20 bg-white/10 text-white dark:border-zinc-900/20 dark:bg-zinc-900/10 dark:text-zinc-900'
-                        : category.badgeClassName,
-                )}>
-                    <Icon aria-hidden="true" className="h-2.5 w-2.5" />
-                    {category.label}
-                </span>
-            ) : null}
-            <p className={cn(
-                'whitespace-pre-wrap break-words text-xs leading-relaxed',
-                mine ? 'text-zinc-50 dark:text-zinc-900' : 'text-foreground',
-            )}>
-                {parts.map((part, index) => (
-                    part.startsWith('@') ? (
-                        <span
-                            className={cn(
-                                'rounded px-1 py-0.5 font-semibold',
-                                mine ? 'bg-white/15' : 'bg-primary/10 text-primary',
-                            )}
-                            key={`${part}-${index}`}
-                        >
-                            {part}
-                        </span>
-                    ) : part
-                ))}
-            </p>
-        </div>
+        <p className="whitespace-pre-wrap break-words text-xs leading-relaxed text-foreground/90">
+            {parts.map((part, index) => (
+                part.startsWith('@') ? (
+                    <span
+                        className="rounded bg-primary/10 px-1 py-0.2 font-semibold text-primary"
+                        key={`${part}-${index}`}
+                    >
+                        {part}
+                    </span>
+                ) : part
+            ))}
+        </p>
     );
 }
 
@@ -368,7 +292,6 @@ export function OperationNotesSidebar({ operationId, className }: OperationNotes
     const [users, setUsers] = useState<UserItem[]>([]);
     const [loading, setLoading] = useState(true);
     const [inputValue, setInputValue] = useState('');
-    const [filterCategory, setFilterCategory] = useState<'all' | OperationNoteCategory>('all');
     const [isSubmitting, setIsSubmitting] = useState(false);
     const [copiedNoteId, setCopiedNoteId] = useState<number | null>(null);
     const [editingNoteId, setEditingNoteId] = useState<number | null>(null);
@@ -384,10 +307,7 @@ export function OperationNotesSidebar({ operationId, className }: OperationNotes
     const [hasMore, setHasMore] = useState(false);
     const [oldestId, setOldestId] = useState<number | null>(null);
     const [isLoadingOlder, setIsLoadingOlder] = useState(false);
-    const [categoryCounts, setCategoryCounts] = useState<OperationNoteCounts>({
-        total: 0,
-        categories: { geral: 0, logistica: 0, financeiro: 0, documentos: 0, urgente: 0 },
-    });
+
     const mountEpochRef = useRef(Date.now());
     const contextSeqRef = useRef(0);
     const activeContextTokenRef = useRef<string>('');
@@ -399,8 +319,8 @@ export function OperationNotesSidebar({ operationId, className }: OperationNotes
     const pendingAttemptRef = useRef<PendingAttempt | null>(null);
 
     const getContextToken = useCallback(() => {
-        return `${operationId}:${filterCategory}:${mountEpochRef.current}:${contextSeqRef.current}`;
-    }, [operationId, filterCategory]);
+        return activeContextTokenRef.current;
+    }, []);
 
     const inputRef = useRef<HTMLTextAreaElement>(null);
     const editInputRef = useRef<HTMLTextAreaElement>(null);
@@ -409,52 +329,39 @@ export function OperationNotesSidebar({ operationId, className }: OperationNotes
     const stickToBottomRef = useRef(true);
 
     const scrollToBottom = useCallback((behavior: ScrollBehavior = 'smooth') => {
-        const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        const feed = feedRef.current;
+        if (!feed) return;
+        const reducedMotion = typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
         requestAnimationFrame(() => {
-            messagesEndRef.current?.scrollIntoView({
+            feed.scrollTo({
+                top: feed.scrollHeight,
                 behavior: reducedMotion ? 'auto' : behavior,
-                block: 'end',
             });
         });
     }, []);
-
-    const loadCounts = useCallback(async () => {
-        const token = getContextToken();
-        try {
-            const counts = await getOperationNotesCounts(operationId);
-            if (activeContextTokenRef.current !== token) return;
-            setCategoryCounts(counts);
-        } catch (err) {
-            if (activeContextTokenRef.current !== token) return;
-            console.error('Error loading note counts', err);
-        }
-    }, [operationId, getContextToken]);
 
     const handleRealtimeEvent = useCallback((event: OperationChatRealtimeEvent) => {
         if (event.operation_id !== operationId) return;
         if (event.type === 'message.deleted') {
             deletedNoteIdsRef.current.add(event.message_id);
             setNotes((current) => current.filter((note) => note.id !== event.message_id));
-            void loadCounts();
             return;
         }
 
         if (deletedNoteIdsRef.current.has(event.message.id)) return;
 
         setNotes((current) => upsertNote(current, event.message));
-        void loadCounts();
         if (event.type === 'message.created' && stickToBottomRef.current) {
             scrollToBottom();
         }
-    }, [operationId, scrollToBottom, loadCounts]);
+    }, [operationId, scrollToBottom]);
 
     const loadNotes = useCallback(async (silent = false) => {
-        const token = getContextToken();
+        const token = activeContextTokenRef.current;
         if (!silent) setLoading(true);
         try {
             const result = await getOperationNotesWithMeta(operationId, {
                 limit: 50,
-                category: filterCategory === 'all' ? undefined : filterCategory,
             });
             if (activeContextTokenRef.current !== token) return;
             const validNotes = result.notes.filter((n) => !deletedNoteIdsRef.current.has(n.id));
@@ -465,16 +372,16 @@ export function OperationNotesSidebar({ operationId, className }: OperationNotes
         } catch (error) {
             if (activeContextTokenRef.current !== token) return;
             if (!silent) {
-                console.error('Error loading operation conversation', error);
-                toast.error('Não foi possível carregar a conversa. Tente novamente.');
+                console.error('Error loading operation notes', error);
+                toast.error('Não foi possível carregar as notas. Tente novamente.');
             }
         } finally {
             if (activeContextTokenRef.current === token && !silent) setLoading(false);
         }
-    }, [operationId, filterCategory, getContextToken, scrollToBottom]);
+    }, [operationId, scrollToBottom]);
 
     const handleReconnect = useCallback(async () => {
-        const token = getContextToken();
+        const token = activeContextTokenRef.current;
         try {
             const feed = feedRef.current;
             let anchorNoteId: number | null = null;
@@ -494,7 +401,6 @@ export function OperationNotesSidebar({ operationId, className }: OperationNotes
                 }
             }
 
-            // Authoritative range snapshot: fetch from minimum loaded ID currently in memory
             const minLoadedId = notes.length > 0 ? notes[0].id : undefined;
             let allFetched: OperationNote[] = [];
             let currentSinceId = minLoadedId;
@@ -504,7 +410,6 @@ export function OperationNotesSidebar({ operationId, className }: OperationNotes
                 const result = await getOperationNotesWithMeta(operationId, {
                     limit: 100,
                     since_id: currentSinceId,
-                    category: filterCategory === 'all' ? undefined : filterCategory,
                 });
 
                 if (activeContextTokenRef.current !== token) return;
@@ -532,9 +437,8 @@ export function OperationNotesSidebar({ operationId, className }: OperationNotes
                 );
             });
 
-            void loadCounts();
+            setLoading(false);
 
-            // Restore scroll position preserving reading anchor
             requestAnimationFrame(() => {
                 if (feed) {
                     if (isNearBottom) {
@@ -553,7 +457,7 @@ export function OperationNotesSidebar({ operationId, className }: OperationNotes
             if (activeContextTokenRef.current !== token) return;
             console.error('Failed to sync notes after reconnect', err);
         }
-    }, [operationId, filterCategory, notes, getContextToken, loadCounts, scrollToBottom]);
+    }, [operationId, notes, scrollToBottom]);
 
     const { status, reconnect } = useOperationChatRealtime(
         operationId,
@@ -574,7 +478,6 @@ export function OperationNotesSidebar({ operationId, className }: OperationNotes
             const result = await getOperationNotesWithMeta(operationId, {
                 limit: 50,
                 before_id: oldestId,
-                category: filterCategory === 'all' ? undefined : filterCategory,
             });
 
             if (activeContextTokenRef.current !== token) return;
@@ -597,40 +500,48 @@ export function OperationNotesSidebar({ operationId, className }: OperationNotes
         } catch (err) {
             if (activeContextTokenRef.current !== token) return;
             console.error('Failed to load older notes', err);
-            toast.error('Não foi possível carregar mensagens anteriores.');
         } finally {
-            if (activeContextTokenRef.current === token) {
-                setIsLoadingOlder(false);
-            }
+            if (activeContextTokenRef.current === token) setIsLoadingOlder(false);
         }
-    }, [isLoadingOlder, hasMore, oldestId, operationId, filterCategory, getContextToken]);
+    }, [getContextToken, hasMore, isLoadingOlder, oldestId, operationId]);
+
+    const loadUsers = useCallback(async () => {
+        try {
+            const data = await getMentionableUsers();
+            setUsers(data);
+        } catch (err) {
+            console.error('Failed to load mentionable users', err);
+        }
+    }, []);
 
     useEffect(() => {
-        void Promise.all([
-            loadNotes(),
-            loadCounts(),
-            getMentionableUsers().then(setUsers),
-        ]).catch((error) => console.error('Error loading operation chat data', error));
-    }, [loadNotes, loadCounts]);
+        contextSeqRef.current += 1;
+        const token = `${mountEpochRef.current}-${operationId}-${contextSeqRef.current}`;
+        activeContextTokenRef.current = token;
 
-    useEffect(() => {
-        if (status === 'connected') return;
-        const fallback = setInterval(() => {
-            if (document.visibilityState === 'visible') {
-                void loadNotes(true);
-                void loadCounts();
-            }
-        }, 15_000);
-        return () => clearInterval(fallback);
-    }, [loadNotes, loadCounts, status]);
+        deletedNoteIdsRef.current = new Set();
+        pendingAttemptRef.current = null;
+        setNotes([]);
+        setHasMore(false);
+        setOldestId(null);
+        setLoading(true);
+
+        const draft = draftsByOperationRef.current.get(operationId);
+        setInputValue(draft?.text ?? '');
+        selectedMentionsRef.current = draft?.mentions ?? [];
+        setMentionSearch(null);
+        setMentionCursor(null);
+        setEditingNoteId(null);
+        setEditContent('');
+
+        void loadNotes();
+        void loadUsers();
+    }, [operationId, loadNotes, loadUsers]);
 
     useEffect(() => {
         if (!editingNoteId) return;
         const target = notes.find((note) => note.id === editingNoteId);
-        if (!target) {
-            setEditingNoteId(null);
-            return;
-        }
+        if (!target) return;
 
         const calculateRemaining = () => Math.max(
             0,
@@ -658,13 +569,6 @@ export function OperationNotesSidebar({ operationId, className }: OperationNotes
         }, 1000);
         return () => clearInterval(timer);
     }, [editingNoteId, notes]);
-
-    const displayedNotes = useMemo(() => (
-        filterCategory === 'all'
-            ? notes
-            : notes.filter((note) => note.category === filterCategory)
-    ), [filterCategory, notes]);
-    const composeCategory = filterCategory === 'all' ? 'geral' : filterCategory;
 
     const filteredUsers = useMemo(() => {
         if (mentionSearch === null) return [];
@@ -700,7 +604,6 @@ export function OperationNotesSidebar({ operationId, className }: OperationNotes
         setEditContent(note.content);
         setEditRemainingSeconds(remaining);
 
-        // Hydrate existing mentions for edit mode
         try {
             const rawMentions: string[] = JSON.parse(note.mentions || '[]');
             const existingTokens: UserMentionToken[] = [];
@@ -739,46 +642,21 @@ export function OperationNotesSidebar({ operationId, className }: OperationNotes
             const updated = await updateOperationNote(
                 operationId,
                 target.id,
-                editContent,
+                editContent.trim(),
                 JSON.stringify(editMentionedIds),
-                target.category,
+                'geral',
             );
             if (activeContextTokenRef.current !== token) return;
             setNotes((current) => upsertNote(current, updated));
             setEditingNoteId(null);
             setEditContent('');
-            editMentionsRef.current = [];
-            toast.success('Mensagem atualizada.');
-        } catch {
+            toast.success('Mensagem atualizada com sucesso.');
+        } catch (error: unknown) {
             if (activeContextTokenRef.current !== token) return;
-            toast.error('Não foi possível editar a mensagem. Verifique o prazo e tente novamente.');
+            const detail = (error as { response?: { data?: { detail?: string } } })?.response?.data?.detail;
+            toast.error(detail || 'Erro ao salvar alteração. O prazo de 2 minutos pode ter expirado.');
         } finally {
-            if (activeContextTokenRef.current === token) {
-                setIsUpdating(false);
-            }
-        }
-    };
-
-    const confirmDelete = async () => {
-        const token = getContextToken();
-        if (noteToDelete === null) return;
-        setIsDeleting(true);
-        try {
-            await deleteOperationNote(operationId, noteToDelete);
-            if (activeContextTokenRef.current !== token) return;
-            deletedNoteIdsRef.current.add(noteToDelete);
-            setNotes((current) => current.filter((note) => note.id !== noteToDelete));
-            void loadCounts();
-            toast.success('Mensagem excluída.');
-        } catch {
-            if (activeContextTokenRef.current !== token) return;
-            toast.error('Não foi possível excluir a mensagem. Tente novamente.');
-        } finally {
-            if (activeContextTokenRef.current === token) {
-                setIsDeleting(false);
-                setIsDeleteDialogOpen(false);
-                setNoteToDelete(null);
-            }
+            if (activeContextTokenRef.current === token) setIsUpdating(false);
         }
     };
 
@@ -786,132 +664,138 @@ export function OperationNotesSidebar({ operationId, className }: OperationNotes
         try {
             await navigator.clipboard.writeText(note.content);
             setCopiedNoteId(note.id);
-            toast.success('Mensagem copiada.');
-            setTimeout(() => setCopiedNoteId(null), 2000);
+            setTimeout(() => setCopiedNoteId((current) => (current === note.id ? null : current)), 1500);
+            toast.success('Mensagem copiada para a área de transferência.');
         } catch {
             toast.error('Não foi possível copiar a mensagem.');
         }
     };
 
-    const submitMessage = async (event?: React.FormEvent) => {
-        event?.preventDefault();
-        const content = inputValue.trim();
-        if (!content || isSubmitting) return;
-
-        setIsSubmitting(true);
+    const confirmDelete = async () => {
+        if (!noteToDelete || isDeleting) return;
+        const targetId = noteToDelete;
         const token = getContextToken();
-        const originOperationId = operationId;
-
-        const mentionedIds = resolveMentionedUserIds(content, users, selectedMentionsRef.current);
-
-        const currentDraft = draftsByOperationRef.current.get(originOperationId) || {
-            version: 1,
-            text: content,
-            category: composeCategory,
-            mentions: selectedMentionsRef.current,
-        };
-        const attemptVersion = currentDraft.version;
-
-        const isRetry = (
-            pendingAttemptRef.current !== null
-            && pendingAttemptRef.current.operationId === originOperationId
-            && pendingAttemptRef.current.content === content
-            && pendingAttemptRef.current.category === composeCategory
-            && JSON.stringify(pendingAttemptRef.current.mentions) === JSON.stringify(mentionedIds)
-        );
-
-        const clientId = isRetry
-            ? pendingAttemptRef.current!.clientId
-            : (
-                typeof crypto !== 'undefined' && crypto.randomUUID
-                    ? crypto.randomUUID()
-                    : `msg-${Date.now()}-${Math.random().toString(36).slice(2)}`
-            );
-
-        pendingAttemptRef.current = {
-            clientId,
-            operationId: originOperationId,
-            attemptVersion,
-            content,
-            category: composeCategory,
-            mentions: mentionedIds,
-        };
-
+        setIsDeleting(true);
         try {
-            const created = await createOperationNote(
-                originOperationId,
-                content,
-                JSON.stringify(mentionedIds),
-                composeCategory,
-                clientId,
-            );
-            pendingAttemptRef.current = null;
-
-            // Only insert into notes if the user is still in the same operation context
-            if (activeContextTokenRef.current === token && operationId === originOperationId) {
-                setNotes((current) => upsertNote(current, created));
-                void loadCounts();
-                stickToBottomRef.current = true;
-                scrollToBottom();
-            }
-
-            // Only clear the draft of origin operation if user hasn't typed newer text while in-flight
-            const latestDraft = draftsByOperationRef.current.get(originOperationId);
-            if (latestDraft && latestDraft.version === attemptVersion) {
-                draftsByOperationRef.current.delete(originOperationId);
-                if (operationId === originOperationId) {
-                    setInputValue((current) => (current.trim() === content ? '' : current));
-                    selectedMentionsRef.current = [];
-                }
-            }
-
-            setMentionSearch(null);
+            deletedNoteIdsRef.current.add(targetId);
+            setNotes((current) => current.filter((note) => note.id !== targetId));
+            await deleteOperationNote(operationId, targetId);
+            if (activeContextTokenRef.current !== token) return;
+            setIsDeleteDialogOpen(false);
+            setNoteToDelete(null);
+            toast.success('Mensagem excluída.');
         } catch {
-            if (activeContextTokenRef.current === token) {
-                toast.error('Não foi possível enviar. Sua mensagem foi mantida para tentar novamente.');
-            }
+            if (activeContextTokenRef.current !== token) return;
+            deletedNoteIdsRef.current.delete(targetId);
+            void loadNotes(true);
+            toast.error('Erro ao excluir mensagem.');
         } finally {
-            if (activeContextTokenRef.current === token) {
-                setIsSubmitting(false);
-            }
+            if (activeContextTokenRef.current === token) setIsDeleting(false);
         }
     };
 
-    // Coordinate context lifecycle and invalidation
-    useEffect(() => {
-        contextSeqRef.current += 1;
-        const nextToken = `${operationId}:${filterCategory}:${mountEpochRef.current}:${contextSeqRef.current}`;
-        activeContextTokenRef.current = nextToken;
-        deletedNoteIdsRef.current.clear();
+    const submitMessage = async (event?: React.FormEvent) => {
+        if (event) event.preventDefault();
+        const content = inputValue.trim();
+        if (!content || isSubmitting) return;
 
-        return () => {
-            activeContextTokenRef.current = '';
+        const token = getContextToken();
+        const mentionedIds = resolveMentionedUserIds(content, users, selectedMentionsRef.current);
+        const resolvedClientId = (typeof crypto !== 'undefined' && crypto.randomUUID)
+            ? crypto.randomUUID()
+            : `client-${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
+
+        const authorDisplayName = currentUser?.name || clerkUser?.fullName || clerkUser?.firstName || 'Você';
+        const optimisticNote: OperationNote = {
+            id: -Date.now(),
+            operation_id: operationId,
+            author_id: currentUser?.db_id || currentUser?.id || clerkUser?.id || 'me',
+            author_name: authorDisplayName,
+            author_avatar: currentUser?.avatar || clerkUser?.imageUrl || null,
+            content,
+            category: 'geral',
+            mentions: JSON.stringify(mentionedIds),
+            created_at: new Date().toISOString(),
+            edited_at: null,
+            client_id: resolvedClientId,
         };
-    }, [operationId, filterCategory]);
 
-    // Preserve versioned drafts across operations
-    useEffect(() => {
-        if (prevOperationIdRef.current !== operationId) {
-            const prevDraft = draftsByOperationRef.current.get(prevOperationIdRef.current) || {
-                version: 0,
-                text: '',
-                category: 'geral' as OperationNoteCategory,
-                mentions: [],
-            };
-            prevDraft.text = inputValue;
-            prevDraft.category = composeCategory;
-            prevDraft.mentions = selectedMentionsRef.current;
-            draftsByOperationRef.current.set(prevOperationIdRef.current, prevDraft);
+        const currentDraft = draftsByOperationRef.current.get(operationId) || {
+            version: 0,
+            text: '',
+            category: 'geral',
+            mentions: [],
+        };
+        const currentAttemptVersion = currentDraft.version;
 
-            prevOperationIdRef.current = operationId;
+        pendingAttemptRef.current = {
+            clientId: resolvedClientId,
+            operationId,
+            attemptVersion: currentAttemptVersion,
+            content,
+            category: 'geral',
+            mentions: mentionedIds,
+        };
 
-            const nextDraft = draftsByOperationRef.current.get(operationId);
-            setInputValue(nextDraft?.text ?? '');
-            selectedMentionsRef.current = nextDraft?.mentions ?? [];
-            setMentionSearch(null);
-            setMentionCursor(null);
+        setIsSubmitting(true);
+        setNotes((current) => upsertNote(current, optimisticNote));
+        setInputValue('');
+        selectedMentionsRef.current = [];
+        setMentionSearch(null);
+        setMentionCursor(null);
+        scrollToBottom();
+
+        try {
+            const saved = await createOperationNote(
+                operationId,
+                content,
+                JSON.stringify(mentionedIds),
+                'geral',
+                resolvedClientId,
+            );
+
+            if (activeContextTokenRef.current !== token) return;
+
+            setNotes((current) => {
+                const withoutOptimistic = current.filter(
+                    (item) => item.client_id !== resolvedClientId && item.id !== optimisticNote.id,
+                );
+                return upsertNote(withoutOptimistic, saved);
+            });
+
+            draftsByOperationRef.current.delete(operationId);
+            pendingAttemptRef.current = null;
+        } catch (err: unknown) {
+            if (activeContextTokenRef.current !== token) return;
+
+            const isDuplicate = (err as { response?: { status?: number } })?.response?.status === 409;
+            if (isDuplicate) {
+                void loadNotes(true);
+                draftsByOperationRef.current.delete(operationId);
+                pendingAttemptRef.current = null;
+                return;
+            }
+
+            console.error('Failed to send operation note', err);
+            setNotes((current) => current.filter(
+                (item) => item.client_id !== resolvedClientId && item.id !== optimisticNote.id,
+            ));
+
+            const attempt = pendingAttemptRef.current;
+            const activeDraft = draftsByOperationRef.current.get(operationId);
+            if (attempt && attempt.clientId === resolvedClientId && (!activeDraft || activeDraft.version === attempt.attemptVersion)) {
+                setInputValue(attempt.content);
+            }
+
+            const errorDetail = (err as { response?: { data?: { detail?: string } } })?.response?.data?.detail;
+            toast.error(errorDetail || 'Não foi possível enviar a mensagem. O texto foi restaurado.');
+        } finally {
+            if (activeContextTokenRef.current === token) {
+                setIsSubmitting(false);
+                requestAnimationFrame(() => inputRef.current?.focus());
+            }
         }
-    }, [operationId, inputValue, composeCategory]);
+    };
 
     const handleInputChange = (event: React.ChangeEvent<HTMLTextAreaElement>) => {
         const value = event.target.value;
@@ -921,12 +805,11 @@ export function OperationNotesSidebar({ operationId, className }: OperationNotes
         const currentDraft = draftsByOperationRef.current.get(operationId) || {
             version: 0,
             text: '',
-            category: composeCategory,
+            category: 'geral',
             mentions: [],
         };
         currentDraft.version += 1;
         currentDraft.text = value;
-        currentDraft.category = composeCategory;
         currentDraft.mentions = selectedMentionsRef.current;
         draftsByOperationRef.current.set(operationId, currentDraft);
 
@@ -948,7 +831,6 @@ export function OperationNotesSidebar({ operationId, className }: OperationNotes
         const token = formatMentionToken(user, users);
         const nextValue = `${inputValue.slice(0, mentionCursor.start)}${token} ${inputValue.slice(mentionCursor.end)}`;
 
-        // Explicitly track selected mention with ID and token
         selectedMentionsRef.current = [
             ...selectedMentionsRef.current.filter((m) => m.token !== token && m.id !== user.id),
             { id: user.id, name: user.name, email: user.email, token },
@@ -959,12 +841,11 @@ export function OperationNotesSidebar({ operationId, className }: OperationNotes
         const currentDraft = draftsByOperationRef.current.get(operationId) || {
             version: 0,
             text: '',
-            category: composeCategory,
+            category: 'geral',
             mentions: [],
         };
         currentDraft.version += 1;
         currentDraft.text = nextValue;
-        currentDraft.category = composeCategory;
         currentDraft.mentions = selectedMentionsRef.current;
         draftsByOperationRef.current.set(operationId, currentDraft);
 
@@ -988,110 +869,62 @@ export function OperationNotesSidebar({ operationId, className }: OperationNotes
         stickToBottomRef.current = feed.scrollHeight - feed.scrollTop - feed.clientHeight < 80;
     };
 
-    const totalCount = categoryCounts.total > 0 ? categoryCounts.total : notes.length;
-
     return (
-        <section className={cn("flex h-full min-h-[560px] flex-col overflow-hidden rounded-2xl border border-border bg-card text-foreground", className)}>
-            <header className="flex shrink-0 items-center justify-between gap-3 border-b border-border bg-card px-4 py-3.5">
-                <div className="flex min-w-0 items-center gap-3">
-                    <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-zinc-900 text-white dark:bg-white dark:text-zinc-950">
-                        <MessagesSquare aria-hidden="true" className="h-4 w-4" />
-                    </div>
-                    <div className="min-w-0">
-                        <h2 className="truncate text-sm font-semibold tracking-tight text-balance">
-                            Conversa da Operação
-                        </h2>
-                        <div
-                            aria-live="polite"
-                            className="mt-0.5 flex items-center gap-1.5 text-[11px] text-muted-foreground"
-                        >
-                            <span className={cn(
-                                'h-1.5 w-1.5 shrink-0 rounded-full motion-safe:animate-pulse',
-                                connectionCopy.dotClassName,
-                            )} />
-                            <span>{connectionCopy.label}</span>
-                            <span aria-hidden="true" className="hidden sm:inline">·</span>
-                            <span className="hidden sm:inline">Edição por 2 min</span>
-                        </div>
+        <section className={cn(
+            "flex h-full min-h-[560px] w-full flex-col overflow-hidden rounded-2xl border border-border bg-card text-foreground shadow-sm font-sans",
+            className
+        )}>
+            {/* Header: V2 Linear Editorial Clean (Compact single-line matching reference) */}
+            <header className="flex shrink-0 items-center justify-between gap-2 border-b border-border/60 bg-muted/20 px-3.5 py-2.5">
+                <div className="flex min-w-0 items-center gap-2">
+                    <span className="font-mono text-xs font-bold text-muted-foreground">
+                        #{operationId}
+                    </span>
+                    <h2 className="truncate text-xs font-semibold tracking-tight text-foreground">
+                        Histórico & Notas
+                    </h2>
+                    <span className="text-muted-foreground/40 text-xs hidden sm:inline">•</span>
+                    <div className="hidden sm:flex items-center gap-1.5 text-[10px] text-muted-foreground font-mono">
+                        <span className={cn('h-1.5 w-1.5 shrink-0 rounded-full', connectionCopy.dotClassName)} />
+                        <span>{connectionCopy.label}</span>
                     </div>
                 </div>
 
                 <div className="flex shrink-0 items-center gap-1.5">
                     {status !== 'connected' ? (
                         <button
-                            aria-label="Tentar reconectar o chat"
-                            className="inline-flex h-8 w-8 touch-manipulation items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                            onClick={reconnect}
-                            title="Tentar reconectar"
+                            aria-label="Tentar reconectar"
+                            className="inline-flex h-6 w-6 touch-manipulation items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+                            onClick={() => {
+                                reconnect();
+                                void loadNotes();
+                            }}
+                            title="Reconectar"
                             type="button"
                         >
                             {status === 'offline' ? (
-                                <WifiOff aria-hidden="true" className="h-3.5 w-3.5" />
+                                <WifiOff className="h-3 w-3" />
                             ) : (
-                                <RefreshCw aria-hidden="true" className="h-3.5 w-3.5 motion-safe:animate-spin" />
+                                <RefreshCw className="h-3 w-3 animate-spin" />
                             )}
                         </button>
                     ) : null}
-                    <span
-                        aria-label={`${totalCount} mensagens`}
-                        className="rounded-full border border-border bg-muted/60 px-2.5 py-1 text-[11px] font-semibold tabular-nums text-muted-foreground"
-                    >
-                        {totalCount}
+                    <span className="rounded-full border border-border bg-muted/60 px-2 py-0.5 text-[10px] font-semibold tabular-nums text-muted-foreground">
+                        {notes.length}
                     </span>
                 </div>
             </header>
 
-            <nav
-                aria-label="Filtrar mensagens e definir o assunto da próxima mensagem"
-                className="flex shrink-0 items-center gap-1 overflow-x-auto border-b border-border bg-muted/20 px-3 py-2 scrollbar-none"
-            >
-                <button
-                    aria-pressed={filterCategory === 'all'}
-                    className={cn(
-                        'h-7 shrink-0 touch-manipulation rounded-lg border px-2.5 text-[11px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
-                        filterCategory === 'all'
-                            ? 'border-zinc-900 bg-zinc-900 text-white dark:border-white dark:bg-white dark:text-zinc-950'
-                            : 'border-transparent text-muted-foreground hover:border-border hover:bg-background hover:text-foreground',
-                    )}
-                    onClick={() => setFilterCategory('all')}
-                    type="button"
-                >
-                    Todas <span className="ml-1 tabular-nums opacity-70">{totalCount}</span>
-                </button>
-                {CATEGORIES.map((category) => {
-                    const Icon = category.icon;
-                    const active = filterCategory === category.id;
-                    const catCount = categoryCounts.categories[category.id] ?? notes.filter((n) => n.category === category.id).length;
-                    return (
-                        <button
-                            aria-pressed={active}
-                            className={cn(
-                                'inline-flex h-7 shrink-0 touch-manipulation items-center gap-1.5 rounded-lg border px-2.5 text-[11px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
-                                active
-                                    ? category.selectedClassName
-                                    : 'border-transparent text-muted-foreground hover:border-border hover:bg-background hover:text-foreground',
-                            )}
-                            key={category.id}
-                            onClick={() => setFilterCategory(category.id)}
-                            type="button"
-                        >
-                            <Icon aria-hidden="true" className="h-3 w-3" />
-                            {category.label}
-                            <span className="tabular-nums opacity-70">{catCount}</span>
-                        </button>
-                    );
-                })}
-            </nav>
-
+            {/* V2 Linear Editorial Feed with Vertical Guide Thread */}
             <div
-                className="min-h-0 flex-1 overscroll-contain overflow-y-auto bg-zinc-50/70 px-4 py-4 dark:bg-zinc-950/30"
+                className="relative min-h-0 flex-1 overscroll-contain overflow-y-auto px-4 py-4 before:absolute before:left-7 before:top-4 before:bottom-4 before:w-px before:bg-border/60 bg-background"
                 onScroll={handleFeedScroll}
                 ref={feedRef}
             >
                 {hasMore ? (
                     <div className="flex justify-center pb-3">
                         <Button
-                            className="h-7 text-[11px] text-muted-foreground hover:text-foreground"
+                            className="h-6 text-[10px] text-muted-foreground hover:text-foreground"
                             disabled={isLoadingOlder}
                             onClick={() => void loadOlderNotes()}
                             size="sm"
@@ -1100,42 +933,41 @@ export function OperationNotesSidebar({ operationId, className }: OperationNotes
                         >
                             {isLoadingOlder ? (
                                 <>
-                                    <Loader2 aria-hidden="true" className="mr-1.5 h-3 w-3 motion-safe:animate-spin" />
-                                    Carregando mensagens anteriores…
+                                    <Loader2 className="mr-1.5 h-3 w-3 animate-spin" />
+                                    Carregando notas anteriores…
                                 </>
                             ) : (
-                                'Carregar mensagens anteriores'
+                                'Carregar notas anteriores'
                             )}
                         </Button>
                     </div>
                 ) : null}
+
                 {loading ? (
-                    <div className="flex h-full flex-col items-center justify-center gap-2 text-muted-foreground" role="status">
-                        <Loader2 aria-hidden="true" className="h-5 w-5 motion-safe:animate-spin" />
-                        <span className="text-xs font-medium">Carregando conversa…</span>
+                    <div className="flex h-full flex-col items-center justify-center gap-2 text-muted-foreground">
+                        <Loader2 className="h-5 w-5 animate-spin text-primary" />
+                        <span className="text-xs font-medium">Carregando notas da operação…</span>
                     </div>
-                ) : displayedNotes.length === 0 ? (
+                ) : notes.length === 0 ? (
                     <div className="flex h-full flex-col items-center justify-center px-6 py-10 text-center">
-                        <div className="flex h-12 w-12 items-center justify-center rounded-2xl border border-border bg-background">
-                            <Sparkles aria-hidden="true" className="h-5 w-5 text-muted-foreground" />
+                        <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-border bg-muted/40">
+                            <Sparkles className="h-4 w-4 text-muted-foreground" />
                         </div>
-                        <h3 className="mt-3 text-sm font-semibold text-balance">
-                            {notes.length === 0 ? 'Comece a conversa' : 'Nenhuma mensagem neste assunto'}
+                        <h3 className="mt-3 text-xs font-semibold text-foreground">
+                            Nenhuma nota registrada
                         </h3>
-                        <p className="mt-1 max-w-72 text-xs leading-relaxed text-pretty text-muted-foreground">
-                            {notes.length === 0
-                                ? 'Registre decisões, atualizações de carga e pendências para manter toda a equipe alinhada.'
-                                : 'Escolha outro filtro ou envie uma nova mensagem com este assunto.'}
+                        <p className="mt-1 max-w-64 text-[11px] leading-relaxed text-muted-foreground">
+                            Registre alinhamentos, atualizações de carga e decisões para manter o time sincronizado.
                         </p>
                     </div>
                 ) : (
-                    <ol aria-label="Mensagens da operação" aria-live="polite" className="space-y-3" role="log">
-                        {displayedNotes.map((note, index) => {
+                    <ol aria-label="Notas da operação" className="space-y-4" role="log">
+                        {notes.map((note, index) => {
                             const mine = isCurrentUser(note);
                             const authorName = note.author_name || 'Usuário';
                             const dateLabel = getDateLabel(note.created_at);
                             const previousDateLabel = index > 0
-                                ? getDateLabel(displayedNotes[index - 1].created_at)
+                                ? getDateLabel(notes[index - 1].created_at)
                                 : null;
                             const showDate = dateLabel !== previousDateLabel;
                             const secondsSinceCreation = (
@@ -1147,59 +979,54 @@ export function OperationNotesSidebar({ operationId, className }: OperationNotes
                             return (
                                 <React.Fragment key={note.id}>
                                     {showDate ? (
-                                        <li aria-label={dateLabel} className="flex items-center gap-3 py-2">
-                                            <span aria-hidden="true" className="h-px flex-1 bg-border" />
-                                            <span className="rounded-full border border-border bg-background px-2.5 py-1 text-[10px] font-semibold text-muted-foreground">
+                                        <li aria-label={dateLabel} className="relative z-10 flex items-center justify-center py-2">
+                                            <span className="rounded-full border border-border bg-muted/90 px-2.5 py-0.5 text-[10px] font-semibold text-muted-foreground shadow-2xs">
                                                 {dateLabel}
                                             </span>
-                                            <span aria-hidden="true" className="h-px flex-1 bg-border" />
                                         </li>
                                     ) : null}
 
                                     <li
-                                        className={cn('group flex gap-2.5', mine ? 'justify-end pl-8' : 'justify-start pr-8')}
+                                        className="group relative z-10 flex items-start gap-3 pl-1"
                                         data-note-id={note.id}
-                                        style={{ contentVisibility: 'auto', containIntrinsicSize: '0 80px' }}
                                     >
-                                        {!mine ? (
-                                            <Avatar size="sm" className="mt-1 h-7 w-7 shrink-0 rounded-lg">
-                                                {note.author_avatar ? (
-                                                    <AvatarImage
-                                                        alt={authorName}
-                                                        className="h-full w-full rounded-lg object-cover"
-                                                        src={note.author_avatar}
-                                                    />
-                                                ) : null}
-                                                <AvatarFallback
-                                                    className={cn(
-                                                        'h-full w-full rounded-lg text-[10px] font-bold text-white',
-                                                        getAvatarColor(authorName),
-                                                    )}
-                                                >
-                                                    {authorName.charAt(0).toLocaleUpperCase('pt-BR')}
-                                                </AvatarFallback>
-                                            </Avatar>
-                                        ) : null}
+                                        {/* Avatar on vertical thread */}
+                                        <Avatar className="mt-0.5 h-6 w-6 shrink-0 ring-2 ring-background shadow-2xs">
+                                            {note.author_avatar ? (
+                                                <AvatarImage
+                                                    alt={authorName}
+                                                    className="h-full w-full object-cover"
+                                                    src={note.author_avatar}
+                                                />
+                                            ) : null}
+                                            <AvatarFallback
+                                                className={cn(
+                                                    'h-full w-full text-[9px] font-bold text-white',
+                                                    getAvatarColor(authorName),
+                                                )}
+                                            >
+                                                {authorName.charAt(0).toLocaleUpperCase('pt-BR')}
+                                            </AvatarFallback>
+                                        </Avatar>
 
-                                        <div className={cn('min-w-0 max-w-[82%]', mine && 'items-end')}>
+                                        {/* Comment Body */}
+                                        <div className="flex-1 min-w-0">
                                             {editing ? (
-                                                <div className="w-full min-w-64 space-y-2 rounded-2xl rounded-br-md border-2 border-primary/50 bg-background p-3">
-                                                    <div className="flex items-center justify-between gap-3 text-[11px]">
+                                                <div className="w-full space-y-2 rounded-xl border border-primary/50 bg-card p-2.5 shadow-xs">
+                                                    <div className="flex items-center justify-between gap-2 text-[11px]">
                                                         <span className="inline-flex items-center gap-1 font-semibold text-primary">
-                                                            <Pencil aria-hidden="true" className="h-3 w-3" />
-                                                            Editando mensagem
+                                                            <Pencil className="h-3 w-3" />
+                                                            Editando nota
                                                         </span>
-                                                        <span className="inline-flex items-center gap-1 rounded-md bg-amber-500/10 px-1.5 py-0.5 font-semibold tabular-nums text-amber-700 dark:text-amber-300">
-                                                            <Clock3 aria-hidden="true" className="h-3 w-3" />
+                                                        <span className="inline-flex items-center gap-1 rounded bg-amber-500/10 px-1.5 py-0.2 text-[10px] font-semibold tabular-nums text-amber-700 dark:text-amber-300">
+                                                            <Clock3 className="h-2.5 w-2.5" />
                                                             {Math.floor(editRemainingSeconds / 60)}:{String(editRemainingSeconds % 60).padStart(2, '0')}
                                                         </span>
                                                     </div>
                                                     <Textarea
                                                         aria-label="Editar mensagem"
-                                                        autoComplete="off"
-                                                        className="min-h-20 resize-none text-xs"
+                                                        className="min-h-16 resize-none text-xs"
                                                         maxLength={MESSAGE_LIMIT}
-                                                        name="edited-message"
                                                         onChange={(event) => setEditContent(event.target.value)}
                                                         onKeyDown={(event) => {
                                                             if (event.key === 'Escape') setEditingNoteId(null);
@@ -1211,11 +1038,11 @@ export function OperationNotesSidebar({ operationId, className }: OperationNotes
                                                         ref={editInputRef}
                                                         value={editContent}
                                                     />
-                                                    <div className="flex items-center justify-between gap-2">
+                                                    <div className="flex items-center justify-between gap-2 pt-1">
                                                         <span className="text-[10px] text-muted-foreground">Esc cancela · Enter salva</span>
-                                                        <div className="flex gap-1.5">
+                                                        <div className="flex gap-1">
                                                             <Button
-                                                                className="h-7 px-2 text-[11px]"
+                                                                className="h-6 px-2 text-[10px]"
                                                                 onClick={() => setEditingNoteId(null)}
                                                                 size="sm"
                                                                 type="button"
@@ -1224,109 +1051,76 @@ export function OperationNotesSidebar({ operationId, className }: OperationNotes
                                                                 Cancelar
                                                             </Button>
                                                             <Button
-                                                                className="h-7 px-2.5 text-[11px]"
+                                                                className="h-6 px-2 text-[10px]"
                                                                 disabled={isUpdating || !editContent.trim()}
                                                                 onClick={() => void saveEdit()}
                                                                 size="sm"
                                                                 type="button"
                                                             >
-                                                                {isUpdating ? (
-                                                                    <Loader2 aria-hidden="true" className="h-3 w-3 motion-safe:animate-spin" />
-                                                                ) : (
-                                                                    <Check aria-hidden="true" className="h-3 w-3" />
-                                                                )}
+                                                                {isUpdating ? <Loader2 className="h-3 w-3 animate-spin" /> : <Check className="h-3 w-3" />}
                                                                 Salvar
                                                             </Button>
                                                         </div>
                                                     </div>
                                                 </div>
                                             ) : (
-                                                <>
-                                                    <article className={cn(
-                                                        'rounded-2xl px-3 py-2.5',
-                                                        mine
-                                                            ? 'rounded-br-md bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-950'
-                                                            : 'rounded-bl-md border border-border bg-background',
-                                                    )}>
-                                                        <div className={cn(
-                                                            'mb-1 flex min-w-0 items-center gap-2 text-[10px]',
-                                                            mine ? 'justify-end text-zinc-300 dark:text-zinc-600' : 'text-muted-foreground',
-                                                        )}>
-                                                            <span className="truncate font-semibold">{mine ? 'Você' : authorName}</span>
-                                                            <time className="shrink-0 tabular-nums" dateTime={note.created_at}>
-                                                                {TIME_FORMATTER.format(new Date(note.created_at))}
-                                                            </time>
-                                                            {note.edited_at ? <span className="shrink-0">editada</span> : null}
-                                                        </div>
-                                                        <MessageContent mine={mine} note={note} />
-                                                    </article>
+                                                <div className="rounded-lg p-1.5 -ml-1.5 hover:bg-muted/30 transition-colors">
+                                                    <div className="flex items-center gap-1.5 mb-0.5">
+                                                        <span className="text-xs font-semibold text-foreground tracking-tight">
+                                                            {mine ? 'Você' : authorName}
+                                                        </span>
+                                                        <span className="text-[10px] text-muted-foreground/80 font-mono ml-auto">
+                                                            {TIME_FORMATTER.format(new Date(note.created_at))}
+                                                            {note.edited_at ? <span className="ml-1 opacity-70">(editada)</span> : null}
+                                                        </span>
+                                                    </div>
 
-                                                    <div className={cn(
-                                                        'mt-1 flex items-center gap-0.5 opacity-100 transition-opacity md:opacity-0 md:group-hover:opacity-100 md:group-focus-within:opacity-100',
-                                                        mine ? 'justify-end' : 'justify-start',
-                                                    )}>
-                                                        {canEdit ? (
+                                                    <MessageContent content={note.content} />
+
+                                                    {/* Hover Action Bar */}
+                                                    <div className="mt-1 flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+                                                        {canEdit && (
                                                             <button
-                                                                aria-label="Editar mensagem"
-                                                                className="inline-flex h-7 w-7 touch-manipulation items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                                                                aria-label="Editar nota"
+                                                                className="inline-flex h-5 w-5 items-center justify-center rounded text-muted-foreground hover:bg-muted hover:text-foreground cursor-pointer"
                                                                 onClick={() => startEditing(note)}
-                                                                title="Editar mensagem"
+                                                                title="Editar"
                                                                 type="button"
                                                             >
-                                                                <Pencil aria-hidden="true" className="h-3 w-3" />
+                                                                <Pencil className="h-2.5 w-2.5" />
                                                             </button>
-                                                        ) : null}
+                                                        )}
                                                         <button
-                                                            aria-label="Copiar mensagem"
-                                                            className="inline-flex h-7 w-7 touch-manipulation items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                                                            aria-label="Copiar nota"
+                                                            className="inline-flex h-5 w-5 items-center justify-center rounded text-muted-foreground hover:bg-muted hover:text-foreground cursor-pointer"
                                                             onClick={() => void copyMessage(note)}
-                                                            title="Copiar mensagem"
+                                                            title="Copiar"
                                                             type="button"
                                                         >
                                                             {copiedNoteId === note.id ? (
-                                                                <Check aria-hidden="true" className="h-3 w-3 text-emerald-600" />
+                                                                <Check className="h-2.5 w-2.5 text-emerald-600" />
                                                             ) : (
-                                                                <Copy aria-hidden="true" className="h-3 w-3" />
+                                                                <Copy className="h-2.5 w-2.5" />
                                                             )}
                                                         </button>
-                                                        {mine ? (
+                                                        {mine && (
                                                             <button
-                                                                aria-label="Excluir mensagem"
-                                                                className="inline-flex h-7 w-7 touch-manipulation items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-rose-50 hover:text-rose-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring dark:hover:bg-rose-950/40"
+                                                                aria-label="Excluir nota"
+                                                                className="inline-flex h-5 w-5 items-center justify-center rounded text-muted-foreground hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-950/40 cursor-pointer"
                                                                 onClick={() => {
                                                                     setNoteToDelete(note.id);
                                                                     setIsDeleteDialogOpen(true);
                                                                 }}
-                                                                title="Excluir mensagem"
+                                                                title="Excluir"
                                                                 type="button"
                                                             >
-                                                                <Trash2 aria-hidden="true" className="h-3 w-3" />
+                                                                <Trash2 className="h-2.5 w-2.5" />
                                                             </button>
-                                                        ) : null}
+                                                        )}
                                                     </div>
-                                                </>
+                                                </div>
                                             )}
                                         </div>
-
-                                        {mine ? (
-                                            <Avatar size="sm" className="mt-1 h-7 w-7 shrink-0 rounded-lg">
-                                                {currentUser?.avatar || note.author_avatar ? (
-                                                    <AvatarImage
-                                                        alt={authorName}
-                                                        className="h-full w-full rounded-lg object-cover"
-                                                        src={currentUser?.avatar || note.author_avatar || undefined}
-                                                    />
-                                                ) : null}
-                                                <AvatarFallback
-                                                    className={cn(
-                                                        'h-full w-full rounded-lg text-[10px] font-bold text-white',
-                                                        getAvatarColor(authorName),
-                                                    )}
-                                                >
-                                                    {authorName.charAt(0).toLocaleUpperCase('pt-BR')}
-                                                </AvatarFallback>
-                                            </Avatar>
-                                        ) : null}
                                     </li>
                                 </React.Fragment>
                             );
@@ -1336,153 +1130,109 @@ export function OperationNotesSidebar({ operationId, className }: OperationNotes
                 <div ref={messagesEndRef} />
             </div>
 
-            <form className="relative shrink-0 space-y-2.5 border-t border-border bg-card p-3" onSubmit={submitMessage}>
+            {/* V2 Editorial Composer */}
+            <form className="relative shrink-0 border-t border-border/60 bg-muted/10 p-3" onSubmit={submitMessage}>
                 {mentionSearch !== null ? (
                     <div
                         aria-label="Pessoas que podem ser mencionadas"
-                        className="absolute bottom-full left-3 z-40 mb-2 max-h-52 w-72 overscroll-contain overflow-y-auto rounded-xl border border-border bg-popover p-1.5 text-popover-foreground shadow-xl"
+                        className="absolute bottom-full left-3 z-40 mb-2 max-h-48 w-64 overflow-y-auto rounded-xl border border-border bg-popover p-1 text-popover-foreground shadow-xl"
                         role="listbox"
                     >
-                        <div className="flex items-center justify-between px-2 py-1.5 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
-                            <span>Mencionar alguém</span>
+                        <div className="flex items-center justify-between px-2 py-1 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
+                            <span>Mencionar</span>
                             <button
-                                aria-label="Fechar lista de menções"
-                                className="inline-flex h-6 w-6 items-center justify-center rounded-md hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                                className="inline-flex h-5 w-5 items-center justify-center rounded hover:bg-muted"
                                 onClick={() => setMentionSearch(null)}
                                 type="button"
                             >
-                                <X aria-hidden="true" className="h-3 w-3" />
+                                <X className="h-3 w-3" />
                             </button>
                         </div>
                         {filteredUsers.length > 0 ? filteredUsers.map((user) => (
                             <button
-                                className="flex w-full touch-manipulation items-center gap-2.5 rounded-lg px-2 py-2 text-left text-xs transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                                className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-xs hover:bg-muted transition-colors cursor-pointer"
                                 key={user.id}
                                 onClick={() => selectMention(user)}
-                                aria-selected="false"
-                                role="option"
                                 type="button"
                             >
-                                <Avatar size="sm" className="h-7 w-7 shrink-0 rounded-lg">
-                                    {user.avatar ? (
-                                        <AvatarImage
-                                            alt={user.name}
-                                            className="h-full w-full rounded-lg object-cover"
-                                            src={user.avatar}
-                                        />
-                                    ) : null}
-                                    <AvatarFallback
-                                        className={cn(
-                                            'h-full w-full rounded-lg text-[10px] font-bold text-white',
-                                            getAvatarColor(user.name),
-                                        )}
-                                    >
-                                        {user.name.charAt(0).toLocaleUpperCase('pt-BR')}
+                                <Avatar className="h-5 w-5 shrink-0 rounded-full">
+                                    {user.avatar ? <AvatarImage alt={user.name} src={user.avatar} /> : null}
+                                    <AvatarFallback className="text-[9px] font-bold">
+                                        {user.name.charAt(0).toUpperCase()}
                                     </AvatarFallback>
                                 </Avatar>
-                                <span className="min-w-0 flex-1">
-                                    <span className="flex items-center gap-1.5 truncate">
-                                        <span className="truncate font-semibold">{user.name}</span>
-                                        {user.nickname ? (
-                                            <span className="rounded bg-muted px-1 py-0.5 text-[9px] text-muted-foreground">@{user.nickname}</span>
-                                        ) : null}
-                                    </span>
-                                    <span className="block truncate text-[10px] text-muted-foreground">{user.email}</span>
-                                </span>
+                                <div className="min-w-0 flex-1">
+                                    <span className="block truncate text-xs font-medium text-foreground">{user.name}</span>
+                                    <span className="block truncate text-[9px] text-muted-foreground">{user.email}</span>
+                                </div>
                             </button>
                         )) : (
-                            <p className="px-2 py-3 text-center text-xs text-muted-foreground">Nenhuma pessoa encontrada.</p>
+                            <p className="p-2 text-center text-xs text-muted-foreground">Ninguém encontrado.</p>
                         )}
                     </div>
                 ) : null}
 
-                <div className="flex items-start gap-2.5">
-                    <Avatar size="sm" className="mt-1 h-7 w-7 shrink-0 rounded-lg">
-                        {currentUser?.avatar ? (
-                            <AvatarImage
-                                alt={currentUser.name || 'Você'}
-                                className="h-full w-full rounded-lg object-cover"
-                                src={currentUser.avatar}
-                            />
-                        ) : null}
-                        <AvatarFallback
-                            className={cn(
-                                'h-full w-full rounded-lg text-[10px] font-bold text-white',
-                                getAvatarColor(currentUser?.name || 'Você'),
-                            )}
+                <div className="rounded-xl border border-border bg-card p-2 focus-within:border-primary/60 transition-colors shadow-2xs">
+                    <Textarea
+                        aria-label="Nota para a equipe"
+                        autoComplete="off"
+                        className="min-h-10 max-h-24 resize-none border-0 bg-transparent px-1 pt-0.5 text-xs shadow-none focus-visible:ring-0 placeholder:text-muted-foreground"
+                        maxLength={MESSAGE_LIMIT}
+                        onChange={handleInputChange}
+                        onKeyDown={(event) => {
+                            if (event.key === 'Enter' && (event.metaKey || event.ctrlKey)) {
+                                event.preventDefault();
+                                void submitMessage();
+                            }
+                        }}
+                        placeholder="Deixe uma nota sobre a operação... (Ctrl+Enter envia)"
+                        ref={inputRef}
+                        rows={2}
+                        value={inputValue}
+                    />
+
+                    <div className="flex items-center justify-between pt-2 border-t border-border/40 px-0.5">
+                        <button
+                            className="inline-flex items-center gap-1 text-[11px] text-muted-foreground hover:text-foreground p-1 rounded hover:bg-muted transition-colors cursor-pointer"
+                            onClick={openMentions}
+                            type="button"
                         >
-                            {(currentUser?.name || 'V').charAt(0).toLocaleUpperCase('pt-BR')}
-                        </AvatarFallback>
-                    </Avatar>
-                    <div className="min-w-0 flex-1 rounded-xl border border-border bg-background p-2 transition-[border-color,box-shadow] focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/15">
-                        <Textarea
-                            aria-label="Mensagem para a equipe da operação"
-                            autoComplete="off"
-                            className="min-h-14 max-h-32 resize-none border-0 bg-transparent p-0 text-xs shadow-none focus-visible:ring-0"
-                            maxLength={MESSAGE_LIMIT}
-                            name="operation-message"
-                            onChange={handleInputChange}
-                            onKeyDown={(event) => {
-                                if (event.key === 'Enter' && !event.shiftKey) {
-                                    event.preventDefault();
-                                    void submitMessage();
-                                }
-                            }}
-                            placeholder={filterCategory === 'all'
-                                ? 'Escreva uma atualização para a equipe…'
-                                : `Mensagem em ${CATEGORY_BY_ID.get(filterCategory)?.label ?? 'Geral'}…`}
-                            ref={inputRef}
-                            value={inputValue}
-                        />
-                        <div className="mt-1.5 flex items-center justify-between gap-2 border-t border-border/60 pt-1.5">
-                            <div className="flex items-center gap-1">
-                                <button
-                                    className="inline-flex h-7 touch-manipulation items-center gap-1.5 rounded-md px-2 text-[11px] font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                                    onClick={openMentions}
-                                    type="button"
-                                >
-                                    <AtSign aria-hidden="true" className="h-3.5 w-3.5" />
-                                    Mencionar
-                                </button>
-                                {inputValue.length > 3500 ? (
-                                    <span className="text-[10px] tabular-nums text-muted-foreground">
-                                        {inputValue.length}/{MESSAGE_LIMIT}
-                                    </span>
-                                ) : null}
-                            </div>
-                            <Button
-                                className="h-8 gap-1.5 rounded-lg bg-zinc-900 px-3.5 text-xs font-semibold text-white hover:bg-zinc-800 dark:bg-white dark:text-zinc-950 dark:hover:bg-zinc-200"
-                                disabled={isSubmitting}
-                                type="submit"
-                            >
-                                {isSubmitting ? (
-                                    <Loader2 aria-hidden="true" className="h-3.5 w-3.5 motion-safe:animate-spin" />
-                                ) : (
-                                    <Send aria-hidden="true" className="h-3.5 w-3.5" />
-                                )}
-                                {isSubmitting ? 'Enviando…' : 'Enviar'}
-                            </Button>
-                        </div>
+                            <AtSign className="h-3 w-3" />
+                            <span>Mencionar</span>
+                        </button>
+
+                        <Button
+                            className="h-7 px-3 text-xs gap-1.5 rounded-lg bg-zinc-900 text-white hover:bg-zinc-800 dark:bg-white dark:text-zinc-950 dark:hover:bg-zinc-200 font-medium"
+                            disabled={isSubmitting || !inputValue.trim()}
+                            type="submit"
+                        >
+                            {isSubmitting ? (
+                                <Loader2 className="h-3 w-3 animate-spin" />
+                            ) : (
+                                <Send className="h-3 w-3" />
+                            )}
+                            <span>Comentar</span>
+                        </Button>
                     </div>
                 </div>
             </form>
 
             <AlertDialog open={isDeleteDialogOpen} onOpenChange={setIsDeleteDialogOpen}>
-                <AlertDialogContent className="sm:max-w-[400px]">
+                <AlertDialogContent className="sm:max-w-[360px]">
                     <AlertDialogHeader>
-                        <AlertDialogTitle>Excluir Mensagem</AlertDialogTitle>
-                        <AlertDialogDescription>
-                            Esta mensagem será removida da conversa para toda a equipe.
+                        <AlertDialogTitle className="text-sm font-bold">Excluir Nota</AlertDialogTitle>
+                        <AlertDialogDescription className="text-xs">
+                            Esta nota será excluída permanentemente do diário da operação.
                         </AlertDialogDescription>
                     </AlertDialogHeader>
                     <AlertDialogFooter>
-                        <AlertDialogCancel disabled={isDeleting}>Cancelar</AlertDialogCancel>
+                        <AlertDialogCancel className="h-8 text-xs" disabled={isDeleting}>Cancelar</AlertDialogCancel>
                         <AlertDialogAction
-                            className="bg-rose-600 text-white hover:bg-rose-700"
+                            className="h-8 text-xs bg-rose-600 text-white hover:bg-rose-700"
                             disabled={isDeleting}
                             onClick={() => void confirmDelete()}
                         >
-                            {isDeleting ? 'Excluindo…' : 'Excluir mensagem'}
+                            {isDeleting ? 'Excluindo…' : 'Excluir nota'}
                         </AlertDialogAction>
                     </AlertDialogFooter>
                 </AlertDialogContent>

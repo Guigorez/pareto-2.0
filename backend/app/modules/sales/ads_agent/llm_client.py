@@ -9,7 +9,7 @@ logger = logging.getLogger(__name__)
 
 async def call_guilhermina_llm(system_prompt: str, user_context: str) -> Union[str, Dict[str, Any]]:
     """
-    Envia o contexto para a Guilhermina Megatron usando Gemini 3.7 Flash com fallback em cascata.
+    Envia o contexto para a Guilhermina Megatron usando Gemini 3.8 Flash com fallback em cascata.
     Retorna sempre um objeto ou JSON string válido.
     """
     try:

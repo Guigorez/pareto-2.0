@@ -842,10 +842,10 @@ function PlanningContent() {
             <div className="w-full">
                 
                 {currentTab === 'overview' && (
-                    <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch animate-in fade-in-50 duration-200">
+                    <div className="flex flex-col lg:flex-row gap-6 items-start animate-in fade-in-50 duration-200">
                         
-                        {/* ── Left Column (2/3 width - 8 cols) ── */}
-                        <div className="lg:col-span-8 space-y-6">
+                        {/* ── Left Column (Produtos & Ciclo - expande ocupando a largura disponível) ── */}
+                        <div className="flex-1 min-w-0 space-y-6 w-full">
                             
                             {/* Card A: Pipeline & Cronograma da Operação (Como o Card PROPOSAL da Referência) */}
                             <div className="bg-card border border-border rounded-lg p-5">
@@ -1119,12 +1119,15 @@ function PlanningContent() {
 
                         </div>
 
-                        {/* ── Right Column (1/3 width - 4 cols - Notas & Diário) ── */}
-                        <div className="lg:col-span-4 flex flex-col h-full">
+                        {/* ── Right Column (Chat & Diário - 380px fixo alinhado à direita e sticky) ── */}
+                        <div className="w-full lg:w-[380px] shrink-0 flex flex-col lg:sticky lg:top-4">
                             
                             {/* Card: Notas & Diário de Bordo da Operação */}
                             {(activeOperation?.id || operationId) && (
-                                <OperationNotesSidebar operationId={activeOperation?.id || Number(operationId)} />
+                                <OperationNotesSidebar 
+                                    operationId={activeOperation?.id || Number(operationId)} 
+                                    className="w-full h-[660px] max-h-[calc(100vh-80px)]"
+                                />
                             )}
 
                         </div>

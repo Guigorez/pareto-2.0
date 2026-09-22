@@ -29,6 +29,7 @@ interface DateFilterPopoverProps {
     activeCalendarTab: "primary" | "compare"
     onActiveCalendarTabChange: (tab: "primary" | "compare") => void
     isMobileViewport?: boolean
+    size?: "default" | "sm"
 }
 
 export function DateFilterPopover({
@@ -51,12 +52,13 @@ export function DateFilterPopover({
     activeCalendarTab,
     onActiveCalendarTabChange,
     isMobileViewport = false,
+    size = "default",
 }: DateFilterPopoverProps) {
     return (
         <Popover open={open} onOpenChange={onOpenChange}>
             <PopoverTrigger asChild>
                 <Button
-                    size="sm"
+                    size={size}
                     variant="outline"
                     className={cn(
                         "col-span-2 sm:col-span-1 w-full sm:w-auto justify-start gap-2",

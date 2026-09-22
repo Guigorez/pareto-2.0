@@ -4,6 +4,13 @@ import * as React from "react"
 import { ChevronLeft, ChevronRight, MoreHorizontal } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { buttonVariants } from "@/components/ui/button"
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select"
 
 function Pagination({ className, ...props }: React.ComponentProps<"nav">) {
   return (
@@ -51,9 +58,9 @@ function PaginationLink({
       data-slot="pagination-link"
       data-active={isActive}
       className={cn(
-        "size-11 sm:size-[26px] text-xs rounded-md flex items-center justify-center transition-colors cursor-pointer disabled:opacity-30 disabled:pointer-events-none select-none",
+        "size-[26px] text-xs rounded-md flex items-center justify-center transition-colors cursor-pointer disabled:opacity-30 disabled:pointer-events-none select-none",
         isActive
-          ? "border border-border bg-transparent text-foreground font-bold"
+          ? "border border-border bg-white dark:bg-card text-foreground font-semibold shadow-xs"
           : "text-muted-foreground hover:text-foreground font-normal hover:bg-muted/40",
         className
       )}
@@ -76,12 +83,12 @@ function PaginationPrevious({
       aria-label="Página anterior"
       size={showLabel ? "sm" : "icon"}
       className={cn(
-        "size-11 sm:size-[26px] rounded-md border border-border bg-transparent hover:bg-muted/40 disabled:opacity-30 disabled:pointer-events-none flex items-center justify-center text-muted-foreground transition-colors cursor-pointer",
+        "size-[26px] rounded-md border border-border bg-white dark:bg-card hover:bg-muted/40 disabled:opacity-30 disabled:pointer-events-none flex items-center justify-center text-muted-foreground transition-colors cursor-pointer shadow-xs",
         className
       )}
       {...props}
     >
-      <ChevronLeft className="w-3 h-3" />
+      <ChevronLeft className="size-3" />
       {showLabel && <span>{label}</span>}
     </PaginationLink>
   )
@@ -101,13 +108,13 @@ function PaginationNext({
       aria-label="Próxima página"
       size={showLabel ? "sm" : "icon"}
       className={cn(
-        "size-11 sm:size-[26px] rounded-md border border-border bg-transparent hover:bg-muted/40 disabled:opacity-30 disabled:pointer-events-none flex items-center justify-center text-muted-foreground transition-colors cursor-pointer",
+        "size-[26px] rounded-md border border-border bg-white dark:bg-card hover:bg-muted/40 disabled:opacity-30 disabled:pointer-events-none flex items-center justify-center text-muted-foreground transition-colors cursor-pointer shadow-xs",
         className
       )}
       {...props}
     >
       {showLabel && <span>{label}</span>}
-      <ChevronRight className="w-3 h-3" />
+      <ChevronRight className="size-3" />
     </PaginationLink>
   )
 }
@@ -141,6 +148,7 @@ export interface DataTablePaginationProps {
   pageSizeOptions?: number[]
   onPageSizeChange?: (size: number) => void
   itemLabel?: string
+  rowsPerPageLabel?: string
   disabled?: boolean
   className?: string
   siblingCount?: number
@@ -156,10 +164,11 @@ export function DataTablePagination({
   pageSizeOptions,
   onPageSizeChange,
   itemLabel,
+  rowsPerPageLabel = "Linhas por página",
   disabled = false,
   className,
   siblingCount = 1,
-  formatSummary = "of",
+  formatSummary = "de",
 }: DataTablePaginationProps) {
   const safePage = Math.max(1, Math.min(currentPage, Math.max(1, totalPages)))
   const safeTotalPages = Math.max(1, totalPages)
@@ -212,6 +221,11 @@ export function DataTablePagination({
     return list
   }, [safePage, safeTotalPages, siblingCount])
 
+  const sanitizedPageSizeOptions = React.useMemo(() => {
+    const options = pageSizeOptions || [10, 20, 50]
+    return options.filter((opt) => opt <= 50)
+  }, [pageSizeOptions])
+
   return (
     <div
       data-slot="data-table-pagination"
@@ -222,22 +236,35 @@ export function DataTablePagination({
     >
       {/* Left: Page Size Selector */}
       <div className="flex items-center gap-2">
-        {pageSizeOptions && onPageSizeChange && pageSize && (
+        {sanitizedPageSizeOptions.length > 0 && onPageSizeChange && pageSize && (
           <div className="flex items-center gap-2">
-            <span className="text-xs text-muted-foreground">Rows per page</span>
-            <select
-              value={pageSize}
-              onChange={(e) => onPageSizeChange(Number(e.target.value))}
+            <span className="text-xs text-muted-foreground whitespace-nowrap font-medium">
+              {rowsPerPageLabel}
+            </span>
+            <Select
+              value={String(pageSize)}
+              onValueChange={(val) => onPageSizeChange(Number(val))}
               disabled={disabled}
-              className="min-h-11 sm:h-[26px] px-2 bg-transparent border border-border rounded-md text-xs text-foreground flex items-center gap-1.5 hover:bg-muted/40 transition-colors cursor-pointer outline-none"
-              aria-label="Quantidade de linhas por página"
             >
-              {pageSizeOptions.map((opt) => (
-                <option key={opt} value={opt} className="bg-popover text-foreground">
-                  {opt}
-                </option>
-              ))}
-            </select>
+              <SelectTrigger
+                size="sm"
+                className="h-[26px] min-h-0 w-auto justify-start gap-1 px-2 py-0 text-xs font-medium rounded-md border-border bg-white dark:bg-card text-foreground hover:bg-muted/30 transition-colors shadow-xs [&_svg]:size-3"
+                aria-label={rowsPerPageLabel}
+              >
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent align="start" className="min-w-[58px] rounded-lg p-1 bg-white dark:bg-card border border-border shadow-lg">
+                {sanitizedPageSizeOptions.map((opt) => (
+                  <SelectItem
+                    key={opt}
+                    value={String(opt)}
+                    className="text-xs min-h-7 py-1 px-2 cursor-pointer rounded-md"
+                  >
+                    {opt}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
           </div>
         )}
       </div>

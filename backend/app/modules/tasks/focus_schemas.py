@@ -125,7 +125,7 @@ class FocusCopilotSuggestionResponse(BaseModel):
     rationale: str
     risks: List[str] = Field(default_factory=list, max_length=8)
     provider: str = "gemini"
-    model: str = "google/gemini-3.7-flash"
+    model: str = "google/gemini-3.8-flash"
 
 
 class FocusSessionResponse(BaseModel):

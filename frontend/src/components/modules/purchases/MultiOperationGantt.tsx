@@ -5,6 +5,7 @@ import { ImportOperation } from "@/api/purchase"
 import { cn } from "@/lib/utils"
 import { TagBadge } from "@/components/ui/tag-badge"
 import { Button } from "@/components/ui/button"
+import { SegmentedControl } from "@/components/ui/segmented-control"
 import { 
     Calendar as CalendarIcon, 
     Ship, 
@@ -435,56 +436,17 @@ export function MultiOperationGantt({
                     </Button>
 
                     {/* Time Scale Segmented Controls */}
-                    <div className="flex h-8 items-center p-1 rounded-lg bg-muted/40 border border-border text-xs">
-                        <Button
-                            type="button"
-                            variant="ghost"
-                            size="sm"
-                            onClick={() => setTimeScale('week')}
-                            className={cn(
-                                "h-full px-2.5 rounded-md font-medium transition-all cursor-pointer text-xs",
-                                timeScale === 'week' ? "bg-card text-foreground font-semibold" : "text-muted-foreground hover:text-foreground"
-                            )}
-                        >
-                            1 Sem
-                        </Button>
-                        <Button
-                            type="button"
-                            variant="ghost"
-                            size="sm"
-                            onClick={() => setTimeScale('month')}
-                            className={cn(
-                                "h-full px-2.5 rounded-md font-medium transition-all cursor-pointer text-xs",
-                                timeScale === 'month' ? "bg-card text-foreground font-semibold" : "text-muted-foreground hover:text-foreground"
-                            )}
-                        >
-                            1 Mês
-                        </Button>
-                        <Button
-                            type="button"
-                            variant="ghost"
-                            size="sm"
-                            onClick={() => setTimeScale('year')}
-                            className={cn(
-                                "h-full px-2.5 rounded-md font-medium transition-all cursor-pointer text-xs",
-                                timeScale === 'year' ? "bg-card text-foreground font-semibold" : "text-muted-foreground hover:text-foreground"
-                            )}
-                        >
-                            1 Ano
-                        </Button>
-                        <Button
-                            type="button"
-                            variant="ghost"
-                            size="sm"
-                            onClick={() => setTimeScale('full')}
-                            className={cn(
-                                "h-full px-2.5 rounded-md font-medium transition-all cursor-pointer text-xs",
-                                timeScale === 'full' ? "bg-card text-foreground font-semibold" : "text-muted-foreground hover:text-foreground"
-                            )}
-                        >
-                            Completo
-                        </Button>
-                    </div>
+                    <SegmentedControl<'week' | 'month' | 'year' | 'full'>
+                        size="sm"
+                        value={timeScale}
+                        onChange={setTimeScale}
+                        items={[
+                            { id: 'week', label: '1 Sem' },
+                            { id: 'month', label: '1 Mês' },
+                            { id: 'year', label: '1 Ano' },
+                            { id: 'full', label: 'Completo' },
+                        ]}
+                    />
 
                     {onAddOperation && (
                         <Button
@@ -588,8 +550,7 @@ export function MultiOperationGantt({
                                             width: `${widthPct}%`
                                         }}
                                         className={cn(
-                                            "absolute h-10 rounded-lg border overflow-hidden cursor-pointer transition-all group/bar",
-                                            currentPhase.borderClass,
+                                            "absolute h-10 rounded-lg border border-border/80 hover:border-border dark:border-border/60 overflow-hidden cursor-pointer shadow-xs hover:shadow-sm transition-all group/bar",
                                             isInactive && "opacity-60 grayscale-30 hover:opacity-100 transition-opacity",
                                             isSelected ? "ring-2 ring-primary/50" : ""
                                         )}

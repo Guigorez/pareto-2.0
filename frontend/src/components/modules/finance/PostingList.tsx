@@ -318,7 +318,7 @@ export function PostingList({
                     onPageChange={setCurrentPage}
                     totalItems={sortedPostings.length}
                     pageSize={pageSize}
-                    pageSizeOptions={[5, 10, 25, 50, 100]}
+                    pageSizeOptions={[5, 10, 25, 50]}
                     onPageSizeChange={(size) => {
                         setPageSize(size);
                         setCurrentPage(1);

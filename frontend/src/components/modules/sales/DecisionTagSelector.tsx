@@ -184,11 +184,11 @@ export function DecisionTagSelector({
             left: `${coords.left}px`,
             zIndex: 9999,
           }}
-          className="w-56 bg-popover border border-border/80 text-popover-foreground rounded-2xl shadow-2xl shadow-black/8 dark:shadow-black/40 p-1.5 animate-in fade-in zoom-in-95 duration-100 select-none outline-none"
+          className="w-56 bg-popover border border-border text-popover-foreground rounded-2xl shadow-none p-1.5 animate-in fade-in zoom-in-95 duration-100 select-none outline-none"
           onClick={(e) => e.stopPropagation()}
         >
           {/* Header com Paleta Rápida de Swatches (Estado 3 do Mockup) */}
-          <div className="flex items-center justify-between px-2 py-1.5 pb-2 border-b border-border/60 -mx-1.5 mb-1.5">
+          <div className="flex items-center justify-between px-2 py-1.5 pb-2 border-b border-border -mx-1.5 mb-1.5">
             <div className="flex items-center gap-1.5">
               <Tag className="w-3 h-3 text-muted-foreground/70" />
               <span className="text-[11px] font-semibold text-muted-foreground">Decisão ADS</span>
@@ -251,7 +251,7 @@ export function DecisionTagSelector({
 
           {currentLabel && (
             <>
-              <div className="my-1.5 -mx-1.5 border-t border-border/60" />
+              <div className="my-1.5 -mx-1.5 border-t border-border" />
               <button
                 type="button"
                 onClick={handleRemoveTag}

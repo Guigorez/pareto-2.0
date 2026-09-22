@@ -17,7 +17,7 @@ class OpenRouterClient:
     def __init__(self, api_key: str = None):
         self.api_key = api_key or os.getenv("OPENROUTER_API_KEY")
         self.base_url = "https://openrouter.ai/api/v1"
-        self.model = "google/gemini-3.7-flash"  # Atualizado para Gemini Flash 3.7
+        self.model = "google/gemini-3.8-flash"  # Atualizado para Gemini Flash 3.8
 
     async def generate_analysis(self, context_json: str) -> Optional[str]:
         if not self.api_key:

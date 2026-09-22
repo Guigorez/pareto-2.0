@@ -1,7 +1,7 @@
 """
 Nala LLM Client
 ===============
-Dedicated LLM Client for Nala AI powered by Gemini 3.7 Flash via OpenRouter.
+Dedicated LLM Client for Nala AI powered by Gemini 3.8 Flash via OpenRouter.
 """
 
 import json
@@ -15,6 +15,7 @@ from app.core.config import settings
 logger = logging.getLogger(__name__)
 
 NALA_OPENROUTER_MODELS = [
+    "google/gemini-3.8-flash",
     "google/gemini-3.7-flash",
     "google/gemini-2.5-flash",
     "openai/gpt-4o-mini",
@@ -24,7 +25,7 @@ NALA_OPENROUTER_MODELS = [
 class NalaLLMClient:
     """
     Dedicated client for Nala AI (Purchases & Import Operations).
-    Uses Gemini 3.7 Flash with strict JSON formatting.
+    Uses Gemini 3.8 Flash with strict JSON formatting.
     """
 
     @classmethod
@@ -37,7 +38,7 @@ class NalaLLMClient:
         json_mode: bool = True,
     ) -> Dict[str, Any]:
         """
-        Sends the procurement prompt to Gemini 3.7 Flash and returns a verified JSON dictionary.
+        Sends the procurement prompt to Gemini 3.8 Flash and returns a verified JSON dictionary.
         """
         raw_text = await cls._call_raw(
             system_prompt=system_prompt,
@@ -118,7 +119,10 @@ class NalaLLMClient:
                     choices = data.get("choices")
                     if not choices or not isinstance(choices, list) or len(choices) == 0:
                         raise ValueError(f"OpenRouter returned empty choices: {data}")
-                    return choices[0]["message"]["content"].strip()
+                    content = choices[0]["message"].get("content")
+                    if content is None:
+                        raise ValueError(f"OpenRouter returned message without content: {choices[0]}")
+                    return content.strip()
             except Exception as e:
                 errors.append(f"OpenRouter {model}: {e}")
                 logger.warning(f"[NalaLLM] Model {model} failed ({e}). Trying next fallback...")
