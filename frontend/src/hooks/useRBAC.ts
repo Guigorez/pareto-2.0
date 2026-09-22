@@ -114,6 +114,15 @@ function checkCapabilityPermission(
         capabilities.has('procurement.labels_export')
       )
 
+    case PERMISSIONS.PAGE_FINANCE_DRE:
+      return (
+        capabilities.has('finance.dre_manage') ||
+        capabilities.has('finance.dre_review') ||
+        capabilities.has('finance.view') ||
+        capabilities.has('finance.manage') ||
+        capabilities.has('finance.approve')
+      )
+
     case PERMISSIONS.PAGE_SYSTEM_SETTINGS:
       return (
         Array.from(capabilities).some((c) => c.startsWith('access.')) ||
