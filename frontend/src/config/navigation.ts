@@ -399,7 +399,7 @@ export const NAVIGATION_GROUPS: NavigationGroup[] = [
 export const BETA_ALLOWED_ROUTES = [
   "/home", "/vendas", "/vendas/marketplace", "/vendas/estrategia", "/vendas/luneta",
   "/vendas/viabilidade-margem", "/operacoes", "/operacoes/inventario", "/financeiro", "/financeiro/relatorios",
-  "/financeiro/lancamentos", "/financeiro/marketplaces", "/operacoes/lisalog",
+  "/financeiro/lancamentos", "/financeiro/marketplaces", "/financeiro/dre", "/operacoes/lisalog",
   "/tarefas", "/tarefas/meu-dia", "/tarefas/calendario", "/tarefas/historico", "/widget",
   "/configuracoes", "/configuracoes?tab=geral", "/configuracoes?tab=organizacao-acessos", "/configuracoes?tab=auditoria", "/technical", "/marketing", "/compras", "/compras/gestao",
   "/compras/catalogo", "/compras/fabricas", "/compras/impostos", "/compras/pesquisa-importacao",

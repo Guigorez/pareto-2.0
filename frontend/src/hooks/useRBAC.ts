@@ -120,7 +120,8 @@ function checkCapabilityPermission(
         capabilities.has('finance.dre_review') ||
         capabilities.has('finance.view') ||
         capabilities.has('finance.manage') ||
-        capabilities.has('finance.approve')
+        capabilities.has('finance.approve') ||
+        Array.from(capabilities).some((c) => c.startsWith('finance.'))
       )
 
     case PERMISSIONS.PAGE_SYSTEM_SETTINGS:

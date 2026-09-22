@@ -321,7 +321,7 @@ export function Sidebar() {
     }
 
     if (href === "/financeiro") {
-      const siblings = ["/financeiro/lancamentos", "/financeiro/marketplaces"];
+      const siblings = ["/financeiro/lancamentos", "/financeiro/marketplaces", "/financeiro/dre"];
       return pathname === "/financeiro" || (pathname.startsWith("/financeiro") && !siblings.some(s => pathname.startsWith(s)));
     }
 

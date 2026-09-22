@@ -97,7 +97,7 @@ export function MobileSidebar() {
     }
     
     if (href === "/financeiro") {
-      const financeSiblings = ["/financeiro/lancamentos", "/financeiro/marketplaces"];
+      const financeSiblings = ["/financeiro/lancamentos", "/financeiro/marketplaces", "/financeiro/dre"];
       return pathname === "/financeiro" || (pathname.startsWith("/financeiro") && !financeSiblings.some(s => pathname.startsWith(s)));
     }
 
