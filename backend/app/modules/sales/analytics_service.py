@@ -510,7 +510,7 @@ class AnalyticsService:
 
                 unit_price = total / qty if qty > 0 else 0.0
                 if item_real_commission is not None:
-                    commission_amount = item_real_commission
+                    commission_amount = abs(float(item_real_commission))
                 else:
                     commission_amount = AnalyticsService._resolve_item_commission(unit_price, qty, channel_name, configs)
                 
@@ -520,7 +520,7 @@ class AnalyticsService:
                 else:
                     item_real_freight = getattr(sale, "real_freight", None)
                     if item_real_freight is not None:
-                        item_freight = float(item_real_freight) * revenue_ratio
+                        item_freight = abs(float(item_real_freight)) * revenue_ratio
                     else:
                         item_freight = total * freight_rate
 
@@ -769,7 +769,7 @@ class AnalyticsService:
 
                 unit_price = total / qty if qty > 0 else 0.0
                 if item_real_commission_val is not None:
-                    commission_amount = item_real_commission_val
+                    commission_amount = abs(float(item_real_commission_val))
                 else:
                     commission_amount = AnalyticsService._resolve_item_commission(unit_price, qty, channel_name, configs)
                 revenue_ratio = (total / items_revenue_sum) if items_revenue_sum > 0 else 0
@@ -779,7 +779,7 @@ class AnalyticsService:
                 else:
                     item_real_freight = getattr(sale, "real_freight", None)
                     if item_real_freight is not None:
-                        item_freight = float(item_real_freight) * revenue_ratio
+                        item_freight = abs(float(item_real_freight)) * revenue_ratio
                     else:
                         item_freight = total * freight_rate
                 

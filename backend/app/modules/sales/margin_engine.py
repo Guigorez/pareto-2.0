@@ -121,7 +121,7 @@ def resolve_commission(
     If real_commission is explicitly provided, it takes precedence.
     """
     if real_commission is not None:
-        return float(real_commission)
+        return abs(float(real_commission))
 
     if unit_price <= 0 or quantity <= 0:
         return 0.0
@@ -162,7 +162,7 @@ def resolve_freight(
     )
 
     if not use_raw and real_freight is not None:
-        return float(real_freight) * revenue_ratio
+        return abs(float(real_freight)) * revenue_ratio
     return item_total * freight_rate
 
 

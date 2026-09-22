@@ -63,9 +63,11 @@ def test_resolve_commission():
     val = resolve_commission(50.0, 2.0, "MERCADO LIVRE", configs)
     assert val == 26.0
 
-    # Real commission takes precedence
+    # Real commission takes precedence (including negative ERP convention)
     val_real = resolve_commission(50.0, 2.0, "MERCADO LIVRE", configs, real_commission=22.5)
     assert val_real == 22.5
+    val_real_neg = resolve_commission(50.0, 2.0, "MERCADO LIVRE", configs, real_commission=-22.5)
+    assert val_real_neg == 22.5
 
 
 def test_resolve_freight():
@@ -78,9 +80,11 @@ def test_resolve_freight():
     f1 = resolve_freight(item_total=200.0, revenue_ratio=0.5, configs=configs, channel_name="MERCADO LIVRE")
     assert f1 == 16.0  # 200 * 8%
 
-    # Proportional with real freight
+    # Proportional with real freight (including negative ERP convention)
     f2 = resolve_freight(item_total=200.0, revenue_ratio=0.5, configs=configs, channel_name="MERCADO LIVRE", real_freight=30.0)
     assert f2 == 15.0  # 30 * 0.5
+    f3 = resolve_freight(item_total=200.0, revenue_ratio=0.5, configs=configs, channel_name="MERCADO LIVRE", real_freight=-30.0)
+    assert f3 == 15.0  # abs(-30) * 0.5
 
 
 def test_resolve_logistics():
