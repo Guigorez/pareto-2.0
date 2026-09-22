@@ -99,9 +99,9 @@ def test_calculate_from_daily_summary(test_db: Session):
     assert kpis.average_cost == 40.0
     # Gross profit = 3000 - 1200 = 1800, margin = 1800/3000 * 100 = 60.0%
     assert kpis.gross_margin_percent == 60.0
-    # Net profit = 1800 - 60 = 1740, net margin = 1740/3000 * 100 = 58.0%
-    assert kpis.net_profit == 1740.0
-    assert kpis.net_margin_percent == 58.0
+    # Net profit = 1800 (DIFAL disregarded), net margin = 60.0%
+    assert kpis.net_profit == 1800.0
+    assert kpis.net_margin_percent == 60.0
 
     # Series
     assert len(kpi_series.total_revenue) == 2

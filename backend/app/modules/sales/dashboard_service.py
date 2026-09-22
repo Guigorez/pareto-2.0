@@ -117,12 +117,12 @@ class DashboardService:
             return None
 
         gross_profit = total_rev - total_cmv
-        net_profit = gross_profit - total_difal
+        net_profit = gross_profit
 
         avg_ticket = total_rev / total_orders if total_orders > 0 else 0.0
         avg_cost = total_cmv / total_orders if total_orders > 0 else 0.0
         gross_margin = (gross_profit / total_rev * 100.0) if total_rev > 0 else 0.0
-        net_margin = (net_profit / total_rev * 100.0) if total_rev > 0 else 0.0
+        net_margin = gross_margin
 
         kpis = DashboardKPIs(
             total_revenue=round(total_rev, 2),

@@ -153,11 +153,11 @@ class SalesAnalyticsService:
 
         gross_profit = total_revenue - total_cost
         total_difal = sum(float(getattr(sale, "difal_amount", 0.0) or 0.0) for sale in sales_data)
-        net_profit = gross_profit - total_difal
+        net_profit = gross_profit
 
         if total_revenue > 0:
             gross_margin = (gross_profit / total_revenue) * 100
-            net_margin = (net_profit / total_revenue) * 100
+            net_margin = gross_margin
         else:
             gross_margin = 0.0
             net_margin = 0.0
