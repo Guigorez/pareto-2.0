@@ -90,7 +90,17 @@ function ChannelV1({
     const pixSubsidyAmount = channel.total_revenue * (pixSubsidyPct / 100)
 
     const commRate = resolvedComm.commissionPercent
-    const displayCommission = Math.max(0, (channel.commission_amount || 0) - pixSubsidyAmount)
+    const calculatedPercentComm = channel.total_revenue * (commRate / 100)
+    const rawCommAmount = channel.commission_amount || 0
+
+    let displayCommission = calculatedPercentComm
+    let fixedFeeAmount = Math.max(0, rawCommAmount - calculatedPercentComm - pixSubsidyAmount)
+
+    // If there is no fixed fee rule and the difference is negligible, keep in displayCommission
+    if (resolvedComm.fixedFee === 0 && fixedFeeAmount < 0.05) {
+        displayCommission = Math.max(0, rawCommAmount - pixSubsidyAmount)
+        fixedFeeAmount = 0
+    }
 
     const taxRate = globalConfigs.tax_percent
     const taxCreditValue = channel.tax_credit || 0
@@ -281,6 +291,12 @@ function ChannelV1({
                                                 <span>- Comissão <span className="text-[10px] opacity-75 ml-1">{commRate.toFixed(1)}%</span></span>
                                                 <span>R$ {formatCurrencyRaw(displayCommission)}</span>
                                             </div>
+                                            {fixedFeeAmount > 0 && (
+                                                <div className="flex justify-between py-0.5 text-muted-foreground hover:text-foreground transition-colors">
+                                                    <span>- Taxa Fixa Canal</span>
+                                                    <span>R$ {formatCurrencyRaw(fixedFeeAmount)}</span>
+                                                </div>
+                                            )}
                                             {pixSubsidyAmount > 0 && (
                                                 <div className="flex justify-between py-0.5 text-muted-foreground hover:text-foreground transition-colors">
                                                     <span>- Subsídio Pix <span className="text-[10px] opacity-75 ml-1">{pixSubsidyPct.toFixed(1)}%</span></span>
@@ -382,13 +398,13 @@ function ChannelV1({
                                             <div>
                                                 <div className="flex justify-between text-[11px] mb-1 font-semibold">
                                                     <span className={profit >= 0 ? "text-emerald-600 dark:text-emerald-400" : "text-rose-600 dark:text-rose-400"}>Margem Líquida</span>
-                                                    <span className={profit >= 0 ? "text-emerald-600 dark:text-emerald-400" : "text-rose-600 dark:text-rose-400"}>{marginPct.toFixed(1)}%</span>
+                                                    <span className={profit >= 0 ? "text-emerald-600 dark:text-emerald-400" : "text-rose-600 dark:text-rose-400"}>{realMarginPct.toFixed(1)}%</span>
                                                 </div>
                                                 <div className="w-full h-1.5 bg-muted rounded-full overflow-hidden">
                                                     <div className={cn(
                                                         "h-full transition-all duration-500",
                                                         profit >= 0 ? "bg-emerald-500" : "bg-rose-500"
-                                                    )} style={{ width: `${Math.min(100, Math.max(0, marginPct))}%` }} />
+                                                    )} style={{ width: `${Math.min(100, Math.max(0, Math.abs(realMarginPct)))}%` }} />
                                                 </div>
                                             </div>
                                         </div>
