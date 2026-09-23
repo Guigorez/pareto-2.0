@@ -59,6 +59,37 @@ async def sync_sales_from_erp(
     )
 
 
+async def _get_company_erp_creds(db: AsyncSession, company_id: int) -> Optional[dict]:
+    """Retrieve ERP credentials for a company directly from DB, falling back to company_context."""
+    from app.core.company import Company
+    from sqlmodel import select
+
+    try:
+        stmt = select(Company).where(Company.id == company_id)
+        comp_res = await db.execute(stmt)
+        company = comp_res.scalar_one_or_none()
+        if company and company.erp_server and company.erp_database:
+            return {
+                "server": company.erp_server,
+                "database": company.erp_database,
+                "user": company.erp_user,
+                "password": company.erp_password,
+            }
+    except Exception as e:
+        log.warning("get_company_erp_creds_db_error", company_id=company_id, error=str(e))
+
+    from app.core.context import company_context
+    ctx = company_context.get()
+    if ctx and ctx.get("id") == company_id and ctx.get("erp_server"):
+        return {
+            "server": ctx.get("erp_server"),
+            "database": ctx.get("erp_database"),
+            "user": ctx.get("erp_user"),
+            "password": ctx.get("erp_password"),
+        }
+    return None
+
+
 async def sync_sales_range(
     company_id: int,
     start_date: date,
@@ -80,13 +111,18 @@ async def sync_sales_range(
 
     async for db in get_async_session():
         try:
+            creds = await _get_company_erp_creds(db, company_id)
+            if not creds:
+                log.error("sync_range_no_credentials", company_id=company_id)
+                return 0
+
             # 1. Fetch from ERP
             fetcher = (
                 _fetch_sales_polars_with_cancellations
                 if include_cancellations
                 else _fetch_sales_polars
             )
-            sales_df = await asyncio.to_thread(fetcher, start_date, end_date)
+            sales_df = await asyncio.to_thread(fetcher, start_date, end_date, creds)
             
             if sales_df.is_empty():
                 log.info("sync_range_no_data", start_date=str(start_date), end_date=str(end_date))
@@ -127,8 +163,13 @@ async def sync_inventory_from_erp(company_id: int):
     
     async for db in get_async_session():
         try:
+            creds = await _get_company_erp_creds(db, company_id)
+            if not creds:
+                log.error("inventory_sync_no_credentials", company_id=company_id)
+                return
+
             # 1. Fetch from ERP (offloaded to thread)
-            df = await asyncio.to_thread(_fetch_inventory_polars)
+            df = await asyncio.to_thread(_fetch_inventory_polars, creds)
             
             if df.is_empty():
                 log.info("inventory_sync_no_data")
@@ -181,7 +222,7 @@ async def sync_inventory_from_erp(company_id: int):
         break
 
 
-def _fetch_inventory_polars() -> pl.DataFrame:
+def _fetch_inventory_polars(creds: Optional[dict] = None) -> pl.DataFrame:
     """Fetch current inventory from ERP."""
     query = """
         SELECT
@@ -197,7 +238,7 @@ def _fetch_inventory_polars() -> pl.DataFrame:
         WHERE e.ESTOQUE > 0
         GROUP BY e.MATERIAL_ID
     """
-    return read_erp_polars(query)
+    return read_erp_polars(query, creds=creds)
 
 
 async def _bulk_upsert_inventory(db: AsyncSession, df: pl.DataFrame, company_id: int) -> int:
@@ -416,22 +457,30 @@ def _build_sales_query(start_str: str, end_str: str, include_cancellations: bool
     """
 
 
-def _fetch_sales_polars(start_date: date, end_date: date) -> pl.DataFrame:
+def _fetch_sales_polars(
+    start_date: date,
+    end_date: date,
+    creds: Optional[dict] = None,
+) -> pl.DataFrame:
     """
     Fetch sales from ERP using Polars (blazing fast).
     Excludes cancelled orders — use _fetch_sales_polars_with_cancellations for re-sync.
     """
     query = _build_sales_query(start_date.isoformat(), end_date.isoformat(), include_cancellations=False)
-    return read_erp_polars(query)
+    return read_erp_polars(query, creds=creds)
 
 
-def _fetch_sales_polars_with_cancellations(start_date: date, end_date: date) -> pl.DataFrame:
+def _fetch_sales_polars_with_cancellations(
+    start_date: date,
+    end_date: date,
+    creds: Optional[dict] = None,
+) -> pl.DataFrame:
     """
     Fetch sales from ERP including orders with cancelled status.
     Used by the daily recent-range reconciliation to detect post-sync status changes.
     """
     query = _build_sales_query(start_date.isoformat(), end_date.isoformat(), include_cancellations=True)
-    return read_erp_polars(query)
+    return read_erp_polars(query, creds=creds)
 
 
 async def _bulk_upsert_sales(db: AsyncSession, df: pl.DataFrame, company_id: int) -> int:
@@ -882,27 +931,9 @@ async def resync_recent_sales(company_id: int, months: int = 2) -> int:
         end_date=str(end_date),
     )
 
-    async for db in get_async_session():
-        try:
-            sales_df = await asyncio.to_thread(
-                _fetch_sales_polars_with_cancellations, start_date, end_date
-            )
-
-            if sales_df.is_empty():
-                log.info("resync_recent_no_data", company_id=company_id)
-                return 0
-
-            upserted = await _bulk_upsert_sales(db, sales_df, company_id)
-            await _update_daily_summary(db, start_date, end_date, company_id)
-            await db.commit()
-
-            log.info("resync_recent_complete", company_id=company_id, upserted=upserted)
-            return upserted
-
-        except Exception as e:
-            await db.rollback()
-            log.error("resync_recent_error", company_id=company_id, error=str(e))
-            raise
-        break
-
-    return 0
+    return await sync_sales_range(
+        company_id=company_id,
+        start_date=start_date,
+        end_date=end_date,
+        include_cancellations=True,
+    )

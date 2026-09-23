@@ -620,6 +620,7 @@ def _get_erp_connection_string(format_type: str = "odbc") -> str:
 def read_erp_polars(
     query: str,
     params: Optional[Union[tuple, list, dict]] = None,
+    creds: Optional[dict] = None,
     raise_on_error: bool = True,
 ) -> pl.DataFrame:
     """
@@ -627,7 +628,7 @@ def read_erp_polars(
     Delegates to the centralized ERP gateway with connection pooling.
     """
     from app.core.erp_gateway import query_df
-    return query_df(query, params=params, raise_on_error=raise_on_error)
+    return query_df(query, params=params, creds=creds, raise_on_error=raise_on_error)
 
 
 # =============================================================================

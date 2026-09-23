@@ -186,3 +186,36 @@ def test_next_sync_time_uses_the_external_bahia_schedule() -> None:
         0,
         tzinfo=timezone,
     )
+
+
+def test_fetch_sales_polars_forwards_company_credentials() -> None:
+    from unittest.mock import patch
+    import polars as pl
+    from app.core.sync_engine import _fetch_sales_polars, _fetch_sales_polars_with_cancellations
+
+    mock_creds = {"server": "erp.host", "database": "AmbarAnimoShop", "user": "sa", "password": "pw"}
+    with patch("app.core.sync_engine.read_erp_polars", return_value=pl.DataFrame()) as mock_read:
+        _fetch_sales_polars(date(2026, 1, 1), date(2026, 1, 2), creds=mock_creds)
+        assert mock_read.call_count == 1
+        _, kwargs = mock_read.call_args
+        assert kwargs["creds"] == mock_creds
+
+    with patch("app.core.sync_engine.read_erp_polars", return_value=pl.DataFrame()) as mock_read:
+        _fetch_sales_polars_with_cancellations(date(2026, 1, 1), date(2026, 1, 2), creds=mock_creds)
+        assert mock_read.call_count == 1
+        _, kwargs = mock_read.call_args
+        assert kwargs["creds"] == mock_creds
+
+
+def test_fetch_inventory_polars_forwards_company_credentials() -> None:
+    from unittest.mock import patch
+    import polars as pl
+    from app.core.sync_engine import _fetch_inventory_polars
+
+    mock_creds = {"server": "erp.host", "database": "AmbarNovoOn", "user": "sa", "password": "pw"}
+    with patch("app.core.sync_engine.read_erp_polars", return_value=pl.DataFrame()) as mock_read:
+        _fetch_inventory_polars(creds=mock_creds)
+        assert mock_read.call_count == 1
+        _, kwargs = mock_read.call_args
+        assert kwargs["creds"] == mock_creds
+
