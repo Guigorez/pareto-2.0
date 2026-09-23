@@ -29,6 +29,7 @@ import {
   Check,
   ChevronDown,
   Eye,
+  Loader2,
   MousePointerClick,
   PackageCheck,
   Search,
@@ -729,13 +730,18 @@ export default function MarketingPage() {
       >
         {/* 1. Date Filter Bar & Title */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4 flex-wrap mb-5 sm:mb-6">
-          <div>
+          <div className="flex items-center gap-3">
             <h1 className="text-2xl font-bold tracking-tight text-foreground font-display">
               Central de ADS
             </h1>
             {(isPerformanceLoading || isComparisonLoading) && (
-              <span className="text-[11px] text-muted-foreground" role="status">
-                Atualizando dados...
+              <span
+                className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-medium bg-primary/10 text-primary border border-primary/20 shadow-xs animate-in fade-in duration-200"
+                role="status"
+                aria-live="polite"
+              >
+                <Loader2 className="w-3.5 h-3.5 animate-spin shrink-0 text-primary" />
+                <span>Atualizando dados...</span>
               </span>
             )}
           </div>

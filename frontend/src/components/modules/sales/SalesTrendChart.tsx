@@ -1,6 +1,7 @@
 "use client"
 
 import { memo } from "react"
+import { Loader2 } from "lucide-react"
 import {
     CartesianGrid,
     Line,
@@ -89,10 +90,11 @@ function CustomLineTooltip({
 
 interface SalesTrendChartProps {
     chartSeries: SalesChartPoint[]
-    chartPalette?: string[]
+    chartPalette: string[]
     formattedCompareDateRange: string
     formattedDateRange: string
     isComparing: boolean
+    isUpdating?: boolean
 }
 
 export const SalesTrendChart = memo(function SalesTrendChart({
@@ -101,12 +103,18 @@ export const SalesTrendChart = memo(function SalesTrendChart({
     formattedCompareDateRange,
     formattedDateRange,
     isComparing,
+    isUpdating = false,
 }: SalesTrendChartProps) {
     const primaryColor = chartPalette?.[0] || "var(--chart-1)"
     const secondaryColor = chartPalette?.[1] || chartPalette?.[2] || "var(--chart-2)"
 
     return (
-        <div className="flex flex-col justify-between border border-border rounded-lg bg-card overflow-hidden min-w-0 w-full mb-6">
+        <div className={cn("flex flex-col justify-between border border-border rounded-lg bg-card overflow-hidden min-w-0 w-full mb-6 relative transition-colors duration-200", isUpdating && "border-primary/30 shadow-xs")}>
+            {isUpdating && (
+                <div className="absolute top-0 inset-x-0 h-0.5 bg-primary/10 overflow-hidden pointer-events-none z-10">
+                    <div className="w-full h-full bg-gradient-to-r from-transparent via-primary to-transparent animate-shimmer" />
+                </div>
+            )}
             <div className="px-6 py-4 flex items-center justify-between gap-4 border-b border-border bg-muted/20 flex-wrap">
                 <div>
                     <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wider block">
@@ -116,6 +124,9 @@ export const SalesTrendChart = memo(function SalesTrendChart({
                         <span className="text-xl font-bold tracking-tight text-foreground font-display">
                             {isComparing ? 'Evolução Comparativa' : 'Evolução Diária'}
                         </span>
+                        {isUpdating && (
+                            <Loader2 className="w-4 h-4 animate-spin text-primary shrink-0 opacity-80" />
+                        )}
                     </div>
                 </div>
                 <div className="flex items-center gap-4 text-xs font-medium">
@@ -145,7 +156,7 @@ export const SalesTrendChart = memo(function SalesTrendChart({
                 </div>
             </div>
 
-            <div className="p-6 flex-1 flex flex-col justify-center min-w-0">
+            <div className={cn("p-6 flex-1 flex flex-col justify-center min-w-0 transition-opacity duration-200", isUpdating && "opacity-60")}>
                 <div className="h-[240px] w-full">
                     <ResponsiveContainer width="100%" height="100%">
                         <LineChart data={chartSeries} margin={{ top: 10, left: 0, right: 0, bottom: 0 }}>

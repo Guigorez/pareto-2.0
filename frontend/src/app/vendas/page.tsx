@@ -2,7 +2,7 @@
 
 import React, { useState, useMemo, useEffect } from "react"
 import dynamic from "next/dynamic"
-import { AlertCircle } from "lucide-react"
+import { AlertCircle, Loader2 } from "lucide-react"
 import { DateRange } from "react-day-picker"
 import { differenceInCalendarDays } from "date-fns"
 
@@ -284,21 +284,36 @@ export default function SalesPage() {
     }
 
     const hasSideCards = visibleCharts.channels || visibleCharts.location
+    const isUpdating = isFetching || isPlaceholderData
 
     return (
         <div className="relative overflow-hidden transition-colors">
             <div className="hidden dark:block absolute top-[-20%] left-[-10%] w-[800px] h-[800px] bg-background/[0.03] rounded-full blur-[120px] pointer-events-none z-0" />
 
             <div id="dashboard-content" className="relative z-10 text-foreground animate-page-enter bg-transparent rounded-xl min-w-0 w-full mx-auto">
+                {isUpdating && (
+                    <div
+                        role="status"
+                        aria-label="Atualizando dados"
+                        className="absolute -top-3 left-0 right-0 h-0.5 bg-primary/10 overflow-hidden z-20 rounded-full"
+                    >
+                        <div className="w-full h-full bg-gradient-to-r from-transparent via-primary to-transparent animate-shimmer" />
+                    </div>
+                )}
                 {/* 1. Header Bar: Title, Date Filter, Visibility, Export */}
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4 flex-wrap mb-5 sm:mb-6">
-                    <div>
+                    <div className="flex items-center gap-3">
                         <h1 className="text-2xl font-bold tracking-tight text-foreground font-display">
                             Dashboard Comercial
                         </h1>
-                        {(isFetching || isPlaceholderData) && (
-                            <span className="text-[11px] text-muted-foreground" role="status">
-                                Atualizando dados...
+                        {isUpdating && (
+                            <span
+                                className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-medium bg-primary/10 text-primary border border-primary/20 shadow-xs animate-in fade-in duration-200"
+                                role="status"
+                                aria-live="polite"
+                            >
+                                <Loader2 className="w-3.5 h-3.5 animate-spin shrink-0 text-primary" />
+                                <span>Atualizando dados...</span>
                             </span>
                         )}
                     </div>
@@ -360,6 +375,7 @@ export default function SalesPage() {
                     revenue={revenue}
                     revenueGrowth={revenueGrowth}
                     ticketGrowth={ticketGrowth}
+                    isUpdating={isUpdating}
                 />
 
                 {/* 3. Desempenho de Vendas Line Chart */}
@@ -370,6 +386,7 @@ export default function SalesPage() {
                         formattedCompareDateRange={formattedCompareRange || ""}
                         formattedDateRange={formattedDateRange}
                         isComparing={isComparing}
+                        isUpdating={isUpdating}
                     />
                 )}
 
@@ -381,13 +398,14 @@ export default function SalesPage() {
                             endDate={endDate}
                             products={data.top_products || []}
                             startDate={startDate}
+                            isUpdating={isUpdating}
                         />
                     </div>
 
                     {hasSideCards && (
                         <div className="lg:col-span-4 flex flex-col gap-4 sm:gap-6 min-w-0">
-                            {visibleCharts.channels && <ChannelsCard channels={channelPipelineData} />}
-                            {visibleCharts.location && <LocationCard data={locationPipelineData} />}
+                            {visibleCharts.channels && <ChannelsCard channels={channelPipelineData} isUpdating={isUpdating} />}
+                            {visibleCharts.location && <LocationCard data={locationPipelineData} isUpdating={isUpdating} />}
                         </div>
                     )}
                 </div>

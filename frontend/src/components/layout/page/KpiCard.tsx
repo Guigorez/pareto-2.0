@@ -1,7 +1,7 @@
 "use client"
 
 import React from 'react'
-import { TrendingUp, TrendingDown, Minus } from 'lucide-react'
+import { TrendingUp, TrendingDown, Minus, Loader2 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { NumberTicker } from '@/components/ui/number-ticker'
 import { Badge } from '@/components/ui/badge'
@@ -27,6 +27,7 @@ interface KpiCardProps {
     trend?: KpiTrend
     icon?: React.ReactNode
     isLoading?: boolean
+    isUpdating?: boolean
     className?: string
     onClick?: () => void
 }
@@ -110,6 +111,7 @@ export function KpiCard({
     trend,
     icon,
     isLoading = false,
+    isUpdating = false,
     className,
     onClick,
 }: KpiCardProps) {
@@ -208,22 +210,31 @@ export function KpiCard({
             data-slot="kpi-card"
             onClick={onClick}
             className={cn(
-                "min-w-0 flex flex-col justify-between bg-card border border-border rounded-lg overflow-hidden",
+                "min-w-0 flex flex-col justify-between bg-card border border-border rounded-lg overflow-hidden relative transition-colors duration-200",
+                isUpdating && "border-primary/30 shadow-xs",
                 onClick && "cursor-pointer hover:border-primary/40 active:scale-[0.99] transition-all duration-150 select-none",
                 className
             )}
         >
+            {isUpdating && (
+                <div className="absolute top-0 inset-x-0 h-0.5 bg-primary/10 overflow-hidden pointer-events-none z-10">
+                    <div className="w-full h-full bg-gradient-to-r from-transparent via-primary to-transparent animate-shimmer" />
+                </div>
+            )}
             <div className="px-3 py-2 sm:px-4 sm:py-2.5 bg-muted/20 border-b border-border flex items-start justify-between gap-1 shrink-0">
                 <div className="flex items-center gap-1.5 min-w-0">
                     {icon && <span className="text-muted-foreground size-3.5 shrink-0 flex items-center justify-center">{icon}</span>}
                     <span className="text-[11px] sm:text-xs leading-tight font-medium text-muted-foreground truncate">
                         {title}
                     </span>
+                    {isUpdating && (
+                        <Loader2 className="size-3 animate-spin text-primary shrink-0 opacity-80" />
+                    )}
                 </div>
                 {renderedBadge && <div className="flex shrink-0 items-center">{renderedBadge}</div>}
             </div>
 
-            <div className="p-3 sm:p-4 flex-1 flex flex-col justify-between">
+            <div className={cn("p-3 sm:p-4 flex-1 flex flex-col justify-between transition-opacity duration-200", isUpdating && "opacity-60")}>
                 <div className="text-lg sm:text-2xl font-bold tracking-tight text-foreground font-display tabular-nums break-words">
                     {displayValue}
                 </div>

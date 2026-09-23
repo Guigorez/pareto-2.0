@@ -55,6 +55,7 @@ interface SalesKpiGridProps {
     revenue: number
     revenueGrowth: SalesGrowth
     ticketGrowth: SalesGrowth
+    isUpdating?: boolean
 }
 
 export const SalesKpiGrid = memo(function SalesKpiGrid({
@@ -75,6 +76,7 @@ export const SalesKpiGrid = memo(function SalesKpiGrid({
     revenue,
     revenueGrowth,
     ticketGrowth,
+    isUpdating = false,
 }: SalesKpiGridProps) {
     return (
         <KpiGrid>
@@ -87,6 +89,7 @@ export const SalesKpiGrid = memo(function SalesKpiGrid({
                 duration={600}
                 badge={<GrowthBadge growth={revenueGrowth} comparisonLabel={comparisonLabel} />}
                 subtitle={firstCardSubtitle}
+                isUpdating={isUpdating}
             />
             <KpiCard
                 title="Pedidos Consolidados"
@@ -98,6 +101,7 @@ export const SalesKpiGrid = memo(function SalesKpiGrid({
                 subtitle={isComparing
                     ? <>vs. {formatNumber(prevKpisOrders)} ped. ({comparisonLabel})</>
                     : <>{dateFilter === 'hoje' || dateFilter === 'ontem' ? 'Média do mês: ' : 'Média: '}{avgOrdersPerDay || 0} ped./dia</>}
+                isUpdating={isUpdating}
             />
             <KpiCard
                 title="Ticket Médio"
@@ -108,6 +112,7 @@ export const SalesKpiGrid = memo(function SalesKpiGrid({
                 duration={550}
                 badge={<GrowthBadge growth={ticketGrowth} comparisonLabel={comparisonLabel} />}
                 subtitle={isComparing ? <>vs. {formatCurrency(prevAvgTicket)} ({comparisonLabel})</> : 'Por pedido pago'}
+                isUpdating={isUpdating}
             />
             <KpiCard
                 title="Margem Líquida"
@@ -118,6 +123,7 @@ export const SalesKpiGrid = memo(function SalesKpiGrid({
                 duration={600}
                 badge={<GrowthBadge growth={marginGrowth} comparisonLabel={comparisonLabel} />}
                 subtitle={isComparing ? <>vs. {prevMargin.toFixed(1)}% ({comparisonLabel})</> : <>Lucro líq: {formatCurrency(netProfitCalc)}</>}
+                isUpdating={isUpdating}
             />
         </KpiGrid>
     )

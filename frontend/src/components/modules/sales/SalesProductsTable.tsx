@@ -3,7 +3,7 @@
 import { memo, Fragment, useEffect, useMemo, useState } from 'react'
 import { format } from 'date-fns'
 import { ptBR } from 'date-fns/locale'
-import { ChevronDown, ChevronUp } from 'lucide-react'
+import { ChevronDown, ChevronUp, Loader2 } from 'lucide-react'
 
 import { useSyncStatus } from '@/hooks/use-sales'
 import { formatCurrencyWithCents, formatNumber, cn } from '@/lib/utils'
@@ -28,6 +28,7 @@ interface SalesProductsTableProps {
     endDate: Date
     products: ProductPerformance[]
     startDate: Date
+    isUpdating?: boolean
 }
 
 function getProductSortValue(product: ProductPerformance, key: ProductSortKey): string | number {
@@ -87,6 +88,7 @@ export const SalesProductsTable = memo(function SalesProductsTable({
     endDate,
     products,
     startDate,
+    isUpdating = false,
 }: SalesProductsTableProps) {
     const [productSearch, setProductSearch] = useState('')
     const [expandedSku, setExpandedSku] = useState<string | null>(null)
@@ -143,9 +145,19 @@ export const SalesProductsTable = memo(function SalesProductsTable({
     }
 
     return (
-        <div id="products-table" className="border border-border rounded-lg bg-card overflow-hidden min-w-0 w-full">
+        <div id="products-table" className={cn("relative border border-border rounded-lg bg-card overflow-hidden min-w-0 w-full transition-colors duration-200", isUpdating && "border-primary/30 shadow-xs")}>
+            {isUpdating && (
+                <div className="absolute top-0 inset-x-0 h-0.5 bg-primary/10 overflow-hidden pointer-events-none z-10">
+                    <div className="w-full h-full bg-gradient-to-r from-transparent via-primary to-transparent animate-shimmer" />
+                </div>
+            )}
             <div className="px-4 py-3 sm:px-6 sm:py-4 flex items-center justify-between gap-3 border-b border-border bg-muted/20">
-                <h3 className="text-sm font-semibold text-foreground tracking-tight">Produtos Vendidos</h3>
+                <div className="flex items-center gap-2">
+                    <h3 className="text-sm font-semibold text-foreground tracking-tight">Produtos Vendidos</h3>
+                    {isUpdating && (
+                        <Loader2 className="w-3.5 h-3.5 animate-spin text-primary shrink-0 opacity-80" />
+                    )}
+                </div>
                 <LastSyncBadge dataUpdatedAt={dataUpdatedAt} />
             </div>
 
@@ -163,7 +175,7 @@ export const SalesProductsTable = memo(function SalesProductsTable({
                 </div>
             </div>
 
-            <div className="hidden md:block w-full overflow-x-auto">
+            <div className={cn("hidden md:block w-full overflow-x-auto transition-opacity duration-200", isUpdating && "opacity-60")}>
                 <table className="w-full text-left border-collapse font-sans">
                     <thead>
                         <tr className="border-b border-border text-xs font-medium text-muted-foreground bg-card">
@@ -278,7 +290,7 @@ export const SalesProductsTable = memo(function SalesProductsTable({
 
             {/* Mobile summary cards keep the primary sales signals visible without
                 forcing a six-column table into a narrow viewport. */}
-            <div className="md:hidden divide-y divide-border">
+            <div className={cn("md:hidden divide-y divide-border transition-opacity duration-200", isUpdating && "opacity-60")}>
                 {filteredAndSortedProducts.length === 0 ? (
                     <div className="px-4 py-10 text-center text-sm text-muted-foreground">
                         Nenhum produto encontrado.

@@ -1,23 +1,35 @@
 import React from "react"
-import { formatCurrency } from "@/lib/utils"
+import { Loader2 } from "lucide-react"
+import { formatCurrency, cn } from "@/lib/utils"
 import { LocationPipelineData } from "../types"
 
 interface LocationCardProps {
     data: LocationPipelineData
+    isUpdating?: boolean
 }
 
-export function LocationCard({ data }: LocationCardProps) {
+export function LocationCard({ data, isUpdating = false }: LocationCardProps) {
     const { stateSegments, cityItems } = data
 
     return (
-        <div className="flex flex-col border border-border rounded-lg bg-card overflow-hidden min-w-0">
+        <div className={cn("flex flex-col border border-border rounded-lg bg-card overflow-hidden min-w-0 relative transition-colors duration-200", isUpdating && "border-primary/30 shadow-xs")}>
+            {isUpdating && (
+                <div className="absolute top-0 inset-x-0 h-0.5 bg-primary/10 overflow-hidden pointer-events-none z-10">
+                    <div className="w-full h-full bg-gradient-to-r from-transparent via-primary to-transparent animate-shimmer" />
+                </div>
+            )}
             {/* Header Bar */}
             <div className="px-4 py-3 sm:px-6 sm:py-4 flex items-center justify-between border-b border-border bg-muted/20">
-                <h3 className="text-sm font-semibold text-foreground tracking-tight">Localização</h3>
+                <div className="flex items-center gap-2">
+                    <h3 className="text-sm font-semibold text-foreground tracking-tight">Localização</h3>
+                    {isUpdating && (
+                        <Loader2 className="w-3.5 h-3.5 animate-spin text-primary shrink-0 opacity-80" />
+                    )}
+                </div>
             </div>
 
             {/* Content */}
-            <div className="p-4 sm:p-6 flex-1 flex flex-col justify-center min-w-0">
+            <div className={cn("p-4 sm:p-6 flex-1 flex flex-col justify-center min-w-0 transition-opacity duration-200", isUpdating && "opacity-60")}>
                 {cityItems.length === 0 ? (
                     <div className="text-center py-10 text-xs text-muted-foreground">
                         Nenhuma localização registrada no período.
