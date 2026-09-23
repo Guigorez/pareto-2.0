@@ -100,7 +100,7 @@ export const SalesKpiGrid = memo(function SalesKpiGrid({
                 badge={<GrowthBadge growth={ordersGrowth} comparisonLabel={comparisonLabel} />}
                 subtitle={isComparing
                     ? <>vs. {formatNumber(prevKpisOrders)} ped. ({comparisonLabel})</>
-                    : <>{dateFilter === 'hoje' || dateFilter === 'ontem' ? 'Média do mês: ' : 'Média: '}{avgOrdersPerDay || 0} ped./dia</>}
+                    : <>{dateFilter === 'hoje' || dateFilter === 'ontem' ? 'Média do mês: ' : 'Média: '}{(avgOrdersPerDay || 0).toLocaleString('pt-BR', { maximumFractionDigits: 1 })} ped./dia</>}
                 isUpdating={isUpdating}
             />
             <KpiCard
