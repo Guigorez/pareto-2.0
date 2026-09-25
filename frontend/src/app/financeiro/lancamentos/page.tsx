@@ -59,6 +59,7 @@ export default function FinancePostingsPage() {
     const startDateParam = searchParams.get("start_date");
     const endDateParam = searchParams.get("end_date");
     const dateBasisParam = searchParams.get("date_basis") as "due_date" | "competence_date" | "payment_date" | null;
+    const typeParam = searchParams.get("type") as "payable" | "receivable" | "all" | null;
 
     const [isCustomRangeActive, setIsCustomRangeActive] = useState<boolean>(Boolean(startDateParam && endDateParam));
 
@@ -72,7 +73,7 @@ export default function FinancePostingsPage() {
         }
         return startOfMonth(new Date());
     });
-    const [activeTab, setActiveTab] = useState<"payable" | "receivable" | "all">("payable");
+    const [activeTab, setActiveTab] = useState<"payable" | "receivable" | "all">(() => typeParam || "all");
 
     const dateBasisLabel = dateBasisParam === "competence_date"
         ? "Competência"

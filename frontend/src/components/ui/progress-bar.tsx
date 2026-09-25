@@ -27,6 +27,8 @@ const indicatorColorMap = {
   amber: "bg-amber-500",
   warning: "bg-amber-500",
   blue: "bg-blue-500",
+  cyan: "bg-cyan-500",
+  purple: "bg-purple-500",
   info: "bg-blue-500",
   neutral: "bg-muted-foreground",
 }

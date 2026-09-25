@@ -21,25 +21,15 @@ import {
     ChevronDown,
     ChevronRight,
     RotateCcw,
-    DollarSign,
     Edit2,
     Trash2,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { SegmentedControl, type SegmentedItem } from "@/components/ui/segmented-control";
+import { PostingActivityTabs } from "@/components/modules/finance/PostingActivityTabs";
 import { toast } from "sonner";
 import { useUpdatePosting, useDeletePosting } from "@/hooks/use-finance";
 import { ConfirmDialog } from "@/components/common/ConfirmDialog";
 import { useMyCapability } from "@/hooks/use-organization";
-
-type BottomTabType = 'timeline' | 'audit' | 'comments' | 'ai';
-
-const DETAIL_BOTTOM_TAB_OPTIONS: SegmentedItem<BottomTabType>[] = [
-    { id: 'timeline', label: 'Linha do Tempo' },
-    { id: 'audit', label: 'Auditoria' },
-    { id: 'comments', label: 'Comentários' },
-    { id: 'ai', label: 'Insights de IA' },
-];
 
 interface PostingDetailModalProps {
     posting: FinancialPosting | null;
@@ -62,9 +52,6 @@ export function PostingDetailModal({
 
     // Accordions state
     const [openSection, setOpenSection] = useState<'payment' | 'categories' | 'details' | null>('details');
-
-    // Bottom tab
-    const [bottomTab, setBottomTab] = useState<BottomTabType>("timeline");
 
     if (!posting) return null;
 
@@ -418,51 +405,12 @@ export function PostingDetailModal({
 
                     </div>
 
-                    {/* ── 4. Bottom Tabs Card ── */}
-                    <div className="rounded-xl border border-border bg-card p-4 space-y-4 mb-6">
-                        <SegmentedControl<BottomTabType>
-                            size="sm"
-                            fullWidth
-                            layoutId="detail-bottom-tabs"
-                            value={bottomTab}
-                            onChange={setBottomTab}
-                            items={DETAIL_BOTTOM_TAB_OPTIONS}
-                        />
-
-                        <div className="space-y-3 text-xs">
-                            {isPaid && (
-                                <div className="flex items-start gap-3">
-                                    <div className="w-4 h-4 rounded-full bg-emerald-500/10 text-emerald-600 flex items-center justify-center text-[10px] mt-0.5 shrink-0">
-                                        <Check className="w-2.5 h-2.5" />
-                                    </div>
-                                    <div className="space-y-0.5">
-                                        <div className="font-semibold text-foreground flex items-center gap-1.5">
-                                            <span>Pagamento Liquidado</span>
-                                            <span className="text-muted-foreground font-normal">👤 Tesouraria</span>
-                                        </div>
-                                        <div className="text-[11px] text-muted-foreground font-mono">
-                                            {posting.payment_date ? format(new Date(posting.payment_date + "T00:00:00"), "dd MMM, yyyy") : 'Data confirmada'}
-                                        </div>
-                                    </div>
-                                </div>
-                            )}
-
-                            <div className="flex items-start gap-3">
-                                <div className="w-4 h-4 rounded-full bg-blue-500/10 text-blue-600 flex items-center justify-center text-[10px] mt-0.5 shrink-0">
-                                    <DollarSign className="w-2.5 h-2.5" />
-                                </div>
-                                <div className="space-y-0.5">
-                                    <div className="font-semibold text-foreground flex items-center gap-1.5">
-                                        <span>Lançamento Criado no Sistema</span>
-                                        <span className="text-muted-foreground font-normal">👤 Sistema</span>
-                                    </div>
-                                    <div className="text-[11px] text-muted-foreground font-mono">
-                                        {posting.created_at ? format(new Date(posting.created_at), "dd MMM, yyyy • HH:mm", { locale: ptBR }) : 'Registrado'}
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
+                    {/* ── 4. Bottom Tabs Card (Pareto Standard: Linha do Tempo / Auditoria / Comentários) ── */}
+                    <PostingActivityTabs
+                        postingId={posting.id}
+                        posting={posting}
+                        className="mb-6"
+                    />
 
                     {/* ── 5. Fixed Action Bar Footer ── */}
                     <div className="mt-auto pt-4 flex items-center justify-between gap-3 border-t border-border">

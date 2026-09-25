@@ -10,6 +10,7 @@ from .models import (
     DRESubcategoryDefinition,
     FinancialCategory,
     FinancialPosting,
+    FinancialPostingComment,
     PostingStatus,
     PostingType,
 )
@@ -19,6 +20,7 @@ from .schemas import (
     CategoryUpdate,
     DRESubcategoryCreate,
     DRESubcategoryUpdate,
+    PostingAuditItem,
     PostingCreate,
     PostingUpdate,
 )
@@ -321,6 +323,110 @@ class FinanceService:
         ).order_by(FinancialPosting.due_date)
         result = await session.execute(query)
         return list(result.scalars().all())
+
+    @staticmethod
+    async def list_comments(
+        session: AsyncSession, company_id: int, posting_id: int
+    ) -> List[FinancialPostingComment]:
+        query = (
+            select(FinancialPostingComment)
+            .where(
+                FinancialPostingComment.company_id == company_id,
+                FinancialPostingComment.posting_id == posting_id,
+            )
+            .order_by(FinancialPostingComment.created_at.asc())
+        )
+        result = await session.execute(query)
+        return list(result.scalars().all())
+
+    @staticmethod
+    async def create_comment(
+        session: AsyncSession,
+        company_id: int,
+        posting_id: int,
+        user_id: str,
+        user_name: str,
+        user_avatar: Optional[str],
+        content: str,
+    ) -> FinancialPostingComment:
+        comment = FinancialPostingComment(
+            company_id=company_id,
+            posting_id=posting_id,
+            user_id=user_id,
+            user_name=user_name,
+            user_avatar=user_avatar,
+            content=content,
+        )
+        session.add(comment)
+        await session.flush()
+        await session.refresh(comment)
+        return comment
+
+    @staticmethod
+    async def delete_comment(
+        session: AsyncSession,
+        company_id: int,
+        posting_id: int,
+        comment_id: int,
+        user_id: str,
+        is_admin: bool = False,
+    ) -> bool:
+        query = select(FinancialPostingComment).where(
+            FinancialPostingComment.id == comment_id,
+            FinancialPostingComment.company_id == company_id,
+            FinancialPostingComment.posting_id == posting_id,
+        )
+        result = await session.execute(query)
+        comment = result.scalars().first()
+        if not comment:
+            return False
+        if not is_admin and comment.user_id != user_id:
+            raise PermissionError("Não autorizado a excluir comentário de outro usuário")
+        await session.delete(comment)
+        await session.flush()
+        return True
+
+    @staticmethod
+    async def get_posting_audit_trail(
+        session: AsyncSession, company_id: int, posting_id: int
+    ) -> List[PostingAuditItem]:
+        from app.modules.audit.models import AuditEvent
+
+        query = (
+            select(AuditEvent)
+            .where(
+                AuditEvent.company_id == company_id,
+                AuditEvent.entity_type == "financial_posting",
+                AuditEvent.entity_id == str(posting_id),
+            )
+            .order_by(AuditEvent.occurred_at.desc(), AuditEvent.id.desc())
+            .limit(50)
+        )
+        result = await session.execute(query)
+        events = list(result.scalars().all())
+
+        items = []
+        for ev in events:
+            changes = None
+            if ev.changes_json:
+                try:
+                    changes = json.loads(ev.changes_json)
+                except Exception:
+                    changes = None
+
+            items.append(
+                PostingAuditItem(
+                    id=ev.id,
+                    occurred_at=ev.occurred_at,
+                    action=ev.action,
+                    actor_id=ev.actor_id,
+                    actor_name=ev.actor_name_snapshot,
+                    changes=changes,
+                    outcome=ev.outcome,
+                    reason=ev.reason,
+                )
+            )
+        return items
 
 class CategoryService:
     @staticmethod

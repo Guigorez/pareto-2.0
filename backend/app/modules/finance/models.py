@@ -1,4 +1,4 @@
-﻿from datetime import date, datetime
+from datetime import date, datetime
 from enum import Enum
 from typing import Optional
 
@@ -175,3 +175,20 @@ class DREPeriodClosing(SQLModel, table=True):
 
     created_at: datetime = Field(default_factory=utcnow)
     updated_at: datetime = Field(default_factory=utcnow)
+
+
+class FinancialPostingComment(SQLModel, table=True):
+    __tablename__ = "financial_posting_comments"
+
+    id: Optional[int] = Field(default=None, primary_key=True)
+    company_id: int = Field(index=True)
+    posting_id: int = Field(
+        sa_column=Column("posting_id", Integer, ForeignKey("financial_postings.id", ondelete="CASCADE"), index=True, nullable=False)
+    )
+    user_id: str = Field(index=True)
+    user_name: str
+    user_avatar: Optional[str] = Field(default=None)
+    content: str = Field(sa_type=Text)
+    created_at: datetime = Field(default_factory=utcnow)
+    updated_at: datetime = Field(default_factory=utcnow)
+

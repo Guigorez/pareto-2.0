@@ -6,7 +6,7 @@ import { useInventory } from "@/hooks/use-inventory";
 import { useQuery } from "@tanstack/react-query";
 import { getOperations, ImportOperation } from "@/api/purchase";
 import { Eye, EyeOff, Plus, Pencil, ChevronRight } from "lucide-react";
-import { format, parseISO, subMonths, isBefore, isToday } from "date-fns";
+import { format, parseISO, subMonths } from "date-fns";
 import { ptBR } from "date-fns/locale";
 
 import { PageShell } from "@/components/layout/page/PageShell";
@@ -25,7 +25,6 @@ import {
     RecentTransactionItem,
 } from "@/components/modules/finance/FinanceRecentTransactionsTable";
 import { PatrimonioBreakdownCard } from "@/components/modules/finance/PatrimonioBreakdownCard";
-import { FinanceRecentAlertsCard } from "@/components/modules/finance/FinanceRecentAlertsCard";
 
 import { AddAccountDialog } from "@/components/modules/finance/AddAccountDialog";
 import { EditAccountDialog } from "@/components/modules/finance/EditAccountDialog";
@@ -248,23 +247,6 @@ export default function FinanceDashboardPage() {
             };
         });
 
-        const urgentPostings = postings
-            .filter((p) => {
-                if (p.status === "paid" || !p.due_date) return false;
-                const d = new Date(p.due_date + "T00:00:00");
-                return !isNaN(d.getTime()) && (isBefore(d, today) || isToday(d));
-            })
-            .slice(0, 4);
-
-        const latestPaidPostings = postings
-            .filter((p) => p.status === "paid")
-            .sort((a, b) => {
-                const dateA = new Date(a.payment_date || a.updated_at || a.created_at).getTime();
-                const dateB = new Date(b.payment_date || b.updated_at || b.created_at).getTime();
-                return (isNaN(dateB) ? 0 : dateB) - (isNaN(dateA) ? 0 : dateA);
-            })
-            .slice(0, 4);
-
         return {
             currentMonthIncome,
             prevMonthIncome,
@@ -276,8 +258,6 @@ export default function FinanceDashboardPage() {
             totalOverdueReceivables,
             cashFlowData,
             recentTransactions,
-            urgentPostings,
-            latestPaidPostings,
         };
     }, [postings, selectedPeriod]);
 
@@ -304,11 +284,8 @@ export default function FinanceDashboardPage() {
         incomeDeltaPct,
         expenseDeltaPct,
         totalFutureReceivables,
-        totalOverdueReceivables,
         cashFlowData,
         recentTransactions,
-        urgentPostings,
-        latestPaidPostings,
     } = stats;
 
     const finalBankBalance =
@@ -316,29 +293,52 @@ export default function FinanceDashboardPage() {
             ? metricOverrides.bankBalance
             : currentBankBalance;
 
-    const finalFutureReceivables =
-        metricOverrides.futureReceivables !== undefined && metricOverrides.futureReceivables !== null
-            ? metricOverrides.futureReceivables
-            : totalFutureReceivables;
-
-    const finalOverdueReceivables =
-        metricOverrides.overdueReceivables !== undefined && metricOverrides.overdueReceivables !== null
-            ? metricOverrides.overdueReceivables
-            : totalOverdueReceivables;
+    const finalContainersValue =
+        metricOverrides.containers !== undefined && metricOverrides.containers !== null
+            ? metricOverrides.containers
+            : totalContainersValue;
 
     const finalStockValue =
         metricOverrides.stock !== undefined && metricOverrides.stock !== null
             ? metricOverrides.stock
             : totalStockValue;
 
-    const finalContainersValue =
-        metricOverrides.containers !== undefined && metricOverrides.containers !== null
-            ? metricOverrides.containers
-            : totalContainersValue;
+    const finalMarketplaceReceivables =
+        metricOverrides.marketplaceReceivables !== undefined && metricOverrides.marketplaceReceivables !== null
+            ? metricOverrides.marketplaceReceivables
+            : metricOverrides.futureReceivables !== undefined && metricOverrides.futureReceivables !== null
+            ? metricOverrides.futureReceivables
+            : totalFutureReceivables;
+
+    const finalDevedoresAnimoshop =
+        metricOverrides.devedoresAnimoshop !== undefined && metricOverrides.devedoresAnimoshop !== null
+            ? metricOverrides.devedoresAnimoshop
+            : 600000;
+
+    const finalDevedoresSocio =
+        metricOverrides.devedoresSocio !== undefined && metricOverrides.devedoresSocio !== null
+            ? metricOverrides.devedoresSocio
+            : 70000;
+
+    const finalDevedoresTotal = finalDevedoresAnimoshop + finalDevedoresSocio;
+
+    const totalAtivos =
+        finalBankBalance + finalContainersValue + finalStockValue + finalMarketplaceReceivables + finalDevedoresTotal;
+
+    const finalDebtSocioAngelo =
+        metricOverrides.debtSocioAngelo !== undefined && metricOverrides.debtSocioAngelo !== null
+            ? metricOverrides.debtSocioAngelo
+            : 0;
+
+    const finalDebtFinimp =
+        metricOverrides.debtFinimp !== undefined && metricOverrides.debtFinimp !== null
+            ? metricOverrides.debtFinimp
+            : 0;
+
+    const totalDividas = finalDebtSocioAngelo + finalDebtFinimp;
+    const patrimonioLiquido = totalAtivos - totalDividas;
 
     const capitalLiquido = finalBankBalance;
-    const patrimonioTotal =
-        finalBankBalance + finalFutureReceivables + finalOverdueReceivables + finalStockValue + finalContainersValue;
 
     const totalCashFlowInflow = cashFlowData.reduce((acc, c) => acc + c.receitas, 0);
 
@@ -463,14 +463,14 @@ export default function FinanceDashboardPage() {
                             numericValue={showBalances ? capitalLiquido : undefined}
                             prefix="R$ "
                             decimals={2}
-                            subtitle={`Patrimônio global: ${showBalances ? formatCurrency(patrimonioTotal) : "••••"}`}
+                            subtitle={`Patrimônio líquido: ${showBalances ? formatCurrency(patrimonioLiquido) : "••••"}`}
                             badge={
                                 <TagBadgeButton
                                     color="#64748b"
                                     onClick={() => setIsPatrimonioDetailsOpen(true)}
-                                    title="Ver detalhes dos 5 pilares de patrimônio"
+                                    title="Ver detalhes do balanço patrimonial"
                                 >
-                                    5 pilares <ChevronRight className="size-3" />
+                                    Balanço <ChevronRight className="size-3" />
                                 </TagBadgeButton>
                             }
                         />
@@ -509,21 +509,20 @@ export default function FinanceDashboardPage() {
 
                     {/* 2. Pilares de Patrimônio */}
                     <PatrimonioBreakdownCard
-                        patrimonioTotal={patrimonioTotal}
+                        patrimonioLiquido={patrimonioLiquido}
+                        totalAtivos={totalAtivos}
+                        totalDividas={totalDividas}
                         finalBankBalance={finalBankBalance}
-                        finalFutureReceivables={finalFutureReceivables}
-                        finalOverdueReceivables={finalOverdueReceivables}
-                        finalStockValue={finalStockValue}
                         finalContainersValue={finalContainersValue}
+                        finalStockValue={finalStockValue}
+                        finalMarketplaceReceivables={finalMarketplaceReceivables}
+                        finalDevedoresTotal={finalDevedoresTotal}
+                        finalDevedoresAnimoshop={finalDevedoresAnimoshop}
+                        finalDevedoresSocio={finalDevedoresSocio}
+                        finalDebtSocioAngelo={finalDebtSocioAngelo}
+                        finalDebtFinimp={finalDebtFinimp}
                         showBalances={showBalances}
                         onOpenDetails={() => setIsPatrimonioDetailsOpen(true)}
-                    />
-
-                    {/* 3. Atividades Recentes & Alertas */}
-                    <FinanceRecentAlertsCard
-                        urgentPostings={urgentPostings}
-                        latestPaidPostings={latestPaidPostings}
-                        showBalances={showBalances}
                     />
                 </div>
             </div>
@@ -562,10 +561,11 @@ export default function FinanceDashboardPage() {
                 onClose={() => setIsEditMetricsOpen(false)}
                 metricOverrides={metricOverrides}
                 currentBankBalance={currentBankBalance}
-                totalFutureReceivables={totalFutureReceivables}
-                totalOverdueReceivables={totalOverdueReceivables}
+                totalMarketplaceReceivables={totalFutureReceivables}
                 totalStockValue={totalStockValue}
                 totalContainersValue={totalContainersValue}
+                defaultDevedoresAnimoshop={finalDevedoresAnimoshop}
+                defaultDevedoresSocio={finalDevedoresSocio}
                 onSave={handleSaveMetrics}
                 onReset={handleResetMetrics}
             />
@@ -575,11 +575,17 @@ export default function FinanceDashboardPage() {
                 onClose={() => setIsPatrimonioDetailsOpen(false)}
                 accountsCount={accounts.length}
                 finalBankBalance={finalBankBalance}
-                finalFutureReceivables={finalFutureReceivables}
-                finalOverdueReceivables={finalOverdueReceivables}
-                finalStockValue={finalStockValue}
                 finalContainersValue={finalContainersValue}
-                patrimonioTotal={patrimonioTotal}
+                finalStockValue={finalStockValue}
+                finalMarketplaceReceivables={finalMarketplaceReceivables}
+                finalDevedoresTotal={finalDevedoresTotal}
+                finalDevedoresAnimoshop={finalDevedoresAnimoshop}
+                finalDevedoresSocio={finalDevedoresSocio}
+                finalDebtSocioAngelo={finalDebtSocioAngelo}
+                finalDebtFinimp={finalDebtFinimp}
+                totalAtivos={totalAtivos}
+                totalDividas={totalDividas}
+                patrimonioLiquido={patrimonioLiquido}
                 showBalances={showBalances}
             />
         </PageShell>

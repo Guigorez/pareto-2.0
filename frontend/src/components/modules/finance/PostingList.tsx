@@ -23,6 +23,7 @@ import { SortArrow } from "@/components/ui/sort-arrow";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Button } from "@/components/ui/button";
 import { SearchInput } from "@/components/ui/search-input";
+import { SegmentedControl } from "@/components/ui/segmented-control";
 import { PostingRow } from "./PostingRow";
 import { cn } from "@/lib/utils";
 import { useMyCapability } from "@/hooks/use-organization";
@@ -48,7 +49,7 @@ export function PostingList({
     onSelectPosting, 
     onEditPosting, 
     isLoading,
-    activeTab = 'payable',
+    activeTab = 'all',
     onTabChange,
     onOpenCreate,
     onOpenCategories
@@ -347,52 +348,21 @@ export function PostingList({
                         wrapperClassName="w-64 sm:w-72"
                     />
 
-                    {/* Segmented Type Toggle [A Pagar / A Receber / Todos] */}
+                    {/* Segmented Type Toggle [Todos / A Pagar / A Receber] */}
                     {onTabChange && (
-                        <div className="flex h-8 items-center gap-1 bg-muted/40 p-0.5 rounded-lg border border-border">
-                            <Button
-                                type="button"
-                                variant="ghost"
-                                size="segmented"
-                                onClick={() => { onTabChange('payable'); setCurrentPage(1); }}
-                                className={cn(
-                                    "h-full px-2.5 text-xs font-semibold transition-all cursor-pointer",
-                                    activeTab === 'payable'
-                                        ? "bg-card text-foreground shadow-2xs"
-                                        : "text-muted-foreground hover:text-foreground"
-                                )}
-                            >
-                                A Pagar
-                            </Button>
-                            <Button
-                                type="button"
-                                variant="ghost"
-                                size="segmented"
-                                onClick={() => { onTabChange('receivable'); setCurrentPage(1); }}
-                                className={cn(
-                                    "h-full px-2.5 text-xs font-semibold transition-all cursor-pointer",
-                                    activeTab === 'receivable'
-                                        ? "bg-card text-foreground shadow-2xs"
-                                        : "text-muted-foreground hover:text-foreground"
-                                )}
-                            >
-                                A Receber
-                            </Button>
-                            <Button
-                                type="button"
-                                variant="ghost"
-                                size="segmented"
-                                onClick={() => { onTabChange('all'); setCurrentPage(1); }}
-                                className={cn(
-                                    "h-full px-2.5 text-xs font-semibold transition-all cursor-pointer",
-                                    activeTab === 'all'
-                                        ? "bg-card text-foreground shadow-2xs"
-                                        : "text-muted-foreground hover:text-foreground"
-                                )}
-                            >
-                                Todos
-                            </Button>
-                        </div>
+                        <SegmentedControl<"all" | "payable" | "receivable">
+                            size="sm"
+                            value={activeTab || "all"}
+                            onChange={(tab) => {
+                                onTabChange(tab);
+                                setCurrentPage(1);
+                            }}
+                            items={[
+                                { id: "all", label: "Todos" },
+                                { id: "payable", label: "A Pagar" },
+                                { id: "receivable", label: "A Receber" },
+                            ]}
+                        />
                     )}
 
                     {/* Quick Status Filter Pills */}

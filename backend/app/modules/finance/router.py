@@ -31,6 +31,9 @@ from .schemas import (
     DRESubcategoryCreate,
     DRESubcategoryRead,
     DRESubcategoryUpdate,
+    PostingAuditItem,
+    PostingCommentCreate,
+    PostingCommentRead,
     PostingCreate,
     PostingRead,
     PostingUpdate,
@@ -233,6 +236,126 @@ async def delete_posting(
     )
     await FinanceService.delete_posting(session, posting)
     return {"message": "Posting deleted successfully"}
+
+# Posting Comments & Audit Routes
+
+@router.get("/postings/{posting_id}/comments", response_model=List[PostingCommentRead])
+async def list_posting_comments(
+    request: Request,
+    posting_id: int,
+    session: AsyncSession = Depends(get_async_session)
+):
+    company_id = request.state.company["id"]
+    posting = await FinanceService.get_posting(session, posting_id, company_id)
+    if not posting:
+        raise HTTPException(status_code=404, detail="Posting not found")
+    comments = await FinanceService.list_comments(session, company_id, posting_id)
+    return [
+        PostingCommentRead(
+            id=c.id,
+            company_id=c.company_id,
+            posting_id=c.posting_id,
+            user_id=c.user_id,
+            user_name=c.user_name,
+            user_avatar=c.user_avatar,
+            content=c.content,
+            created_at=c.created_at,
+            updated_at=c.updated_at,
+        )
+        for c in comments
+    ]
+
+
+@router.post("/postings/{posting_id}/comments", response_model=PostingCommentRead)
+async def create_posting_comment(
+    request: Request,
+    posting_id: int,
+    comment_in: PostingCommentCreate,
+    session: AsyncSession = Depends(get_async_session)
+):
+    await require_finance_capability(request, session, "finance.manage")
+    company_id = request.state.company["id"]
+    posting = await FinanceService.get_posting(session, posting_id, company_id)
+    if not posting:
+        raise HTTPException(status_code=404, detail="Posting not found")
+
+    user_data = getattr(request.state, "user", None) or {}
+    user_id = str(user_data.get("id") or "system")
+    user_name = user_data.get("name") or user_data.get("email") or "Usuário Financeiro"
+    user_avatar = user_data.get("avatar") or user_data.get("image_url")
+
+    comment = await FinanceService.create_comment(
+        session,
+        company_id=company_id,
+        posting_id=posting_id,
+        user_id=user_id,
+        user_name=user_name,
+        user_avatar=user_avatar,
+        content=comment_in.content,
+    )
+
+    record_audit_event(
+        session,
+        company_id=company_id,
+        action="finance.posting_comment_created",
+        entity_type="financial_posting",
+        entity_id=posting_id,
+        entity_label_snapshot=posting.title,
+        changes={"comment_id": comment.id, "content": comment.content},
+        **audit_request_context(request),
+    )
+
+    return PostingCommentRead(
+        id=comment.id,
+        company_id=comment.company_id,
+        posting_id=comment.posting_id,
+        user_id=comment.user_id,
+        user_name=comment.user_name,
+        user_avatar=comment.user_avatar,
+        content=comment.content,
+        created_at=comment.created_at,
+        updated_at=comment.updated_at,
+    )
+
+
+@router.delete("/postings/{posting_id}/comments/{comment_id}")
+async def delete_posting_comment(
+    request: Request,
+    posting_id: int,
+    comment_id: int,
+    session: AsyncSession = Depends(get_async_session)
+):
+    await require_finance_capability(request, session, "finance.manage")
+    company_id = request.state.company["id"]
+    user_data = getattr(request.state, "user", None) or {}
+    user_id = str(user_data.get("id") or "")
+    is_admin = bool(user_data.get("is_admin") or user_data.get("role") == "admin")
+
+    try:
+        deleted = await FinanceService.delete_comment(
+            session, company_id, posting_id, comment_id, user_id=user_id, is_admin=is_admin
+        )
+        if not deleted:
+            raise HTTPException(status_code=404, detail="Comment not found")
+    except PermissionError as e:
+        raise HTTPException(status_code=403, detail=str(e))
+
+    return {"message": "Comment deleted successfully"}
+
+
+@router.get("/postings/{posting_id}/audit", response_model=List[PostingAuditItem])
+async def get_posting_audit(
+    request: Request,
+    posting_id: int,
+    session: AsyncSession = Depends(get_async_session)
+):
+    company_id = request.state.company["id"]
+    posting = await FinanceService.get_posting(session, posting_id, company_id)
+    if not posting:
+        raise HTTPException(status_code=404, detail="Posting not found")
+
+    return await FinanceService.get_posting_audit_trail(session, company_id, posting_id)
+
 
 # Category Routes
 

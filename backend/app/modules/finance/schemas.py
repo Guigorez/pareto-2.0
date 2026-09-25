@@ -1,6 +1,6 @@
 from datetime import date, datetime
 from decimal import Decimal
-from typing import List, Optional
+from typing import Any, Dict, List, Optional
 
 from pydantic import BaseModel, field_validator
 
@@ -194,4 +194,40 @@ class BoletoParseResponse(BaseModel):
     message: Optional[str] = None
     attachment: Optional[Attachment] = None
     boleto: Optional[BoletoData] = None
+
+
+class PostingCommentCreate(BaseModel):
+    content: str
+
+    @field_validator("content")
+    @classmethod
+    def validate_content(cls, v: str) -> str:
+        trimmed = v.strip()
+        if not trimmed:
+            raise ValueError("O comentário não pode ser vazio")
+        return trimmed
+
+
+class PostingCommentRead(BaseModel):
+    id: int
+    company_id: int
+    posting_id: int
+    user_id: str
+    user_name: str
+    user_avatar: Optional[str] = None
+    content: str
+    created_at: datetime
+    updated_at: datetime
+
+
+class PostingAuditItem(BaseModel):
+    id: int
+    occurred_at: datetime
+    action: str
+    actor_id: Optional[str] = None
+    actor_name: Optional[str] = None
+    changes: Optional[Dict[str, Any]] = None
+    outcome: Optional[str] = "success"
+    reason: Optional[str] = None
+
 

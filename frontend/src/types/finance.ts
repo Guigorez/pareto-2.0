@@ -173,10 +173,16 @@ export interface BankDefinition {
 
 export interface MetricOverrides {
     bankBalance?: number | null;
-    futureReceivables?: number | null;
-    overdueReceivables?: number | null;
+    marketplaceReceivables?: number | null;
+    devedoresAnimoshop?: number | null;
+    devedoresSocio?: number | null;
     stock?: number | null;
     containers?: number | null;
+    debtSocioAngelo?: number | null;
+    debtFinimp?: number | null;
+    // Compatibilidade reversa
+    futureReceivables?: number | null;
+    overdueReceivables?: number | null;
 }
 
 export const AVAILABLE_BANKS: BankDefinition[] = [
@@ -199,3 +205,33 @@ export const INITIAL_BANK_ACCOUNTS: BankAccount[] = [
 ];
 
 export const CONTAINER_ACTIVE_STATUSES = ['fabricacao', 'estufagem', 'embarcado', 'transporte', 'aduana'];
+
+export interface PostingComment {
+    id: number;
+    company_id: number;
+    posting_id: number;
+    user_id: string;
+    user_name: string;
+    user_avatar?: string | null;
+    content: string;
+    created_at: string;
+    updated_at: string;
+}
+
+export interface PostingAuditChanges {
+    before?: Record<string, unknown> | null;
+    after?: Record<string, unknown> | null;
+    diff?: Record<string, unknown> | null;
+    [key: string]: unknown;
+}
+
+export interface PostingAuditItem {
+    id: number;
+    occurred_at: string;
+    action: string;
+    actor_id?: string | null;
+    actor_name?: string | null;
+    changes?: PostingAuditChanges | null;
+    outcome?: string | null;
+    reason?: string | null;
+}

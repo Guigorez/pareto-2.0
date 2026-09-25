@@ -13,6 +13,8 @@ import {
     CategoryCreate,
     CategoryUpdate,
     DRESubcategoryDefinition,
+    PostingComment,
+    PostingAuditItem,
 } from "@/types/finance";
 
 // --- Keys ---
@@ -22,6 +24,8 @@ export const postingKeys = {
     list: (filters: PostingFilters) => [...postingKeys.lists(), { filters }] as const,
     details: () => [...postingKeys.all, "detail"] as const,
     detail: (id: number) => [...postingKeys.details(), id] as const,
+    comments: (id: number) => [...postingKeys.detail(id), "comments"] as const,
+    audit: (id: number) => [...postingKeys.detail(id), "audit"] as const,
 };
 
 export const categoryKeys = {
@@ -35,13 +39,14 @@ export const dreSubcategoryKeys = {
 };
 
 // --- Normalization helper ---
-export const normalizePosting = (p: any): FinancialPosting => {
+export const normalizePosting = (p: FinancialPosting): FinancialPosting => {
     if (!p) return p;
+    const raw = p as unknown as Record<string, unknown>;
     return {
         ...p,
-        amount: typeof p.amount === "number" ? p.amount : (parseFloat(String(p.amount)) || 0),
-        fines: p.fines != null ? (typeof p.fines === "number" ? p.fines : (parseFloat(String(p.fines)) || 0)) : 0,
-        interest: p.interest != null ? (typeof p.interest === "number" ? p.interest : (parseFloat(String(p.interest)) || 0)) : 0,
+        amount: typeof raw.amount === "number" ? raw.amount : (parseFloat(String(raw.amount)) || 0),
+        fines: raw.fines != null ? (typeof raw.fines === "number" ? (raw.fines as number) : (parseFloat(String(raw.fines)) || 0)) : 0,
+        interest: raw.interest != null ? (typeof raw.interest === "number" ? (raw.interest as number) : (parseFloat(String(raw.interest)) || 0)) : 0,
     };
 };
 
@@ -203,3 +208,63 @@ export function useDeletePosting() {
         },
     });
 }
+
+// --- Posting Comments & Audit API ---
+const fetchPostingComments = async (postingId: number): Promise<PostingComment[]> => {
+    const { data } = await api.get<PostingComment[]>(`/finance/postings/${postingId}/comments`);
+    return data || [];
+};
+
+const createPostingComment = async ({ postingId, content }: { postingId: number; content: string }): Promise<PostingComment> => {
+    const { data } = await api.post<PostingComment>(`/finance/postings/${postingId}/comments`, { content });
+    return data;
+};
+
+const deletePostingComment = async ({ postingId, commentId }: { postingId: number; commentId: number }): Promise<void> => {
+    await api.delete(`/finance/postings/${postingId}/comments/${commentId}`);
+};
+
+const fetchPostingAudit = async (postingId: number): Promise<PostingAuditItem[]> => {
+    const { data } = await api.get<PostingAuditItem[]>(`/finance/postings/${postingId}/audit`);
+    return data || [];
+};
+
+export function usePostingComments(postingId?: number | null, enabled = true) {
+    return useQuery({
+        queryKey: postingId ? postingKeys.comments(postingId) : ["postings", "none", "comments"],
+        queryFn: () => (postingId ? fetchPostingComments(postingId) : Promise.resolve([])),
+        enabled: Boolean(postingId && enabled),
+    });
+}
+
+export function useCreatePostingComment() {
+    const queryClient = useQueryClient();
+
+    return useMutation({
+        mutationFn: createPostingComment,
+        onSuccess: (data) => {
+            queryClient.invalidateQueries({ queryKey: postingKeys.comments(data.posting_id) });
+            queryClient.invalidateQueries({ queryKey: postingKeys.audit(data.posting_id) });
+        },
+    });
+}
+
+export function useDeletePostingComment() {
+    const queryClient = useQueryClient();
+
+    return useMutation({
+        mutationFn: deletePostingComment,
+        onSuccess: (_, variables) => {
+            queryClient.invalidateQueries({ queryKey: postingKeys.comments(variables.postingId) });
+        },
+    });
+}
+
+export function usePostingAudit(postingId?: number | null, enabled = true) {
+    return useQuery({
+        queryKey: postingId ? postingKeys.audit(postingId) : ["postings", "none", "audit"],
+        queryFn: () => (postingId ? fetchPostingAudit(postingId) : Promise.resolve([])),
+        enabled: Boolean(postingId && enabled),
+    });
+}
+

@@ -17,20 +17,15 @@ import { ptBR } from "date-fns/locale";
 import {
     X,
     Check,
-    Copy,
     ExternalLink,
     Landmark,
     CreditCard,
     ClipboardCheck,
     ChevronDown,
     ChevronRight,
-    DollarSign,
     Loader2,
     Sparkles,
     Calendar,
-    Paperclip,
-    User,
-    TrendingUp,
     FileText,
     UploadCloud
 } from "lucide-react";
@@ -38,8 +33,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Textarea } from "@/components/ui/textarea";
 import { SegmentedControl, type SegmentedItem } from "@/components/ui/segmented-control";
+import { PostingActivityTabs } from "@/components/modules/finance/PostingActivityTabs";
 import { useCreatePosting, useUpdatePosting, useCategories, useDRESubcategories } from "@/hooks/use-finance";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
@@ -60,18 +55,11 @@ interface ApprovalItem {
 }
 
 type PaymentMethodType = 'boleto' | 'pix' | 'transferencia';
-type BottomTabType = 'timeline' | 'audit' | 'comments';
 
 const PAYMENT_METHOD_OPTIONS: SegmentedItem<PaymentMethodType>[] = [
     { id: 'boleto', label: 'Boleto' },
     { id: 'pix', label: 'Pix' },
     { id: 'transferencia', label: 'Transferência' },
-];
-
-const BOTTOM_TAB_OPTIONS: SegmentedItem<BottomTabType>[] = [
-    { id: 'timeline', label: 'Linha do Tempo' },
-    { id: 'audit', label: 'Auditoria' },
-    { id: 'comments', label: 'Comentários' },
 ];
 
 export function CreatePostingSheet({
@@ -109,9 +97,6 @@ export function CreatePostingSheet({
 
     // Accordions Open States
     const [openSection, setOpenSection] = useState<'payment' | 'categories' | 'details' | null>('details');
-
-    // Bottom tab active
-    const [bottomTab, setBottomTab] = useState<BottomTabType>("timeline");
 
     // Approvals State (PDF Extractor)
     const [approvals, setApprovals] = useState<ApprovalItem[]>([]);
@@ -340,11 +325,6 @@ export function CreatePostingSheet({
             timestamp: format(new Date(), "dd MMM, yyyy • HH:mm", { locale: ptBR }) 
         } : a));
         toast.success(`Campo "${item.label}" aplicado!`);
-    };
-
-    // Reject an approval item
-    const handleReject = (item: ApprovalItem) => {
-        setApprovals(prev => prev.map(a => a.id === item.id ? { ...a, status: 'rejected' } : a));
     };
 
     const handleAcceptAll = () => {
@@ -939,49 +919,24 @@ export function CreatePostingSheet({
                     </div>
                 </div>
 
-                {/* ── 5. Bottom Card with Tabs (Pareto Standard) ── */}
-                <div className="rounded-xl border border-border bg-card p-4 space-y-4 mb-6">
-                    {/* Tab Navigation */}
-                    <SegmentedControl<BottomTabType>
-                        size="sm"
-                        fullWidth
-                        layoutId="posting-bottom-tabs"
-                        value={bottomTab}
-                        onChange={setBottomTab}
-                        items={BOTTOM_TAB_OPTIONS}
-                    />
-
-                    {/* Tab Content */}
-                    <div className="space-y-3 text-xs">
-                        <div className="flex items-start gap-3">
-                            <div className="size-6 rounded-lg border border-border bg-card text-foreground flex items-center justify-center text-[10px] mt-0.5 shrink-0">
-                                <User className="size-3 text-primary" />
-                            </div>
-                            <div className="space-y-0.5 min-w-0">
-                                <div className="font-semibold text-foreground flex items-center gap-1.5">
-                                    <span>Lançamento Criado no Sistema</span>
-                                    <span className="text-muted-foreground font-normal">· Clara Mendes</span>
-                                </div>
-                                <div className="text-[11px] text-muted-foreground font-mono">
-                                    {format(new Date(), "dd MMM, yyyy • HH:mm", { locale: ptBR })}
-                                </div>
-                            </div>
-                        </div>
-
-                        <div className="flex items-start gap-3">
-                            <div className="size-6 rounded-lg border border-border bg-card text-foreground flex items-center justify-center text-[10px] mt-0.5 shrink-0">
-                                <TrendingUp className="size-3 text-emerald-500" />
-                            </div>
-                            <div className="space-y-0.5 min-w-0">
-                                <div className="font-semibold text-foreground flex items-center gap-1.5">
-                                    <span>Impacto no Fluxo de Caixa</span>
-                                    <span className="text-muted-foreground font-normal">· Previsão Financeira</span>
-                                </div>
-                                <div className="text-[11px] text-muted-foreground font-mono">Mês de Competência: {competenceDate}</div>
-                            </div>
-                        </div>
-                    </div>
-                </div>
+                {/* ── 5. Bottom Card with Tabs (Pareto Standard: Linha do Tempo / Auditoria / Comentários) ── */}
+                <PostingActivityTabs
+                    postingId={editPosting?.id}
+                    posting={editPosting}
+                    draftData={{
+                        amount,
+                        dueDate,
+                        competenceDate,
+                        title,
+                        beneficiary,
+                        isRecurrent,
+                        recurrencePeriod,
+                        recurrenceCount,
+                    }}
+                    initialObservation={observation}
+                    onObservationChange={setObservation}
+                    className="mb-6"
+                />
 
                 {/* ── 6. Bottom Submit Controls (Pareto Standard) ── */}
                 <div className="mt-auto pt-4 flex items-center justify-between gap-3 border-t border-border">
