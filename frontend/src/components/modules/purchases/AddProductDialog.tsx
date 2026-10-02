@@ -36,23 +36,40 @@ import Image from "next/image";
 
 const VOLTAGE_OPTIONS = ['127V', '220V', 'BIVOLT'];
 
-const LabeledInput = ({ label, className, unit, ...props }: any) => (
-    <div className="space-y-1 w-full">
-        {label && (
-            <div className="flex items-center justify-between">
-                <Label className="text-[11px] font-medium text-muted-foreground">{label}</Label>
-                {unit && <span className="text-[10px] font-mono text-muted-foreground/60">{unit}</span>}
-            </div>
-        )}
-        <Input 
-            className={cn(
-                "h-9 text-xs bg-background border-border rounded-md font-medium focus-visible:ring-1 focus-visible:ring-primary", 
-                className
-            )} 
-            {...props} 
-        />
-    </div>
-);
+const LabeledInput = ({ label, className, unit, value, onChange, placeholder, type, onFocus, step, ...props }: any) => {
+    const isNumber = type === 'number';
+    const displayValue = isNumber ? (value === 0 || value === '0' || value === undefined || value === null ? '' : value) : (value ?? '');
+    const displayPlaceholder = placeholder !== undefined ? placeholder : (isNumber ? '0' : undefined);
+
+    const handleFocus = (e: React.FocusEvent<HTMLInputElement>) => {
+        e.target.select();
+        if (onFocus) onFocus(e);
+    };
+
+    return (
+        <div className="space-y-1 w-full">
+            {label && (
+                <div className="flex items-center justify-between">
+                    <Label className="text-[11px] font-medium text-muted-foreground">{label}</Label>
+                    {unit && <span className="text-[10px] font-mono text-muted-foreground/60">{unit}</span>}
+                </div>
+            )}
+            <Input 
+                type={type}
+                step={step ?? (isNumber ? 'any' : undefined)}
+                value={displayValue}
+                placeholder={displayPlaceholder}
+                onChange={onChange}
+                onFocus={handleFocus}
+                className={cn(
+                    "h-9 text-xs bg-background border-border rounded-md font-medium focus-visible:ring-1 focus-visible:ring-primary", 
+                    className
+                )} 
+                {...props} 
+            />
+        </div>
+    );
+};
 
 const LabeledSelect = ({ label, options, value, onChange, placeholder }: any) => (
     <div className="space-y-1 w-full">

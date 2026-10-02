@@ -689,7 +689,9 @@ export function CatalogExplorer() {
                                             <Label className="text-[10px] font-semibold text-muted-foreground uppercase">Qtd / Caixa</Label>
                                             <Input 
                                                 type="number"
-                                                value={editingProduct.quantity_per_carton || 1} 
+                                                value={editingProduct.quantity_per_carton === 0 ? '' : (editingProduct.quantity_per_carton ?? 1)} 
+                                                placeholder="1"
+                                                onFocus={(e) => e.target.select()}
                                                 onChange={(e) => setEditingProduct({ ...editingProduct, quantity_per_carton: Number(e.target.value) })}
                                                 className="h-8 text-xs bg-background border-border font-mono font-bold"
                                             />
@@ -698,7 +700,9 @@ export function CatalogExplorer() {
                                             <Label className="text-[10px] font-semibold text-muted-foreground uppercase">Comp. (cm)</Label>
                                             <Input 
                                                 type="number"
-                                                value={editingProduct.carton_length || 0} 
+                                                value={editingProduct.carton_length === 0 ? '' : (editingProduct.carton_length ?? '')} 
+                                                placeholder="0"
+                                                onFocus={(e) => e.target.select()}
                                                 onChange={(e) => setEditingProduct({ ...editingProduct, carton_length: Number(e.target.value) })}
                                                 className="h-8 text-xs bg-background border-border font-mono"
                                             />
@@ -707,7 +711,9 @@ export function CatalogExplorer() {
                                             <Label className="text-[10px] font-semibold text-muted-foreground uppercase">Larg. (cm)</Label>
                                             <Input 
                                                 type="number"
-                                                value={editingProduct.carton_width || 0} 
+                                                value={editingProduct.carton_width === 0 ? '' : (editingProduct.carton_width ?? '')} 
+                                                placeholder="0"
+                                                onFocus={(e) => e.target.select()}
                                                 onChange={(e) => setEditingProduct({ ...editingProduct, carton_width: Number(e.target.value) })}
                                                 className="h-8 text-xs bg-background border-border font-mono"
                                             />
@@ -716,7 +722,9 @@ export function CatalogExplorer() {
                                             <Label className="text-[10px] font-semibold text-muted-foreground uppercase">Alt. (cm)</Label>
                                             <Input 
                                                 type="number"
-                                                value={editingProduct.carton_height || 0} 
+                                                value={editingProduct.carton_height === 0 ? '' : (editingProduct.carton_height ?? '')} 
+                                                placeholder="0"
+                                                onFocus={(e) => e.target.select()}
                                                 onChange={(e) => setEditingProduct({ ...editingProduct, carton_height: Number(e.target.value) })}
                                                 className="h-8 text-xs bg-background border-border font-mono"
                                             />
@@ -727,8 +735,10 @@ export function CatalogExplorer() {
                                         <div className="space-y-1">
                                             <Label className="text-xs font-semibold text-foreground">Peso Líquido (kg)</Label>
                                             <Input 
-                                                type="number" step="0.1"
-                                                value={editingProduct.carton_net_weight || 0} 
+                                                type="number" step="any"
+                                                value={editingProduct.carton_net_weight === 0 ? '' : (editingProduct.carton_net_weight ?? '')} 
+                                                placeholder="0"
+                                                onFocus={(e) => e.target.select()}
                                                 onChange={(e) => setEditingProduct({ ...editingProduct, carton_net_weight: Number(e.target.value) })}
                                                 className="h-8 text-xs bg-background border-border font-mono"
                                             />
@@ -736,8 +746,10 @@ export function CatalogExplorer() {
                                         <div className="space-y-1">
                                             <Label className="text-xs font-semibold text-foreground">Peso Bruto (kg)</Label>
                                             <Input 
-                                                type="number" step="0.1"
-                                                value={editingProduct.carton_gross_weight || 0} 
+                                                type="number" step="any"
+                                                value={editingProduct.carton_gross_weight === 0 ? '' : (editingProduct.carton_gross_weight ?? '')} 
+                                                placeholder="0"
+                                                onFocus={(e) => e.target.select()}
                                                 onChange={(e) => setEditingProduct({ ...editingProduct, carton_gross_weight: Number(e.target.value) })}
                                                 className="h-8 text-xs bg-background border-border font-mono"
                                             />
@@ -756,8 +768,10 @@ export function CatalogExplorer() {
                                         <div className="space-y-1">
                                             <Label className="text-xs font-semibold text-foreground">FOB Unitário (USD)</Label>
                                             <Input 
-                                                type="number" step="0.01"
-                                                value={editingProduct.unit_fob || 0} 
+                                                type="number" step="any"
+                                                value={editingProduct.unit_fob === 0 ? '' : (editingProduct.unit_fob ?? '')} 
+                                                placeholder="0.00"
+                                                onFocus={(e) => e.target.select()}
                                                 onChange={(e) => setEditingProduct({ ...editingProduct, unit_fob: Number(e.target.value) })}
                                                 className="h-8 text-xs bg-background border-border font-mono font-bold"
                                             />
@@ -765,8 +779,10 @@ export function CatalogExplorer() {
                                         <div className="space-y-1">
                                             <Label className="text-xs font-semibold text-blue-600 dark:text-blue-400">Preço Venda Sugerido (R$)</Label>
                                             <Input 
-                                                type="number" step="0.10"
-                                                value={editingProduct.sale_price || 0} 
+                                                type="number" step="any"
+                                                value={editingProduct.sale_price === 0 ? '' : (editingProduct.sale_price ?? '')} 
+                                                placeholder="0.00"
+                                                onFocus={(e) => e.target.select()}
                                                 onChange={(e) => setEditingProduct({ ...editingProduct, sale_price: Number(e.target.value) })}
                                                 className="h-8 text-xs bg-background border-blue-200 dark:border-blue-800 text-blue-600 dark:text-blue-400 font-mono font-bold"
                                             />
