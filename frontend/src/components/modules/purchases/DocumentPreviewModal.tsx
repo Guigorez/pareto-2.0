@@ -465,8 +465,8 @@ export function DocumentPreviewModal({
 
         // Try to identify supplier from container or items
         const rawSupplier = containers[0]?.supplier || operation?.items?.[0]?.supplier || operation?.items?.[0]?.exporter || '';
-        setShipperName(rawSupplier || 'Ningbo Chendian Electrical Appliance Technology Co.,Ltd.');
-        setSignatoryCompany(rawSupplier || 'Ningbo Chendian Electrical Appliance Technology Co.,Ltd.');
+        setShipperName(rawSupplier || '');
+        setSignatoryCompany(rawSupplier || '');
 
         // Attempt to fetch matching factory from backend
         if (rawSupplier) {
@@ -1835,8 +1835,8 @@ export function DocumentPreviewModal({
                                             <div className="p-2 border-b border-zinc-900">
                                                 <div className="text-zinc-800 font-normal">Name of Authorized Signatory</div>
                                                 <div className="grid grid-cols-2 font-bold text-zinc-950">
-                                                    <div>{signatory1 || 'Jiliang'}</div>
-                                                    <div className="text-right pr-2">{signatory2 || 'Fan'}</div>
+                                                    <div>{signatory1 || '—'}</div>
+                                                    <div className="text-right pr-2">{signatory2 || '—'}</div>
                                                 </div>
                                             </div>
 
@@ -1847,16 +1847,9 @@ export function DocumentPreviewModal({
 
                                         {/* Physical Stamp Box */}
                                         <div className="p-3 min-h-[70px] flex items-center justify-center text-center bg-white">
-                                            {signatoryCompany?.toLowerCase().includes('chendian') ? (
-                                                <div className="text-[#5b9bd5] text-center font-sans select-none">
-                                                    <div className="text-[12px] font-bold tracking-wider">宁波市展电电器科技有限公司</div>
-                                                    <div className="text-[8.5px] font-medium tracking-tight">Ningbo Chendian Electrical Appliance Technology Co. ,LTD</div>
-                                                </div>
-                                            ) : (
-                                                <div className="border border-dashed border-zinc-400 rounded-xs w-full h-12 flex items-center justify-center text-[8.5px] text-zinc-400 font-bold uppercase tracking-wider">
-                                                    YOUR SIGNATURE AND COMPANY STAMP HERE
-                                                </div>
-                                            )}
+                                            <div className="border border-dashed border-zinc-400 rounded-xs w-full h-12 flex items-center justify-center text-[8.5px] text-zinc-400 font-bold uppercase tracking-wider">
+                                                YOUR SIGNATURE AND COMPANY STAMP HERE
+                                            </div>
                                         </div>
                                     </div>
                                 </div>

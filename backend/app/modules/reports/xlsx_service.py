@@ -1480,10 +1480,10 @@ def generate_proforma_invoice_xlsx(operation: dict, containers: list[dict], over
 
         sig_value_row = sig_label_row + 1
         ws.merge_cells(f"J{sig_value_row}:M{sig_value_row}")
-        signatory_1 = sig_ov.get("authorized_signatory") or factory_data.get("authorized_signatory") or "Jiliang"
+        signatory_1 = sig_ov.get("authorized_signatory") or factory_data.get("authorized_signatory") or ""
         _set_cell(ws, sig_value_row, 10, signatory_1, font_bold, align_left)
         ws.merge_cells(f"N{sig_value_row}:Q{sig_value_row}")
-        signatory_2 = sig_ov.get("authorized_signatory_2") or factory_data.get("authorized_signatory_2") or "Fan"
+        signatory_2 = sig_ov.get("authorized_signatory_2") or factory_data.get("authorized_signatory_2") or ""
         _set_cell(ws, sig_value_row, 14, signatory_2, font_bold, align_right)
 
         sig_sig_row = sig_value_row + 1
@@ -1493,10 +1493,7 @@ def generate_proforma_invoice_xlsx(operation: dict, containers: list[dict], over
         # Signature/Stamp Box J73:Q77
         stamp_row = sig_sig_row + 1
         ws.merge_cells(f"J{stamp_row}:Q{bank_end}")
-        if "chendian" in str(signatory_company).lower():
-            _set_cell(ws, stamp_row, 10, "宁波市展电电器科技有限公司\nNingbo Chendian Electrical Appliance Technology Co. ,LTD", Font(name="Calibri", size=11, bold=True, color="5B9BD5"), align_center_wrap)
-        else:
-            _set_cell(ws, stamp_row, 10, "YOUR SIGNATURE AND COMPANY STAMP HERE", font_bold, align_center)
+        _set_cell(ws, stamp_row, 10, "YOUR SIGNATURE AND COMPANY STAMP HERE", font_bold, align_center)
 
         # Spacers B76:I76 and B77:I77 to align the left side bottom
         ws.merge_cells(f"B{bank_end - 1}:I{bank_end - 1}")
