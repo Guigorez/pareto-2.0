@@ -130,6 +130,13 @@ export default function SalesPage() {
         setCalendarOpen(false)
     }
 
+    const handleCustomRangeChange = (range: DateRange | undefined) => {
+        setCustomRange(range)
+        if (range?.from) {
+            setDateFilter("custom")
+        }
+    }
+
     // Unified 1-Request Data Fetching
     const shouldFetchMonthData = !MONTH_DATA_NOT_NEEDED_FILTERS.has(dateFilter)
     const { data, previous, currentMonth, dataUpdatedAt, isLoading, isFetching, isPlaceholderData, error } =
@@ -326,7 +333,7 @@ export default function SalesPage() {
                             dateFilter={dateFilter}
                             customRange={customRange}
                             onSelectPreset={handleSelectPreset}
-                            onCustomRangeChange={setCustomRange}
+                            onCustomRangeChange={handleCustomRangeChange}
                             isComparing={isComparing}
                             onComparingChange={setIsComparing}
                             comparisonType={comparisonType}

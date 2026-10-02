@@ -252,6 +252,7 @@ export function ProductDrawer({ container, allContainers = [], open, onClose, on
                                         <AddProductDialog
                                             container={container}
                                             allContainers={allContainers}
+                                            operationId={container?.operation_id}
                                             onSuccess={handleAddSuccess}
                                         />
                                     </div>
@@ -541,6 +542,7 @@ export function ProductDrawer({ container, allContainers = [], open, onClose, on
                                             <AddProductDialog
                                                 container={container}
                                                 allContainers={allContainers}
+                                                operationId={container?.operation_id}
                                                 onSuccess={handleAddSuccess}
                                             />
                                         )}

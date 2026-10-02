@@ -134,6 +134,7 @@ class PurchaseItemBase(BaseModel):
     sku_127v: Optional[str] = None
     sku_220v: Optional[str] = None
     sku_bivolt: Optional[str] = None
+    is_catalog_deleted: bool = False
 
     # Market Inputs
     sale_price: float = 0.0
@@ -175,6 +176,7 @@ class PurchaseItemUpdate(BaseModel):
     product_name: Optional[str] = None
     product_code: Optional[str] = None
     product_sku: Optional[str] = None
+    sync_to_catalog: Optional[bool] = False
     photo_url: Optional[str] = None
     voltage_mode: str = "single"
     voltage: Optional[str] = None
@@ -505,6 +507,7 @@ class ImportOperationBase(BaseModel):
 
     # Dynamic Costs & Layout
     custom_costs: Optional[List[dict]] = None
+    document_overrides: Optional[dict] = None
 
 class ImportOperationCreate(ImportOperationBase):
     pass
@@ -514,6 +517,7 @@ class ImportOperationUpdate(ImportOperationBase):
     name: Optional[str] = None
     container_type: Optional[str] = None
     calculation_mode: Optional[str] = None
+    document_overrides: Optional[dict] = None
     dispatch_company: Optional[str] = None
     dispatch_assessor: Optional[str] = None
     dispatch_port: Optional[str] = None

@@ -19,6 +19,7 @@ class Sale(SQLModel, table=True):
     erp_order_id: int = Field(index=True)
 
     issue_date: date = Field(index=True)
+    order_hour: Optional[int] = Field(default=None, index=True)
     total_value: float
     total_cost: float = Field(default=0.0)
     channel: str = Field(index=True)

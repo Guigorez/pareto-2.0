@@ -24,7 +24,7 @@ interface ParetoDeleteProps {
     onConfirm: () => void | Promise<void>
     itemName?: string
     title?: string
-    description?: string
+    description?: string | React.ReactNode
     severity?: 'low' | 'medium' | 'critical'
     requireInput?: boolean
     isLoading?: boolean

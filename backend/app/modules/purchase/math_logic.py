@@ -258,8 +258,11 @@ def calculate_operation_math(all_items: list, op, configs: dict, usd_rate: float
         else:
             item.total_fob = round_excel(item.unit_fob * item.quantity, 2)
     
-        item.unit_exw = item.unit_fob * 0.30
-        item.total_exw = round_excel(item.unit_exw * item.quantity, 2)
+        item.unit_exw = round_excel(item.unit_fob * 0.30, 2)
+        if item.voltage_mode == "dual" and item.variants:
+            item.total_exw = sum(round_excel(round_excel(v.fob_unit_price * 0.30, 2) * v.quantity, 2) for v in item.variants)
+        else:
+            item.total_exw = round_excel(item.unit_exw * item.quantity, 2)
         item.fob_30_percent = round_excel(item.total_fob * 0.30, 2)
         item.fob_70_percent = item.total_fob - item.fob_30_percent
         item.payment_exw = item.total_exw * usd_rate

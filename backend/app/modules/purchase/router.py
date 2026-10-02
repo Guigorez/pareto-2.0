@@ -5,6 +5,7 @@ from fastapi import APIRouter, Depends, HTTPException, status, Request, UploadFi
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
+from app.core.company import Company
 from app.core.dependencies import get_tenant_db as get_async_session
 from app.modules.purchase.access import require_procurement_capability
 from app.modules.audit.service import audit_request_context, record_audit_event

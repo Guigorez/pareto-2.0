@@ -1,12 +1,15 @@
 'use client'
 
 import React, { useMemo, useState } from 'react'
-import { Sliders, RotateCcw, CheckCircle2, Sparkles, Building2 } from 'lucide-react'
+import { Sliders, RotateCcw, CheckCircle2, Sparkles, Building2, Presentation, CalendarRange } from 'lucide-react'
+import api from '@/services/api'
 import { useUserContext } from '@/context/UserContext'
 import { Spinner } from '@/components/ui/spinner'
 import { useHomeLayout } from '@/components/modules/home/useHomeLayout'
 import { CockpitGrid } from '@/components/modules/home/CockpitGrid'
 import { PersonalizeHomeModal } from '@/components/modules/home/PersonalizeHomeModal'
+import { MonthlyRetrospectiveModal } from '@/components/modules/retrospective/MonthlyRetrospectiveModal'
+import { MonthlyRetrospectiveResponse } from '@/types/retrospective'
 
 export default function HomePage() {
     const { currentUser, isLoading: isUserLoading, activeCompany } = useUserContext()
@@ -22,6 +25,25 @@ export default function HomePage() {
     } = useHomeLayout()
 
     const [isPersonalizeOpen, setIsPersonalizeOpen] = useState(false)
+    const [isRetroOpen, setIsRetroOpen] = useState(false)
+    const [retroData, setRetroData] = useState<MonthlyRetrospectiveResponse | null>(null)
+    const [isRetroLoading, setIsRetroLoading] = useState(false)
+    const [isRetroDismissed, setIsRetroDismissed] = useState(false)
+
+    const handleOpenRetro = async () => {
+        setIsRetroOpen(true)
+        if (!retroData) {
+            setIsRetroLoading(true)
+            try {
+                const res = await api.get<MonthlyRetrospectiveResponse>('/sales/analytics/retrospective')
+                setRetroData(res.data)
+            } catch (err) {
+                console.error('Failed to load retrospective:', err)
+            } finally {
+                setIsRetroLoading(false)
+            }
+        }
+    }
 
     const today = useMemo(() => new Date(), [])
     const formattedDate = useMemo(() => {
@@ -76,6 +98,16 @@ export default function HomePage() {
 
                 {/* Right: Actions Controls */}
                 <div className="flex items-center gap-2 flex-wrap">
+                    <button
+                        type="button"
+                        onClick={handleOpenRetro}
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg bg-primary/10 hover:bg-primary/20 text-primary border border-primary/20 transition-colors cursor-pointer"
+                        title="Abrir apresentação da retrospectiva do mês"
+                    >
+                        <Sparkles className="h-3.5 w-3.5" />
+                        <span>Retrospectiva</span>
+                    </button>
+
                     {isCustomized && (
                         <button
                             type="button"
@@ -103,6 +135,46 @@ export default function HomePage() {
                     </button>
                 </div>
             </div>
+
+            {/* Retrospective Announcement Banner */}
+            {!isRetroDismissed && (
+                <div className="p-4 rounded-2xl bg-gradient-to-r from-primary/15 via-primary/5 to-transparent border border-primary/20 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                    <div className="flex items-center gap-3">
+                        <div className="p-2.5 rounded-xl bg-primary/20 text-primary shrink-0">
+                            <Sparkles className="w-5 h-5" />
+                        </div>
+                        <div>
+                            <h3 className="text-sm font-bold text-foreground flex items-center gap-2">
+                                Retrospectiva do Mês Disponível
+                                <span className="text-[10px] font-mono px-1.5 py-0.2 rounded-full bg-primary/20 text-primary uppercase font-bold">
+                                    Novo
+                                </span>
+                            </h3>
+                            <p className="text-xs text-muted-foreground mt-0.5">
+                                Veja o mapa de calor de vendas (7x24 estilo GitHub), pódio de SKUs e principais destaques do mês.
+                            </p>
+                        </div>
+                    </div>
+
+                    <div className="flex items-center gap-2 shrink-0">
+                        <button
+                            type="button"
+                            onClick={handleOpenRetro}
+                            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold rounded-lg bg-primary text-primary-foreground hover:bg-primary/90 transition-colors cursor-pointer shadow-xs"
+                        >
+                            <Presentation className="w-3.5 h-3.5" />
+                            <span>Ver Apresentação</span>
+                        </button>
+                        <button
+                            type="button"
+                            onClick={() => setIsRetroDismissed(true)}
+                            className="px-2.5 py-1.5 text-xs text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
+                        >
+                            Dispensar
+                        </button>
+                    </div>
+                </div>
+            )}
 
             {/* Main Interactive Grid */}
             {visibleWidgets.length > 0 ? (
@@ -147,6 +219,14 @@ export default function HomePage() {
                 onReset={() => {
                     void resetToDefault()
                 }}
+            />
+
+            {/* Retrospective Presentation Modal */}
+            <MonthlyRetrospectiveModal
+                open={isRetroOpen}
+                onOpenChange={setIsRetroOpen}
+                data={retroData}
+                isLoading={isRetroLoading}
             />
         </div>
     )

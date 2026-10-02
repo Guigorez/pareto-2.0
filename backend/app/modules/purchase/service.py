@@ -1,8 +1,9 @@
 from app.core.time import utcnow
+from app.core.company import Company
 
 from typing import List, Optional
 
-from sqlalchemy import func
+from sqlalchemy import func, or_
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.future import select
 from sqlalchemy.orm import selectinload
@@ -223,14 +224,27 @@ async def recalculate_operation(
     op = res_op.scalars().first()
     if not op: return None
 
-    all_items = []
-    if op.items:
-        all_items.extend(op.items)
-    for c in op.containers:
-        if c.items:
-            all_items.extend(c.items)
+    container_ids = [c.id for c in op.containers] if op.containers else []
+    item_filters = [PurchaseItem.operation_id == operation_id]
+    if container_ids:
+        item_filters.append(PurchaseItem.order_id.in_(container_ids))
 
-    # Deduplicate items in case they appear in both op.items and c.items
+    res_items = await db.execute(
+        select(PurchaseItem)
+        .where(or_(*item_filters))
+        .options(selectinload(PurchaseItem.variants))
+    )
+    all_items = list(res_items.scalars().all())
+
+    # Fallback to relationship collections if direct query returned nothing
+    if not all_items:
+        if op.items:
+            all_items.extend(op.items)
+        for c in op.containers:
+            if c.items:
+                all_items.extend(c.items)
+
+    # Deduplicate items
     seen_ids = set()
     deduped_items = []
     for it in all_items:
@@ -376,15 +390,32 @@ async def create_purchase_item(db: AsyncSession, item_data: PurchaseItemCreate, 
         item.cofins_tax_rate = ncm.cofins_rate
         item.icms_rate = ncm.icms_rate
     
+    # Initialize packaging and volume dimensions
+    qpc = item.quantity_per_carton or 1
+    item.carton_quantity = int(item.quantity / qpc) if qpc > 0 else 0
+    if item.carton_length and item.carton_width and item.carton_height:
+        item.carton_cbm = (item.carton_length * item.carton_width * item.carton_height) / 1_000_000.0
+        item.total_cbm = item.carton_cbm * item.carton_quantity
+    else:
+        item.carton_cbm = 0.0
+        item.total_cbm = 0.0
+
     # For dual mode, aggregate quantity and FOB from variants
     if item.voltage_mode == "dual" and variants_data:
         total_qty = sum(v.quantity for v in variants_data)
         total_fob = sum(v.quantity * v.fob_unit_price for v in variants_data)
         item.quantity = total_qty
         item.unit_fob = round(total_fob / total_qty, 4) if total_qty > 0 else 0.0
+        item.total_fob = round(total_fob, 2)
         # Use weighted average selling price
         total_sale = sum(v.quantity * v.selling_price for v in variants_data)
         item.sale_price = round(total_sale / total_qty, 2) if total_qty > 0 else 0.0
+        # Recalculate carton quantities if total_qty changed
+        item.carton_quantity = int(item.quantity / qpc) if qpc > 0 else 0
+        item.total_cbm = item.carton_cbm * item.carton_quantity
+    else:
+        item.total_fob = round((item.unit_fob or 0.0) * (item.quantity or 0), 2)
+
     db.add(item)
     await db.flush()
     await db.refresh(item)
@@ -466,7 +497,7 @@ async def update_purchase_item(db: AsyncSession, item_id: int, item_data: Purcha
             )
             item.variants.append(variant)
 
-    data = item_data.model_dump(exclude_unset=True, exclude={"variants"})
+    data = item_data.model_dump(exclude_unset=True, exclude={"variants", "sync_to_catalog"})
     for key, value in data.items(): setattr(item, key, value)
     
     if item_data.ncm_code:
@@ -477,6 +508,26 @@ async def update_purchase_item(db: AsyncSession, item_id: int, item_data: Purcha
             item.pis_tax_rate = ncm.pis_rate
             item.cofins_tax_rate = ncm.cofins_rate
             item.icms_rate = ncm.icms_rate
+
+    # Propagate to catalog if requested
+    if getattr(item_data, "sync_to_catalog", False) and item.product_name:
+        from sqlalchemy import update
+        catalog_values = {}
+        if item_data.description is not None:
+            catalog_values["description"] = item_data.description
+        if item_data.product_code is not None:
+            catalog_values["product_code"] = item_data.product_code
+        if item_data.photo_url is not None:
+            catalog_values["photo_url"] = item_data.photo_url
+        if catalog_values:
+            await db.execute(
+                update(PurchaseItem)
+                .where(
+                    PurchaseItem.company_id == item.company_id,
+                    PurchaseItem.product_name == item.product_name
+                )
+                .values(**catalog_values)
+            )
 
     db.add(item)
     await db.flush()
@@ -528,14 +579,18 @@ async def delete_purchase_item(db: AsyncSession, item_id: int, order_id: Optiona
 
 async def get_product_catalog(db: AsyncSession, company_id: int) -> List[PurchaseItem]:
     from .models import PurchaseItem
+    from sqlalchemy import or_
     
-    # Subquery to get the latest ID for each product_name for the company
+    # Subquery to get the latest ID for each product_name for the company (excluding items marked as catalog deleted)
     subquery = (
         select(
             PurchaseItem.product_name,
             func.max(PurchaseItem.id).label("max_id")
         )
-        .where(PurchaseItem.company_id == company_id)
+        .where(
+            PurchaseItem.company_id == company_id,
+            or_(PurchaseItem.is_catalog_deleted.is_(False), PurchaseItem.is_catalog_deleted.is_(None))
+        )
         .group_by(PurchaseItem.product_name)
         .subquery()
     )
@@ -545,6 +600,7 @@ async def get_product_catalog(db: AsyncSession, company_id: int) -> List[Purchas
         select(PurchaseItem)
         .options(selectinload(PurchaseItem.variants))
         .join(subquery, PurchaseItem.id == subquery.c.max_id)
+        .where(or_(PurchaseItem.is_catalog_deleted.is_(False), PurchaseItem.is_catalog_deleted.is_(None)))
         .order_by(PurchaseItem.product_name)
     )
     
@@ -612,8 +668,8 @@ async def update_catalog_item(db: AsyncSession, item_id: int, item_data: Purchas
     return res.scalars().first()
 
 async def delete_catalog_item(db: AsyncSession, item_id: int, company_id: int) -> bool:
-    from sqlalchemy import select, delete
-    from app.modules.purchase.models import PurchaseItemVariant
+    from sqlalchemy import select, delete, update, func, or_
+    from app.modules.purchase.models import PurchaseItemVariant, PurchaseItem
     
     result = await db.execute(
         select(PurchaseItem).where(PurchaseItem.id == item_id, PurchaseItem.company_id == company_id)
@@ -621,10 +677,47 @@ async def delete_catalog_item(db: AsyncSession, item_id: int, company_id: int) -
     item = result.scalar_one_or_none()
     if not item: return False
     
-    # Delete variants first
-    await db.execute(delete(PurchaseItemVariant).where(PurchaseItemVariant.item_id == item_id))
+    product_name = item.product_name
     
-    await db.delete(item)
+    # 1. Soft-delete across all matching records for this product name in this company so older historical shipments won't resurface
+    if product_name and product_name.strip():
+        await db.execute(
+            update(PurchaseItem)
+            .where(
+                PurchaseItem.company_id == company_id,
+                func.trim(func.lower(PurchaseItem.product_name)) == func.trim(func.lower(product_name))
+            )
+            .values(is_catalog_deleted=True)
+        )
+    else:
+        await db.execute(
+            update(PurchaseItem)
+            .where(PurchaseItem.id == item_id)
+            .values(is_catalog_deleted=True)
+        )
+        
+    # 2. Hard-delete any pure standalone catalog templates (not attached to orders or operations)
+    conditions = [
+        PurchaseItem.company_id == company_id,
+        PurchaseItem.order_id.is_(None),
+        PurchaseItem.operation_id.is_(None),
+    ]
+    if product_name and product_name.strip():
+        conditions.append(func.trim(func.lower(PurchaseItem.product_name)) == func.trim(func.lower(product_name)))
+    else:
+        conditions.append(PurchaseItem.id == item_id)
+        
+    res = await db.execute(select(PurchaseItem.id).where(*conditions))
+    standalone_ids = res.scalars().all()
+    
+    if standalone_ids:
+        await db.execute(
+            delete(PurchaseItemVariant).where(PurchaseItemVariant.item_id.in_(standalone_ids))
+        )
+        await db.execute(
+            delete(PurchaseItem).where(PurchaseItem.id.in_(standalone_ids))
+        )
+        
     await db.flush()
     return True
 

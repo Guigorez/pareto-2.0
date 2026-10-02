@@ -108,6 +108,7 @@ class ImportOperationBase(SQLModel):
 
     # Dynamic Cost Layout & Custom Items
     custom_costs: Optional[List[dict]] = Field(default=None, sa_column=Column(JSON), description="Dynamic cost items list")
+    document_overrides: Optional[dict] = Field(default=None, sa_column=Column(JSON), description="Document & Proforma invoice overrides")
 
     # Formal Approval Lifecycle (Procurement Governance)
     approval_status: str = Field(default="draft", max_length=32, description="draft, in_review, approved, changes_requested")
@@ -326,6 +327,7 @@ class PurchaseItemBase(SQLModel):
     sku_127v: Optional[str] = Field(default=None, description="SKU 127V")
     sku_220v: Optional[str] = Field(default=None, description="SKU 220V")
     sku_bivolt: Optional[str] = Field(default=None, description="SKU BIVOLT")
+    is_catalog_deleted: bool = Field(default=False, description="Whether product was deleted from catalog")
 
 class PurchaseItem(PurchaseItemBase, table=True):
     __tablename__ = "purchase_item"

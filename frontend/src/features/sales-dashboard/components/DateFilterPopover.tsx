@@ -203,6 +203,7 @@ export function DateFilterPopover({
                                 <Calendar
                                     initialFocus
                                     mode="range"
+                                    showOutsideDays={false}
                                     defaultMonth={customRange?.from || new Date()}
                                     selected={customRange}
                                     onSelect={(range) => {
@@ -215,6 +216,7 @@ export function DateFilterPopover({
                                 <Calendar
                                     initialFocus
                                     mode="range"
+                                    showOutsideDays={false}
                                     defaultMonth={customCompareRange?.from || new Date()}
                                     selected={customCompareRange}
                                     onSelect={(range) => {
@@ -231,17 +233,12 @@ export function DateFilterPopover({
 
                 {/* Footer Controls */}
                 <div className="p-3 border-t border-border bg-muted/20 flex items-center justify-between gap-3">
-                    <button
-                        type="button"
-                        onClick={() => {
-                            onSelectPreset({ label: "Hoje", key: "hoje" })
-                            onOpenChange(false)
-                        }}
-                        className="h-8 px-2 text-xs font-semibold text-primary hover:underline cursor-pointer"
-                    >
-                        Hoje
-                    </button>
-                    <div className="flex items-center gap-2">
+                    <div className="flex items-center gap-1.5 text-xs text-muted-foreground truncate max-w-[200px] sm:max-w-[260px]">
+                        <span className="font-semibold text-foreground truncate">
+                            {triggerDateDisplay}
+                        </span>
+                    </div>
+                    <div className="flex items-center gap-2 shrink-0">
                         <button
                             type="button"
                             onClick={() => onOpenChange(false)}
@@ -251,7 +248,7 @@ export function DateFilterPopover({
                         </button>
                         <Button
                             size="sm"
-                            className="px-4 font-semibold h-8 text-xs"
+                            className="px-4 font-semibold h-8 text-xs cursor-pointer"
                             onClick={() => onOpenChange(false)}
                         >
                             Aplicar

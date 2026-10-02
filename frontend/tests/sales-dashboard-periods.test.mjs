@@ -194,3 +194,16 @@ test("calcGrowth: handles positive, negative, zero, and new cases correctly", ()
     assert.equal(zeroBoth.percent, 0)
     assert.equal(zeroBoth.isZero, true)
 })
+
+test("resolveActiveRange: custom with range returns exactly the custom dates", () => {
+    const from = new Date(2026, 8, 1) // 01/09/2026
+    const to = new Date(2026, 8, 30) // 30/09/2026
+    const { startDate, endDate } = resolveActiveRange("custom", { from, to })
+    assert.equal(startDate.getDate(), 1)
+    assert.equal(startDate.getMonth(), 8)
+    assert.equal(startDate.getFullYear(), 2026)
+    assert.equal(endDate.getDate(), 30)
+    assert.equal(endDate.getMonth(), 8)
+    assert.equal(endDate.getFullYear(), 2026)
+})
+

@@ -7,9 +7,9 @@ GET /api/v1/reports/operations/{id}/packing-list → Packing List
 GET /api/v1/reports/operations/{id}/unit-cost    → Custo Unitário
 """
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Body, Depends, HTTPException
 from fastapi.responses import Response
-from sqlalchemy import select
+from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
@@ -45,6 +45,54 @@ async def _load_operation_data(operation_id: int, db: AsyncSession) -> tuple[dic
     co_result = await db.execute(co_stmt)
     containers_orm = co_result.scalars().all()
 
+    # Fetch product profiles to enrich factory code and photo_url
+    res_prof = await db.execute(text("SELECT product_sku, display_name, image_url FROM product_profiles"))
+    profiles_by_sku = {r[0]: {"display_name": r[1], "image_url": r[2]} for r in res_prof.fetchall() if r[0]}
+
+    def _serialize_item(item) -> dict:
+        item_dict = {k: v for k, v in (
+            item.model_dump().items() if hasattr(item, "model_dump")
+            else item.__dict__.items()
+        ) if k != "_sa_instance_state"}
+        
+        # Serialize variants
+        variants_list = [
+            {k: v for k, v in (
+                variant.model_dump().items() if hasattr(variant, "model_dump")
+                else variant.__dict__.items()
+            ) if k != "_sa_instance_state"}
+            for variant in getattr(item, "variants", [])
+        ]
+        item_dict["variants"] = variants_list
+
+        # Enrich from product_profiles
+        found_prof = None
+        for v in variants_list:
+            v_sku = v.get("sku")
+            if v_sku and v_sku in profiles_by_sku:
+                found_prof = profiles_by_sku[v_sku]
+                break
+        if not found_prof:
+            for p_sku, p_data in profiles_by_sku.items():
+                d_name = p_data.get("display_name") or ""
+                if item_dict.get("product_name") and item_dict["product_name"].lower() in d_name.lower():
+                    found_prof = p_data
+                    break
+        if found_prof:
+            if not item_dict.get("photo_url") and found_prof.get("image_url"):
+                item_dict["photo_url"] = found_prof["image_url"]
+            if not item_dict.get("product_code"):
+                d_name = found_prof.get("display_name") or ""
+                import re
+                match = re.search(r'\b(RA\d+[A-Z]?|RC\d+[A-Z]?)\b', d_name, re.IGNORECASE)
+                if match:
+                    code = match.group(1).upper()
+                    if code == "RA861D":
+                        code = "RA862D"
+                    item_dict["product_code"] = code
+
+        return item_dict
+
     # Fetch items per container
     containers = []
     for c in containers_orm:
@@ -54,26 +102,28 @@ async def _load_operation_data(operation_id: int, db: AsyncSession) -> tuple[dic
 
         container_dict = c.model_dump() if hasattr(c, "model_dump") else dict(c.__dict__)
         container_dict.pop("_sa_instance_state", None)
-        
-        items_list = []
-        for item in items_orm:
-            item_dict = {k: v for k, v in (
-                item.model_dump().items() if hasattr(item, "model_dump")
-                else item.__dict__.items()
-            ) if k != "_sa_instance_state"}
-            
-            # Serialize variants
-            item_dict["variants"] = [
-                {k: v for k, v in (
-                    variant.model_dump().items() if hasattr(variant, "model_dump")
-                    else variant.__dict__.items()
-                ) if k != "_sa_instance_state"}
-                for variant in getattr(item, "variants", [])
-            ]
-            items_list.append(item_dict)
-            
-        container_dict["items"] = items_list
+        container_dict["items"] = [_serialize_item(i) for i in items_orm]
         containers.append(container_dict)
+
+    # Fetch direct operation items
+    dir_stmt = select(PurchaseItem).where(
+        PurchaseItem.operation_id == operation_id,
+        PurchaseItem.order_id.is_(None)
+    ).options(selectinload(PurchaseItem.variants))
+    dir_result = await db.execute(dir_stmt)
+    direct_items_orm = dir_result.scalars().all()
+    direct_items = [_serialize_item(i) for i in direct_items_orm]
+
+    if not containers:
+        container_dict = {
+            "id": -1,
+            "name": getattr(operation, "name", "Contêiner Principal") or "Contêiner Principal",
+            "container_type": getattr(operation, "container_type", "40' HC") or "40' HC",
+            "items": direct_items,
+        }
+        containers.append(container_dict)
+    elif direct_items:
+        containers[0]["items"].extend(direct_items)
 
     op_dict = operation.model_dump() if hasattr(operation, "model_dump") else dict(operation.__dict__)
     op_dict.pop("_sa_instance_state", None)
@@ -138,7 +188,24 @@ async def report_proforma(
 ):
     """Download: Proforma Invoice para o fornecedor (XLSX)."""
     op, containers = await _load_operation_data(operation_id, db)
-    xlsx_bytes = generate_proforma_invoice_xlsx(op, containers)
+    xlsx_bytes = generate_proforma_invoice_xlsx(op, containers, overrides=op.get("document_overrides"))
+    filename = f"proforma_{op.get('name', operation_id)}.xlsx".replace(" ", "_")
+    headers = {**XLSX_HEADERS, "Content-Disposition": f"attachment; filename={filename}"}
+    return Response(content=xlsx_bytes, media_type=XLSX_HEADERS["Content-Type"], headers=headers)
+
+
+@router.post("/operations/{operation_id}/proforma")
+async def report_proforma_custom(
+    operation_id: int,
+    overrides: dict = Body(default_factory=dict),
+    db: AsyncSession = Depends(get_async_session),
+):
+    """Download: Proforma Invoice customizada com overrides de edição/preview (XLSX)."""
+    op, containers = await _load_operation_data(operation_id, db)
+    effective_overrides = dict(op.get("document_overrides") or {})
+    if overrides:
+        effective_overrides.update(overrides)
+    xlsx_bytes = generate_proforma_invoice_xlsx(op, containers, overrides=effective_overrides)
     filename = f"proforma_{op.get('name', operation_id)}.xlsx".replace(" ", "_")
     headers = {**XLSX_HEADERS, "Content-Disposition": f"attachment; filename={filename}"}
     return Response(content=xlsx_bytes, media_type=XLSX_HEADERS["Content-Type"], headers=headers)

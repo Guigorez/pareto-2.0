@@ -61,6 +61,7 @@ class SyncService:
                 if existing:
                     # Update fields
                     existing.issue_date = sale_data["issue_date"]
+                    existing.order_hour = sale_data.get("order_hour")
                     existing.total_value = sale_data["total_value"]
                     existing.total_cost = sale_data.get("total_cost", 0.0)
                     existing.status = sale_data["status"]
@@ -77,6 +78,7 @@ class SyncService:
                     new_sale = Sale(
                         erp_order_id=sale_data["erp_order_id"],
                         issue_date=sale_data["issue_date"],
+                        order_hour=sale_data.get("order_hour"),
                         total_value=sale_data["total_value"],
                         total_cost=sale_data.get("total_cost", 0.0),
                         channel=sale_data["channel"],

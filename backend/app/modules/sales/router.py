@@ -36,6 +36,8 @@ from app.modules.sales.services import SalesAnalyticsService
 
 from app.modules.sales.sop_router import router as sop_router
 from app.modules.sales.ads_agent.agent_service import run_daily_analysis
+from app.modules.sales.retrospective_schemas import MonthlyRetrospectiveResponse
+from app.modules.sales.retrospective_service import MonthlyRetrospectiveService
 
 router = APIRouter()
 router.include_router(sop_router)
@@ -560,6 +562,25 @@ def get_difal_by_state(
         company_id=company_id,
         start_date=start_date,
         end_date=end_date,
+    )
+
+
+@router.get("/analytics/retrospective", response_model=MonthlyRetrospectiveResponse)
+def get_monthly_retrospective(
+    request: Request,
+    year: Optional[int] = Query(None, description="Ano alvo (ex: 2026)"),
+    month: Optional[int] = Query(None, description="Mês alvo (1 a 12)"),
+    session: Session = Depends(get_tenant_db_sync),
+):
+    """
+    Retorna o fechamento mensal e retrospectiva interativa com mapa de calor de vendas e pódio de produtos.
+    """
+    company_id = request.state.company["id"]
+    return MonthlyRetrospectiveService.generate_retrospective(
+        session=session,
+        company_id=company_id,
+        year=year,
+        month=month,
     )
 
 

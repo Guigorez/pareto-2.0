@@ -206,9 +206,13 @@ async def get_raw_sales_year(year: int) -> List[Dict[str, Any]]:
         order_id = row["order_id"]
 
         if order_id not in sales_map:
+            raw_dt = row["date"]
+            order_h = raw_dt.hour if isinstance(raw_dt, datetime) else None
+            issue_d = raw_dt.date() if isinstance(raw_dt, datetime) else raw_dt
             sales_map[order_id] = {
                 "erp_order_id": order_id,
-                "issue_date": row["date"],
+                "issue_date": issue_d,
+                "order_hour": order_h,
                 "channel": row["channel"],
                 "status": row["status"],
                 "total_value": 0.0,

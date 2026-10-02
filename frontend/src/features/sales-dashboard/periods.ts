@@ -127,6 +127,17 @@ export function calcGrowth(current: number, previous: number) {
 
 export function formatFilterLabel(dateFilter: PeriodPresetKey, customRange?: DateRange): string {
     const filterStr = String(dateFilter)
+    if (filterStr === "custom" || filterStr === "personalizado" || filterStr === "data") {
+        if (customRange?.from) {
+            const formatDay = (d: Date) =>
+                d.toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit", year: "2-digit" })
+            if (customRange.to && !isSameDay(customRange.from, customRange.to)) {
+                return `${formatDay(customRange.from)} A ${formatDay(customRange.to)}`
+            }
+            return formatDay(customRange.from)
+        }
+        return "PERSONALIZADO"
+    }
     if (filterStr === "hoje") return "HOJE"
     if (filterStr === "ontem") return "ONTEM"
     if (filterStr === "semana") return "SEMANA ATUAL"
@@ -156,6 +167,16 @@ export function resolveActiveRange(
     referenceDate = new Date(),
 ): { startDate: Date; endDate: Date } {
     const today = new Date(referenceDate)
+
+    if ((dateFilter === "custom" || dateFilter === "personalizado" || dateFilter === "data") && customRange?.from) {
+        const start = new Date(customRange.from.getTime())
+        start.setHours(0, 0, 0, 0)
+        const end = customRange.to
+            ? new Date(customRange.to.getTime())
+            : new Date(customRange.from.getTime())
+        end.setHours(23, 59, 59, 999)
+        return { startDate: start, endDate: end }
+    }
 
     if (dateFilter === "hoje") {
         const start = new Date(today)

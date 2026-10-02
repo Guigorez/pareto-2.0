@@ -55,6 +55,7 @@ import { EditProductDialog } from '@/components/modules/purchases/EditProductDia
 import { ProductDetailModal } from '@/components/modules/purchases/ProductDetailModal';
 import { OperationNotesSidebar } from '@/components/modules/purchases/OperationNotesSidebar';
 import OperationDetail from '@/components/modules/purchases/OperationDetail';
+import { DocumentPreviewModal } from '@/components/modules/purchases/DocumentPreviewModal';
 import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
 
@@ -165,6 +166,8 @@ function PlanningContent() {
     const [detailProduct, setDetailProduct] = useState<PurchaseItem | null>(null);
     const [downloadingReport, setDownloadingReport] = useState<string | null>(null);
     const [changingCalculationMode, setChangingCalculationMode] = useState(false);
+    const [isPreviewModalOpen, setIsPreviewModalOpen] = useState(false);
+    const [previewDocType, setPreviewDocType] = useState<'proforma' | 'commercial-invoice' | 'packing-list'>('proforma');
 
     const handleTabChange = (newTab: string) => {
         const params = new URLSearchParams(searchParams.toString());
@@ -221,9 +224,26 @@ function PlanningContent() {
         items.forEach(item => {
             const displayName = getItemDisplayName(item);
             const key = displayName;
+
+            const itemQty = item.quantity || 0;
+            let itemFob = (item.total_fob && item.total_fob > 0)
+                ? item.total_fob
+                : ((item.unit_fob || 0) * itemQty);
+            if (!itemFob && item.variants && item.variants.length > 0) {
+                itemFob = item.variants.reduce((acc, v) => acc + ((v.fob_unit_price || 0) * (v.quantity || 0)), 0);
+            }
+            let itemCbm = (item.total_cbm && item.total_cbm > 0) ? item.total_cbm : 0;
+            if (!itemCbm && item.carton_length && item.carton_width && item.carton_height && itemQty > 0) {
+                const cbmPerCarton = (item.carton_length * item.carton_width * item.carton_height) / 1_000_000;
+                const qpc = item.quantity_per_carton || 1;
+                itemCbm = (cbmPerCarton / qpc) * itemQty;
+            }
+
             if (!grouped.has(key)) {
                 const clone = JSON.parse(JSON.stringify(item));
                 clone.product_name = displayName;
+                clone.total_fob = itemFob;
+                clone.total_cbm = itemCbm;
                 if (clone.variants) {
                     clone.variants.forEach((v: Record<string, unknown>) => {
                         if ((v.margin_no_difal_percent === undefined || v.margin_no_difal_percent === null || v.margin_no_difal_percent === 0) && item.margin_no_difal_percent) {
@@ -234,9 +254,9 @@ function PlanningContent() {
                 grouped.set(key, clone);
             } else {
                 const g = grouped.get(key)!;
-                g.quantity = (g.quantity || 0) + (item.quantity || 0);
-                g.total_cbm = (g.total_cbm || 0) + (item.total_cbm || 0);
-                g.total_fob = (g.total_fob || 0) + (item.total_fob || 0);
+                g.quantity = (g.quantity || 0) + itemQty;
+                g.total_cbm = (g.total_cbm || 0) + itemCbm;
+                g.total_fob = (g.total_fob || 0) + itemFob;
                 g.total_import_cost = (g.total_import_cost || 0) + (item.total_import_cost || 0);
                 g.final_total_cost = (g.final_total_cost || 0) + (item.final_total_cost || 0);
                 
@@ -264,7 +284,9 @@ function PlanningContent() {
         const result = Array.from(grouped.values());
         result.forEach(g => {
             if (g.quantity && g.quantity > 0) {
-                g.unit_fob = g.total_fob / g.quantity;
+                if (g.total_fob && g.total_fob > 0) {
+                    g.unit_fob = g.total_fob / g.quantity;
+                }
             }
         });
         return result;
@@ -438,7 +460,7 @@ function PlanningContent() {
 
         setLoading(true);
         try {
-            if (operationId && activeOperation) {
+            if (activeOperation) {
                 const operationItems = activeOperation.items?.filter(item => getItemDisplayName(item) === productName) || [];
                 const containerItems: { orderId: number, itemId: number }[] = [];
                 (activeOperation.containers || []).forEach(container => {
@@ -576,9 +598,18 @@ function PlanningContent() {
                                 </Button>
                             </DropdownMenuTrigger>
                             <DropdownMenuContent align="end" className="w-48 text-xs">
-                                <DropdownMenuItem onClick={() => downloadReport('proforma', 'Proforma Invoice (PI)')} disabled={downloadingReport !== null}>
+                                <DropdownMenuItem 
+                                    onClick={() => {
+                                        setPreviewDocType('proforma');
+                                        setIsPreviewModalOpen(true);
+                                    }}
+                                    className="cursor-pointer"
+                                >
                                     <FileSpreadsheet className="w-3.5 h-3.5 mr-2 text-blue-600" />
-                                    <span>Proforma Invoice (PI)</span>
+                                    <div className="flex items-center justify-between w-full">
+                                        <span className="font-medium">Proforma Invoice (PI)</span>
+                                        <span className="text-[9px] bg-blue-50 text-blue-600 dark:bg-blue-950/60 dark:text-blue-400 font-bold px-1.5 py-0.2 rounded border border-blue-200 dark:border-blue-800 uppercase tracking-wider ml-2">Preview</span>
+                                    </div>
                                 </DropdownMenuItem>
                                 <DropdownMenuItem onClick={() => downloadReport('packing-list', 'Packing List (PL)')} disabled={downloadingReport !== null}>
                                     <FileSpreadsheet className="w-3.5 h-3.5 mr-2 text-emerald-600" />
@@ -1049,7 +1080,10 @@ function PlanningContent() {
                                                             "font-mono font-semibold tabular-nums",
                                                             isDefinitiveMode ? "text-emerald-800 dark:text-emerald-300" : "text-foreground"
                                                         )}>
-                                                            ${(item.unit_fob || 0).toFixed(2)}
+                                                            ${((item.unit_fob && item.unit_fob > 0) 
+                                                                ? item.unit_fob 
+                                                                : ((item.total_fob && item.quantity && item.quantity > 0) ? (item.total_fob / item.quantity) : 0)
+                                                            ).toFixed(2)}
                                                         </div>
                                                     </div>
 
@@ -1065,7 +1099,12 @@ function PlanningContent() {
                                                     <div className="text-right shrink-0 min-w-[60px]">
                                                         <div className="text-[10px] text-muted-foreground mb-0.5">Volume</div>
                                                         <div className="font-mono font-semibold text-foreground tabular-nums">
-                                                            {(item.total_cbm || 0).toFixed(2)} m³
+                                                            {((item.total_cbm && item.total_cbm > 0)
+                                                                ? item.total_cbm
+                                                                : (item.carton_length && item.carton_width && item.carton_height && item.quantity
+                                                                    ? (((item.carton_length * item.carton_width * item.carton_height) / 1_000_000) / (item.quantity_per_carton || 1)) * item.quantity
+                                                                    : 0)
+                                                            ).toFixed(2)} m³
                                                         </div>
                                                     </div>
 
@@ -1152,7 +1191,7 @@ function PlanningContent() {
                 <AddProductDialog 
                     container={activeOrder.id === -1 ? null : activeOrder}
                     allContainers={activeOrder.id === -1 ? orders : [activeOrder]}
-                    operationId={activeOperation?.id}
+                    operationId={activeOperation?.id || activeOrder?.operation_id}
                     open={isAddProductOpen}
                     onOpenChange={setIsAddProductOpen}
                     onSuccess={loadData}
@@ -1208,6 +1247,15 @@ function PlanningContent() {
                     onUpdate={loadData}
                 />
             )}
+
+            <DocumentPreviewModal
+                isOpen={isPreviewModalOpen}
+                onClose={() => setIsPreviewModalOpen(false)}
+                operation={activeOperation}
+                containers={orders}
+                docType={previewDocType}
+                onUpdated={loadData}
+            />
         </div>
     );
 }

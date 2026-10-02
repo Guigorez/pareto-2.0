@@ -392,6 +392,7 @@ def _build_sales_query(start_str: str, end_str: str, include_cancellations: bool
     SELECT
         p.PEDIDO as erp_order_id,
         CAST(COALESCE(p.DTAPROVACAO, p.DATA) as DATE) as issue_date,
+        DATEPART(hour, COALESCE(p.DTAPROVACAO, p.DATA)) as order_hour,
         COALESCE(e.ORIGEM_NOME, 'Loja Física') as channel,
         CASE
             WHEN UPPER(LTRIM(RTRIM(ISNULL(p.STATUS, '')))) LIKE '%REFUND%'
@@ -558,6 +559,7 @@ async def _bulk_upsert_sales(db: AsyncSession, df: pl.DataFrame, company_id: int
             "company_id": company_id,
             "erp_order_id": erp_order_id,
             "issue_date": issue_date,
+            "order_hour": int(record["order_hour"]) if record.get("order_hour") is not None else None,
             "channel": (record["channel"] or "").strip(),
             "status": record["status"],
             "total_value": float(record["total_value"] or 0),
@@ -580,7 +582,7 @@ async def _bulk_upsert_sales(db: AsyncSession, df: pl.DataFrame, company_id: int
         is_postgres = "postgresql" in db_url
         
         # Batch upsert to avoid SQLite parameter limits (~32k params, or 999 host variables)
-        # Using 50 to stay safely under the 999 total variables limit (50 * 15 cols = 750)
+        # Using 50 to stay safely under the 999 total variables limit (50 * 16 cols = 800)
         BATCH_SIZE = 50
         total_upserted = 0
         
@@ -590,10 +592,11 @@ async def _bulk_upsert_sales(db: AsyncSession, df: pl.DataFrame, company_id: int
             # Use SQLite/Postgres compatible upsert
             await db.execute(
                 text("""
-                    INSERT INTO sales (company_id, erp_order_id, issue_date, channel, status, total_value, total_cost, items_count, items, uf, city, gender, freight_value, difal_amount, marketplace_order_id, synced_at)
-                    VALUES (:company_id, :erp_order_id, :issue_date, :channel, :status, :total_value, :total_cost, :items_count, :items, :uf, :city, :gender, :freight_value, :difal_amount, :marketplace_order_id, :synced_at)
+                    INSERT INTO sales (company_id, erp_order_id, issue_date, order_hour, channel, status, total_value, total_cost, items_count, items, uf, city, gender, freight_value, difal_amount, marketplace_order_id, synced_at)
+                    VALUES (:company_id, :erp_order_id, :issue_date, :order_hour, :channel, :status, :total_value, :total_cost, :items_count, :items, :uf, :city, :gender, :freight_value, :difal_amount, :marketplace_order_id, :synced_at)
                     ON CONFLICT (company_id, erp_order_id) DO UPDATE SET
                         issue_date = :issue_date,
+                        order_hour = :order_hour,
                         total_value = :total_value,
                         total_cost = :total_cost,
                         status = :status,

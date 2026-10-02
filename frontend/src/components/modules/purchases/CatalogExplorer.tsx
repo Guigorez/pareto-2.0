@@ -27,6 +27,7 @@ import { toast } from "sonner"
 import { DataTableShell } from "@/components/layout/page"
 import { TagBadge } from "@/components/ui/tag-badge"
 import { ProductThumbnail } from "@/components/ui/product-thumbnail"
+import { ParetoDelete } from "@/components/ui/pareto-delete"
 
 function AutocompleteInput({ value, onChange, options, placeholder }: { value: string, onChange: (v: string) => void, options: { sku: string, name: string }[], placeholder?: string }) {
     const [isOpen, setIsOpen] = useState(false)
@@ -236,16 +237,29 @@ export function CatalogExplorer() {
         }
     }
 
+    const [isDeleting, setIsDeleting] = useState(false)
+
     const handleDelete = async (id?: number) => {
         if (!id) return
+        const targetName = productToDelete?.product_name?.trim().toLowerCase()
+        setIsDeleting(true)
         try {
             await deleteProductFromCatalog(id)
-            toast.success("Produto removido do catálogo.")
+            toast.success("Produto removido do catálogo com sucesso.")
+            // Optimistically remove from local state
+            setCatalog(prev => prev.filter(item => {
+                if (item.id === id) return false
+                if (targetName && item.product_name?.trim().toLowerCase() === targetName) return false
+                return true
+            }))
             setProductToDelete(null)
             loadData()
-        } catch (e) {
+        } catch (e: any) {
             console.error("Failed to delete product", e)
-            toast.error("Erro ao remover produto.")
+            const detailMsg = e?.response?.data?.detail || "Erro ao remover produto do catálogo."
+            toast.error(detailMsg)
+        } finally {
+            setIsDeleting(false)
         }
     }
 
@@ -799,37 +813,26 @@ export function CatalogExplorer() {
              </Sheet>
 
              {/* ── 5. Confirm Delete Modal (Pareto Standard) ── */}
-             {productToDelete && (
-                 <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4 animate-in fade-in-0">
-                     <div className="bg-card border border-border rounded-lg p-6 max-w-sm w-full shadow-xl space-y-4 animate-in zoom-in-95">
-                         <div className="flex items-center gap-2.5 text-destructive">
-                             <AlertTriangle className="w-5 h-5" />
-                             <h3 className="font-bold text-foreground text-sm font-display">Excluir Produto do Catálogo?</h3>
-                         </div>
-                         <p className="text-xs text-muted-foreground leading-relaxed">
-                             Tem certeza que deseja remover <strong>"{productToDelete.product_name}"</strong>? O item deixará de aparecer nas sugestões rápidas de contêineres.
-                         </p>
-                         <div className="flex items-center justify-end gap-2 pt-2">
-                             <Button 
-                                 variant="outline" 
-                                 size="sm"
-                                 onClick={() => setProductToDelete(null)}
-                                 className="h-8 px-3 text-xs font-semibold cursor-pointer"
-                             >
-                                 Cancelar
-                             </Button>
-                             <Button 
-                                 variant="destructive" 
-                                 size="sm"
-                                 onClick={() => handleDelete(productToDelete.id)}
-                                 className="h-8 px-3 text-xs font-semibold bg-destructive text-destructive-foreground hover:bg-destructive/90 cursor-pointer"
-                             >
-                                 Sim, Excluir
-                             </Button>
-                        </div>
-                    </div>
-                </div>
-            )}
+             <ParetoDelete
+                 open={Boolean(productToDelete)}
+                 onOpenChange={(open) => !open && setProductToDelete(null)}
+                 onConfirm={() => {
+                     if (productToDelete?.id) {
+                         handleDelete(productToDelete.id)
+                     }
+                 }}
+                 itemName={productToDelete?.product_name || "este produto"}
+                 title="Excluir Produto do Catálogo"
+                 description={
+                     productToDelete ? (
+                         <span>
+                             Tem certeza que deseja remover <strong className="font-semibold text-foreground">"{productToDelete.product_name}"</strong> do catálogo? O produto deixará de ficar disponível para seleção em novos planejamentos de compras. Pedidos e contêineres já cadastrados no histórico permanecerão intactos.
+                         </span>
+                     ) : undefined
+                 }
+                 severity="medium"
+                 isLoading={isDeleting}
+             />
         </div>
     )
 }

@@ -105,7 +105,22 @@ export function AddProductDialog({ container, operationId, allContainers = [], o
     const [overflowLoading, setOverflowLoading] = useState(false);
     const [distributionPlan, setDistributionPlan] = useState<DistributionSlot[]>([]);
 
-    const targetContainer = container;
+    const [selectedContainerId, setSelectedContainerId] = useState<number | "operation">(() => {
+        if (container && container.id !== -1) return container.id;
+        return "operation";
+    });
+
+    useEffect(() => {
+        if (container && container.id !== -1) {
+            setSelectedContainerId(container.id);
+        } else {
+            setSelectedContainerId("operation");
+        }
+    }, [container]);
+
+    const targetContainer = selectedContainerId === "operation" 
+        ? null 
+        : (allContainers.find(c => c.id === selectedContainerId) || (container && container.id !== -1 ? container : null));
     const isMobile = useMediaQuery('(max-width: 1023px)');
 
     const [formData, setFormData] = useState<Partial<PurchaseItemCreate>>({
@@ -208,7 +223,10 @@ export function AddProductDialog({ container, operationId, allContainers = [], o
     const buildDistributionPlan = (): DistributionSlot[] => {
         if (!targetContainer) return [];
         const plan: DistributionSlot[] = [];
-        let remainingQty = formData.quantity || 0;
+        const isDual = formData.voltage_mode === "dual";
+        let remainingQty = isDual 
+            ? ((variant127.quantity || 0) + (variant220.quantity || 0))
+            : (formData.quantity || 0);
         
         const l = formData.carton_length || 0;
         const w = formData.carton_width || 0;
@@ -276,66 +294,142 @@ export function AddProductDialog({ container, operationId, allContainers = [], o
 
     const handleInitialSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
-        if (loading || !targetContainer) return;
+        if (loading) return;
 
-        const maxCapacity = getMaxCapacity();
-        const currentCbm = targetContainer.items?.reduce((acc, i) => acc + (i.total_cbm || 0), 0) || 0;
+        const effectiveOpId = operationId || (container as any)?.operation_id || (allContainers[0] as any)?.operation_id;
+        const hasContainer = !!(targetContainer && targetContainer.id !== -1);
 
-        const l = formData.carton_length || 0;
-        const w = formData.carton_width || 0;
-        const h = formData.carton_height || 0;
-        const qpc = formData.quantity_per_carton || 1;
-        const cbmPerCarton = (l * w * h) / 1_000_000;
-        const cbmPerUnit = cbmPerCarton / qpc;
-
-        const additionalCbm = (formData.quantity || 0) * cbmPerUnit;
-
-        if (container?.id !== -1 && currentCbm + additionalCbm > maxCapacity) {
-            setDistributionPlan(buildDistributionPlan());
-            setShowOverflow(true);
+        if (!hasContainer && !effectiveOpId) {
+            toast.error("Nenhum contêiner ou operação identificada para vincular o produto");
             return;
         }
 
-        await processSubmit(targetContainer.id, formData.quantity || 0);
+        const isDual = formData.voltage_mode === "dual";
+        const totalFormQty = isDual 
+            ? ((variant127.quantity || 0) + (variant220.quantity || 0))
+            : (formData.quantity || 0);
+
+        if (!formData.product_name?.trim()) {
+            toast.error("Informe o nome do produto");
+            return;
+        }
+
+        if (totalFormQty <= 0) {
+            toast.error("Informe a quantidade do produto");
+            return;
+        }
+
+        // Check if saving to a specific container
+        if (hasContainer && targetContainer) {
+            const maxCapacity = getMaxCapacity();
+            const currentCbm = targetContainer.items?.reduce((acc, i) => acc + (i.total_cbm || 0), 0) || 0;
+
+            const l = formData.carton_length || 0;
+            const w = formData.carton_width || 0;
+            const h = formData.carton_height || 0;
+            const qpc = formData.quantity_per_carton || 1;
+            const cbmPerCarton = (l * w * h) / 1_000_000;
+            const cbmPerUnit = cbmPerCarton / qpc;
+
+            const additionalCbm = totalFormQty * cbmPerUnit;
+
+            if (currentCbm + additionalCbm > maxCapacity) {
+                setDistributionPlan(buildDistributionPlan());
+                setShowOverflow(true);
+                return;
+            }
+
+            await processSubmit(targetContainer.id, totalFormQty);
+            return;
+        }
+
+        // Saving directly to operation level (Visão Geral or operation with no containers)
+        await processSubmit(undefined, totalFormQty);
     };
 
-    const processSubmit = async (targetContainerId: number, quantity: number) => {
+    const processSubmit = async (targetContainerId: number | undefined, quantity: number) => {
         setLoading(true);
         try {
             await executeSaveItem(targetContainerId, quantity);
             toast.success("Produto adicionado com sucesso!");
             resetForm();
             onSuccess();
-        } catch (error) {
-            console.error(error);
-            toast.error("Erro ao salvar produto");
+        } catch (error: any) {
+            console.error("Erro ao salvar produto:", error);
+            const detail = error?.response?.data?.detail;
+            let msg = "Erro ao salvar produto";
+            if (typeof detail === "string") {
+                msg = detail;
+            } else if (Array.isArray(detail) && detail.length > 0 && detail[0].msg) {
+                msg = detail[0].msg;
+            } else if (error?.message) {
+                msg = error.message;
+            }
+            toast.error(msg);
         } finally {
             setLoading(false);
         }
     };
 
     const executeSaveItem = async (targetContainerId: number | undefined, quantity: number) => {
+        const effectiveOpId = operationId || (container as any)?.operation_id || (allContainers[0] as any)?.operation_id;
         const isDual = formData.voltage_mode === "dual";
         const variants: PurchaseItemVariantCreate[] | undefined = isDual ? [
-            { voltage: "127V", quantity: variant127.quantity || 0, fob_unit_price: variant127.fob_unit_price || 0, selling_price: variant127.selling_price || 0, sku: variant127.sku },
-            { voltage: "220V", quantity: variant220.quantity || 0, fob_unit_price: variant220.fob_unit_price || 0, selling_price: variant220.selling_price || 0, sku: variant220.sku },
+            { 
+                voltage: "127V", 
+                quantity: variant127.quantity || 0, 
+                fob_unit_price: parseFloat(variant127.fob_unit_price as any) || 0, 
+                selling_price: parseFloat(variant127.selling_price as any) || 0, 
+                sku: variant127.sku || undefined 
+            },
+            { 
+                voltage: "220V", 
+                quantity: variant220.quantity || 0, 
+                fob_unit_price: parseFloat(variant220.fob_unit_price as any) || 0, 
+                selling_price: parseFloat(variant220.selling_price as any) || 0, 
+                sku: variant220.sku || undefined 
+            },
         ] : undefined;
 
-        const totalFormQty = formData.quantity || 0;
+        const totalFormQty = isDual 
+            ? ((variant127.quantity || 0) + (variant220.quantity || 0))
+            : (formData.quantity || 0);
+
         if (isDual && variants && quantity !== totalFormQty && totalFormQty > 0) {
             const ratio = quantity / totalFormQty;
             variants[0].quantity = Math.round((variant127.quantity || 0) * ratio);
             variants[1].quantity = quantity - variants[0].quantity;
         }
 
+        let unit_fob = parseFloat(formData.unit_fob as any) || 0;
+        let sale_price = parseFloat(formData.sale_price as any) || 0;
+
+        if (isDual && totalFormQty > 0) {
+            const q127 = variants ? variants[0].quantity : (variant127.quantity || 0);
+            const q220 = variants ? variants[1].quantity : (variant220.quantity || 0);
+            const totalQ = q127 + q220;
+            if (totalQ > 0) {
+                const totalFob = (q127 * (parseFloat(variant127.fob_unit_price as any) || 0)) + 
+                                 (q220 * (parseFloat(variant220.fob_unit_price as any) || 0));
+                unit_fob = totalFob / totalQ;
+                const totalSale = (q127 * (parseFloat(variant127.selling_price as any) || 0)) + 
+                                  (q220 * (parseFloat(variant220.selling_price as any) || 0));
+                sale_price = totalSale / totalQ;
+            }
+        }
+
+        const effectiveQuantity = isDual && variants 
+            ? (variants[0].quantity + variants[1].quantity) 
+            : quantity;
+
         const payload = {
             ...formData,
-            quantity: isDual ? (variants![0].quantity + variants![1].quantity) : quantity,
-            order_id: container?.id === -1 ? undefined : targetContainerId,
-            operation_id: (container?.id === -1 || !container) ? operationId : undefined,
-            unit_fob: parseFloat(formData.unit_fob as any) || 0,
-            unit_exw: parseFloat(formData.unit_fob as any) || 0,
-            sale_price: parseFloat(formData.sale_price as any) || 0,
+            quantity: effectiveQuantity,
+            order_id: targetContainerId,
+            operation_id: (!targetContainerId || container?.id === -1 || !container) ? effectiveOpId : undefined,
+            unit_fob,
+            unit_exw: unit_fob,
+            sale_price,
             carton_length: parseFloat(formData.carton_length as any) || 0,
             carton_width: parseFloat(formData.carton_width as any) || 0,
             carton_height: parseFloat(formData.carton_height as any) || 0,
@@ -343,16 +437,19 @@ export function AddProductDialog({ container, operationId, allContainers = [], o
             carton_gross_weight: parseFloat(formData.carton_gross_weight as any) || 0,
             quantity_per_carton: parseInt(formData.quantity_per_carton as any) || 1,
             voltage_mode: formData.voltage_mode || "single",
-            voltage: formData.voltage_mode === "single" ? formData.voltage : undefined,
+            voltage: formData.voltage_mode === "single" ? (formData.voltage || "BIVOLT") : undefined,
+            ncm_code: formData.ncm_code?.trim() || (ncms.length > 0 ? ncms[0].ncm_code : "8516.79.90"),
+            sku_127v: isDual ? (variant127.sku || undefined) : undefined,
+            sku_220v: isDual ? (variant220.sku || undefined) : undefined,
             variants,
         } as PurchaseItemCreate;
 
-        if ((container?.id === -1 || !container) && operationId) {
-            await createOperationItem(operationId, payload);
+        if ((!targetContainerId || container?.id === -1 || !container) && effectiveOpId) {
+            await createOperationItem(effectiveOpId, payload);
         } else if (targetContainerId !== undefined) {
             await createItem(targetContainerId, payload);
         } else {
-            throw new Error("No target container specified");
+            throw new Error("Nenhum contêiner ou operação identificado para salvar o produto.");
         }
     };
 
@@ -482,19 +579,35 @@ export function AddProductDialog({ container, operationId, allContainers = [], o
                         </div>
                         <div>
                             <DialogTitle className="text-base font-bold tracking-tight text-foreground font-display">
-                                Adicionar Produto ao Contêiner
+                                {targetContainer?.name ? 'Adicionar Produto ao Contêiner' : 'Adicionar Produto à Operação'}
                             </DialogTitle>
                             <p className="text-xs text-muted-foreground mt-0.5">
-                                {container?.name ? `Destino: ${container.name}` : 'Operação de Compras'} · Preencha especificações técnicas e volumetria
+                                {targetContainer?.name ? `Destino: ${targetContainer.name}` : 'Operação de Compras'} · Preencha especificações técnicas e volumetria
                             </p>
                         </div>
                     </div>
 
-                    {container?.name && (
-                        <span className="hidden sm:inline-flex items-center gap-1 text-[11px] font-mono px-2.5 py-0.5 rounded-md bg-muted text-muted-foreground border border-border">
-                            {container.name}
-                        </span>
-                    )}
+                    <div className="flex items-center gap-2">
+                        {(!container || container.id === -1) && allContainers.filter(c => c.id !== -1).length > 0 ? (
+                            <div className="flex items-center gap-1.5 text-xs">
+                                <span className="text-[11px] text-muted-foreground font-medium">Destino:</span>
+                                <select
+                                    value={selectedContainerId}
+                                    onChange={(e) => setSelectedContainerId(e.target.value === "operation" ? "operation" : Number(e.target.value))}
+                                    className="h-7 text-xs bg-white dark:bg-zinc-800 border border-border rounded-md px-2 py-0.5 font-medium text-foreground cursor-pointer focus:outline-none focus:ring-1 focus:ring-primary"
+                                >
+                                    <option value="operation">Operação (Geral)</option>
+                                    {allContainers.filter(c => c.id !== -1).map(c => (
+                                        <option key={c.id} value={c.id}>{c.name || `Contêiner #${c.id}`}</option>
+                                    ))}
+                                </select>
+                            </div>
+                        ) : targetContainer?.name ? (
+                            <span className="hidden sm:inline-flex items-center gap-1 text-[11px] font-mono px-2.5 py-0.5 rounded-md bg-muted text-muted-foreground border border-border">
+                                {targetContainer.name}
+                            </span>
+                        ) : null}
+                    </div>
                 </div>
 
                 {/* ── Scrollable Dialog Body ── */}
