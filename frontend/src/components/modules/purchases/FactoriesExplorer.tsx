@@ -12,6 +12,7 @@ import {
 } from "@/api/factory"
 import { FactoryFormDialog } from "@/components/modules/purchases/factories/FactoryFormDialog"
 import { MoldFormDialog } from "@/components/modules/purchases/factories/MoldFormDialog"
+import { useUserContext } from "@/context/UserContext"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { 
@@ -56,6 +57,7 @@ interface FactoriesExplorerProps {
 }
 
 export function FactoriesExplorer({ initialTab = "products", hideHeader = false }: FactoriesExplorerProps) {
+    const { activeCompanySlug } = useUserContext()
     const [search, setSearch] = useState("")
     const [activeTab, setActiveTab] = useState<"products" | "molds">(initialTab)
     const [isFormOpen, setIsFormOpen] = useState(false)
@@ -68,12 +70,12 @@ export function FactoriesExplorer({ initialTab = "products", hideHeader = false 
     const queryClient = useQueryClient()
 
     const { data: factories = [], isLoading: isLoadingFactories } = useQuery({
-        queryKey: ['factories', search],
+        queryKey: ['factories', activeCompanySlug, search],
         queryFn: () => getFactories(search),
     })
 
     const { data: moldFactories = [], isLoading: isLoadingMolds } = useQuery({
-        queryKey: ['mold-factories', search],
+        queryKey: ['mold-factories', activeCompanySlug, search],
         queryFn: () => getMoldFactories(search),
     })
 

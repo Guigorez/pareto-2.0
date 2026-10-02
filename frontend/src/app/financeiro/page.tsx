@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useMemo, useState, useEffect } from "react";
+import { useUserContext } from "@/context/UserContext";
 import { usePostings } from "@/hooks/use-finance";
 import { useInventory } from "@/hooks/use-inventory";
 import { useQuery } from "@tanstack/react-query";
@@ -42,10 +43,11 @@ import {
 } from "@/types/finance";
 
 export default function FinanceDashboardPage() {
+    const { activeCompanySlug } = useUserContext();
     const { data: postings, isLoading } = usePostings({ limit: 1000 });
     const { data: inventoryItems } = useInventory(500);
     const { data: importOperations } = useQuery({
-        queryKey: ["import-operations"],
+        queryKey: ["import-operations", activeCompanySlug],
         queryFn: () => getOperations(),
     });
 

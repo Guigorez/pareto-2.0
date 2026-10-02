@@ -385,16 +385,14 @@ export function DocumentPreviewModal({
     const valPrimeiro = useMemo(() => totalAmount * (pctPrimeiro / 100), [totalAmount, pctPrimeiro]);
     const valSegundo = useMemo(() => totalAmount * (pctSegundo / 100), [totalAmount, pctSegundo]);
 
-    const formatBrCurrency = (val: number) => {
-        const intPart = Math.floor(Math.abs(val));
-        const dec = Math.round((Math.abs(val) - intPart) * 100);
-        const intStr = intPart.toLocaleString('pt-BR');
-        if (dec === 0) return intStr;
-        const decStr = (dec / 100).toFixed(2).slice(2).replace(/0+$/, '');
-        return `${intStr},${decStr}`;
+    const formatUsdCurrency = (val: number) => {
+        return Math.abs(val).toLocaleString('en-US', {
+            minimumFractionDigits: 2,
+            maximumFractionDigits: 2,
+        });
     };
 
-    const formatEnglishDate = (dateStr: string, monthCase: 'normal' | 'upper' = 'normal'): string => {
+    const formatEnglishDate = (dateStr: string): string => {
         if (!dateStr || dateStr === '—') return '';
         if (/[a-zA-Z]/.test(dateStr)) return dateStr;
         
@@ -405,32 +403,29 @@ export function DocumentPreviewModal({
         const dayStr = day < 10 ? `0${day}` : `${day}`;
         
         let suffix = 'th';
-        if (day === 1 || day === 21) suffix = 'st';
-        else if (day === 31) suffix = 'th';
+        if (day === 1 || day === 21 || day === 31) suffix = 'st';
         else if (day === 2 || day === 22) suffix = 'nd';
         else if (day === 3 || day === 23) suffix = 'rd';
         
-        const monthsNormal = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
-        const monthsUpper = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUNE', 'JULY', 'AUG', 'SEPT', 'OCT', 'NOV', 'DEC'];
-        
-        const mStr = monthCase === 'upper' ? monthsUpper[d.getMonth()] : monthsNormal[d.getMonth()];
+        const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+        const mStr = months[d.getMonth()];
         return `${dayStr}${suffix} ${mStr} ${d.getFullYear()}`;
     };
 
     const formattedPaymentText = useMemo(() => {
         if (customPaymentText) return customPaymentText;
         if (pctPrimeiro > 0 && pctSegundo > 0) {
-            return `Swift Transfer\n${pctPrimeiro}% DEPOSIT (USD ${formatBrCurrency(valPrimeiro)}), ${pctSegundo}% (USD ${formatBrCurrency(valSegundo)}) BEFORE DELIVERY`;
+            return `Swift Transfer\n${pctPrimeiro}% DEPOSIT (USD ${formatUsdCurrency(valPrimeiro)}), ${pctSegundo}% (USD ${formatUsdCurrency(valSegundo)}) BEFORE DELIVERY`;
         }
         if (pctPrimeiro > 0 && pctPrimeiro < 100 && pctSegundo === 0) {
             const remPct = 100 - pctPrimeiro;
             const remVal = totalAmount * (remPct / 100);
-            return `Swift Transfer\n${pctPrimeiro}% DEPOSIT (USD ${formatBrCurrency(valPrimeiro)}), ${remPct}% (USD ${formatBrCurrency(remVal)}) BEFORE DELIVERY`;
+            return `Swift Transfer\n${pctPrimeiro}% DEPOSIT (USD ${formatUsdCurrency(valPrimeiro)}), ${remPct}% (USD ${formatUsdCurrency(remVal)}) BEFORE DELIVERY`;
         }
         if (pctPrimeiro === 0 && pctSegundo > 0) {
-            return `Swift Transfer\n${pctSegundo}% (USD ${formatBrCurrency(valSegundo)}) BEFORE DELIVERY`;
+            return `Swift Transfer\n${pctSegundo}% (USD ${formatUsdCurrency(valSegundo)}) BEFORE DELIVERY`;
         }
-        return `Swift Transfer\n${pctPrimeiro}% DEPOSIT (USD ${formatBrCurrency(valPrimeiro)})`;
+        return `Swift Transfer\n${pctPrimeiro}% DEPOSIT (USD ${formatUsdCurrency(valPrimeiro)})`;
     }, [customPaymentText, pctPrimeiro, pctSegundo, valPrimeiro, valSegundo, totalAmount]);
 
     // Initialize data from Operation / Containers
@@ -451,7 +446,7 @@ export function DocumentPreviewModal({
 
         setPortOfDischarge(operation?.dispatch_port || 'Navegantes');
         if (operation?.date_entregue) {
-            setDeliveryDate(formatEnglishDate(operation.date_entregue, 'upper'));
+            setDeliveryDate(formatEnglishDate(operation.date_entregue));
         } else {
             setDeliveryDate('');
         }
@@ -644,7 +639,7 @@ export function DocumentPreviewModal({
 
         try {
             // 1. Update Operation Header and Document Overrides
-            await api.patch(`/operations/${operation.id}`, {
+            await api.patch(`/purchase/operations/${operation.id}`, {
                 invoice_number: invoiceNumber,
                 incoterms: incoterm,
                 dispatch_port: portOfDischarge,
@@ -661,7 +656,7 @@ export function DocumentPreviewModal({
             for (const it of rawList) {
                 const edit = editableItems[it.id];
                 if (edit) {
-                    await api.patch(`/operations/${operation.id}/items/${it.id}`, {
+                    await api.patch(`/purchase/operations/${operation.id}/items/${it.id}`, {
                         product_code: edit.product_code,
                         description: edit.description,
                         sync_to_catalog: edit.sync_to_catalog,
@@ -679,7 +674,8 @@ export function DocumentPreviewModal({
             onUpdated?.();
         } catch (err: any) {
             console.error('Error saving document studio overrides:', err);
-            toast.error('Erro ao salvar alterações da Proforma. Verifique os campos.');
+            const detailMsg = err?.response?.data?.detail;
+            toast.error(typeof detailMsg === 'string' ? detailMsg : 'Erro ao salvar alterações da Proforma. Verifique os campos.');
         } finally {
             setIsSaving(false);
         }
@@ -1566,7 +1562,7 @@ export function DocumentPreviewModal({
                                             <div className="p-2">
                                                 <div className="text-[10px] text-zinc-800 font-normal">Issue Date</div>
                                                 <div className="font-bold text-red-600">
-                                                    {issueDate ? formatEnglishDate(issueDate, 'normal') : ''}
+                                                    {issueDate ? formatEnglishDate(issueDate) : ''}
                                                 </div>
                                             </div>
                                         </div>
@@ -1578,7 +1574,7 @@ export function DocumentPreviewModal({
                                             <div className="p-2">
                                                 <div className="text-[10px] text-zinc-800 font-normal">Due Date</div>
                                                 <div className="font-bold text-red-600">
-                                                    {dueDate ? formatEnglishDate(dueDate, 'upper') : ''}
+                                                    {dueDate ? formatEnglishDate(dueDate) : ''}
                                                 </div>
                                             </div>
                                         </div>
@@ -1650,7 +1646,7 @@ export function DocumentPreviewModal({
                                         <div className="p-2">
                                             <div className="text-[10px] text-zinc-800 font-normal">Delivery Date</div>
                                             <div className="font-bold text-red-600">
-                                                {deliveryDate ? formatEnglishDate(deliveryDate, 'upper') : ''}
+                                                {deliveryDate ? formatEnglishDate(deliveryDate) : ''}
                                             </div>
                                         </div>
                                     </div>

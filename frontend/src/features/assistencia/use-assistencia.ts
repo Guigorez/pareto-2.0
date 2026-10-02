@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react"
 import { toast } from "sonner"
+import { useUserContext } from "@/context/UserContext"
 import {
   useCreateRmaTicket,
   useDeleteRmaTicket,
@@ -19,11 +20,11 @@ import type {
 } from "./types"
 
 const TAGS_STORAGE_KEY = "pareto_saved_tags_v2"
-const OLD_TAGS_STORAGE_KEY = "pareto_saved_tags"
 const TECHNICIANS_STORAGE_KEY = "pareto_saved_technicians"
 
 export function useAssistenciaData() {
-  const query = useRmaTickets()
+  const { activeCompanySlug } = useUserContext()
+  const query = useRmaTickets(activeCompanySlug)
   const createMutation = useCreateRmaTicket()
   const updateMutation = useUpdateRmaTicket()
   const deleteMutation = useDeleteRmaTicket()
@@ -131,54 +132,45 @@ export function useAssistenciaData() {
 }
 
 export function useAssistenciaTags() {
+  const { activeCompanySlug } = useUserContext()
   const [tags, setTags] = useState<AssistenciaTag[]>([])
   const [isLoaded, setIsLoaded] = useState(false)
 
-  // Load from localStorage on mount with migration
+  const storageKey = activeCompanySlug ? `pareto_${activeCompanySlug}_saved_tags_v2` : TAGS_STORAGE_KEY
+
+  // Load from localStorage scoped by activeCompanySlug
   useEffect(() => {
+    setIsLoaded(false)
     try {
-      const saved = localStorage.getItem(TAGS_STORAGE_KEY)
+      const saved = localStorage.getItem(storageKey)
       if (saved) {
         setTags(JSON.parse(saved))
       } else {
-        const oldSaved = localStorage.getItem(OLD_TAGS_STORAGE_KEY)
-        if (oldSaved) {
-          const parsed = JSON.parse(oldSaved)
-          if (Array.isArray(parsed) && parsed.length > 0 && typeof parsed[0] === "string") {
-            const migrated = parsed.map((name: string, i: number) => ({
-              name,
-              color: DEFAULT_TAG_PALETTE[i % DEFAULT_TAG_PALETTE.length],
-            }))
-            setTags(migrated)
-            localStorage.setItem(TAGS_STORAGE_KEY, JSON.stringify(migrated))
-          }
-        } else {
-          // Defaults if none exist
-          const defaultTags: AssistenciaTag[] = [
-            { name: "Garantia", color: "#10b981" },
-            { name: "Peça Faltando", color: "#ef4444" },
-            { name: "Troca", color: "#3b82f6" },
-            { name: "Urgente", color: "#f59e0b" },
-          ]
-          setTags(defaultTags)
-          localStorage.setItem(TAGS_STORAGE_KEY, JSON.stringify(defaultTags))
-        }
+        // Defaults for this company if none exist
+        const defaultTags: AssistenciaTag[] = [
+          { name: "Garantia", color: "#10b981" },
+          { name: "Peça Faltando", color: "#ef4444" },
+          { name: "Troca", color: "#3b82f6" },
+          { name: "Urgente", color: "#f59e0b" },
+        ]
+        setTags(defaultTags)
+        localStorage.setItem(storageKey, JSON.stringify(defaultTags))
       }
     } catch {
       // Ignored
     } finally {
       setIsLoaded(true)
     }
-  }, [])
+  }, [storageKey])
 
   const persistTags = useCallback((nextTags: AssistenciaTag[]) => {
     setTags(nextTags)
     try {
-      localStorage.setItem(TAGS_STORAGE_KEY, JSON.stringify(nextTags))
+      localStorage.setItem(storageKey, JSON.stringify(nextTags))
     } catch {
       // Ignored
     }
-  }, [])
+  }, [storageKey])
 
   const addTag = useCallback(
     (name: string, color?: string) => {
@@ -229,20 +221,23 @@ export function useAssistenciaTags() {
 }
 
 export function useAssistenciaTechnicians(tickets: AssistenciaTicket[]) {
+  const { activeCompanySlug } = useUserContext()
   const [savedTechnicians, setSavedTechnicians] = useState<string[]>([])
+
+  const storageKey = activeCompanySlug ? `pareto_${activeCompanySlug}_saved_technicians` : TECHNICIANS_STORAGE_KEY
 
   useEffect(() => {
     try {
-      const saved = localStorage.getItem(TECHNICIANS_STORAGE_KEY)
+      const saved = localStorage.getItem(storageKey)
       if (saved) {
-        // Hydrate browser-only localStorage after SSR; this state intentionally updates on mount.
-        // eslint-disable-next-line react-hooks/set-state-in-effect
         setSavedTechnicians(JSON.parse(saved))
+      } else {
+        setSavedTechnicians([])
       }
     } catch {
       // Ignored
     }
-  }, [])
+  }, [storageKey])
 
   const technicians = useMemo(() => {
     const set = new Set<string>()
@@ -265,14 +260,14 @@ export function useAssistenciaTechnicians(tickets: AssistenciaTicket[]) {
         if (prev.includes(trimmed)) return prev
         const next = [...prev, trimmed]
         try {
-          localStorage.setItem(TECHNICIANS_STORAGE_KEY, JSON.stringify(next))
+          localStorage.setItem(storageKey, JSON.stringify(next))
         } catch {
           // Ignored
         }
         return next
       })
     },
-    [],
+    [storageKey],
   )
 
   return {

@@ -7,6 +7,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_serializer, field_valid
 
 # --- NCM Tax ---
 class NcmTaxBase(BaseModel):
+    company_id: Optional[int] = None
     ncm_code: str
     ii_rate: float = 0.0
     ipi_rate: float = 0.0
@@ -29,9 +30,9 @@ class NcmTaxUpdate(BaseModel):
 
 class NcmTaxResponse(NcmTaxBase):
     id: int
+    company_id: Optional[int] = None
     
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
 
 # --- Import Cost ---
 class ImportCostBase(BaseModel):
@@ -600,6 +601,7 @@ class SimulationResponse(BaseModel):
 
 # --- Supplier / Factory ---
 class SupplierFactoryBase(BaseModel):
+    company_id: Optional[int] = None
     # Geral
     name: str
     signatory_company: Optional[str] = None
@@ -642,6 +644,7 @@ class SupplierFactoryResponse(SupplierFactoryBase):
 
 # --- Mold Factory ---
 class MoldFactoryBase(BaseModel):
+    company_id: Optional[int] = None
     # Geral
     name: str
     signatory_company: Optional[str] = None

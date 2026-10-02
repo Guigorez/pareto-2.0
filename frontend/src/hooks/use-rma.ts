@@ -1,8 +1,10 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query"
 import api from "@/services/api"
+import { useUserContext } from "@/context/UserContext"
 
 export interface RmaTicket {
     id: number
+    company_id?: number
     product_sku: string
     product_name?: string | null
     quantity: number
@@ -24,9 +26,12 @@ export type RmaTicketPayload = Pick<RmaTicket, "product_sku" | "quantity" | "sta
 
 export type RmaTicketUpdatePayload = Partial<RmaTicketPayload>
 
-export function useRmaTickets() {
+export function useRmaTickets(companySlug?: string) {
+    const { activeCompanySlug } = useUserContext()
+    const slug = companySlug ?? activeCompanySlug
+
     return useQuery({
-        queryKey: ["rma_tickets"],
+        queryKey: ["rma_tickets", slug],
         queryFn: async () => {
             const { data } = await api.get<RmaTicket[]>("/rma/tickets")
             return data
@@ -56,14 +61,18 @@ export function useUpdateRmaTicket() {
         },
         onMutate: async ({ id, ...payload }) => {
             await queryClient.cancelQueries({ queryKey: ["rma_tickets"] })
-            const previous = queryClient.getQueryData<RmaTicket[]>(["rma_tickets"])
-            queryClient.setQueryData<RmaTicket[]>(["rma_tickets"], (current = []) =>
+            const previous = queryClient.getQueriesData<RmaTicket[]>({ queryKey: ["rma_tickets"] })
+            queryClient.setQueriesData<RmaTicket[]>({ queryKey: ["rma_tickets"] }, (current = []) =>
                 current.map((ticket) => ticket.id === id ? { ...ticket, ...payload } : ticket)
             )
             return { previous }
         },
         onError: (_error, _variables, context) => {
-            if (context?.previous) queryClient.setQueryData(["rma_tickets"], context.previous)
+            if (context?.previous) {
+                for (const [key, data] of context.previous) {
+                    queryClient.setQueryData(key, data)
+                }
+            }
         },
         onSuccess: () => {
             queryClient.invalidateQueries({ queryKey: ["rma_tickets"] })

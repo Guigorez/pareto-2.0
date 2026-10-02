@@ -32,19 +32,24 @@ from app.modules.purchase.schemas import (
 # NCM TAX SERVICE
 # =============================================================================
 
-async def get_ncm_tax_by_code(db: AsyncSession, ncm_code: str) -> Optional[NcmTax]:
-    result = await db.execute(select(NcmTax).where(NcmTax.ncm_code == ncm_code))
+async def get_ncm_tax_by_code(db: AsyncSession, ncm_code: str, company_id: Optional[int] = None) -> Optional[NcmTax]:
+    query = select(NcmTax).where(NcmTax.ncm_code == ncm_code)
+    if company_id is not None:
+        query = query.where(NcmTax.company_id == company_id)
+    result = await db.execute(query)
     return result.scalars().first()
 
-async def create_ncm_tax(db: AsyncSession, ncm_data: NcmTaxCreate) -> NcmTax:
-    ncm = NcmTax.model_validate(ncm_data)
+async def create_ncm_tax(db: AsyncSession, ncm_data: NcmTaxCreate, company_id: int) -> NcmTax:
+    data_dict = ncm_data.model_dump()
+    data_dict["company_id"] = company_id
+    ncm = NcmTax(**data_dict)
     db.add(ncm)
     await db.flush()
     await db.refresh(ncm)
     return ncm
 
-async def update_ncm_tax(db: AsyncSession, ncm_code: str, ncm_data: NcmTaxUpdate) -> Optional[NcmTax]:
-    ncm = await get_ncm_tax_by_code(db, ncm_code)
+async def update_ncm_tax(db: AsyncSession, ncm_code: str, ncm_data: NcmTaxUpdate, company_id: int) -> Optional[NcmTax]:
+    ncm = await get_ncm_tax_by_code(db, ncm_code, company_id)
     if not ncm:
         return None
     
@@ -58,16 +63,16 @@ async def update_ncm_tax(db: AsyncSession, ncm_code: str, ncm_data: NcmTaxUpdate
     
     db.add(ncm)
     
-    # Cascade to PurchaseItems if code changed
+    # Cascade to PurchaseItems for this company only if code changed
     if new_code and new_code != old_code:
-        # We need to import PurchaseItem here to avoid circular dependencies 
-        # but since it's already in the module, we just use it.
         from sqlalchemy import update
-
         from .models import PurchaseItem
         await db.execute(
             update(PurchaseItem)
-            .where(PurchaseItem.ncm_code == old_code)
+            .where(
+                PurchaseItem.company_id == company_id,
+                PurchaseItem.ncm_code == old_code,
+            )
             .values(ncm_code=new_code)
         )
     
@@ -75,12 +80,16 @@ async def update_ncm_tax(db: AsyncSession, ncm_code: str, ncm_data: NcmTaxUpdate
     await db.refresh(ncm)
     return ncm
 
-async def get_all_ncms(db: AsyncSession) -> List[NcmTax]:
-    result = await db.execute(select(NcmTax))
+async def get_all_ncms(db: AsyncSession, company_id: Optional[int] = None) -> List[NcmTax]:
+    query = select(NcmTax)
+    if company_id is not None:
+        query = query.where(NcmTax.company_id == company_id)
+    query = query.order_by(NcmTax.ncm_code)
+    result = await db.execute(query)
     return result.scalars().all()
 
-async def delete_ncm_tax(db: AsyncSession, ncm_code: str) -> bool:
-    ncm = await get_ncm_tax_by_code(db, ncm_code)
+async def delete_ncm_tax(db: AsyncSession, ncm_code: str, company_id: int) -> bool:
+    ncm = await get_ncm_tax_by_code(db, ncm_code, company_id)
     if not ncm:
         return False
     await db.delete(ncm)
@@ -382,7 +391,7 @@ async def create_purchase_item(db: AsyncSession, item_data: PurchaseItemCreate, 
     item_dict = item_data.model_dump(exclude={"variants"})
     item = PurchaseItem.model_validate(item_dict)
     item.company_id = company_id
-    ncm = await get_ncm_tax_by_code(db, item.ncm_code)
+    ncm = await get_ncm_tax_by_code(db, item.ncm_code, company_id)
     if ncm:
         item.ii_tax_rate = ncm.ii_rate
         item.ipi_tax_rate = ncm.ipi_rate
@@ -455,7 +464,14 @@ async def update_purchase_item(db: AsyncSession, item_id: int, item_data: Purcha
     if order_id is not None:
         filters.append(PurchaseItem.order_id == order_id)
     if operation_id is not None:
-        filters.append(PurchaseItem.operation_id == operation_id)
+        filters.append(
+            or_(
+                PurchaseItem.operation_id == operation_id,
+                PurchaseItem.order_id.in_(
+                    select(PurchaseOrder.id).where(PurchaseOrder.operation_id == operation_id)
+                )
+            )
+        )
         
     # Reload with variants to ensure they are accessible
     result = await db.execute(
@@ -464,6 +480,9 @@ async def update_purchase_item(db: AsyncSession, item_id: int, item_data: Purcha
     )
     item = result.scalar_one_or_none()
     if not item: return None
+
+    if operation_id is not None and not item.operation_id:
+        item.operation_id = operation_id
     
     # Handle Variants if provided
     variants_data = item_data.variants
@@ -501,7 +520,7 @@ async def update_purchase_item(db: AsyncSession, item_id: int, item_data: Purcha
     for key, value in data.items(): setattr(item, key, value)
     
     if item_data.ncm_code:
-        ncm = await get_ncm_tax_by_code(db, item.ncm_code)
+        ncm = await get_ncm_tax_by_code(db, item.ncm_code, item.company_id)
         if ncm:
             item.ii_tax_rate = ncm.ii_rate
             item.ipi_tax_rate = ncm.ipi_rate
@@ -652,7 +671,7 @@ async def update_catalog_item(db: AsyncSession, item_id: int, item_data: Purchas
     for key, value in data.items(): setattr(item, key, value)
     
     if item_data.ncm_code:
-        ncm = await get_ncm_tax_by_code(db, item.ncm_code)
+        ncm = await get_ncm_tax_by_code(db, item.ncm_code, company_id)
         if ncm:
             item.ii_tax_rate = ncm.ii_rate
             item.ipi_tax_rate = ncm.ipi_rate

@@ -3,6 +3,8 @@ import urllib.request
 from datetime import datetime
 from openpyxl import Workbook
 from openpyxl.drawing.image import Image as OpenpyxlImage
+from openpyxl.drawing.spreadsheet_drawing import OneCellAnchor, AnchorMarker, XDRPositiveSize2D
+from openpyxl.utils.units import pixels_to_EMU
 from PIL import Image as PILImage
 from openpyxl.styles import Font, Alignment, PatternFill, Border, Side
 
@@ -724,14 +726,10 @@ def generate_proforma_invoice_xlsx(operation: dict, containers: list[dict], over
         except Exception:
             return f"SAY US DOLLARS {amount:,.2f} ONLY"
 
-    def format_br_currency(val):
-        int_part = int(abs(val))
-        dec = round(abs(val) - int_part, 4)
-        int_str = f"{int_part:,}".replace(",", ".")
-        dec_str = f"{dec:.2f}"[2:].rstrip("0")
-        return f"{int_str},{dec_str}" if dec_str else int_str
+    def format_usd_currency(val):
+        return f"{abs(val):,.2f}"
 
-    def format_en_ordinal_date(d_val, month_case: str = "normal") -> str:
+    def format_en_ordinal_date(d_val) -> str:
         if not d_val or d_val == "—":
             return ""
         if isinstance(d_val, str):
@@ -746,10 +744,8 @@ def generate_proforma_invoice_xlsx(operation: dict, containers: list[dict], over
         
         day = d_val.day
         day_str = f"{day:02d}"
-        if day in [1, 21]:
+        if day in [1, 21, 31]:
             suffix = "st"
-        elif day == 31:
-            suffix = "th"  # Matching Chinese factory PI format 31th
         elif day in [2, 22]:
             suffix = "nd"
         elif day in [3, 23]:
@@ -757,11 +753,9 @@ def generate_proforma_invoice_xlsx(operation: dict, containers: list[dict], over
         else:
             suffix = "th"
             
-        months_normal = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"]
-        months_upper = ["JAN", "FEB", "MAR", "APR", "MAY", "JUNE", "JULY", "AUG", "SEPT", "OCT", "NOV", "DEC"]
-        
+        months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
         m_idx = d_val.month - 1
-        m_str = months_upper[m_idx] if month_case == "upper" else months_normal[m_idx]
+        m_str = months[m_idx]
         return f"{day_str}{suffix} {m_str} {d_val.year}"
 
     wb = Workbook()
@@ -959,7 +953,7 @@ def generate_proforma_invoice_xlsx(operation: dict, containers: list[dict], over
                 pass
 
         ws.merge_cells("N6:Q6")
-        issue_date_str = format_en_ordinal_date(issue_date_val, month_case="normal")
+        issue_date_str = format_en_ordinal_date(issue_date_val)
         _set_cell(ws, 6, 14, issue_date_str, font_red_bold, align_left)
 
         ws.merge_cells("J7:M7")
@@ -974,7 +968,7 @@ def generate_proforma_invoice_xlsx(operation: dict, containers: list[dict], over
             buyer_ref = ""
         _set_cell(ws, 8, 10, buyer_ref, font_bold, align_left)
         ws.merge_cells("N8:Q8")
-        due_date_str = format_en_ordinal_date(due_date_val, month_case="upper")
+        due_date_str = format_en_ordinal_date(due_date_val)
         _set_cell(ws, 8, 14, due_date_str, font_red_bold, align_left)
 
         # Add internal thin dividers and lines for Invoice section
@@ -1042,8 +1036,8 @@ def generate_proforma_invoice_xlsx(operation: dict, containers: list[dict], over
         val_primeiro = global_amount * (pct_primeiro / 100.0)
         val_segundo = global_amount * (pct_segundo / 100.0)
 
-        val_primeiro_str = format_br_currency(val_primeiro)
-        val_segundo_str = format_br_currency(val_segundo)
+        val_primeiro_str = format_usd_currency(val_primeiro)
+        val_segundo_str = format_usd_currency(val_segundo)
         
         if shipping_ov.get("payment_text"):
             payment_text = shipping_ov["payment_text"]
@@ -1052,7 +1046,7 @@ def generate_proforma_invoice_xlsx(operation: dict, containers: list[dict], over
         elif pct_primeiro > 0 and pct_primeiro < 100 and pct_segundo == 0:
             rem_pct = 100.0 - pct_primeiro
             rem_val = global_amount * (rem_pct / 100.0)
-            rem_val_str = format_br_currency(rem_val)
+            rem_val_str = format_usd_currency(rem_val)
             payment_text = f"Swift Transfer\n{pct_primeiro:g}% DEPOSIT (USD {val_primeiro_str}), {rem_pct:g}% (USD {rem_val_str}) BEFORE DELIVERY"
         elif pct_primeiro == 0 and pct_segundo > 0:
             payment_text = f"Swift Transfer\n{pct_segundo:g}% (USD {val_segundo_str}) BEFORE DELIVERY"
@@ -1066,7 +1060,7 @@ def generate_proforma_invoice_xlsx(operation: dict, containers: list[dict], over
         port_of_loading = raw_pol.split(",")[0].strip() if "," in raw_pol else raw_pol
         port_of_discharge = shipping_ov.get("port_of_discharge") or operation.get("dispatch_port") or "Navegantes"
         raw_del = shipping_ov.get("delivery_date") or (str(operation.get("date_entregue"))[:10] if operation.get("date_entregue") else "")
-        delivery_date = format_en_ordinal_date(raw_del, month_case="upper") if raw_del else ""
+        delivery_date = format_en_ordinal_date(raw_del) if raw_del else ""
 
         # Row 16 labels
         ws.merge_cells("B16:E16")
@@ -1279,22 +1273,41 @@ def generate_proforma_invoice_xlsx(operation: dict, containers: list[dict], over
                     with urllib.request.urlopen(req, timeout=5) as response:
                         img_data = response.read()
                     pil_img = PILImage.open(io.BytesIO(img_data))
-                    pil_img.thumbnail((90, 80), PILImage.Resampling.LANCZOS)
-                    canvas = PILImage.new("RGB", (114, 90), (255, 255, 255))
-                    offset_x = (114 - pil_img.width) // 2
-                    offset_y = (90 - pil_img.height) // 2
+
+                    # Target cell dimensions in pixels (col D + col E ≈ 130px, row height = num_rows * 64px)
+                    cell_width_px = 130
+                    cell_height_px = num_rows * 64
+
+                    # Scale photo with breathing room so it fits harmoniously
+                    max_w = min(100, cell_width_px - 24)
+                    max_h = min(100, cell_height_px - 24)
+                    pil_img.thumbnail((max_w, max_h), PILImage.Resampling.LANCZOS)
+
                     if pil_img.mode in ('RGBA', 'LA') or (pil_img.mode == 'P' and 'transparency' in pil_img.info):
                         pil_img = pil_img.convert("RGBA")
-                        canvas.paste(pil_img, (offset_x, offset_y), pil_img)
-                    else:
-                        canvas.paste(pil_img, (offset_x, offset_y))
-                    canvas_bytes = io.BytesIO()
-                    canvas.save(canvas_bytes, format="PNG")
-                    canvas_bytes.seek(0)
-                    img = OpenpyxlImage(canvas_bytes)
-                    img.width = 114
-                    img.height = 90
-                    ws.add_image(img, f"D{start_row}")
+                    elif pil_img.mode != "RGB":
+                        pil_img = pil_img.convert("RGB")
+
+                    img_bytes = io.BytesIO()
+                    pil_img.save(img_bytes, format="PNG")
+                    img_bytes.seek(0)
+                    img = OpenpyxlImage(img_bytes)
+                    img.width = pil_img.width
+                    img.height = pil_img.height
+
+                    # Exact horizontal and vertical centering inside merged cell D:E
+                    col_off_px = max(0, (cell_width_px - pil_img.width) // 2)
+                    row_off_px = max(0, (cell_height_px - pil_img.height) // 2)
+
+                    _from = AnchorMarker(
+                        col=3,  # Column D (0-indexed)
+                        colOff=pixels_to_EMU(col_off_px),
+                        row=start_row - 1,  # 0-indexed row
+                        rowOff=pixels_to_EMU(row_off_px)
+                    )
+                    size = XDRPositiveSize2D(pixels_to_EMU(pil_img.width), pixels_to_EMU(pil_img.height))
+                    img.anchor = OneCellAnchor(_from=_from, ext=size)
+                    ws.add_image(img)
                     _set_cell(ws, start_row, 4, "", font_normal, align_center)
                 except Exception:
                     _set_cell(ws, start_row, 4, "Img Err", font_normal, align_center)

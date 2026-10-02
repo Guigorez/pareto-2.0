@@ -9,7 +9,8 @@ from app.core.time import utcnow
 
 # --- Premissas / Tax Rules ---
 class NcmTaxBase(SQLModel):
-    ncm_code: str = Field(index=True, unique=True)
+    company_id: int = Field(default=1, foreign_key="companies.id", index=True)
+    ncm_code: str = Field(index=True)
     ii_rate: float = Field(default=0.0, description="% II")
     ipi_rate: float = Field(default=0.0, description="% IPI")
     pis_rate: float = Field(default=0.0, description="% PIS")
@@ -19,6 +20,9 @@ class NcmTaxBase(SQLModel):
 
 class NcmTax(NcmTaxBase, table=True):
     __tablename__ = "purchase_ncm_tax"
+    __table_args__ = (
+        UniqueConstraint("company_id", "ncm_code", name="uq_purchase_ncm_tax_company_ncm"),
+    )
     id: Optional[int] = Field(default=None, primary_key=True)
 
 # --- Import Costs (Fixed Costs - Premissas Table) ---
@@ -447,6 +451,7 @@ class OperationNote(SQLModel, table=True):
 
 # --- Supplier / Factory ---
 class SupplierFactoryBase(SQLModel):
+    company_id: int = Field(default=1, index=True)
     # Geral
     name: str = Field(description="Name (Alias/General)")
     signatory_company: Optional[str] = Field(default=None, description="Signatory Company")
@@ -475,6 +480,7 @@ class SupplierFactoryBase(SQLModel):
 
 # --- Mold Factory ---
 class MoldFactoryBase(SQLModel):
+    company_id: int = Field(default=1, index=True)
     # Geral
     name: str = Field(description="Name (Alias/General)")
     signatory_company: Optional[str] = Field(default=None, description="Mold Signatory Company")

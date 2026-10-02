@@ -82,19 +82,26 @@ def _import_cost_audit_snapshot(cost) -> dict:
 # =============================================================================
 
 @router.get("/ncms", response_model=List[NcmTaxResponse])
-async def list_ncms(db: AsyncSession = Depends(get_async_session)):
-    return await service.get_all_ncms(db)
+async def list_ncms(request: Request, db: AsyncSession = Depends(get_async_session)):
+    company = getattr(request.state, "company", None)
+    if not company:
+        raise HTTPException(status_code=401, detail="Empresa não identificada")
+    return await service.get_all_ncms(db, company["id"])
 
 @router.post("/ncms", response_model=NcmTaxResponse, status_code=status.HTTP_201_CREATED)
 async def create_ncm(request: Request, ncm: NcmTaxCreate, db: AsyncSession = Depends(get_async_session)):
     await require_procurement_capability(request, db, "procurement.taxes_manage")
-    existing = await service.get_ncm_tax_by_code(db, ncm.ncm_code)
+    company = getattr(request.state, "company", None)
+    if not company:
+        raise HTTPException(status_code=401, detail="Empresa não identificada")
+    company_id = company["id"]
+    existing = await service.get_ncm_tax_by_code(db, ncm.ncm_code, company_id)
     if existing:
-        raise HTTPException(status_code=400, detail="NCM code already exists")
-    created = await service.create_ncm_tax(db, ncm)
+        raise HTTPException(status_code=400, detail="Código NCM já cadastrado nesta empresa")
+    created = await service.create_ncm_tax(db, ncm, company_id)
     record_audit_event(
         db,
-        company_id=request.state.company["id"],
+        company_id=company_id,
         action="purchase.ncm_created",
         entity_type="ncm_tax",
         entity_id=created.ncm_code,
@@ -107,16 +114,24 @@ async def create_ncm(request: Request, ncm: NcmTaxCreate, db: AsyncSession = Dep
 @router.put("/ncms/{ncm_code}", response_model=NcmTaxResponse)
 async def update_ncm(request: Request, ncm_code: str, ncm: NcmTaxUpdate, db: AsyncSession = Depends(get_async_session)):
     await require_procurement_capability(request, db, "procurement.taxes_manage")
-    existing = await service.get_ncm_tax_by_code(db, ncm_code)
+    company = getattr(request.state, "company", None)
+    if not company:
+        raise HTTPException(status_code=401, detail="Empresa não identificada")
+    company_id = company["id"]
+    existing = await service.get_ncm_tax_by_code(db, ncm_code, company_id)
     if not existing:
-        raise HTTPException(status_code=404, detail="NCM not found")
+        raise HTTPException(status_code=404, detail="NCM não encontrado")
+    if ncm.ncm_code and ncm.ncm_code != ncm_code:
+        conflict = await service.get_ncm_tax_by_code(db, ncm.ncm_code, company_id)
+        if conflict:
+            raise HTTPException(status_code=400, detail="Código NCM já cadastrado nesta empresa")
     before = _ncm_audit_snapshot(existing)
-    updated = await service.update_ncm_tax(db, ncm_code, ncm)
+    updated = await service.update_ncm_tax(db, ncm_code, ncm, company_id)
     if not updated:
-        raise HTTPException(status_code=404, detail="NCM not found")
+        raise HTTPException(status_code=404, detail="NCM não encontrado")
     record_audit_event(
         db,
-        company_id=request.state.company["id"],
+        company_id=company_id,
         action="purchase.ncm_updated",
         entity_type="ncm_tax",
         entity_id=updated.ncm_code,
@@ -133,13 +148,17 @@ async def update_ncm(request: Request, ncm_code: str, ncm: NcmTaxUpdate, db: Asy
 @router.delete("/ncms/{ncm_code}", status_code=status.HTTP_204_NO_CONTENT)
 async def delete_ncm(request: Request, ncm_code: str, db: AsyncSession = Depends(get_async_session)):
     await require_procurement_capability(request, db, "procurement.taxes_manage")
-    existing = await service.get_ncm_tax_by_code(db, ncm_code)
+    company = getattr(request.state, "company", None)
+    if not company:
+        raise HTTPException(status_code=401, detail="Empresa não identificada")
+    company_id = company["id"]
+    existing = await service.get_ncm_tax_by_code(db, ncm_code, company_id)
     if not existing:
-        raise HTTPException(status_code=404, detail="NCM not found")
+        raise HTTPException(status_code=404, detail="NCM não encontrado")
     snapshot = _ncm_audit_snapshot(existing)
     record_audit_event(
         db,
-        company_id=request.state.company["id"],
+        company_id=company_id,
         action="purchase.ncm_deleted",
         entity_type="ncm_tax",
         entity_id=ncm_code,
@@ -147,9 +166,9 @@ async def delete_ncm(request: Request, ncm_code: str, db: AsyncSession = Depends
         changes=snapshot,
         **audit_request_context(request),
     )
-    deleted = await service.delete_ncm_tax(db, ncm_code)
+    deleted = await service.delete_ncm_tax(db, ncm_code, company_id)
     if not deleted:
-        raise HTTPException(status_code=404, detail="NCM not found")
+        raise HTTPException(status_code=404, detail="NCM não encontrado")
     return None
 
 # =============================================================================

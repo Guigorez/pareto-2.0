@@ -70,7 +70,7 @@ async def simulate_purchase(
             
         # Fetch NCM rates from DB if present and rates are 0
         if data.get("ncm_code"):
-            ncm_tax = await get_ncm_tax_by_code(db, data["ncm_code"])
+            ncm_tax = await get_ncm_tax_by_code(db, data["ncm_code"], company["id"])
             if ncm_tax:
                 if not data.get("ii_tax_rate"): data["ii_tax_rate"] = ncm_tax.ii_rate or 0.0
                 if not data.get("ipi_tax_rate"): data["ipi_tax_rate"] = ncm_tax.ipi_rate or 0.0

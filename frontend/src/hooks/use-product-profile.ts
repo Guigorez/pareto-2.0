@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-
+import { useUserContext } from '@/context/UserContext'
 import api from '@/services/api'
 
 export interface ProductGroup {
@@ -97,14 +97,22 @@ export type ProductProfileUpsert = {
     tags?: string | null
 }
 
-export function useProductProfileCatalog(search?: string, includeHidden: boolean = true, limit = 2000) {
+export function useProductProfileCatalog(
+    search?: string, 
+    includeHidden: boolean = true, 
+    limit = 2000,
+    companySlug?: string
+) {
+    const { activeCompanySlug } = useUserContext()
+    const slug = companySlug ?? activeCompanySlug
+
     const params = new URLSearchParams()
     if (search?.trim()) params.append('search', search.trim())
     params.append('limit', String(limit))
     if (includeHidden) params.append('include_hidden', 'true')
 
     return useQuery({
-        queryKey: ['product-profile-catalog', search, includeHidden, limit],
+        queryKey: ['product-profile-catalog', slug, search, includeHidden, limit],
         staleTime: 10 * 60 * 1000,
         queryFn: async () => {
             const { data } = await api.get<ProductProfileCatalogItem[]>(`/inventory/product-profiles/catalog?${params.toString()}`)
@@ -113,9 +121,12 @@ export function useProductProfileCatalog(search?: string, includeHidden: boolean
     })
 }
 
-export function useProductDetail(sku: string) {
+export function useProductDetail(sku: string, companySlug?: string) {
+    const { activeCompanySlug } = useUserContext()
+    const slug = companySlug ?? activeCompanySlug
+
     return useQuery({
-        queryKey: ['product-detail', sku],
+        queryKey: ['product-detail', slug, sku],
         enabled: Boolean(sku),
         staleTime: 2 * 60 * 1000,
         queryFn: async () => {
@@ -136,9 +147,12 @@ export interface InventoryHistorySnapshot {
     synced_at: string;
 }
 
-export function useInventoryHistory(sku: string) {
+export function useInventoryHistory(sku: string, companySlug?: string) {
+    const { activeCompanySlug } = useUserContext()
+    const slug = companySlug ?? activeCompanySlug
+
     return useQuery({
-        queryKey: ['inventory-history', sku],
+        queryKey: ['inventory-history', slug, sku],
         enabled: Boolean(sku),
         queryFn: async () => {
             const { data } = await api.get<InventoryHistorySnapshot[]>(`/inventory/product-profiles/${encodeURIComponent(sku)}/history`)
@@ -147,9 +161,12 @@ export function useInventoryHistory(sku: string) {
     })
 }
 
-export function useProductGroups() {
+export function useProductGroups(companySlug?: string) {
+    const { activeCompanySlug } = useUserContext()
+    const slug = companySlug ?? activeCompanySlug
+
     return useQuery({
-        queryKey: ['product-groups'],
+        queryKey: ['product-groups', slug],
         queryFn: async () => {
             const { data } = await api.get<ProductGroup[]>('/inventory/product-groups')
             return data
@@ -157,9 +174,12 @@ export function useProductGroups() {
     })
 }
 
-export function useProductGroupItems(groupId?: number | null) {
+export function useProductGroupItems(groupId?: number | null, companySlug?: string) {
+    const { activeCompanySlug } = useUserContext()
+    const slug = companySlug ?? activeCompanySlug
+
     return useQuery({
-        queryKey: ['product-group-items', groupId],
+        queryKey: ['product-group-items', slug, groupId],
         enabled: Boolean(groupId),
         queryFn: async () => {
             const { data } = await api.get<ProductGroupItem[]>(`/inventory/product-groups/${groupId}/items`)

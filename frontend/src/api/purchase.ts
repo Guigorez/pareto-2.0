@@ -12,6 +12,7 @@ import api, { getApiUrl } from '@/services/api';
 
 export interface NcmTax {
     id: number;
+    company_id?: number;
     ncm_code: string;
     ii_rate: number;
     ipi_rate: number;
@@ -829,7 +830,7 @@ export async function syncOperationsToSOP(operationIds: number[], mode: 'overwri
 
 
 export async function submitOperationForReview(operationId: number, notes?: string): Promise<ImportOperation> {
-    const response = await api.post(`/operations/${operationId}/submit-review`, { notes });
+    const response = await api.post(`/purchase/operations/${operationId}/submit-review`, { notes });
     return response.data;
 }
 
@@ -838,6 +839,6 @@ export async function decideOperationReview(
     decision: 'approve' | 'changes_requested' | 'reopen',
     notes?: string
 ): Promise<ImportOperation> {
-    const response = await api.post(`/operations/${operationId}/decide`, { decision, notes });
+    const response = await api.post(`/purchase/operations/${operationId}/decide`, { decision, notes });
     return response.data;
 }

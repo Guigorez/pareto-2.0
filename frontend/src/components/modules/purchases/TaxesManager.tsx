@@ -15,6 +15,7 @@ import { DataTableShell } from '@/components/layout/page';
 import { TagBadge } from '@/components/ui/tag-badge';
 import { toast } from 'sonner';
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from '@/components/ui/dialog';
+import { useUserContext } from '@/context/UserContext';
 
 /**
  * Portaria ME nº 4.131/2021 - Regra oficial de cálculo da Taxa Siscomex
@@ -78,9 +79,11 @@ export default function TaxesManager() {
     const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
     const [ncmToDelete, setNcmToDelete] = useState<string | null>(null);
 
+    const { activeCompanySlug } = useUserContext();
+
     useEffect(() => {
         loadData();
-    }, []);
+    }, [activeCompanySlug]);
 
     const loadData = async () => {
         setLoading(true);

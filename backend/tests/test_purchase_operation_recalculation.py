@@ -35,6 +35,8 @@ class _Session:
             return _Result([])
         if "purchase_definitive_cost" in query:
             return _Result(None)
+        if "purchase_item" in query:
+            return _Result([])
         raise AssertionError(f"Unexpected query: {query}")
 
     def add(self, value):

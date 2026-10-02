@@ -65,7 +65,10 @@ class PurchaseContextBuilder:
         ncm_set = {item.ncm_code for item in items if item.ncm_code}
         ncm_taxes_map = {}
         if ncm_set:
-            stmt_ncm = select(NcmTax).where(NcmTax.ncm_code.in_(list(ncm_set)))
+            stmt_ncm = select(NcmTax).where(
+                NcmTax.company_id == op.company_id,
+                NcmTax.ncm_code.in_(list(ncm_set)),
+            )
             ncm_rows = session.exec(stmt_ncm).all()
             for row in ncm_rows:
                 ncm_taxes_map[row.ncm_code] = {

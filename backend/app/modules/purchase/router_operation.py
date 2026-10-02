@@ -18,7 +18,7 @@ from fastapi import (
     WebSocketDisconnect,
     status,
 )
-from sqlalchemy import case, func, select, text, delete
+from sqlalchemy import case, func, select, text, delete, or_
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
@@ -381,10 +381,15 @@ async def update_operation_item(request: Request, operation_id: int, item_id: in
     op_res = await db.execute(select(ImportOperation).where(ImportOperation.id == operation_id, ImportOperation.company_id == company["id"]))
     if not op_res.scalars().first(): raise HTTPException(status_code=404, detail="Operation not found")
     item_res = await db.execute(
-        select(PurchaseItem).where(
+        select(PurchaseItem)
+        .outerjoin(PurchaseOrder, PurchaseItem.order_id == PurchaseOrder.id)
+        .where(
             PurchaseItem.id == item_id,
-            PurchaseItem.operation_id == operation_id,
             PurchaseItem.company_id == company["id"],
+            or_(
+                PurchaseItem.operation_id == operation_id,
+                PurchaseOrder.operation_id == operation_id,
+            ),
         )
     )
     existing = item_res.scalars().first()
@@ -424,10 +429,15 @@ async def delete_operation_item(request: Request, operation_id: int, item_id: in
     op_res = await db.execute(select(ImportOperation).where(ImportOperation.id == operation_id, ImportOperation.company_id == company["id"]))
     if not op_res.scalars().first(): raise HTTPException(status_code=404, detail="Operation not found")
     item_res = await db.execute(
-        select(PurchaseItem).where(
+        select(PurchaseItem)
+        .outerjoin(PurchaseOrder, PurchaseItem.order_id == PurchaseOrder.id)
+        .where(
             PurchaseItem.id == item_id,
-            PurchaseItem.operation_id == operation_id,
             PurchaseItem.company_id == company["id"],
+            or_(
+                PurchaseItem.operation_id == operation_id,
+                PurchaseOrder.operation_id == operation_id,
+            ),
         )
     )
     item = item_res.scalars().first()

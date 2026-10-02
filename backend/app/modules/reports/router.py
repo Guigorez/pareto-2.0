@@ -147,7 +147,10 @@ async def _load_operation_data(operation_id: int, db: AsyncSession) -> tuple[dic
                     
         if supplier_name:
             from app.modules.purchase.models import SupplierFactory
-            sup_stmt = select(SupplierFactory).where(SupplierFactory.name.ilike(f"%{supplier_name.strip()}%"))
+            sup_stmt = select(SupplierFactory).where(
+                SupplierFactory.name.ilike(f"%{supplier_name.strip()}%"),
+                SupplierFactory.company_id == operation.company_id,
+            )
             sup_result = await db.execute(sup_stmt)
             supplier_orm = sup_result.scalars().first()
             if supplier_orm:
@@ -157,7 +160,10 @@ async def _load_operation_data(operation_id: int, db: AsyncSession) -> tuple[dic
 
         if mold_supplier:
             from app.modules.purchase.models import MoldFactory
-            mold_stmt = select(MoldFactory).where(MoldFactory.name.ilike(f"%{mold_supplier.strip()}%"))
+            mold_stmt = select(MoldFactory).where(
+                MoldFactory.name.ilike(f"%{mold_supplier.strip()}%"),
+                MoldFactory.company_id == operation.company_id,
+            )
             mold_result = await db.execute(mold_stmt)
             mold_orm = mold_result.scalars().first()
             if mold_orm:

@@ -2,6 +2,7 @@ import api from '@/services/api';
 
 export interface SupplierFactory {
     id: number;
+    company_id?: number;
     name: string;
     signatory_company?: string;
     authorized_signatory?: string;
@@ -60,6 +61,7 @@ export const deleteFactory = async (id: number): Promise<void> => {
 
 export interface MoldFactory {
     id: number;
+    company_id?: number;
     name: string;
     signatory_company?: string;
     authorized_signatory?: string;

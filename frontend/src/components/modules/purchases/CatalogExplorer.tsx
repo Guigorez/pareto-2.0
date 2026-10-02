@@ -28,6 +28,7 @@ import { DataTableShell } from "@/components/layout/page"
 import { TagBadge } from "@/components/ui/tag-badge"
 import { ProductThumbnail } from "@/components/ui/product-thumbnail"
 import { ParetoDelete } from "@/components/ui/pareto-delete"
+import { useUserContext } from "@/context/UserContext"
 
 function AutocompleteInput({ value, onChange, options, placeholder }: { value: string, onChange: (v: string) => void, options: { sku: string, name: string }[], placeholder?: string }) {
     const [isOpen, setIsOpen] = useState(false)
@@ -102,6 +103,7 @@ export function CatalogExplorer() {
     const [isSheetOpen, setIsSheetOpen] = useState(false)
     const [editingProduct, setEditingProduct] = useState<Partial<PurchaseItem> | null>(null)
     const [isSaving, setIsSaving] = useState(false)
+    const [isCustomNcm, setIsCustomNcm] = useState(false)
 
     // Delete confirmation state
     const [productToDelete, setProductToDelete] = useState<PurchaseItem | null>(null)
@@ -128,9 +130,11 @@ export function CatalogExplorer() {
         }
     }
 
+    const { activeCompanySlug } = useUserContext()
+
     useEffect(() => {
         loadData()
-    }, [])
+    }, [activeCompanySlug])
     // Calculate Carton CBM for item
     const getCartonCbm = (item: PurchaseItem) => {
         if (item.carton_length && item.carton_width && item.carton_height) {
@@ -182,6 +186,7 @@ export function CatalogExplorer() {
     }
 
     const handleOpenCreate = () => {
+        setIsCustomNcm(false)
         setEditingProduct({
             product_name: "",
             ncm_code: "",
@@ -207,6 +212,7 @@ export function CatalogExplorer() {
     }
 
     const handleOpenEdit = (product: PurchaseItem) => {
+        setIsCustomNcm(false)
         setEditingProduct({ ...product })
         setIsSheetOpen(true)
     }
@@ -597,13 +603,70 @@ export function CatalogExplorer() {
 
                                     <div className="grid grid-cols-3 gap-3">
                                         <div className="col-span-1 space-y-1">
-                                            <Label className="text-xs font-semibold text-foreground">NCM *</Label>
-                                            <Input 
-                                                value={editingProduct.ncm_code || ""} 
-                                                onChange={(e) => setEditingProduct({ ...editingProduct, ncm_code: e.target.value })}
-                                                placeholder="Ex: 85167920"
-                                                className="h-8 text-xs bg-background border-border font-mono font-bold"
-                                            />
+                                            <div className="flex items-center justify-between">
+                                                <Label className="text-xs font-semibold text-foreground">NCM *</Label>
+                                                {isCustomNcm ? (
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => setIsCustomNcm(false)}
+                                                        className="text-[10px] text-primary hover:underline cursor-pointer"
+                                                    >
+                                                        Selecionar
+                                                    </button>
+                                                ) : (
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => setIsCustomNcm(true)}
+                                                        className="text-[10px] text-muted-foreground hover:text-foreground cursor-pointer"
+                                                        title="Digitar NCM manualmente"
+                                                    >
+                                                        Digitar
+                                                    </button>
+                                                )}
+                                            </div>
+                                            {isCustomNcm ? (
+                                                <Input 
+                                                    value={editingProduct.ncm_code || ""} 
+                                                    onChange={(e) => setEditingProduct({ ...editingProduct, ncm_code: e.target.value })}
+                                                    placeholder="Ex: 85167920"
+                                                    className="h-8 text-xs bg-background border-border font-mono font-bold"
+                                                    autoFocus
+                                                />
+                                            ) : (
+                                                <select
+                                                    value={editingProduct.ncm_code || ""}
+                                                    onChange={(e) => {
+                                                        if (e.target.value === "__custom__") {
+                                                            setIsCustomNcm(true)
+                                                        } else {
+                                                            setEditingProduct({ ...editingProduct, ncm_code: e.target.value })
+                                                        }
+                                                    }}
+                                                    className="flex h-8 w-full rounded-md border border-border bg-background px-2.5 text-xs outline-none cursor-pointer font-medium font-mono font-bold"
+                                                >
+                                                    <option value="">Selecione o NCM...</option>
+                                                    {ncms.map(n => (
+                                                        <option key={n.id} value={n.ncm_code}>
+                                                            {n.ncm_code} {n.description ? `— ${n.description}` : ""}
+                                                        </option>
+                                                    ))}
+                                                    {editingProduct.ncm_code && !ncms.some(n => n.ncm_code === editingProduct.ncm_code) && (
+                                                        <option value={editingProduct.ncm_code}>
+                                                            {editingProduct.ncm_code} (Atual)
+                                                        </option>
+                                                    )}
+                                                    <option value="__custom__">+ Digitar outro NCM...</option>
+                                                </select>
+                                            )}
+                                            {(() => {
+                                                const matchedNcm = ncms.find(n => n.ncm_code === editingProduct.ncm_code)
+                                                if (!matchedNcm) return null
+                                                return (
+                                                    <span className="text-[10px] text-muted-foreground block truncate" title={matchedNcm.description || ""}>
+                                                        {matchedNcm.description ? `${matchedNcm.description} • ` : ""}II: {(matchedNcm.ii_rate * 100).toFixed(0)}%
+                                                    </span>
+                                                )
+                                            })()}
                                         </div>
                                         <div className="col-span-2 space-y-1">
                                             <Label className="text-xs font-semibold text-foreground">URL da Imagem / Foto</Label>
