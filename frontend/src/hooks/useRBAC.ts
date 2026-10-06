@@ -49,6 +49,7 @@ function checkCapabilityPermission(
 
     case PERMISSIONS.PAGE_SALES_GOALS:
       return (
+        capabilities.has('sales.view') ||
         capabilities.has('sales.goals_manage') ||
         capabilities.has('sales.goals_activity') ||
         capabilities.has('sales.manage')
@@ -63,6 +64,7 @@ function checkCapabilityPermission(
 
     case PERMISSIONS.PAGE_SALES_SOP:
       return (
+        capabilities.has('sales.view') ||
         capabilities.has('sales.sop_manage') ||
         capabilities.has('sales.sop_export') ||
         capabilities.has('procurement.sync_sop')
@@ -101,6 +103,7 @@ function checkCapabilityPermission(
 
     case PERMISSIONS.PAGE_FINANCE_MARKETPLACE:
       return (
+        capabilities.has('finance.view') ||
         capabilities.has('finance.marketplace_manage') ||
         capabilities.has('finance.marketplace_confirm') ||
         capabilities.has('finance.manage')
@@ -108,6 +111,8 @@ function checkCapabilityPermission(
 
     case PERMISSIONS.PAGE_FINANCE_LISALOG:
       return (
+        capabilities.has('finance.view') ||
+        capabilities.has('operations.view') ||
         capabilities.has('finance.lisalog_manage') ||
         capabilities.has('finance.lisalog_export') ||
         capabilities.has('operations.manage_labels') ||
