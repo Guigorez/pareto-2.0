@@ -3,7 +3,7 @@
 import { memo, Fragment, useEffect, useMemo, useState } from 'react'
 import { format } from 'date-fns'
 import { ptBR } from 'date-fns/locale'
-import { ChevronDown, ChevronUp, Loader2 } from 'lucide-react'
+import { ChevronDown, ChevronUp, Loader2, X } from 'lucide-react'
 
 import { useSyncStatus } from '@/hooks/use-sales'
 import { formatCurrencyWithCents, formatNumber, cn } from '@/lib/utils'
@@ -29,6 +29,8 @@ interface SalesProductsTableProps {
     products: ProductPerformance[]
     startDate: Date
     isUpdating?: boolean
+    productSearch?: string
+    onProductSearchChange?: (value: string) => void
 }
 
 function getProductSortValue(product: ProductPerformance, key: ProductSortKey): string | number {
@@ -89,8 +91,20 @@ export const SalesProductsTable = memo(function SalesProductsTable({
     products,
     startDate,
     isUpdating = false,
+    productSearch: controlledSearch,
+    onProductSearchChange,
 }: SalesProductsTableProps) {
-    const [productSearch, setProductSearch] = useState('')
+    const [internalSearch, setInternalSearch] = useState('')
+    const isControlled = controlledSearch !== undefined
+    const productSearch = isControlled ? controlledSearch : internalSearch
+
+    const setProductSearch = (value: string) => {
+        if (!isControlled) {
+            setInternalSearch(value)
+        }
+        onProductSearchChange?.(value)
+    }
+
     const [expandedSku, setExpandedSku] = useState<string | null>(null)
     const [sortConfig, setSortConfig] = useState<{ key: ProductSortKey; direction: 'asc' | 'desc' }>({
         key: 'total_revenue',
@@ -102,11 +116,22 @@ export const SalesProductsTable = memo(function SalesProductsTable({
     const filteredAndSortedProducts = useMemo(() => {
         let list = [...products]
         if (productSearch.trim()) {
-            const query = productSearch.toLowerCase().trim()
-            list = list.filter((product) =>
-                product.product_name?.toLowerCase().includes(query) ||
-                product.product_sku?.toLowerCase().includes(query),
-            )
+            const tokens = productSearch
+                .normalize('NFD')
+                .replace(/[\u0300-\u036f]/g, '')
+                .toLowerCase()
+                .trim()
+                .split(/\s+/)
+                .filter(Boolean)
+
+            list = list.filter((product) => {
+                const target = `${product.product_name || ''} ${product.product_sku || ''}`
+                    .normalize('NFD')
+                    .replace(/[\u0300-\u036f]/g, '')
+                    .toLowerCase()
+
+                return tokens.every((token) => target.includes(token))
+            })
         }
 
         return list.sort((a, b) => {
@@ -162,7 +187,7 @@ export const SalesProductsTable = memo(function SalesProductsTable({
             </div>
 
             <div className="p-4 border-b border-border bg-card flex items-center justify-between gap-4">
-                <div className="w-full max-w-xs sm:max-w-sm">
+                <div className="w-full max-w-xs sm:max-w-sm relative">
                     <Input
                         placeholder="Filtrar produtos..."
                         value={productSearch}
@@ -170,8 +195,21 @@ export const SalesProductsTable = memo(function SalesProductsTable({
                             setProductSearch(event.target.value)
                             setCurrentPage(1)
                         }}
-                        className="h-10 sm:h-8 px-3 text-xs bg-card border border-border rounded-lg placeholder:text-muted-foreground text-foreground shadow-none"
+                        className="h-10 sm:h-8 pl-3 pr-8 text-xs bg-card border border-border rounded-lg placeholder:text-muted-foreground text-foreground shadow-none"
                     />
+                    {productSearch && (
+                        <button
+                            type="button"
+                            onClick={() => {
+                                setProductSearch('')
+                                setCurrentPage(1)
+                            }}
+                            className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground p-0.5 rounded transition-colors"
+                            title="Limpar filtro"
+                        >
+                            <X className="w-3.5 h-3.5" />
+                        </button>
+                    )}
                 </div>
             </div>
 

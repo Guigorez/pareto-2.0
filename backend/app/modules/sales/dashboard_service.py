@@ -9,6 +9,7 @@ Supports:
 4. Thread-safe in-memory caching with TTLCache.
 """
 
+import json
 from datetime import date, datetime, timedelta
 from typing import Any, Dict, List, Optional, Tuple, Union
 
@@ -17,7 +18,7 @@ from sqlmodel import Session
 import structlog
 
 from app.core.cache import TTLCache
-from app.modules.sales.analytics_service import AnalyticsService
+from app.modules.sales.analytics_service import AnalyticsService, _normalize_search_text
 from app.modules.sales.models import DailySummary, Sale
 from app.modules.sales.schemas import (
     ChannelPerformance,
@@ -52,11 +53,13 @@ class DashboardService:
         include_month: bool,
         previous_start: Optional[date],
         previous_end: Optional[date],
+        product_search: Optional[str] = None,
     ) -> str:
+        prod_suffix = f":prod={product_search.strip().lower()}" if product_search and product_search.strip() else ""
         return (
             f"dash:{company_id}:{start_date}:{end_date}:"
             f"p={include_products}:prev={include_previous}:m={include_month}:"
-            f"ps={previous_start}:pe={previous_end}"
+            f"ps={previous_start}:pe={previous_end}{prod_suffix}"
         )
 
     @staticmethod
@@ -228,27 +231,152 @@ class DashboardService:
         return kpis, kpi_series, channel_performance
 
     @classmethod
+    def _filter_sales_by_product(
+        cls,
+        session: Session,
+        sales: List[Sale],
+        company_id: int,
+        search_tokens: List[str],
+        inv_costs: Optional[Dict[str, float]] = None,
+        sku_to_material_id: Optional[Dict[str, str]] = None,
+    ) -> List[Sale]:
+        """
+        Filters sales keeping only those that contain items matching search_tokens.
+        For matched sales, returns a modified Sale instance with proportional revenue,
+        cost, quantity, and filtered item list.
+        """
+        if not sales or not search_tokens:
+            return sales
+
+        sale_ids = [s.id for s in sales if s.id is not None]
+        sale_items_map = AnalyticsService._get_sale_items_map(session, sale_ids, company_id)
+
+        filtered_sales: List[Sale] = []
+        for sale in sales:
+            sale_item_rows = sale_items_map.get(sale.id or 0, [])
+            use_raw = not sale_item_rows
+            items_to_iter = AnalyticsService._parse_sale_items(sale) if use_raw else sale_item_rows
+
+            if not items_to_iter:
+                continue
+
+            item_totals: List[float] = []
+            for item in items_to_iter:
+                if use_raw:
+                    t = float(item.get("total") or 0) or (
+                        float(item.get("price") or 0) * float(item.get("quantity") or 0)
+                    )
+                else:
+                    t = float(item.price or 0) * float(item.quantity or 0)
+                item_totals.append(t)
+
+            items_revenue_sum = sum(item_totals) or 1.0
+
+            matching_items: List[Dict[str, Any]] = []
+            matching_revenue_sum = 0.0
+            matching_qty = 0
+            matching_cost = 0.0
+
+            for idx, item in enumerate(items_to_iter):
+                if use_raw:
+                    name = (item.get("name") or "Produto Desconhecido").strip()
+                    raw_code = str(item.get("code") or "").strip()
+                    qty = float(item.get("quantity") or 0)
+                    cost_fb = float(item.get("cost_price") or item.get("cost") or 0)
+                    price = float(item.get("price") or 0)
+                else:
+                    name = (item.name or "Produto Desconhecido").strip()
+                    raw_code = str(item.code or "").strip()
+                    qty = float(item.quantity or 0)
+                    cost_fb = float(item.cost or 0)
+                    price = float(item.price or 0)
+
+                code = sku_to_material_id.get(raw_code, raw_code) if sku_to_material_id else raw_code
+
+                item_search_str = f"{name} {code} {raw_code}"
+                norm_item = _normalize_search_text(item_search_str)
+
+                if all(token in norm_item for token in search_tokens):
+                    item_rev = item_totals[idx]
+                    matching_revenue_sum += item_rev
+                    matching_qty += int(qty)
+
+                    unit_cost = None
+                    if inv_costs:
+                        unit_cost = inv_costs.get(code)
+                        if unit_cost is None:
+                            unit_cost = inv_costs.get(raw_code)
+                    if unit_cost is None:
+                        unit_cost = cost_fb
+                    matching_cost += unit_cost * qty
+
+                    matching_items.append({
+                        "code": raw_code or code,
+                        "name": name,
+                        "quantity": qty,
+                        "price": price,
+                        "cost": unit_cost,
+                        "total": item_rev,
+                    })
+
+            if not matching_items:
+                continue
+
+            ratio = (matching_revenue_sum / items_revenue_sum) if items_revenue_sum > 0 else 1.0
+            ratio = max(0.0, min(1.0, ratio))
+
+            filtered_sale = Sale(
+                id=sale.id,
+                company_id=sale.company_id,
+                erp_order_id=sale.erp_order_id,
+                issue_date=sale.issue_date,
+                order_hour=sale.order_hour,
+                total_value=round(sale.total_value * ratio, 2),
+                total_cost=round(matching_cost, 2),
+                channel=sale.channel,
+                status=sale.status,
+                items_count=max(1, matching_qty),
+                items=json.dumps(matching_items),
+                uf=sale.uf,
+                city=sale.city,
+                gender=sale.gender,
+                freight_value=round((sale.freight_value or 0.0) * ratio, 2),
+                difal_amount=round((sale.difal_amount or 0.0) * ratio, 2) if sale.difal_amount is not None else None,
+                real_freight=round((sale.real_freight or 0.0) * ratio, 2) if sale.real_freight is not None else None,
+                marketplace_order_id=sale.marketplace_order_id,
+                consolidated_at=sale.consolidated_at,
+                real_ads_cost=round((sale.real_ads_cost or 0.0) * ratio, 2) if sale.real_ads_cost is not None else None,
+                ads_consolidated_at=sale.ads_consolidated_at,
+                synced_at=sale.synced_at,
+            )
+            filtered_sales.append(filtered_sale)
+
+        return filtered_sales
+
+    @classmethod
     def _calculate_lightweight_period(
         cls,
         session: Session,
         company_id: int,
         start_date: date,
         end_date: date,
+        product_search: Optional[str] = None,
     ) -> DashboardComparison:
         """
         Calculates KPIs, series, and channel breakdown for a comparative period.
-        Tries DailySummary first; falls back to Sale table if needed.
+        Tries DailySummary first when no product_search is given; falls back to Sale table if needed.
         """
-        summary_result = cls._calculate_from_daily_summary(
-            session, company_id, start_date, end_date
-        )
-        if summary_result is not None:
-            kpis, kpi_series, channel_performance = summary_result
-            return DashboardComparison(
-                kpis=kpis,
-                kpi_series=kpi_series,
-                channel_performance=channel_performance,
+        if not product_search or not product_search.strip():
+            summary_result = cls._calculate_from_daily_summary(
+                session, company_id, start_date, end_date
             )
+            if summary_result is not None:
+                kpis, kpi_series, channel_performance = summary_result
+                return DashboardComparison(
+                    kpis=kpis,
+                    kpi_series=kpi_series,
+                    channel_performance=channel_performance,
+                )
 
         # Fallback to Sale table
         sales_data = AnalyticsService.get_sales_by_period(
@@ -262,16 +390,48 @@ class DashboardService:
         )
 
         inventory_indexes = AnalyticsService._get_inventory_indexes(session, company_id)
-        inv_costs, _ = inventory_indexes
-        current_sale_costs = SalesAnalyticsService.calculate_sale_costs(sales_data, inv_costs)
+        inv_costs, sku_to_material_id = inventory_indexes
+
+        search_tokens = (
+            _normalize_search_text(product_search).split()
+            if product_search and product_search.strip()
+            else None
+        )
+
+        if search_tokens:
+            filtered_sales = cls._filter_sales_by_product(
+                session=session,
+                sales=sales_data,
+                company_id=company_id,
+                search_tokens=search_tokens,
+                inv_costs=inv_costs,
+                sku_to_material_id=sku_to_material_id,
+            )
+            filtered_series_sales = (
+                filtered_sales
+                if series_sales_data is sales_data
+                else cls._filter_sales_by_product(
+                    session=session,
+                    sales=series_sales_data,
+                    company_id=company_id,
+                    search_tokens=search_tokens,
+                    inv_costs=inv_costs,
+                    sku_to_material_id=sku_to_material_id,
+                )
+            )
+        else:
+            filtered_sales = sales_data
+            filtered_series_sales = series_sales_data
+
+        current_sale_costs = SalesAnalyticsService.calculate_sale_costs(filtered_sales, inv_costs)
         series_sale_costs = (
             current_sale_costs
-            if series_sales_data is sales_data
-            else SalesAnalyticsService.calculate_sale_costs(series_sales_data, inv_costs)
+            if filtered_series_sales is filtered_sales
+            else SalesAnalyticsService.calculate_sale_costs(filtered_series_sales, inv_costs)
         )
 
         kpi_series = SalesAnalyticsService.build_kpi_series(
-            series_sales_data,
+            filtered_series_sales,
             series_start,
             end_date,
             inventory_costs=inv_costs,
@@ -279,7 +439,7 @@ class DashboardService:
         )
 
         metrics = SalesAnalyticsService.get_dashboard_metrics(
-            sales_data,
+            filtered_sales,
             top_products_data=[],
             kpi_series=kpi_series,
             inventory_costs=inv_costs,
@@ -304,6 +464,7 @@ class DashboardService:
         include_month: bool = False,
         previous_start: Optional[date] = None,
         previous_end: Optional[date] = None,
+        product_search: Optional[str] = None,
     ) -> DashboardResponse:
         """
         Main entry point for Sales Dashboard calculation.
@@ -323,6 +484,7 @@ class DashboardService:
             include_month,
             previous_start,
             previous_end,
+            product_search=product_search,
         )
 
         cached_response = _dashboard_cache.get(cache_key)
@@ -335,7 +497,8 @@ class DashboardService:
         applied_ads_percent = float(configs.get("ads_percent", 0.0) or 0.0)
 
         # 1. Primary Period Calculation
-        if not include_products:
+        has_product_search = bool(product_search and product_search.strip())
+        if not include_products and not has_product_search:
             primary_comp = cls._calculate_lightweight_period(
                 session, company_id, start_date, end_date
             )
@@ -351,7 +514,7 @@ class DashboardService:
                 cached=False,
             )
         else:
-            # Full products path
+            # Full products path (or filtered by product_search)
             series_start = start_date if start_date != end_date else end_date - timedelta(days=6)
             sales_data = AnalyticsService.get_sales_by_period(
                 session, start_date, end_date, company_id
@@ -365,16 +528,48 @@ class DashboardService:
             )
 
             inventory_indexes = AnalyticsService._get_inventory_indexes(session, company_id)
-            inv_costs, _ = inventory_indexes
-            current_sale_costs = SalesAnalyticsService.calculate_sale_costs(sales_data, inv_costs)
+            inv_costs, sku_to_material_id = inventory_indexes
+
+            search_tokens = (
+                _normalize_search_text(product_search).split()
+                if has_product_search
+                else None
+            )
+
+            if search_tokens:
+                filtered_sales = cls._filter_sales_by_product(
+                    session=session,
+                    sales=sales_data,
+                    company_id=company_id,
+                    search_tokens=search_tokens,
+                    inv_costs=inv_costs,
+                    sku_to_material_id=sku_to_material_id,
+                )
+                filtered_series_sales = (
+                    filtered_sales
+                    if series_sales_data is sales_data
+                    else cls._filter_sales_by_product(
+                        session=session,
+                        sales=series_sales_data,
+                        company_id=company_id,
+                        search_tokens=search_tokens,
+                        inv_costs=inv_costs,
+                        sku_to_material_id=sku_to_material_id,
+                    )
+                )
+            else:
+                filtered_sales = sales_data
+                filtered_series_sales = series_sales_data
+
+            current_sale_costs = SalesAnalyticsService.calculate_sale_costs(filtered_sales, inv_costs)
             series_sale_costs = (
                 current_sale_costs
-                if series_sales_data is sales_data
-                else SalesAnalyticsService.calculate_sale_costs(series_sales_data, inv_costs)
+                if filtered_series_sales is filtered_sales
+                else SalesAnalyticsService.calculate_sale_costs(filtered_series_sales, inv_costs)
             )
 
             kpi_series = SalesAnalyticsService.build_kpi_series(
-                series_sales_data,
+                filtered_series_sales,
                 series_start,
                 end_date,
                 inventory_costs=inv_costs,
@@ -389,8 +584,9 @@ class DashboardService:
                     company_id=company_id,
                     top_n=1000,
                     exclude_air_fryer=False,
-                    sales_data=sales_data,
+                    sales_data=filtered_sales,
                     inventory_indexes=inventory_indexes,
+                    product_search=product_search,
                 )
             )
             top_products_dicts = [
@@ -398,7 +594,7 @@ class DashboardService:
             ]
 
             metrics = SalesAnalyticsService.get_dashboard_metrics(
-                sales_data,
+                filtered_sales,
                 top_products_dicts,
                 kpi_series,
                 total_revenue_override=total_rev_items,
@@ -424,13 +620,13 @@ class DashboardService:
                 start_date, end_date, previous_start, previous_end
             )
             response.previous = cls._calculate_lightweight_period(
-                session, company_id, prev_s, prev_e
+                session, company_id, prev_s, prev_e, product_search=product_search
             )
 
         if include_month:
             month_s, month_e = cls._resolve_current_month_range(end_date)
             response.current_month = cls._calculate_lightweight_period(
-                session, company_id, month_s, month_e
+                session, company_id, month_s, month_e, product_search=product_search
             )
 
         # Cache decision: 24h for past closed periods, 300s for today/current

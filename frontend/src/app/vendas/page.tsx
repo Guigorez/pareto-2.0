@@ -12,6 +12,7 @@ import { SalesKpiGrid } from "@/components/modules/sales/SalesKpiGrid"
 import { SalesProductsTable } from "@/components/modules/sales/SalesProductsTable"
 import { useThemeCustomizer } from "@/providers/ThemeCustomizerProvider"
 import { useSandbox } from "@/providers/SandboxProvider"
+import { useDebounce } from "@/hooks/use-debounce"
 import { buildSalesChartSeries } from "@/lib/sales-chart-series"
 import { cn } from "@/lib/utils"
 
@@ -66,6 +67,10 @@ export default function SalesPage() {
     const [activeCalendarTab, setActiveCalendarTab] = useState<"primary" | "compare">("primary")
     const [presetSearchTerm, setPresetSearchTerm] = useState("")
     const [isMobileViewport, setIsMobileViewport] = useState(false)
+
+    // Product Search Filter State
+    const [productSearch, setProductSearch] = useState("")
+    const debouncedProductSearch = useDebounce(productSearch, 350)
 
     // Chart Visibility State
     const [visibleCharts, setVisibleCharts] = useState<VisibleChartsState>({
@@ -159,6 +164,7 @@ export default function SalesPage() {
             prevStartDate,
             prevEndDate,
             includeMonth: shouldFetchMonthData,
+            productSearch: debouncedProductSearch,
         })
 
     // Export Handlers
@@ -194,9 +200,12 @@ export default function SalesPage() {
     const avgOrdersPerDay = currentOrders / diffDays
 
     const firstCardSubtitle = useMemo(() => {
-        if (dateFilter === "hoje" || dateFilter === "ontem") return ""
-        return `${diffDays} ${diffDays === 1 ? "dia" : "dias"} selecionados`
-    }, [dateFilter, diffDays])
+        const productTag = debouncedProductSearch ? " • Filtrado por produto" : ""
+        if (dateFilter === "hoje" || dateFilter === "ontem") {
+            return debouncedProductSearch ? "Filtrado por produto" : ""
+        }
+        return `${diffDays} ${diffDays === 1 ? "dia" : "dias"} selecionados${productTag}`
+    }, [dateFilter, diffDays, debouncedProductSearch])
 
     // Chart Series
     const chartSeries = useMemo(() => {
@@ -422,6 +431,8 @@ export default function SalesPage() {
                             products={data.top_products || []}
                             startDate={startDate}
                             isUpdating={isUpdating}
+                            productSearch={productSearch}
+                            onProductSearchChange={setProductSearch}
                         />
                     </div>
 

@@ -164,3 +164,147 @@ def test_dashboard_cache_stores_and_retrieves_past_periods() -> None:
     finally:
         AnalyticsService.clear_cache()
 
+
+def test_normalize_search_text() -> None:
+    from app.modules.sales.analytics_service import _normalize_search_text
+
+    assert _normalize_search_text("Fritadeira Elétrica 12 Litros") == "fritadeira eletrica 12 litros"
+    assert _normalize_search_text("  FRIT-12L-PT  ") == "frit-12l-pt"
+    assert _normalize_search_text("Copo Térmico & Inox") == "copo termico & inox"
+    assert _normalize_search_text("") == ""
+
+
+def test_filter_sales_by_product_calculates_proportional_metrics() -> None:
+    import json
+    from app.modules.sales.dashboard_service import DashboardService
+    from app.modules.sales.models import Sale
+
+    # Order with two items: Fritadeira (400) + Copo (100) = 500 total
+    sale = Sale(
+        id=10,
+        company_id=1,
+        erp_order_id=1001,
+        issue_date=date(2026, 3, 10),
+        total_value=500.0,
+        total_cost=200.0,
+        channel="Mercado Livre",
+        status="Aprovado",
+        items_count=2,
+        items=json.dumps([
+            {
+                "code": "FRIT-12L",
+                "name": "Fritadeira Elétrica Air Fryer 12 Litros Inox",
+                "quantity": 1,
+                "price": 400.0,
+                "total": 400.0,
+                "cost": 150.0,
+            },
+            {
+                "code": "COPO-01",
+                "name": "Copo Térmico 500ml",
+                "quantity": 1,
+                "price": 100.0,
+                "total": 100.0,
+                "cost": 50.0,
+            },
+        ]),
+        city="São Paulo",
+        uf="SP",
+        difal_amount=20.0,
+        real_freight=30.0,
+    )
+
+    session = _AdsSession([])  # Empty sale_items_map fallback to JSON
+    tokens = ["fritadeira", "12", "litros"]
+    filtered = DashboardService._filter_sales_by_product(
+        session=session,
+        sales=[sale],
+        company_id=1,
+        search_tokens=tokens,
+        inv_costs={"FRIT-12L": 150.0},
+    )
+
+    assert len(filtered) == 1
+    f_sale = filtered[0]
+    assert f_sale.id == 10
+    # 400/500 ratio = 0.8 => 500 * 0.8 = 400.0
+    assert f_sale.total_value == 400.0
+    assert f_sale.items_count == 1
+    assert f_sale.total_cost == 150.0
+    assert f_sale.difal_amount == 16.0  # 20 * 0.8
+    assert f_sale.real_freight == 24.0  # 30 * 0.8
+
+    # Items array contains ONLY the matched item
+    parsed_items = json.loads(f_sale.items)
+    assert len(parsed_items) == 1
+    assert parsed_items[0]["code"] == "FRIT-12L"
+
+
+def test_filter_sales_by_product_excludes_non_matching_orders() -> None:
+    import json
+    from app.modules.sales.dashboard_service import DashboardService
+    from app.modules.sales.models import Sale
+
+    sale = Sale(
+        id=20,
+        company_id=1,
+        erp_order_id=1002,
+        issue_date=date(2026, 3, 11),
+        total_value=80.0,
+        total_cost=30.0,
+        channel="Shopee",
+        status="Aprovado",
+        items_count=1,
+        items=json.dumps([
+            {
+                "code": "COPO-01",
+                "name": "Copo Térmico 500ml",
+                "quantity": 1,
+                "price": 80.0,
+                "total": 80.0,
+            }
+        ]),
+    )
+
+    session = _AdsSession([])
+    tokens = ["fritadeira"]
+    filtered = DashboardService._filter_sales_by_product(
+        session=session,
+        sales=[sale],
+        company_id=1,
+        search_tokens=tokens,
+    )
+
+    assert len(filtered) == 0
+
+
+def test_dashboard_cache_key_includes_product_search() -> None:
+    from app.modules.sales.dashboard_service import DashboardService
+
+    key_unfiltered = DashboardService._build_cache_key(
+        company_id=1,
+        start_date=date(2026, 3, 1),
+        end_date=date(2026, 3, 10),
+        include_products=True,
+        include_previous=False,
+        include_month=False,
+        previous_start=None,
+        previous_end=None,
+    )
+
+    key_filtered = DashboardService._build_cache_key(
+        company_id=1,
+        start_date=date(2026, 3, 1),
+        end_date=date(2026, 3, 10),
+        include_products=True,
+        include_previous=False,
+        include_month=False,
+        previous_start=None,
+        previous_end=None,
+        product_search="Fritadeira 12L",
+    )
+
+    assert key_unfiltered != key_filtered
+    assert ":prod=fritadeira 12l" in key_filtered
+
+

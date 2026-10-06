@@ -229,6 +229,7 @@ def get_sales_dashboard(
     request: Request,
     start_date: Optional[date] = Query(None),
     end_date: Optional[date] = Query(None),
+    product_search: Optional[str] = Query(None, description="Filtro de busca por nome ou SKU do produto para recalcular o dashboard"),
     include_products: bool = Query(True, description="Se False, retorna apenas KPIs e séries sem processar lista de produtos (modo leve/comparativo)"),
     include_previous: bool = Query(False, description="Incluir dados comparativos do período anterior"),
     include_month: bool = Query(False, description="Incluir dados comparativos do mês calendário atual"),
@@ -237,7 +238,7 @@ def get_sales_dashboard(
     session: Session = Depends(get_tenant_db_sync),
 ):
     """
-    Retorna KPIs e métricas do Dashboard de Vendas com suporte a multi-período unificado.
+    Retorna KPIs e métricas do Dashboard de Vendas com suporte a multi-período unificado e filtro por produto.
     """
     company_id = request.state.company["id"]
     from app.modules.sales.dashboard_service import DashboardService
@@ -253,6 +254,7 @@ def get_sales_dashboard(
             include_month=include_month,
             previous_start=previous_start,
             previous_end=previous_end,
+            product_search=product_search,
         )
     except Exception:
         log.exception(
@@ -260,6 +262,7 @@ def get_sales_dashboard(
             company_id=company_id,
             start_date=str(start_date),
             end_date=str(end_date),
+            product_search=product_search,
         )
         raise
 

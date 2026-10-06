@@ -35,8 +35,10 @@ function CustomLineTooltip({
 }) {
     if (!active || !payload?.length) return null
 
+    const dataPoint = payload[0]?.payload
+    const headerDate = dataPoint?.fullDateLabel || dataPoint?.formattedDate || String(label)
+
     if (isComparing) {
-        const dataPoint = payload[0]?.payload
         const revenue = dataPoint?.revenue ?? 0
         const orders = dataPoint?.orders ?? 0
         const comparedRevenue = dataPoint?.compareRevenue ?? 0
@@ -49,7 +51,7 @@ function CustomLineTooltip({
         return (
             <div className="bg-card border border-border text-foreground rounded-lg p-3 shadow-xl text-xs min-w-[230px]">
                 <div className="flex items-center justify-between pb-1.5 border-b border-border mb-2">
-                    <span className="text-muted-foreground text-[11px] font-mono">{label}</span>
+                    <span className="text-muted-foreground text-[11px] font-mono">{headerDate}</span>
                     <span className={cn("text-[10px] font-bold px-1.5 py-0.5 rounded", isPositive ? "bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-400" : "bg-rose-50 text-rose-700 dark:bg-rose-950/40 dark:text-rose-400")}>
                         {differencePercent >= 0 ? '+' : ''}{differencePercent.toFixed(1)}%
                     </span>
@@ -78,8 +80,8 @@ function CustomLineTooltip({
     const orders = Number(payload.find(item => item.dataKey === 'orders')?.value ?? 0)
 
     return (
-        <div className="bg-card border border-border text-foreground rounded-lg p-3 text-xs min-w-[180px]">
-            <p className="text-muted-foreground text-[11px] font-mono mb-1">{label}</p>
+        <div className="bg-card border border-border text-foreground rounded-lg p-3 text-xs min-w-[190px] shadow-lg">
+            <p className="text-muted-foreground text-[11px] font-mono mb-1">{headerDate}</p>
             <p className="font-bold text-sm" style={{ color: primaryColor }}>
                 Faturamento: {formatCurrency(revenue)}
             </p>
@@ -107,6 +109,12 @@ export const SalesTrendChart = memo(function SalesTrendChart({
 }: SalesTrendChartProps) {
     const primaryColor = chartPalette?.[0] || "var(--chart-1)"
     const secondaryColor = chartPalette?.[1] || chartPalette?.[2] || "var(--chart-2)"
+
+    // When chart has more than 31 points (e.g. > 1 month, 1 year, 2 years), hide SVG dots
+    // to prevent overlapping "blob" / thick black line artifact. Active dot is shown on hover.
+    const isDense = chartSeries.length > 31
+    const strokeWidth = chartSeries.length > 120 ? 1.75 : 2.5
+    const dotProp = isDense ? false : { fill: primaryColor, r: 3 }
 
     return (
         <div className={cn("flex flex-col justify-between border border-border rounded-lg bg-card overflow-hidden min-w-0 w-full mb-6 relative transition-colors duration-200", isUpdating && "border-primary/30 shadow-xs")}>
@@ -162,11 +170,17 @@ export const SalesTrendChart = memo(function SalesTrendChart({
                         <LineChart data={chartSeries} margin={{ top: 10, left: 0, right: 0, bottom: 0 }}>
                             <CartesianGrid vertical={false} strokeDasharray="3 3" stroke="var(--border)" opacity={0.6} />
                             <XAxis
-                                dataKey="formattedDate"
+                                dataKey="date"
                                 axisLine={false}
                                 tickLine={false}
                                 tick={{ fill: 'var(--muted-foreground)', fontSize: 11, fontFamily: 'monospace' }}
                                 dy={8}
+                                minTickGap={32}
+                                interval="preserveStartEnd"
+                                tickFormatter={(dateVal) => {
+                                    const point = chartSeries.find((p) => p.date === dateVal)
+                                    return point?.formattedDate || dateVal
+                                }}
                             />
                             <YAxis
                                 yAxisId="revenue"
@@ -188,13 +202,51 @@ export const SalesTrendChart = memo(function SalesTrendChart({
                             />
                             {isComparing ? (
                                 <>
-                                    <Line yAxisId="revenue" type="monotone" dataKey="revenue" name="Faturamento Atual" stroke={primaryColor} strokeWidth={2.5} dot={{ fill: primaryColor, r: 3 }} activeDot={{ r: 5 }} />
-                                    <Line yAxisId="revenue" type="monotone" dataKey="compareRevenue" name="Faturamento Comparado" stroke="#a1a1aa" strokeWidth={2} strokeDasharray="4 4" dot={{ fill: "#a1a1aa", r: 2.5 }} activeDot={{ r: 4 }} />
+                                    <Line
+                                        yAxisId="revenue"
+                                        type="monotone"
+                                        dataKey="revenue"
+                                        name="Faturamento Atual"
+                                        stroke={primaryColor}
+                                        strokeWidth={strokeWidth}
+                                        dot={dotProp}
+                                        activeDot={{ r: 5 }}
+                                    />
+                                    <Line
+                                        yAxisId="revenue"
+                                        type="monotone"
+                                        dataKey="compareRevenue"
+                                        name="Faturamento Comparado"
+                                        stroke="#a1a1aa"
+                                        strokeWidth={strokeWidth}
+                                        strokeDasharray="4 4"
+                                        dot={isDense ? false : { fill: "#a1a1aa", r: 2.5 }}
+                                        activeDot={{ r: 4 }}
+                                    />
                                 </>
                             ) : (
                                 <>
-                                    <Line yAxisId="revenue" type="monotone" dataKey="revenue" name="Faturamento" stroke={primaryColor} strokeWidth={2.5} dot={{ fill: primaryColor, r: 3 }} activeDot={{ r: 5 }} />
-                                    <Line yAxisId="orders" type="monotone" dataKey="orders" name="Pedidos" stroke={secondaryColor} strokeWidth={2} strokeDasharray="4 4" dot={false} activeDot={{ r: 4 }} />
+                                    <Line
+                                        yAxisId="revenue"
+                                        type="monotone"
+                                        dataKey="revenue"
+                                        name="Faturamento"
+                                        stroke={primaryColor}
+                                        strokeWidth={strokeWidth}
+                                        dot={dotProp}
+                                        activeDot={{ r: 5 }}
+                                    />
+                                    <Line
+                                        yAxisId="orders"
+                                        type="monotone"
+                                        dataKey="orders"
+                                        name="Pedidos"
+                                        stroke={secondaryColor}
+                                        strokeWidth={2}
+                                        strokeDasharray="4 4"
+                                        dot={false}
+                                        activeDot={{ r: 4 }}
+                                    />
                                 </>
                             )}
                         </LineChart>

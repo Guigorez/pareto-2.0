@@ -34,6 +34,14 @@ from app.modules.sales.analytics_context import AnalyticsContext, get_financial_
 from app.modules.sales.image_cache import register_product_image
 
 
+def _normalize_search_text(text: str) -> str:
+    if not text:
+        return ""
+    decomposed = unicodedata.normalize("NFKD", str(text))
+    without_accents = "".join(c for c in decomposed if not unicodedata.combining(c))
+    return without_accents.lower().strip()
+
+
 class AnalyticsService:
     # Cache em memória (TTL default: 5 min, customizável por entrada)
     _cache: OrderedDict[str, Tuple[float, Any, float]] = OrderedDict()
@@ -380,6 +388,7 @@ class AnalyticsService:
         exclude_air_fryer: bool = False,
         sales_data: Optional[List[Sale]] = None,
         inventory_indexes: Optional[Tuple[Dict[str, float], Dict[str, str]]] = None,
+        product_search: Optional[str] = None,
     ) -> Tuple[List[ProductPerformance], float, float, dict]:
 
         """
@@ -389,7 +398,14 @@ class AnalyticsService:
         """
         # v4 invalidates entries created before image lookup also supported
         # material IDs and multiple stored image URLs.
+        search_tokens = (
+            _normalize_search_text(product_search).split()
+            if product_search and product_search.strip()
+            else None
+        )
         cache_key = f"top_products_v4_{company_id}_{start_date}_{end_date}_{top_n}_{exclude_air_fryer}"
+        if search_tokens:
+            cache_key += f"_ps_{'_'.join(search_tokens)}"
 
         cached_data = AnalyticsService._get_cached(cache_key)
         if cached_data is not None:
@@ -497,6 +513,13 @@ class AnalyticsService:
                 item_cost_fallback = float(item.get("cost_price") or item.get("cost") or 0) if use_raw else float(getattr(item, "cost", 0))
 
                 key = code if code else name
+
+                # Filter by product search tokens if provided
+                if search_tokens:
+                    item_search_str = f"{name} {code} {raw_code}"
+                    norm_item = _normalize_search_text(item_search_str)
+                    if not all(token in norm_item for token in search_tokens):
+                        continue
 
                 # Skip hidden products
                 if key in _hidden_ids:
