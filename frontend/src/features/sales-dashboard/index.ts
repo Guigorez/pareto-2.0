@@ -1,6 +1,7 @@
 export * from "./types"
 export * from "./periods"
 export * from "./preset-search"
+export * from "./date-range-parser"
 export * from "./exports"
 export * from "./use-sales-dashboard"
 export * from "./components/ChannelsCard"

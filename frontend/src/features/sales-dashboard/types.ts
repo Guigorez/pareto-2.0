@@ -45,6 +45,8 @@ export interface DatePresetItem {
     key: string
     from?: Date
     to?: Date
+    description?: string
+    parsed?: boolean
 }
 
 export type ComparisonType =

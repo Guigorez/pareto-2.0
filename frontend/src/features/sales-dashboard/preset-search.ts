@@ -1,4 +1,5 @@
 import {
+    differenceInCalendarDays,
     subDays,
     startOfMonth,
     endOfMonth,
@@ -8,8 +9,9 @@ import {
     endOfYear,
     subYears,
 } from "date-fns"
-import { BASE_DATE_PRESETS } from "./periods"
+import { BASE_DATE_PRESETS, formatDateRange, toLocalDateString } from "./periods"
 import { DatePresetItem } from "./types"
+import { parseDateRangeQuery } from "./date-range-parser"
 
 export const NUMBER_WORDS: Record<string, number> = {
     um: 1,
@@ -68,6 +70,27 @@ export function searchPresets(
 ): DatePresetItem[] {
     const rawTerm = searchTerm.trim()
     if (!rawTerm) return basePresets
+
+    // 0. Interpretação determinística com prioridade exclusiva
+    const parsed = parseDateRangeQuery(rawTerm, referenceDate)
+    if (parsed) {
+        const diffDays = Math.max(1, differenceInCalendarDays(parsed.to, parsed.from) + 1)
+        const description = parsed.kind === "single"
+            ? "Dia interpretado"
+            : `Intervalo interpretado · ${diffDays} ${diffDays === 1 ? "dia" : "dias"}`
+        const startStr = toLocalDateString(parsed.from)
+        const endStr = toLocalDateString(parsed.to)
+        return [
+            {
+                label: formatDateRange(parsed.from, parsed.to),
+                key: `range_${startStr}_${endStr}`,
+                from: parsed.from,
+                to: parsed.to,
+                description,
+                parsed: true,
+            },
+        ]
+    }
 
     const norm = normalizeSearchText(rawTerm)
     const todayDate = new Date(referenceDate)

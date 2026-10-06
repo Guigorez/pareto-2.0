@@ -22,6 +22,7 @@ import {
     ChartsVisibilityMenu,
     ExportMenu,
     DateFilterPopover,
+    DateFilterApplyPayload,
     resolveActiveRange,
     resolveComparisonRange,
     formatDateRange,
@@ -127,6 +128,7 @@ export default function SalesPage() {
         } else {
             setCustomRange(undefined)
         }
+        setPresetSearchTerm("")
         setCalendarOpen(false)
     }
 
@@ -135,6 +137,16 @@ export default function SalesPage() {
         if (range?.from) {
             setDateFilter("custom")
         }
+    }
+
+    const handleApplyFilter = (payload: DateFilterApplyPayload) => {
+        setDateFilter(payload.dateFilter)
+        setCustomRange(payload.customRange)
+        setIsComparing(payload.isComparing)
+        setComparisonType(payload.comparisonType)
+        setCustomCompareRange(payload.customCompareRange)
+        setPresetSearchTerm("")
+        setCalendarOpen(false)
     }
 
     // Unified 1-Request Data Fetching
@@ -198,10 +210,12 @@ export default function SalesPage() {
     }, [data?.kpi_series, previous?.kpi_series, isComparing])
 
     // Channel Pipeline
+    const channelPerformance = data?.channel_performance
+    const totalKpiRevenue = data?.kpis?.total_revenue
     const channelPipelineData = useMemo(() => {
-        if (!data?.channel_performance || data.channel_performance.length === 0) return []
-        const total = data.kpis?.total_revenue || 0
-        return data.channel_performance.map((c, index) => {
+        if (!channelPerformance || channelPerformance.length === 0) return []
+        const total = totalKpiRevenue || 0
+        return channelPerformance.map((c, index) => {
             const share = total > 0 ? (c.revenue / total) * 100 : (c.share_percent || 0)
             const color = chartPalette[index % chartPalette.length]
             return {
@@ -212,18 +226,19 @@ export default function SalesPage() {
                 color,
             }
         })
-    }, [data?.channel_performance, data?.kpis?.total_revenue, chartPalette])
+    }, [channelPerformance, totalKpiRevenue, chartPalette])
 
     // Location Pipeline
+    const cityPerformance = data?.city_performance
     const locationPipelineData = useMemo(() => {
-        if (!data?.city_performance || data.city_performance.length === 0) {
+        if (!cityPerformance || cityPerformance.length === 0) {
             return { stateSegments: [], cityItems: [] }
         }
 
-        const totalCityRev = data.city_performance.reduce((acc, c) => acc + (c.revenue || 0), 0)
+        const totalCityRev = cityPerformance.reduce((acc, c) => acc + (c.revenue || 0), 0)
         const stateMap: Record<string, { revenue: number; orders: number; uf: string }> = {}
 
-        data.city_performance.forEach((c) => {
+        cityPerformance.forEach((c) => {
             let uf = "Outros"
             if (c.uf) {
                 uf = c.uf.trim().toUpperCase()
@@ -250,7 +265,7 @@ export default function SalesPage() {
             }
         })
 
-        const topCities = [...data.city_performance].sort((a, b) => b.revenue - a.revenue).slice(0, 5)
+        const topCities = [...cityPerformance].sort((a, b) => b.revenue - a.revenue).slice(0, 5)
         const cityItems = topCities.map((c, index) => {
             const share = totalCityRev > 0 ? (c.revenue / totalCityRev) * 100 : 0
             const color = chartPalette[index % chartPalette.length]
@@ -270,7 +285,7 @@ export default function SalesPage() {
         })
 
         return { stateSegments, cityItems }
-    }, [data?.city_performance, chartPalette])
+    }, [cityPerformance, chartPalette])
 
     if (isLoading || scenario === "skeleton") {
         return <SalesDashboardSkeleton />
@@ -345,6 +360,7 @@ export default function SalesPage() {
                             filteredPresets={filteredPresets}
                             activeCalendarTab={activeCalendarTab}
                             onActiveCalendarTabChange={setActiveCalendarTab}
+                            onApplyFilter={handleApplyFilter}
                             isMobileViewport={isMobileViewport}
                         />
 
