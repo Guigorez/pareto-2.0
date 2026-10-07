@@ -43,6 +43,37 @@ def get_dashboard_cache() -> TTLCache[str, DashboardResponse]:
 
 
 class DashboardService:
+    @classmethod
+    def _parse_channels_param(
+        cls,
+        channels: Optional[Union[str, List[str]]] = None,
+        channel: Optional[str] = None,
+    ) -> List[str]:
+        result: List[str] = []
+        if channel and channel.strip():
+            for c in channel.split(","):
+                if c.strip():
+                    result.append(c.strip())
+        if channels:
+            if isinstance(channels, str):
+                for c in channels.split(","):
+                    if c.strip():
+                        result.append(c.strip())
+            elif isinstance(channels, (list, tuple, set)):
+                for c in channels:
+                    if isinstance(c, str):
+                        for sub_c in c.split(","):
+                            if sub_c.strip():
+                                result.append(sub_c.strip())
+        seen = set()
+        deduped = []
+        for c in result:
+            norm = c.strip().upper()
+            if norm and norm not in seen:
+                seen.add(norm)
+                deduped.append(c.strip())
+        return deduped
+
     @staticmethod
     def _build_cache_key(
         company_id: int,
@@ -55,9 +86,15 @@ class DashboardService:
         previous_end: Optional[date],
         product_search: Optional[str] = None,
         channel: Optional[str] = None,
+        channels: Optional[Union[str, List[str]]] = None,
     ) -> str:
         prod_suffix = f":prod={product_search.strip().lower()}" if product_search and product_search.strip() else ""
-        chan_suffix = f":chan={channel.strip().lower()}" if channel and channel.strip() else ""
+        parsed_channels = DashboardService._parse_channels_param(channels=channels, channel=channel)
+        chan_suffix = (
+            f":chan={','.join(sorted([c.lower() for c in parsed_channels]))}"
+            if parsed_channels
+            else ""
+        )
         return (
             f"dash:{company_id}:{start_date}:{end_date}:"
             f"p={include_products}:prev={include_previous}:m={include_month}:"
@@ -365,15 +402,18 @@ class DashboardService:
     def _filter_sales_by_channel(
         cls,
         sales: List[Sale],
-        target_channel: str,
+        target_channels: Union[str, List[str]],
     ) -> List[Sale]:
-        if not sales or not target_channel or not target_channel.strip():
+        if not sales or not target_channels:
             return sales
-        norm_target = _normalize_search_text(cls._clean_channel_name(target_channel))
+        parsed_targets = cls._parse_channels_param(channels=target_channels)
+        if not parsed_targets:
+            return sales
+        norm_targets = [_normalize_search_text(cls._clean_channel_name(tc)) for tc in parsed_targets]
         result: List[Sale] = []
         for s in sales:
             norm_sale_ch = _normalize_search_text(cls._clean_channel_name(s.channel))
-            if norm_sale_ch == norm_target or norm_target in norm_sale_ch:
+            if any(nt == norm_sale_ch or nt in norm_sale_ch for nt in norm_targets):
                 result.append(s)
         return result
 
@@ -386,13 +426,15 @@ class DashboardService:
         end_date: date,
         product_search: Optional[str] = None,
         channel: Optional[str] = None,
+        channels: Optional[Union[str, List[str]]] = None,
     ) -> DashboardComparison:
         """
         Calculates KPIs, series, and channel breakdown for a comparative period.
         Tries DailySummary first when no product_search or channel is given; falls back to Sale table if needed.
         """
+        parsed_channels = cls._parse_channels_param(channels=channels, channel=channel)
         has_prod = bool(product_search and product_search.strip())
-        has_chan = bool(channel and channel.strip())
+        has_chan = bool(parsed_channels)
 
         if not has_prod and not has_chan:
             summary_result = cls._calculate_from_daily_summary(
@@ -452,11 +494,11 @@ class DashboardService:
             filtered_series_sales = series_sales_data
 
         if has_chan:
-            final_sales = cls._filter_sales_by_channel(filtered_sales, channel)
+            final_sales = cls._filter_sales_by_channel(filtered_sales, parsed_channels)
             final_series_sales = (
                 final_sales
                 if filtered_series_sales is filtered_sales
-                else cls._filter_sales_by_channel(filtered_series_sales, channel)
+                else cls._filter_sales_by_channel(filtered_series_sales, parsed_channels)
             )
         else:
             final_sales = filtered_sales
@@ -513,15 +555,18 @@ class DashboardService:
         previous_end: Optional[date] = None,
         product_search: Optional[str] = None,
         channel: Optional[str] = None,
+        channels: Optional[Union[str, List[str]]] = None,
     ) -> DashboardResponse:
         """
-        Main entry point for Sales Dashboard calculation.
+        Main entry point for Sales Dashboard calculation with multi-channel support.
         """
         today = date.today()
         if not end_date:
             end_date = today
         if not start_date:
             start_date = end_date
+
+        parsed_channels = cls._parse_channels_param(channels=channels, channel=channel)
 
         cache_key = cls._build_cache_key(
             company_id,
@@ -533,7 +578,7 @@ class DashboardService:
             previous_start,
             previous_end,
             product_search=product_search,
-            channel=channel,
+            channels=parsed_channels,
         )
 
         cached_response = _dashboard_cache.get(cache_key)
@@ -547,7 +592,7 @@ class DashboardService:
 
         # 1. Primary Period Calculation
         has_product_search = bool(product_search and product_search.strip())
-        has_channel_filter = bool(channel and channel.strip())
+        has_channel_filter = bool(parsed_channels)
 
         if not include_products and not has_product_search and not has_channel_filter:
             primary_comp = cls._calculate_lightweight_period(
@@ -617,11 +662,11 @@ class DashboardService:
                     filtered_sales,
                     computed_costs=SalesAnalyticsService.calculate_sale_costs(filtered_sales, inv_costs),
                 )
-                channel_filtered_sales = cls._filter_sales_by_channel(filtered_sales, channel)
+                channel_filtered_sales = cls._filter_sales_by_channel(filtered_sales, parsed_channels)
                 channel_filtered_series_sales = (
                     channel_filtered_sales
                     if filtered_series_sales is filtered_sales
-                    else cls._filter_sales_by_channel(filtered_series_sales, channel)
+                    else cls._filter_sales_by_channel(filtered_series_sales, parsed_channels)
                 )
             else:
                 base_channel_performance = None
@@ -654,7 +699,7 @@ class DashboardService:
                     sales_data=channel_filtered_sales,
                     inventory_indexes=inventory_indexes,
                     product_search=product_search,
-                    channel=channel if has_channel_filter else None,
+                    channels=parsed_channels if has_channel_filter else None,
                 )
             )
             top_products_dicts = [
@@ -694,13 +739,13 @@ class DashboardService:
                 start_date, end_date, previous_start, previous_end
             )
             response.previous = cls._calculate_lightweight_period(
-                session, company_id, prev_s, prev_e, product_search=product_search, channel=channel
+                session, company_id, prev_s, prev_e, product_search=product_search, channels=parsed_channels
             )
 
         if include_month:
             month_s, month_e = cls._resolve_current_month_range(end_date)
             response.current_month = cls._calculate_lightweight_period(
-                session, company_id, month_s, month_e, product_search=product_search, channel=channel
+                session, company_id, month_s, month_e, product_search=product_search, channels=parsed_channels
             )
 
         # Cache decision: 24h for past closed periods, 300s for today/current

@@ -405,4 +405,68 @@ def test_calculate_channel_performance() -> None:
     assert perf[1].share_percent == 25.0
 
 
+def test_parse_channels_param() -> None:
+    from app.modules.sales.dashboard_service import DashboardService
+
+    assert DashboardService._parse_channels_param(channels="SHOPEE, TIKTOK") == ["SHOPEE", "TIKTOK"]
+    assert DashboardService._parse_channels_param(channels=["SHOPEE", "MERCADO LIVRE"]) == ["SHOPEE", "MERCADO LIVRE"]
+    assert DashboardService._parse_channels_param(channel="TIKTOK", channels="SHOPEE,TIKTOK") == ["TIKTOK", "SHOPEE"]
+    assert DashboardService._parse_channels_param(channels=None, channel=None) == []
+
+
+def test_filter_sales_by_multiple_channels() -> None:
+    from app.modules.sales.dashboard_service import DashboardService
+    from app.modules.sales.models import Sale
+
+    s1 = Sale(
+        id=1, company_id=1, erp_order_id=101, issue_date=date(2026, 3, 1),
+        total_value=100.0, total_cost=40.0, channel="SHOPEE ANIMO SHOP", status="Aprovado", items_count=1, items="[]",
+    )
+    s2 = Sale(
+        id=2, company_id=1, erp_order_id=102, issue_date=date(2026, 3, 2),
+        total_value=200.0, total_cost=80.0, channel="TIKTOK ANIMO SHOP", status="Aprovado", items_count=2, items="[]",
+    )
+    s3 = Sale(
+        id=3, company_id=1, erp_order_id=103, issue_date=date(2026, 3, 3),
+        total_value=300.0, total_cost=120.0, channel="MERCADO LIVRE", status="Aprovado", items_count=3, items="[]",
+    )
+
+    sales = [s1, s2, s3]
+
+    # Test filtering by multiple channels via list
+    multi_sales = DashboardService._filter_sales_by_channel(sales, ["Shopee", "TikTok"])
+    assert len(multi_sales) == 2
+    assert {s.id for s in multi_sales} == {1, 2}
+
+    # Test filtering by comma-separated string
+    multi_str_sales = DashboardService._filter_sales_by_channel(sales, "Shopee, TikTok")
+    assert len(multi_str_sales) == 2
+    assert {s.id for s in multi_str_sales} == {1, 2}
+
+    # Test filtering single channel in list
+    ml_sales = DashboardService._filter_sales_by_channel(sales, ["Mercado Livre"])
+    assert len(ml_sales) == 1
+    assert ml_sales[0].id == 3
+
+
+def test_dashboard_cache_key_includes_multiple_channels() -> None:
+    from app.modules.sales.dashboard_service import DashboardService
+
+    key = DashboardService._build_cache_key(
+        company_id=1,
+        start_date=date(2026, 3, 1),
+        end_date=date(2026, 3, 10),
+        include_products=True,
+        include_previous=False,
+        include_month=False,
+        previous_start=None,
+        previous_end=None,
+        channels=["TikTok", "Shopee"],
+    )
+
+    # Should be sorted alphabetically in the key
+    assert ":chan=shopee,tiktok" in key
+
+
+
 

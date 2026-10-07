@@ -73,7 +73,22 @@ export default function SalesPage() {
     const debouncedProductSearch = useDebounce(productSearch, 350)
 
     // Channel Filter State
-    const [selectedChannel, setSelectedChannel] = useState<string | null>(null)
+    const [selectedChannels, setSelectedChannels] = useState<string[]>([])
+
+    const handleToggleChannel = (channelName: string) => {
+        const norm = channelName.trim().toUpperCase()
+        setSelectedChannels((prev) => {
+            const exists = prev.some((c) => c.trim().toUpperCase() === norm)
+            if (exists) {
+                return prev.filter((c) => c.trim().toUpperCase() !== norm)
+            }
+            return [...prev, channelName]
+        })
+    }
+
+    const handleClearChannels = () => {
+        setSelectedChannels([])
+    }
 
     // Chart Visibility State
     const [visibleCharts, setVisibleCharts] = useState<VisibleChartsState>({
@@ -168,7 +183,7 @@ export default function SalesPage() {
             prevEndDate,
             includeMonth: shouldFetchMonthData,
             productSearch: debouncedProductSearch,
-            channel: selectedChannel || undefined,
+            channels: selectedChannels,
         })
 
     // Export Handlers
@@ -205,13 +220,18 @@ export default function SalesPage() {
 
     const firstCardSubtitle = useMemo(() => {
         const productTag = debouncedProductSearch ? " • Filtrado por produto" : ""
-        const channelTag = selectedChannel ? ` • Canal: ${selectedChannel}` : ""
+        let channelTag = ""
+        if (selectedChannels.length === 1) {
+            channelTag = ` • Canal: ${selectedChannels[0]}`
+        } else if (selectedChannels.length > 1) {
+            channelTag = ` • ${selectedChannels.length} canais: ${selectedChannels.join(", ")}`
+        }
         if (dateFilter === "hoje" || dateFilter === "ontem") {
             const tags = `${productTag}${channelTag}`.replace(/^ • /, "")
             return tags
         }
         return `${diffDays} ${diffDays === 1 ? "dia" : "dias"} selecionados${productTag}${channelTag}`
-    }, [dateFilter, diffDays, debouncedProductSearch, selectedChannel])
+    }, [dateFilter, diffDays, debouncedProductSearch, selectedChannels])
 
     // Chart Series
     const chartSeries = useMemo(() => {
@@ -394,7 +414,7 @@ export default function SalesPage() {
                 </div>
 
                 {/* Active Filters Bar */}
-                {(debouncedProductSearch || selectedChannel) && (
+                {(debouncedProductSearch || selectedChannels.length > 0) && (
                     <div className="flex items-center gap-2 flex-wrap mb-4 sm:mb-5 text-xs animate-in fade-in duration-200">
                         <span className="text-muted-foreground font-medium text-[11px] uppercase tracking-wider">
                             Filtros ativos:
@@ -413,25 +433,28 @@ export default function SalesPage() {
                                 </button>
                             </span>
                         )}
-                        {selectedChannel && (
-                            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-primary/10 text-primary border border-primary/20 text-xs shadow-2xs">
+                        {selectedChannels.map((channel) => (
+                            <span
+                                key={channel}
+                                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-primary/10 text-primary border border-primary/20 text-xs shadow-2xs"
+                            >
                                 <span>Canal:</span>
-                                <strong className="font-semibold truncate max-w-[180px]">{selectedChannel}</strong>
+                                <strong className="font-semibold truncate max-w-[180px]">{channel}</strong>
                                 <button
                                     type="button"
-                                    onClick={() => setSelectedChannel(null)}
+                                    onClick={() => handleToggleChannel(channel)}
                                     className="ml-0.5 text-primary/70 hover:text-primary cursor-pointer rounded-full p-0.5"
-                                    title="Remover filtro de canal"
+                                    title={`Remover filtro do canal ${channel}`}
                                 >
                                     <X className="w-3 h-3" />
                                 </button>
                             </span>
-                        )}
+                        ))}
                         <button
                             type="button"
                             onClick={() => {
                                 setProductSearch("")
-                                setSelectedChannel(null)
+                                setSelectedChannels([])
                             }}
                             className="text-xs text-muted-foreground hover:text-foreground underline underline-offset-4 ml-1 cursor-pointer transition-colors"
                         >
@@ -493,8 +516,9 @@ export default function SalesPage() {
                             {visibleCharts.channels && (
                                 <ChannelsCard
                                     channels={channelPipelineData}
-                                    selectedChannel={selectedChannel}
-                                    onSelectChannel={setSelectedChannel}
+                                    selectedChannels={selectedChannels}
+                                    onToggleChannel={handleToggleChannel}
+                                    onClearChannels={handleClearChannels}
                                     isUpdating={isUpdating}
                                 />
                             )}

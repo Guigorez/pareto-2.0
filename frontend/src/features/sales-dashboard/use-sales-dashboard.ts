@@ -15,6 +15,7 @@ export interface UseSalesDashboardParams {
     includeProducts?: boolean
     productSearch?: string
     channel?: string
+    channels?: string[] | string
     enabled?: boolean
 }
 
@@ -31,6 +32,7 @@ export function useSalesDashboard(params: UseSalesDashboardParams) {
         includeProducts = true,
         productSearch,
         channel,
+        channels,
         enabled = true,
     } = params
 
@@ -40,6 +42,9 @@ export function useSalesDashboard(params: UseSalesDashboardParams) {
     const prevEndStr = prevEndDate ? format(prevEndDate, "yyyy-MM-dd") : undefined
     const cleanSearch = productSearch?.trim() || undefined
     const cleanChannel = channel?.trim() || undefined
+    const cleanChannels = Array.isArray(channels)
+        ? channels.map((c) => c.trim()).filter(Boolean).sort().join(",") || undefined
+        : channels?.trim() || undefined
 
     const serializedParams = {
         start: startStr,
@@ -51,6 +56,7 @@ export function useSalesDashboard(params: UseSalesDashboardParams) {
         includeProducts,
         productSearch: cleanSearch,
         channel: cleanChannel,
+        channels: cleanChannels,
     }
 
     const query = useQuery<DashboardResponse>({
@@ -78,7 +84,11 @@ export function useSalesDashboard(params: UseSalesDashboardParams) {
             if (prevStartStr) searchParams.append("previous_start", prevStartStr)
             if (prevEndStr) searchParams.append("previous_end", prevEndStr)
             if (cleanSearch) searchParams.append("product_search", cleanSearch)
-            if (cleanChannel) searchParams.append("channel", cleanChannel)
+            if (cleanChannels) {
+                searchParams.append("channels", cleanChannels)
+            } else if (cleanChannel) {
+                searchParams.append("channel", cleanChannel)
+            }
 
             const response = await api.get(`/sales/dashboard?${searchParams.toString()}`)
             return response.data

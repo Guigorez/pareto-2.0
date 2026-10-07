@@ -6,29 +6,58 @@ import { ChannelPipelineItem } from "../types"
 interface ChannelsCardProps {
     channels: ChannelPipelineItem[]
     isUpdating?: boolean
+    selectedChannels?: string[]
     selectedChannel?: string | null
+    onToggleChannel?: (channel: string) => void
+    onClearChannels?: () => void
     onSelectChannel?: (channel: string | null) => void
 }
 
 export function ChannelsCard({
     channels,
     isUpdating = false,
+    selectedChannels,
     selectedChannel = null,
+    onToggleChannel,
+    onClearChannels,
     onSelectChannel,
 }: ChannelsCardProps) {
-    const isAnySelected = Boolean(selectedChannel)
+    const activeChannels = React.useMemo(() => {
+        if (selectedChannels && selectedChannels.length > 0) {
+            return selectedChannels
+        }
+        if (selectedChannel) {
+            return [selectedChannel]
+        }
+        return []
+    }, [selectedChannels, selectedChannel])
+
+    const isAnySelected = activeChannels.length > 0
 
     const isMatch = (channelName: string) => {
-        if (!selectedChannel) return false
-        return channelName.trim().toUpperCase() === selectedChannel.trim().toUpperCase()
+        const norm = channelName.trim().toUpperCase()
+        return activeChannels.some((c) => c.trim().toUpperCase() === norm)
     }
 
     const handleChannelClick = (channelName: string) => {
-        if (!onSelectChannel) return
-        if (isMatch(channelName)) {
+        if (onToggleChannel) {
+            onToggleChannel(channelName)
+            return
+        }
+        if (onSelectChannel) {
+            if (isMatch(channelName)) {
+                onSelectChannel(null)
+            } else {
+                onSelectChannel(channelName)
+            }
+        }
+    }
+
+    const handleClearAll = () => {
+        if (onClearChannels) {
+            onClearChannels()
+        } else if (onSelectChannel) {
             onSelectChannel(null)
-        } else {
-            onSelectChannel(channelName)
         }
     }
 
@@ -40,7 +69,7 @@ export function ChannelsCard({
                 </div>
             )}
             {/* Header Bar */}
-            <div className="px-4 py-3 sm:px-6 sm:py-4 flex items-center justify-between border-b border-border bg-muted/20">
+            <div className="px-4 py-3 sm:px-6 sm:py-4 flex items-center justify-between border-b border-border bg-muted/20 gap-2">
                 <div className="flex items-center gap-2 min-w-0">
                     <h3 className="text-sm font-semibold text-foreground tracking-tight">Canais</h3>
                     {isUpdating && (
@@ -48,17 +77,35 @@ export function ChannelsCard({
                     )}
                 </div>
                 {isAnySelected ? (
-                    <button
-                        type="button"
-                        onClick={() => onSelectChannel?.(null)}
-                        className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium bg-primary/10 text-primary border border-primary/20 hover:bg-primary/20 transition-colors cursor-pointer shrink-0"
-                        title="Remover filtro de canal"
-                    >
-                        <span className="truncate max-w-[120px]">{selectedChannel}</span>
-                        <X className="w-3 h-3 text-primary/70 hover:text-primary shrink-0" />
-                    </button>
+                    <div className="flex items-center gap-1.5 flex-wrap justify-end">
+                        {activeChannels.map((chan) => (
+                            <button
+                                type="button"
+                                key={chan}
+                                onClick={(e) => {
+                                    e.stopPropagation()
+                                    handleChannelClick(chan)
+                                }}
+                                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium bg-primary/10 text-primary border border-primary/20 hover:bg-primary/20 transition-colors cursor-pointer shrink-0"
+                                title={`Remover filtro de ${chan}`}
+                            >
+                                <span className="truncate max-w-[100px]">{chan}</span>
+                                <X className="w-3 h-3 text-primary/70 hover:text-primary shrink-0" />
+                            </button>
+                        ))}
+                        {activeChannels.length > 1 && (
+                            <button
+                                type="button"
+                                onClick={handleClearAll}
+                                className="text-[10px] text-muted-foreground hover:text-foreground font-medium underline underline-offset-2 ml-1 cursor-pointer"
+                                title="Limpar todos os filtros de canal"
+                            >
+                                Limpar todos
+                            </button>
+                        )}
+                    </div>
                 ) : (
-                    channels.length > 0 && Boolean(onSelectChannel) && (
+                    channels.length > 0 && (Boolean(onToggleChannel) || Boolean(onSelectChannel)) && (
                         <span className="text-[11px] text-muted-foreground font-normal hidden sm:inline">
                             Clique para filtrar
                         </span>
@@ -92,7 +139,7 @@ export function ChannelsCard({
                                             width: `${c.share}%`,
                                             backgroundColor: c.color,
                                         }}
-                                        title={`${c.name}: ${c.orders} ped. · ${formatCurrency(c.revenue)} (${c.share.toFixed(0)}%) - Clique para filtrar`}
+                                        title={`${c.name}: ${c.orders} ped. · ${formatCurrency(c.revenue)} (${c.share.toFixed(0)}%) - Clique para alternar filtro`}
                                     />
                                 )
                             })}
@@ -123,7 +170,7 @@ export function ChannelsCard({
                                                 ? "opacity-55 hover:opacity-100 hover:bg-muted/40"
                                                 : "hover:bg-muted/40"
                                         )}
-                                        title={selected ? "Clique para desmarcar filtro" : `Filtrar vendas por ${item.name}`}
+                                        title={selected ? "Clique para desmarcar canal" : `Adicionar canal ${item.name} ao filtro`}
                                     >
                                         {/* Left: Indicator dot, Name and Subtitle (pedidos · faturamento) */}
                                         <div className="flex items-center gap-3 min-w-0">

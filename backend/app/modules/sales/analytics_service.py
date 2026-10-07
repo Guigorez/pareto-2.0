@@ -390,6 +390,7 @@ class AnalyticsService:
         inventory_indexes: Optional[Tuple[Dict[str, float], Dict[str, str]]] = None,
         product_search: Optional[str] = None,
         channel: Optional[str] = None,
+        channels: Optional[Union[str, List[str]]] = None,
     ) -> Tuple[List[ProductPerformance], float, float, dict]:
 
         """
@@ -404,11 +405,30 @@ class AnalyticsService:
             if product_search and product_search.strip()
             else None
         )
+
+        parsed_channels: List[str] = []
+        if channel and channel.strip():
+            parsed_channels.extend([c.strip() for c in channel.split(",") if c.strip()])
+        if channels:
+            if isinstance(channels, str):
+                parsed_channels.extend([c.strip() for c in channels.split(",") if c.strip()])
+            elif isinstance(channels, (list, tuple, set)):
+                for c in channels:
+                    if isinstance(c, str):
+                        parsed_channels.extend([sub_c.strip() for sub_c in c.split(",") if sub_c.strip()])
+        seen_ch = set()
+        deduped_ch = []
+        for c in parsed_channels:
+            norm = c.upper()
+            if norm and norm not in seen_ch:
+                seen_ch.add(norm)
+                deduped_ch.append(c)
+
         cache_key = f"top_products_v4_{company_id}_{start_date}_{end_date}_{top_n}_{exclude_air_fryer}"
         if search_tokens:
             cache_key += f"_ps_{'_'.join(search_tokens)}"
-        if channel and channel.strip():
-            cache_key += f"_ch_{_normalize_search_text(channel.replace(' ANIMO SHOP', '').strip())}"
+        if deduped_ch:
+            cache_key += f"_ch_{'_'.join(sorted([_normalize_search_text(c.replace(' ANIMO SHOP', '').strip()) for c in deduped_ch]))}"
 
         cached_data = AnalyticsService._get_cached(cache_key)
         if cached_data is not None:
@@ -442,11 +462,11 @@ class AnalyticsService:
                 _is_valid_sale_status(),
             )
             sales = session.execute(query).scalars().all()
-            if channel and channel.strip():
-                norm_ch = _normalize_search_text(channel.replace(" ANIMO SHOP", "").strip())
+            if deduped_ch:
+                norm_targets = [_normalize_search_text(c.replace(" ANIMO SHOP", "").strip()) for c in deduped_ch]
                 sales = [
                     s for s in sales
-                    if norm_ch in _normalize_search_text((s.channel or "").replace(" ANIMO SHOP", "").strip())
+                    if any(nt in _normalize_search_text((s.channel or "").replace(" ANIMO SHOP", "").strip()) for nt in norm_targets)
                 ]
         else:
             sales = sales_data

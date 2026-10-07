@@ -231,6 +231,7 @@ def get_sales_dashboard(
     end_date: Optional[date] = Query(None),
     product_search: Optional[str] = Query(None, description="Filtro de busca por nome ou SKU do produto para recalcular o dashboard"),
     channel: Optional[str] = Query(None, description="Filtro por canal de venda (ex: TIKTOK, SHOPEE, MERCADO LIVRE)"),
+    channels: Optional[str] = Query(None, description="Filtro por múltiplos canais de venda separados por vírgula (ex: TIKTOK,SHOPEE)"),
     include_products: bool = Query(True, description="Se False, retorna apenas KPIs e séries sem processar lista de produtos (modo leve/comparativo)"),
     include_previous: bool = Query(False, description="Incluir dados comparativos do período anterior"),
     include_month: bool = Query(False, description="Incluir dados comparativos do mês calendário atual"),
@@ -257,6 +258,7 @@ def get_sales_dashboard(
             previous_end=previous_end,
             product_search=product_search,
             channel=channel,
+            channels=channels,
         )
     except Exception:
         log.exception(
@@ -266,6 +268,7 @@ def get_sales_dashboard(
             end_date=str(end_date),
             product_search=product_search,
             channel=channel,
+            channels=channels,
         )
         raise
 
@@ -385,6 +388,7 @@ def get_analytics_top_products(
     end_date: Optional[date] = Query(None),
     product_search: Optional[str] = Query(None),
     channel: Optional[str] = Query(None),
+    channels: Optional[str] = Query(None),
     session: Session = Depends(get_tenant_db_sync),
 ):
 
@@ -407,6 +411,7 @@ def get_analytics_top_products(
         top_n,
         product_search=product_search,
         channel=channel,
+        channels=channels,
     )
     return products
 
