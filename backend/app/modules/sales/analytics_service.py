@@ -389,6 +389,7 @@ class AnalyticsService:
         sales_data: Optional[List[Sale]] = None,
         inventory_indexes: Optional[Tuple[Dict[str, float], Dict[str, str]]] = None,
         product_search: Optional[str] = None,
+        channel: Optional[str] = None,
     ) -> Tuple[List[ProductPerformance], float, float, dict]:
 
         """
@@ -406,6 +407,8 @@ class AnalyticsService:
         cache_key = f"top_products_v4_{company_id}_{start_date}_{end_date}_{top_n}_{exclude_air_fryer}"
         if search_tokens:
             cache_key += f"_ps_{'_'.join(search_tokens)}"
+        if channel and channel.strip():
+            cache_key += f"_ch_{_normalize_search_text(channel.replace(' ANIMO SHOP', '').strip())}"
 
         cached_data = AnalyticsService._get_cached(cache_key)
         if cached_data is not None:
@@ -439,6 +442,12 @@ class AnalyticsService:
                 _is_valid_sale_status(),
             )
             sales = session.execute(query).scalars().all()
+            if channel and channel.strip():
+                norm_ch = _normalize_search_text(channel.replace(" ANIMO SHOP", "").strip())
+                sales = [
+                    s for s in sales
+                    if norm_ch in _normalize_search_text((s.channel or "").replace(" ANIMO SHOP", "").strip())
+                ]
         else:
             sales = sales_data
 

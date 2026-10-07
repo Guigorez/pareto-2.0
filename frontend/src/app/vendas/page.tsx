@@ -2,7 +2,7 @@
 
 import React, { useState, useMemo, useEffect } from "react"
 import dynamic from "next/dynamic"
-import { AlertCircle, Loader2 } from "lucide-react"
+import { AlertCircle, Loader2, X } from "lucide-react"
 import { DateRange } from "react-day-picker"
 import { differenceInCalendarDays } from "date-fns"
 
@@ -71,6 +71,9 @@ export default function SalesPage() {
     // Product Search Filter State
     const [productSearch, setProductSearch] = useState("")
     const debouncedProductSearch = useDebounce(productSearch, 350)
+
+    // Channel Filter State
+    const [selectedChannel, setSelectedChannel] = useState<string | null>(null)
 
     // Chart Visibility State
     const [visibleCharts, setVisibleCharts] = useState<VisibleChartsState>({
@@ -165,6 +168,7 @@ export default function SalesPage() {
             prevEndDate,
             includeMonth: shouldFetchMonthData,
             productSearch: debouncedProductSearch,
+            channel: selectedChannel || undefined,
         })
 
     // Export Handlers
@@ -201,11 +205,13 @@ export default function SalesPage() {
 
     const firstCardSubtitle = useMemo(() => {
         const productTag = debouncedProductSearch ? " • Filtrado por produto" : ""
+        const channelTag = selectedChannel ? ` • Canal: ${selectedChannel}` : ""
         if (dateFilter === "hoje" || dateFilter === "ontem") {
-            return debouncedProductSearch ? "Filtrado por produto" : ""
+            const tags = `${productTag}${channelTag}`.replace(/^ • /, "")
+            return tags
         }
-        return `${diffDays} ${diffDays === 1 ? "dia" : "dias"} selecionados${productTag}`
-    }, [dateFilter, diffDays, debouncedProductSearch])
+        return `${diffDays} ${diffDays === 1 ? "dia" : "dias"} selecionados${productTag}${channelTag}`
+    }, [dateFilter, diffDays, debouncedProductSearch, selectedChannel])
 
     // Chart Series
     const chartSeries = useMemo(() => {
@@ -220,12 +226,11 @@ export default function SalesPage() {
 
     // Channel Pipeline
     const channelPerformance = data?.channel_performance
-    const totalKpiRevenue = data?.kpis?.total_revenue
     const channelPipelineData = useMemo(() => {
         if (!channelPerformance || channelPerformance.length === 0) return []
-        const total = totalKpiRevenue || 0
+        const totalChannelRevenue = channelPerformance.reduce((acc, c) => acc + (c.revenue || 0), 0)
         return channelPerformance.map((c, index) => {
-            const share = total > 0 ? (c.revenue / total) * 100 : (c.share_percent || 0)
+            const share = totalChannelRevenue > 0 ? (c.revenue / totalChannelRevenue) * 100 : (c.share_percent || 0)
             const color = chartPalette[index % chartPalette.length]
             return {
                 name: c.channel_name,
@@ -235,7 +240,7 @@ export default function SalesPage() {
                 color,
             }
         })
-    }, [channelPerformance, totalKpiRevenue, chartPalette])
+    }, [channelPerformance, chartPalette])
 
     // Location Pipeline
     const cityPerformance = data?.city_performance
@@ -388,6 +393,53 @@ export default function SalesPage() {
                     </div>
                 </div>
 
+                {/* Active Filters Bar */}
+                {(debouncedProductSearch || selectedChannel) && (
+                    <div className="flex items-center gap-2 flex-wrap mb-4 sm:mb-5 text-xs animate-in fade-in duration-200">
+                        <span className="text-muted-foreground font-medium text-[11px] uppercase tracking-wider">
+                            Filtros ativos:
+                        </span>
+                        {debouncedProductSearch && (
+                            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-secondary text-secondary-foreground border border-border text-xs shadow-2xs">
+                                <span>Produto:</span>
+                                <strong className="font-semibold text-foreground truncate max-w-[180px]">{debouncedProductSearch}</strong>
+                                <button
+                                    type="button"
+                                    onClick={() => setProductSearch("")}
+                                    className="ml-0.5 text-muted-foreground hover:text-foreground cursor-pointer rounded-full p-0.5"
+                                    title="Remover filtro de produto"
+                                >
+                                    <X className="w-3 h-3" />
+                                </button>
+                            </span>
+                        )}
+                        {selectedChannel && (
+                            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-primary/10 text-primary border border-primary/20 text-xs shadow-2xs">
+                                <span>Canal:</span>
+                                <strong className="font-semibold truncate max-w-[180px]">{selectedChannel}</strong>
+                                <button
+                                    type="button"
+                                    onClick={() => setSelectedChannel(null)}
+                                    className="ml-0.5 text-primary/70 hover:text-primary cursor-pointer rounded-full p-0.5"
+                                    title="Remover filtro de canal"
+                                >
+                                    <X className="w-3 h-3" />
+                                </button>
+                            </span>
+                        )}
+                        <button
+                            type="button"
+                            onClick={() => {
+                                setProductSearch("")
+                                setSelectedChannel(null)
+                            }}
+                            className="text-xs text-muted-foreground hover:text-foreground underline underline-offset-4 ml-1 cursor-pointer transition-colors"
+                        >
+                            Limpar todos
+                        </button>
+                    </div>
+                )}
+
                 {/* 2. Standardized 4-Card Hero Row */}
                 <SalesKpiGrid
                     avgOrdersPerDay={avgOrdersPerDay}
@@ -438,7 +490,14 @@ export default function SalesPage() {
 
                     {hasSideCards && (
                         <div className="lg:col-span-4 flex flex-col gap-4 sm:gap-6 min-w-0">
-                            {visibleCharts.channels && <ChannelsCard channels={channelPipelineData} isUpdating={isUpdating} />}
+                            {visibleCharts.channels && (
+                                <ChannelsCard
+                                    channels={channelPipelineData}
+                                    selectedChannel={selectedChannel}
+                                    onSelectChannel={setSelectedChannel}
+                                    isUpdating={isUpdating}
+                                />
+                            )}
                             {visibleCharts.location && <LocationCard data={locationPipelineData} isUpdating={isUpdating} />}
                         </div>
                     )}

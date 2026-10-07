@@ -54,12 +54,14 @@ class DashboardService:
         previous_start: Optional[date],
         previous_end: Optional[date],
         product_search: Optional[str] = None,
+        channel: Optional[str] = None,
     ) -> str:
         prod_suffix = f":prod={product_search.strip().lower()}" if product_search and product_search.strip() else ""
+        chan_suffix = f":chan={channel.strip().lower()}" if channel and channel.strip() else ""
         return (
             f"dash:{company_id}:{start_date}:{end_date}:"
             f"p={include_products}:prev={include_previous}:m={include_month}:"
-            f"ps={previous_start}:pe={previous_end}{prod_suffix}"
+            f"ps={previous_start}:pe={previous_end}{prod_suffix}{chan_suffix}"
         )
 
     @staticmethod
@@ -354,6 +356,28 @@ class DashboardService:
         return filtered_sales
 
     @classmethod
+    def _clean_channel_name(cls, raw: Optional[str]) -> str:
+        if not raw:
+            return ""
+        return raw.replace(" ANIMO SHOP", "").strip()
+
+    @classmethod
+    def _filter_sales_by_channel(
+        cls,
+        sales: List[Sale],
+        target_channel: str,
+    ) -> List[Sale]:
+        if not sales or not target_channel or not target_channel.strip():
+            return sales
+        norm_target = _normalize_search_text(cls._clean_channel_name(target_channel))
+        result: List[Sale] = []
+        for s in sales:
+            norm_sale_ch = _normalize_search_text(cls._clean_channel_name(s.channel))
+            if norm_sale_ch == norm_target or norm_target in norm_sale_ch:
+                result.append(s)
+        return result
+
+    @classmethod
     def _calculate_lightweight_period(
         cls,
         session: Session,
@@ -361,12 +385,16 @@ class DashboardService:
         start_date: date,
         end_date: date,
         product_search: Optional[str] = None,
+        channel: Optional[str] = None,
     ) -> DashboardComparison:
         """
         Calculates KPIs, series, and channel breakdown for a comparative period.
-        Tries DailySummary first when no product_search is given; falls back to Sale table if needed.
+        Tries DailySummary first when no product_search or channel is given; falls back to Sale table if needed.
         """
-        if not product_search or not product_search.strip():
+        has_prod = bool(product_search and product_search.strip())
+        has_chan = bool(channel and channel.strip())
+
+        if not has_prod and not has_chan:
             summary_result = cls._calculate_from_daily_summary(
                 session, company_id, start_date, end_date
             )
@@ -394,7 +422,7 @@ class DashboardService:
 
         search_tokens = (
             _normalize_search_text(product_search).split()
-            if product_search and product_search.strip()
+            if has_prod
             else None
         )
 
@@ -423,15 +451,26 @@ class DashboardService:
             filtered_sales = sales_data
             filtered_series_sales = series_sales_data
 
-        current_sale_costs = SalesAnalyticsService.calculate_sale_costs(filtered_sales, inv_costs)
+        if has_chan:
+            final_sales = cls._filter_sales_by_channel(filtered_sales, channel)
+            final_series_sales = (
+                final_sales
+                if filtered_series_sales is filtered_sales
+                else cls._filter_sales_by_channel(filtered_series_sales, channel)
+            )
+        else:
+            final_sales = filtered_sales
+            final_series_sales = filtered_series_sales
+
+        current_sale_costs = SalesAnalyticsService.calculate_sale_costs(final_sales, inv_costs)
         series_sale_costs = (
             current_sale_costs
-            if filtered_series_sales is filtered_sales
-            else SalesAnalyticsService.calculate_sale_costs(filtered_series_sales, inv_costs)
+            if final_series_sales is final_sales
+            else SalesAnalyticsService.calculate_sale_costs(final_series_sales, inv_costs)
         )
 
         kpi_series = SalesAnalyticsService.build_kpi_series(
-            filtered_series_sales,
+            final_series_sales,
             series_start,
             end_date,
             inventory_costs=inv_costs,
@@ -439,17 +478,25 @@ class DashboardService:
         )
 
         metrics = SalesAnalyticsService.get_dashboard_metrics(
-            filtered_sales,
+            final_sales,
             top_products_data=[],
             kpi_series=kpi_series,
             inventory_costs=inv_costs,
             sale_costs=current_sale_costs,
         )
 
+        if has_chan:
+            chan_perf = SalesAnalyticsService.calculate_channel_performance(
+                filtered_sales,
+                computed_costs=SalesAnalyticsService.calculate_sale_costs(filtered_sales, inv_costs),
+            )
+        else:
+            chan_perf = metrics.channel_performance
+
         return DashboardComparison(
             kpis=metrics.kpis,
             kpi_series=metrics.kpi_series,
-            channel_performance=metrics.channel_performance,
+            channel_performance=chan_perf,
         )
 
     @classmethod
@@ -465,6 +512,7 @@ class DashboardService:
         previous_start: Optional[date] = None,
         previous_end: Optional[date] = None,
         product_search: Optional[str] = None,
+        channel: Optional[str] = None,
     ) -> DashboardResponse:
         """
         Main entry point for Sales Dashboard calculation.
@@ -485,6 +533,7 @@ class DashboardService:
             previous_start,
             previous_end,
             product_search=product_search,
+            channel=channel,
         )
 
         cached_response = _dashboard_cache.get(cache_key)
@@ -498,7 +547,9 @@ class DashboardService:
 
         # 1. Primary Period Calculation
         has_product_search = bool(product_search and product_search.strip())
-        if not include_products and not has_product_search:
+        has_channel_filter = bool(channel and channel.strip())
+
+        if not include_products and not has_product_search and not has_channel_filter:
             primary_comp = cls._calculate_lightweight_period(
                 session, company_id, start_date, end_date
             )
@@ -514,7 +565,7 @@ class DashboardService:
                 cached=False,
             )
         else:
-            # Full products path (or filtered by product_search)
+            # Full products path (or filtered by product_search or channel)
             series_start = start_date if start_date != end_date else end_date - timedelta(days=6)
             sales_data = AnalyticsService.get_sales_by_period(
                 session, start_date, end_date, company_id
@@ -561,15 +612,31 @@ class DashboardService:
                 filtered_sales = sales_data
                 filtered_series_sales = series_sales_data
 
-            current_sale_costs = SalesAnalyticsService.calculate_sale_costs(filtered_sales, inv_costs)
+            if has_channel_filter:
+                base_channel_performance = SalesAnalyticsService.calculate_channel_performance(
+                    filtered_sales,
+                    computed_costs=SalesAnalyticsService.calculate_sale_costs(filtered_sales, inv_costs),
+                )
+                channel_filtered_sales = cls._filter_sales_by_channel(filtered_sales, channel)
+                channel_filtered_series_sales = (
+                    channel_filtered_sales
+                    if filtered_series_sales is filtered_sales
+                    else cls._filter_sales_by_channel(filtered_series_sales, channel)
+                )
+            else:
+                base_channel_performance = None
+                channel_filtered_sales = filtered_sales
+                channel_filtered_series_sales = filtered_series_sales
+
+            current_sale_costs = SalesAnalyticsService.calculate_sale_costs(channel_filtered_sales, inv_costs)
             series_sale_costs = (
                 current_sale_costs
-                if filtered_series_sales is filtered_sales
-                else SalesAnalyticsService.calculate_sale_costs(filtered_series_sales, inv_costs)
+                if channel_filtered_series_sales is channel_filtered_sales
+                else SalesAnalyticsService.calculate_sale_costs(channel_filtered_series_sales, inv_costs)
             )
 
             kpi_series = SalesAnalyticsService.build_kpi_series(
-                filtered_series_sales,
+                channel_filtered_series_sales,
                 series_start,
                 end_date,
                 inventory_costs=inv_costs,
@@ -584,9 +651,10 @@ class DashboardService:
                     company_id=company_id,
                     top_n=1000,
                     exclude_air_fryer=False,
-                    sales_data=filtered_sales,
+                    sales_data=channel_filtered_sales,
                     inventory_indexes=inventory_indexes,
                     product_search=product_search,
+                    channel=channel if has_channel_filter else None,
                 )
             )
             top_products_dicts = [
@@ -594,7 +662,7 @@ class DashboardService:
             ]
 
             metrics = SalesAnalyticsService.get_dashboard_metrics(
-                filtered_sales,
+                channel_filtered_sales,
                 top_products_dicts,
                 kpi_series,
                 total_revenue_override=total_rev_items,
@@ -604,10 +672,16 @@ class DashboardService:
                 sale_costs=current_sale_costs,
             )
 
+            final_channel_perf = (
+                base_channel_performance
+                if base_channel_performance is not None
+                else metrics.channel_performance
+            )
+
             response = DashboardResponse(
                 kpis=metrics.kpis,
                 top_products=metrics.top_products,
-                channel_performance=metrics.channel_performance,
+                channel_performance=final_channel_perf,
                 kpi_series=metrics.kpi_series,
                 city_performance=metrics.city_performance,
                 applied_ads_percent=applied_ads_percent,
@@ -620,13 +694,13 @@ class DashboardService:
                 start_date, end_date, previous_start, previous_end
             )
             response.previous = cls._calculate_lightweight_period(
-                session, company_id, prev_s, prev_e, product_search=product_search
+                session, company_id, prev_s, prev_e, product_search=product_search, channel=channel
             )
 
         if include_month:
             month_s, month_e = cls._resolve_current_month_range(end_date)
             response.current_month = cls._calculate_lightweight_period(
-                session, company_id, month_s, month_e, product_search=product_search
+                session, company_id, month_s, month_e, product_search=product_search, channel=channel
             )
 
         # Cache decision: 24h for past closed periods, 300s for today/current

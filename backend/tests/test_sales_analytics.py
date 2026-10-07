@@ -308,3 +308,101 @@ def test_dashboard_cache_key_includes_product_search() -> None:
     assert ":prod=fritadeira 12l" in key_filtered
 
 
+def test_dashboard_cache_key_includes_channel() -> None:
+    from app.modules.sales.dashboard_service import DashboardService
+
+    key_unfiltered = DashboardService._build_cache_key(
+        company_id=1,
+        start_date=date(2026, 3, 1),
+        end_date=date(2026, 3, 10),
+        include_products=True,
+        include_previous=False,
+        include_month=False,
+        previous_start=None,
+        previous_end=None,
+    )
+
+    key_filtered = DashboardService._build_cache_key(
+        company_id=1,
+        start_date=date(2026, 3, 1),
+        end_date=date(2026, 3, 10),
+        include_products=True,
+        include_previous=False,
+        include_month=False,
+        previous_start=None,
+        previous_end=None,
+        product_search="Fritadeira",
+        channel="TikTok",
+    )
+
+    assert key_unfiltered != key_filtered
+    assert ":prod=fritadeira" in key_filtered
+    assert ":chan=tiktok" in key_filtered
+
+
+def test_filter_sales_by_channel() -> None:
+    from app.modules.sales.dashboard_service import DashboardService
+    from app.modules.sales.models import Sale
+
+    s1 = Sale(
+        id=1, company_id=1, erp_order_id=101, issue_date=date(2026, 3, 1),
+        total_value=100.0, total_cost=40.0, channel="SHOPEE ANIMO SHOP", status="Aprovado", items_count=1, items="[]",
+    )
+    s2 = Sale(
+        id=2, company_id=1, erp_order_id=102, issue_date=date(2026, 3, 2),
+        total_value=200.0, total_cost=80.0, channel="TIKTOK ANIMO SHOP", status="Aprovado", items_count=2, items="[]",
+    )
+    s3 = Sale(
+        id=3, company_id=1, erp_order_id=103, issue_date=date(2026, 3, 3),
+        total_value=300.0, total_cost=120.0, channel="MERCADO LIVRE", status="Aprovado", items_count=3, items="[]",
+    )
+
+    sales = [s1, s2, s3]
+
+    # Test filtering by "TikTok" matches "TIKTOK ANIMO SHOP"
+    tiktok_sales = DashboardService._filter_sales_by_channel(sales, "TikTok")
+    assert len(tiktok_sales) == 1
+    assert tiktok_sales[0].id == 2
+
+    # Test filtering by "Shopee" matches "SHOPEE ANIMO SHOP"
+    shopee_sales = DashboardService._filter_sales_by_channel(sales, "Shopee")
+    assert len(shopee_sales) == 1
+    assert shopee_sales[0].id == 1
+
+    # Test filtering by "Mercado Livre" matches "MERCADO LIVRE"
+    ml_sales = DashboardService._filter_sales_by_channel(sales, "MERCADO LIVRE")
+    assert len(ml_sales) == 1
+    assert ml_sales[0].id == 3
+
+    # Non-matching returns empty
+    amazon_sales = DashboardService._filter_sales_by_channel(sales, "Amazon")
+    assert len(amazon_sales) == 0
+
+
+def test_calculate_channel_performance() -> None:
+    from app.modules.sales.services import SalesAnalyticsService
+    from app.modules.sales.models import Sale
+
+    s1 = Sale(
+        id=1, company_id=1, erp_order_id=101, issue_date=date(2026, 3, 1),
+        total_value=750.0, total_cost=200.0, channel="SHOPEE ANIMO SHOP", status="Aprovado", items_count=6, items="[]",
+    )
+    s2 = Sale(
+        id=2, company_id=1, erp_order_id=102, issue_date=date(2026, 3, 2),
+        total_value=250.0, total_cost=80.0, channel="TIKTOK ANIMO SHOP", status="Aprovado", items_count=2, items="[]",
+    )
+
+    perf = SalesAnalyticsService.calculate_channel_performance([s1, s2])
+    assert len(perf) == 2
+    assert perf[0].channel_name == "SHOPEE"
+    assert perf[0].revenue == 750.0
+    assert perf[0].volume == 6
+    assert perf[0].share_percent == 75.0
+
+    assert perf[1].channel_name == "TIKTOK"
+    assert perf[1].revenue == 250.0
+    assert perf[1].volume == 2
+    assert perf[1].share_percent == 25.0
+
+
+

@@ -14,6 +14,7 @@ export interface UseSalesDashboardParams {
     includeMonth?: boolean
     includeProducts?: boolean
     productSearch?: string
+    channel?: string
     enabled?: boolean
 }
 
@@ -29,6 +30,7 @@ export function useSalesDashboard(params: UseSalesDashboardParams) {
         includeMonth = true,
         includeProducts = true,
         productSearch,
+        channel,
         enabled = true,
     } = params
 
@@ -37,6 +39,7 @@ export function useSalesDashboard(params: UseSalesDashboardParams) {
     const prevStartStr = prevStartDate ? format(prevStartDate, "yyyy-MM-dd") : undefined
     const prevEndStr = prevEndDate ? format(prevEndDate, "yyyy-MM-dd") : undefined
     const cleanSearch = productSearch?.trim() || undefined
+    const cleanChannel = channel?.trim() || undefined
 
     const serializedParams = {
         start: startStr,
@@ -47,6 +50,7 @@ export function useSalesDashboard(params: UseSalesDashboardParams) {
         includeMonth,
         includeProducts,
         productSearch: cleanSearch,
+        channel: cleanChannel,
     }
 
     const query = useQuery<DashboardResponse>({
@@ -74,6 +78,7 @@ export function useSalesDashboard(params: UseSalesDashboardParams) {
             if (prevStartStr) searchParams.append("previous_start", prevStartStr)
             if (prevEndStr) searchParams.append("previous_end", prevEndStr)
             if (cleanSearch) searchParams.append("product_search", cleanSearch)
+            if (cleanChannel) searchParams.append("channel", cleanChannel)
 
             const response = await api.get(`/sales/dashboard?${searchParams.toString()}`)
             return response.data

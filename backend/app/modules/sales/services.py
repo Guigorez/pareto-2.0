@@ -94,6 +94,79 @@ class SalesAnalyticsService:
         )
 
     @staticmethod
+    def calculate_channel_performance(
+        sales_data: list,
+        total_revenue: Optional[float] = None,
+        computed_costs: Optional[Dict[int, float]] = None,
+        channel_totals_override: Optional[Dict[str, dict]] = None,
+    ) -> List[ChannelPerformance]:
+        if not sales_data:
+            return []
+
+        channels_map = {}
+        for sale in sales_data:
+            c_name = sale.channel.replace(" ANIMO SHOP", "").strip()
+            if c_name not in channels_map:
+                channels_map[c_name] = {
+                    "revenue": 0.0,
+                    "volume": 0,
+                    "ads_spend": 0.0,
+                    "ads_revenue": 0.0,
+                    "cost": 0.0,
+                }
+            channels_map[c_name]["revenue"] += sale.total_value
+            channels_map[c_name]["volume"] += getattr(sale, "items_count", 1)
+            if computed_costs:
+                channels_map[c_name]["cost"] += computed_costs.get(id(sale), 0.0)
+
+            ads_cost = getattr(sale, "real_ads_cost", 0.0) or 0.0
+            if ads_cost > 0:
+                channels_map[c_name]["ads_spend"] += ads_cost
+                channels_map[c_name]["ads_revenue"] += sale.total_value
+
+        sorted_channels = sorted(channels_map.items(), key=lambda x: x[1]["revenue"], reverse=True)
+        tot_rev = total_revenue if total_revenue is not None else sum(s.total_value for s in sales_data)
+
+        channel_performance = []
+        for c_name, data in sorted_channels:
+            c_revenue = data["revenue"]
+            c_volume = data["volume"]
+            c_ads_spend = data["ads_spend"]
+            c_ads_revenue = data["ads_revenue"]
+            c_cost = data["cost"]
+
+            if channel_totals_override and c_name in channel_totals_override:
+                ct = channel_totals_override[c_name]
+                c_cost = ct["cost"]
+                c_deductions = ct["deductions"]
+                c_tax_credit = ct["tax_credit"]
+                c_ads_total = ct["ads_total"]
+                c_margin = c_revenue - c_cost - c_deductions - c_ads_total + c_tax_credit
+            else:
+                c_margin = c_revenue - c_cost
+
+            c_margin_percent = (c_margin / c_revenue) * 100 if c_revenue > 0 else 0.0
+            share = (c_revenue / tot_rev) * 100 if tot_rev > 0 else 0.0
+
+            c_acos = (c_ads_spend / c_ads_revenue) * 100 if c_ads_revenue > 0 else 0.0
+            c_tacos = (c_ads_spend / c_revenue) * 100 if c_revenue > 0 else 0.0
+
+            channel_performance.append(
+                ChannelPerformance(
+                    channel_name=c_name,
+                    revenue=round(c_revenue, 2),
+                    volume=c_volume,
+                    share_percent=round(share, 2),
+                    acos=round(c_acos, 2),
+                    tacos=round(c_tacos, 2),
+                    margin_percent=round(c_margin_percent, 2),
+                    margin_amount=round(c_margin, 2),
+                )
+            )
+
+        return channel_performance
+
+    @staticmethod
     def get_dashboard_metrics(
         sales_data: list,
         top_products_data: Optional[list] = None,
@@ -198,29 +271,12 @@ class SalesAnalyticsService:
                 )
 
         # 4. Performance por Canal
-        channels_map = {}
-        for sale in sales_data:
-            # Limpar nome do marketplace (Remover sufixo redundante)
-            c_name = sale.channel.replace(" ANIMO SHOP", "").strip()
-            if c_name not in channels_map:
-                channels_map[c_name] = {
-                    "revenue": 0.0, 
-                    "volume": 0,
-                    "ads_spend": 0.0,
-                    "ads_revenue": 0.0,
-                    "cost": 0.0
-                }
-            channels_map[c_name]["revenue"] += sale.total_value
-            channels_map[c_name]["volume"] += getattr(sale, "items_count", 1)
-            channels_map[c_name]["cost"] += computed_costs.get(id(sale), 0.0)
-            
-            # Efficiency metrics
-            ads_cost = getattr(sale, "real_ads_cost", 0.0) or 0.0
-            if ads_cost > 0:
-                channels_map[c_name]["ads_spend"] += ads_cost
-                channels_map[c_name]["ads_revenue"] += sale.total_value
-
-        sorted_channels = sorted(channels_map.items(), key=lambda x: x[1]["revenue"], reverse=True)
+        channel_performance = SalesAnalyticsService.calculate_channel_performance(
+            sales_data=sales_data,
+            total_revenue=total_revenue,
+            computed_costs=computed_costs,
+            channel_totals_override=channel_totals_override,
+        )
 
         # 5. Performance por Cidade
         cities_map = {}
@@ -251,45 +307,6 @@ class SalesAnalyticsService:
             )
             for c_label, c_data in sorted_cities[:10]
         ]
-
-        channel_performance = []
-        for c_name, data in sorted_channels:
-            c_revenue = data["revenue"]
-            c_volume = data["volume"]
-            c_ads_spend = data["ads_spend"]
-            c_ads_revenue = data["ads_revenue"]
-            c_cost = data["cost"]
-            
-            if channel_totals_override and c_name in channel_totals_override:
-                ct = channel_totals_override[c_name]
-                c_cost = ct["cost"]
-                c_deductions = ct["deductions"]
-                c_tax_credit = ct["tax_credit"]
-                c_ads_total = ct["ads_total"]
-                c_margin = c_revenue - c_cost - c_deductions - c_ads_total + c_tax_credit
-            else:
-                c_margin = c_revenue - c_cost
-                
-            c_margin_percent = (c_margin / c_revenue) * 100 if c_revenue > 0 else 0.0
-            
-            share = (c_revenue / total_revenue) * 100 if total_revenue > 0 else 0
-            
-            # Efficiency calculations
-            c_acos = (c_ads_spend / c_ads_revenue) * 100 if c_ads_revenue > 0 else 0.0
-            c_tacos = (c_ads_spend / c_revenue) * 100 if c_revenue > 0 else 0.0
-            
-            channel_performance.append(
-                ChannelPerformance(
-                    channel_name=c_name,
-                    revenue=round(c_revenue, 2),
-                    volume=c_volume,
-                    share_percent=round(share, 2),
-                    acos=round(c_acos, 2),
-                    tacos=round(c_tacos, 2),
-                    margin_percent=round(c_margin_percent, 2),
-                    margin_amount=round(c_margin, 2),
-                )
-            )
 
         return DashboardResponse(
             kpis=kpis,
