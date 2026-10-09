@@ -350,6 +350,7 @@ class AdSpendDailyGrid(BaseModel):
     spent: float
     orders_with_ads: int = 0
     total_orders: int = 0
+    total_items: int = 0
     impressions: int = 0
     clicks: int = 0
     revenue: float = 0.0
@@ -382,6 +383,7 @@ class AdSpendWeeklyGrid(BaseModel):
     weekly_real_margin: Optional[float] = None
     total_orders_with_ads: int = 0
     total_orders: int = 0
+    total_items: int = 0
     days: List[AdSpendDailyGrid]
 
 

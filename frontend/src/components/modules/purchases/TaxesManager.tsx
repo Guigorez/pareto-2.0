@@ -99,14 +99,15 @@ export default function TaxesManager() {
     };
 
     const handleSaveNcm = async () => {
-        if (!formData.ncm_code.trim()) {
+        const cleanCode = formData.ncm_code.trim();
+        if (!cleanCode) {
             toast.error("Informe o código NCM.");
             return;
         }
 
         try {
             const dataToSave = {
-                ncm_code: formData.ncm_code.trim(),
+                ncm_code: cleanCode,
                 description: formData.description.trim(),
                 ii_rate: Number(formData.ii_rate) / 100,
                 ipi_rate: Number(formData.ipi_rate) / 100,
@@ -117,7 +118,11 @@ export default function TaxesManager() {
 
             if (editingNcm) {
                 await updateNcm(editingNcm.ncm_code, dataToSave);
-                toast.success("NCM atualizado com sucesso!");
+                toast.success(
+                    editingNcm.ncm_code !== cleanCode
+                        ? `NCM alterado de ${editingNcm.ncm_code} para ${cleanCode} com sucesso!`
+                        : "NCM atualizado com sucesso!"
+                );
             } else {
                 await createNcm(dataToSave);
                 toast.success("NCM adicionado com sucesso!");
@@ -125,9 +130,10 @@ export default function TaxesManager() {
 
             setIsDialogOpen(false);
             loadData();
-        } catch (err) {
+        } catch (err: any) {
             console.error("Erro ao salvar NCM:", err);
-            toast.error("Erro ao salvar NCM.");
+            const detailMsg = err?.response?.data?.detail;
+            toast.error(typeof detailMsg === "string" ? detailMsg : "Erro ao salvar NCM.");
         }
     };
 
@@ -459,18 +465,18 @@ export default function TaxesManager() {
             <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
                 <DialogContent className="w-full max-w-[460px] overflow-hidden gap-0 rounded-xl border-border bg-card p-0 shadow-xl">
                     <DialogTitle className="sr-only">
-                        {editingNcm ? 'Editar Regras NCM' : 'Novo Registro NCM'}
+                        {editingNcm ? 'Editar NCM e Alíquotas' : 'Novo Registro NCM'}
                     </DialogTitle>
                     <DialogDescription className="sr-only">
-                        {editingNcm ? `Ajustando parâmetros para ${editingNcm.ncm_code}` : 'Configure as alíquotas para um novo NCM.'}
+                        {editingNcm ? `Ajustando código e alíquotas para ${editingNcm.ncm_code}` : 'Configure o código e as alíquotas para um novo NCM.'}
                     </DialogDescription>
                     
                     <div className="px-6 pt-6 pb-4">
                         <h2 className="text-sm font-semibold tracking-tight text-foreground">
-                            {editingNcm ? 'Editar Alíquotas NCM' : 'Novo Registro NCM'}
+                            {editingNcm ? 'Editar NCM e Alíquotas' : 'Novo Registro NCM'}
                         </h2>
                         <p className="mt-1 text-xs text-muted-foreground">
-                            {editingNcm ? `Ajustando alíquotas para ${editingNcm.ncm_code}` : 'Configure as alíquotas padrão para um novo NCM.'}
+                            {editingNcm ? `Ajustando código e alíquotas para ${editingNcm.ncm_code}` : 'Configure o código e as alíquotas padrão para um novo NCM.'}
                         </p>
                     </div>
 
@@ -484,10 +490,9 @@ export default function TaxesManager() {
                                 </label>
                                 <Input
                                     id={ncmCodeInputId}
-                                    placeholder="Ex: 8516.79.20"
+                                    placeholder="Ex: 8516.79.20 ou 85167920"
                                     value={formData.ncm_code}
                                     onChange={e => setFormData({ ...formData, ncm_code: e.target.value })}
-                                    disabled={!!editingNcm}
                                     className="font-mono text-xs"
                                 />
                             </div>

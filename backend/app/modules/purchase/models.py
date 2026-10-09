@@ -483,6 +483,7 @@ class MoldFactoryBase(SQLModel):
     company_id: int = Field(default=1, index=True)
     # Geral
     name: str = Field(description="Name (Alias/General)")
+    logo_url: Optional[str] = Field(default=None, description="Mold Factory Logo/Selo URL")
     signatory_company: Optional[str] = Field(default=None, description="Mold Signatory Company")
     authorized_signatory: Optional[str] = Field(default=None, description="Mold Name of Authorized Signatory")
     authorized_signatory_2: Optional[str] = Field(default=None, description="Mold Name of Authorized Signatory 2")

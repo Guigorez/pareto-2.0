@@ -57,6 +57,7 @@ export interface AdSpendDailyGrid {
   spent: number;
   orders_with_ads: number;
   total_orders: number;
+  total_items?: number;
   impressions: number;
   clicks: number;
   revenue: number;
@@ -87,6 +88,7 @@ export interface AdSpendWeeklyGrid {
   weekly_real_margin?: number;
   total_orders_with_ads: number;
   total_orders: number;
+  total_items?: number;
   days: AdSpendDailyGrid[];
   ads_category?: string;
 }

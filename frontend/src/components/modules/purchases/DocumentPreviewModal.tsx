@@ -31,10 +31,16 @@ import {
     ExternalLink,
     Save,
     Database,
+    FileCode2,
+    Wrench,
+    Trash2,
+    Plus,
+    Sparkles,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import api from '@/services/api';
 import { ImportOperation, PurchaseOrder, PurchaseItem } from '@/api/purchase';
+import { MoldFactory, SupplierFactory } from '@/api/factory';
 import { cn } from '@/lib/utils';
 
 interface DocumentPreviewModalProps {
@@ -42,7 +48,7 @@ interface DocumentPreviewModalProps {
     onClose: () => void;
     operation: ImportOperation | null;
     containers: PurchaseOrder[];
-    docType?: 'proforma' | 'commercial-invoice' | 'packing-list';
+    docType?: 'proforma' | 'commercial-invoice' | 'packing-list' | 'mold';
     onUpdated?: () => void;
 }
 
@@ -57,15 +63,35 @@ interface BuyerProfile {
     email: string;
 }
 
+export interface MoldItemState {
+    id: string;
+    product_code: string;
+    description: string;
+    quantity: number;
+    unit_type: string;
+    price: number;
+    amount: number;
+}
+
 const BUYER_PRESETS: BuyerProfile[] = [
     {
         id: 'novoon_itajai',
-        label: 'Novoon - Itajaí/SC (Padrão)',
+        label: 'Novoon - Itajaí/SC Filial (PI Container)',
         company_name: 'NOVOON COMERCIO VAREJISTA DE ELETRODOMÉSTICOS LTDA',
         tax_id: '55842202/0002-53',
         address_line1: 'Rodovia Deputado Antonio Heil, 1001. Km: 01 Sala: 102',
         address_line2: 'Itaipava, Itajaí, Santa Catarina, Brazil - 88316-000',
         phone: '+55 71 9132-0839',
+        email: 'bruno.pena@animoshop.com.br',
+    },
+    {
+        id: 'novoon_mold',
+        label: 'Novoon - Itajaí/SC Matriz ARMZ G3 (Mold Padrão)',
+        company_name: 'NOVOON COMERCIO VAREJISTA DE ELETRODOMÉSTICOS LTDA',
+        tax_id: '55842202/0001-72',
+        address_line1: 'Rodovia Deputado Antonio Heil, 1001. Km: 01 ARMZ: G3 Sala: 91',
+        address_line2: 'Itajaí / SC',
+        phone: 'Bruno Pena +55 71 9132-0839',
         email: 'bruno.pena@animoshop.com.br',
     },
 ];
@@ -135,6 +161,94 @@ function amountToWordsUSD(amount: number): string {
     }
 }
 
+// Helper: Mold Invoice USD Amount to Words (Exact Factory Standard)
+function moldAmountToWordsUSD(amount: number): string {
+    if (!amount || amount <= 0) return 'SAY US DOLLARS ZERO AND CENTS ZERO ONLY';
+
+    const units = ['', 'ONE', 'TWO', 'THREE', 'FOUR', 'FIVE', 'SIX', 'SEVEN', 'EIGHT', 'NINE', 'TEN',
+        'ELEVEN', 'TWELVE', 'THIRTEEN', 'FOURTEEN', 'FIFTEEN', 'SIXTEEN', 'SEVENTEEN', 'EIGHTEEN', 'NINETEEN'];
+    const tens = ['', '', 'TWENTY', 'THIRTY', 'FORTY', 'FIFTY', 'SIXTY', 'SEVENTY', 'EIGHTY', 'NINETY'];
+
+    function numToWords(n: number, isTop = true): string {
+        if (n === 0) return '';
+        const words: string[] = [];
+
+        if (n >= 1000000) {
+            const m = Math.floor(n / 1000000);
+            words.push(numToWords(m, false) + ' MILLION');
+            n %= 1000000;
+            if (n > 0) words.push(',');
+        }
+
+        if (n >= 1000) {
+            const t = Math.floor(n / 1000);
+            words.push(numToWords(t, false) + ' THOUSAND');
+            n %= 1000;
+            if (n > 0) words.push(',');
+        }
+
+        if (n >= 100) {
+            const h = Math.floor(n / 100);
+            words.push(units[h] + ' HUNDRED');
+            n %= 100;
+            if (n > 0) words.push('AND');
+        } else if (isTop && n > 0 && words.length > 0) {
+            words.push('AND');
+        }
+
+        if (n > 0) {
+            if (n < 20) {
+                words.push(units[n]);
+            } else {
+                const t = Math.floor(n / 10);
+                const u = n % 10;
+                words.push(u > 0 ? `${tens[t]}-${units[u]}` : tens[t]);
+            }
+        }
+
+        return words.join(' ').trim();
+    }
+
+    try {
+        const dollars = Math.floor(amount);
+        const cents = Math.round((amount - dollars) * 100);
+
+        const dollarPart = numToWords(dollars) || 'ZERO';
+        let res = `SAY US DOLLARS ${dollarPart}`;
+        if (cents > 0) {
+            const centPart = numToWords(cents, false);
+            res += ` AND ${centPart} CENTS`;
+        } else {
+            res += ' AND CENTS ZERO';
+        }
+        res += ' ONLY';
+        return res.replace(/\s+/g, ' ').replace(' ,', ',');
+    } catch {
+        return `SAY US DOLLARS ${amount.toFixed(2)} ONLY`;
+    }
+}
+
+// Helper: Mold Full English Date (e.g. "05 October 2026")
+function formatMoldFullDate(dateStr: string): string {
+    if (!dateStr || dateStr === '—') return '';
+    const clean = dateStr.split('T')[0].trim();
+    const parts = clean.split('-');
+    if (parts.length === 3) {
+        const year = parseInt(parts[0], 10);
+        const month = parseInt(parts[1], 10);
+        const day = parseInt(parts[2], 10);
+        if (!isNaN(year) && !isNaN(month) && !isNaN(day)) {
+            const months = [
+                'January', 'February', 'March', 'April', 'May', 'June',
+                'July', 'August', 'September', 'October', 'November', 'December'
+            ];
+            const dayStr = day < 10 ? `0${day}` : `${day}`;
+            return `${dayStr} ${months[month - 1]} ${year}`;
+        }
+    }
+    return dateStr;
+}
+
 export function DocumentPreviewModal({
     isOpen,
     onClose,
@@ -199,6 +313,109 @@ export function DocumentPreviewModal({
     const [signatory1, setSignatory1] = useState('');
     const [signatory2, setSignatory2] = useState('');
 
+    // Mold Specific States
+    const [moldItems, setMoldItems] = useState<MoldItemState[]>([]);
+    const [bankCode, setBankCode] = useState('');
+    const [branchCode, setBranchCode] = useState('');
+    const [additionalInfoText, setAdditionalInfoText] = useState('');
+    const [contractValue, setContractValue] = useState<number | ''>('');
+    const [installmentLabel, setInstallmentLabel] = useState('SECOND INSTALLMENT');
+    const [moldLogoUrl, setMoldLogoUrl] = useState('');
+
+    // Catalog Factories State
+    const [availableMoldFactories, setAvailableMoldFactories] = useState<MoldFactory[]>([]);
+    const [selectedMoldFactoryId, setSelectedMoldFactoryId] = useState<number | null>(null);
+    const [availableFactories, setAvailableFactories] = useState<SupplierFactory[]>([]);
+    const [selectedFactoryId, setSelectedFactoryId] = useState<number | null>(null);
+
+    const effectiveMoldLogo = useMemo(() => {
+        if (moldLogoUrl) return moldLogoUrl;
+        const currentMold = availableMoldFactories.find(f => f.id === selectedMoldFactoryId);
+        if (currentMold?.logo_url) return currentMold.logo_url;
+        if (shipperName?.toLowerCase().includes('aoja') || currentMold?.name.toLowerCase().includes('aoja')) {
+            return '/logos/aoja_logo.png';
+        }
+        return '';
+    }, [moldLogoUrl, availableMoldFactories, selectedMoldFactoryId, shipperName]);
+
+    const applyMoldFactory = useCallback((f: MoldFactory) => {
+        setSelectedMoldFactoryId(f.id ?? null);
+        setMoldLogoUrl(f.logo_url || '');
+        setShipperName(f.seller_name || f.name || '');
+        setShipperAddress(f.seller_address || '');
+        setShipperContact(f.seller_phone || '');
+        if (f.port_of_loading) setPortOfLoading(f.port_of_loading.split(',')[0].trim());
+        setMfgName(f.seller_name || f.name || '');
+        setMfgAddress(f.seller_address || '');
+        setBeneficiaryName(f.beneficiary_name || f.seller_name || f.name || '');
+        setBeneficiaryAddress(f.beneficiary_address || f.seller_address || '');
+        setBeneficiaryAccount(f.beneficiary_account || '');
+        setSwiftCode(f.swift_code || '');
+        setBeneficiaryBank(f.beneficiary_bank || '');
+        setBeneficiaryBankAddress(f.beneficiary_bank_address || '');
+        setBankCode(f.bank_code || '');
+        setBranchCode(f.branch_code || '');
+        setSignatoryCompany(f.signatory_company || f.seller_name || f.name || '');
+        setSignatory1(f.authorized_signatory || '');
+        setSignatory2(f.authorized_signatory_2 || '');
+    }, []);
+
+    const applySupplierFactory = useCallback((f: SupplierFactory) => {
+        setSelectedFactoryId(f.id ?? null);
+        if (f.shipper_name || f.name) setShipperName(f.shipper_name || f.name);
+        if (f.shipper_address) setShipperAddress(f.shipper_address);
+        if (f.shipper_contact) setShipperContact(f.shipper_contact);
+        if (f.shipper_email) setShipperEmail(f.shipper_email);
+        if (f.port_of_loading) setPortOfLoading(f.port_of_loading.split(',')[0].trim());
+        if (f.factory_name || f.shipper_name) setMfgName(f.factory_name || f.shipper_name || f.name);
+        if (f.factory_address) setMfgAddress(f.factory_address);
+        if (f.factory_email) setMfgEmail(f.factory_email);
+        if (f.beneficiary_name) setBeneficiaryName(f.beneficiary_name);
+        if (f.beneficiary_address) setBeneficiaryAddress(f.beneficiary_address);
+        if (f.beneficiary_account_number) setBeneficiaryAccount(f.beneficiary_account_number);
+        if (f.swift_code) setSwiftCode(f.swift_code);
+        if (f.beneficiary_bank) setBeneficiaryBank(f.beneficiary_bank);
+        if (f.beneficiary_bank_address) setBeneficiaryBankAddress(f.beneficiary_bank_address);
+        if (f.signatory_company) setSignatoryCompany(f.signatory_company);
+        else if (f.shipper_name || f.name) setSignatoryCompany(f.shipper_name || f.name);
+        if (f.authorized_signatory) setSignatory1(f.authorized_signatory);
+        if (f.authorized_signatory_2) setSignatory2(f.authorized_signatory_2);
+    }, []);
+
+    // Mold Item Handlers
+    const handleUpdateMoldItem = (index: number, field: keyof MoldItemState, value: any) => {
+        setMoldItems(prev => {
+            const next = [...prev];
+            const item = { ...next[index], [field]: value };
+            if (field === 'quantity' || field === 'price') {
+                const qty = field === 'quantity' ? Number(value) || 0 : item.quantity;
+                const pr = field === 'price' ? Number(value) || 0 : item.price;
+                item.amount = Math.round(qty * pr * 100) / 100;
+            }
+            next[index] = item;
+            return next;
+        });
+    };
+
+    const handleAddMoldItem = () => {
+        setMoldItems(prev => [
+            ...prev,
+            {
+                id: `mold-${Date.now()}`,
+                product_code: '',
+                description: 'High Quality Steel air fryer Injection Mold',
+                quantity: 1,
+                unit_type: 'mold',
+                price: 10271.0,
+                amount: 10271.0,
+            }
+        ]);
+    };
+
+    const handleRemoveMoldItem = (index: number) => {
+        setMoldItems(prev => prev.filter((_, i) => i !== index));
+    };
+
     // Helper to resolve factory details, product code, photo and technical specs
     const resolveItemDetails = useCallback((it: PurchaseItem, vVoltage: string = '') => {
         const itemEdit = editableItems[it.id];
@@ -255,6 +472,7 @@ export function DocumentPreviewModal({
     const modelGroups = useMemo(() => {
         const containerItems = containers.flatMap(c => c.items || []);
         const rawList = containerItems.length > 0 ? containerItems : (operation?.items || []);
+        const multiplier = docType === 'mold' ? 0.70 : 0.30;
 
         const groups: Record<string, {
             productCode: string;
@@ -270,7 +488,9 @@ export function DocumentPreviewModal({
         }> = {};
 
         rawList.forEach(item => {
-            const rawUnitPrice = item.unit_exw || (item.unit_fob ? item.unit_fob * 0.30 : 0) || (item.quantity && item.quantity > 0 ? (item.total_exw || (item.total_fob ? item.total_fob * 0.30 : 0)) / item.quantity : 0) || 0;
+            const rawUnitPrice = (item.unit_fob ? item.unit_fob * multiplier : (docType === 'mold' ? 0 : item.unit_exw)) 
+                || (item.quantity && item.quantity > 0 ? ((item.total_fob ? item.total_fob * multiplier : (docType === 'mold' ? 0 : item.total_exw)) || 0) / item.quantity : 0) 
+                || 0;
             const unitPrice = Math.round(rawUnitPrice * 100) / 100;
             const itemName = item.product_name || item.description || 'Produto';
 
@@ -283,7 +503,7 @@ export function DocumentPreviewModal({
                     const code = details.productCode;
 
                     const vFob = v.fob_unit_price || item.unit_fob || 0;
-                    const variantUnitPrice = vFob > 0 ? Math.round(vFob * 0.30 * 100) / 100 : unitPrice;
+                    const variantUnitPrice = vFob > 0 ? Math.round(vFob * multiplier * 100) / 100 : unitPrice;
                     const lineAmount = Math.round(vQty * variantUnitPrice * 100) / 100;
 
                     if (!groups[code]) {
@@ -352,7 +572,7 @@ export function DocumentPreviewModal({
         });
 
         return sorted;
-    }, [operation, containers, resolveItemDetails]);
+    }, [operation, containers, resolveItemDetails, docType]);
 
     const rawItemList = useMemo(() => {
         const containerItems = containers.flatMap(c => c.items || []);
@@ -385,6 +605,12 @@ export function DocumentPreviewModal({
     const valPrimeiro = useMemo(() => totalAmount * (pctPrimeiro / 100), [totalAmount, pctPrimeiro]);
     const valSegundo = useMemo(() => totalAmount * (pctSegundo / 100), [totalAmount, pctSegundo]);
 
+    // Mold Specific Financial Totals and Defaults
+    const totalMoldAmount = useMemo(() => {
+        const sum = moldItems.reduce((acc, it) => acc + (Number(it.amount) || 0), 0);
+        return Math.round(sum * 100) / 100;
+    }, [moldItems]);
+
     const formatUsdCurrency = (val: number) => {
         return Math.abs(val).toLocaleString('en-US', {
             minimumFractionDigits: 2,
@@ -412,8 +638,33 @@ export function DocumentPreviewModal({
         return `${dayStr}${suffix} ${mStr} ${d.getFullYear()}`;
     };
 
+    const defaultMoldPaymentText = useMemo(() => {
+        const total = totalMoldAmount > 0 ? totalMoldAmount : 30813.00;
+        const inv = invoiceNumber || '';
+        const cVal = typeof contractValue === 'number' && contractValue > 0 ? contractValue : 144364.40;
+        const balanceAfter = Math.max(0, Math.round((cVal - total) * 100) / 100);
+        return `SWIFT TRANSFER\n${installmentLabel} IN THE VALUE OF USD $ ${formatUsdCurrency(total)}\nFOR THE PAYMENT OF CONTRACT NO. ${inv} CONTRACT VALUE: USD ${formatUsdCurrency(cVal)}\nBALANCE AFTER PAYMENT: USD ${formatUsdCurrency(balanceAfter)}`;
+    }, [totalMoldAmount, invoiceNumber, contractValue, installmentLabel]);
+
+    const defaultMoldAdditionalInfo = useMemo(() => {
+        const total = totalMoldAmount > 0 ? totalMoldAmount : 30813.00;
+        const inv = invoiceNumber || '';
+        const formatDdMmYyyy = (dateStr: string) => {
+            if (!dateStr) return '';
+            const clean = dateStr.split('T')[0];
+            const parts = clean.split('-');
+            if (parts.length === 3) return `${parts[2]}/${parts[1]}/${parts[0]}`;
+            return dateStr;
+        };
+        const dateFormatted = issueDate ? formatDdMmYyyy(issueDate) : '';
+        return `THIRD INSTALLMENT : USD $${formatUsdCurrency(total)}\nPayment to be made according to updated banking details as per Amendment No. 3 to Contract ${inv}${dateFormatted ? ` dated ${dateFormatted}` : ''}`;
+    }, [totalMoldAmount, invoiceNumber, issueDate]);
+
     const formattedPaymentText = useMemo(() => {
         if (customPaymentText) return customPaymentText;
+        if (docType === 'mold') {
+            return defaultMoldPaymentText;
+        }
         if (pctPrimeiro > 0 && pctSegundo > 0) {
             return `Swift Transfer\n${pctPrimeiro}% DEPOSIT (USD ${formatUsdCurrency(valPrimeiro)}), ${pctSegundo}% (USD ${formatUsdCurrency(valSegundo)}) BEFORE DELIVERY`;
         }
@@ -426,7 +677,7 @@ export function DocumentPreviewModal({
             return `Swift Transfer\n${pctSegundo}% (USD ${formatUsdCurrency(valSegundo)}) BEFORE DELIVERY`;
         }
         return `Swift Transfer\n${pctPrimeiro}% DEPOSIT (USD ${formatUsdCurrency(valPrimeiro)})`;
-    }, [customPaymentText, pctPrimeiro, pctSegundo, valPrimeiro, valSegundo, totalAmount]);
+    }, [customPaymentText, defaultMoldPaymentText, pctPrimeiro, pctSegundo, valPrimeiro, valSegundo, totalAmount, docType]);
 
     // Initialize data from Operation / Containers
     useEffect(() => {
@@ -438,8 +689,15 @@ export function DocumentPreviewModal({
         due.setDate(due.getDate() + 90);
         const dueStr = due.toISOString().split('T')[0];
 
-        // 1. Defaults from Operation
-        setInvoiceNumber(operation?.invoice_number || '');
+        // 1. Load Saved Overrides from Operation if previously saved
+        const savedAll = (operation as any)?.document_overrides;
+        const saved = docType === 'mold'
+            ? (savedAll?.mold || (savedAll?.is_mold ? savedAll : null))
+            : (savedAll?.proforma || (savedAll && !savedAll.mold ? savedAll : null));
+
+        // 2. Defaults from Operation
+        const baseInv = operation?.invoice_number || '';
+        setInvoiceNumber(docType === 'mold' ? (baseInv ? (baseInv.includes('AO') ? baseInv : `${baseInv}-MOLD`) : '') : baseInv);
         setBuyerReference('');
         setIssueDate(todayStr);
         setDueDate(dueStr);
@@ -451,51 +709,63 @@ export function DocumentPreviewModal({
             setDeliveryDate('');
         }
 
-        if (operation?.financeiro_pct_primeiro !== undefined && operation?.financeiro_pct_primeiro !== null) {
-            setPctPrimeiro(Number(operation.financeiro_pct_primeiro));
-        }
-        if (operation?.financeiro_pct_segundo !== undefined && operation?.financeiro_pct_segundo !== null) {
-            setPctSegundo(Number(operation.financeiro_pct_segundo));
+        if (docType === 'mold') {
+            setPctPrimeiro(0);
+            setPctSegundo(100);
+            setBuyerData(BUYER_PRESETS[1]); // Matriz ARMZ G3 para Molde
+        } else {
+            setBuyerData(BUYER_PRESETS[0]); // Filial Itajaí para PI
+            if (operation?.financeiro_pct_primeiro !== undefined && operation?.financeiro_pct_primeiro !== null) {
+                setPctPrimeiro(Number(operation.financeiro_pct_primeiro));
+            }
+            if (operation?.financeiro_pct_segundo !== undefined && operation?.financeiro_pct_segundo !== null) {
+                setPctSegundo(Number(operation.financeiro_pct_segundo));
+            }
         }
 
-        // Try to identify supplier from container or items
-        const rawSupplier = containers[0]?.supplier || operation?.items?.[0]?.supplier || operation?.items?.[0]?.exporter || '';
-        setShipperName(rawSupplier || '');
-        setSignatoryCompany(rawSupplier || '');
+        if (docType === 'mold') {
+            const rawMoldSupplier = containers.flatMap(c => c.items || []).find(i => (i as any).mold_supplier)?.mold_supplier
+                || operation?.items?.find(i => (i as any).mold_supplier)?.mold_supplier
+                || '';
 
-        // Attempt to fetch matching factory from backend
-        if (rawSupplier) {
-            api.get('/purchase/factories', { params: { search: rawSupplier.trim() } })
+            api.get('/purchase/mold-factories')
                 .then(res => {
-                    const found = res.data?.[0];
+                    const list: MoldFactory[] = res.data || [];
+                    setAvailableMoldFactories(list);
+                    const savedFactoryId = saved?.mold_factory_id;
+                    const found = (savedFactoryId
+                        ? list.find(m => m.id === savedFactoryId)
+                        : (rawMoldSupplier
+                            ? list.find(m => m.name.toLowerCase().includes(rawMoldSupplier.toLowerCase()) || (m.seller_name && m.seller_name.toLowerCase().includes(rawMoldSupplier.toLowerCase())))
+                            : null)) || list[0];
                     if (found) {
-                        if (found.shipper_name) setShipperName(found.shipper_name);
-                        if (found.shipper_address) setShipperAddress(found.shipper_address);
-                        if (found.shipper_contact) setShipperContact(found.shipper_contact);
-                        if (found.shipper_email) setShipperEmail(found.shipper_email);
-                        if (found.port_of_loading) setPortOfLoading(found.port_of_loading.split(',')[0].trim());
-                        if (found.factory_name) setMfgName(found.factory_name);
-                        if (found.factory_address) setMfgAddress(found.factory_address);
-                        if (found.factory_email) setMfgEmail(found.factory_email);
-                        if (found.beneficiary_name) setBeneficiaryName(found.beneficiary_name);
-                        if (found.beneficiary_address) setBeneficiaryAddress(found.beneficiary_address);
-                        if (found.beneficiary_account_number) setBeneficiaryAccount(found.beneficiary_account_number);
-                        if (found.swift_code) setSwiftCode(found.swift_code);
-                        if (found.beneficiary_bank) setBeneficiaryBank(found.beneficiary_bank);
-                        if (found.beneficiary_bank_address) setBeneficiaryBankAddress(found.beneficiary_bank_address);
-                        if (found.signatory_company) setSignatoryCompany(found.signatory_company);
-                        else if (found.shipper_name) setSignatoryCompany(found.shipper_name);
-                        if (found.authorized_signatory) setSignatory1(found.authorized_signatory);
-                        if (found.authorized_signatory_2) setSignatory2(found.authorized_signatory_2);
+                        setSelectedMoldFactoryId(found.id ?? null);
+                        if (!saved) {
+                            applyMoldFactory(found);
+                        }
                     }
                 })
-                .catch(() => {
-                    // Ignore fallback
-                });
+                .catch(() => {});
+        } else {
+            // Try to identify supplier from container or items
+            const rawSupplier = containers[0]?.supplier || operation?.items?.[0]?.supplier || operation?.items?.[0]?.exporter || '';
+            api.get('/purchase/factories')
+                .then(res => {
+                    const list: SupplierFactory[] = res.data || [];
+                    setAvailableFactories(list);
+                    const found = (rawSupplier
+                        ? list.find(f => f.name.toLowerCase().includes(rawSupplier.toLowerCase()) || (f.shipper_name && f.shipper_name.toLowerCase().includes(rawSupplier.toLowerCase())))
+                        : null) || list[0];
+                    if (found) {
+                        setSelectedFactoryId(found.id ?? null);
+                        if (!saved) {
+                            applySupplierFactory(found);
+                        }
+                    }
+                })
+                .catch(() => {});
         }
 
-        // 2. Load Saved Overrides from Operation if previously saved
-        const saved = (operation as any)?.document_overrides;
         if (saved) {
             if (saved.invoice_number !== undefined) setInvoiceNumber(saved.invoice_number);
             if (saved.buyer_reference !== undefined) setBuyerReference(saved.buyer_reference);
@@ -528,10 +798,14 @@ export function DocumentPreviewModal({
             if (saved.bank) {
                 if (saved.bank.beneficiary_name) setBeneficiaryName(saved.bank.beneficiary_name);
                 if (saved.bank.beneficiary_address) setBeneficiaryAddress(saved.bank.beneficiary_address);
-                if (saved.bank.beneficiary_account_number) setBeneficiaryAccount(saved.bank.beneficiary_account_number);
+                if (saved.bank.beneficiary_account_number || saved.bank.beneficiary_account) {
+                    setBeneficiaryAccount(saved.bank.beneficiary_account_number || saved.bank.beneficiary_account);
+                }
                 if (saved.bank.swift_code) setSwiftCode(saved.bank.swift_code);
                 if (saved.bank.beneficiary_bank) setBeneficiaryBank(saved.bank.beneficiary_bank);
                 if (saved.bank.beneficiary_bank_address) setBeneficiaryBankAddress(saved.bank.beneficiary_bank_address);
+                if (saved.bank.bank_code) setBankCode(saved.bank.bank_code);
+                if (saved.bank.branch_code) setBranchCode(saved.bank.branch_code);
             }
             if (saved.signatory) {
                 if (saved.signatory.signatory_company) setSignatoryCompany(saved.signatory.signatory_company);
@@ -540,6 +814,24 @@ export function DocumentPreviewModal({
             }
             if (saved.custom_payment_text) {
                 setCustomPaymentText(saved.custom_payment_text);
+            }
+            if (saved.additional_info) {
+                setAdditionalInfoText(saved.additional_info);
+            }
+            if (saved.mold_factory_id) {
+                setSelectedMoldFactoryId(saved.mold_factory_id);
+            }
+            if (saved.logo_url) {
+                setMoldLogoUrl(saved.logo_url);
+            }
+            if (saved.contract_value !== undefined) {
+                setContractValue(saved.contract_value);
+            }
+            if (saved.installment_label) {
+                setInstallmentLabel(saved.installment_label);
+            }
+            if (saved.mold_items && Array.isArray(saved.mold_items)) {
+                setMoldItems(saved.mold_items);
             }
         }
 
@@ -575,10 +867,94 @@ export function DocumentPreviewModal({
             };
         });
         setEditableItems(initialEdits);
-    }, [isOpen, operation, containers]);
+
+        // 4. If docType === 'mold' and no mold_items loaded from saved overrides, group models
+        if (docType === 'mold' && (!saved?.mold_items || !Array.isArray(saved.mold_items) || saved.mold_items.length === 0)) {
+            const groupedMolds: Record<string, {
+                product_code: string;
+                description: string;
+                quantity: number;
+                unit_type: string;
+                fob_total: number;
+            }> = {};
+
+            rawList.forEach(it => {
+                let pCode = it.product_code || '';
+                const pName = it.product_name || it.description || '';
+                const lower = pName.toLowerCase();
+                if (!pCode || pCode === '—') {
+                    if (lower.includes('3l') || lower.includes('2.5l') || lower.includes('ra311')) {
+                        pCode = 'RA311M';
+                    } else if (lower.includes('8l') || lower.includes('ra862') || lower.includes('ra861')) {
+                        pCode = 'RA862D';
+                    } else if (lower.includes('12l') || lower.includes('rc008')) {
+                        pCode = 'RC008';
+                    } else {
+                        pCode = pName;
+                    }
+                }
+
+                if (!groupedMolds[pCode]) {
+                    let desc = '';
+                    if (lower.includes('12') || pCode === 'RC008') {
+                        desc = 'High Quality Steel 12l air fryer Injection Mold';
+                    } else if (lower.includes('8') || lower.includes('4') || pCode === 'RA862D') {
+                        desc = 'High Quality Steel 4,5l air fryer Injection Mold';
+                    } else if (lower.includes('3') || lower.includes('2') || pCode === 'RA311M') {
+                        desc = 'High Quality Steel 2l air fryer Injection Mold';
+                    } else {
+                        desc = `High Quality Steel ${pName} Injection Mold`;
+                    }
+
+                    groupedMolds[pCode] = {
+                        product_code: '',
+                        description: desc,
+                        quantity: 1,
+                        unit_type: 'mold',
+                        fob_total: 0,
+                    };
+                }
+
+                const unitFob = it.unit_fob || 0;
+                const qty = it.quantity || 0;
+                groupedMolds[pCode].fob_total += unitFob * qty;
+            });
+
+            const capacityOrder = (desc: string) => {
+                if (desc.includes('2l') || desc.includes('3l')) return 1;
+                if (desc.includes('4,5') || desc.includes('8l')) return 2;
+                if (desc.includes('12l')) return 3;
+                return 4;
+            };
+
+            const computedMolds: MoldItemState[] = Object.values(groupedMolds).map((g, idx) => {
+                const price = g.fob_total > 0 ? Math.round(g.fob_total * 0.70 * 100) / 100 : 10271.00;
+                return {
+                    id: `mold-${idx + 1}`,
+                    product_code: g.product_code,
+                    description: g.description,
+                    quantity: g.quantity,
+                    unit_type: g.unit_type,
+                    price,
+                    amount: Math.round(g.quantity * price * 100) / 100,
+                };
+            }).sort((a, b) => capacityOrder(a.description) - capacityOrder(b.description));
+
+            if (computedMolds.length === 0) {
+                setMoldItems([
+                    { id: 'mold-1', product_code: '', description: 'High Quality Steel 2l air fryer Injection Mold', quantity: 1, unit_type: 'mold', price: 10271.0, amount: 10271.0 },
+                    { id: 'mold-2', product_code: '', description: 'High Quality Steel 4,5l air fryer Injection Mold', quantity: 1, unit_type: 'mold', price: 10271.0, amount: 10271.0 },
+                    { id: 'mold-3', product_code: '', description: 'High Quality Steel 12l air fryer Injection Mold', quantity: 1, unit_type: 'mold', price: 10271.0, amount: 10271.0 },
+                ]);
+            } else {
+                setMoldItems(computedMolds);
+            }
+        }
+    }, [isOpen, operation, containers, docType]);
 
     // Build Current Document Overrides Payload
     const buildOverridesPayload = () => ({
+        doc_type: docType,
         invoice_number: invoiceNumber,
         buyer_reference: buyerReference,
         issue_date: issueDate,
@@ -592,6 +968,11 @@ export function DocumentPreviewModal({
             address_line2: buyerData.address_line2,
             phone: buyerData.phone,
             email: buyerData.email,
+        },
+        seller: {
+            name: shipperName,
+            address: shipperAddress,
+            phone: shipperContact,
         },
         shipper: {
             name: shipperName,
@@ -622,13 +1003,22 @@ export function DocumentPreviewModal({
             swift_code: swiftCode,
             beneficiary_bank: beneficiaryBank,
             beneficiary_bank_address: beneficiaryBankAddress,
+            bank_code: bankCode,
+            branch_code: branchCode,
         },
         signatory: {
             signatory_company: signatoryCompany || shipperName,
             authorized_signatory: signatory1,
             authorized_signatory_2: signatory2,
         },
+        mold_factory_id: selectedMoldFactoryId,
+        logo_url: effectiveMoldLogo,
+        contract_number: invoiceNumber,
+        contract_value: typeof contractValue === 'number' ? contractValue : 0,
+        installment_label: installmentLabel,
+        additional_info: additionalInfoText || defaultMoldAdditionalInfo,
         custom_payment_text: customPaymentText,
+        mold_items: moldItems,
     });
 
     // Save All: Persist Overrides to Operation and Sync Items to Catalog
@@ -636,16 +1026,26 @@ export function DocumentPreviewModal({
         if (!operation?.id) return;
         setIsSaving(true);
         const overridesPayload = buildOverridesPayload();
+        const existingOverrides = (operation as any)?.document_overrides || {};
+        const updatedOverrides = {
+            ...existingOverrides,
+            [docType === 'mold' ? 'mold' : 'proforma']: overridesPayload,
+        };
+        if (docType !== 'mold') {
+            Object.assign(updatedOverrides, overridesPayload);
+        }
 
         try {
             // 1. Update Operation Header and Document Overrides
             await api.patch(`/purchase/operations/${operation.id}`, {
-                invoice_number: invoiceNumber,
-                incoterms: incoterm,
-                dispatch_port: portOfDischarge,
-                financeiro_pct_primeiro: pctPrimeiro,
-                financeiro_pct_segundo: pctSegundo,
-                document_overrides: overridesPayload,
+                ...(docType !== 'mold' ? {
+                    invoice_number: invoiceNumber,
+                    incoterms: incoterm,
+                    dispatch_port: portOfDischarge,
+                    financeiro_pct_primeiro: pctPrimeiro,
+                    financeiro_pct_segundo: pctSegundo,
+                } : {}),
+                document_overrides: updatedOverrides,
             });
 
             // 2. Update Items (Code, Description, and propagate to Catalog)
@@ -675,17 +1075,57 @@ export function DocumentPreviewModal({
         } catch (err: any) {
             console.error('Error saving document studio overrides:', err);
             const detailMsg = err?.response?.data?.detail;
-            toast.error(typeof detailMsg === 'string' ? detailMsg : 'Erro ao salvar alterações da Proforma. Verifique os campos.');
+            toast.error(typeof detailMsg === 'string' ? detailMsg : 'Erro ao salvar alterações. Verifique os campos.');
         } finally {
             setIsSaving(false);
         }
     };
 
-    // Save Factory Template into purchase_supplier_factory
+    // Save Factory Template into purchase_supplier_factory or mold_factory
     const handleSaveFactoryTemplate = async () => {
         const rawSupplier = shipperName || containers[0]?.supplier || operation?.items?.[0]?.supplier || '';
         if (!rawSupplier) {
-            toast.error('Informe o nome do Shipper / Fábrica para salvar o template.');
+            toast.error('Informe o nome da Fábrica para salvar o template.');
+            return;
+        }
+
+        if (docType === 'mold') {
+            const currentMold = availableMoldFactories.find(f => f.id === selectedMoldFactoryId);
+            const moldPayload = {
+                name: currentMold?.name || rawSupplier.split(' ')[0] || rawSupplier,
+                logo_url: effectiveMoldLogo || moldLogoUrl || currentMold?.logo_url || '',
+                seller_name: shipperName,
+                seller_address: shipperAddress,
+                seller_phone: shipperContact,
+                port_of_loading: portOfLoading,
+                beneficiary_name: beneficiaryName,
+                beneficiary_address: beneficiaryAddress,
+                beneficiary_account: beneficiaryAccount,
+                swift_code: swiftCode,
+                beneficiary_bank: beneficiaryBank,
+                beneficiary_bank_address: beneficiaryBankAddress,
+                bank_code: bankCode,
+                branch_code: branchCode,
+                signatory_company: signatoryCompany || shipperName,
+                authorized_signatory: signatory1,
+                authorized_signatory_2: signatory2,
+            };
+
+            try {
+                const targetId = selectedMoldFactoryId;
+                if (targetId) {
+                    await api.put(`/purchase/mold-factories/${targetId}`, moldPayload);
+                    toast.success('Template do Molde atualizado com sucesso no catálogo!');
+                } else {
+                    const res = await api.post('/purchase/mold-factories', moldPayload);
+                    toast.success('Novo template do Molde cadastrado com sucesso!');
+                    if (res.data?.id) setSelectedMoldFactoryId(res.data.id);
+                }
+                const refreshed = await api.get('/purchase/mold-factories');
+                setAvailableMoldFactories(refreshed.data || []);
+            } catch {
+                toast.error('Não foi possível salvar o template do molde.');
+            }
             return;
         }
 
@@ -713,13 +1153,17 @@ export function DocumentPreviewModal({
         try {
             const check = await api.get('/purchase/factories', { params: { search: rawSupplier.trim() } });
             const existing = check.data?.[0];
-            if (existing?.id) {
-                await api.put(`/purchase/factories/${existing.id}`, factoryPayload);
-                toast.success('Template da fábrica atualizado com sucesso no banco de dados!');
+            const targetId = selectedFactoryId || existing?.id;
+            if (targetId) {
+                await api.put(`/purchase/factories/${targetId}`, factoryPayload);
+                toast.success('Template da fábrica atualizado com sucesso no catálogo!');
             } else {
-                await api.post('/purchase/factories', factoryPayload);
+                const res = await api.post('/purchase/factories', factoryPayload);
                 toast.success('Novo template da fábrica cadastrado com sucesso!');
+                if (res.data?.id) setSelectedFactoryId(res.data.id);
             }
+            const refreshed = await api.get('/purchase/factories');
+            setAvailableFactories(refreshed.data || []);
         } catch {
             toast.error('Não foi possível salvar o template da fábrica.');
         }
@@ -731,9 +1175,13 @@ export function DocumentPreviewModal({
         setIsExporting(true);
 
         const overridesPayload = buildOverridesPayload();
+        const endpoint = docType === 'mold'
+            ? `/reports/operations/${operation.id}/mold`
+            : `/reports/operations/${operation.id}/proforma`;
+        const filePrefix = docType === 'mold' ? 'proforma_mold' : 'proforma';
 
         try {
-            const res = await api.post(`/reports/operations/${operation.id}/proforma`, overridesPayload, {
+            const res = await api.post(endpoint, overridesPayload, {
                 responseType: 'blob',
             });
             const blob = new Blob([res.data], {
@@ -742,12 +1190,12 @@ export function DocumentPreviewModal({
             const url = window.URL.createObjectURL(blob);
             const link = document.createElement('a');
             link.href = url;
-            link.setAttribute('download', `proforma_${invoiceNumber || operation.name}.xlsx`);
+            link.setAttribute('download', `${filePrefix}_${invoiceNumber || operation.name}.xlsx`);
             document.body.appendChild(link);
             link.click();
             link.remove();
             window.URL.revokeObjectURL(url);
-            toast.success('Proforma Invoice (PI) exportada com sucesso!');
+            toast.success(docType === 'mold' ? 'Proforma Mold (70%) exportada com sucesso!' : 'Proforma Invoice (PI) exportada com sucesso!');
         } catch {
             toast.error('Erro ao gerar documento customizado. Tente novamente.');
         } finally {
@@ -761,15 +1209,32 @@ export function DocumentPreviewModal({
                 {/* ── 1. Top Bar / Modal Header ── */}
                 <div className="flex items-center justify-between px-6 py-3.5 pr-14 border-b bg-card shrink-0 gap-4">
                     <div className="flex items-center gap-3">
-                        <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-blue-50 text-blue-600 dark:bg-blue-950/60 dark:text-blue-400">
-                            <FileSpreadsheet className="h-5 w-5" />
+                        <div className={cn(
+                            "flex h-9 w-9 items-center justify-center rounded-lg",
+                            docType === 'mold'
+                                ? "bg-purple-50 text-purple-600 dark:bg-purple-950/60 dark:text-purple-400"
+                                : "bg-blue-50 text-blue-600 dark:bg-blue-950/60 dark:text-blue-400"
+                        )}>
+                            {docType === 'mold' ? (
+                                <Wrench className="h-5 w-5" />
+                            ) : (
+                                <FileSpreadsheet className="h-5 w-5" />
+                            )}
                         </div>
                         <div>
                             <div className="flex items-center gap-2">
                                 <DialogTitle className="text-base font-bold text-foreground">
-                                    Studio de Documentos: Proforma Invoice (PI)
+                                    Studio de Documentos: {docType === 'mold' ? 'Proforma Mold (Molde)' : 'Proforma Invoice (PI)'}
                                 </DialogTitle>
-                                <Badge variant="outline" className="text-[10px] uppercase font-bold tracking-wider text-blue-600 border-blue-200 dark:border-blue-900 bg-blue-50/50">
+                                <Badge
+                                    variant="outline"
+                                    className={cn(
+                                        "text-[10px] uppercase font-bold tracking-wider",
+                                        docType === 'mold'
+                                            ? "text-purple-600 border-purple-200 dark:border-purple-900 bg-purple-50/50"
+                                            : "text-blue-600 border-blue-200 dark:border-blue-900 bg-blue-50/50"
+                                    )}
+                                >
                                     Preview & Edição
                                 </Badge>
                             </div>
@@ -791,7 +1256,10 @@ export function DocumentPreviewModal({
                                     viewMode === 'split' ? "bg-card text-foreground shadow-xs" : "text-muted-foreground hover:text-foreground"
                                 )}
                             >
-                                <span className="w-2 h-2 rounded-full bg-blue-500" />
+                                <span className={cn(
+                                    "w-2 h-2 rounded-full",
+                                    docType === 'mold' ? "bg-purple-500" : "bg-blue-500"
+                                )} />
                                 Dividido
                             </button>
                             <button
@@ -838,14 +1306,19 @@ export function DocumentPreviewModal({
                             size="sm"
                             onClick={handleDownloadXlsx}
                             disabled={isExporting}
-                            className="bg-blue-600 hover:bg-blue-700 text-white font-semibold cursor-pointer shadow-xs"
+                            className={cn(
+                                "text-white font-semibold cursor-pointer shadow-xs",
+                                docType === 'mold'
+                                    ? "bg-purple-600 hover:bg-purple-700"
+                                    : "bg-blue-600 hover:bg-blue-700"
+                            )}
                         >
                             {isExporting ? (
                                 <Loader2 className="w-3.5 h-3.5 animate-spin mr-1.5" />
                             ) : (
                                 <Download className="w-3.5 h-3.5 mr-1.5" />
                             )}
-                            <span>{isExporting ? 'Exportando...' : 'Baixar XLSX Oficial'}</span>
+                            <span>{isExporting ? 'Exportando...' : (docType === 'mold' ? 'Baixar Mold XLSX' : 'Baixar XLSX Oficial')}</span>
                         </Button>
                     </div>
                 </div>
@@ -881,7 +1354,7 @@ export function DocumentPreviewModal({
                                         )}
                                     >
                                         <Truck className="w-3.5 h-3.5 mb-1" />
-                                        <span>Envio/Termos</span>
+                                        <span>{docType === 'mold' ? 'Termos/Emenda' : 'Envio/Termos'}</span>
                                     </button>
                                     <button
                                         type="button"
@@ -892,7 +1365,7 @@ export function DocumentPreviewModal({
                                         )}
                                     >
                                         <CreditCard className="w-3.5 h-3.5 mb-1" />
-                                        <span>Fábrica/Banco</span>
+                                        <span>{docType === 'mold' ? 'Molde/Banco' : 'Fábrica/Banco'}</span>
                                     </button>
                                     <button
                                         type="button"
@@ -903,7 +1376,7 @@ export function DocumentPreviewModal({
                                         )}
                                     >
                                         <Package className="w-3.5 h-3.5 mb-1" />
-                                        <span>Itens ({items.length})</span>
+                                        <span>{docType === 'mold' ? `Moldes (${moldItems.length})` : `Itens (${items.length})`}</span>
                                     </button>
                                 </div>
                             </div>
@@ -919,7 +1392,7 @@ export function DocumentPreviewModal({
                                             </Label>
                                             <button
                                                 type="button"
-                                                onClick={() => setBuyerData({ ...BUYER_PRESETS[0] })}
+                                                onClick={() => setBuyerData(docType === 'mold' ? { ...BUYER_PRESETS[1] } : { ...BUYER_PRESETS[0] })}
                                                 className="text-[10px] text-blue-600 hover:text-blue-700 hover:underline flex items-center gap-1 cursor-pointer font-medium"
                                                 title="Restaurar valores padrão"
                                             >
@@ -928,19 +1401,24 @@ export function DocumentPreviewModal({
                                             </button>
                                         </div>
 
-                                        {/* Profile Card */}
-                                        <div className="p-3 rounded-xl border border-blue-500/30 bg-blue-50/40 dark:bg-blue-950/20 text-left space-y-1">
-                                            <div className="font-bold text-foreground text-xs flex items-center justify-between">
-                                                <span className="flex items-center gap-1.5 text-zinc-950 dark:text-zinc-50 font-bold">
-                                                    <Building2 className="w-3.5 h-3.5 text-blue-600" />
-                                                    {BUYER_PRESETS[0].label}
-                                                </span>
-                                                <Badge variant="outline" className="text-[9px] bg-blue-100/60 text-blue-700 dark:bg-blue-900/60 dark:text-blue-300 border-blue-300 font-semibold">
-                                                    Padrão
-                                                </Badge>
-                                            </div>
-                                            <div className="text-[11px] text-muted-foreground line-clamp-1">{BUYER_PRESETS[0].company_name}</div>
-                                            <div className="text-[10px] text-muted-foreground/80">CNPJ: {BUYER_PRESETS[0].tax_id}</div>
+                                        {/* Presets Grid */}
+                                        <div className="grid grid-cols-2 gap-2">
+                                            {BUYER_PRESETS.map(p => (
+                                                <button
+                                                    key={p.id}
+                                                    type="button"
+                                                    onClick={() => setBuyerData({ ...p })}
+                                                    className={cn(
+                                                        "p-2.5 rounded-lg border text-left transition-all cursor-pointer flex flex-col justify-between",
+                                                        buyerData.tax_id === p.tax_id
+                                                            ? "border-blue-500 bg-blue-50/50 dark:bg-blue-950/30 text-blue-950 dark:text-blue-100 ring-1 ring-blue-500"
+                                                            : "border-border bg-card hover:bg-muted text-muted-foreground"
+                                                    )}
+                                                >
+                                                    <div className="font-bold text-[11px] truncate">{p.label}</div>
+                                                    <div className="text-[10px] opacity-80 mt-1">CNPJ: {p.tax_id}</div>
+                                                </button>
+                                            ))}
                                         </div>
 
                                         <div className="pt-2 border-t space-y-3">
@@ -1013,198 +1491,464 @@ export function DocumentPreviewModal({
                                 {/* TAB 2: SHIPPING & TERMS */}
                                 {activeTab === 'shipping' && (
                                     <div className="space-y-4">
-                                        <div className="space-y-3">
-                                            <div className="font-semibold text-foreground text-xs">Identificação do Documento</div>
-                                            <div className="grid grid-cols-2 gap-2">
-                                                <div className="space-y-1">
-                                                    <Label htmlFor="inv_num" className="text-[11px]">Invoice Number (Nº Fatura)</Label>
-                                                    <Input
-                                                        id="inv_num"
-                                                        value={invoiceNumber}
-                                                        onChange={e => setInvoiceNumber(e.target.value)}
-                                                        placeholder="Vazio (preenchido pela fábrica)"
-                                                        className="h-8 text-xs font-mono font-bold"
-                                                    />
-                                                </div>
-                                                <div className="space-y-1">
-                                                    <Label htmlFor="buy_ref" className="text-[11px]">Buyer Reference</Label>
-                                                    <Input
-                                                        id="buy_ref"
-                                                        value={buyerReference}
-                                                        onChange={e => setBuyerReference(e.target.value)}
-                                                        placeholder="Vazio (preenchido pela fábrica)"
-                                                        className="h-8 text-xs"
-                                                    />
-                                                </div>
-                                            </div>
+                                        {docType === 'mold' ? (
+                                            <div className="space-y-4">
+                                                <div className="space-y-3">
+                                                    <div className="font-semibold text-foreground text-xs">Identificação do Contrato de Moldes</div>
+                                                    <div className="grid grid-cols-2 gap-2">
+                                                        <div className="space-y-1">
+                                                            <Label htmlFor="inv_num" className="text-[11px]">Invoice Number (Nº Fatura)</Label>
+                                                            <Input
+                                                                id="inv_num"
+                                                                value={invoiceNumber}
+                                                                onChange={e => setInvoiceNumber(e.target.value)}
+                                                                placeholder="AO200826/03"
+                                                                className="h-8 text-xs font-mono font-bold"
+                                                            />
+                                                        </div>
+                                                        <div className="space-y-1">
+                                                            <Label htmlFor="buy_ref" className="text-[11px]">Buyer Reference</Label>
+                                                            <Input
+                                                                id="buy_ref"
+                                                                value={buyerReference}
+                                                                onChange={e => setBuyerReference(e.target.value)}
+                                                                placeholder="Vazio ou Ref do Comprador"
+                                                                className="h-8 text-xs"
+                                                            />
+                                                        </div>
+                                                    </div>
 
-                                            <div className="grid grid-cols-2 gap-2">
-                                                <div className="space-y-1">
-                                                    <Label htmlFor="issue_dt" className="text-[11px]">Issue Date (Emissão)</Label>
-                                                    <Input
-                                                        id="issue_dt"
-                                                        type="date"
-                                                        value={issueDate}
-                                                        onChange={e => setIssueDate(e.target.value)}
-                                                        className="h-8 text-xs"
-                                                    />
+                                                    <div className="grid grid-cols-2 gap-2">
+                                                        <div className="space-y-1">
+                                                            <Label htmlFor="issue_dt" className="text-[11px]">Issue Date (Emissão)</Label>
+                                                            <Input
+                                                                id="issue_dt"
+                                                                type="date"
+                                                                value={issueDate}
+                                                                onChange={e => setIssueDate(e.target.value)}
+                                                                className="h-8 text-xs"
+                                                            />
+                                                        </div>
+                                                        <div className="space-y-1">
+                                                            <Label htmlFor="due_dt" className="text-[11px]">Due Date (Vencimento)</Label>
+                                                            <Input
+                                                                id="due_dt"
+                                                                type="date"
+                                                                value={dueDate}
+                                                                onChange={e => setDueDate(e.target.value)}
+                                                                className="h-8 text-xs"
+                                                            />
+                                                        </div>
+                                                    </div>
                                                 </div>
-                                                <div className="space-y-1">
-                                                    <Label htmlFor="due_dt" className="text-[11px]">Due Date (Vencimento)</Label>
-                                                    <Input
-                                                        id="due_dt"
-                                                        type="date"
-                                                        value={dueDate}
-                                                        onChange={e => setDueDate(e.target.value)}
-                                                        className="h-8 text-xs"
-                                                    />
-                                                </div>
-                                            </div>
-                                        </div>
 
-                                        <div className="pt-2 border-t space-y-3">
-                                            <div className="font-semibold text-foreground text-xs">Rota Logística & Prazos</div>
-                                            
-                                            <div className="grid grid-cols-2 gap-2">
-                                                <div className="space-y-1">
-                                                    <Label htmlFor="pol" className="text-[11px]">Port of Loading (Origem)</Label>
-                                                    <Input
-                                                        id="pol"
-                                                        value={portOfLoading}
-                                                        onChange={e => setPortOfLoading(e.target.value)}
-                                                        className="h-8 text-xs"
-                                                    />
-                                                </div>
-                                                <div className="space-y-1">
-                                                    <Label htmlFor="pod" className="text-[11px]">Port of Discharge (Destino BR)</Label>
-                                                    <Input
-                                                        id="pod"
-                                                        value={portOfDischarge}
-                                                        onChange={e => setPortOfDischarge(e.target.value)}
-                                                        className="h-8 text-xs font-semibold"
-                                                    />
-                                                </div>
-                                            </div>
+                                                <div className="pt-2 border-t space-y-3">
+                                                    <div className="flex items-center justify-between">
+                                                        <div className="font-semibold text-foreground text-xs">Condições de Pagamento / Parcelamento</div>
+                                                        <button
+                                                            type="button"
+                                                            onClick={() => setCustomPaymentText('')}
+                                                            className="text-[10px] text-blue-600 hover:text-blue-700 hover:underline flex items-center gap-1 cursor-pointer font-medium"
+                                                        >
+                                                            <RotateCcw className="w-2.5 h-2.5" />
+                                                            Restaurar texto padrão
+                                                        </button>
+                                                    </div>
 
-                                            <div className="grid grid-cols-3 gap-2">
-                                                <div className="space-y-1">
-                                                    <Label htmlFor="dispatch_method" className="text-[11px]">Method</Label>
-                                                    <Input
-                                                        id="dispatch_method"
-                                                        value={methodOfDispatch}
-                                                        onChange={e => setMethodOfDispatch(e.target.value)}
-                                                        className="h-8 text-xs"
-                                                    />
-                                                </div>
-                                                <div className="space-y-1">
-                                                    <Label htmlFor="ship_type" className="text-[11px]">Type</Label>
-                                                    <Input
-                                                        id="ship_type"
-                                                        value={typeOfShipment}
-                                                        onChange={e => setTypeOfShipment(e.target.value)}
-                                                        className="h-8 text-xs"
-                                                    />
-                                                </div>
-                                                <div className="space-y-1">
-                                                    <Label htmlFor="incoterm_in" className="text-[11px]">Incoterm</Label>
-                                                    <Input
-                                                        id="incoterm_in"
-                                                        value={incoterm}
-                                                        onChange={e => setIncoterm(e.target.value)}
-                                                        className="h-8 text-xs font-bold"
-                                                    />
-                                                </div>
-                                            </div>
+                                                    <div className="grid grid-cols-2 gap-2">
+                                                        <div className="space-y-1">
+                                                            <Label htmlFor="inst_label" className="text-[11px]">Identificação da Parcela</Label>
+                                                            <Input
+                                                                id="inst_label"
+                                                                value={installmentLabel}
+                                                                onChange={e => setInstallmentLabel(e.target.value)}
+                                                                placeholder="SECOND INSTALLMENT"
+                                                                className="h-8 text-xs font-semibold"
+                                                            />
+                                                        </div>
+                                                        <div className="space-y-1">
+                                                            <Label htmlFor="cont_val" className="text-[11px]">Valor Total Contrato USD</Label>
+                                                            <Input
+                                                                id="cont_val"
+                                                                type="number"
+                                                                step="0.01"
+                                                                value={contractValue}
+                                                                onChange={e => setContractValue(e.target.value ? parseFloat(e.target.value) : '')}
+                                                                placeholder="144364.40"
+                                                                className="h-8 text-xs font-mono font-semibold"
+                                                            />
+                                                        </div>
+                                                    </div>
 
-                                            <div className="grid grid-cols-2 gap-2">
-                                                <div className="space-y-1">
-                                                    <Label htmlFor="lead_time_in" className="text-[11px]">Lead Time</Label>
-                                                    <Input
-                                                        id="lead_time_in"
-                                                        value={leadTime}
-                                                        onChange={e => setLeadTime(e.target.value)}
-                                                        className="h-8 text-xs"
-                                                    />
+                                                    <div className="space-y-1">
+                                                        <Label htmlFor="pay_custom" className="text-[11px]">Terms / Method of Payment (Texto na Folha)</Label>
+                                                        <textarea
+                                                            id="pay_custom"
+                                                            rows={4}
+                                                            placeholder={defaultMoldPaymentText}
+                                                            value={customPaymentText}
+                                                            onChange={e => setCustomPaymentText(e.target.value)}
+                                                            className="w-full text-xs p-2 rounded-md border border-input bg-transparent resize-none font-mono leading-relaxed"
+                                                        />
+                                                    </div>
                                                 </div>
-                                                <div className="space-y-1">
-                                                    <Label htmlFor="delivery_dt" className="text-[11px]">Delivery Date</Label>
-                                                    <Input
-                                                        id="delivery_dt"
-                                                        value={deliveryDate}
-                                                        onChange={e => setDeliveryDate(e.target.value)}
-                                                        className="h-8 text-xs"
-                                                    />
-                                                </div>
-                                            </div>
-                                        </div>
 
-                                        <div className="pt-2 border-t space-y-3">
-                                            <div className="flex items-center justify-between">
-                                                <div className="font-semibold text-foreground text-xs">Condições de Pagamento</div>
-                                                <span className="text-[10px] text-muted-foreground">Total: USD {totalAmount.toLocaleString('en-US', { minimumFractionDigits: 2 })}</span>
-                                            </div>
+                                                <div className="pt-2 border-t space-y-3">
+                                                    <div className="flex items-center justify-between">
+                                                        <div className="font-semibold text-foreground text-xs">Informações Adicionais (Additional Info)</div>
+                                                        <button
+                                                            type="button"
+                                                            onClick={() => setAdditionalInfoText('')}
+                                                            className="text-[10px] text-blue-600 hover:text-blue-700 hover:underline flex items-center gap-1 cursor-pointer font-medium"
+                                                        >
+                                                            <RotateCcw className="w-2.5 h-2.5" />
+                                                            Restaurar texto padrão
+                                                        </button>
+                                                    </div>
 
-                                            <div className="grid grid-cols-2 gap-2">
-                                                <div className="space-y-1">
-                                                    <Label htmlFor="pct1" className="text-[11px]">% Primeiro (Sinal)</Label>
-                                                    <Input
-                                                        id="pct1"
-                                                        type="number"
-                                                        min={0}
-                                                        max={100}
-                                                        value={pctPrimeiro}
-                                                        onChange={e => {
-                                                            const val = Number(e.target.value);
-                                                            setPctPrimeiro(val);
-                                                            if (!isNaN(val) && val >= 0 && val <= 100) {
-                                                                setPctSegundo(100 - val);
-                                                            }
-                                                        }}
-                                                        className="h-8 text-xs"
-                                                    />
-                                                </div>
-                                                <div className="space-y-1">
-                                                    <Label htmlFor="pct2" className="text-[11px]">% Segundo (Saldo)</Label>
-                                                    <Input
-                                                        id="pct2"
-                                                        type="number"
-                                                        min={0}
-                                                        max={100}
-                                                        value={pctSegundo}
-                                                        onChange={e => {
-                                                            const val = Number(e.target.value);
-                                                            setPctSegundo(val);
-                                                            if (!isNaN(val) && val >= 0 && val <= 100) {
-                                                                setPctPrimeiro(100 - val);
-                                                            }
-                                                        }}
-                                                        className="h-8 text-xs"
-                                                    />
+                                                    <div className="space-y-1">
+                                                        <Label htmlFor="add_info_custom" className="text-[11px]">Additional Info / Amendment (Texto na Folha)</Label>
+                                                        <textarea
+                                                            id="add_info_custom"
+                                                            rows={3}
+                                                            placeholder={defaultMoldAdditionalInfo}
+                                                            value={additionalInfoText}
+                                                            onChange={e => setAdditionalInfoText(e.target.value)}
+                                                            className="w-full text-xs p-2 rounded-md border border-input bg-transparent resize-none font-mono leading-relaxed"
+                                                        />
+                                                    </div>
                                                 </div>
                                             </div>
+                                        ) : (
+                                            <div className="space-y-4">
+                                                <div className="space-y-3">
+                                                    <div className="font-semibold text-foreground text-xs">Identificação do Documento</div>
+                                                    <div className="grid grid-cols-2 gap-2">
+                                                        <div className="space-y-1">
+                                                            <Label htmlFor="inv_num" className="text-[11px]">Invoice Number (Nº Fatura)</Label>
+                                                            <Input
+                                                                id="inv_num"
+                                                                value={invoiceNumber}
+                                                                onChange={e => setInvoiceNumber(e.target.value)}
+                                                                placeholder="Vazio (preenchido pela fábrica)"
+                                                                className="h-8 text-xs font-mono font-bold"
+                                                            />
+                                                        </div>
+                                                        <div className="space-y-1">
+                                                            <Label htmlFor="buy_ref" className="text-[11px]">Buyer Reference</Label>
+                                                            <Input
+                                                                id="buy_ref"
+                                                                value={buyerReference}
+                                                                onChange={e => setBuyerReference(e.target.value)}
+                                                                placeholder="Vazio (preenchido pela fábrica)"
+                                                                className="h-8 text-xs"
+                                                            />
+                                                        </div>
+                                                    </div>
 
-                                            <div className="space-y-1">
-                                                <Label htmlFor="pay_custom" className="text-[11px]">Texto do Pagamento (Override Manual)</Label>
-                                                <textarea
-                                                    id="pay_custom"
-                                                    rows={2}
-                                                    placeholder={formattedPaymentText}
-                                                    value={customPaymentText}
-                                                    onChange={e => setCustomPaymentText(e.target.value)}
-                                                    className="w-full text-xs p-2 rounded-md border border-input bg-transparent resize-none font-mono"
-                                                />
+                                                    <div className="grid grid-cols-2 gap-2">
+                                                        <div className="space-y-1">
+                                                            <Label htmlFor="issue_dt" className="text-[11px]">Issue Date (Emissão)</Label>
+                                                            <Input
+                                                                id="issue_dt"
+                                                                type="date"
+                                                                value={issueDate}
+                                                                onChange={e => setIssueDate(e.target.value)}
+                                                                className="h-8 text-xs"
+                                                            />
+                                                        </div>
+                                                        <div className="space-y-1">
+                                                            <Label htmlFor="due_dt" className="text-[11px]">Due Date (Vencimento)</Label>
+                                                            <Input
+                                                                id="due_dt"
+                                                                type="date"
+                                                                value={dueDate}
+                                                                onChange={e => setDueDate(e.target.value)}
+                                                                className="h-8 text-xs"
+                                                            />
+                                                        </div>
+                                                    </div>
+                                                </div>
+
+                                                <div className="pt-2 border-t space-y-3">
+                                                    <div className="font-semibold text-foreground text-xs">Rota Logística & Prazos</div>
+                                                    
+                                                    <div className="grid grid-cols-2 gap-2">
+                                                        <div className="space-y-1">
+                                                            <Label htmlFor="pol" className="text-[11px]">Port of Loading (Origem)</Label>
+                                                            <Input
+                                                                id="pol"
+                                                                value={portOfLoading}
+                                                                onChange={e => setPortOfLoading(e.target.value)}
+                                                                className="h-8 text-xs"
+                                                            />
+                                                        </div>
+                                                        <div className="space-y-1">
+                                                            <Label htmlFor="pod" className="text-[11px]">Port of Discharge (Destino BR)</Label>
+                                                            <Input
+                                                                id="pod"
+                                                                value={portOfDischarge}
+                                                                onChange={e => setPortOfDischarge(e.target.value)}
+                                                                className="h-8 text-xs font-semibold"
+                                                            />
+                                                        </div>
+                                                    </div>
+
+                                                    <div className="grid grid-cols-3 gap-2">
+                                                        <div className="space-y-1">
+                                                            <Label htmlFor="dispatch_method" className="text-[11px]">Method</Label>
+                                                            <Input
+                                                                id="dispatch_method"
+                                                                value={methodOfDispatch}
+                                                                onChange={e => setMethodOfDispatch(e.target.value)}
+                                                                className="h-8 text-xs"
+                                                            />
+                                                        </div>
+                                                        <div className="space-y-1">
+                                                            <Label htmlFor="ship_type" className="text-[11px]">Type</Label>
+                                                            <Input
+                                                                id="ship_type"
+                                                                value={typeOfShipment}
+                                                                onChange={e => setTypeOfShipment(e.target.value)}
+                                                                className="h-8 text-xs"
+                                                            />
+                                                        </div>
+                                                        <div className="space-y-1">
+                                                            <Label htmlFor="incoterm_in" className="text-[11px]">Incoterm</Label>
+                                                            <Input
+                                                                id="incoterm_in"
+                                                                value={incoterm}
+                                                                onChange={e => setIncoterm(e.target.value)}
+                                                                className="h-8 text-xs font-bold"
+                                                            />
+                                                        </div>
+                                                    </div>
+
+                                                    <div className="grid grid-cols-2 gap-2">
+                                                        <div className="space-y-1">
+                                                            <Label htmlFor="lead_time_in" className="text-[11px]">Lead Time</Label>
+                                                            <Input
+                                                                id="lead_time_in"
+                                                                value={leadTime}
+                                                                onChange={e => setLeadTime(e.target.value)}
+                                                                className="h-8 text-xs"
+                                                            />
+                                                        </div>
+                                                        <div className="space-y-1">
+                                                            <Label htmlFor="delivery_dt" className="text-[11px]">Delivery Date</Label>
+                                                            <Input
+                                                                id="delivery_dt"
+                                                                value={deliveryDate}
+                                                                onChange={e => setDeliveryDate(e.target.value)}
+                                                                className="h-8 text-xs"
+                                                            />
+                                                        </div>
+                                                    </div>
+                                                </div>
+
+                                                <div className="pt-2 border-t space-y-3">
+                                                    <div className="flex items-center justify-between">
+                                                        <div className="font-semibold text-foreground text-xs">Condições de Pagamento</div>
+                                                        <span className="text-[10px] text-muted-foreground">Total: USD {totalAmount.toLocaleString('en-US', { minimumFractionDigits: 2 })}</span>
+                                                    </div>
+
+                                                    <div className="grid grid-cols-2 gap-2">
+                                                        <div className="space-y-1">
+                                                            <Label htmlFor="pct1" className="text-[11px]">% Primeiro (Sinal)</Label>
+                                                            <Input
+                                                                id="pct1"
+                                                                type="number"
+                                                                min={0}
+                                                                max={100}
+                                                                value={pctPrimeiro}
+                                                                onChange={e => {
+                                                                    const val = Number(e.target.value);
+                                                                    setPctPrimeiro(val);
+                                                                    if (!isNaN(val) && val >= 0 && val <= 100) {
+                                                                        setPctSegundo(100 - val);
+                                                                    }
+                                                                }}
+                                                                className="h-8 text-xs"
+                                                            />
+                                                        </div>
+                                                        <div className="space-y-1">
+                                                            <Label htmlFor="pct2" className="text-[11px]">% Segundo (Saldo)</Label>
+                                                            <Input
+                                                                id="pct2"
+                                                                type="number"
+                                                                min={0}
+                                                                max={100}
+                                                                value={pctSegundo}
+                                                                onChange={e => {
+                                                                    const val = Number(e.target.value);
+                                                                    setPctSegundo(val);
+                                                                    if (!isNaN(val) && val >= 0 && val <= 100) {
+                                                                        setPctPrimeiro(100 - val);
+                                                                    }
+                                                                }}
+                                                                className="h-8 text-xs"
+                                                            />
+                                                        </div>
+                                                    </div>
+
+                                                    <div className="space-y-1">
+                                                        <Label htmlFor="pay_custom" className="text-[11px]">Texto do Pagamento (Override Manual)</Label>
+                                                        <textarea
+                                                            id="pay_custom"
+                                                            rows={2}
+                                                            placeholder={formattedPaymentText}
+                                                            value={customPaymentText}
+                                                            onChange={e => setCustomPaymentText(e.target.value)}
+                                                            className="w-full text-xs p-2 rounded-md border border-input bg-transparent resize-none font-mono"
+                                                        />
+                                                    </div>
+                                                </div>
                                             </div>
-                                        </div>
+                                        )}
                                     </div>
                                 )}
 
                                 {/* TAB 3: FACTORY & BANK */}
                                 {activeTab === 'factory' && (
                                     <div className="space-y-4">
+                                        {/* Mold Factory Selector from Catalog */}
+                                        {docType === 'mold' ? (
+                                            <div className="space-y-2 pb-3 border-b">
+                                                <div className="flex items-center justify-between">
+                                                    <Label className="text-xs font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
+                                                        <Wrench className="w-3.5 h-3.5 text-purple-600 dark:text-purple-400" />
+                                                        Fornecedor de Moldes (Catálogo)
+                                                    </Label>
+                                                    <span className="text-[10px] text-muted-foreground font-medium">
+                                                        {availableMoldFactories.length} cadastrada(s)
+                                                    </span>
+                                                </div>
+
+                                                 {availableMoldFactories.length > 0 ? (
+                                                    <div className="grid grid-cols-1 gap-2">
+                                                        {availableMoldFactories.map(mf => {
+                                                            const isSelected = selectedMoldFactoryId === mf.id || shipperName === mf.seller_name || shipperName === mf.name;
+                                                            return (
+                                                                <button
+                                                                    key={mf.id}
+                                                                    type="button"
+                                                                    onClick={() => applyMoldFactory(mf)}
+                                                                    className={cn(
+                                                                        "p-2 rounded-lg border text-left transition-all cursor-pointer flex items-center justify-between gap-2.5",
+                                                                        isSelected
+                                                                            ? "border-purple-500 bg-purple-50/60 dark:bg-purple-950/40 text-purple-950 dark:text-purple-100 ring-1 ring-purple-500 shadow-xs"
+                                                                            : "border-border bg-card hover:bg-muted text-muted-foreground"
+                                                                    )}
+                                                                >
+                                                                    <div className="flex items-center gap-2.5 min-w-0">
+                                                                        <div className="w-10 h-8 rounded border border-border/80 bg-white flex items-center justify-center p-0.5 shrink-0 overflow-hidden shadow-2xs">
+                                                                            {mf.logo_url ? (
+                                                                                <img src={mf.logo_url} alt="" className="max-h-full max-w-full object-contain" />
+                                                                            ) : (
+                                                                                <span className="font-bold text-[10px] text-purple-700">{(mf.name || 'M').charAt(0).toUpperCase()}</span>
+                                                                            )}
+                                                                        </div>
+                                                                        <div className="min-w-0">
+                                                                            <div className="font-bold text-[11px] truncate flex items-center gap-1.5">
+                                                                                <span className="truncate">{mf.name}</span>
+                                                                                {isSelected && (
+                                                                                    <span className="text-[8px] bg-purple-600 text-white font-bold px-1 py-0.2 rounded-xs uppercase tracking-wider">
+                                                                                        Ativo
+                                                                                    </span>
+                                                                                )}
+                                                                            </div>
+                                                                            <div className="text-[10px] opacity-80 truncate">
+                                                                                Seller: {mf.seller_name || '—'}
+                                                                            </div>
+                                                                            {mf.beneficiary_bank && (
+                                                                                <div className="text-[9px] opacity-70 truncate font-mono">
+                                                                                    {mf.beneficiary_bank} {mf.swift_code ? `· ${mf.swift_code}` : ''}
+                                                                                </div>
+                                                                            )}
+                                                                        </div>
+                                                                    </div>
+                                                                </button>
+                                                            );
+                                                        })}
+                                                    </div>
+                                                ) : (
+                                                    <div className="p-3 border rounded-lg bg-muted/30 text-center text-[11px] text-muted-foreground">
+                                                        Nenhuma fábrica de molde cadastrada no catálogo.
+                                                    </div>
+                                                )}
+
+                                                <div className="pt-1 flex items-center justify-between text-[11px]">
+                                                    <a
+                                                        href="/compras/fabricas?tab=moldes"
+                                                        target="_blank"
+                                                        rel="noopener noreferrer"
+                                                        className="text-purple-600 hover:text-purple-700 dark:text-purple-400 hover:underline flex items-center gap-1 font-medium"
+                                                    >
+                                                        <ExternalLink className="w-3 h-3" />
+                                                        Gerenciar ou cadastrar ferramentarias na página de Moldes
+                                                    </a>
+                                                </div>
+                                            </div>
+                                        ) : (
+                                            /* Supplier Factory Selector from Catalog */
+                                            availableFactories.length > 0 && (
+                                                <div className="space-y-2 pb-3 border-b">
+                                                    <div className="flex items-center justify-between">
+                                                        <Label className="text-xs font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
+                                                            <Factory className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
+                                                            Fábrica do Fornecedor (Catálogo)
+                                                        </Label>
+                                                        <span className="text-[10px] text-muted-foreground font-medium">
+                                                            {availableFactories.length} cadastrada(s)
+                                                        </span>
+                                                    </div>
+                                                    <div className="grid grid-cols-1 gap-2">
+                                                        {availableFactories.map(f => {
+                                                            const isSelected = selectedFactoryId === f.id || shipperName === f.shipper_name || shipperName === f.name;
+                                                            return (
+                                                                <button
+                                                                    key={f.id}
+                                                                    type="button"
+                                                                    onClick={() => applySupplierFactory(f)}
+                                                                    className={cn(
+                                                                        "p-2.5 rounded-lg border text-left transition-all cursor-pointer flex flex-col justify-between",
+                                                                        isSelected
+                                                                            ? "border-blue-500 bg-blue-50/60 dark:bg-blue-950/40 text-blue-950 dark:text-blue-100 ring-1 ring-blue-500 shadow-xs"
+                                                                            : "border-border bg-card hover:bg-muted text-muted-foreground"
+                                                                    )}
+                                                                >
+                                                                    <div className="font-bold text-[11px] truncate flex items-center justify-between">
+                                                                        <span className="truncate">{f.name}</span>
+                                                                        {isSelected && (
+                                                                            <span className="text-[9px] bg-blue-600 text-white font-bold px-1.5 py-0.5 rounded-sm uppercase tracking-wider">
+                                                                                Ativo
+                                                                            </span>
+                                                                        )}
+                                                                    </div>
+                                                                    <div className="text-[10px] opacity-80 mt-1 truncate">
+                                                                        Shipper: {f.shipper_name || '—'}
+                                                                    </div>
+                                                                    {f.shipper_contact && (
+                                                                        <div className="text-[9.5px] opacity-70 mt-0.5 truncate">
+                                                                            Tel: {f.shipper_contact}
+                                                                        </div>
+                                                                    )}
+                                                                </button>
+                                                            );
+                                                        })}
+                                                    </div>
+                                                </div>
+                                            )
+                                        )}
+
                                         <div className="space-y-3">
-                                            <div className="font-semibold text-foreground text-xs">Shipper (Remetente)</div>
+                                            <div className="font-semibold text-foreground text-xs">
+                                                {docType === 'mold' ? 'Seller de Moldes (Vendedor)' : 'Shipper (Remetente)'}
+                                            </div>
                                             <div className="space-y-1">
-                                                <Label htmlFor="ship_name" className="text-[11px]">Nome da Empresa (Shipper)</Label>
+                                                <Label htmlFor="ship_name" className="text-[11px]">
+                                                    {docType === 'mold' ? 'Seller Name (Vendedor de Moldes)' : 'Nome da Empresa (Shipper)'}
+                                                </Label>
                                                 <Input
                                                     id="ship_name"
                                                     value={shipperName}
@@ -1212,6 +1956,48 @@ export function DocumentPreviewModal({
                                                     className="h-8 text-xs font-semibold"
                                                 />
                                             </div>
+                                            {docType === 'mold' && (
+                                                <div className="space-y-1 bg-muted/20 p-2.5 rounded-lg border border-border/70">
+                                                    <div className="flex items-center justify-between">
+                                                        <Label htmlFor="mold_logo_in" className="text-[11px] font-medium flex items-center gap-1.5">
+                                                            <Sparkles className="w-3 h-3 text-amber-600" />
+                                                            Selo da Empresa (Logo)
+                                                        </Label>
+                                                        <div className="flex items-center gap-1.5">
+                                                            <button
+                                                                type="button"
+                                                                onClick={() => setMoldLogoUrl('/logos/aoja_logo.png')}
+                                                                className="text-[10px] text-purple-600 hover:text-purple-700 dark:text-purple-400 hover:underline font-medium cursor-pointer"
+                                                            >
+                                                                Selo AOJA
+                                                            </button>
+                                                            {moldLogoUrl && (
+                                                                <button
+                                                                    type="button"
+                                                                    onClick={() => setMoldLogoUrl('')}
+                                                                    className="text-[10px] text-muted-foreground hover:text-rose-600 cursor-pointer"
+                                                                >
+                                                                    Limpar
+                                                                </button>
+                                                            )}
+                                                        </div>
+                                                    </div>
+                                                    <div className="flex items-center gap-2">
+                                                        <Input
+                                                            id="mold_logo_in"
+                                                            value={moldLogoUrl}
+                                                            onChange={e => setMoldLogoUrl(e.target.value)}
+                                                            placeholder="/logos/aoja_logo.png ou https://..."
+                                                            className="h-8 text-xs font-mono"
+                                                        />
+                                                        {effectiveMoldLogo && (
+                                                            <div className="w-12 h-8 rounded border border-border/80 bg-white p-0.5 flex items-center justify-center shrink-0 shadow-2xs">
+                                                                <img src={effectiveMoldLogo} alt="Selo" className="max-h-full max-w-full object-contain" />
+                                                            </div>
+                                                        )}
+                                                    </div>
+                                                </div>
+                                            )}
                                             <div className="space-y-1">
                                                 <Label htmlFor="ship_addr" className="text-[11px]">Endereço (ADD)</Label>
                                                 <Input
@@ -1301,6 +2087,28 @@ export function DocumentPreviewModal({
                                                     className="h-8 text-xs"
                                                 />
                                             </div>
+                                            <div className="grid grid-cols-2 gap-2">
+                                                <div className="space-y-1">
+                                                    <Label htmlFor="bank_code_in" className="text-[11px]">Bank Code</Label>
+                                                    <Input
+                                                        id="bank_code_in"
+                                                        value={bankCode}
+                                                        onChange={e => setBankCode(e.target.value)}
+                                                        placeholder="016"
+                                                        className="h-8 text-xs font-mono font-bold"
+                                                    />
+                                                </div>
+                                                <div className="space-y-1">
+                                                    <Label htmlFor="branch_code_in" className="text-[11px]">Branch Code</Label>
+                                                    <Input
+                                                        id="branch_code_in"
+                                                        value={branchCode}
+                                                        onChange={e => setBranchCode(e.target.value)}
+                                                        placeholder="478"
+                                                        className="h-8 text-xs font-mono font-bold"
+                                                    />
+                                                </div>
+                                            </div>
                                         </div>
 
                                         <div className="pt-2 border-t space-y-3">
@@ -1345,7 +2153,7 @@ export function DocumentPreviewModal({
                                                     className="w-full text-xs gap-1.5 border-dashed hover:bg-muted font-medium cursor-pointer"
                                                 >
                                                     <Factory className="w-3.5 h-3.5 text-primary" />
-                                                    Salvar Dados como Template da Fábrica
+                                                    {docType === 'mold' ? 'Salvar Dados como Template do Molde' : 'Salvar Dados como Template da Fábrica'}
                                                 </Button>
                                             </div>
                                         </div>
@@ -1355,168 +2163,323 @@ export function DocumentPreviewModal({
                                 {/* TAB 4: ITEMS LIST (EDITÁVEL COM PROPAGAÇÃO AO CATÁLOGO) */}
                                 {activeTab === 'items' && (
                                     <div className="space-y-3.5">
-                                        <div className="flex items-center justify-between">
-                                            <div className="font-semibold text-foreground text-xs">Produtos na Proforma</div>
-                                            <span className="text-[11px] text-muted-foreground">{totalQuantity} pcs · USD {totalAmount.toLocaleString('en-US', { minimumFractionDigits: 2 })}</span>
-                                        </div>
-
-                                        <div className="space-y-3">
-                                            {rawItemList.map((item) => {
-                                                const edit = editableItems[item.id] || {
-                                                    product_code: item.product_code || '',
-                                                    description: item.description || '',
-                                                    sync_to_catalog: true,
-                                                };
-                                                const details = resolveItemDetails(item);
-                                                const itemUnitPrice = item.unit_exw ? Math.round(item.unit_exw * 100) / 100 : (item.unit_fob ? Math.round(item.unit_fob * 0.30 * 100) / 100 : 0);
-                                                const totalPiVal = item.total_exw || (item.quantity ? Math.round(item.quantity * itemUnitPrice * 100) / 100 : 0);
-
-                                                return (
-                                                    <div
-                                                        key={item.id}
-                                                        className="p-3.5 rounded-lg border border-border bg-card shadow-xs space-y-3 text-xs"
+                                        {docType === 'mold' ? (
+                                            <>
+                                                <div className="flex items-center justify-between">
+                                                    <div>
+                                                        <div className="font-semibold text-foreground text-xs">
+                                                            Itens do Molde / Tooling
+                                                        </div>
+                                                        <p className="text-[10px] text-muted-foreground">
+                                                            {moldItems.length} molde{moldItems.length === 1 ? '' : 's'} · Total USD {totalMoldAmount.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                                                        </p>
+                                                    </div>
+                                                    <Button
+                                                        type="button"
+                                                        variant="outline"
+                                                        size="sm"
+                                                        onClick={handleAddMoldItem}
+                                                        className="h-7 text-xs gap-1"
                                                     >
-                                                        {/* Header: Photo, Name, SKU, and Totals */}
-                                                        <div className="flex items-center justify-between gap-3 border-b pb-2.5">
-                                                            <div className="flex items-center gap-2.5 min-w-0">
-                                                                <div className="w-10 h-10 rounded border bg-white dark:bg-zinc-900 shrink-0 overflow-hidden flex items-center justify-center">
-                                                                    {details.photoUrl ? (
+                                                        <Plus className="w-3.5 h-3.5" />
+                                                        Adicionar Molde
+                                                    </Button>
+                                                </div>
+
+                                                <div className="space-y-3">
+                                                    {moldItems.map((item, idx) => (
+                                                        <div
+                                                            key={item.id || idx}
+                                                            className="p-3.5 rounded-lg border border-border bg-card shadow-xs space-y-3 text-xs"
+                                                        >
+                                                            {/* Item Header */}
+                                                            <div className="flex items-center justify-between gap-3 border-b pb-2">
+                                                                <div className="flex items-center gap-2">
+                                                                    <div className="w-9 h-9 rounded border bg-white dark:bg-zinc-900 shrink-0 overflow-hidden flex items-center justify-center p-0.5">
                                                                         <img
-                                                                            src={details.photoUrl}
-                                                                            alt={item.product_name}
+                                                                            src="/logos/mold_tool_photo.png"
+                                                                            alt="Mold"
                                                                             className="w-full h-full object-contain"
                                                                             onError={e => { (e.target as HTMLElement).style.display = 'none'; }}
                                                                         />
-                                                                    ) : (
-                                                                        <Package className="w-4 h-4 text-muted-foreground/50" />
+                                                                    </div>
+                                                                    <div>
+                                                                        <span className="font-bold text-foreground text-xs">Linha #{idx + 1}</span>
+                                                                        <div className="text-[10px] text-muted-foreground font-mono">
+                                                                            {item.unit_type || 'mold'}
+                                                                        </div>
+                                                                    </div>
+                                                                </div>
+
+                                                                <div className="flex items-center gap-3">
+                                                                    <div className="text-right">
+                                                                        <div className="font-bold text-foreground font-mono text-xs">
+                                                                            ${item.amount.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                                                                        </div>
+                                                                        <div className="text-[10px] text-muted-foreground">
+                                                                            {item.quantity} {item.unit_type || 'mold'} × ${item.price.toFixed(2)}
+                                                                        </div>
+                                                                    </div>
+                                                                    {moldItems.length > 1 && (
+                                                                        <button
+                                                                            type="button"
+                                                                            onClick={() => handleRemoveMoldItem(idx)}
+                                                                            className="p-1 text-muted-foreground hover:text-red-500 rounded transition-colors"
+                                                                            title="Remover este molde"
+                                                                        >
+                                                                            <Trash2 className="w-3.5 h-3.5" />
+                                                                        </button>
                                                                     )}
                                                                 </div>
-                                                                <div className="min-w-0">
-                                                                    <div className="font-bold text-foreground text-sm truncate">{item.product_name}</div>
-                                                                    <div className="text-[11px] text-muted-foreground flex items-center gap-1.5 flex-wrap">
-                                                                        <span>SKU: {item.product_sku || '—'}</span>
-                                                                        {item.variants && item.variants.length > 0 && (
-                                                                            <span className="text-[10px] text-primary font-medium">
-                                                                                ({item.variants.length} voltagens: {item.variants.map(v => v.voltage).join(', ')})
-                                                                            </span>
-                                                                        )}
+                                                            </div>
+
+                                                            {/* Fields */}
+                                                            <div className="space-y-2 pt-0.5">
+                                                                <div className="space-y-1">
+                                                                    <Label className="text-[10px] font-semibold text-muted-foreground uppercase">
+                                                                        Goods Description (Descrição Oficial na Fatura)
+                                                                    </Label>
+                                                                    <Input
+                                                                        value={item.description}
+                                                                        onChange={e => handleUpdateMoldItem(idx, 'description', e.target.value)}
+                                                                        placeholder="High Quality Steel 2l air fryer Injection Mold"
+                                                                        className="h-8 text-xs font-medium"
+                                                                    />
+                                                                </div>
+
+                                                                <div className="grid grid-cols-4 gap-2">
+                                                                    <div className="space-y-1">
+                                                                        <Label className="text-[10px] font-semibold text-muted-foreground uppercase">
+                                                                            Product Code
+                                                                        </Label>
+                                                                        <Input
+                                                                            value={item.product_code || ''}
+                                                                            onChange={e => handleUpdateMoldItem(idx, 'product_code', e.target.value)}
+                                                                            placeholder="Opcional"
+                                                                            className="h-8 text-xs font-mono"
+                                                                        />
+                                                                    </div>
+                                                                    <div className="space-y-1">
+                                                                        <Label className="text-[10px] font-semibold text-muted-foreground uppercase">
+                                                                            Quantidade
+                                                                        </Label>
+                                                                        <Input
+                                                                            type="number"
+                                                                            min={1}
+                                                                            value={item.quantity}
+                                                                            onChange={e => handleUpdateMoldItem(idx, 'quantity', Math.max(1, parseInt(e.target.value) || 1))}
+                                                                            className="h-8 text-xs font-mono"
+                                                                        />
+                                                                    </div>
+                                                                    <div className="space-y-1">
+                                                                        <Label className="text-[10px] font-semibold text-muted-foreground uppercase">
+                                                                            Unit Type
+                                                                        </Label>
+                                                                        <Input
+                                                                            value={item.unit_type}
+                                                                            onChange={e => handleUpdateMoldItem(idx, 'unit_type', e.target.value)}
+                                                                            placeholder="mold"
+                                                                            className="h-8 text-xs font-mono"
+                                                                        />
+                                                                    </div>
+                                                                    <div className="space-y-1">
+                                                                        <Label className="text-[10px] font-semibold text-muted-foreground uppercase">
+                                                                            Preço Unit. ($)
+                                                                        </Label>
+                                                                        <Input
+                                                                            type="number"
+                                                                            step="0.01"
+                                                                            min={0}
+                                                                            value={item.price}
+                                                                            onChange={e => handleUpdateMoldItem(idx, 'price', parseFloat(e.target.value) || 0)}
+                                                                            className="h-8 text-xs font-mono font-semibold"
+                                                                        />
                                                                     </div>
                                                                 </div>
                                                             </div>
-
-                                                            <div className="text-right shrink-0">
-                                                                <div className="font-bold text-foreground font-mono">
-                                                                    ${totalPiVal.toLocaleString('en-US', { minimumFractionDigits: 2 })}
-                                                                </div>
-                                                                <div className="text-[10px] text-muted-foreground">
-                                                                    {item.quantity} un · Unit ${itemUnitPrice.toFixed(2)}
-                                                                </div>
-                                                            </div>
                                                         </div>
+                                                    ))}
 
-                                                        {/* Edit Fields */}
-                                                        <div className="space-y-2.5 pt-0.5">
-                                                            <div className="space-y-1">
-                                                                <Label className="text-[10px] font-semibold text-muted-foreground uppercase">
-                                                                    Código de Fábrica / Modelo (PI)
-                                                                </Label>
-                                                                <Input
-                                                                    value={edit.product_code}
-                                                                    onChange={e => {
-                                                                        const val = e.target.value;
-                                                                        setEditableItems(prev => ({
-                                                                            ...prev,
-                                                                            [item.id]: {
-                                                                                ...prev[item.id],
-                                                                                product_code: val,
-                                                                            }
-                                                                        }));
-                                                                    }}
-                                                                    placeholder="Ex: RA862D"
-                                                                    className="h-8 text-xs font-mono font-bold max-w-xs"
-                                                                />
-                                                            </div>
-
-                                                            <div className="space-y-1">
-                                                                <div className="flex items-center justify-between">
-                                                                    <Label className="text-[10px] font-semibold text-muted-foreground uppercase">
-                                                                        Ficha Técnica / Goods Description (Folha PI)
-                                                                    </Label>
-                                                                    <button
-                                                                        type="button"
-                                                                        onClick={() => {
-                                                                            const pName = item.product_name || '';
-                                                                            const pCode = edit.product_code || details.productCode || '';
-                                                                            const volt = (item.voltage || '127V').replace('~', '').trim();
-                                                                            let spec = '';
-                                                                            if (pCode === 'RA311M') spec = `Controlling Mode: mechanical | Voltage: ${volt}~60Hz | Capacity: 2.5L | Watt: 900W | Temp: 80–200℃ | Timer: 60 minutes`;
-                                                                            else if (pCode === 'RA862D') spec = `Controlling Mode: digital | Voltage: ${volt}~60Hz | Capacity: 8L | Watt: 1800W | Temp: 80–200℃ | Timer: 60 minutes`;
-                                                                            else if (pCode === 'RC008') spec = `Voltage: ${volt}~60Hz | Capacity: 12L | Watt: 1800W | Temp: 80–200℃ | Timer: 60 minutes`;
-                                                                            else spec = `${pName} | Voltage: ${volt}`;
-
-                                                                            setEditableItems(prev => ({
-                                                                                ...prev,
-                                                                                [item.id]: {
-                                                                                    ...prev[item.id],
-                                                                                    description: spec,
-                                                                                }
-                                                                            }));
-                                                                        }}
-                                                                        className="text-[10px] text-blue-600 hover:text-blue-700 hover:underline flex items-center gap-1 cursor-pointer font-medium"
-                                                                    >
-                                                                        <RotateCcw className="w-2.5 h-2.5" />
-                                                                        Restaurar ficha padrão
-                                                                    </button>
-                                                                </div>
-                                                                <textarea
-                                                                    value={edit.description}
-                                                                    onChange={e => {
-                                                                        const val = e.target.value;
-                                                                        setEditableItems(prev => ({
-                                                                            ...prev,
-                                                                            [item.id]: {
-                                                                                ...prev[item.id],
-                                                                                description: val,
-                                                                            }
-                                                                        }));
-                                                                    }}
-                                                                    rows={3}
-                                                                    className="w-full text-xs font-mono p-2 border border-border rounded-md bg-background focus:outline-hidden focus:ring-1 focus:ring-ring resize-y leading-relaxed"
-                                                                    placeholder="Ex: Controlling Mode: digital | Voltage: 127V~60Hz | Capacity: 8L | Watt: 1800W | Temp: 80–200℃ | Timer: 60 minutes"
-                                                                />
-                                                            </div>
-
-                                                            {/* Sync to Catalog Checkbox */}
-                                                            <label className="flex items-center gap-2.5 text-[11px] cursor-pointer select-none bg-emerald-50/70 dark:bg-emerald-950/20 border border-emerald-200 dark:border-emerald-800/40 p-2.5 rounded-md hover:bg-emerald-50 dark:hover:bg-emerald-950/30 transition-colors">
-                                                                <input
-                                                                    type="checkbox"
-                                                                    checked={edit.sync_to_catalog}
-                                                                    onChange={e => {
-                                                                        const val = e.target.checked;
-                                                                        setEditableItems(prev => ({
-                                                                            ...prev,
-                                                                            [item.id]: {
-                                                                                ...prev[item.id],
-                                                                                sync_to_catalog: val,
-                                                                            }
-                                                                        }));
-                                                                    }}
-                                                                    className="rounded border-emerald-400 text-emerald-600 focus:ring-emerald-500 w-4 h-4 cursor-pointer shrink-0"
-                                                                />
-                                                                <div className="flex-1">
-                                                                    <span className="font-semibold text-emerald-800 dark:text-emerald-300">
-                                                                        Salvar também no Catálogo de Produtos
-                                                                    </span>
-                                                                    <p className="text-[10px] text-emerald-700/80 dark:text-emerald-400 font-normal mt-0.5">
-                                                                        Atualiza a ficha técnica padrão de &quot;{item.product_name}&quot; para todas as compras futuras deste item.
-                                                                    </p>
-                                                                </div>
-                                                            </label>
-                                                        </div>
+                                                    <Button
+                                                        type="button"
+                                                        variant="outline"
+                                                        size="sm"
+                                                        onClick={handleAddMoldItem}
+                                                        className="w-full gap-1.5 border-dashed h-9 text-xs"
+                                                    >
+                                                        <Plus className="w-3.5 h-3.5" />
+                                                        Adicionar Outro Molde
+                                                    </Button>
+                                                </div>
+                                            </>
+                                        ) : (
+                                            <>
+                                                <div className="flex items-center justify-between">
+                                                    <div className="font-semibold text-foreground text-xs">
+                                                        Produtos na Proforma
                                                     </div>
-                                                );
-                                            })}
-                                        </div>
+                                                    <span className="text-[11px] text-muted-foreground">{totalQuantity} pcs · USD {totalAmount.toLocaleString('en-US', { minimumFractionDigits: 2 })}</span>
+                                                </div>
+
+                                                <div className="space-y-3">
+                                                    {rawItemList.map((item) => {
+                                                        const edit = editableItems[item.id] || {
+                                                            product_code: item.product_code || '',
+                                                            description: item.description || '',
+                                                            sync_to_catalog: true,
+                                                        };
+                                                        const details = resolveItemDetails(item);
+                                                        const itemUnitPrice = (item.unit_fob ? Math.round(item.unit_fob * 0.30 * 100) / 100 : (item.unit_exw ? Math.round(item.unit_exw * 100) / 100 : 0)) || 0;
+                                                        const totalItemVal = item.quantity ? Math.round(item.quantity * itemUnitPrice * 100) / 100 : item.total_exw || 0;
+
+                                                        return (
+                                                            <div
+                                                                key={item.id}
+                                                                className="p-3.5 rounded-lg border border-border bg-card shadow-xs space-y-3 text-xs"
+                                                            >
+                                                                {/* Header: Photo, Name, SKU, and Totals */}
+                                                                <div className="flex items-center justify-between gap-3 border-b pb-2.5">
+                                                                    <div className="flex items-center gap-2.5 min-w-0">
+                                                                        <div className="w-10 h-10 rounded border bg-white dark:bg-zinc-900 shrink-0 overflow-hidden flex items-center justify-center">
+                                                                            {details.photoUrl ? (
+                                                                                <img
+                                                                                    src={details.photoUrl}
+                                                                                    alt={item.product_name}
+                                                                                    className="w-full h-full object-contain"
+                                                                                    onError={e => { (e.target as HTMLElement).style.display = 'none'; }}
+                                                                                />
+                                                                            ) : (
+                                                                                <Package className="w-4 h-4 text-muted-foreground/50" />
+                                                                            )}
+                                                                        </div>
+                                                                        <div className="min-w-0">
+                                                                            <div className="font-bold text-foreground text-sm truncate">{item.product_name}</div>
+                                                                            <div className="text-[11px] text-muted-foreground flex items-center gap-1.5 flex-wrap">
+                                                                                <span>SKU: {item.product_sku || '—'}</span>
+                                                                                {item.variants && item.variants.length > 0 && (
+                                                                                    <span className="text-[10px] text-primary font-medium">
+                                                                                        ({item.variants.length} voltagens: {item.variants.map(v => v.voltage).join(', ')})
+                                                                                    </span>
+                                                                                )}
+                                                                            </div>
+                                                                        </div>
+                                                                    </div>
+
+                                                                    <div className="text-right shrink-0">
+                                                                        <div className="font-bold text-foreground font-mono">
+                                                                            ${totalItemVal.toLocaleString('en-US', { minimumFractionDigits: 2 })}
+                                                                        </div>
+                                                                        <div className="text-[10px] text-muted-foreground">
+                                                                            {item.quantity} un · Unit ${itemUnitPrice.toFixed(2)}
+                                                                        </div>
+                                                                    </div>
+                                                                </div>
+
+                                                                {/* Edit Fields */}
+                                                                <div className="space-y-2.5 pt-0.5">
+                                                                    <div className="space-y-1">
+                                                                        <Label className="text-[10px] font-semibold text-muted-foreground uppercase">
+                                                                            Código de Fábrica / Modelo (PI)
+                                                                        </Label>
+                                                                        <Input
+                                                                            value={edit.product_code}
+                                                                            onChange={e => {
+                                                                                const val = e.target.value;
+                                                                                setEditableItems(prev => ({
+                                                                                    ...prev,
+                                                                                    [item.id]: {
+                                                                                        ...prev[item.id],
+                                                                                        product_code: val,
+                                                                                    }
+                                                                                }));
+                                                                            }}
+                                                                            placeholder="Ex: RA862D"
+                                                                            className="h-8 text-xs font-mono font-bold max-w-xs"
+                                                                        />
+                                                                    </div>
+
+                                                                    <div className="space-y-1">
+                                                                        <div className="flex items-center justify-between">
+                                                                            <Label className="text-[10px] font-semibold text-muted-foreground uppercase">
+                                                                                Ficha Técnica / Goods Description (Folha PI)
+                                                                            </Label>
+                                                                            <button
+                                                                                type="button"
+                                                                                onClick={() => {
+                                                                                    const pName = item.product_name || '';
+                                                                                    const pCode = edit.product_code || details.productCode || '';
+                                                                                    const volt = (item.voltage || '127V').replace('~', '').trim();
+                                                                                    let spec = '';
+                                                                                    if (pCode === 'RA311M') spec = `Controlling Mode: mechanical | Voltage: ${volt}~60Hz | Capacity: 2.5L | Watt: 900W | Temp: 80–200℃ | Timer: 60 minutes`;
+                                                                                    else if (pCode === 'RA862D') spec = `Controlling Mode: digital | Voltage: ${volt}~60Hz | Capacity: 8L | Watt: 1800W | Temp: 80–200℃ | Timer: 60 minutes`;
+                                                                                    else if (pCode === 'RC008') spec = `Voltage: ${volt}~60Hz | Capacity: 12L | Watt: 1800W | Temp: 80–200℃ | Timer: 60 minutes`;
+                                                                                    else spec = `${pName} | Voltage: ${volt}`;
+
+                                                                                    setEditableItems(prev => ({
+                                                                                        ...prev,
+                                                                                        [item.id]: {
+                                                                                            ...prev[item.id],
+                                                                                            description: spec,
+                                                                                        }
+                                                                                    }));
+                                                                                }}
+                                                                                className="text-[10px] text-blue-600 hover:text-blue-700 hover:underline flex items-center gap-1 cursor-pointer font-medium"
+                                                                            >
+                                                                                <RotateCcw className="w-2.5 h-2.5" />
+                                                                                Restaurar ficha padrão
+                                                                            </button>
+                                                                        </div>
+                                                                        <textarea
+                                                                            value={edit.description}
+                                                                            onChange={e => {
+                                                                                const val = e.target.value;
+                                                                                setEditableItems(prev => ({
+                                                                                    ...prev,
+                                                                                    [item.id]: {
+                                                                                        ...prev[item.id],
+                                                                                        description: val,
+                                                                                    }
+                                                                                }));
+                                                                            }}
+                                                                            rows={3}
+                                                                            className="w-full text-xs font-mono p-2 border border-border rounded-md bg-background focus:outline-hidden focus:ring-1 focus:ring-ring resize-y leading-relaxed"
+                                                                            placeholder="Ex: Controlling Mode: digital | Voltage: 127V~60Hz | Capacity: 8L | Watt: 1800W | Temp: 80–200℃ | Timer: 60 minutes"
+                                                                        />
+                                                                    </div>
+
+                                                                    {/* Sync to Catalog Checkbox */}
+                                                                    <label className="flex items-center gap-2.5 text-[11px] cursor-pointer select-none bg-emerald-50/70 dark:bg-emerald-950/20 border border-emerald-200 dark:border-emerald-800/40 p-2.5 rounded-md hover:bg-emerald-50 dark:hover:bg-emerald-950/30 transition-colors">
+                                                                        <input
+                                                                            type="checkbox"
+                                                                            checked={edit.sync_to_catalog}
+                                                                            onChange={e => {
+                                                                                const val = e.target.checked;
+                                                                                setEditableItems(prev => ({
+                                                                                    ...prev,
+                                                                                    [item.id]: {
+                                                                                        ...prev[item.id],
+                                                                                        sync_to_catalog: val,
+                                                                                    }
+                                                                                }));
+                                                                            }}
+                                                                            className="rounded border-emerald-400 text-emerald-600 focus:ring-emerald-500 w-4 h-4 cursor-pointer shrink-0"
+                                                                        />
+                                                                        <div className="flex-1">
+                                                                            <span className="font-semibold text-emerald-800 dark:text-emerald-300">
+                                                                                Salvar também no Catálogo de Produtos
+                                                                            </span>
+                                                                            <p className="text-[10px] text-emerald-700/80 dark:text-emerald-400 font-normal mt-0.5">
+                                                                                Atualiza a ficha técnica padrão de &quot;{item.product_name}&quot; para todas as compras futuras deste item.
+                                                                            </p>
+                                                                        </div>
+                                                                    </label>
+                                                                </div>
+                                                            </div>
+                                                        );
+                                                    })}
+                                                </div>
+                                            </>
+                                        )}
                                     </div>
                                 )}
                             </div>
@@ -1526,331 +2489,596 @@ export function DocumentPreviewModal({
                     {/* RIGHT PANEL: Live Sheet Preview (Folha de PI Estilizada) */}
                     {(viewMode === 'split' || viewMode === 'preview') && (
                         <div className="flex-1 min-w-0 overflow-y-auto p-4 md:p-6 lg:p-8 bg-slate-200/60 dark:bg-zinc-900 flex justify-center items-start">
-                            {/* A4 Document Canvas */}
-                            <div className="w-full max-w-[880px] bg-white text-zinc-900 shadow-xl border border-slate-300 dark:border-zinc-700 rounded-sm p-6 sm:p-8 text-[11px] font-sans transition-all shrink-0">
-                                
-                                {/* Document Title */}
-                                <div className="text-center font-bold text-[16px] tracking-wider text-zinc-950 mb-3 uppercase">
-                                    PROFORMA INVOICE
-                                </div>
-
-                                {/* ── Header Section ── */}
-                                <div className="grid grid-cols-12 border border-zinc-900 divide-x divide-zinc-900 mb-0">
-                                    {/* Left: Shipper Details (Cols 1-7) */}
-                                    <div className="col-span-7 p-3 bg-zinc-50/50">
-                                        <div className="font-bold text-[12px] text-red-600 mb-1 leading-tight">
-                                            Shipper: {shipperName || '—'}
-                                        </div>
-                                        <div className="text-[10px] text-red-600 leading-snug space-y-0.5">
-                                            <div><span className="font-semibold">ADD:</span> {shipperAddress || '—'}</div>
-                                            <div><span className="font-semibold">Contact:</span> {shipperContact || '—'}</div>
-                                            <div><span className="font-semibold">Mail:</span> {shipperEmail || '—'}</div>
-                                        </div>
+                            {docType === 'mold' ? (
+                                /* Dedicated Mold Sheet Canvas (Matching factory invoice standard) */
+                                <div className="w-full max-w-[880px] bg-white text-zinc-900 shadow-xl border border-slate-300 dark:border-zinc-700 rounded-sm p-6 sm:p-8 text-[11px] font-sans transition-all shrink-0">
+                                    {/* Document Title */}
+                                    <div className="text-center font-bold text-[16px] tracking-wider text-zinc-950 mb-3 uppercase">
+                                        PROFORMA INVOICE
                                     </div>
 
-                                    {/* Right: Invoice Meta & Date (Cols 8-12) */}
-                                    <div className="col-span-5 flex flex-col justify-between">
-                                        <div className="flex flex-col items-end px-3 py-1 border-b border-zinc-900 text-[10px]">
-                                            <span className="text-zinc-600 font-normal">Pages</span>
-                                            <span className="font-bold text-zinc-950">1 of 1</span>
-                                        </div>
-                                        <div className="grid grid-cols-2 divide-x divide-zinc-900 border-b border-zinc-900 text-[10px]">
-                                            <div className="p-2">
-                                                <div className="text-[10px] text-zinc-800 font-normal">Invoice Number</div>
-                                                <div className="font-bold text-red-600 font-mono truncate min-h-[15px]">{invoiceNumber}</div>
+                                    {/* ── Header Section (Seller, Logo, Invoice Meta) ── */}
+                                    <div className="grid grid-cols-12 border border-zinc-900 divide-x divide-zinc-900 mb-0">
+                                        {/* Left: Seller Details (Cols 1-6) */}
+                                        <div className="col-span-6 p-3 bg-white text-[10px] space-y-0.5 leading-snug">
+                                            <div className="font-bold text-zinc-950">
+                                                Seller: {shipperName || '—'}
                                             </div>
-                                            <div className="p-2">
-                                                <div className="text-[10px] text-zinc-800 font-normal">Issue Date</div>
-                                                <div className="font-bold text-red-600">
-                                                    {issueDate ? formatEnglishDate(issueDate) : ''}
+                                            <div className="text-zinc-950 whitespace-pre-line">
+                                                Addres: {shipperAddress || '—'}
+                                            </div>
+                                            <div className="text-zinc-950">
+                                                Tel/Mobile: {shipperContact || '—'}
+                                            </div>
+                                        </div>
+
+                                        {/* Center: Seller Logo (Cols 7-8) */}
+                                        <div className="col-span-2 flex items-center justify-center p-2 bg-white">
+                                            {effectiveMoldLogo ? (
+                                                <img
+                                                    src={effectiveMoldLogo}
+                                                    alt="Logo"
+                                                    className="max-h-[50px] max-w-[95px] object-contain"
+                                                    onError={e => { (e.target as HTMLElement).style.display = 'none'; }}
+                                                />
+                                            ) : shipperName ? (
+                                                <div className="text-center font-bold text-[10px] tracking-wider text-zinc-700 uppercase border border-zinc-300 rounded px-2 py-1">
+                                                    {availableMoldFactories.find(f => f.id === selectedMoldFactoryId)?.name || shipperName}
                                                 </div>
-                                            </div>
+                                            ) : null}
                                         </div>
-                                        <div className="grid grid-cols-2 divide-x divide-zinc-900 text-[10px]">
-                                            <div className="p-2">
-                                                <div className="text-[10px] text-zinc-800 font-normal">Buyer Reference</div>
-                                                <div className="font-bold text-zinc-950 truncate min-h-[15px]">{buyerReference}</div>
+
+                                        {/* Right: Invoice Meta & Date (Cols 9-12) */}
+                                        <div className="col-span-4 flex flex-col justify-between">
+                                            <div className="flex flex-col items-end px-3 py-1 border-b border-zinc-900 text-[10px]">
+                                                <span className="text-zinc-600 font-normal">Page</span>
+                                                <span className="font-bold text-zinc-950">1 of 1</span>
                                             </div>
-                                            <div className="p-2">
-                                                <div className="text-[10px] text-zinc-800 font-normal">Due Date</div>
-                                                <div className="font-bold text-red-600">
-                                                    {dueDate ? formatEnglishDate(dueDate) : ''}
+                                            <div className="grid grid-cols-2 divide-x divide-zinc-900 border-b border-zinc-900 text-[10px]">
+                                                <div className="p-2">
+                                                    <div className="text-[10px] text-zinc-800 font-normal">Invoice Number</div>
+                                                    <div className="font-bold text-zinc-950 font-mono truncate min-h-[15px]">{invoiceNumber || '—'}</div>
                                                 </div>
-                                            </div>
-                                        </div>
-                                    </div>
-                                </div>
-
-                                {/* ── Section 2: Consignee & Buyer ── */}
-                                <div className="grid grid-cols-2 border-x border-b border-zinc-900 divide-x divide-zinc-900 text-[10px]">
-                                    {/* Consignee */}
-                                    <div className="p-3 bg-white space-y-0.5">
-                                        <div className="text-[10px] text-zinc-800 font-normal mb-1">Consignee</div>
-                                        <div className="font-bold text-zinc-950 leading-tight">{buyerData.company_name}</div>
-                                        <div className="font-bold text-zinc-950">Tax ID: CNPJ: {buyerData.tax_id}</div>
-                                        <div className="font-bold text-zinc-950">{buyerData.address_line1}</div>
-                                        <div className="font-bold text-zinc-950">{buyerData.address_line2}</div>
-                                        <div className="font-bold text-blue-600 underline cursor-pointer">Tel: {buyerData.phone}</div>
-                                        <div className="font-bold text-blue-600 underline cursor-pointer">{buyerData.email}</div>
-                                    </div>
-
-                                    {/* Buyer */}
-                                    <div className="p-3 bg-white space-y-0.5">
-                                        <div className="text-[10px] text-zinc-800 font-normal mb-1">Buyer</div>
-                                        <div className="font-bold text-zinc-950 leading-tight">{buyerData.company_name}</div>
-                                        <div className="font-bold text-zinc-950">Tax ID: CNPJ: {buyerData.tax_id}</div>
-                                        <div className="font-bold text-zinc-950">{buyerData.address_line1}</div>
-                                        <div className="font-bold text-zinc-950">{buyerData.address_line2}</div>
-                                        <div className="font-bold text-blue-600 underline cursor-pointer">Tel: {buyerData.phone}</div>
-                                        <div className="font-bold text-blue-600 underline cursor-pointer">{buyerData.email}</div>
-                                    </div>
-                                </div>
-
-                                {/* ── Section 3: Shipping Details ── */}
-                                <div className="border-x border-b border-zinc-900 text-[10px]">
-                                    {/* Row 1 */}
-                                    <div className="grid grid-cols-4 divide-x divide-zinc-900 border-b border-zinc-900">
-                                        <div className="p-2">
-                                            <div className="text-[10px] text-zinc-800 font-normal">Method of Dispatch</div>
-                                            <div className="font-bold text-zinc-950">{methodOfDispatch}</div>
-                                        </div>
-                                        <div className="p-2">
-                                            <div className="text-[10px] text-zinc-800 font-normal">Type of Shipment</div>
-                                            <div className="font-bold text-zinc-950">{typeOfShipment}</div>
-                                        </div>
-                                        <div className="p-2 row-span-2 col-span-1 bg-white">
-                                            <div className="text-[10px] text-zinc-800 font-normal">Terms / Method of Payment</div>
-                                            <div className="font-bold text-zinc-950 whitespace-pre-line text-[9.5px] mt-0.5 leading-snug">
-                                                {formattedPaymentText}
-                                            </div>
-                                        </div>
-                                        <div className="p-2">
-                                            <div className="text-[10px] text-zinc-800 font-normal">Lead Time</div>
-                                            <div className="font-bold text-zinc-950">{leadTime}</div>
-                                        </div>
-                                    </div>
-
-                                    {/* Row 2 */}
-                                    <div className="grid grid-cols-4 divide-x divide-zinc-900">
-                                        <div className="p-2">
-                                            <div className="text-[10px] text-zinc-800 font-normal">Port of Loanding</div>
-                                            <div className="font-bold text-zinc-950">{portOfLoading}</div>
-                                        </div>
-                                        <div className="p-2">
-                                            <div className="text-[10px] text-zinc-800 font-normal">Port of Discharge</div>
-                                            <div className="font-bold text-zinc-950">{portOfDischarge}</div>
-                                        </div>
-                                        <div className="p-0 border-none">
-                                            {/* Spacer for row-span payment above */}
-                                        </div>
-                                        <div className="p-2">
-                                            <div className="text-[10px] text-zinc-800 font-normal">Delivery Date</div>
-                                            <div className="font-bold text-red-600">
-                                                {deliveryDate ? formatEnglishDate(deliveryDate) : ''}
-                                            </div>
-                                        </div>
-                                    </div>
-                                </div>
-
-                                {/* ── Section 4: Product Table ── */}
-                                <div className="border-x border-b border-zinc-900">
-                                    {/* Table Headers */}
-                                    <div className="grid grid-cols-[12%_14%_44%_7%_7%_8%_8%] bg-white text-zinc-800 font-normal text-[10px] border-b border-zinc-900 divide-x divide-zinc-900 text-center py-1">
-                                        <div>Product Code</div>
-                                        <div>Reference Photos</div>
-                                        <div>Goods Description</div>
-                                        <div></div>
-                                        <div>Unit Type</div>
-                                        <div>Price</div>
-                                        <div>Amount</div>
-                                    </div>
-
-                                    {/* Model Groups */}
-                                    <div className="divide-y divide-zinc-900">
-                                        {modelGroups.map((group) => {
-                                            const numRows = Math.max(group.variants.length, 2);
-                                            return (
-                                                <div key={group.productCode} className="grid grid-cols-[12%_14%_74%] divide-x divide-zinc-900 items-stretch">
-                                                    {/* Product Code */}
-                                                    <div className="flex items-center justify-center p-2 font-bold text-zinc-950 text-center text-[10px]">
-                                                        {group.productCode}
+                                                <div className="p-2">
+                                                    <div className="text-[10px] text-zinc-800 font-normal">Issue Date</div>
+                                                    <div className="font-bold text-zinc-950">
+                                                        {issueDate ? formatMoldFullDate(issueDate) : '—'}
                                                     </div>
+                                                </div>
+                                            </div>
+                                            <div className="grid grid-cols-2 divide-x divide-zinc-900 text-[10px]">
+                                                <div className="p-2">
+                                                    <div className="text-[10px] text-zinc-800 font-normal">Buyer Reference</div>
+                                                    <div className="font-bold text-zinc-950 truncate min-h-[15px]">{buyerReference || '—'}</div>
+                                                </div>
+                                                <div className="p-2">
+                                                    <div className="text-[10px] text-zinc-800 font-normal">Due Date</div>
+                                                    <div className="font-bold text-zinc-950">
+                                                        {dueDate ? formatMoldFullDate(dueDate) : '—'}
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
 
-                                                    {/* Reference Photos */}
+                                    {/* ── Section 2: Buyer & Terms / Method of Payment ── */}
+                                    <div className="grid grid-cols-12 border-x border-b border-zinc-900 divide-x divide-zinc-900 text-[10px]">
+                                        {/* Buyer (Cols 1-6) */}
+                                        <div className="col-span-6 p-3 bg-white space-y-0.5 text-[9.5px]">
+                                            <div className="text-zinc-950 font-normal underline font-[Tahoma,sans-serif]">
+                                                Buyer
+                                            </div>
+                                            <div className="font-bold text-zinc-950 underline leading-snug font-['Trebuchet_MS',sans-serif]">
+                                                {buyerData.company_name} Tax ID: CNPJ: {buyerData.tax_id}
+                                            </div>
+                                            <div className="font-bold text-zinc-950 underline leading-snug font-['Trebuchet_MS',sans-serif]">
+                                                {buyerData.address_line1}{buyerData.address_line2 ? ` ${buyerData.address_line2}` : ''}
+                                            </div>
+                                            <a
+                                                href={buyerData.email ? `mailto:${buyerData.email}` : undefined}
+                                                className="text-[#0562c1] underline font-normal leading-snug font-[Tahoma,sans-serif] block cursor-pointer"
+                                            >
+                                                Tel: {buyerData.phone ? (buyerData.phone.includes('Bruno') ? buyerData.phone.replace(/^Tel:\s*/i, '') : `Bruno Pena ${buyerData.phone.replace(/^Tel:\s*/i, '')}`) : 'Bruno Pena +55 71 9132-0839'}{buyerData.email ? `/${buyerData.email}` : ''}
+                                            </a>
+                                        </div>
+
+                                        {/* Terms / Method of Payment (Cols 7-12) */}
+                                        <div className="col-span-6 p-3 bg-white">
+                                            <div className="text-[10px] text-zinc-800 font-normal mb-1">Terms / Method of Payment</div>
+                                            <div className="font-bold text-zinc-950 whitespace-pre-line text-[9.5px] leading-relaxed">
+                                                {customPaymentText || defaultMoldPaymentText}
+                                            </div>
+                                        </div>
+                                    </div>
+
+                                    {/* ── Section 3: Mold Product Table ── */}
+                                    <div className="border-x border-b border-zinc-900">
+                                        {/* Table Headers */}
+                                        <div className="grid grid-cols-[12%_15%_41%_8%_8%_8%_8%] bg-white text-zinc-800 font-normal text-[10px] border-b border-zinc-900 divide-x divide-zinc-900 text-center py-1">
+                                            <div>Product Code</div>
+                                            <div>Reference Photos</div>
+                                            <div>Goods Description</div>
+                                            <div>Unit Quantity</div>
+                                            <div>Unit Type</div>
+                                            <div>Price</div>
+                                            <div>Amount</div>
+                                        </div>
+
+                                        {/* Items */}
+                                        <div className="divide-y divide-zinc-900">
+                                            {moldItems.map((item, idx) => (
+                                                <div key={item.id || idx} className="grid grid-cols-[12%_15%_41%_8%_8%_8%_8%] divide-x divide-zinc-900 items-stretch min-h-[55px] text-[10px]">
+                                                    <div className="flex items-center justify-center p-2 font-bold text-zinc-950 text-center">
+                                                        {item.product_code || ''}
+                                                    </div>
                                                     <div className="flex items-center justify-center p-1 bg-white">
-                                                        {group.photoUrl ? (
-                                                            <img
-                                                                src={group.photoUrl}
-                                                                alt={group.productCode}
-                                                                className="max-h-[85px] max-w-[95px] object-contain"
-                                                                onError={e => { (e.target as HTMLElement).style.display = 'none'; }}
-                                                            />
-                                                        ) : (
-                                                            <span className="text-zinc-400 text-[10px]">—</span>
-                                                        )}
+                                                        <img
+                                                            src="/logos/mold_tool_photo.png"
+                                                            alt="Mold Tool"
+                                                            className="max-h-[50px] max-w-[75px] object-contain"
+                                                            onError={e => { (e.target as HTMLElement).style.display = 'none'; }}
+                                                        />
                                                     </div>
-
-                                                    {/* Variants Column */}
-                                                    <div className="flex flex-col divide-y divide-zinc-900">
-                                                        {Array.from({ length: numRows }).map((_, idx) => {
-                                                            const v = group.variants[idx];
-                                                            return (
-                                                                <div key={idx} className="grid grid-cols-[59.45%_9.45%_9.45%_10.8%_10.8%] divide-x divide-zinc-900 min-h-[46px] items-stretch text-[10px]">
-                                                                    {/* Goods Description */}
-                                                                    <div className="p-2 text-center flex items-center justify-center text-[9px] text-zinc-900 leading-tight">
-                                                                        {v ? v.description : ''}
-                                                                    </div>
-
-                                                                    {/* Qty */}
-                                                                    <div className="p-2 text-center flex items-center justify-center font-normal text-zinc-950 text-[10px]">
-                                                                        {v ? v.quantity : ''}
-                                                                    </div>
-
-                                                                    {/* Unit Type */}
-                                                                    <div className="p-2 text-center flex items-center justify-center text-zinc-800 text-[10px]">
-                                                                        {v ? 'pcs' : ''}
-                                                                    </div>
-
-                                                                    {/* Price */}
-                                                                    <div className="p-2 flex items-center justify-between font-mono text-zinc-950 text-[10px] px-2">
-                                                                        {v ? (
-                                                                            <>
-                                                                                <span>$</span>
-                                                                                <span>{v.unitPrice.toFixed(2)}</span>
-                                                                            </>
-                                                                        ) : null}
-                                                                    </div>
-
-                                                                    {/* Amount */}
-                                                                    <div className="p-2 flex items-center justify-between font-mono text-zinc-950 text-[10px] px-2">
-                                                                        {v ? (
-                                                                            <>
-                                                                                <span>$</span>
-                                                                                <span>{v.amount.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
-                                                                            </>
-                                                                        ) : null}
-                                                                    </div>
-                                                                </div>
-                                                            );
-                                                        })}
+                                                    <div className="p-2 text-center flex items-center justify-center text-[9.5px] text-zinc-950 leading-tight">
+                                                        {item.description}
+                                                    </div>
+                                                    <div className="p-2 text-center flex items-center justify-center font-normal text-zinc-950">
+                                                        {item.quantity}
+                                                    </div>
+                                                    <div className="p-2 text-center flex items-center justify-center text-zinc-800">
+                                                        {item.unit_type || 'mold'}
+                                                    </div>
+                                                    <div className="p-2 flex items-center justify-between font-mono text-zinc-950 px-2">
+                                                        <span>$</span>
+                                                        <span>{item.price.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
+                                                    </div>
+                                                    <div className="p-2 flex items-center justify-between font-mono text-zinc-950 px-2">
+                                                        <span>$</span>
+                                                        <span>{item.amount.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
                                                     </div>
                                                 </div>
-                                            );
-                                        })}
+                                            ))}
 
-                                        {/* Totals Rows */}
-                                        <div className="grid grid-cols-[70%_7%_7%_8%_8%] divide-x divide-zinc-900 bg-white border-t border-zinc-900 py-1 text-[10px]">
-                                            <div className="px-3 text-left font-normal text-zinc-800 flex items-center">Total This Page</div>
-                                            <div className="text-center font-normal text-zinc-950 flex items-center justify-center">{totalQuantity}</div>
-                                            <div></div>
-                                            <div></div>
-                                            <div className="text-center font-mono font-normal text-zinc-950 flex items-center justify-between px-2">
-                                                <span>$</span>
-                                                <span>{totalAmount.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
-                                            </div>
-                                        </div>
+                                            {/* 3 Filler Rows */}
+                                            {Array.from({ length: 3 }).map((_, fIdx) => (
+                                                <div key={`filler-${fIdx}`} className="grid grid-cols-[12%_15%_41%_8%_8%_8%_8%] divide-x divide-zinc-900 items-stretch h-[24px] text-[10px]">
+                                                    <div></div>
+                                                    <div></div>
+                                                    <div></div>
+                                                    <div></div>
+                                                    <div></div>
+                                                    <div></div>
+                                                    <div className="flex items-center justify-between font-mono text-zinc-950 px-2">
+                                                        <span>$</span>
+                                                        <span>-</span>
+                                                    </div>
+                                                </div>
+                                            ))}
 
-                                        <div className="grid grid-cols-[92%_8%] divide-x divide-zinc-900 bg-white py-1 text-[10px]">
-                                            <div className="px-3 text-left font-normal text-zinc-800 flex items-center">Consignment Total</div>
-                                            <div className="text-center font-mono font-normal text-zinc-950 flex items-center justify-between px-2">
-                                                <span>$</span>
-                                                <span>{totalAmount.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
-                                            </div>
-                                        </div>
-                                    </div>
-                                </div>
-
-                                {/* ── Section 5: Manufacturer & TOTAL:, Words, Incoterms ── */}
-                                <div className="grid grid-cols-12 border-x border-b border-zinc-900 divide-x divide-zinc-900 text-[10px]">
-                                    {/* Left: Manufacturer Header + Details (Cols 1-6) */}
-                                    <div className="col-span-6 flex flex-col justify-between">
-                                        <div className="px-3 py-1 bg-white border-b border-zinc-900 text-zinc-800 font-normal">
-                                            Manufacturer
-                                        </div>
-                                        <div className="p-3 bg-white space-y-0.5 text-[10px]">
-                                            <div className="font-bold text-zinc-950">Name: {mfgName || shipperName || '—'}</div>
-                                            <div className="font-bold text-zinc-950">Email: {mfgEmail || shipperEmail || '—'}</div>
-                                            <div className="font-bold text-zinc-950">Adress: {mfgAddress || shipperAddress || '—'}</div>
-                                        </div>
-                                    </div>
-
-                                    {/* Right: TOTAL: row + Words + Incoterms (Cols 7-12) */}
-                                    <div className="col-span-6 flex flex-col justify-between">
-                                        {/* Row with TOTAL: and amount */}
-                                        <div className="flex items-center justify-between px-3 py-1 bg-white border-b border-zinc-900">
-                                            <span className="font-bold text-zinc-950 text-[10px]">TOTAL:</span>
-                                            <span className="font-mono font-bold text-zinc-950 text-[10px]">
-                                                $ {totalAmount.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-                                            </span>
-                                        </div>
-
-                                        {/* SAY US DOLLARS Words Box */}
-                                        <div className="p-2.5 border-b border-zinc-900 bg-white min-h-[46px] flex items-center">
-                                            <div className="font-bold text-zinc-950 text-[9.5px] uppercase leading-snug font-sans">
-                                                {amountToWordsUSD(totalAmount)}
-                                            </div>
-                                        </div>
-
-                                        {/* Incoterms & Currency (2-row grid) */}
-                                        <div className="grid grid-cols-2 divide-x divide-zinc-900 text-[10px] bg-white">
-                                            <div className="p-1.5 text-left">
-                                                <div className="text-zinc-800 font-normal">Incoterms® 2020</div>
-                                                <div className="font-bold text-zinc-950">{incoterm}</div>
-                                            </div>
-                                            <div className="p-1.5 text-left">
-                                                <div className="text-zinc-800 font-normal">Currency</div>
-                                                <div className="font-bold text-zinc-950">{currency}</div>
-                                            </div>
-                                        </div>
-                                    </div>
-                                </div>
-
-                                {/* ── Section 6: Bank Details & Signatory ── */}
-                                <div className="grid grid-cols-12 border-x border-b border-zinc-900 divide-x divide-zinc-900 text-[10px]">
-                                    {/* Bank Details (Cols 1-6) */}
-                                    <div className="col-span-6 p-3 bg-white">
-                                        <div className="text-zinc-800 font-normal mb-1.5">Bank Details</div>
-                                        <div className="space-y-0.5 text-[9.5px] text-red-600 font-bold leading-relaxed">
-                                            <div>Beneficiary Name:&nbsp;&nbsp;{beneficiaryName || '—'}</div>
-                                            <div>Beneficiary Address:&nbsp;&nbsp;{beneficiaryAddress || '—'}</div>
-                                            <div>Beneficiary Account Number:&nbsp;&nbsp;{beneficiaryAccount || '—'}</div>
-                                            <div>Swift Code:&nbsp;&nbsp;{swiftCode || '—'}</div>
-                                            <div>Beneficiary Bank:&nbsp;&nbsp;{beneficiaryBank || '—'}</div>
-                                            <div>Beneficiary Bank Address:&nbsp;&nbsp;{beneficiaryBankAddress || '—'}</div>
-                                        </div>
-                                    </div>
-
-                                    {/* Signatory & Stamp Box (Cols 7-12) */}
-                                    <div className="col-span-6 flex flex-col justify-between">
-                                        <div>
-                                            <div className="p-2 border-b border-zinc-900">
-                                                <div className="text-zinc-800 font-normal">Signatory Company</div>
-                                                <div className="font-bold text-zinc-950 truncate min-h-[16px]">{signatoryCompany || shipperName || '—'}</div>
-                                            </div>
-
-                                            <div className="p-2 border-b border-zinc-900">
-                                                <div className="text-zinc-800 font-normal">Name of Authorized Signatory</div>
-                                                <div className="grid grid-cols-2 font-bold text-zinc-950">
-                                                    <div>{signatory1 || '—'}</div>
-                                                    <div className="text-right pr-2">{signatory2 || '—'}</div>
+                                            {/* Total This Page */}
+                                            <div className="grid grid-cols-[92%_8%] divide-x divide-zinc-900 bg-white border-t border-zinc-900 py-1 text-[10px]">
+                                                <div className="px-3 text-left font-normal text-zinc-900 flex items-center justify-start font-[Tahoma,sans-serif]">Total This Page</div>
+                                                <div className="text-right font-mono font-bold text-zinc-950 flex items-center justify-between px-2">
+                                                    <span>$</span>
+                                                    <span>{totalMoldAmount.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
                                                 </div>
                                             </div>
 
-                                            <div className="p-2 border-b border-zinc-900">
-                                                <div className="text-zinc-800 font-normal">Signature</div>
-                                            </div>
-                                        </div>
-
-                                        {/* Physical Stamp Box */}
-                                        <div className="p-3 min-h-[70px] flex items-center justify-center text-center bg-white">
-                                            <div className="border border-dashed border-zinc-400 rounded-xs w-full h-12 flex items-center justify-center text-[8.5px] text-zinc-400 font-bold uppercase tracking-wider">
-                                                YOUR SIGNATURE AND COMPANY STAMP HERE
+                                            {/* Consignment Total */}
+                                            <div className="grid grid-cols-[92%_8%] divide-x divide-zinc-900 bg-white border-t border-zinc-900 py-1 text-[10px]">
+                                                <div className="px-3 text-left font-normal text-zinc-900 flex items-center justify-start font-[Tahoma,sans-serif]">Consignment Total</div>
+                                                <div className="text-right font-mono font-bold text-zinc-950 flex items-center justify-between px-2">
+                                                    <span>$</span>
+                                                    <span>{totalMoldAmount.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
+                                                </div>
                                             </div>
                                         </div>
                                     </div>
-                                </div>
 
-                            </div>
+                                    {/* ── Section 4: Additional Info & TOTAL / Words / Currency ── */}
+                                    <div className="grid grid-cols-12 border-x border-b border-zinc-900 divide-x divide-zinc-900 text-[10px]">
+                                        {/* Left: Additional Info (Cols 1-6) */}
+                                        <div className="col-span-6 p-3 bg-white space-y-1">
+                                            <div className="text-zinc-900 font-normal font-[Tahoma,sans-serif]">Additional Info</div>
+                                            <div className="whitespace-pre-line text-[9.5px] leading-relaxed text-zinc-950 font-[Tahoma,sans-serif]">
+                                                {additionalInfoText || defaultMoldAdditionalInfo}
+                                            </div>
+                                        </div>
+
+                                        {/* Right: TOTAL, Words, Currency (Cols 7-12) */}
+                                        <div className="col-span-6 flex flex-col justify-between">
+                                            {/* TOTAL */}
+                                            <div className="grid grid-cols-[1fr_auto] divide-x divide-zinc-900 border-b border-zinc-900 bg-white">
+                                                <span className="px-3 py-1 font-bold text-zinc-950 text-[10px] font-['Trebuchet_MS',sans-serif]">TOTAL:</span>
+                                                <span className="px-3 py-1 text-right font-mono font-bold text-zinc-950 text-[10px] min-w-[100px]">
+                                                    $ {totalMoldAmount.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                                                </span>
+                                            </div>
+
+                                            {/* Words */}
+                                            <div className="p-2.5 border-b border-zinc-900 bg-white min-h-[40px] flex items-center">
+                                                <div className="font-bold text-zinc-950 text-[9px] uppercase leading-snug font-['Trebuchet_MS',sans-serif]">
+                                                    {moldAmountToWordsUSD(totalMoldAmount)}
+                                                </div>
+                                            </div>
+
+                                            {/* Currency */}
+                                            <div className="p-2 bg-white">
+                                                <div className="text-zinc-900 font-normal font-[Tahoma,sans-serif]">Currency</div>
+                                                <div className="font-bold text-zinc-950 font-['Trebuchet_MS',sans-serif]">{currency}</div>
+                                            </div>
+                                        </div>
+                                    </div>
+
+                                    {/* ── Section 5: Bank Details & Signatory ── */}
+                                    <div className="grid grid-cols-12 border-x border-b border-zinc-900 divide-x divide-zinc-900 text-[10px]">
+                                        {/* Left: Bank Details (Cols 1-6) */}
+                                        <div className="col-span-6 p-3 bg-white space-y-1">
+                                            <div className="text-zinc-900 font-normal mb-1 font-[Tahoma,sans-serif]">Bank Details</div>
+                                            <div className="space-y-0.5 text-[9.5px] text-zinc-950 font-bold leading-relaxed font-sans">
+                                                <div>Beneficiar Name : {beneficiaryName || shipperName || '—'}</div>
+                                                <div>Beneficiary Account No.: {beneficiaryAccount || '—'}</div>
+                                                <div>Beneficiary Address: {beneficiaryAddress || shipperAddress || '—'}</div>
+                                                <div>Swift Code: {swiftCode || '—'}</div>
+                                                <div>Beneficiary Bank: {beneficiaryBank || '—'}</div>
+                                                <div>Beneficiary Bank's Address: {beneficiaryBankAddress || '—'}{bankCode ? ` Bank Code: ${bankCode}` : ''}</div>
+                                                <div>Branch Code: {branchCode || '—'}</div>
+                                            </div>
+                                        </div>
+
+                                        {/* Right: Signatory & Stamp Box (Cols 7-12) */}
+                                        <div className="col-span-6 flex flex-col justify-between">
+                                            <div>
+                                                <div className="p-2 border-b border-zinc-900">
+                                                    <div className="text-zinc-900 font-normal font-[Tahoma,sans-serif]">Signatory Company</div>
+                                                    <div className="font-bold text-zinc-950 truncate min-h-[16px] font-['Trebuchet_MS',sans-serif]">{signatoryCompany || shipperName || '—'}</div>
+                                                </div>
+
+                                                <div className="p-2 border-b border-zinc-900">
+                                                    <div className="text-zinc-900 font-normal font-[Tahoma,sans-serif]">Name of Authorized Signatory</div>
+                                                    <div className="grid grid-cols-2 font-bold text-zinc-950 font-['Trebuchet_MS',sans-serif]">
+                                                        <div>{signatory1 || '—'}</div>
+                                                        <div className="text-right pr-6">{signatory2 || ''}</div>
+                                                    </div>
+                                                </div>
+
+                                                <div className="p-2">
+                                                    <div className="text-zinc-900 font-normal font-[Tahoma,sans-serif]">Signature</div>
+                                                </div>
+                                            </div>
+
+                                            {/* Physical Stamp Box (clean blank space matching real template) */}
+                                            <div className="min-h-[70px] bg-white"></div>
+                                        </div>
+                                    </div>
+                                </div>
+                            ) : (
+                                /* A4 Document Canvas - Proforma Invoice */
+                                <div className="w-full max-w-[880px] bg-white text-zinc-900 shadow-xl border border-slate-300 dark:border-zinc-700 rounded-sm p-6 sm:p-8 text-[11px] font-sans transition-all shrink-0">
+                                    
+                                    {/* Document Title */}
+                                    <div className="text-center font-bold text-[16px] tracking-wider text-zinc-950 mb-3 uppercase">
+                                        PROFORMA INVOICE
+                                    </div>
+
+                                    {/* ── Header Section ── */}
+                                    <div className="grid grid-cols-12 border border-zinc-900 divide-x divide-zinc-900 mb-0">
+                                        {/* Left: Shipper Details (Cols 1-7) */}
+                                        <div className="col-span-7 p-3 bg-zinc-50/50">
+                                            <div className="font-bold text-[12px] text-red-600 mb-1 leading-tight">
+                                                Shipper: {shipperName || '—'}
+                                            </div>
+                                            <div className="text-[10px] text-red-600 leading-snug space-y-0.5">
+                                                <div><span className="font-semibold">ADD:</span> {shipperAddress || '—'}</div>
+                                                <div><span className="font-semibold">Contact:</span> {shipperContact || '—'}</div>
+                                                <div><span className="font-semibold">Mail:</span> {shipperEmail || '—'}</div>
+                                            </div>
+                                        </div>
+
+                                        {/* Right: Invoice Meta & Date (Cols 8-12) */}
+                                        <div className="col-span-5 flex flex-col justify-between">
+                                            <div className="flex flex-col items-end px-3 py-1 border-b border-zinc-900 text-[10px]">
+                                                <span className="text-zinc-600 font-normal">Pages</span>
+                                                <span className="font-bold text-zinc-950">1 of 1</span>
+                                            </div>
+                                            <div className="grid grid-cols-2 divide-x divide-zinc-900 border-b border-zinc-900 text-[10px]">
+                                                <div className="p-2">
+                                                    <div className="text-[10px] text-zinc-800 font-normal">Invoice Number</div>
+                                                    <div className="font-bold text-red-600 font-mono truncate min-h-[15px]">{invoiceNumber}</div>
+                                                </div>
+                                                <div className="p-2">
+                                                    <div className="text-[10px] text-zinc-800 font-normal">Issue Date</div>
+                                                    <div className="font-bold text-red-600">
+                                                        {issueDate ? formatEnglishDate(issueDate) : ''}
+                                                    </div>
+                                                </div>
+                                            </div>
+                                            <div className="grid grid-cols-2 divide-x divide-zinc-900 text-[10px]">
+                                                <div className="p-2">
+                                                    <div className="text-[10px] text-zinc-800 font-normal">Buyer Reference</div>
+                                                    <div className="font-bold text-zinc-950 truncate min-h-[15px]">{buyerReference}</div>
+                                                </div>
+                                                <div className="p-2">
+                                                    <div className="text-[10px] text-zinc-800 font-normal">Due Date</div>
+                                                    <div className="font-bold text-red-600">
+                                                        {dueDate ? formatEnglishDate(dueDate) : ''}
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+
+                                    {/* ── Section 2: Consignee & Buyer ── */}
+                                    <div className="grid grid-cols-2 border-x border-b border-zinc-900 divide-x divide-zinc-900 text-[10px]">
+                                        {/* Consignee */}
+                                        <div className="p-3 bg-white space-y-0.5">
+                                            <div className="text-[10px] text-zinc-800 font-normal mb-1">Consignee</div>
+                                            <div className="font-bold text-zinc-950 leading-tight">{buyerData.company_name}</div>
+                                            <div className="font-bold text-zinc-950">Tax ID: CNPJ: {buyerData.tax_id}</div>
+                                            <div className="font-bold text-zinc-950">{buyerData.address_line1}</div>
+                                            <div className="font-bold text-zinc-950">{buyerData.address_line2}</div>
+                                            <div className="font-bold text-blue-600 underline cursor-pointer">Tel: {buyerData.phone}</div>
+                                            <div className="font-bold text-blue-600 underline cursor-pointer">{buyerData.email}</div>
+                                        </div>
+
+                                        {/* Buyer */}
+                                        <div className="p-3 bg-white space-y-0.5">
+                                            <div className="text-[10px] text-zinc-800 font-normal mb-1">Buyer</div>
+                                            <div className="font-bold text-zinc-950 leading-tight">{buyerData.company_name}</div>
+                                            <div className="font-bold text-zinc-950">Tax ID: CNPJ: {buyerData.tax_id}</div>
+                                            <div className="font-bold text-zinc-950">{buyerData.address_line1}</div>
+                                            <div className="font-bold text-zinc-950">{buyerData.address_line2}</div>
+                                            <div className="font-bold text-blue-600 underline cursor-pointer">Tel: {buyerData.phone}</div>
+                                            <div className="font-bold text-blue-600 underline cursor-pointer">{buyerData.email}</div>
+                                        </div>
+                                    </div>
+
+                                    {/* ── Section 3: Shipping Details ── */}
+                                    <div className="border-x border-b border-zinc-900 text-[10px]">
+                                        {/* Row 1 */}
+                                        <div className="grid grid-cols-4 divide-x divide-zinc-900 border-b border-zinc-900">
+                                            <div className="p-2">
+                                                <div className="text-[10px] text-zinc-800 font-normal">Method of Dispatch</div>
+                                                <div className="font-bold text-zinc-950">{methodOfDispatch}</div>
+                                            </div>
+                                            <div className="p-2">
+                                                <div className="text-[10px] text-zinc-800 font-normal">Type of Shipment</div>
+                                                <div className="font-bold text-zinc-950">{typeOfShipment}</div>
+                                            </div>
+                                            <div className="p-2 row-span-2 col-span-1 bg-white">
+                                                <div className="text-[10px] text-zinc-800 font-normal">Terms / Method of Payment</div>
+                                                <div className="font-bold text-zinc-950 whitespace-pre-line text-[9.5px] mt-0.5 leading-snug">
+                                                    {formattedPaymentText}
+                                                </div>
+                                            </div>
+                                            <div className="p-2">
+                                                <div className="text-[10px] text-zinc-800 font-normal">Lead Time</div>
+                                                <div className="font-bold text-zinc-950">{leadTime}</div>
+                                            </div>
+                                        </div>
+
+                                        {/* Row 2 */}
+                                        <div className="grid grid-cols-4 divide-x divide-zinc-900">
+                                            <div className="p-2">
+                                                <div className="text-[10px] text-zinc-800 font-normal">Port of Loanding</div>
+                                                <div className="font-bold text-zinc-950">{portOfLoading}</div>
+                                            </div>
+                                            <div className="p-2">
+                                                <div className="text-[10px] text-zinc-800 font-normal">Port of Discharge</div>
+                                                <div className="font-bold text-zinc-950">{portOfDischarge}</div>
+                                            </div>
+                                            <div className="p-0 border-none">
+                                                {/* Spacer for row-span payment above */}
+                                            </div>
+                                            <div className="p-2">
+                                                <div className="text-[10px] text-zinc-800 font-normal">Delivery Date</div>
+                                                <div className="font-bold text-red-600">
+                                                    {deliveryDate ? formatEnglishDate(deliveryDate) : ''}
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+
+                                    {/* ── Section 4: Product Table ── */}
+                                    <div className="border-x border-b border-zinc-900">
+                                        {/* Table Headers */}
+                                        <div className="grid grid-cols-[12%_14%_44%_7%_7%_8%_8%] bg-white text-zinc-800 font-normal text-[10px] border-b border-zinc-900 divide-x divide-zinc-900 text-center py-1">
+                                            <div>Product Code</div>
+                                            <div>Reference Photos</div>
+                                            <div>Goods Description</div>
+                                            <div></div>
+                                            <div>Unit Type</div>
+                                            <div>Price</div>
+                                            <div>Amount</div>
+                                        </div>
+
+                                        {/* Model Groups */}
+                                        <div className="divide-y divide-zinc-900">
+                                            {modelGroups.map((group) => {
+                                                const numRows = Math.max(group.variants.length, 2);
+                                                return (
+                                                    <div key={group.productCode} className="grid grid-cols-[12%_14%_74%] divide-x divide-zinc-900 items-stretch">
+                                                        {/* Product Code */}
+                                                        <div className="flex items-center justify-center p-2 font-bold text-zinc-950 text-center text-[10px]">
+                                                            {group.productCode}
+                                                        </div>
+
+                                                        {/* Reference Photos */}
+                                                        <div className="flex items-center justify-center p-1 bg-white">
+                                                            {group.photoUrl ? (
+                                                                <img
+                                                                    src={group.photoUrl}
+                                                                    alt={group.productCode}
+                                                                    className="max-h-[85px] max-w-[95px] object-contain"
+                                                                    onError={e => { (e.target as HTMLElement).style.display = 'none'; }}
+                                                                />
+                                                            ) : (
+                                                                <span className="text-zinc-400 text-[10px]">—</span>
+                                                            )}
+                                                        </div>
+
+                                                        {/* Variants Column */}
+                                                        <div className="flex flex-col divide-y divide-zinc-900">
+                                                            {Array.from({ length: numRows }).map((_, idx) => {
+                                                                const v = group.variants[idx];
+                                                                return (
+                                                                  <div key={idx} className="grid grid-cols-[59.45%_9.45%_9.45%_10.8%_10.8%] divide-x divide-zinc-900 min-h-[46px] items-stretch text-[10px]">
+                                                                      {/* Goods Description */}
+                                                                      <div className="p-2 text-center flex items-center justify-center text-[9px] text-zinc-900 leading-tight">
+                                                                          {v ? v.description : ''}
+                                                                      </div>
+
+                                                                      {/* Qty */}
+                                                                      <div className="p-2 text-center flex items-center justify-center font-normal text-zinc-950 text-[10px]">
+                                                                          {v ? v.quantity : ''}
+                                                                      </div>
+
+                                                                      {/* Unit Type */}
+                                                                      <div className="p-2 text-center flex items-center justify-center text-zinc-800 text-[10px]">
+                                                                          {v ? 'pcs' : ''}
+                                                                      </div>
+
+                                                                      {/* Price */}
+                                                                      <div className="p-2 flex items-center justify-between font-mono text-zinc-950 text-[10px] px-2">
+                                                                          {v ? (
+                                                                              <>
+                                                                                  <span>$</span>
+                                                                                  <span>{v.unitPrice.toFixed(2)}</span>
+                                                                              </>
+                                                                          ) : null}
+                                                                      </div>
+
+                                                                      {/* Amount */}
+                                                                      <div className="p-2 flex items-center justify-between font-mono text-zinc-950 text-[10px] px-2">
+                                                                          {v ? (
+                                                                              <>
+                                                                                  <span>$</span>
+                                                                                  <span>{v.amount.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
+                                                                              </>
+                                                                          ) : null}
+                                                                      </div>
+                                                                  </div>
+                                                                );
+                                                            })}
+                                                        </div>
+                                                    </div>
+                                                );
+                                            })}
+
+                                            {/* Totals Rows */}
+                                            <div className="grid grid-cols-[70%_7%_7%_8%_8%] divide-x divide-zinc-900 bg-white border-t border-zinc-900 py-1 text-[10px]">
+                                                <div className="px-3 text-left font-normal text-zinc-800 flex items-center">Total This Page</div>
+                                                <div className="text-center font-normal text-zinc-950 flex items-center justify-center">{totalQuantity}</div>
+                                                <div></div>
+                                                <div></div>
+                                                <div className="text-center font-mono font-normal text-zinc-950 flex items-center justify-between px-2">
+                                                    <span>$</span>
+                                                    <span>{totalAmount.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
+                                                </div>
+                                            </div>
+
+                                            <div className="grid grid-cols-[92%_8%] divide-x divide-zinc-900 bg-white py-1 text-[10px]">
+                                                <div className="px-3 text-left font-normal text-zinc-800 flex items-center">Consignment Total</div>
+                                                <div className="text-center font-mono font-normal text-zinc-950 flex items-center justify-between px-2">
+                                                    <span>$</span>
+                                                    <span>{totalAmount.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+
+                                    {/* ── Section 5: Manufacturer & TOTAL:, Words, Incoterms ── */}
+                                    <div className="grid grid-cols-12 border-x border-b border-zinc-900 divide-x divide-zinc-900 text-[10px]">
+                                        {/* Left: Manufacturer Header + Details (Cols 1-6) */}
+                                        <div className="col-span-6 flex flex-col justify-between">
+                                            <div className="px-3 py-1 bg-white border-b border-zinc-900 text-zinc-800 font-normal">
+                                                Manufacturer
+                                            </div>
+                                            <div className="p-3 bg-white space-y-0.5 text-[10px]">
+                                                <div className="font-bold text-zinc-950">Name: {mfgName || shipperName || '—'}</div>
+                                                <div className="font-bold text-zinc-950">Email: {mfgEmail || shipperEmail || '—'}</div>
+                                                <div className="font-bold text-zinc-950">Adress: {mfgAddress || shipperAddress || '—'}</div>
+                                            </div>
+                                        </div>
+
+                                        {/* Right: TOTAL: row + Words + Incoterms (Cols 7-12) */}
+                                        <div className="col-span-6 flex flex-col justify-between">
+                                            {/* Row with TOTAL: and amount */}
+                                            <div className="flex items-center justify-between px-3 py-1 bg-white border-b border-zinc-900">
+                                                <span className="font-bold text-zinc-950 text-[10px]">TOTAL:</span>
+                                                <span className="font-mono font-bold text-zinc-950 text-[10px]">
+                                                    $ {totalAmount.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                                                </span>
+                                            </div>
+
+                                            {/* SAY US DOLLARS Words Box */}
+                                            <div className="p-2.5 border-b border-zinc-900 bg-white min-h-[46px] flex items-center">
+                                                <div className="font-bold text-zinc-950 text-[9.5px] uppercase leading-snug font-sans">
+                                                    {amountToWordsUSD(totalAmount)}
+                                                </div>
+                                            </div>
+
+                                            {/* Incoterms & Currency (2-row grid) */}
+                                            <div className="grid grid-cols-2 divide-x divide-zinc-900 text-[10px] bg-white">
+                                                <div className="p-1.5 text-left">
+                                                    <div className="text-zinc-800 font-normal">Incoterms® 2020</div>
+                                                    <div className="font-bold text-zinc-950">{incoterm}</div>
+                                                </div>
+                                                <div className="p-1.5 text-left">
+                                                    <div className="text-zinc-800 font-normal">Currency</div>
+                                                    <div className="font-bold text-zinc-950">{currency}</div>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+
+                                    {/* ── Section 6: Bank Details & Signatory ── */}
+                                    <div className="grid grid-cols-12 border-x border-b border-zinc-900 divide-x divide-zinc-900 text-[10px]">
+                                        {/* Bank Details (Cols 1-6) */}
+                                        <div className="col-span-6 p-3 bg-white">
+                                            <div className="text-zinc-800 font-normal mb-1.5">Bank Details</div>
+                                            <div className="space-y-0.5 text-[9.5px] text-red-600 font-bold leading-relaxed">
+                                                <div>Beneficiary Name:&nbsp;&nbsp;{beneficiaryName || '—'}</div>
+                                                <div>Beneficiary Address:&nbsp;&nbsp;{beneficiaryAddress || '—'}</div>
+                                                <div>Beneficiary Account Number:&nbsp;&nbsp;{beneficiaryAccount || '—'}</div>
+                                                <div>Swift Code:&nbsp;&nbsp;{swiftCode || '—'}</div>
+                                                <div>Beneficiary Bank:&nbsp;&nbsp;{beneficiaryBank || '—'}</div>
+                                                <div>Beneficiary Bank Address:&nbsp;&nbsp;{beneficiaryBankAddress || '—'}</div>
+                                            </div>
+                                        </div>
+
+                                        {/* Signatory & Stamp Box (Cols 7-12) */}
+                                        <div className="col-span-6 flex flex-col justify-between">
+                                            <div>
+                                                <div className="p-2 border-b border-zinc-900">
+                                                    <div className="text-zinc-800 font-normal">Signatory Company</div>
+                                                    <div className="font-bold text-zinc-950 truncate min-h-[16px]">{signatoryCompany || shipperName || '—'}</div>
+                                                </div>
+
+                                                <div className="p-2 border-b border-zinc-900">
+                                                    <div className="text-zinc-800 font-normal">Name of Authorized Signatory</div>
+                                                    <div className="grid grid-cols-2 font-bold text-zinc-950">
+                                                        <div>{signatory1 || '—'}</div>
+                                                        <div className="text-right pr-2">{signatory2 || '—'}</div>
+                                                    </div>
+                                                </div>
+
+                                                <div className="p-2 border-b border-zinc-900">
+                                                    <div className="text-zinc-800 font-normal">Signature</div>
+                                                </div>
+                                            </div>
+
+                                            {/* Physical Stamp Box */}
+                                            <div className="p-3 min-h-[70px] flex items-center justify-center text-center bg-white">
+                                                <div className="border border-dashed border-zinc-400 rounded-xs w-full h-12 flex items-center justify-center text-[8.5px] text-zinc-400 font-bold uppercase tracking-wider">
+                                                    YOUR SIGNATURE AND COMPANY STAMP HERE
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+
+                                </div>
+                            )}
                         </div>
                     )}
                 </div>

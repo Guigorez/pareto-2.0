@@ -118,7 +118,7 @@ export function SalesWidget({
                                             borderRadius: 'var(--radius)',
                                             fontSize: '11px',
                                         }}
-                                        formatter={(val: number | string | undefined) => [
+                                        formatter={(val: any) => [
                                             typeof val === 'number' ? formatCurrency(val) : String(val ?? ''),
                                             'Receita',
                                         ]}

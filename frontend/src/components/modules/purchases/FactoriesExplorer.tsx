@@ -34,7 +34,9 @@ import {
     UserCheck,
     CreditCard,
     ExternalLink,
-    Boxes
+    Boxes,
+    FileCheck,
+    Sparkles
 } from "lucide-react"
 import { toast } from "sonner"
 import { cn } from "@/lib/utils"
@@ -119,13 +121,25 @@ export function FactoriesExplorer({ initialTab = "products", hideHeader = false 
         const accountNumber = 'beneficiary_account' in factory
             ? factory.beneficiary_account
             : (factory as SupplierFactory).beneficiary_account_number
-        const text = [
+        const lines = [
             `Beneficiário: ${factory.beneficiary_name || 'N/I'}`,
             `Banco: ${factory.beneficiary_bank || 'N/I'}`,
             `Conta: ${accountNumber || 'N/I'}`,
             `SWIFT: ${factory.swift_code || 'N/I'}`,
-            `Endereço Banco: ${factory.beneficiary_bank_address || 'N/I'}`
-        ].join('\n')
+        ]
+        if ('bank_code' in factory && factory.bank_code) {
+            lines.push(`Bank Code: ${factory.bank_code}`)
+        }
+        if ('branch_code' in factory && factory.branch_code) {
+            lines.push(`Branch Code: ${factory.branch_code}`)
+        }
+        if (factory.beneficiary_bank_address) {
+            lines.push(`Endereço Banco: ${factory.beneficiary_bank_address}`)
+        }
+        if (factory.beneficiary_address) {
+            lines.push(`Endereço Beneficiário: ${factory.beneficiary_address}`)
+        }
+        const text = lines.join('\n')
 
         navigator.clipboard.writeText(text)
         setCopiedId(idKey)
@@ -419,20 +433,32 @@ export function FactoriesExplorer({ initialTab = "products", hideHeader = false 
                                         {/* Card Top Title & Port Badge */}
                                         <div className="flex items-start justify-between gap-3 mb-3.5">
                                             <div className="flex items-start gap-3 min-w-0">
-                                                <div className="w-9 h-9 rounded-lg bg-amber-500/15 text-amber-800 dark:text-amber-300 border border-amber-500/30 flex items-center justify-center font-bold text-xs shrink-0 font-display">
-                                                    {(mold.name || 'M').charAt(0).toUpperCase()}
+                                                <div className="w-14 h-11 rounded-md border border-border/80 bg-white flex items-center justify-center p-1 overflow-hidden shrink-0 shadow-2xs">
+                                                    {mold.logo_url ? (
+                                                        <img 
+                                                            src={mold.logo_url} 
+                                                            alt={mold.name} 
+                                                            className="max-h-full max-w-full object-contain"
+                                                            onError={(e) => {
+                                                                const parent = (e.target as HTMLElement).parentElement
+                                                                if (parent) {
+                                                                    parent.innerHTML = `<div class="w-full h-full bg-amber-500/15 text-amber-800 dark:text-amber-300 flex items-center justify-center font-bold text-xs">${(mold.name || 'M').charAt(0).toUpperCase()}</div>`
+                                                                }
+                                                            }}
+                                                        />
+                                                    ) : (
+                                                        <div className="w-full h-full bg-amber-500/15 text-amber-800 dark:text-amber-300 flex items-center justify-center font-bold text-xs font-display">
+                                                            {(mold.name || 'M').charAt(0).toUpperCase()}
+                                                        </div>
+                                                    )}
                                                 </div>
                                                 <div className="min-w-0">
                                                     <h3 className="font-bold text-sm text-foreground font-display truncate" title={mold.name}>
                                                         {mold.name}
                                                     </h3>
-                                                    {mold.signatory_company ? (
-                                                        <p className="text-xs text-muted-foreground truncate" title={mold.signatory_company}>
-                                                            {mold.signatory_company}
-                                                        </p>
-                                                    ) : (
-                                                        <span className="text-[11px] text-muted-foreground/60 italic">Signatário não inf.</span>
-                                                    )}
+                                                    <p className="text-xs text-muted-foreground truncate" title={mold.seller_name || mold.signatory_company || mold.name}>
+                                                        {mold.seller_name || mold.signatory_company || 'Fábrica de Molde'}
+                                                    </p>
                                                 </div>
                                             </div>
 
@@ -444,25 +470,36 @@ export function FactoriesExplorer({ initialTab = "products", hideHeader = false 
                                             )}
                                         </div>
 
-                                        {/* Mold Details Blocks */}
+                                        {/* Mold Details Blocks (5 Essential Elements) */}
                                         <div className="space-y-2.5 text-xs">
                                             
-                                            {/* Seller / Vendedor */}
+                                            {/* 1. Seller / Vendedor */}
                                             <div className="bg-muted/30 p-2.5 rounded-lg border border-border/70 space-y-1.5">
                                                 <div className="flex items-start justify-between gap-2">
                                                     <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-1 shrink-0">
                                                         <Building2 className="w-3 h-3 text-muted-foreground" />
                                                         Seller (Vendedor)
                                                     </span>
-                                                    <span className="font-medium text-foreground truncate text-right">
+                                                    <span className="font-semibold text-foreground truncate text-right text-xs" title={mold.seller_name}>
                                                         {mold.seller_name || 'Não informado'}
                                                     </span>
                                                 </div>
+                                                {mold.seller_address && (
+                                                    <div className="flex items-start justify-between gap-2 text-[11px]">
+                                                        <span className="text-[10px] text-muted-foreground shrink-0 flex items-center gap-1">
+                                                            <MapPin className="w-3 h-3 text-muted-foreground/70" />
+                                                            Endereço
+                                                        </span>
+                                                        <span className="text-muted-foreground truncate text-right max-w-[200px]" title={mold.seller_address}>
+                                                            {mold.seller_address}
+                                                        </span>
+                                                    </div>
+                                                )}
                                                 {mold.seller_phone && (
-                                                    <div className="flex items-start justify-between gap-2">
-                                                        <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-1 shrink-0">
-                                                            <Phone className="w-3 h-3 text-muted-foreground" />
-                                                            Contato
+                                                    <div className="flex items-start justify-between gap-2 text-[11px]">
+                                                        <span className="text-[10px] text-muted-foreground shrink-0 flex items-center gap-1">
+                                                            <Phone className="w-3 h-3 text-muted-foreground/70" />
+                                                            Tel / Mobile
                                                         </span>
                                                         <span className="font-medium text-foreground truncate text-right">
                                                             {mold.seller_phone}
@@ -471,12 +508,35 @@ export function FactoriesExplorer({ initialTab = "products", hideHeader = false 
                                                 )}
                                             </div>
 
-                                            {/* Dados Bancários */}
-                                            <div className="bg-muted/30 p-2.5 rounded-lg border border-border/70 space-y-1">
+                                            {/* 2. Signatory Company & Name of Authorized Signatory */}
+                                            <div className="bg-muted/30 p-2.5 rounded-lg border border-border/70 space-y-1.5">
+                                                <div className="flex items-start justify-between gap-2">
+                                                    <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-1 shrink-0">
+                                                        <FileCheck className="w-3 h-3 text-muted-foreground" />
+                                                        Signatory Company
+                                                    </span>
+                                                    <span className="font-medium text-foreground truncate text-right text-[11px]" title={mold.signatory_company}>
+                                                        {mold.signatory_company || 'Não informada'}
+                                                    </span>
+                                                </div>
+                                                <div className="flex items-start justify-between gap-2 text-[11px] pt-1 border-t border-border/40">
+                                                    <span className="text-[10px] text-muted-foreground shrink-0 flex items-center gap-1">
+                                                        <UserCheck className="w-3 h-3 text-muted-foreground/70" />
+                                                        Signatários
+                                                    </span>
+                                                    <span className="font-medium text-foreground truncate text-right">
+                                                        {mold.authorized_signatory || 'N/I'}
+                                                        {mold.authorized_signatory_2 ? ` · ${mold.authorized_signatory_2}` : ''}
+                                                    </span>
+                                                </div>
+                                            </div>
+
+                                            {/* 3. Bank Details */}
+                                            <div className="bg-muted/30 p-2.5 rounded-lg border border-border/70 space-y-1.5">
                                                 <div className="flex items-center justify-between">
                                                     <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-1">
                                                         <Landmark className="w-3 h-3 text-muted-foreground" />
-                                                        Conta & SWIFT
+                                                        Bank Details
                                                     </span>
                                                     {mold.swift_code && (
                                                         <TagBadge color="#64748b" className="font-mono font-semibold">
@@ -484,23 +544,22 @@ export function FactoriesExplorer({ initialTab = "products", hideHeader = false 
                                                         </TagBadge>
                                                     )}
                                                 </div>
-                                                <div className="text-foreground font-medium truncate">
+                                                <div className="text-foreground font-medium truncate text-xs" title={mold.beneficiary_bank}>
                                                     {mold.beneficiary_bank || 'Banco não informado'}
                                                 </div>
                                                 {mold.beneficiary_account && (
                                                     <div className="text-[10px] text-muted-foreground font-mono truncate">
-                                                        Conta: {mold.beneficiary_account}
+                                                        Conta: <strong className="text-foreground font-semibold">{mold.beneficiary_account}</strong>
+                                                    </div>
+                                                )}
+                                                {(mold.bank_code || mold.branch_code) && (
+                                                    <div className="text-[10px] text-muted-foreground font-mono flex items-center gap-2 pt-1 border-t border-border/40">
+                                                        {mold.bank_code && <span>Bank Code: <strong className="text-foreground">{mold.bank_code}</strong></span>}
+                                                        {mold.bank_code && mold.branch_code && <span>•</span>}
+                                                        {mold.branch_code && <span>Branch Code: <strong className="text-foreground">{mold.branch_code}</strong></span>}
                                                     </div>
                                                 )}
                                             </div>
-
-                                            {/* Signatário Autorizado */}
-                                            {mold.authorized_signatory && (
-                                                <div className="flex items-center gap-1.5 text-[11px] text-muted-foreground px-1">
-                                                    <UserCheck className="w-3 h-3 text-muted-foreground/70 shrink-0" />
-                                                    <span className="truncate">Signatário: <strong className="text-foreground">{mold.authorized_signatory}</strong></span>
-                                                </div>
-                                            )}
                                         </div>
                                     </div>
 

@@ -432,8 +432,23 @@ export const ProductRowExpanded = React.memo(function ProductRowExpanded(
                 <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-7">
                   {m.days.map((day: any, i: number) => {
                     const isDayActive = activeDetailedDay === day.date;
-                    const hasMoreAdsOrders =
-                      (day.orders_with_ads || 0) > (day.total_orders || 0);
+                    const totalUnits = Number(day.total_items || 0);
+                    const adsUnits = Number(day.items_sold || 0);
+                    const totalOrders = Number(day.total_orders || 0);
+                    const adsOrders = Number(day.orders_with_ads || 0);
+
+                    const hasMoreAdsOrders = (() => {
+                      if (totalUnits > 0 && adsUnits > 0) {
+                        return adsUnits > totalUnits;
+                      }
+                      if (adsOrders > 0 && totalOrders > 0 && adsOrders !== adsUnits) {
+                        return adsOrders > totalOrders;
+                      }
+                      if (totalUnits === 0 && totalOrders > 0 && adsOrders > totalOrders && adsUnits === 0) {
+                        return true;
+                      }
+                      return false;
+                    })();
 
                     return (
                       <div

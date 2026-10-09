@@ -814,6 +814,7 @@ class AdsService:
                     mat_id_to_sku[str(mat_id)] = inv_sku
 
         real_sales_map = defaultdict(lambda: Counter())
+        real_items_map = defaultdict(lambda: Counter())
         revenue_map = defaultdict(lambda: defaultdict(float))
         sales = session.execute(
             select(Sale).where(
@@ -845,8 +846,10 @@ class AdsService:
 
                     if sku_match:
                         skus_in_sale.add(sku_match)
+                        qty = float(item.get("quantity") or 0) or 1.0
+                        real_items_map[(sku_match, sale_marketplace)][actual_date] += int(qty)
                         item_total = float(item.get("total") or 0) or (
-                            float(item.get("price") or 0) * float(item.get("quantity") or 0)
+                            float(item.get("price") or 0) * qty
                         )
                         revenue_map[(sku_match, sale_marketplace)][actual_date] += item_total
 
@@ -940,15 +943,21 @@ class AdsService:
                 merged_days[d_key]["items_sold"] += r.items_sold
                 merged_days[d_key]["add_to_cart"] += (r.add_to_cart or 0)
 
+            total_items = 0
             for i in range(7):
                 d = week_start + timedelta(days=i)
                 m = merged_days.get(d, {"budget": 0.0, "spent": 0.0, "orders_with_ads": 0, "total_orders": 0, "impressions": 0, "clicks": 0, "revenue": 0.0, "items_sold": 0, "add_to_cart": 0})
                 real_total = sum(real_sales_map[(sku_member, row_marketplace)][d] for sku_member in member_skus)
+                real_total_items = sum(real_items_map[(sku_member, row_marketplace)][d] for sku_member in member_skus)
                 day_revenue = sum(revenue_map[(sku_member, row_marketplace)][d] for sku_member in member_skus)
+
+                # Prioriza unidades físicas vendidas para atribuição de receita de Ads com máxima fidelidade financeira
+                ads_units = m["items_sold"] if m["items_sold"] > 0 else m["orders_with_ads"]
+                total_units = real_total_items if real_total_items > 0 else real_total
                 day_ads_revenue = AdsService._estimate_ads_revenue(
                     total_revenue=day_revenue,
-                    total_orders=real_total,
-                    orders_with_ads=m["orders_with_ads"],
+                    total_orders=total_units,
+                    orders_with_ads=ads_units,
                 )
                 day_acos = (m["spent"] / day_ads_revenue * 100) if day_ads_revenue > 0 else None
                 day_tacos = (m["spent"] / day_revenue * 100) if day_revenue > 0 else None
@@ -959,6 +968,7 @@ class AdsService:
                     spent=m["spent"],
                     orders_with_ads=m["orders_with_ads"],
                     total_orders=real_total,
+                    total_items=real_total_items,
                     impressions=m["impressions"],
                     clicks=m["clicks"],
                     revenue=m["revenue"],
@@ -974,6 +984,7 @@ class AdsService:
                 total_ads_revenue += day_ads_revenue
                 total_orders_with_ads += grid_day.orders_with_ads
                 total_orders += grid_day.total_orders
+                total_items += grid_day.total_items
                 total_impressions += grid_day.impressions
                 total_clicks += grid_day.clicks
                 total_revenue_funnel += grid_day.revenue
@@ -1031,6 +1042,7 @@ class AdsService:
                 weekly_real_margin=round(weekly_real_margin, 1) if weekly_real_margin is not None else None,
                 total_orders_with_ads=total_orders_with_ads,
                 total_orders=total_orders,
+                total_items=total_items,
                 days=days_list
             ))
 

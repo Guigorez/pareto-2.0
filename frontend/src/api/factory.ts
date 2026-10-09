@@ -63,6 +63,7 @@ export interface MoldFactory {
     id: number;
     company_id?: number;
     name: string;
+    logo_url?: string;
     signatory_company?: string;
     authorized_signatory?: string;
     authorized_signatory_2?: string;

@@ -352,6 +352,19 @@ class AdsUploadService:
             impressoes_str = data.get("Impressões", "0")
             cliques_str = data.get("Cliques", "0")
             itens_vendidos_str = data.get("Itens Vendidos Diretos", "0")
+            conversoes_str = None
+            receita_str = "0"
+
+            for k, v in data.items():
+                lk = k.lower()
+                if ("itens vendidos" in lk or "itens vendido" in lk) and itens_vendidos_str == "0":
+                    itens_vendidos_str = str(v)
+                if ("convers" in lk or "pedido" in lk) and "item" not in lk and not any(x in lk for x in ["taxa", "custo", "rate", "cost"]):
+                    if conversoes_str is None or "diret" in lk:
+                        conversoes_str = str(v)
+                if ("receita" in lk or "gmv" in lk or "vendas" in lk) and "item" not in lk and not any(x in lk for x in ["taxa", "custo", "rate", "cost"]):
+                    if receita_str == "0" or "diret" in lk:
+                        receita_str = str(v)
 
             add_to_cart_str = "0"
             for k, v in data.items():
@@ -362,14 +375,14 @@ class AdsUploadService:
                         break
 
             despesas = AdsUploadService.safe_float(despesas_str)
-            receita = 0.0
+            receita = AdsUploadService.safe_float(receita_str)
             impressoes = AdsUploadService.safe_int(impressoes_str)
             cliques = AdsUploadService.safe_int(cliques_str)
             itens_vendidos = AdsUploadService.safe_int(itens_vendidos_str)
-            conversoes = itens_vendidos
+            conversoes = AdsUploadService.safe_int(conversoes_str) if conversoes_str is not None else itens_vendidos
             add_to_cart = AdsUploadService.safe_int(add_to_cart_str)
 
-            if despesas == 0 and receita == 0 and conversoes == 0 and impressoes == 0:
+            if despesas == 0 and receita == 0 and conversoes == 0 and itens_vendidos == 0 and impressoes == 0:
                 continue
 
             product_sku: Optional[str] = None

@@ -17,6 +17,7 @@ from app.core.database import get_async_session
 from app.modules.purchase.models import ImportOperation, PurchaseItem, PurchaseOrder
 from app.modules.reports.xlsx_service import (
     generate_commercial_invoice_xlsx,
+    generate_mold_invoice_xlsx,
     generate_operation_summary_xlsx,
     generate_packing_list_xlsx,
     generate_proforma_invoice_xlsx,
@@ -145,31 +146,44 @@ async def _load_operation_data(operation_id: int, db: AsyncSession) -> tuple[dic
                 if not mold_supplier and item.get("mold_supplier"):
                     mold_supplier = item.get("mold_supplier")
                     
+        from app.modules.purchase.models import SupplierFactory, MoldFactory
+        supplier_orm = None
         if supplier_name:
-            from app.modules.purchase.models import SupplierFactory
             sup_stmt = select(SupplierFactory).where(
                 SupplierFactory.name.ilike(f"%{supplier_name.strip()}%"),
                 SupplierFactory.company_id == operation.company_id,
             )
             sup_result = await db.execute(sup_stmt)
             supplier_orm = sup_result.scalars().first()
-            if supplier_orm:
-                supplier_dict = supplier_orm.model_dump() if hasattr(supplier_orm, "model_dump") else dict(supplier_orm.__dict__)
-                supplier_dict.pop("_sa_instance_state", None)
-                container_dict["factory_data"] = supplier_dict
+        if not supplier_orm and getattr(operation, "company_id", None):
+            sup_stmt = select(SupplierFactory).where(SupplierFactory.company_id == operation.company_id).limit(1)
+            sup_result = await db.execute(sup_stmt)
+            supplier_orm = sup_result.scalars().first()
+        if supplier_orm:
+            supplier_dict = supplier_orm.model_dump() if hasattr(supplier_orm, "model_dump") else dict(supplier_orm.__dict__)
+            supplier_dict.pop("_sa_instance_state", None)
+            container_dict["factory_data"] = supplier_dict
+            if not op_dict.get("factory_data"):
+                op_dict["factory_data"] = supplier_dict
 
+        mold_orm = None
         if mold_supplier:
-            from app.modules.purchase.models import MoldFactory
             mold_stmt = select(MoldFactory).where(
                 MoldFactory.name.ilike(f"%{mold_supplier.strip()}%"),
                 MoldFactory.company_id == operation.company_id,
             )
             mold_result = await db.execute(mold_stmt)
             mold_orm = mold_result.scalars().first()
-            if mold_orm:
-                mold_dict = mold_orm.model_dump() if hasattr(mold_orm, "model_dump") else dict(mold_orm.__dict__)
-                mold_dict.pop("_sa_instance_state", None)
-                container_dict["mold_factory_data"] = mold_dict
+        if not mold_orm and getattr(operation, "company_id", None):
+            mold_stmt = select(MoldFactory).where(MoldFactory.company_id == operation.company_id).limit(1)
+            mold_result = await db.execute(mold_stmt)
+            mold_orm = mold_result.scalars().first()
+        if mold_orm:
+            mold_dict = mold_orm.model_dump() if hasattr(mold_orm, "model_dump") else dict(mold_orm.__dict__)
+            mold_dict.pop("_sa_instance_state", None)
+            container_dict["mold_factory_data"] = mold_dict
+            if not op_dict.get("mold_factory_data"):
+                op_dict["mold_factory_data"] = mold_dict
 
     return op_dict, containers
 
@@ -194,7 +208,9 @@ async def report_proforma(
 ):
     """Download: Proforma Invoice para o fornecedor (XLSX)."""
     op, containers = await _load_operation_data(operation_id, db)
-    xlsx_bytes = generate_proforma_invoice_xlsx(op, containers, overrides=op.get("document_overrides"))
+    doc_overrides = op.get("document_overrides") or {}
+    prof_ov = doc_overrides.get("proforma") if isinstance(doc_overrides.get("proforma"), dict) else doc_overrides
+    xlsx_bytes = generate_proforma_invoice_xlsx(op, containers, overrides=prof_ov)
     filename = f"proforma_{op.get('name', operation_id)}.xlsx".replace(" ", "_")
     headers = {**XLSX_HEADERS, "Content-Disposition": f"attachment; filename={filename}"}
     return Response(content=xlsx_bytes, media_type=XLSX_HEADERS["Content-Type"], headers=headers)
@@ -208,11 +224,46 @@ async def report_proforma_custom(
 ):
     """Download: Proforma Invoice customizada com overrides de edição/preview (XLSX)."""
     op, containers = await _load_operation_data(operation_id, db)
-    effective_overrides = dict(op.get("document_overrides") or {})
+    doc_overrides = op.get("document_overrides") or {}
+    base_ov = doc_overrides.get("proforma") if isinstance(doc_overrides.get("proforma"), dict) else doc_overrides
+    effective_overrides = dict(base_ov or {})
     if overrides:
         effective_overrides.update(overrides)
     xlsx_bytes = generate_proforma_invoice_xlsx(op, containers, overrides=effective_overrides)
     filename = f"proforma_{op.get('name', operation_id)}.xlsx".replace(" ", "_")
+    headers = {**XLSX_HEADERS, "Content-Disposition": f"attachment; filename={filename}"}
+    return Response(content=xlsx_bytes, media_type=XLSX_HEADERS["Content-Type"], headers=headers)
+
+
+@router.get("/operations/{operation_id}/mold")
+async def report_mold(
+    operation_id: int,
+    db: AsyncSession = Depends(get_async_session),
+):
+    """Download: Proforma Invoice do Molde (70%) para a fábrica de moldes (XLSX)."""
+    op, containers = await _load_operation_data(operation_id, db)
+    doc_overrides = op.get("document_overrides") or {}
+    mold_ov = doc_overrides.get("mold") if isinstance(doc_overrides.get("mold"), dict) else doc_overrides
+    xlsx_bytes = generate_mold_invoice_xlsx(op, containers, overrides=mold_ov)
+    filename = f"proforma_mold_{op.get('name', operation_id)}.xlsx".replace(" ", "_")
+    headers = {**XLSX_HEADERS, "Content-Disposition": f"attachment; filename={filename}"}
+    return Response(content=xlsx_bytes, media_type=XLSX_HEADERS["Content-Type"], headers=headers)
+
+
+@router.post("/operations/{operation_id}/mold")
+async def report_mold_custom(
+    operation_id: int,
+    overrides: dict = Body(default_factory=dict),
+    db: AsyncSession = Depends(get_async_session),
+):
+    """Download: Proforma Invoice do Molde customizada com overrides de edição/preview (XLSX)."""
+    op, containers = await _load_operation_data(operation_id, db)
+    doc_overrides = op.get("document_overrides") or {}
+    effective_overrides = dict(doc_overrides.get("mold") if isinstance(doc_overrides.get("mold"), dict) else doc_overrides)
+    if overrides:
+        effective_overrides.update(overrides)
+    xlsx_bytes = generate_mold_invoice_xlsx(op, containers, overrides=effective_overrides)
+    filename = f"proforma_mold_{op.get('name', operation_id)}.xlsx".replace(" ", "_")
     headers = {**XLSX_HEADERS, "Content-Disposition": f"attachment; filename={filename}"}
     return Response(content=xlsx_bytes, media_type=XLSX_HEADERS["Content-Type"], headers=headers)
 

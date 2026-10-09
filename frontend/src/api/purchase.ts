@@ -695,12 +695,12 @@ export async function createNcm(ncm: Partial<NcmTax>, headers?: Record<string, s
 }
 
 export async function updateNcm(ncmCode: string, ncm: Partial<NcmTax>, headers?: Record<string, string>): Promise<NcmTax> {
-    const response = await api.put<NcmTax>(`/purchase/ncms/${ncmCode}`, ncm, { headers });
+    const response = await api.put<NcmTax>(`/purchase/ncms/${encodeURIComponent(ncmCode)}`, ncm, { headers });
     return response.data;
 }
 
 export async function deleteNcm(ncmCode: string, headers?: Record<string, string>): Promise<void> {
-    await api.delete(`/purchase/ncms/${ncmCode}`, { headers });
+    await api.delete(`/purchase/ncms/${encodeURIComponent(ncmCode)}`, { headers });
 }
 
 

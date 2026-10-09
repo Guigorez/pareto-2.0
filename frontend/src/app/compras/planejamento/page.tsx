@@ -167,7 +167,7 @@ function PlanningContent() {
     const [downloadingReport, setDownloadingReport] = useState<string | null>(null);
     const [changingCalculationMode, setChangingCalculationMode] = useState(false);
     const [isPreviewModalOpen, setIsPreviewModalOpen] = useState(false);
-    const [previewDocType, setPreviewDocType] = useState<'proforma' | 'commercial-invoice' | 'packing-list'>('proforma');
+    const [previewDocType, setPreviewDocType] = useState<'proforma' | 'commercial-invoice' | 'packing-list' | 'mold'>('proforma');
 
     const handleTabChange = (newTab: string) => {
         const params = new URLSearchParams(searchParams.toString());
@@ -620,9 +620,18 @@ function PlanningContent() {
                                     <span>Commercial Invoice (CI)</span>
                                 </DropdownMenuItem>
                                 <DropdownMenuSeparator />
-                                <DropdownMenuItem onClick={() => downloadReport('mold', 'Relatório de Moldes')} disabled={downloadingReport !== null}>
+                                <DropdownMenuItem 
+                                    onClick={() => {
+                                        setPreviewDocType('mold');
+                                        setIsPreviewModalOpen(true);
+                                    }} 
+                                    className="cursor-pointer"
+                                >
                                     <FileCode2 className="w-3.5 h-3.5 mr-2 text-purple-600" />
-                                    <span>Relatório de Moldes</span>
+                                    <div className="flex items-center justify-between w-full">
+                                        <span className="font-medium">Proforma Mold (70%)</span>
+                                        <span className="text-[9px] bg-purple-50 text-purple-600 dark:bg-purple-950/60 dark:text-purple-400 font-bold px-1.5 py-0.2 rounded border border-purple-200 dark:border-purple-800 uppercase tracking-wider ml-2">Preview</span>
+                                    </div>
                                 </DropdownMenuItem>
                             </DropdownMenuContent>
                         </DropdownMenu>

@@ -647,6 +647,7 @@ class MoldFactoryBase(BaseModel):
     company_id: Optional[int] = None
     # Geral
     name: str
+    logo_url: Optional[str] = None
     signatory_company: Optional[str] = None
     authorized_signatory: Optional[str] = None
     authorized_signatory_2: Optional[str] = None
