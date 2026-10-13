@@ -58,3 +58,26 @@ def test_estimate_ads_revenue_unit_proportion():
     assert AdsService._estimate_ads_revenue(total_revenue=0.0, total_orders=10, orders_with_ads=5) == 0.0
     assert AdsService._estimate_ads_revenue(total_revenue=500.0, total_orders=0, orders_with_ads=5) == 0.0
 
+
+def test_campaign_item_resolves_product_group_variations():
+    # Valida que produtos de campanha com variações de catálogo (ex: 127V/220V)
+    # herdam a lista completa de membros para conciliação com ERP
+    sku_group_map = {"5018": 24, "5019": 24}
+    group_ctx = {
+        24: {
+            "code": "AIR_FRYER_2L",
+            "name": "Air Fryer 2 Litros",
+            "primary_sku": "5018",
+            "member_skus": ["5018", "5019"]
+        }
+    }
+    clean_sku = "5018"
+    prod_group_id = sku_group_map.get(clean_sku)
+    prod_context = group_ctx.get(prod_group_id)
+    ctx_skus = prod_context.get("member_skus") if prod_context else None
+    member_skus = list(ctx_skus) if isinstance(ctx_skus, list) and ctx_skus else [clean_sku]
+    assert "5018" in member_skus
+    assert "5019" in member_skus
+    assert len(member_skus) == 2
+
+

@@ -757,34 +757,42 @@ class AdsService:
         grouped: Dict[str, Dict[str, Union[int, str, List[str], List[AdSpend], None]]] = {}
         for record in records:
             clean_sku = record.product_sku.strip()
-            effective_group_id = record.ads_group_id or sku_to_group_id.get(clean_sku)
-            row_marketplace = AdsService._normalize_marketplace(record.marketplace) or AdsService._normalize_marketplace(record.channel) or "GLOBAL"
             ads_cat = getattr(record, 'ads_category', 'DIARIO')
-            
-            # For CAMPANHA, the group represents the entire campaign, not a single listing.
-            # We want each product to appear separately, so we group by SKU.
+            row_marketplace = AdsService._normalize_marketplace(record.marketplace) or AdsService._normalize_marketplace(record.channel) or "GLOBAL"
+
+            # Grupo de produto do catálogo para resolver variações de voltagem (127V / 220V)
+            prod_group_id = sku_to_group_id.get(clean_sku)
+            prod_context = group_context.get(prod_group_id) if prod_group_id else None
+            effective_group_id = record.ads_group_id or prod_group_id
+
+            # Para CAMPANHA, o grupo no AdSpend representa a campanha geral (ex: GMV Max).
+            # Agrupamos por SKU na UI, mas associamos as variações (127V/220V) para conciliação com o ERP.
             if effective_group_id and ads_cat != "CAMPANHA":
                 row_key = f"group:{effective_group_id}:{row_marketplace}"
             else:
                 row_key = f"sku:{clean_sku}:{row_marketplace}"
-                
+
             if row_key not in grouped:
-                row_context = group_context.get(effective_group_id) if effective_group_id else None
-                
-                if row_context and ads_cat != "CAMPANHA":
-                    # ensure we are working with list of strings
-                    ctx_skus = row_context.get("member_skus")
-                    member_skus = list(ctx_skus) if isinstance(ctx_skus, list) else [clean_sku]
-                    primary_sku = row_context.get("primary_sku") or clean_sku
+                if ads_cat == "CAMPANHA":
+                    # Campanha: busca variações do grupo do produto
+                    ctx_skus = prod_context.get("member_skus") if prod_context else None
+                    member_skus = list(ctx_skus) if isinstance(ctx_skus, list) and ctx_skus else [clean_sku]
+                    primary_sku = (prod_context.get("primary_sku") if prod_context else None) or clean_sku
+                    group_name = (prod_context.get("name") if prod_context else None)
+                    group_code = (prod_context.get("code") if prod_context else None)
                 else:
-                    member_skus = [clean_sku]
-                    primary_sku = clean_sku
-                    
+                    row_context = group_context.get(effective_group_id) if effective_group_id else None
+                    ctx_skus = row_context.get("member_skus") if row_context else None
+                    member_skus = list(ctx_skus) if isinstance(ctx_skus, list) and ctx_skus else [clean_sku]
+                    primary_sku = (row_context.get("primary_sku") if row_context else None) or clean_sku
+                    group_name = (row_context.get("name") if row_context else None)
+                    group_code = (row_context.get("code") if row_context else None)
+
                 grouped[row_key] = {
                     "ads_group_id": effective_group_id,
-                    "group_code": row_context.get("code") if row_context else None,
+                    "group_code": group_code,
                     "product_sku": primary_sku,
-                    "product_name": str((row_context.get("name") if row_context else "") or ""),
+                    "product_name": str(group_name or ""),
                     "marketplace": row_marketplace,
                     "ads_category": ads_cat,
                     "member_skus": member_skus,
@@ -1014,10 +1022,7 @@ class AdsService:
                 weekly_real_margin = weekly_target_margin - weekly_tacos
 
             ads_category = row.get("ads_category", "DIARIO")
-            if ads_category == "CAMPANHA":
-                final_product_name = str(name_map.get(primary_sku) or primary_sku)
-            else:
-                final_product_name = str(row["product_name"] or name_map.get(primary_sku) or primary_sku)
+            final_product_name = str(row["product_name"] or name_map.get(primary_sku) or primary_sku)
 
             results.append(AdSpendWeeklyGrid(
                 ads_group_id=row["ads_group_id"],

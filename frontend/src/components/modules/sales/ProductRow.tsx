@@ -580,6 +580,7 @@ export const ProductRowExpanded = React.memo(function ProductRowExpanded(
                         </div>
                         <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-2.5 sm:gap-3">
                           <DailyInputCell
+                            key={`${mktId}-${activeDay.date}-budget`}
                             serverValue={activeDay.budget}
                             type="spent"
                             label="Investimento"
@@ -588,6 +589,7 @@ export const ProductRowExpanded = React.memo(function ProductRowExpanded(
                             }
                           />
                           <DailyInputCell
+                            key={`${mktId}-${activeDay.date}-total_orders`}
                             serverValue={activeDay.total_orders}
                             type="orders"
                             label="Total Pedidos"
@@ -602,6 +604,7 @@ export const ProductRowExpanded = React.memo(function ProductRowExpanded(
                             }
                           />
                           <DailyInputCell
+                            key={`${mktId}-${activeDay.date}-spent`}
                             serverValue={activeDay.spent}
                             type="spent"
                             label="Despesas"
@@ -610,6 +613,7 @@ export const ProductRowExpanded = React.memo(function ProductRowExpanded(
                             }
                           />
                           <DailyInputCell
+                            key={`${mktId}-${activeDay.date}-items_sold`}
                             serverValue={activeDay.items_sold}
                             type="orders"
                             label="Itens Vendidos"
@@ -624,6 +628,7 @@ export const ProductRowExpanded = React.memo(function ProductRowExpanded(
                             }
                           />
                           <DailyInputCell
+                            key={`${mktId}-${activeDay.date}-impressions`}
                             serverValue={activeDay.impressions}
                             type="orders"
                             label="Impressões"
@@ -638,6 +643,7 @@ export const ProductRowExpanded = React.memo(function ProductRowExpanded(
                             }
                           />
                           <DailyInputCell
+                            key={`${mktId}-${activeDay.date}-clicks`}
                             serverValue={activeDay.clicks}
                             type="orders"
                             label="Cliques"
@@ -647,6 +653,7 @@ export const ProductRowExpanded = React.memo(function ProductRowExpanded(
                             }
                           />
                           <DailyInputCell
+                            key={`${mktId}-${activeDay.date}-add_to_cart`}
                             serverValue={activeDay.add_to_cart}
                             type="orders"
                             label="Carrinho"
@@ -661,6 +668,7 @@ export const ProductRowExpanded = React.memo(function ProductRowExpanded(
                             }
                           />
                           <DailyInputCell
+                            key={`${mktId}-${activeDay.date}-orders_with_ads`}
                             serverValue={activeDay.orders_with_ads}
                             type="orders"
                             label="Pedidos Ads"
