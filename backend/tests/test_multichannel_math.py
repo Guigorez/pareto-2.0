@@ -119,11 +119,15 @@ def test_multichannel_math_calculation():
     assert item.margin_contribution == ponderado["margin_contribution"]
     assert item.margin_net == ponderado["margin_net"]
     assert item.margin_no_difal == ponderado["margin_no_difal"]
+    assert "mc_cbm_sem_difal_percent" in ponderado
+    assert ponderado["mc_cbm_sem_difal_percent"] == round(item.mc_cbm_sem_difal_percent, 4)
+    assert "mc_cbm_sem_difal_percent" in shopee
 
     # Verify that legacy shopee fields remain populated
     assert item.shopee_cost == shopee["commission_cost"]
     assert item.shopee_coupon_cost == shopee["coupon_cost"]
     assert item.shopee_fixed_cost == shopee["fixed_cost"]
+
 
 
 def test_dynamic_price_tier_commission_rules():
@@ -157,7 +161,7 @@ def test_dynamic_price_tier_commission_rules():
         "marketplace_MAGALU_share": "5",
     }
 
-    # Case A: Item priced at R$ 60.00 (Rule 1: 20% comm + 5% pix subsidy = 25% + R$ 4.00 fixo)
+    # Case A: Item priced at R$ 60.00 (Rule 1: 20% comm, 5% pix subsidy/coupon, R$ 4.00 fixo)
     item_low = SimpleNamespace(
         id=10, product_name="Mixer Mini", quantity=100, unit_fob=5.0, sale_price=60.0,
         voltage_mode="single", variants=[]
@@ -165,13 +169,16 @@ def test_dynamic_price_tier_commission_rules():
     calculate_operation_math([item_low], None, configs, 5.0)
 
     shopee_low = item_low.channel_metrics["shopee"]
-    assert pytest.approx(shopee_low["commission_rate"], rel=1e-3) == 0.25 # 20% + 5% pix
-    assert shopee_low["fixed_cost"] == 4.0
-    assert shopee_low["commission_cost"] == round(60.0 * 0.25, 2) # 15.00
-    assert item_low.shopee_cost == 15.00
+    assert pytest.approx(shopee_low["commission_rate"], rel=1e-3) == 0.20 # 20% comissão (Col 73)
+    assert pytest.approx(shopee_low["coupon_rate"], rel=1e-3) == 0.05 # 5% cupom/subsídio (Col 74)
+    assert shopee_low["fixed_cost"] == 4.0 # R$ 4.00 fixo (Col 75)
+    assert shopee_low["commission_cost"] == round(60.0 * 0.20, 2) # 12.00
+    assert shopee_low["coupon_cost"] == round(60.0 * 0.05, 2) # 3.00
+    assert item_low.shopee_cost == 12.00
+    assert item_low.shopee_coupon_cost == 3.00
     assert item_low.shopee_fixed_cost == 4.0
 
-    # Case B: Item priced at R$ 199.90 (Rule 3: 14% comm + 5% pix subsidy = 19% + R$ 20.00 fixo)
+    # Case B: Item priced at R$ 199.90 (Rule 3: 14% comm, 5% pix subsidy/coupon, R$ 20.00 fixo)
     item_airfryer_2l = SimpleNamespace(
         id=11, product_name="Air Fryer 2L", quantity=580, unit_fob=10.30, sale_price=199.90,
         voltage_mode="single", variants=[]
@@ -179,9 +186,13 @@ def test_dynamic_price_tier_commission_rules():
     calculate_operation_math([item_airfryer_2l], None, configs, 5.60)
 
     shopee_af2 = item_airfryer_2l.channel_metrics["shopee"]
-    assert pytest.approx(shopee_af2["commission_rate"], rel=1e-3) == 0.19 # 14% + 5% pix
-    assert shopee_af2["fixed_cost"] == 20.0
-    assert shopee_af2["commission_cost"] == round(199.90 * 0.19, 2)
+    assert pytest.approx(shopee_af2["commission_rate"], rel=1e-3) == 0.14 # 14% comissão (Col 73)
+    assert pytest.approx(shopee_af2["coupon_rate"], rel=1e-3) == 0.05 # 5% cupom/subsídio (Col 74)
+    assert shopee_af2["fixed_cost"] == 20.0 # R$ 20.00 fixo (Col 75)
+    assert shopee_af2["commission_cost"] == round(199.90 * 0.14, 2)
+    assert shopee_af2["coupon_cost"] == round(199.90 * 0.05, 2)
+    assert item_airfryer_2l.shopee_cost == round(199.90 * 0.14, 2)
+    assert item_airfryer_2l.shopee_coupon_cost == round(199.90 * 0.05, 2)
     assert item_airfryer_2l.shopee_fixed_cost == 20.0
 
     # Case C: Item priced at R$ 449.90 (Rule 4: 14% comm + 0% pix = 14% + R$ 26.00 fixo)

@@ -53,6 +53,7 @@ export function ProductDetailModal({ item, exchangeRate, open, onOpenChange, onS
     const [activeTab, setActiveTab] = useState('marketplaces');
     const [auditSearch, setAuditSearch] = useState('');
     const [auditCategory, setAuditCategory] = useState('all');
+    const [auditChannel, setAuditChannel] = useState<'shopee' | 'ponderado' | 'mercado_livre' | 'amazon' | 'magalu' | 'site'>('shopee');
 
     // Number formatters
     const formatUSD = (val: number | string | undefined | null) => new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(Number(val) || 0);
@@ -61,7 +62,11 @@ export function ProductDetailModal({ item, exchangeRate, open, onOpenChange, onS
     const formatNumber = (val: number | string | undefined | null, dec: number = 2) => new Intl.NumberFormat('pt-BR', { minimumFractionDigits: dec, maximumFractionDigits: dec }).format(Number(val) || 0);
 
     // Full audit rows list for the audit view (calculados dinamicamente)
-    const allAuditRows = useMemo(() => [
+    const allAuditRows = useMemo(() => {
+        const activeChannelMetric = item.channel_metrics?.[auditChannel] || item.channel_metrics?.['shopee'] || item.channel_metrics?.['ponderado'];
+        const chName = activeChannelMetric?.channel_name || (auditChannel === 'shopee' ? 'Shopee' : 'Mix Ponderado');
+
+        return [
         // Informações Básicas
         { id: '01', category: 'basicas', label: '01. PRODUCT', val: item.product_name, type: 'text', highlight: true },
         { id: '02', category: 'basicas', label: '02. PHOTO', val: item.photo_url ? 'Sim' : 'Não', type: 'text' },
@@ -145,36 +150,124 @@ export function ProductDetailModal({ item, exchangeRate, open, onOpenChange, onS
         { id: '68', category: 'venda', label: '68. ML PRICE (COMP.)', val: item.market_price_comp, type: 'brl' },
         { id: '69', category: 'venda', label: '69. UNIT COST IMPORT', val: item.unit_import_cost, type: 'brl' },
 
-        // Custo de Venda
+        // Custo de Venda & Marketplaces Dinâmicos (Colunas 73, 74, 75 da Planilha)
         { id: '70', category: 'venda', label: '70. DIFAL VENDA', val: item.difal_venda_cost, type: 'brl' },
         { id: '71', category: 'venda', label: '71. ICMS VENDA', val: item.icms_venda_cost, type: 'brl' },
         { id: '72', category: 'venda', label: '72. PIS/COFINS VENDA', val: item.pis_cofins_venda_cost, type: 'brl' },
-        { id: '73', category: 'venda', label: '73. CUSTOS MARKETPLACE (Mix Ponderado)', val: item.channel_metrics?.['ponderado']?.total_channel_cost ?? (item.shopee_cost + item.other_sales_cost), type: 'brl' },
-        { id: '76', category: 'venda', label: '76. UNIT COST FINAL', val: item.unit_final_cost, type: 'brl', highlight: true },
-        { id: '77', category: 'venda', label: '77. MARKUP', val: item.markup, type: 'number', dec: 2, highlight: true },
-        { id: '78', category: 'venda', label: '78. MC', val: item.margin_contribution, type: 'brl' },
-        { id: '79', category: 'venda', label: '79. % MC', val: item.margin_contribution_percent, type: 'percent' },
+        { 
+            id: '73', 
+            category: 'venda', 
+            label: auditChannel === 'shopee' ? '73. C.SHOPEE (Comissão)' : `73. COMISSÃO (${chName})`, 
+            val: activeChannelMetric ? activeChannelMetric.commission_cost : item.shopee_cost, 
+            type: 'brl', 
+            highlight: true 
+        },
+        { 
+            id: '74', 
+            category: 'venda', 
+            label: auditChannel === 'shopee' ? '74. CUPOM SHOPEE (Cupom / Subsídio)' : `74. CUPOM / SUBSÍDIO (${chName})`, 
+            val: activeChannelMetric ? activeChannelMetric.coupon_cost : item.shopee_coupon_cost, 
+            type: 'brl' 
+        },
+        { 
+            id: '75', 
+            category: 'venda', 
+            label: auditChannel === 'shopee' ? '75. OUTROS (Custo Fixo por Pedido)' : `75. OUTROS / CUSTO FIXO (${chName})`, 
+            val: activeChannelMetric ? activeChannelMetric.fixed_cost : item.other_sales_cost, 
+            type: 'brl' 
+        },
+        { 
+            id: '76', 
+            category: 'venda', 
+            label: `76. UNIT COST FINAL (${chName})`, 
+            val: activeChannelMetric ? activeChannelMetric.unit_final_cost : item.unit_final_cost, 
+            type: 'brl', 
+            highlight: true 
+        },
+        { 
+            id: '77', 
+            category: 'venda', 
+            label: `77. MARKUP (${chName})`, 
+            val: activeChannelMetric ? activeChannelMetric.markup : item.markup, 
+            type: 'number', 
+            dec: 2, 
+            highlight: true 
+        },
+        { 
+            id: '78', 
+            category: 'venda', 
+            label: `78. MC (${chName})`, 
+            val: activeChannelMetric ? activeChannelMetric.margin_contribution : item.margin_contribution, 
+            type: 'brl' 
+        },
+        { 
+            id: '79', 
+            category: 'venda', 
+            label: `79. % MC (${chName})`, 
+            val: activeChannelMetric ? activeChannelMetric.margin_contribution_percent : item.margin_contribution_percent, 
+            type: 'percent' 
+        },
         { id: '80', category: 'venda', label: '80. ICMS ACRE', val: item.icms_acre_cost, type: 'brl' },
         { id: '81', category: 'venda', label: '81. PIS/COFINS ACRE', val: item.pis_cofins_acre_cost, type: 'brl' },
-        { id: '82', category: 'venda', label: '82. PIS/COFINS Venda Marketplace', val: item.pis_cofins_shopee_cost, type: 'brl' },
-        { id: '83', category: 'venda', label: '83. Frete Interno', val: item.inland_freight_cost, type: 'brl' },
+        { 
+            id: '82', 
+            category: 'venda', 
+            label: auditChannel === 'shopee' ? '82. PIS/COFINS Venda Shopee (Crédito Comissão)' : `82. PIS/COFINS Venda (${chName})`, 
+            val: activeChannelMetric ? (activeChannelMetric.commission_cost * 0.0925) : item.pis_cofins_shopee_cost, 
+            type: 'brl' 
+        },
+        { id: '83', category: 'venda', label: '83. Frete Interno (Crédito)', val: item.inland_freight_cost, type: 'brl' },
 
         // Viabilidade
         { id: '84', category: 'viabilidade', label: '84. IPI ACRE', val: item.ipi_acre_cost, type: 'brl' },
-        { id: '85', category: 'viabilidade', label: '85. MC NETO', val: item.margin_net, type: 'brl', highlight: true },
-        { id: '86', category: 'viabilidade', label: '86. % MC NETO', val: item.margin_net_percent, type: 'percent', highlight: true },
-        { id: '87', category: 'viabilidade', label: '87. DIFAL', val: item.difal_cost, type: 'brl' },
-        { id: '88', category: 'viabilidade', label: '88. MC Sem Difal', val: item.margin_no_difal, type: 'brl' },
-        { id: '89', category: 'viabilidade', label: '89. MC % sem Difal', val: item.margin_no_difal_percent, type: 'percent' },
+        { 
+            id: '85', 
+            category: 'viabilidade', 
+            label: `85. MC NETO (${chName})`, 
+            val: activeChannelMetric ? activeChannelMetric.margin_net : item.margin_net, 
+            type: 'brl', 
+            highlight: true 
+        },
+        { 
+            id: '86', 
+            category: 'viabilidade', 
+            label: `86. % MC NETO (${chName})`, 
+            val: activeChannelMetric ? activeChannelMetric.margin_net_percent : item.margin_net_percent, 
+            type: 'percent', 
+            highlight: true 
+        },
+        { id: '87', category: 'viabilidade', label: '87. DIFAL', val: item.difal_cost || item.difal_venda_cost, type: 'brl' },
+        { 
+            id: '88', 
+            category: 'viabilidade', 
+            label: `88. MC Sem Difal (${chName})`, 
+            val: activeChannelMetric ? activeChannelMetric.margin_no_difal : item.margin_no_difal, 
+            type: 'brl' 
+        },
+        { 
+            id: '89', 
+            category: 'viabilidade', 
+            label: `89. MC % com Difal (${chName})`, 
+            val: activeChannelMetric ? activeChannelMetric.margin_net_percent : item.margin_net_percent, 
+            type: 'percent' 
+        },
+        { 
+            id: '90', 
+            category: 'viabilidade', 
+            label: `90. MC % sem Difal 2 (${chName})`, 
+            val: activeChannelMetric ? activeChannelMetric.margin_no_difal_percent : item.margin_no_difal_percent, 
+            type: 'percent' 
+        },
 
         // Simulação CBM (Planilha 2026)
-        { id: '90', category: 'cbm', label: '90. % Enter Inv. CBM', val: item.enter_invoice_cbm_percent, type: 'percent' },
-        { id: '91', category: 'cbm', label: '91. Custo Imp. Unit CBM', val: item.unit_import_cost_cbm, type: 'brl' },
-        { id: '92', category: 'cbm', label: '92. Recup. Imp. CBM', val: item.recup_impostos_cbm, type: 'brl' },
-        { id: '93', category: 'cbm', label: '93. MC % CBM Com Difal', val: item.mc_cbm_com_difal_percent, type: 'percent', highlight: true },
-        { id: '94', category: 'cbm', label: '94. MC % CBM Sem Difal', val: item.mc_cbm_sem_difal_percent, type: 'percent', highlight: true },
-        { id: '95', category: 'cbm', label: '95. MC % Sem Prejuízo', val: item.mc_sem_prejuizo_percent, type: 'percent', highlight: true },
-    ], [item]);
+        { id: '91', category: 'cbm', label: '91. % Enter Inv. CBM', val: item.enter_invoice_cbm_percent, type: 'percent' },
+        { id: '92', category: 'cbm', label: '92. Custo Imp. Unit CBM', val: item.unit_import_cost_cbm, type: 'brl' },
+        { id: '93', category: 'cbm', label: '93. Recup. Imp. CBM', val: item.recup_impostos_cbm, type: 'brl' },
+        { id: '94', category: 'cbm', label: '94. MC % CBM Com Difal', val: item.mc_cbm_com_difal_percent, type: 'percent', highlight: true },
+        { id: '95', category: 'cbm', label: '95. MC % CBM SEM DIFAL', val: activeChannelMetric?.mc_cbm_sem_difal_percent ?? item.mc_cbm_sem_difal_percent, type: 'percent', highlight: true },
+        { id: '95b', category: 'cbm', label: '95b. MC % Sem Prejuízo', val: item.mc_sem_prejuizo_percent, type: 'percent', highlight: true },
+    ];
+    }, [item, auditChannel]);
 
     // Filter audit rows by search term and category
     const filteredAuditRows = useMemo(() => {
@@ -322,14 +415,15 @@ export function ProductDetailModal({ item, exchangeRate, open, onOpenChange, onS
                                                     <th className="py-2.5 px-3.5">Canal</th>
                                                     <th className="py-2.5 px-2 text-center">Share</th>
                                                     <th className="py-2.5 px-2 text-right">Comissão</th>
+                                                    <th className="py-2.5 px-2 text-right">Cupom/Subsídio</th>
                                                     <th className="py-2.5 px-2 text-right">Frete Canal</th>
                                                     <th className="py-2.5 px-2 text-right">Custo Fixo</th>
                                                     <th className="py-2.5 px-2 text-right">Total Canal</th>
                                                     <th className="py-2.5 px-2 text-right font-bold text-foreground">Custo Final</th>
                                                     <th className="py-2.5 px-2 text-right">Markup</th>
-                                                    <th className="py-2.5 px-2 text-right font-bold text-emerald-600 dark:text-emerald-400">MC Neto</th>
-                                                    <th className="py-2.5 px-2 text-center font-bold text-emerald-600 dark:text-emerald-400">% MC Neto</th>
-                                                    <th className="py-2.5 px-2 text-center font-bold text-teal-600 dark:text-teal-400">% s/ Difal</th>
+                                                    <th className="py-2.5 px-2 text-center font-bold text-emerald-600 dark:text-emerald-400">MC % com Difal</th>
+                                                    <th className="py-2.5 px-2 text-center font-bold text-teal-600 dark:text-teal-400">MC % sem Difal 2</th>
+                                                    <th className="py-2.5 px-2 text-center font-bold text-sky-600 dark:text-sky-400">MC % CBM SEM DIFAL</th>
                                                 </tr>
                                             </thead>
                                             <tbody className="divide-y divide-border/60 font-mono text-xs">
@@ -365,6 +459,9 @@ export function ProductDetailModal({ item, exchangeRate, open, onOpenChange, onS
                                                                 {formatBRL(m.commission_cost)} <span className="text-[10px] text-muted-foreground/60">({formatPercent(m.commission_rate)})</span>
                                                             </td>
                                                             <td className="py-2.5 px-2 text-right text-muted-foreground">
+                                                                {formatBRL(m.coupon_cost)} <span className="text-[10px] text-muted-foreground/60">({formatPercent(m.coupon_rate)})</span>
+                                                            </td>
+                                                            <td className="py-2.5 px-2 text-right text-muted-foreground">
                                                                 {formatBRL(m.freight_cost)}
                                                             </td>
                                                             <td className="py-2.5 px-2 text-right text-muted-foreground">
@@ -379,9 +476,6 @@ export function ProductDetailModal({ item, exchangeRate, open, onOpenChange, onS
                                                             <td className="py-2.5 px-2 text-right text-muted-foreground">
                                                                 {formatNumber(m.markup, 2)}x
                                                             </td>
-                                                            <td className="py-2.5 px-2 text-right font-bold text-emerald-600 dark:text-emerald-400">
-                                                                {formatBRL(m.margin_net)}
-                                                            </td>
                                                             <td className="py-2.5 px-2 text-center">
                                                                 <span className={cn(
                                                                     "px-2 py-0.5 rounded text-[11px] font-bold inline-block",
@@ -393,6 +487,9 @@ export function ProductDetailModal({ item, exchangeRate, open, onOpenChange, onS
                                                             </td>
                                                             <td className="py-2.5 px-2 text-center font-semibold text-teal-600 dark:text-teal-400">
                                                                 {formatPercent(m.margin_no_difal_percent)}
+                                                            </td>
+                                                            <td className="py-2.5 px-2 text-center font-semibold text-sky-600 dark:text-sky-400">
+                                                                {formatPercent(m.mc_cbm_sem_difal_percent ?? item.mc_cbm_sem_difal_percent)}
                                                             </td>
                                                         </tr>
                                                     );
@@ -673,6 +770,38 @@ export function ProductDetailModal({ item, exchangeRate, open, onOpenChange, onS
 
                         {/* ── TAB 4: AUDITORIA COMPLETA (95 LINHAS) ── */}
                         <TabsContent value="auditoria" className="space-y-3 outline-none">
+                            {/* Marketplace Channel Selector for Audit */}
+                            <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 bg-muted/20 border border-border/80 px-3.5 py-2 rounded-xl text-xs">
+                                <span className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider flex items-center gap-1.5 font-sans">
+                                    <ShoppingBag className="w-3.5 h-3.5 text-primary" />
+                                    Canal Ativo na Auditoria:
+                                </span>
+                                <div className="flex items-center gap-1 overflow-x-auto w-full sm:w-auto pb-0.5 sm:pb-0">
+                                    {[
+                                        { id: 'shopee', label: 'Shopee (Novos Produtos)' },
+                                        { id: 'ponderado', label: 'Mix Ponderado' },
+                                        { id: 'mercado_livre', label: 'Mercado Livre' },
+                                        { id: 'amazon', label: 'Amazon' },
+                                        { id: 'magalu', label: 'Magalu' },
+                                        { id: 'site', label: 'Site Próprio' }
+                                    ].map(c => (
+                                        <button
+                                            key={c.id}
+                                            type="button"
+                                            onClick={() => setAuditChannel(c.id as any)}
+                                            className={cn(
+                                                "px-2.5 py-1 rounded-md text-[11px] font-medium transition-all cursor-pointer whitespace-nowrap",
+                                                auditChannel === c.id
+                                                    ? "bg-primary text-primary-foreground font-semibold shadow-xs"
+                                                    : "bg-muted/40 hover:bg-muted text-muted-foreground hover:text-foreground"
+                                            )}
+                                        >
+                                            {c.label}
+                                        </button>
+                                    ))}
+                                </div>
+                            </div>
+
                             {/* Filter and Search Bar */}
                             <div className="flex flex-col sm:flex-row items-center justify-between gap-2.5 pb-1">
                                 <div className="relative w-full sm:w-72">

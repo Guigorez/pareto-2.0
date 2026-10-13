@@ -172,6 +172,7 @@ export interface ChannelMetric {
     margin_net_percent: number;
     margin_no_difal: number;
     margin_no_difal_percent: number;
+    mc_cbm_sem_difal_percent?: number;
 }
 
 export interface PurchaseItemVariantCreate {
