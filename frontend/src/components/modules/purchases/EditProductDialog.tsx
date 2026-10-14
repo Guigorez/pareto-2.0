@@ -22,8 +22,9 @@ import { toast } from "sonner";
 import { usePurchaseConfigs } from '@/hooks/use-app-config';
 import { Package, Check, Zap, Box, Tag, Building2, Loader2, Edit3 } from "lucide-react";
 import { useMediaQuery } from "@/hooks/use-media-query";
-import { cn } from "@/lib/utils";
+import { cn, resolveImageUrl } from "@/lib/utils";
 import Image from "next/image";
+import { ImageUploadInput } from "@/components/ui/image-upload-input";
 
 interface EditProductDialogProps {
     item: PurchaseItem | null;
@@ -185,12 +186,34 @@ export function EditProductDialog({ item, container, open, onOpenChange, onSucce
             initialSku = catalogItem.sku_bivolt;
         }
 
+        const isDualProduct = catalogItem.voltage_mode === "dual" || (Boolean(catalogItem.sku_127v) && Boolean(catalogItem.sku_220v));
+        const effectiveVoltageMode = isDualProduct ? "dual" : "single";
+
+        const v127 = catalogItem.variants?.find(v => v.voltage === "127V");
+        const v220 = catalogItem.variants?.find(v => v.voltage === "220V");
+
+        const fobPrice = catalogItem.unit_fob || 0;
+        const sellingPrice = catalogItem.sale_price || 0;
+        const exwPrice = catalogItem.unit_exw || fobPrice;
+
+        const v127Fob = v127?.fob_unit_price ?? fobPrice;
+        const v127Sale = v127?.selling_price ?? sellingPrice;
+        const v220Fob = v220?.fob_unit_price ?? fobPrice;
+        const v220Sale = v220?.selling_price ?? sellingPrice;
+
         setFormData({
             ...formData,
             product_name: catalogItem.product_name,
             product_code: catalogItem.product_code || "",
             product_sku: initialSku,
-            voltage: initialVoltage,
+            voltage: isDualProduct ? undefined : initialVoltage,
+            voltage_mode: effectiveVoltageMode,
+            unit_fob: fobPrice,
+            sale_price: sellingPrice,
+            unit_exw: exwPrice,
+            sku_127v: catalogItem.sku_127v || "",
+            sku_220v: catalogItem.sku_220v || "",
+            sku_bivolt: catalogItem.sku_bivolt || "",
             photo_url: catalogItem.photo_url || "",
             ncm_code: catalogItem.ncm_code,
             description: catalogItem.description || "",
@@ -203,11 +226,25 @@ export function EditProductDialog({ item, container, open, onOpenChange, onSucce
             carton_gross_weight: catalogItem.carton_gross_weight || 0,
         });
 
-        setVariant127((prev) => ({ ...prev, sku: catalogItem.sku_127v || "" }));
-        setVariant220((prev) => ({ ...prev, sku: catalogItem.sku_220v || "" }));
+        setVariant127((prev) => ({
+            ...prev,
+            voltage: "127V",
+            sku: catalogItem.sku_127v || v127?.sku || "",
+            fob_unit_price: v127Fob,
+            selling_price: v127Sale,
+        }));
+        setVariant220((prev) => ({
+            ...prev,
+            voltage: "220V",
+            sku: catalogItem.sku_220v || v220?.sku || "",
+            fob_unit_price: v220Fob,
+            selling_price: v220Sale,
+        }));
 
         setShowCatalog(false);
-        toast.info(`Produto "${catalogItem.product_name}" selecionado`);
+        toast.info(`Produto "${catalogItem.product_name}" selecionado`, {
+            description: "Informações técnicas, voltagem e preços preenchidos."
+        });
     };
 
     const filteredCatalog = productCatalog.filter(cItem => 
@@ -396,7 +433,15 @@ export function EditProductDialog({ item, container, open, onOpenChange, onSucce
                                         <div className="flex items-center bg-muted/30 p-0.5 rounded-lg border border-border">
                                             <button
                                                 type="button"
-                                                onClick={() => setFormData({ ...formData, voltage_mode: "single" })}
+                                                onClick={() => {
+                                                    setFormData(prev => ({
+                                                        ...prev,
+                                                        voltage_mode: "single",
+                                                        unit_fob: prev.unit_fob || variant127.fob_unit_price || variant220.fob_unit_price || 0,
+                                                        sale_price: prev.sale_price || variant127.selling_price || variant220.selling_price || 0,
+                                                        product_sku: prev.product_sku || variant127.sku || variant220.sku || "",
+                                                    }));
+                                                }}
                                                 className={cn(
                                                     "px-2.5 py-0.5 text-[11px] font-medium rounded-md transition-all cursor-pointer",
                                                     formData.voltage_mode !== "dual"
@@ -408,7 +453,21 @@ export function EditProductDialog({ item, container, open, onOpenChange, onSucce
                                             </button>
                                             <button
                                                 type="button"
-                                                onClick={() => setFormData({ ...formData, voltage_mode: "dual", voltage: undefined })}
+                                                onClick={() => {
+                                                    setFormData(prev => ({ ...prev, voltage_mode: "dual", voltage: undefined }));
+                                                    setVariant127(prev => ({
+                                                        ...prev,
+                                                        fob_unit_price: prev.fob_unit_price || formData.unit_fob || 0,
+                                                        selling_price: prev.selling_price || formData.sale_price || 0,
+                                                        sku: prev.sku || formData.sku_127v || (formData.voltage === "127V" ? formData.product_sku : "") || "",
+                                                    }));
+                                                    setVariant220(prev => ({
+                                                        ...prev,
+                                                        fob_unit_price: prev.fob_unit_price || formData.unit_fob || 0,
+                                                        selling_price: prev.selling_price || formData.sale_price || 0,
+                                                        sku: prev.sku || formData.sku_220v || (formData.voltage === "220V" ? formData.product_sku : "") || "",
+                                                    }));
+                                                }}
                                                 className={cn(
                                                     "px-2.5 py-0.5 text-[11px] font-medium rounded-md transition-all cursor-pointer",
                                                     formData.voltage_mode === "dual"
@@ -637,11 +696,10 @@ export function EditProductDialog({ item, container, open, onOpenChange, onSucce
                                         />
                                     </div>
 
-                                    <LabeledInput 
-                                        label="URL da Foto do Produto" 
-                                        placeholder="https://..." 
+                                    <ImageUploadInput 
+                                        label="Foto do Produto" 
                                         value={formData.photo_url || ""} 
-                                        onChange={(e) => setFormData({ ...formData, photo_url: e.target.value })}
+                                        onChange={(val) => setFormData({ ...formData, photo_url: val })}
                                     />
                                 </div>
 
@@ -662,11 +720,10 @@ export function EditProductDialog({ item, container, open, onOpenChange, onSucce
                                     <div className="p-3 rounded-lg bg-muted/20 border border-border flex items-center gap-3">
                                         <div className="w-12 h-12 rounded-lg bg-muted/40 border border-border overflow-hidden relative shrink-0 flex items-center justify-center">
                                             {formData.photo_url ? (
-                                                <Image 
-                                                    src={formData.photo_url} 
+                                                <img 
+                                                    src={resolveImageUrl(formData.photo_url)} 
                                                     alt="Preview" 
-                                                    fill 
-                                                    className="object-cover" 
+                                                    className="w-full h-full object-cover" 
                                                 />
                                             ) : (
                                                 <Package className="w-5 h-5 text-muted-foreground/50" />

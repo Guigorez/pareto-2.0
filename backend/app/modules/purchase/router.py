@@ -1,4 +1,5 @@
-
+import os
+import uuid
 from typing import List
 
 from fastapi import APIRouter, Depends, HTTPException, status, Request, UploadFile, File
@@ -627,3 +628,43 @@ async def extract_pdf(
         return {"status": "success", "data": data}
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Erro na extração: {str(e)}")
+
+@router.post("/upload-photo")
+async def upload_product_photo(
+    request: Request,
+    file: UploadFile = File(...),
+):
+    company = getattr(request.state, "company", None)
+    if not company:
+        raise HTTPException(status_code=401, detail="Empresa não identificada")
+
+    allowed_exts = {".png", ".jpg", ".jpeg", ".webp", ".svg", ".gif", ".avif"}
+    filename = file.filename or "image.jpg"
+    ext = os.path.splitext(filename)[1].lower()
+    if ext not in allowed_exts:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Extensão de arquivo inválida ({ext}). Permitidas: {', '.join(sorted(allowed_exts))}"
+        )
+
+    upload_dir = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", "..", "uploads", "products"))
+    os.makedirs(upload_dir, exist_ok=True)
+    
+    unique_name = f"{uuid.uuid4().hex}{ext}"
+    target_path = os.path.join(upload_dir, unique_name)
+
+    contents = await file.read()
+    if len(contents) > 10 * 1024 * 1024:
+        raise HTTPException(status_code=400, detail="O arquivo não pode exceder 10MB.")
+
+    with open(target_path, "wb") as f:
+        f.write(contents)
+
+    relative_url = f"/uploads/products/{unique_name}"
+    return {
+        "status": "success",
+        "url": relative_url,
+        "filename": unique_name,
+        "size": len(contents),
+    }
+

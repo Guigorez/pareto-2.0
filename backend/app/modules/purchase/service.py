@@ -600,17 +600,17 @@ async def get_product_catalog(db: AsyncSession, company_id: int) -> List[Purchas
     from .models import PurchaseItem
     from sqlalchemy import or_
     
-    # Subquery to get the latest ID for each product_name for the company (excluding items marked as catalog deleted)
+    # Subquery to get the latest ID for each normalized product_name for the company (excluding items marked as catalog deleted)
     subquery = (
         select(
-            PurchaseItem.product_name,
+            func.lower(func.trim(PurchaseItem.product_name)).label("norm_name"),
             func.max(PurchaseItem.id).label("max_id")
         )
         .where(
             PurchaseItem.company_id == company_id,
             or_(PurchaseItem.is_catalog_deleted.is_(False), PurchaseItem.is_catalog_deleted.is_(None))
         )
-        .group_by(PurchaseItem.product_name)
+        .group_by(func.lower(func.trim(PurchaseItem.product_name)))
         .subquery()
     )
     

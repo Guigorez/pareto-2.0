@@ -29,6 +29,7 @@ import { TagBadge } from "@/components/ui/tag-badge"
 import { ProductThumbnail } from "@/components/ui/product-thumbnail"
 import { ParetoDelete } from "@/components/ui/pareto-delete"
 import { useUserContext } from "@/context/UserContext"
+import { ImageUploadInput } from "@/components/ui/image-upload-input"
 
 function AutocompleteInput({ value, onChange, options, placeholder }: { value: string, onChange: (v: string) => void, options: { sku: string, name: string }[], placeholder?: string }) {
     const [isOpen, setIsOpen] = useState(false)
@@ -668,13 +669,11 @@ export function CatalogExplorer() {
                                                 )
                                             })()}
                                         </div>
-                                        <div className="col-span-2 space-y-1">
-                                            <Label className="text-xs font-semibold text-foreground">URL da Imagem / Foto</Label>
-                                            <Input 
+                                        <div className="col-span-2">
+                                            <ImageUploadInput 
                                                 value={editingProduct.photo_url || ""} 
-                                                onChange={(e) => setEditingProduct({ ...editingProduct, photo_url: e.target.value })}
-                                                placeholder="https://..."
-                                                className="h-8 text-xs bg-background border-border"
+                                                onChange={(val) => setEditingProduct({ ...editingProduct, photo_url: val })}
+                                                label="Foto do Produto"
                                             />
                                         </div>
                                     </div>

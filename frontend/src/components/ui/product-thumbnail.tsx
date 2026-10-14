@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect } from "react";
 import { Package } from "lucide-react";
-import { cn } from "@/lib/utils";
+import { cn, resolveImageUrl } from "@/lib/utils";
 
 export interface ProductThumbnailProps extends React.HTMLAttributes<HTMLDivElement> {
   src?: string | null;
@@ -30,6 +30,7 @@ export function ProductThumbnail({
 }: ProductThumbnailProps) {
   const [hasError, setHasError] = useState(false);
   const sizeConfig = SIZE_MAP[size] || SIZE_MAP.md;
+  const resolvedSrc = resolveImageUrl(src);
 
   useEffect(() => {
     setHasError(false);
@@ -44,9 +45,9 @@ export function ProductThumbnail({
       )}
       {...props}
     >
-      {src && !hasError ? (
+      {resolvedSrc && !hasError ? (
         <img
-          src={src}
+          src={resolvedSrc}
           alt={alt}
           className="w-full h-full object-cover"
           onError={() => setHasError(true)}

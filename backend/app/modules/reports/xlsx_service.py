@@ -1298,9 +1298,26 @@ def generate_proforma_invoice_xlsx(
             photo_url = group.get("photo_url", "")
             if photo_url:
                 try:
-                    req = urllib.request.Request(photo_url, headers={'User-Agent': 'Mozilla/5.0'})
-                    with urllib.request.urlopen(req, timeout=5) as response:
-                        img_data = response.read()
+                    img_data = None
+                    if photo_url.startswith("/uploads/"):
+                        upload_base = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", "..", "uploads"))
+                        rel = photo_url.replace("/uploads/", "").replace("/", os.sep)
+                        local_path = os.path.join(upload_base, rel)
+                        if os.path.exists(local_path):
+                            with open(local_path, "rb") as f:
+                                img_data = f.read()
+                    elif photo_url.startswith("data:"):
+                        import base64
+                        _, b64data = photo_url.split(",", 1)
+                        img_data = base64.b64decode(b64data)
+                    else:
+                        req = urllib.request.Request(photo_url, headers={'User-Agent': 'Mozilla/5.0'})
+                        with urllib.request.urlopen(req, timeout=5) as response:
+                            img_data = response.read()
+
+                    if not img_data:
+                        raise ValueError("No image data found")
+
                     pil_img = PILImage.open(io.BytesIO(img_data))
 
                     # Target cell dimensions in pixels (col D + col E ≈ 130px, row height = num_rows * 64px)

@@ -21,6 +21,16 @@ const nextConfig = {
       { source: "/vendas/assistencia/:path*", destination: "/operacoes/assistencia/:path*", permanent: false },
     ]
   },
+  async rewrites() {
+    const rawApi = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000/api/v1";
+    const backendBase = rawApi.replace("/api/v1", "").replace(/\/+$/, "");
+    return [
+      {
+        source: "/uploads/:path*",
+        destination: `${backendBase}/uploads/:path*`,
+      },
+    ];
+  },
   turbopack: {},
 };
 

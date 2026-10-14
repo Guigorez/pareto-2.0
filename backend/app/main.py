@@ -266,6 +266,14 @@ app.include_router(nala_router, prefix=f"{settings.API_V1_STR}", tags=["Nala AI 
 app.include_router(microsoft_router, prefix=f"{settings.API_V1_STR}", tags=["Integrations - Microsoft"])
 app.include_router(shipping_router, prefix=f"{settings.API_V1_STR}/shipping", tags=["Shipping"])
 
+# --- STATIC FILES FOR UPLOADS ---
+import os
+from fastapi.staticfiles import StaticFiles
+
+UPLOAD_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "uploads"))
+os.makedirs(os.path.join(UPLOAD_DIR, "products"), exist_ok=True)
+app.mount("/uploads", StaticFiles(directory=UPLOAD_DIR), name="uploads")
+
 @app.get("/")
 async def root():
     return {

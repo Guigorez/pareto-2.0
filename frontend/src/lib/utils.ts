@@ -81,3 +81,22 @@ export const formatPercent = (value: number | string | null | undefined) => {
     maximumFractionDigits: 1
   }).format(safeNum / 100);
 };
+
+export function resolveImageUrl(url?: string | null): string {
+  if (!url) return '';
+  if (
+    url.startsWith('http://') ||
+    url.startsWith('https://') ||
+    url.startsWith('data:') ||
+    url.startsWith('blob:')
+  ) {
+    return url;
+  }
+  if (url.startsWith('/uploads/')) {
+    const rawApi = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000/api/v1';
+    const backendBase = rawApi.replace('/api/v1', '').replace(/\/+$/, '');
+    return `${backendBase}${url}`;
+  }
+  return url;
+}
+
