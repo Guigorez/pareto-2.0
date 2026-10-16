@@ -1,4 +1,4 @@
-﻿'use client';
+'use client';
 
 import React from 'react';
 import { Button } from '@/components/ui/button';
@@ -293,9 +293,12 @@ export function ItemsTab({
                                                         const pCode = edit.product_code || details.productCode || '';
                                                         const volt = (item.voltage || '127V').replace('~', '').trim();
                                                         let spec = '';
-                                                        if (pCode === 'RA311M') spec = `Controlling Mode: mechanical | Voltage: ${volt}~60Hz | Capacity: 2.5L | Watt: 900W | Temp: 80â€“200â„ƒ | Timer: 60 minutes`;
-                                                        else if (pCode === 'RA862D') spec = `Controlling Mode: digital | Voltage: ${volt}~60Hz | Capacity: 8L | Watt: 1800W | Temp: 80â€“200â„ƒ | Timer: 60 minutes`;
-                                                        else if (pCode === 'RC008') spec = `Voltage: ${volt}~60Hz | Capacity: 12L | Watt: 1800W | Temp: 80â€“200â„ƒ | Timer: 60 minutes`;
+                                                        if (pCode === 'RA220M') spec = `Controlling Mode: mechanical | Voltage: ${volt}~60Hz | Capacity: 2L | Watt: 800W | Temp: 80–200℃ | Timer: 60 minutes`;
+                                                        else if (pCode === 'RA311M') spec = `Controlling Mode: mechanical | Voltage: ${volt}~60Hz | Capacity: 2.5L | Watt: 900W | Temp: 80–200℃ | Timer: 60 minutes`;
+                                                        else if (pCode === 'RA430M') spec = `Controlling Mode: mechanical | Voltage: ${volt}~60Hz | Capacity: 4.5L | Watt: 1400W | Temp: 80–200℃ | Timer: 60 minutes`;
+                                                        else if (pCode === 'RA430DV') spec = `Controlling Mode: digital | Voltage: ${volt}~60Hz | Capacity: 4.5L | Watt: 1400W | Temp: 80–200℃ | Timer: 60 minutes`;
+                                                        else if (pCode === 'RA862D') spec = `Controlling Mode: digital | Voltage: ${volt}~60Hz | Capacity: 8L | Watt: 1800W | Temp: 80–200℃ | Timer: 60 minutes`;
+                                                        else if (pCode === 'RC008') spec = `Voltage: ${volt}~60Hz | Capacity: 12L | Watt: 1800W | Temp: 80–200℃ | Timer: 60 minutes`;
                                                         else spec = `${pName} | Voltage: ${volt}`;
 
                                                         setEditableItems(prev => ({

@@ -37,7 +37,7 @@ from app.modules.organization.models import (
     UserAccessRoleAssignment,
     UserResponsibilityAssignment,
 )
-from app.modules.purchase.router_operation import (
+from app.modules.purchase.routers.notes import (
     _get_users_profile_map,
     _note_event,
     _operation_note_response,
@@ -240,7 +240,7 @@ async def test_create_note_idempotency_with_client_id() -> None:
         client_id="unique-client-token-999",
     )
 
-    with patch("app.modules.purchase.router_operation.require_procurement_capability", return_value={"role": "admin"}):
+    with patch("app.modules.purchase.routers.notes.require_procurement_capability", return_value={"role": "admin"}):
         async with session_factory() as session:
             first_result = await create_note(100, note_payload, req, session)  # type: ignore[arg-type]
             await session.commit()
@@ -285,7 +285,7 @@ async def test_edit_note_window_and_grace_period() -> None:
         session.add(OperationNote(id=3, operation_id=200, author_id="author-uuid", author_name="Author", content="Msg 3", mentions="[]", created_at=now - timedelta(seconds=140)))
         await session.commit()
 
-    with patch("app.modules.purchase.router_operation.require_procurement_capability", return_value={"role": "admin"}):
+    with patch("app.modules.purchase.routers.notes.require_procurement_capability", return_value={"role": "admin"}):
         async with session_factory() as session:
             res1 = await update_note(200, 1, OperationNoteCreate(content="Msg 1 editada"), author_req, session)  # type: ignore[arg-type]
             assert res1.content == "Msg 1 editada"
@@ -357,7 +357,7 @@ async def test_edit_notifies_only_new_mentions() -> None:
         company={"id": 1, "slug": "animoshop"},
     )
 
-    with patch("app.modules.purchase.router_operation.require_procurement_capability", return_value={"role": "admin"}):
+    with patch("app.modules.purchase.routers.notes.require_procurement_capability", return_value={"role": "admin"}):
         async with session_factory() as session:
             edit_payload = OperationNoteCreate(
                 content="Olá @User1 e @User2",
@@ -521,7 +521,7 @@ async def test_concurrent_idempotent_creates_with_same_client_id() -> None:
     )
 
     # 1. First request creates the note
-    with patch("app.modules.purchase.router_operation.require_procurement_capability", return_value={"role": "admin"}):
+    with patch("app.modules.purchase.routers.notes.require_procurement_capability", return_value={"role": "admin"}):
         async with session_factory() as session:
             note1 = await create_note(600, payload, req, session)  # type: ignore[arg-type]
             assert note1.client_id == "concurrent-token-12345"
@@ -580,7 +580,7 @@ async def test_idempotent_create_payload_conflict_raises_409() -> None:
         client_id="conflict-token-999",
     )
 
-    with patch("app.modules.purchase.router_operation.require_procurement_capability", return_value={"role": "admin"}):
+    with patch("app.modules.purchase.routers.notes.require_procurement_capability", return_value={"role": "admin"}):
         async with session_factory() as session:
             note1 = await create_note(700, original_payload, req, session)  # type: ignore[arg-type]
             await session.commit()
@@ -757,9 +757,9 @@ async def test_websocket_watchdog_revocation_with_ping_traffic() -> None:
             await session.execute(text("DELETE FROM user_access_role_assignments WHERE user_id = 'ws_user'"))
             await session.commit()
 
-    with patch("app.modules.purchase.router_operation._websocket_origin_allowed", return_value=True):
-        with patch("app.modules.purchase.router_operation.async_session_factory", session_factory):
-            with patch("app.modules.purchase.router_operation.ACCESS_REVALIDATION_INTERVAL_SECONDS", 0.05):
+    with patch("app.modules.purchase.routers.notes._websocket_origin_allowed", return_value=True):
+        with patch("app.modules.purchase.routers.notes.async_session_factory", session_factory):
+            with patch("app.modules.purchase.routers.notes.ACCESS_REVALIDATION_INTERVAL_SECONDS", 0.05):
                 import app.modules.purchase.router_operation as ro
                 orig_ws = ro.operation_notes_websocket
 
@@ -796,8 +796,8 @@ async def test_websocket_watchdog_revocation_with_ping_traffic() -> None:
 
     # Verify that trying to reconnect after revocation is immediately rejected
     reconnect_ws = TrafficWS()
-    with patch("app.modules.purchase.router_operation._websocket_origin_allowed", return_value=True):
-        with patch("app.modules.purchase.router_operation.async_session_factory", session_factory):
+    with patch("app.modules.purchase.routers.notes._websocket_origin_allowed", return_value=True):
+        with patch("app.modules.purchase.routers.notes.async_session_factory", session_factory):
             await orig_ws(reconnect_ws, 1000)
 
     assert reconnect_ws.closed is True
@@ -912,7 +912,7 @@ async def test_create_and_update_note_rejects_external_mentions() -> None:
         mentions='["external-user"]',
     )
 
-    with patch("app.modules.purchase.router_operation.require_procurement_capability", return_value={"role": "admin"}):
+    with patch("app.modules.purchase.routers.notes.require_procurement_capability", return_value={"role": "admin"}):
         async with session_factory() as session:
             note = await create_note(800, payload, req, session)  # type: ignore[arg-type]
             await session.commit()
@@ -1024,9 +1024,9 @@ async def test_realtime_two_clients_message_and_presence_broadcast() -> None:
     ws_a = ClientWS(ticket_a)
     ws_b = ClientWS(ticket_b)
 
-    with patch("app.modules.purchase.router_operation._websocket_origin_allowed", return_value=True):
-        with patch("app.modules.purchase.router_operation.async_session_factory", session_factory):
-            with patch("app.modules.purchase.router_operation.require_procurement_capability", return_value={"role": "admin"}):
+    with patch("app.modules.purchase.routers.notes._websocket_origin_allowed", return_value=True):
+        with patch("app.modules.purchase.routers.notes.async_session_factory", session_factory):
+            with patch("app.modules.purchase.routers.notes.require_procurement_capability", return_value={"role": "admin"}):
                 # 1. Connect Client A
                 task_a = asyncio.create_task(operation_notes_websocket(ws_a, 1100))  # type: ignore[arg-type]
                 await asyncio.sleep(0.05)

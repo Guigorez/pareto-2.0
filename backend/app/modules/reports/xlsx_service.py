@@ -1179,8 +1179,14 @@ def generate_proforma_invoice_xlsx(
             lower_name = p_name.lower()
             
             if not p_code or p_code == "—":
-                if "3l" in lower_name or "2.5l" in lower_name or "ra311" in lower_name:
+                if "2l" in lower_name or "ra220" in lower_name:
+                    p_code = "RA220M"
+                elif "3l" in lower_name or "2.5l" in lower_name or "ra311" in lower_name:
                     p_code = "RA311M"
+                elif "4,5l dig" in lower_name or "4.5l dig" in lower_name or "ra430dv" in lower_name:
+                    p_code = "RA430DV"
+                elif "4,5l anal" in lower_name or "4.5l anal" in lower_name or "ra430m" in lower_name or "4,5l" in lower_name or "4.5l" in lower_name:
+                    p_code = "RA430M"
                 elif "8l" in lower_name or "8ld" in lower_name or "ra862" in lower_name or "ra861" in lower_name:
                     p_code = "RA862D"
                 elif "12l" in lower_name or "rc008" in lower_name:
@@ -1191,8 +1197,14 @@ def generate_proforma_invoice_xlsx(
                 p_code = "RA862D"
                 
             if not photo:
-                if p_code == "RA311M":
+                if p_code == "RA220M":
+                    photo = "https://novoon.com.br/wp-content/uploads/2026/01/asdfasdfasd.webp"
+                elif p_code == "RA311M":
                     photo = "https://http2.mlstatic.com/D_NQ_NP_2X_744262-MLB111902427225_052026-F.webp"
+                elif p_code == "RA430M":
+                    photo = "https://http2.mlstatic.com/D_NQ_NP_2X_777291-MLB109773122918_042026-F.webp"
+                elif p_code == "RA430DV":
+                    photo = "https://http2.mlstatic.com/D_NQ_NP_2X_991907-MLB91746003503_092025-F.webp"
                 elif p_code == "RA862D":
                     photo = "https://http2.mlstatic.com/D_NQ_NP_2X_851801-MLB111912239935_052026-F.webp"
                 elif p_code == "RC008":
@@ -1201,15 +1213,27 @@ def generate_proforma_invoice_xlsx(
             volt = v_voltage or it.get("voltage") or "127V"
             volt = volt.replace("~", "").strip()
             spec = it.get("description") or ""
-            if not spec or "|" not in spec:
-                if p_code == "RA311M":
+            if not spec or "|" not in spec or "Capacity:" not in spec:
+                if p_code == "RA220M":
+                    spec = f"Controlling Mode: mechanical | Voltage: {volt}~60Hz | Capacity: 2L | Watt: 800W | Temp: 80–200℃ | Timer: 60 minutes"
+                elif p_code == "RA311M":
                     spec = f"Controlling Mode: mechanical | Voltage: {volt}~60Hz | Capacity: 2.5L | Watt: 900W | Temp: 80–200℃ | Timer: 60 minutes"
+                elif p_code == "RA430M":
+                    spec = f"Controlling Mode: mechanical | Voltage: {volt}~60Hz | Capacity: 4.5L | Watt: 1400W | Temp: 80–200℃ | Timer: 60 minutes"
+                elif p_code == "RA430DV":
+                    spec = f"Controlling Mode: digital | Voltage: {volt}~60Hz | Capacity: 4.5L | Watt: 1400W | Temp: 80–200℃ | Timer: 60 minutes"
                 elif p_code == "RA862D":
                     spec = f"Controlling Mode: digital | Voltage: {volt}~60Hz | Capacity: 8L | Watt: 1800W | Temp: 80–200℃ | Timer: 60 minutes"
                 elif p_code == "RC008":
                     spec = f"Voltage: {volt}~60Hz | Capacity: 12L | Watt: 1800W | Temp: 80–200℃ | Timer: 60 minutes"
                 else:
                     spec = f"{p_name} | Voltage: {volt}"
+            elif v_voltage:
+                import re
+                if re.search(r"Voltage\s*:\s*[^\|~]+?(?:\s*~60Hz)?(?=\s*(?:\||$))", spec, flags=re.IGNORECASE):
+                    spec = re.sub(r"Voltage\s*:\s*[^\|~]+?(?:\s*~60Hz)?(?=\s*(?:\||$))", f"Voltage: {volt}~60Hz", spec, flags=re.IGNORECASE)
+                else:
+                    spec = f"{spec} | Voltage: {volt}~60Hz"
                     
             return {"product_code": p_code, "photo_url": photo, "description": spec}
 
@@ -1275,12 +1299,12 @@ def generate_proforma_invoice_xlsx(
                         "amount": amount
                     })
 
-        order_map = {"RA311M": 1, "RA862D": 2, "RC008": 3}
+        order_map = {"RA311M": 1, "RA862D": 2, "RC008": 3, "RA220M": 4, "RA430M": 5, "RA430DV": 6}
         sorted_groups = sorted(model_groups.values(), key=lambda g: order_map.get(g["product_code"], 99))
         for g in sorted_groups:
             if g["product_code"] == "RA311M":
                 g["variants"].sort(key=lambda x: x["voltage"], reverse=True) # 220V first, then 127V
-            elif g["product_code"] == "RA862D":
+            else:
                 g["variants"].sort(key=lambda x: x["voltage"]) # 127V first, then 220V
 
         for group in sorted_groups:

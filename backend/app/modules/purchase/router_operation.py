@@ -75,7 +75,20 @@ from .routers.documents import (
     router as documents_router,
     PURCHASE_UPLOAD_DIR,
 )
-from .routers.notes import router as notes_router
+from .routers.notes import (
+    router as notes_router,
+    _get_users_profile_map,
+    _operation_note_response,
+    _note_event,
+    check_user_operation_access,
+    create_note,
+    get_notes_counts,
+    list_mentionable_users,
+    list_notes,
+    operation_notes_websocket,
+    update_note,
+    delete_note,
+)
 
 # Prefix handled in main.py
 router = APIRouter(tags=["Purchase Operations"])

@@ -246,8 +246,14 @@ export function DocumentPreviewModal({
         const lowerName = pName.toLowerCase();
 
         if (!pCode || pCode === '—') {
-            if (lowerName.includes('3l') || lowerName.includes('2.5l') || lowerName.includes('ra311')) {
+            if (lowerName.includes('2l') || lowerName.includes('ra220')) {
+                pCode = 'RA220M';
+            } else if (lowerName.includes('3l') || lowerName.includes('2.5l') || lowerName.includes('ra311')) {
                 pCode = 'RA311M';
+            } else if (lowerName.includes('4,5l dig') || lowerName.includes('4.5l dig') || lowerName.includes('ra430dv')) {
+                pCode = 'RA430DV';
+            } else if (lowerName.includes('4,5l anal') || lowerName.includes('4.5l anal') || lowerName.includes('ra430m') || lowerName.includes('4,5l') || lowerName.includes('4.5l')) {
+                pCode = 'RA430M';
             } else if (lowerName.includes('8l') || lowerName.includes('8ld') || lowerName.includes('ra862') || lowerName.includes('ra861')) {
                 pCode = 'RA862D';
             } else if (lowerName.includes('12l') || lowerName.includes('rc008')) {
@@ -260,8 +266,14 @@ export function DocumentPreviewModal({
         }
 
         if (!photo) {
-            if (pCode === 'RA311M') {
+            if (pCode === 'RA220M') {
+                photo = 'https://novoon.com.br/wp-content/uploads/2026/01/asdfasdfasd.webp';
+            } else if (pCode === 'RA311M') {
                 photo = 'https://http2.mlstatic.com/D_NQ_NP_2X_744262-MLB111902427225_052026-F.webp';
+            } else if (pCode === 'RA430M') {
+                photo = 'https://http2.mlstatic.com/D_NQ_NP_2X_777291-MLB109773122918_042026-F.webp';
+            } else if (pCode === 'RA430DV') {
+                photo = 'https://http2.mlstatic.com/D_NQ_NP_2X_991907-MLB91746003503_092025-F.webp';
             } else if (pCode === 'RA862D') {
                 photo = 'https://http2.mlstatic.com/D_NQ_NP_2X_851801-MLB111912239935_052026-F.webp';
             } else if (pCode === 'RC008') {
@@ -272,9 +284,15 @@ export function DocumentPreviewModal({
         let volt = vVoltage || it.voltage || '127V';
         volt = volt.replace('~', '').trim();
         let spec = itemEdit?.description !== undefined ? itemEdit.description : (it.description || '');
-        if (!spec || !spec.includes('|')) {
-            if (pCode === 'RA311M') {
+        if (!spec || !spec.includes('|') || !spec.includes('Capacity:')) {
+            if (pCode === 'RA220M') {
+                spec = `Controlling Mode: mechanical | Voltage: ${volt}~60Hz | Capacity: 2L | Watt: 800W | Temp: 80–200℃ | Timer: 60 minutes`;
+            } else if (pCode === 'RA311M') {
                 spec = `Controlling Mode: mechanical | Voltage: ${volt}~60Hz | Capacity: 2.5L | Watt: 900W | Temp: 80–200℃ | Timer: 60 minutes`;
+            } else if (pCode === 'RA430M') {
+                spec = `Controlling Mode: mechanical | Voltage: ${volt}~60Hz | Capacity: 4.5L | Watt: 1400W | Temp: 80–200℃ | Timer: 60 minutes`;
+            } else if (pCode === 'RA430DV') {
+                spec = `Controlling Mode: digital | Voltage: ${volt}~60Hz | Capacity: 4.5L | Watt: 1400W | Temp: 80–200℃ | Timer: 60 minutes`;
             } else if (pCode === 'RA862D') {
                 spec = `Controlling Mode: digital | Voltage: ${volt}~60Hz | Capacity: 8L | Watt: 1800W | Temp: 80–200℃ | Timer: 60 minutes`;
             } else if (pCode === 'RC008') {
@@ -282,8 +300,12 @@ export function DocumentPreviewModal({
             } else {
                 spec = `${pName} | Voltage: ${volt}`;
             }
-        } else if (vVoltage && spec.includes('Voltage:')) {
-            spec = spec.replace(/Voltage:\s*[^\|~]+(~60Hz)?/i, `Voltage: ${volt}~60Hz`);
+        } else if (vVoltage) {
+            if (/Voltage\s*:\s*[^\|~]+?(?:\s*~60Hz)?(?=\s*(?:\||$))/i.test(spec)) {
+                spec = spec.replace(/Voltage\s*:\s*[^\|~]+?(?:\s*~60Hz)?(?=\s*(?:\||$))/i, `Voltage: ${volt}~60Hz`);
+            } else {
+                spec = `${spec} | Voltage: ${volt}~60Hz`;
+            }
         }
 
         return { productCode: pCode, photoUrl: photo, description: spec };
@@ -381,13 +403,13 @@ export function DocumentPreviewModal({
             }
         });
 
-        const orderMap: Record<string, number> = { 'RA311M': 1, 'RA862D': 2, 'RC008': 3 };
+        const orderMap: Record<string, number> = { 'RA311M': 1, 'RA862D': 2, 'RC008': 3, 'RA220M': 4, 'RA430M': 5, 'RA430DV': 6 };
         const sorted = Object.values(groups).sort((a, b) => (orderMap[a.productCode] || 99) - (orderMap[b.productCode] || 99));
 
         sorted.forEach(g => {
             if (g.productCode === 'RA311M') {
                 g.variants.sort((a, b) => b.voltage.localeCompare(a.voltage)); // 220V first, then 127V
-            } else if (g.productCode === 'RA862D') {
+            } else {
                 g.variants.sort((a, b) => a.voltage.localeCompare(b.voltage)); // 127V first, then 220V
             }
         });
@@ -666,7 +688,10 @@ export function DocumentPreviewModal({
             let pCode = it.product_code || '';
             const lowerName = pName.toLowerCase();
             if (!pCode || pCode === '—') {
-                if (lowerName.includes('3l') || lowerName.includes('2.5l') || lowerName.includes('ra311')) pCode = 'RA311M';
+                if (lowerName.includes('2l') || lowerName.includes('ra220')) pCode = 'RA220M';
+                else if (lowerName.includes('3l') || lowerName.includes('2.5l') || lowerName.includes('ra311')) pCode = 'RA311M';
+                else if (lowerName.includes('4,5l dig') || lowerName.includes('4.5l dig') || lowerName.includes('ra430dv')) pCode = 'RA430DV';
+                else if (lowerName.includes('4,5l anal') || lowerName.includes('4.5l anal') || lowerName.includes('ra430m') || lowerName.includes('4,5l') || lowerName.includes('4.5l')) pCode = 'RA430M';
                 else if (lowerName.includes('8l') || lowerName.includes('8ld') || lowerName.includes('ra862') || lowerName.includes('ra861')) pCode = 'RA862D';
                 else if (lowerName.includes('12l') || lowerName.includes('rc008')) pCode = 'RC008';
                 else pCode = pName;
@@ -674,8 +699,11 @@ export function DocumentPreviewModal({
 
             const volt = (it.voltage || '127V').replace('~', '').trim();
             let spec = it.description || '';
-            if (!spec || !spec.includes('|')) {
-                if (pCode === 'RA311M') spec = `Controlling Mode: mechanical | Voltage: ${volt}~60Hz | Capacity: 2.5L | Watt: 900W | Temp: 80–200℃ | Timer: 60 minutes`;
+            if (!spec || !spec.includes('|') || !spec.includes('Capacity:')) {
+                if (pCode === 'RA220M') spec = `Controlling Mode: mechanical | Voltage: ${volt}~60Hz | Capacity: 2L | Watt: 800W | Temp: 80–200℃ | Timer: 60 minutes`;
+                else if (pCode === 'RA311M') spec = `Controlling Mode: mechanical | Voltage: ${volt}~60Hz | Capacity: 2.5L | Watt: 900W | Temp: 80–200℃ | Timer: 60 minutes`;
+                else if (pCode === 'RA430M') spec = `Controlling Mode: mechanical | Voltage: ${volt}~60Hz | Capacity: 4.5L | Watt: 1400W | Temp: 80–200℃ | Timer: 60 minutes`;
+                else if (pCode === 'RA430DV') spec = `Controlling Mode: digital | Voltage: ${volt}~60Hz | Capacity: 4.5L | Watt: 1400W | Temp: 80–200℃ | Timer: 60 minutes`;
                 else if (pCode === 'RA862D') spec = `Controlling Mode: digital | Voltage: ${volt}~60Hz | Capacity: 8L | Watt: 1800W | Temp: 80–200℃ | Timer: 60 minutes`;
                 else if (pCode === 'RC008') spec = `Voltage: ${volt}~60Hz | Capacity: 12L | Watt: 1800W | Temp: 80–200℃ | Timer: 60 minutes`;
                 else spec = `${pName} | Voltage: ${volt}`;
