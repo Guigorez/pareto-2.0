@@ -27,6 +27,52 @@ _cached_signing_key = None
 CACHE_TTL = 60
 _user_auth_cache: Dict[str, Tuple[float, dict]] = {}
 _company_auth_cache: Dict[str, Tuple[float, dict]] = {}
+_clerk_email_cache: Dict[str, Tuple[float, str | None]] = {}
+
+
+async def _fetch_clerk_verified_email(clerk_user_id: str) -> str | None:
+    """Resolve o e-mail primário VERIFICADO do usuário via Clerk Backend API.
+
+    O token de sessão padrão do Clerk não traz o claim ``email``. Sem isso, o
+    usuário existente (vinculado por e-mail) não seria encontrado e acabaria
+    recriado sem empresas. Esta consulta é autoritativa (server-to-server), ao
+    contrário do header ``X-User-Email`` que é controlado pelo cliente.
+    """
+    import time as _time
+    import httpx
+
+    secret = settings.CLERK_SECRET_KEY or os.environ.get("CLERK_SECRET_KEY", "")
+    if not secret or not clerk_user_id:
+        return None
+
+    cached = _clerk_email_cache.get(clerk_user_id)
+    if cached and (_time.time() - cached[0]) < 600:
+        return cached[1]
+
+    email: str | None = None
+    try:
+        async with httpx.AsyncClient(timeout=5.0) as client:
+            resp = await client.get(
+                f"https://api.clerk.com/v1/users/{clerk_user_id}",
+                headers={"Authorization": f"Bearer {secret}"},
+            )
+        if resp.status_code == 200:
+            data = resp.json()
+            primary_id = data.get("primary_email_address_id")
+            for addr in data.get("email_addresses") or []:
+                verified = (addr.get("verification") or {}).get("status") == "verified"
+                if addr.get("id") == primary_id and verified:
+                    email = addr.get("email_address")
+                    break
+        else:
+            print(f"[Auth] Clerk API retornou {resp.status_code} ao resolver e-mail")
+    except Exception as exc:
+        print(f"[Auth] Falha ao consultar Clerk API: {type(exc).__name__}")
+        return None
+
+    _clerk_email_cache[clerk_user_id] = (_time.time(), email)
+    return email
+
 
 class CompanyMiddleware(BaseHTTPMiddleware):
     async def dispatch(self, request: Request, call_next):
@@ -127,6 +173,11 @@ class CompanyMiddleware(BaseHTTPMiddleware):
                     resolved_email = cached_user.get("email")
                     explicit_admin = cached_user.get("explicit_admin", False)
                 else:
+                    # JWT padrão do Clerk não traz email: resolve de forma
+                    # autoritativa (Clerk Backend API) para achar a conta real.
+                    if not jwt_email:
+                        jwt_email = await _fetch_clerk_verified_email(user_id)
+
                     async with SessionLocal() as db:
                         from sqlalchemy import text
                         
@@ -134,8 +185,10 @@ class CompanyMiddleware(BaseHTTPMiddleware):
                         if jwt_email:
                             resolved_email = jwt_email
                             explicit_admin = is_explicit_superuser_email(jwt_email)
-                            # Busca usuário pelo e-mail assinado ou pelo ID/sub do Clerk
-                            stmt = text('SELECT id, name, nickname, image, email FROM "user" WHERE email = :email OR id = :sub')
+                            # Busca usuário pelo e-mail assinado ou pelo ID/sub do Clerk.
+                            # A conta com e-mail correspondente tem prioridade sobre um
+                            # eventual registro criado só com o sub (sem vínculos).
+                            stmt = text('SELECT id, name, nickname, image, email FROM "user" WHERE email = :email OR id = :sub ORDER BY (email = :email) DESC')
                             result = await db.execute(stmt, {"email": jwt_email, "sub": user_id})
                             row = result.fetchone()
                             if row:

@@ -26,6 +26,9 @@ class Settings(BaseSettings):
     SECRET_KEY: str # Em produção, DEVE ser definida via .env
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 60 * 24 * 7  # 7 days
 
+    # Clerk Backend API (resolve e-mail verificado quando o JWT não traz o claim "email")
+    CLERK_SECRET_KEY: str = ""
+
     # Mercado Livre Integration
     ML_CLIENT_ID: str = ""
     ML_CLIENT_SECRET: str = ""
