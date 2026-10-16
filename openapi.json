@@ -631,6 +631,11 @@
             ],
             "title": "Tacos"
           },
+          "total_items": {
+            "default": 0,
+            "title": "Total Items",
+            "type": "integer"
+          },
           "total_orders": {
             "default": 0,
             "title": "Total Orders",
@@ -869,6 +874,11 @@
           "product_sku": {
             "title": "Product Sku",
             "type": "string"
+          },
+          "total_items": {
+            "default": 0,
+            "title": "Total Items",
+            "type": "integer"
           },
           "total_orders": {
             "default": 0,
@@ -1287,6 +1297,37 @@
           "margin_without_ads"
         ],
         "title": "AdsDashboardKPIs",
+        "type": "object"
+      },
+      "AdsMetrics": {
+        "properties": {
+          "acos_pct": {
+            "default": 0.0,
+            "title": "Acos Pct",
+            "type": "number"
+          },
+          "attributed_revenue": {
+            "default": 0.0,
+            "title": "Attributed Revenue",
+            "type": "number"
+          },
+          "has_ads_data": {
+            "default": false,
+            "title": "Has Ads Data",
+            "type": "boolean"
+          },
+          "roas": {
+            "default": 0.0,
+            "title": "Roas",
+            "type": "number"
+          },
+          "total_spend": {
+            "default": 0.0,
+            "title": "Total Spend",
+            "type": "number"
+          }
+        },
+        "title": "AdsMetrics",
         "type": "object"
       },
       "AdsProductGroupCreate": {
@@ -2090,6 +2131,39 @@
         "title": "AvailableProductResponse",
         "type": "object"
       },
+      "BestDayInfo": {
+        "properties": {
+          "date": {
+            "title": "Date",
+            "type": "string"
+          },
+          "day_of_month": {
+            "title": "Day Of Month",
+            "type": "integer"
+          },
+          "orders_count": {
+            "title": "Orders Count",
+            "type": "integer"
+          },
+          "revenue": {
+            "title": "Revenue",
+            "type": "number"
+          },
+          "weekday": {
+            "title": "Weekday",
+            "type": "string"
+          }
+        },
+        "required": [
+          "date",
+          "day_of_month",
+          "weekday",
+          "revenue",
+          "orders_count"
+        ],
+        "title": "BestDayInfo",
+        "type": "object"
+      },
       "BlockCommand": {
         "properties": {
           "reason": {
@@ -2426,6 +2500,20 @@
         "title": "Body_upload_marketplace_file_api_v1_finance_marketplace_upload__marketplace__post",
         "type": "object"
       },
+      "Body_upload_product_photo_api_v1_purchase_upload_photo_post": {
+        "properties": {
+          "file": {
+            "contentMediaType": "application/octet-stream",
+            "title": "File",
+            "type": "string"
+          }
+        },
+        "required": [
+          "file"
+        ],
+        "title": "Body_upload_product_photo_api_v1_purchase_upload_photo_post",
+        "type": "object"
+      },
       "Body_upload_shopee_csv_api_v1_ads_upload_shopee_post": {
         "properties": {
           "file": {
@@ -2527,6 +2615,28 @@
             "default": true,
             "title": "Is Valid",
             "type": "boolean"
+          },
+          "payer_cnpj": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Payer Cnpj"
+          },
+          "payer_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Payer Name"
           },
           "type": {
             "title": "Type",
@@ -3123,6 +3233,39 @@
           }
         },
         "title": "CategoryUpdate",
+        "type": "object"
+      },
+      "ChannelBreakdownItem": {
+        "properties": {
+          "avg_ticket": {
+            "title": "Avg Ticket",
+            "type": "number"
+          },
+          "channel": {
+            "title": "Channel",
+            "type": "string"
+          },
+          "orders_count": {
+            "title": "Orders Count",
+            "type": "integer"
+          },
+          "revenue": {
+            "title": "Revenue",
+            "type": "number"
+          },
+          "share_pct": {
+            "title": "Share Pct",
+            "type": "number"
+          }
+        },
+        "required": [
+          "channel",
+          "revenue",
+          "orders_count",
+          "share_pct",
+          "avg_ticket"
+        ],
+        "title": "ChannelBreakdownItem",
         "type": "object"
       },
       "ChannelPerformance": {
@@ -6899,6 +7042,35 @@
         "title": "GeneratePurchaseOperationResponse",
         "type": "object"
       },
+      "GeographyMetrics": {
+        "properties": {
+          "states_count": {
+            "default": 0,
+            "title": "States Count",
+            "type": "integer"
+          },
+          "top_states": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/StateGeoItem"
+            },
+            "title": "Top States",
+            "type": "array"
+          },
+          "total_difal": {
+            "default": 0.0,
+            "title": "Total Difal",
+            "type": "number"
+          },
+          "total_freight": {
+            "default": 0.0,
+            "title": "Total Freight",
+            "type": "number"
+          }
+        },
+        "title": "GeographyMetrics",
+        "type": "object"
+      },
       "GlobalKPI": {
         "properties": {
           "status": {
@@ -7016,6 +7188,212 @@
           }
         },
         "title": "HTTPValidationError",
+        "type": "object"
+      },
+      "HeatmapCell": {
+        "properties": {
+          "hour": {
+            "description": "0 a 23",
+            "title": "Hour",
+            "type": "integer"
+          },
+          "hour_label": {
+            "description": "Ex: 14h às 15h",
+            "title": "Hour Label",
+            "type": "string"
+          },
+          "intensity_level": {
+            "default": 0,
+            "description": "0 (sem vendas) a 4 (pico)",
+            "title": "Intensity Level",
+            "type": "integer"
+          },
+          "orders_count": {
+            "default": 0,
+            "title": "Orders Count",
+            "type": "integer"
+          },
+          "revenue": {
+            "default": 0.0,
+            "title": "Revenue",
+            "type": "number"
+          },
+          "weekday": {
+            "description": "0=Domingo, 1=Segunda, ..., 6=Sábado",
+            "title": "Weekday",
+            "type": "integer"
+          },
+          "weekday_name": {
+            "description": "Nome do dia em português",
+            "title": "Weekday Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "weekday",
+          "weekday_name",
+          "hour",
+          "hour_label"
+        ],
+        "title": "HeatmapCell",
+        "type": "object"
+      },
+      "HeatmapData": {
+        "properties": {
+          "dayparting_insight": {
+            "default": "",
+            "title": "Dayparting Insight",
+            "type": "string"
+          },
+          "matrix": {
+            "description": "7 linhas (dias da semana, 0=Dom a 6=Sáb), 24 colunas (horas 0 a 23)",
+            "items": {
+              "items": {
+                "$ref": "#/components/schemas/HeatmapCell"
+              },
+              "type": "array"
+            },
+            "title": "Matrix",
+            "type": "array"
+          },
+          "max_orders_in_slot": {
+            "default": 0,
+            "title": "Max Orders In Slot",
+            "type": "integer"
+          },
+          "night_orders_pct": {
+            "default": 0.0,
+            "description": "% de pedidos entre 18h e 06h",
+            "title": "Night Orders Pct",
+            "type": "number"
+          },
+          "peak_day": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Peak Day"
+          },
+          "peak_slot": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Peak Slot"
+          },
+          "total_orders_analyzed": {
+            "default": 0,
+            "title": "Total Orders Analyzed",
+            "type": "integer"
+          },
+          "weekend_orders_pct": {
+            "default": 0.0,
+            "description": "% de pedidos em Sáb e Dom",
+            "title": "Weekend Orders Pct",
+            "type": "number"
+          }
+        },
+        "required": [
+          "matrix"
+        ],
+        "title": "HeatmapData",
+        "type": "object"
+      },
+      "HomeHubResponse": {
+        "description": "Contract for GET /api/v1/home/hub.\n\nEnsures strict backward compatibility with existing frontend clients.",
+        "properties": {
+          "my_day": {
+            "$ref": "#/components/schemas/HomeMyDayData"
+          },
+          "team": {
+            "$ref": "#/components/schemas/HomeTeamData"
+          }
+        },
+        "required": [
+          "my_day",
+          "team"
+        ],
+        "title": "HomeHubResponse",
+        "type": "object"
+      },
+      "HomeMyDayData": {
+        "description": "Individual productivity metrics.",
+        "properties": {
+          "next_task": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/NextTaskItem"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "pending_tasks": {
+            "minimum": 0.0,
+            "title": "Pending Tasks",
+            "type": "integer"
+          },
+          "recent_mentions": {
+            "items": {
+              "$ref": "#/components/schemas/RecentMentionItem"
+            },
+            "title": "Recent Mentions",
+            "type": "array"
+          },
+          "unread_notifications": {
+            "minimum": 0.0,
+            "title": "Unread Notifications",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "pending_tasks",
+          "unread_notifications"
+        ],
+        "title": "HomeMyDayData",
+        "type": "object"
+      },
+      "HomeTeamData": {
+        "description": "Team-wide operational and sales indicators.",
+        "properties": {
+          "active_imports": {
+            "minimum": 0.0,
+            "title": "Active Imports",
+            "type": "integer"
+          },
+          "role_context": {
+            "default": "user",
+            "title": "Role Context",
+            "type": "string"
+          },
+          "sales_today": {
+            "minimum": 0.0,
+            "title": "Sales Today",
+            "type": "integer"
+          },
+          "team_tasks_pending": {
+            "minimum": 0.0,
+            "title": "Team Tasks Pending",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "active_imports",
+          "team_tasks_pending",
+          "sales_today"
+        ],
+        "title": "HomeTeamData",
         "type": "object"
       },
       "ImportCostResponse": {
@@ -7353,6 +7731,18 @@
               }
             ],
             "title": "Dispatch Port"
+          },
+          "document_overrides": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Document Overrides"
           },
           "exchange_rate": {
             "default": 1.0,
@@ -7719,6 +8109,18 @@
               }
             ],
             "title": "Dispatch Port"
+          },
+          "document_overrides": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Document Overrides"
           },
           "exchange_rate": {
             "default": 1.0,
@@ -8109,6 +8511,18 @@
               }
             ],
             "title": "Dispatch Port"
+          },
+          "document_overrides": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Document Overrides"
           },
           "exchange_rate": {
             "anyOf": [
@@ -9864,6 +10278,28 @@
             ],
             "title": "Branch Code"
           },
+          "company_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Company Id"
+          },
+          "logo_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Logo Url"
+          },
           "name": {
             "title": "Name",
             "type": "string"
@@ -10042,9 +10478,31 @@
             ],
             "title": "Branch Code"
           },
+          "company_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Company Id"
+          },
           "id": {
             "title": "Id",
             "type": "integer"
+          },
+          "logo_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Logo Url"
           },
           "name": {
             "title": "Name",
@@ -10225,6 +10683,28 @@
             ],
             "title": "Branch Code"
           },
+          "company_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Company Id"
+          },
+          "logo_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Logo Url"
+          },
           "name": {
             "anyOf": [
               {
@@ -10306,12 +10786,75 @@
         "title": "MoldFactoryUpdate",
         "type": "object"
       },
+      "MonthlyRetrospectiveResponse": {
+        "properties": {
+          "ads": {
+            "$ref": "#/components/schemas/AdsMetrics"
+          },
+          "channels": {
+            "items": {
+              "$ref": "#/components/schemas/ChannelBreakdownItem"
+            },
+            "title": "Channels",
+            "type": "array"
+          },
+          "geography": {
+            "$ref": "#/components/schemas/GeographyMetrics"
+          },
+          "heatmap": {
+            "$ref": "#/components/schemas/HeatmapData"
+          },
+          "period": {
+            "$ref": "#/components/schemas/PeriodInfo"
+          },
+          "podium": {
+            "items": {
+              "$ref": "#/components/schemas/SkuPodiumItem"
+            },
+            "title": "Podium",
+            "type": "array"
+          },
+          "post_sales": {
+            "$ref": "#/components/schemas/PostSalesMetrics"
+          },
+          "summary": {
+            "$ref": "#/components/schemas/SummaryMetrics"
+          },
+          "verdict": {
+            "$ref": "#/components/schemas/VerdictMetrics"
+          }
+        },
+        "required": [
+          "period",
+          "summary",
+          "heatmap",
+          "podium",
+          "channels",
+          "geography",
+          "ads",
+          "post_sales",
+          "verdict"
+        ],
+        "title": "MonthlyRetrospectiveResponse",
+        "type": "object"
+      },
       "NcmTaxCreate": {
         "properties": {
           "cofins_rate": {
             "default": 0.0,
             "title": "Cofins Rate",
             "type": "number"
+          },
+          "company_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Company Id"
           },
           "description": {
             "anyOf": [
@@ -10361,6 +10904,17 @@
             "default": 0.0,
             "title": "Cofins Rate",
             "type": "number"
+          },
+          "company_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Company Id"
           },
           "description": {
             "anyOf": [
@@ -10490,6 +11044,42 @@
           }
         },
         "title": "NcmTaxUpdate",
+        "type": "object"
+      },
+      "NextTaskItem": {
+        "description": "Next scheduled task for the user.",
+        "properties": {
+          "due_date": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Due Date"
+          },
+          "priority": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Priority"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "title"
+        ],
+        "title": "NextTaskItem",
         "type": "object"
       },
       "NotificationCreate": {
@@ -11142,6 +11732,44 @@
         "title": "OrganizationOverviewResponse",
         "type": "object"
       },
+      "PeriodInfo": {
+        "properties": {
+          "days_in_month": {
+            "title": "Days In Month",
+            "type": "integer"
+          },
+          "end_date": {
+            "title": "End Date",
+            "type": "string"
+          },
+          "month": {
+            "title": "Month",
+            "type": "integer"
+          },
+          "month_name": {
+            "title": "Month Name",
+            "type": "string"
+          },
+          "start_date": {
+            "title": "Start Date",
+            "type": "string"
+          },
+          "year": {
+            "title": "Year",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "year",
+          "month",
+          "month_name",
+          "days_in_month",
+          "start_date",
+          "end_date"
+        ],
+        "title": "PeriodInfo",
+        "type": "object"
+      },
       "PlanItemCreate": {
         "properties": {
           "position": {
@@ -11269,6 +11897,198 @@
           "period_start"
         ],
         "title": "PlannedPromotionPayload",
+        "type": "object"
+      },
+      "PostSalesMetrics": {
+        "properties": {
+          "has_refund_data": {
+            "default": false,
+            "title": "Has Refund Data",
+            "type": "boolean"
+          },
+          "refund_rate_pct": {
+            "default": 0.0,
+            "title": "Refund Rate Pct",
+            "type": "number"
+          },
+          "top_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Top Reason"
+          },
+          "total_refunds_count": {
+            "default": 0,
+            "title": "Total Refunds Count",
+            "type": "integer"
+          },
+          "total_refunds_value": {
+            "default": 0.0,
+            "title": "Total Refunds Value",
+            "type": "number"
+          }
+        },
+        "title": "PostSalesMetrics",
+        "type": "object"
+      },
+      "PostingAuditItem": {
+        "properties": {
+          "action": {
+            "title": "Action",
+            "type": "string"
+          },
+          "actor_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Actor Id"
+          },
+          "actor_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Actor Name"
+          },
+          "changes": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Changes"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "occurred_at": {
+            "format": "date-time",
+            "title": "Occurred At",
+            "type": "string"
+          },
+          "outcome": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": "success",
+            "title": "Outcome"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          }
+        },
+        "required": [
+          "id",
+          "occurred_at",
+          "action"
+        ],
+        "title": "PostingAuditItem",
+        "type": "object"
+      },
+      "PostingCommentCreate": {
+        "properties": {
+          "content": {
+            "title": "Content",
+            "type": "string"
+          }
+        },
+        "required": [
+          "content"
+        ],
+        "title": "PostingCommentCreate",
+        "type": "object"
+      },
+      "PostingCommentRead": {
+        "properties": {
+          "company_id": {
+            "title": "Company Id",
+            "type": "integer"
+          },
+          "content": {
+            "title": "Content",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "posting_id": {
+            "title": "Posting Id",
+            "type": "integer"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          },
+          "user_avatar": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "User Avatar"
+          },
+          "user_id": {
+            "title": "User Id",
+            "type": "string"
+          },
+          "user_name": {
+            "title": "User Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "company_id",
+          "posting_id",
+          "user_id",
+          "user_name",
+          "content",
+          "created_at",
+          "updated_at"
+        ],
+        "title": "PostingCommentRead",
         "type": "object"
       },
       "PostingCreate": {
@@ -11949,6 +12769,28 @@
           }
         },
         "title": "PostingUpdate",
+        "type": "object"
+      },
+      "PreferenceUpdateResponse": {
+        "description": "Confirmation payload returned upon successful preference save.",
+        "properties": {
+          "status": {
+            "default": "ok",
+            "description": "Status code string",
+            "title": "Status",
+            "type": "string"
+          },
+          "updated_at": {
+            "description": "UTC timestamp of the persist operation",
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "updated_at"
+        ],
+        "title": "PreferenceUpdateResponse",
         "type": "object"
       },
       "PresenceHeartbeatRequest": {
@@ -13590,6 +14432,11 @@
             "title": "Ipi Tax Rate",
             "type": "number"
           },
+          "is_catalog_deleted": {
+            "default": false,
+            "title": "Is Catalog Deleted",
+            "type": "boolean"
+          },
           "is_spare_part": {
             "default": false,
             "title": "Is Spare Part",
@@ -14139,6 +14986,11 @@
             "default": 0.0,
             "title": "Ipi Value",
             "type": "number"
+          },
+          "is_catalog_deleted": {
+            "default": false,
+            "title": "Is Catalog Deleted",
+            "type": "boolean"
           },
           "is_spare_part": {
             "default": false,
@@ -15082,6 +15934,18 @@
             ],
             "title": "Supplier"
           },
+          "sync_to_catalog": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": false,
+            "title": "Sync To Catalog"
+          },
           "unit_exw": {
             "anyOf": [
               {
@@ -15625,6 +16489,40 @@
           "title"
         ],
         "title": "QuickCaptureCreate",
+        "type": "object"
+      },
+      "RecentMentionItem": {
+        "description": "User mention in an operational note.",
+        "properties": {
+          "author": {
+            "title": "Author",
+            "type": "string"
+          },
+          "content": {
+            "title": "Content",
+            "type": "string"
+          },
+          "created_at": {
+            "title": "Created At",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "operation_id": {
+            "title": "Operation Id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "operation_id",
+          "author",
+          "content",
+          "created_at"
+        ],
+        "title": "RecentMentionItem",
         "type": "object"
       },
       "RecurrenceCreate": {
@@ -18067,6 +18965,11 @@
             "title": "Ipi Tax Rate",
             "type": "number"
           },
+          "is_catalog_deleted": {
+            "default": false,
+            "title": "Is Catalog Deleted",
+            "type": "boolean"
+          },
           "is_spare_part": {
             "default": false,
             "title": "Is Spare Part",
@@ -18463,6 +19366,45 @@
         "title": "SkuAccuracyMetric",
         "type": "object"
       },
+      "SkuPodiumItem": {
+        "properties": {
+          "metric_label": {
+            "title": "Metric Label",
+            "type": "string"
+          },
+          "metric_value": {
+            "title": "Metric Value",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "secondary_info": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Secondary Info"
+          },
+          "sku": {
+            "title": "Sku",
+            "type": "string"
+          }
+        },
+        "required": [
+          "sku",
+          "name",
+          "metric_label",
+          "metric_value"
+        ],
+        "title": "SkuPodiumItem",
+        "type": "object"
+      },
       "StateDifalItem": {
         "properties": {
           "orders_count": {
@@ -18489,6 +19431,39 @@
           "total_revenue"
         ],
         "title": "StateDifalItem",
+        "type": "object"
+      },
+      "StateGeoItem": {
+        "properties": {
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "orders_count": {
+            "title": "Orders Count",
+            "type": "integer"
+          },
+          "revenue": {
+            "title": "Revenue",
+            "type": "number"
+          },
+          "share_pct": {
+            "title": "Share Pct",
+            "type": "number"
+          },
+          "uf": {
+            "title": "Uf",
+            "type": "string"
+          }
+        },
+        "required": [
+          "uf",
+          "name",
+          "revenue",
+          "orders_count",
+          "share_pct"
+        ],
+        "title": "StateGeoItem",
         "type": "object"
       },
       "StatePerformance": {
@@ -18540,6 +19515,91 @@
           "title"
         ],
         "title": "SubtaskSchema",
+        "type": "object"
+      },
+      "SummaryMetrics": {
+        "properties": {
+          "avg_ticket": {
+            "default": 0.0,
+            "title": "Avg Ticket",
+            "type": "number"
+          },
+          "best_day": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BestDayInfo"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "previous_month_revenue": {
+            "default": 0.0,
+            "title": "Previous Month Revenue",
+            "type": "number"
+          },
+          "revenue_growth_pct": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Revenue Growth Pct"
+          },
+          "target_achievement_pct": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Target Achievement Pct"
+          },
+          "target_orders": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Target Orders"
+          },
+          "target_revenue": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Target Revenue"
+          },
+          "total_items": {
+            "default": 0,
+            "title": "Total Items",
+            "type": "integer"
+          },
+          "total_orders": {
+            "default": 0,
+            "title": "Total Orders",
+            "type": "integer"
+          },
+          "total_revenue": {
+            "default": 0.0,
+            "title": "Total Revenue",
+            "type": "number"
+          }
+        },
+        "title": "SummaryMetrics",
         "type": "object"
       },
       "SupplierFactoryCreate": {
@@ -18620,6 +19680,17 @@
               }
             ],
             "title": "Beneficiary Name"
+          },
+          "company_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Company Id"
           },
           "factory_address": {
             "anyOf": [
@@ -18820,6 +19891,17 @@
               }
             ],
             "title": "Beneficiary Name"
+          },
+          "company_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Company Id"
           },
           "created_at": {
             "format": "date-time",
@@ -19037,6 +20119,17 @@
               }
             ],
             "title": "Beneficiary Name"
+          },
+          "company_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Company Id"
           },
           "factory_address": {
             "anyOf": [
@@ -22575,6 +23668,95 @@
         "title": "UnifiedCalendarResponse",
         "type": "object"
       },
+      "UserDashboardPreferenceResponse": {
+        "description": "Response returned when querying user dashboard preferences.",
+        "properties": {
+          "preset": {
+            "default": "default",
+            "description": "Preset identifier applied (e.g. 'default', 'finance', 'custom')",
+            "maxLength": 64,
+            "title": "Preset",
+            "type": "string"
+          },
+          "updated_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "UTC timestamp when the preference was last updated",
+            "title": "Updated At"
+          },
+          "version": {
+            "default": 1,
+            "description": "Preference schema version",
+            "minimum": 1.0,
+            "title": "Version",
+            "type": "integer"
+          },
+          "widgets": {
+            "description": "List of configured widgets sorted by their display order",
+            "items": {
+              "$ref": "#/components/schemas/WidgetConfigItem"
+            },
+            "title": "Widgets",
+            "type": "array"
+          }
+        },
+        "title": "UserDashboardPreferenceResponse",
+        "type": "object"
+      },
+      "UserDashboardPreferenceUpdate": {
+        "description": "Payload for updating user dashboard layout preferences.",
+        "properties": {
+          "preset": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Optional preset tag name (e.g. 'custom')",
+            "title": "Preset"
+          },
+          "version": {
+            "anyOf": [
+              {
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": 1,
+            "description": "Client payload version",
+            "title": "Version"
+          },
+          "widgets": {
+            "description": "Non-empty list of widget configurations to persist (maximum 50 widgets)",
+            "items": {
+              "$ref": "#/components/schemas/WidgetConfigItem"
+            },
+            "maxItems": 50,
+            "minItems": 1,
+            "title": "Widgets",
+            "type": "array"
+          }
+        },
+        "required": [
+          "widgets"
+        ],
+        "title": "UserDashboardPreferenceUpdate",
+        "type": "object"
+      },
       "UserSchema": {
         "properties": {
           "avatar": {
@@ -22653,6 +23835,88 @@
           "type"
         ],
         "title": "ValidationError",
+        "type": "object"
+      },
+      "VerdictMetrics": {
+        "properties": {
+          "operational_score": {
+            "default": 85,
+            "description": "Score 0 a 100",
+            "title": "Operational Score",
+            "type": "integer"
+          },
+          "recommendations": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Recommendations",
+            "type": "array"
+          },
+          "score_label": {
+            "default": "Muito Bom",
+            "title": "Score Label",
+            "type": "string"
+          }
+        },
+        "title": "VerdictMetrics",
+        "type": "object"
+      },
+      "WidgetConfigItem": {
+        "description": "Configuration and positioning parameters for a single dashboard widget.",
+        "properties": {
+          "id": {
+            "description": "Unique widget identifier (e.g. 'my_day', 'sales_mtd')",
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Id",
+            "type": "string"
+          },
+          "order": {
+            "description": "Display order index (0-indexed) within the grid container",
+            "minimum": 0.0,
+            "title": "Order",
+            "type": "integer"
+          },
+          "settings": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Optional widget-specific configurations or local filter states",
+            "title": "Settings"
+          },
+          "size": {
+            "anyOf": [
+              {
+                "maxLength": 32,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": "half",
+            "description": "Grid width allocation: 'full', 'half', 'third', 'two_thirds'",
+            "title": "Size"
+          },
+          "visible": {
+            "default": true,
+            "description": "Whether this widget is rendered on the dashboard grid",
+            "title": "Visible",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "order"
+        ],
+        "title": "WidgetConfigItem",
         "type": "object"
       }
     }
@@ -27576,6 +28840,197 @@
         ]
       }
     },
+    "/api/v1/finance/postings/{posting_id}/audit": {
+      "get": {
+        "operationId": "get_posting_audit_api_v1_finance_postings__posting_id__audit_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "posting_id",
+            "required": true,
+            "schema": {
+              "title": "Posting Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/PostingAuditItem"
+                  },
+                  "title": "Response Get Posting Audit Api V1 Finance Postings  Posting Id  Audit Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Posting Audit",
+        "tags": [
+          "Finance"
+        ]
+      }
+    },
+    "/api/v1/finance/postings/{posting_id}/comments": {
+      "get": {
+        "operationId": "list_posting_comments_api_v1_finance_postings__posting_id__comments_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "posting_id",
+            "required": true,
+            "schema": {
+              "title": "Posting Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/PostingCommentRead"
+                  },
+                  "title": "Response List Posting Comments Api V1 Finance Postings  Posting Id  Comments Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Posting Comments",
+        "tags": [
+          "Finance"
+        ]
+      },
+      "post": {
+        "operationId": "create_posting_comment_api_v1_finance_postings__posting_id__comments_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "posting_id",
+            "required": true,
+            "schema": {
+              "title": "Posting Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PostingCommentCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PostingCommentRead"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create Posting Comment",
+        "tags": [
+          "Finance"
+        ]
+      }
+    },
+    "/api/v1/finance/postings/{posting_id}/comments/{comment_id}": {
+      "delete": {
+        "operationId": "delete_posting_comment_api_v1_finance_postings__posting_id__comments__comment_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "posting_id",
+            "required": true,
+            "schema": {
+              "title": "Posting Id",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "comment_id",
+            "required": true,
+            "schema": {
+              "title": "Comment Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Delete Posting Comment",
+        "tags": [
+          "Finance"
+        ]
+      }
+    },
     "/api/v1/finance/upload": {
       "post": {
         "operationId": "upload_file_api_v1_finance_upload_post",
@@ -28524,16 +29979,14 @@
     },
     "/api/v1/home/hub": {
       "get": {
-        "description": "Retorna os dados agredados para o dashboard Home 360 (Camadas: Individual e Equipe)",
+        "description": "Retorna os dados agregados para o dashboard Home 360 (Camadas: Individual e Equipe)",
         "operationId": "get_home_hub_api_v1_home_hub_get",
         "responses": {
           "200": {
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": true,
-                  "title": "Response Get Home Hub Api V1 Home Hub Get",
-                  "type": "object"
+                  "$ref": "#/components/schemas/HomeHubResponse"
                 }
               }
             },
@@ -28541,6 +29994,90 @@
           }
         },
         "summary": "Get Home Hub",
+        "tags": [
+          "Home Dashboard"
+        ]
+      }
+    },
+    "/api/v1/home/preferences": {
+      "get": {
+        "description": "Retorna as preferências de layout de widgets da Home para o usuário logado no tenant ativo.\nSe o usuário possuir layout salvo, retorna com preset='custom'.\nSe não possuir layout salvo, retorna o preset padrão recomendado para a sua role sem gravar no banco.",
+        "operationId": "get_home_preferences_api_v1_home_preferences_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserDashboardPreferenceResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Home Preferences",
+        "tags": [
+          "Home Dashboard"
+        ]
+      },
+      "put": {
+        "description": "Salva ou atualiza a customização de layout de widgets da Home para o usuário no tenant ativo.\nPersiste visibilidade, ordem e tamanho dos widgets em formato JSON.\nImplementa upsert atômico concorrente imune a IntegrityError e StaleDataError.",
+        "operationId": "update_home_preferences_api_v1_home_preferences_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UserDashboardPreferenceUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PreferenceUpdateResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Update Home Preferences",
+        "tags": [
+          "Home Dashboard"
+        ]
+      }
+    },
+    "/api/v1/home/preferences/reset": {
+      "post": {
+        "description": "Restaura as preferências da Home para o padrão recomendado pelo sistema (baseado no cargo/role do usuário).\nRemove o registro customizado do usuário atomicamente via SQL DELETE, imune a StaleDataError sob concorrência.",
+        "operationId": "reset_home_preferences_api_v1_home_preferences_reset_post",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserDashboardPreferenceResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Reset Home Preferences",
         "tags": [
           "Home Dashboard"
         ]
@@ -32368,7 +33905,8 @@
         "summary": "Serve Document",
         "tags": [
           "Purchase Operations",
-          "Purchase Operations"
+          "Purchase Operations",
+          "Purchase Operation Documents & Costs"
         ]
       }
     },
@@ -32409,7 +33947,8 @@
         "summary": "Delete Document",
         "tags": [
           "Purchase Operations",
-          "Purchase Operations"
+          "Purchase Operations",
+          "Purchase Operation Documents & Costs"
         ]
       }
     },
@@ -32510,7 +34049,8 @@
         "summary": "List Mentionable Users",
         "tags": [
           "Purchase Operations",
-          "Purchase Operations"
+          "Purchase Operations",
+          "Purchase Operation Notes & Chat"
         ]
       }
     },
@@ -32788,7 +34328,8 @@
         "summary": "Get Definitive Costs",
         "tags": [
           "Purchase Operations",
-          "Purchase Operations"
+          "Purchase Operations",
+          "Purchase Operation Documents & Costs"
         ]
       },
       "put": {
@@ -32839,7 +34380,8 @@
         "summary": "Upsert Definitive Costs",
         "tags": [
           "Purchase Operations",
-          "Purchase Operations"
+          "Purchase Operations",
+          "Purchase Operation Documents & Costs"
         ]
       }
     },
@@ -32880,7 +34422,8 @@
         "summary": "List Documents",
         "tags": [
           "Purchase Operations",
-          "Purchase Operations"
+          "Purchase Operations",
+          "Purchase Operation Documents & Costs"
         ]
       }
     },
@@ -32940,7 +34483,8 @@
         "summary": "Upload Document",
         "tags": [
           "Purchase Operations",
-          "Purchase Operations"
+          "Purchase Operations",
+          "Purchase Operation Documents & Costs"
         ]
       }
     },
@@ -32993,7 +34537,8 @@
         "summary": "Add Operation Item",
         "tags": [
           "Purchase Operations",
-          "Purchase Operations"
+          "Purchase Operations",
+          "Purchase Operation Items"
         ]
       }
     },
@@ -33048,7 +34593,8 @@
         "summary": "Delete Operation Item",
         "tags": [
           "Purchase Operations",
-          "Purchase Operations"
+          "Purchase Operations",
+          "Purchase Operation Items"
         ]
       },
       "patch": {
@@ -33108,7 +34654,8 @@
         "summary": "Update Operation Item",
         "tags": [
           "Purchase Operations",
-          "Purchase Operations"
+          "Purchase Operations",
+          "Purchase Operation Items"
         ]
       }
     },
@@ -33221,7 +34768,8 @@
         "summary": "List Notes",
         "tags": [
           "Purchase Operations",
-          "Purchase Operations"
+          "Purchase Operations",
+          "Purchase Operation Notes & Chat"
         ]
       },
       "post": {
@@ -33272,7 +34820,8 @@
         "summary": "Create Note",
         "tags": [
           "Purchase Operations",
-          "Purchase Operations"
+          "Purchase Operations",
+          "Purchase Operation Notes & Chat"
         ]
       }
     },
@@ -33315,7 +34864,8 @@
         "summary": "Get Notes Counts",
         "tags": [
           "Purchase Operations",
-          "Purchase Operations"
+          "Purchase Operations",
+          "Purchase Operation Notes & Chat"
         ]
       }
     },
@@ -33358,7 +34908,8 @@
         "summary": "Create Notes Realtime Session",
         "tags": [
           "Purchase Operations",
-          "Purchase Operations"
+          "Purchase Operations",
+          "Purchase Operation Notes & Chat"
         ]
       }
     },
@@ -33408,7 +34959,8 @@
         "summary": "Delete Note",
         "tags": [
           "Purchase Operations",
-          "Purchase Operations"
+          "Purchase Operations",
+          "Purchase Operation Notes & Chat"
         ]
       },
       "put": {
@@ -33468,7 +35020,8 @@
         "summary": "Update Note",
         "tags": [
           "Purchase Operations",
-          "Purchase Operations"
+          "Purchase Operations",
+          "Purchase Operation Notes & Chat"
         ]
       }
     },
@@ -34175,6 +35728,45 @@
         ]
       }
     },
+    "/api/v1/purchase/upload-photo": {
+      "post": {
+        "operationId": "upload_product_photo_api_v1_purchase_upload_photo_post",
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_upload_product_photo_api_v1_purchase_upload_photo_post"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Upload Product Photo",
+        "tags": [
+          "Purchases"
+        ]
+      }
+    },
     "/api/v1/reports/operations/{operation_id}/commercial-invoice": {
       "get": {
         "description": "Download: Commercial Invoice para o fornecedor (XLSX).",
@@ -34211,6 +35803,97 @@
           }
         },
         "summary": "Report Commercial Invoice",
+        "tags": [
+          "Reports"
+        ]
+      }
+    },
+    "/api/v1/reports/operations/{operation_id}/mold": {
+      "get": {
+        "description": "Download: Proforma Invoice do Molde (70%) para a fábrica de moldes (XLSX).",
+        "operationId": "report_mold_api_v1_reports_operations__operation_id__mold_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "operation_id",
+            "required": true,
+            "schema": {
+              "title": "Operation Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Report Mold",
+        "tags": [
+          "Reports"
+        ]
+      },
+      "post": {
+        "description": "Download: Proforma Invoice do Molde customizada com overrides de edição/preview (XLSX).",
+        "operationId": "report_mold_custom_api_v1_reports_operations__operation_id__mold_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "operation_id",
+            "required": true,
+            "schema": {
+              "title": "Operation Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": true,
+                "title": "Overrides",
+                "type": "object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Report Mold Custom",
         "tags": [
           "Reports"
         ]
@@ -34293,6 +35976,56 @@
           }
         },
         "summary": "Report Proforma",
+        "tags": [
+          "Reports"
+        ]
+      },
+      "post": {
+        "description": "Download: Proforma Invoice customizada com overrides de edição/preview (XLSX).",
+        "operationId": "report_proforma_custom_api_v1_reports_operations__operation_id__proforma_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "operation_id",
+            "required": true,
+            "schema": {
+              "title": "Operation Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": true,
+                "title": "Overrides",
+                "type": "object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Report Proforma Custom",
         "tags": [
           "Reports"
         ]
@@ -35266,6 +36999,76 @@
         ]
       }
     },
+    "/api/v1/sales/analytics/retrospective": {
+      "get": {
+        "description": "Retorna o fechamento mensal e retrospectiva interativa com mapa de calor de vendas e pódio de produtos.",
+        "operationId": "get_monthly_retrospective_api_v1_sales_analytics_retrospective_get",
+        "parameters": [
+          {
+            "description": "Ano alvo (ex: 2026)",
+            "in": "query",
+            "name": "year",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Ano alvo (ex: 2026)",
+              "title": "Year"
+            }
+          },
+          {
+            "description": "Mês alvo (1 a 12)",
+            "in": "query",
+            "name": "month",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Mês alvo (1 a 12)",
+              "title": "Month"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MonthlyRetrospectiveResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Monthly Retrospective",
+        "tags": [
+          "Sales"
+        ]
+      }
+    },
     "/api/v1/sales/analytics/top-products": {
       "get": {
         "description": "Retorna Top N produtos (Pareto) agregados do banco local.",
@@ -35314,6 +37117,54 @@
               ],
               "title": "End Date"
             }
+          },
+          {
+            "in": "query",
+            "name": "product_search",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Product Search"
+            }
+          },
+          {
+            "in": "query",
+            "name": "channel",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Channel"
+            }
+          },
+          {
+            "in": "query",
+            "name": "channels",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Channels"
+            }
           }
         ],
         "responses": {
@@ -35350,7 +37201,7 @@
     },
     "/api/v1/sales/dashboard": {
       "get": {
-        "description": "Retorna KPIs e métricas do Dashboard de Vendas com suporte a multi-período unificado.",
+        "description": "Retorna KPIs e métricas do Dashboard de Vendas com suporte a multi-período unificado e filtro por produto e canal.",
         "operationId": "get_sales_dashboard_api_v1_sales_dashboard_get",
         "parameters": [
           {
@@ -35385,6 +37236,60 @@
                 }
               ],
               "title": "End Date"
+            }
+          },
+          {
+            "description": "Filtro de busca por nome ou SKU do produto para recalcular o dashboard",
+            "in": "query",
+            "name": "product_search",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Filtro de busca por nome ou SKU do produto para recalcular o dashboard",
+              "title": "Product Search"
+            }
+          },
+          {
+            "description": "Filtro por canal de venda (ex: TIKTOK, SHOPEE, MERCADO LIVRE)",
+            "in": "query",
+            "name": "channel",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Filtro por canal de venda (ex: TIKTOK, SHOPEE, MERCADO LIVRE)",
+              "title": "Channel"
+            }
+          },
+          {
+            "description": "Filtro por múltiplos canais de venda separados por vírgula (ex: TIKTOK,SHOPEE)",
+            "in": "query",
+            "name": "channels",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Filtro por múltiplos canais de venda separados por vírgula (ex: TIKTOK,SHOPEE)",
+              "title": "Channels"
             }
           },
           {
@@ -36984,6 +38889,91 @@
         "summary": "Calculate Shipping",
         "tags": [
           "Shipping"
+        ]
+      }
+    },
+    "/api/v1/sync/jobs": {
+      "get": {
+        "description": "List recent background sync jobs for the active company.",
+        "operationId": "list_sync_jobs_api_v1_sync_jobs_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 20,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Sync Jobs",
+        "tags": [
+          "Sales Sync"
+        ]
+      }
+    },
+    "/api/v1/sync/jobs/{job_id}": {
+      "get": {
+        "description": "Get real-time execution status of a specific background sync job.",
+        "operationId": "get_sync_job_status_api_v1_sync_jobs__job_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "job_id",
+            "required": true,
+            "schema": {
+              "title": "Job Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Sync Job Status",
+        "tags": [
+          "Sales Sync"
         ]
       }
     },
