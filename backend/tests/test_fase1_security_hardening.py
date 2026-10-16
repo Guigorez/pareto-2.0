@@ -146,3 +146,37 @@ async def test_company_middleware_handles_cached_none_company():
     response = await middleware.dispatch(request, dummy_call_next)
     assert response.status_code == 403
 
+
+@pytest.mark.anyio
+async def test_company_middleware_allows_auth_me_companies_without_company():
+    """Ensure /api/v1/auth/me/companies is never blocked by CompanyMiddleware when company is not selected."""
+    from app.core.auth_middleware import _company_auth_cache, CompanyMiddleware
+    import time
+    from starlette.requests import Request
+    from starlette.responses import JSONResponse
+
+    test_user_id = "test_user_no_company"
+    test_slug = "none-selected"
+    _company_auth_cache[f"{test_user_id}:{test_slug}"] = (time.time(), None)
+    _company_auth_cache[f"dev_user_fixed_id:{test_slug}"] = (time.time(), None)
+
+    scope = {
+        "type": "http",
+        "method": "GET",
+        "path": "/api/v1/auth/me/companies",
+        "headers": [
+            (b"x-company-slug", test_slug.encode()),
+        ],
+    }
+    request = Request(scope)
+    request.state.user = {"id": test_user_id, "is_superuser": False, "role": "user"}
+
+    middleware = CompanyMiddleware(app=None)
+
+    async def dummy_call_next(req):
+        return JSONResponse({"status": "allowed"})
+
+    response = await middleware.dispatch(request, dummy_call_next)
+    assert response.status_code == 200
+
+

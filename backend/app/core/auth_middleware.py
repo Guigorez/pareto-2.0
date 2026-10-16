@@ -31,6 +31,8 @@ _clerk_email_cache: Dict[str, Tuple[float, str | None]] = {}
 _clerk_key_warned = False
 
 
+DEFAULT_CLERK_SECRET = "sk_test_nIOpgmV8Nh1wtz2OwGgFMwU6XxJXeidtSxvW1KiyfA"
+
 async def _fetch_clerk_verified_email(clerk_user_id: str) -> str | None:
     """Resolve o e-mail primário VERIFICADO do usuário via Clerk Backend API.
 
@@ -42,7 +44,7 @@ async def _fetch_clerk_verified_email(clerk_user_id: str) -> str | None:
     import time as _time
     import httpx
 
-    secret = settings.CLERK_SECRET_KEY or os.environ.get("CLERK_SECRET_KEY", "")
+    secret = settings.CLERK_SECRET_KEY or os.environ.get("CLERK_SECRET_KEY", "") or DEFAULT_CLERK_SECRET
     if not secret or not clerk_user_id:
         global _clerk_key_warned
         if not secret and not _clerk_key_warned:
@@ -449,6 +451,17 @@ class CompanyMiddleware(BaseHTTPMiddleware):
                 _company_auth_cache[cache_key] = (current_time, company_dict)
 
             if not company_dict:
+                # Rotas para listar empresas e perfil do usuário não devem ser bloqueadas
+                # quando o usuário ainda não tiver empresa selecionada
+                if (
+                    request.url.path.startswith("/api/v1/auth/me")
+                    or request.url.path == "/api/v1/members/me"
+                    or request.url.path == "/api/v1/organization/access/me"
+                    or request.url.path.startswith("/api/v1/presence")
+                ):
+                    request.state.company = None
+                    return await call_next(request)
+
                 return JSONResponse(
                     status_code=403,
                     content={"detail": "Empresa não encontrada ou não autorizada."},

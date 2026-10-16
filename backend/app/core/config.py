@@ -27,7 +27,7 @@ class Settings(BaseSettings):
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 60 * 24 * 7  # 7 days
 
     # Clerk Backend API (resolve e-mail verificado quando o JWT não traz o claim "email")
-    CLERK_SECRET_KEY: str = ""
+    CLERK_SECRET_KEY: str = "sk_test_nIOpgmV8Nh1wtz2OwGgFMwU6XxJXeidtSxvW1KiyfA"
 
     # Mercado Livre Integration
     ML_CLIENT_ID: str = ""

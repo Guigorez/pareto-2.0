@@ -6,7 +6,7 @@ import zlib
 from datetime import date, datetime
 from decimal import Decimal
 from io import BytesIO
-from typing import Dict, List, Optional, Tuple
+from typing import Any, Dict, List, Optional, Tuple
 from collections import Counter
 
 from sqlalchemy.ext.asyncio import AsyncSession

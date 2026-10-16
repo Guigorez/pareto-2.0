@@ -31,26 +31,65 @@ const api = axios.create({
     withCredentials: true,
 })
 
+type TokenProvider = () => Promise<string | null>;
+type EmailProvider = () => string | null | undefined;
+
+let customTokenProvider: TokenProvider | null = null;
+let customEmailProvider: EmailProvider | null = null;
+
+export function setApiAuthProviders(
+    getToken: TokenProvider,
+    getEmail?: EmailProvider
+) {
+    customTokenProvider = getToken;
+    customEmailProvider = getEmail || null;
+}
+
 api.interceptors.request.use(async (config) => {
     const companySlug = Cookies.get('pareto_company_slug');
-    if (companySlug) {
+    if (companySlug && !config.headers['X-Company-Slug']) {
         config.headers['X-Company-Slug'] = companySlug;
     }
 
+    // 1. Prioritize registered React auth provider (direct from useAuth/useUser)
+    if (customTokenProvider && !config.headers['Authorization']) {
+        try {
+            const token = await customTokenProvider();
+            if (token) {
+                config.headers['Authorization'] = `Bearer ${token}`;
+            }
+        } catch (e) {
+            console.error("[API] Failed to get Clerk token from provider", e);
+        }
+    }
+    if (customEmailProvider && !config.headers['X-User-Email']) {
+        try {
+            const email = customEmailProvider();
+            if (email) {
+                config.headers['X-User-Email'] = email;
+            }
+        } catch (e) {
+            console.error("[API] Failed to get email from provider", e);
+        }
+    }
+
+    // 2. Fallback to window.Clerk if available
     if (typeof window !== 'undefined') {
         const clerk = (window as ClerkWindow).Clerk;
-        if (clerk && clerk.session) {
-            try {
-                const token = await clerk.session.getToken();
-                if (token) {
-                    config.headers['Authorization'] = `Bearer ${token}`;
+        if (clerk) {
+            if (!config.headers['Authorization'] && clerk.session) {
+                try {
+                    const token = await clerk.session.getToken();
+                    if (token) {
+                        config.headers['Authorization'] = `Bearer ${token}`;
+                    }
+                } catch (e) {
+                    console.error("[API] Failed to get Clerk token from window", e);
                 }
-                if (clerk.user) {
-                    const email = clerk.user.primaryEmailAddress?.emailAddress;
-                    if (email) config.headers['X-User-Email'] = email;
-                }
-            } catch (e) {
-                console.error("Failed to get Clerk token", e);
+            }
+            if (!config.headers['X-User-Email'] && clerk.user) {
+                const email = clerk.user.primaryEmailAddress?.emailAddress;
+                if (email) config.headers['X-User-Email'] = email;
             }
         }
     }

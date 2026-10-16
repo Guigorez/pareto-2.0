@@ -4,7 +4,7 @@ import { createContext, useCallback, useContext, useMemo, useEffect, useRef, use
 import { useUser, useClerk, useAuth } from '@clerk/nextjs'
 import { toast } from 'sonner'
 import Cookies from 'js-cookie'
-import api from '@/services/api'
+import api, { setApiAuthProviders } from '@/services/api'
 
 type UserRole = 'admin' | 'supervisor' | 'user' | 'gerente'
 
@@ -93,6 +93,15 @@ export function UserProvider({ children }: { children: React.ReactNode }) {
   const [dbUser, setDbUser] = useState<DbUser | null>(null);
 
   const isLoading = !isClerkLoaded;
+
+  useEffect(() => {
+    if (isClerkLoaded) {
+      setApiAuthProviders(
+        () => getTokenRef.current(),
+        () => user?.primaryEmailAddress?.emailAddress
+      );
+    }
+  }, [isClerkLoaded, user]);
 
   // Domain restriction check
   useEffect(() => {
@@ -248,7 +257,11 @@ export function UserProvider({ children }: { children: React.ReactNode }) {
 
     const fetchCompanies = async () => {
       try {
-        const response = await api.get("/auth/me/companies");
+        const token = await getTokenRef.current();
+        const headers: Record<string, string> = {};
+        if (token) headers['Authorization'] = `Bearer ${token}`;
+        if (userEmail) headers['X-User-Email'] = userEmail;
+        const response = await api.get("/auth/me/companies", { headers });
         const fetchedCompanies = response.data;
         if (cancelled) return;
         setCompanies(fetchedCompanies);
