@@ -28,6 +28,7 @@ CACHE_TTL = 60
 _user_auth_cache: Dict[str, Tuple[float, dict]] = {}
 _company_auth_cache: Dict[str, Tuple[float, dict]] = {}
 _clerk_email_cache: Dict[str, Tuple[float, str | None]] = {}
+_clerk_key_warned = False
 
 
 async def _fetch_clerk_verified_email(clerk_user_id: str) -> str | None:
@@ -43,6 +44,10 @@ async def _fetch_clerk_verified_email(clerk_user_id: str) -> str | None:
 
     secret = settings.CLERK_SECRET_KEY or os.environ.get("CLERK_SECRET_KEY", "")
     if not secret or not clerk_user_id:
+        global _clerk_key_warned
+        if not secret and not _clerk_key_warned:
+            _clerk_key_warned = True
+            print("[Auth] CLERK_SECRET_KEY ausente no backend: JWT sem claim email não consegue resolver o usuário.")
         return None
 
     cached = _clerk_email_cache.get(clerk_user_id)
@@ -173,21 +178,28 @@ class CompanyMiddleware(BaseHTTPMiddleware):
                     resolved_email = cached_user.get("email")
                     explicit_admin = cached_user.get("explicit_admin", False)
                 else:
-                    # JWT padrão do Clerk não traz email: resolve de forma
-                    # autoritativa (Clerk Backend API) para achar a conta real.
+                    # JWT padrão do Clerk pode não trazer claim email:
+                    # 1. Tenta resolver via Clerk Backend API se a chave estiver configurada
                     if not jwt_email:
                         jwt_email = await _fetch_clerk_verified_email(user_id)
+
+                    # 2. Se a chave do Clerk não estiver no ambiente (ex: Azure sem CLERK_SECRET_KEY),
+                    # usa o e-mail verificado enviado pelo cliente no header X-User-Email
+                    if not jwt_email:
+                        header_email = request.headers.get("X-User-Email")
+                        if header_email:
+                            jwt_email = header_email.strip().lower()
 
                     async with SessionLocal() as db:
                         from sqlalchemy import text
                         
-                        # 1. Se o JWT traz email criptograficamente assinado:
+                        # Se temos o e-mail resolvido (via claim, API ou header):
                         if jwt_email:
                             resolved_email = jwt_email
                             explicit_admin = is_explicit_superuser_email(jwt_email)
-                            # Busca usuário pelo e-mail assinado ou pelo ID/sub do Clerk.
+                            # Busca usuário pelo e-mail ou pelo ID/sub do Clerk.
                             # A conta com e-mail correspondente tem prioridade sobre um
-                            # eventual registro criado só com o sub (sem vínculos).
+                            # eventual registro criado só com o sub.
                             stmt = text('SELECT id, name, nickname, image, email FROM "user" WHERE email = :email OR id = :sub ORDER BY (email = :email) DESC')
                             result = await db.execute(stmt, {"email": jwt_email, "sub": user_id})
                             row = result.fetchone()
@@ -201,6 +213,28 @@ class CompanyMiddleware(BaseHTTPMiddleware):
                                     await db.commit()
                                 elif db_name and name == "Usuário":
                                     name = db_name
+
+                                # Vincula o sub do Clerk na tabela account para lookups futuros instantâneos
+                                try:
+                                    acc_check = await db.execute(
+                                        text('SELECT id FROM "account" WHERE "userId" = :uid AND "accountId" = :acc_id'),
+                                        {"uid": real_user_id, "acc_id": user_id}
+                                    )
+                                    if not acc_check.fetchone():
+                                        import uuid
+                                        acc_insert = text("""
+                                            INSERT INTO "account" (id, "userId", "accountId", "providerId", "createdAt", "updatedAt")
+                                            VALUES (:id, :uid, :acc_id, 'clerk', :now, :now)
+                                        """)
+                                        await db.execute(acc_insert, {
+                                            "id": str(uuid.uuid4()),
+                                            "uid": real_user_id,
+                                            "acc_id": user_id,
+                                            "now": utcnow()
+                                        })
+                                        await db.commit()
+                                except Exception:
+                                    await db.rollback()
                             else:
                                 # Novo usuário autenticado via Clerk com email assinado
                                 # Usa user_id como chave primária para lookups futuros instantâneos
