@@ -10,6 +10,11 @@ from typing import Optional
 
 import pandas as pd
 
+try:
+    import polars as pl
+except ImportError:
+    pl = None  # type: ignore
+
 warnings.filterwarnings("ignore")
 
 MESES_MAPA = {
@@ -166,12 +171,12 @@ class MarketplaceProcessor(ABC):
     @staticmethod
     def _read_excel_bytes(file_bytes: bytes, header: int = 0, engine: str = "openpyxl") -> Optional[pd.DataFrame]:
         # Fast path com Polars (fastexcel / calamine em Rust): 10x-50x mais rápido com fração de RAM
-        try:
-            import polars as pl
-            pldf = pl.read_excel(io.BytesIO(file_bytes), read_options={"header_row": header})
-            return pldf.to_pandas()
-        except Exception:
-            pass
+        if pl is not None:
+            try:
+                pldf = pl.read_excel(io.BytesIO(file_bytes), read_options={"header_row": header})
+                return pldf.to_pandas()
+            except Exception:
+                pass
 
         # Fallback legado seguro com pandas/openpyxl/xlrd
         try:
@@ -191,9 +196,8 @@ class MarketplaceProcessor(ABC):
         sep: Optional[str] = None,
     ) -> Optional[pd.DataFrame]:
         # Fast path com Polars (Rust multithreaded SIMD CSV parser)
-        if sep is not None:
+        if pl is not None and sep is not None:
             try:
-                import polars as pl
                 pldf = pl.read_csv(
                     io.BytesIO(file_bytes),
                     separator=sep,

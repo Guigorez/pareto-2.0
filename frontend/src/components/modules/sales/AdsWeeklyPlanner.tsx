@@ -1,7 +1,7 @@
 'use client'
 import { useEffect, useMemo, useState, useRef, useCallback } from 'react'
 import { Calendar, Check, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, ChevronsUpDown, Loader2, Pencil, Search, Trash2, Store, Plus, X } from 'lucide-react'
-import ExcelJS from 'exceljs'
+import type * as ExcelJSType from 'exceljs'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
@@ -124,8 +124,12 @@ export function AdsWeeklyPlanner() {
       .map((group) => ({
       ...group,
       marketplaces: [...group.marketplaces].sort((a, b) => formatMarketplaceLabel(a.marketplace ?? a.channel).localeCompare(formatMarketplaceLabel(b.marketplace ?? b.channel), 'pt-BR')),
-      weekly_acos: group._adsRevenue > 0 ? (group.weekly_spent / group._adsRevenue) * 100 : undefined,
-      weekly_tacos: group._totalRevenue > 0 ? (group.weekly_spent / group._totalRevenue) * 100 : undefined
+      weekly_acos: group.marketplaces.length === 1
+        ? (group.marketplaces[0].weekly_acos ?? undefined)
+        : (group._adsRevenue > 0 ? (group.weekly_spent / group._adsRevenue) * 100 : undefined),
+      weekly_tacos: group.marketplaces.length === 1
+        ? (group.marketplaces[0].weekly_tacos ?? undefined)
+        : (group._totalRevenue > 0 ? (group.weekly_spent / group._totalRevenue) * 100 : undefined)
     }))
   }, [filteredGrid, catalogMap])
 
@@ -187,8 +191,8 @@ export function AdsWeeklyPlanner() {
           usage: gp.weekly_budget > 0 ? ((gp.weekly_spent || 0) / gp.weekly_budget) * 100 : 0,
           ads: gp.total_orders_with_ads || 0,
           total: gp.total_orders || 0,
-          acos_week: gp.weekly_acos || 0,
-          tacos_week: gp.weekly_tacos || 0,
+          acos_week: gp.weekly_acos ?? null,
+          tacos_week: gp.weekly_tacos ?? null,
           isExpanded,
           originalRow: gp,
       });
@@ -206,8 +210,8 @@ export function AdsWeeklyPlanner() {
             usage: 0,
             ads: 0,
             total: 0,
-            acos_week: 0,
-            tacos_week: 0,
+            acos_week: null,
+            tacos_week: null,
             isDailyRowContainer: true,
             originalRow: gp
          });
@@ -501,15 +505,16 @@ export function AdsWeeklyPlanner() {
   const handleExportExcel = async (returnBase64: boolean = false) => {
     const activeData = filteredGrid;
     if (activeData.length === 0) return toast.error('Nao ha dados para exportar');
+    const ExcelJS = (await import('exceljs')).default;
     const workbook = new ExcelJS.Workbook();
 
-    const darkBg: ExcelJS.FillPattern = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF0F172A' } };
-    const whiteBold: Partial<ExcelJS.Font> = { color: { argb: 'FFFFFFFF' }, bold: true, size: 11 };
-    const summaryBg: ExcelJS.FillPattern = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFE2E8F0' } };
-    const accentBg: ExcelJS.FillPattern = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF1E293B' } };
-    const greenBg: ExcelJS.FillPattern = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF86EFAC' } };
-    const yellowBg: ExcelJS.FillPattern = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFDE68A' } };
-    const redBg: ExcelJS.FillPattern = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFCA5A5' } };
+    const darkBg: ExcelJSType.FillPattern = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF0F172A' } };
+    const whiteBold: Partial<ExcelJSType.Font> = { color: { argb: 'FFFFFFFF' }, bold: true, size: 11 };
+    const summaryBg: ExcelJSType.FillPattern = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFE2E8F0' } };
+    const accentBg: ExcelJSType.FillPattern = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF1E293B' } };
+    const greenBg: ExcelJSType.FillPattern = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF86EFAC' } };
+    const yellowBg: ExcelJSType.FillPattern = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFDE68A' } };
+    const redBg: ExcelJSType.FillPattern = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFCA5A5' } };
 
     const DAYS_FULL = ['Segunda-feira', 'Terça-feira', 'Quarta-feira', 'Quinta-feira', 'Sexta-feira', 'Sábado', 'Domingo'];
     const refRow = activeData[0];
@@ -655,7 +660,7 @@ export function AdsWeeklyPlanner() {
         
         const bg = pIdx % 2 === 0 ? 'FFF8FAFC' : 'FFF1F5F9';
         for (let c = 1; c <= 7; c++) {
-          if (!dr.getCell(c).fill || (dr.getCell(c).fill as ExcelJS.FillPattern).fgColor === undefined) {
+          if (!dr.getCell(c).fill || (dr.getCell(c).fill as ExcelJSType.FillPattern).fgColor === undefined) {
             dr.getCell(c).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: bg } };
           }
           if (c >= 2) dr.getCell(c).alignment = { horizontal: 'center' };
@@ -694,7 +699,7 @@ export function AdsWeeklyPlanner() {
         else if (wAvgTacos != null) dr.getCell(weeklyStartCol + 6).fill = redBg;
 
         for (let c = weeklyStartCol; c <= weeklyStartCol + 6; c++) {
-          if (!dr.getCell(c).fill || (dr.getCell(c).fill as ExcelJS.FillPattern).fgColor === undefined) {
+          if (!dr.getCell(c).fill || (dr.getCell(c).fill as ExcelJSType.FillPattern).fgColor === undefined) {
             dr.getCell(c).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: bg } };
           }
           if (c >= weeklyStartCol + 1) dr.getCell(c).alignment = { horizontal: 'center' };

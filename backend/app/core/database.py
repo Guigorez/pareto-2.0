@@ -11,6 +11,7 @@ Architecture:
 - ERP DB: SQL Server (read-only) via ConnectorX -> Polars DataFrame
 """
 
+import os
 from typing import AsyncGenerator, Optional, Union
 from urllib.parse import quote_plus
 
@@ -84,15 +85,28 @@ else:
     _engine_kwargs = {
         "echo": False,
         "pool_pre_ping": True,
+        "pool_size": 5,
+        "max_overflow": 10,
+        "pool_recycle": 300,
     }
     _connect_args = {"statement_cache_size": 0}
     if _needs_ssl():
+        import os
         import ssl
         ssl_ctx = ssl.create_default_context()
-        ssl_ctx.check_hostname = False
-        ssl_ctx.verify_mode = ssl.CERT_NONE
+        verify_none = os.getenv("DB_SSL_VERIFY_NONE", "").lower() in ("1", "true", "yes")
+        if verify_none:
+            ssl_ctx.check_hostname = False
+            ssl_ctx.verify_mode = ssl.CERT_NONE
+            print("[DATABASE] Connecting to PostgreSQL (SSL enabled, unverified fallback)")
+        else:
+            try:
+                import certifi
+                ssl_ctx.load_verify_locations(cafile=certifi.where())
+            except Exception:
+                pass
+            print("[DATABASE] Connecting to PostgreSQL (SSL verified)")
         _connect_args["ssl"] = ssl_ctx
-        print(f"[DATABASE] Connecting to PostgreSQL (SSL enabled)")
     else:
         print(f"[DATABASE] Connecting to PostgreSQL")
     _engine_kwargs["connect_args"] = _connect_args
@@ -132,9 +146,9 @@ async def get_tenant_session(schema_name: str) -> AsyncGenerator[AsyncSession, N
     """
     async with async_session_factory() as session:
         try:
-            if settings.DATABASE_URL.startswith("postgresql"):
+            if settings.DATABASE_URL.startswith("postgresql") and schema_name and schema_name != "public":
                 from sqlalchemy import text
-                # Set the search path to the company's schema and public
+                # Set the search path to the company's dedicated schema and public fallback
                 await session.execute(text(f"SET search_path TO {schema_name}, public"))
             else:
                 # SQLite fallback (no true schema separation)
@@ -198,250 +212,53 @@ def register_sqlmodel_metadata() -> None:
     import app.modules.home.models  # noqa: F401
 
     import app.core.company  # noqa: F401
+    import app.core.jobs  # noqa: F401
 
 
 async def init_db():
     """
-    Initialize database tables.
-    Called on application startup.
+    Initialize database connection and essential startup capabilities.
+    Heavy schema alterations are offloaded to app.core.migrate_schema to guarantee <1s boot times.
+    Set RUN_SCHEMA_SYNC_ON_STARTUP=true to run complete DDL synchronization on boot.
     """
-    # Import SQLModel models to register them with metadata
-    from sqlmodel import SQLModel
+    from sqlmodel import SQLModel, select
+    from sqlalchemy import text
+    from app.core.company import Company, UserCompany
+    from app.modules.organization.capabilities import ensure_default_capabilities
 
     register_sqlmodel_metadata()
 
-    from app.modules.config.models import AppConfig
-
-    from sqlalchemy import text
-
-
+    # 1. Test database connectivity and ensure base tables exist
     async with async_engine.begin() as conn:
-        try:
-            current_alembic_revision = (
-                await conn.execute(
-                    text("SELECT version_num FROM alembic_version LIMIT 1")
-                )
-            ).scalar_one_or_none()
-        except Exception:
-            # Legacy databases created before Alembic are still supported by
-            # the startup fallback until they are baselined explicitly.
-            current_alembic_revision = None
-
-        use_legacy_schema_sync = (
-            current_alembic_revision != LEGACY_SCHEMA_MIGRATION_REVISION
-        )
-
-        # Create SQLModel tables (registered above) in the public schema
-        if use_legacy_schema_sync and settings.DATABASE_URL.startswith("postgresql"):
-            await conn.execute(text("SET search_path TO public"))
+        await conn.execute(text("SELECT 1"))
         await conn.run_sync(SQLModel.metadata.create_all)
 
-        # PostgreSQL inline migrations — ADD COLUMN IF NOT EXISTS is idempotent
-        if settings.DATABASE_URL.startswith("postgresql"):
-            pg_sales_cols = [
-                ("real_freight", "DOUBLE PRECISION"),
-                ("marketplace_order_id", "TEXT"),
-                ("consolidated_at", "TIMESTAMP"),
-            ]
-            for col, col_type in pg_sales_cols:
-                await conn.execute(text(
-                    f"ALTER TABLE sales ADD COLUMN IF NOT EXISTS {col} {col_type}"
-                ))
-            # sale_items table is created by create_all above; ensure FK index exists
-            await conn.execute(text(
-                "CREATE INDEX IF NOT EXISTS ix_sale_items_sale_id ON sale_items (sale_id)"
-            ))
-            await conn.execute(text(
-                "CREATE INDEX IF NOT EXISTS ix_sale_items_company_id ON sale_items (company_id)"
-            ))
-            # Normalize trailing spaces in channel (one-time, idempotent)
-            await conn.execute(text(
-                "UPDATE sales SET channel = TRIM(channel) WHERE channel != TRIM(channel)"
-            ))
-            await conn.execute(text(
-                "ALTER TABLE ad_spend ADD COLUMN IF NOT EXISTS ads_consolidated_at TIMESTAMP"
-            ))
-            await conn.execute(text(
-                "ALTER TABLE ad_spend ADD COLUMN IF NOT EXISTS ads_group_id INTEGER"
-            ))
-            await conn.execute(text(
-                "ALTER TABLE ad_spend ADD COLUMN IF NOT EXISTS add_to_cart INTEGER DEFAULT 0"
-            ))
-            await conn.execute(text(
-                "ALTER TABLE ads_plans ADD COLUMN IF NOT EXISTS ads_group_id INTEGER"
-            ))
-            await conn.execute(text(
-                "ALTER TABLE ads_daily_snapshots ADD COLUMN IF NOT EXISTS ads_group_id INTEGER"
-            ))
-            await conn.execute(text(
-                "ALTER TABLE ads_allocation_audit ADD COLUMN IF NOT EXISTS ads_group_id INTEGER"
-            ))
-            await conn.execute(text(
-                "ALTER TABLE product_profiles ADD COLUMN IF NOT EXISTS is_hidden BOOLEAN DEFAULT FALSE"
-            ))
-            await conn.execute(text(
-                "ALTER TABLE product_profiles ADD COLUMN IF NOT EXISTS cost_price DOUBLE PRECISION"
-            ))
-            await conn.execute(text(
-                "ALTER TABLE product_profiles ADD COLUMN IF NOT EXISTS shopee_product_id VARCHAR(255)"
-            ))
-            
-            # PurchaseItemVariant columns
-            await conn.execute(text(
-                "ALTER TABLE purchase_item_variant ADD COLUMN IF NOT EXISTS margin_no_difal DOUBLE PRECISION DEFAULT 0.0"
-            ))
-            await conn.execute(text(
-                "ALTER TABLE purchase_item_variant ADD COLUMN IF NOT EXISTS margin_no_difal_percent DOUBLE PRECISION DEFAULT 0.0"
-            ))
-            await conn.execute(text(
-                "ALTER TABLE purchase_item_variant ADD COLUMN IF NOT EXISTS sku TEXT"
-            ))
-            
-            await conn.execute(text(
-                "ALTER TABLE purchase_definitive_cost ADD COLUMN IF NOT EXISTS dynamic_costs JSONB DEFAULT '{}'::jsonb"
-            ))
-            # Task boards were introduced after some databases had already
-            # been created by SQLModel. Keep startup compatible until the
-            # Alembic revision is applied in every environment.
-            await conn.execute(text(
-                "ALTER TABLE tasks ADD COLUMN IF NOT EXISTS board_id INTEGER"
-            ))
-            await conn.execute(text(
-                "CREATE INDEX IF NOT EXISTS ix_tasks_board_id ON tasks (board_id)"
-            ))
-            
-            print("[DB INIT] PostgreSQL sale_items + sales columns ensured.")
+    # 2. Check if heavy schema sync is requested explicitly
+    run_sync_on_boot = os.getenv("RUN_SCHEMA_SYNC_ON_STARTUP", "").lower() in ("1", "true", "yes")
+    if run_sync_on_boot:
+        from app.core.migrate_schema import run_schema_sync
+        await run_schema_sync()
+        return
 
-        if use_legacy_schema_sync and settings.DATABASE_URL.startswith("sqlite:///"):
-            # Ensure essential columns for core tables if they were created before being SQLModel managed
-            # (Keeping only high-risk legacy migrations if any, but clean SQLModel usually handles this)
-            try:
-                await conn.execute(text("ALTER TABLE financial_postings ADD COLUMN competence_date DATE"))
-            except Exception:
-                pass
-            try:
-                await conn.execute(text("ALTER TABLE ad_spend ADD COLUMN ads_consolidated_at DATETIME"))
-            except Exception:
-                pass
-            try:
-                await conn.execute(text("ALTER TABLE ad_spend ADD COLUMN ads_group_id INTEGER"))
-            except Exception:
-                pass
-            try:
-                await conn.execute(text("ALTER TABLE ad_spend ADD COLUMN add_to_cart INTEGER DEFAULT 0"))
-            except Exception:
-                pass
-            try:
-                await conn.execute(text("ALTER TABLE ads_plans ADD COLUMN ads_group_id INTEGER"))
-            except Exception:
-                pass
-            try:
-                await conn.execute(text("ALTER TABLE ads_daily_snapshots ADD COLUMN ads_group_id INTEGER"))
-            except Exception:
-                pass
-            try:
-                await conn.execute(text("ALTER TABLE ads_allocation_audit ADD COLUMN ads_group_id INTEGER"))
-            except Exception:
-                pass
-            try:
-                await conn.execute(text("ALTER TABLE product_profiles ADD COLUMN is_hidden BOOLEAN DEFAULT FALSE"))
-            except Exception:
-                pass
-            try:
-                await conn.execute(text("ALTER TABLE product_profiles ADD COLUMN cost_price DOUBLE PRECISION"))
-            except Exception:
-                pass
-            try:
-                await conn.execute(text("ALTER TABLE product_profiles ADD COLUMN shopee_product_id VARCHAR(255)"))
-            except Exception:
-                pass
-            try:
-                await conn.execute(text("ALTER TABLE ads_product_groups ADD COLUMN shopee_product_id VARCHAR(255)"))
-            except Exception:
-                pass
-            
-            try:
-                await conn.execute(text("ALTER TABLE purchase_item_variant ADD COLUMN margin_no_difal DOUBLE PRECISION DEFAULT 0.0"))
-            except Exception:
-                pass
-            
-            try:
-                await conn.execute(text("ALTER TABLE purchase_item_variant ADD COLUMN margin_no_difal_percent DOUBLE PRECISION DEFAULT 0.0"))
-            except Exception:
-                pass
-            
-            try:
-                await conn.execute(text("ALTER TABLE purchase_item_variant ADD COLUMN sku TEXT"))
-            except Exception:
-                pass
-                
-            try:
-                await conn.execute(text("ALTER TABLE purchase_definitive_cost ADD COLUMN dynamic_costs JSON DEFAULT '{}'"))
-            except Exception:
-                pass
-
-            try:
-                await conn.execute(text("ALTER TABLE tasks ADD COLUMN board_id INTEGER"))
-            except Exception:
-                pass
-            try:
-                await conn.execute(text("CREATE INDEX IF NOT EXISTS ix_tasks_board_id ON tasks (board_id)"))
-            except Exception:
-                pass
-            try:
-                await conn.execute(text('ALTER TABLE "user" ADD COLUMN IF NOT EXISTS is_active BOOLEAN DEFAULT TRUE'))
-            except Exception:
-                pass
-
-        if settings.DATABASE_URL.startswith("sqlite"):
-            await conn.execute(text("""
-                CREATE TABLE IF NOT EXISTS "user" (
-                    id TEXT PRIMARY KEY,
-                    name TEXT,
-                    email TEXT UNIQUE,
-                    "emailVerified" BOOLEAN,
-                    "createdAt" DATETIME,
-                    "updatedAt" DATETIME,
-                    role_id INTEGER,
-                    image TEXT,
-                    nickname TEXT,
-                    is_active BOOLEAN DEFAULT 1
-                )
-            """))
-
-
-    # Seed Initial Config and ensure company schemas are updated
+    # 3. Fast-path: ensure capability catalog is present and default company exists
     async with async_session_factory() as session:
-        from sqlmodel import select
-        from app.core.company import Company, UserCompany
-        from app.modules.organization.capabilities import ensure_default_capabilities
-        import os
-        
-        # Get all companies
-        companies_stmt = select(Company).where(Company.is_active == True)
-        companies_res = await session.execute(companies_stmt)
-        active_companies = list(companies_res.scalars().all())
+        await ensure_default_capabilities(session)
 
-        if not active_companies:
-            print("[DB INIT] No active companies found. Creating default AnimoShop company...")
+        # Ensure default company if clean database
+        companies_stmt = select(Company.id).where(Company.is_active == True).limit(1)
+        res = await session.execute(companies_stmt)
+        if not res.scalar_one_or_none():
             default_company = Company(
                 id=1,
                 slug="animoshop",
-                name="AnimoShop Dev",
+                name="AnimoShop",
                 trading_name="AnimoShop",
-                erp_server=os.getenv("DB_SERVER") or "localhost",
-                erp_database=os.getenv("DB_NAME") or "PAR_ANIMOSHOP",
-                erp_user=os.getenv("DB_USER") or "sa",
-                erp_password=os.getenv("DB_PASSWORD") or "",
-                erp_driver=os.getenv("DB_DRIVER", "SQL Server"),
-                schema_name="company_animoshop",
+                schema_name="public",
                 is_active=True
             )
             session.add(default_company)
             await session.commit()
-            active_companies = [default_company]
 
-            # Ensure default user_companies mapping exists
             user_company_link = UserCompany(
                 user_id="dev_user_fixed_id",
                 company_id=1,
@@ -451,76 +268,6 @@ async def init_db():
             session.add(user_company_link)
             await session.commit()
 
-        # Keep the capability catalog available for the organization admin
-        # UI. Definitions are additive and never overwrite custom metadata.
-        await ensure_default_capabilities(session)
-        
-        # 1. Ensure all company schemas have the latest tables and columns
-        schemas_to_sync = ["public"] + [c.schema_name for c in active_companies if c.schema_name and c.schema_name != "public"]
-        
-        for schema in set(schemas_to_sync):
-            if schema != "public":
-                print(f"[DB INIT] Ensuring schema {schema} is up to date...")
-                await create_company_schema(schema)
-            
-            # Ensure recent columns exist in financial_postings (Manual Migrations)
-            if use_legacy_schema_sync and settings.DATABASE_URL.startswith("postgresql"):
-                from sqlalchemy import text
-                async with async_engine.begin() as conn:
-                    print(f"[DB INIT] Syncing columns for {schema}.financial_postings...")
-                    await conn.execute(text(f"SET search_path TO {schema}"))
-                    
-                    # Columns added recently to FinancialPosting
-                    columns_to_add = [
-                        ("category_id", "INTEGER"),
-                        ("dre_subcategory", "TEXT"),
-                        ("competence_date", "DATE"),
-                        ("recurrence_id", "TEXT"),
-                        ("recurrence_period", "TEXT"),
-                        ("payment_date", "DATE"),
-                        ("fines", "NUMERIC(12, 2)"),
-                        ("interest", "NUMERIC(12, 2)"),
-                    ]
-                    
-                    for col_name, col_type in columns_to_add:
-                        try:
-                            # Postgres 9.6+ supports ADD COLUMN IF NOT EXISTS
-                            await conn.execute(text(f"ALTER TABLE financial_postings ADD COLUMN IF NOT EXISTS {col_name} {col_type}"))
-                        except Exception:
-                            # If table doesn't exist yet, it's fine, create_all will handle it
-                            pass
-
-                    try:
-                        await conn.execute(text(
-                            "CREATE INDEX IF NOT EXISTS ix_financial_postings_category_id ON financial_postings (category_id)"
-                        ))
-                    except Exception:
-                        pass
-        
-        # 2. Seed Initial Config
-        initial_configs = [
-            {"key": "tax_percent", "value": "10.85", "description": "Impostos (ex: 10.85% → divide por 100 no código)"},
-            {"key": "commission_percent", "value": "16.12", "description": "Comissão marketplace (ex: 16.12%)"},
-            {"key": "freight_percent", "value": "5.61", "description": "Frete (ex: 5.61%)"},
-            {"key": "logistics_fixed_per_order", "value": "2.56", "description": "Custo fixo logístico por pedido (ex: R$ 2,56 p/ embalagem e etiqueta)"},
-            {"key": "logistics_fixed_per_item", "value": "1.60", "description": "Custo logístico variável por item (ex: R$ 1,60 p/ picking)"},
-            {"key": "fixed_cost_unit", "value": "5.0", "description": "Custo Fixo por Unidade (R$)"},
-            {"key": "freight_unit", "value": "8.91", "description": "Frete Médio por Unidade (R$)"},
-            {"key": "marketplace_SITE_commission", "value": "5.0", "description": "Comissão base canal Site (ex: 5%)"},
-            {"key": "marketplace_SITE_freight", "value": "0.0", "description": "Frete canal Site (ex: 0%)"},
-        ]
-        
-        for company in active_companies:
-            for cfg in initial_configs:
-                stmt = select(AppConfig).where(AppConfig.key == cfg["key"], AppConfig.company_id == company.id)
-                res = await session.execute(stmt)
-                if not res.scalars().first():
-                    session.add(AppConfig(**cfg, company_id=company.id))
-        
-        await session.commit()
-
-    # Migrate existing Sale.items JSON → sale_items table (idempotent)
-    await _migrate_sale_items_from_json()
 
 async def _migrate_sale_items_from_json():
     """
@@ -650,7 +397,13 @@ try:
     if _sync_url.startswith("sqlite"):
         _sync_engine = create_engine(_sync_url, echo=False, connect_args={"check_same_thread": False})
     else:
-        _sync_kwargs = {"echo": False, "pool_pre_ping": True}
+        _sync_kwargs = {
+            "echo": False,
+            "pool_pre_ping": True,
+            "pool_size": 5,
+            "max_overflow": 10,
+            "pool_recycle": 300,
+        }
         if _needs_ssl():
             _sync_kwargs["connect_args"] = {"sslmode": "require"}
         _sync_engine = create_engine(_sync_url, **_sync_kwargs)

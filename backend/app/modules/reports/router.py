@@ -7,13 +7,14 @@ GET /api/v1/reports/operations/{id}/packing-list → Packing List
 GET /api/v1/reports/operations/{id}/unit-cost    → Custo Unitário
 """
 
-from fastapi import APIRouter, Body, Depends, HTTPException
+from fastapi import APIRouter, Body, Depends, HTTPException, Request
 from fastapi.responses import Response
 from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
-from app.core.database import get_async_session
+from app.core.dependencies import get_tenant_db
+from app.modules.purchase.access import require_procurement_capability
 from app.modules.purchase.models import ImportOperation, PurchaseItem, PurchaseOrder
 from app.modules.reports.xlsx_service import (
     generate_commercial_invoice_xlsx,
@@ -32,22 +33,32 @@ XLSX_HEADERS = {
 }
 
 
-async def _load_operation_data(operation_id: int, db: AsyncSession) -> tuple[dict, list[dict]]:
+async def _load_operation_data(
+    operation_id: int, db: AsyncSession, company_id: int | None = None
+) -> tuple[dict, list[dict]]:
     """Load operation + containers + items and serialize to plain dicts."""
     # Fetch operation
     op_stmt = select(ImportOperation).where(ImportOperation.id == operation_id)
+    if company_id is not None:
+        op_stmt = op_stmt.where(ImportOperation.company_id == company_id)
     op_result = await db.execute(op_stmt)
     operation = op_result.scalars().first()
     if not operation:
         raise HTTPException(status_code=404, detail="Operação não encontrada.")
 
-    # Fetch containers
-    co_stmt = select(PurchaseOrder).where(PurchaseOrder.operation_id == operation_id)
+    # Fetch containers scoped to operation and company
+    co_stmt = select(PurchaseOrder).where(
+        PurchaseOrder.operation_id == operation_id,
+        PurchaseOrder.company_id == company_id,
+    )
     co_result = await db.execute(co_stmt)
     containers_orm = co_result.scalars().all()
 
-    # Fetch product profiles to enrich factory code and photo_url
-    res_prof = await db.execute(text("SELECT product_sku, display_name, image_url FROM product_profiles"))
+    # Fetch product profiles scoped to company
+    res_prof = await db.execute(
+        text("SELECT product_sku, display_name, image_url FROM product_profiles WHERE company_id = :company_id"),
+        {"company_id": company_id},
+    )
     profiles_by_sku = {r[0]: {"display_name": r[1], "image_url": r[2]} for r in res_prof.fetchall() if r[0]}
 
     def _serialize_item(item) -> dict:
@@ -191,10 +202,13 @@ async def _load_operation_data(operation_id: int, db: AsyncSession) -> tuple[dic
 @router.get("/operations/{operation_id}/summary")
 async def report_summary(
     operation_id: int,
-    db: AsyncSession = Depends(get_async_session),
+    request: Request,
+    db: AsyncSession = Depends(get_tenant_db),
 ):
     """Download: Resumo Interno da Operação (XLSX)."""
-    op, containers = await _load_operation_data(operation_id, db)
+    await require_procurement_capability(request, db, "procurement.reports_export")
+    company_id = request.state.company.get("id") if getattr(request.state, "company", None) else None
+    op, containers = await _load_operation_data(operation_id, db, company_id=company_id)
     xlsx_bytes = generate_operation_summary_xlsx(op, containers)
     filename = f"resumo_{op.get('name', operation_id)}.xlsx".replace(" ", "_")
     headers = {**XLSX_HEADERS, "Content-Disposition": f"attachment; filename={filename}"}
@@ -204,10 +218,13 @@ async def report_summary(
 @router.get("/operations/{operation_id}/proforma")
 async def report_proforma(
     operation_id: int,
-    db: AsyncSession = Depends(get_async_session),
+    request: Request,
+    db: AsyncSession = Depends(get_tenant_db),
 ):
     """Download: Proforma Invoice para o fornecedor (XLSX)."""
-    op, containers = await _load_operation_data(operation_id, db)
+    await require_procurement_capability(request, db, "procurement.reports_export")
+    company_id = request.state.company.get("id") if getattr(request.state, "company", None) else None
+    op, containers = await _load_operation_data(operation_id, db, company_id=company_id)
     doc_overrides = op.get("document_overrides") or {}
     prof_ov = doc_overrides.get("proforma") if isinstance(doc_overrides.get("proforma"), dict) else doc_overrides
     xlsx_bytes = generate_proforma_invoice_xlsx(op, containers, overrides=prof_ov)
@@ -219,11 +236,14 @@ async def report_proforma(
 @router.post("/operations/{operation_id}/proforma")
 async def report_proforma_custom(
     operation_id: int,
+    request: Request,
     overrides: dict = Body(default_factory=dict),
-    db: AsyncSession = Depends(get_async_session),
+    db: AsyncSession = Depends(get_tenant_db),
 ):
     """Download: Proforma Invoice customizada com overrides de edição/preview (XLSX)."""
-    op, containers = await _load_operation_data(operation_id, db)
+    await require_procurement_capability(request, db, "procurement.reports_export")
+    company_id = request.state.company.get("id") if getattr(request.state, "company", None) else None
+    op, containers = await _load_operation_data(operation_id, db, company_id=company_id)
     doc_overrides = op.get("document_overrides") or {}
     base_ov = doc_overrides.get("proforma") if isinstance(doc_overrides.get("proforma"), dict) else doc_overrides
     effective_overrides = dict(base_ov or {})
@@ -238,10 +258,13 @@ async def report_proforma_custom(
 @router.get("/operations/{operation_id}/mold")
 async def report_mold(
     operation_id: int,
-    db: AsyncSession = Depends(get_async_session),
+    request: Request,
+    db: AsyncSession = Depends(get_tenant_db),
 ):
     """Download: Proforma Invoice do Molde (70%) para a fábrica de moldes (XLSX)."""
-    op, containers = await _load_operation_data(operation_id, db)
+    await require_procurement_capability(request, db, "procurement.reports_export")
+    company_id = request.state.company.get("id") if getattr(request.state, "company", None) else None
+    op, containers = await _load_operation_data(operation_id, db, company_id=company_id)
     doc_overrides = op.get("document_overrides") or {}
     mold_ov = doc_overrides.get("mold") if isinstance(doc_overrides.get("mold"), dict) else doc_overrides
     xlsx_bytes = generate_mold_invoice_xlsx(op, containers, overrides=mold_ov)
@@ -253,11 +276,14 @@ async def report_mold(
 @router.post("/operations/{operation_id}/mold")
 async def report_mold_custom(
     operation_id: int,
+    request: Request,
     overrides: dict = Body(default_factory=dict),
-    db: AsyncSession = Depends(get_async_session),
+    db: AsyncSession = Depends(get_tenant_db),
 ):
     """Download: Proforma Invoice do Molde customizada com overrides de edição/preview (XLSX)."""
-    op, containers = await _load_operation_data(operation_id, db)
+    await require_procurement_capability(request, db, "procurement.reports_export")
+    company_id = request.state.company.get("id") if getattr(request.state, "company", None) else None
+    op, containers = await _load_operation_data(operation_id, db, company_id=company_id)
     doc_overrides = op.get("document_overrides") or {}
     effective_overrides = dict(doc_overrides.get("mold") if isinstance(doc_overrides.get("mold"), dict) else doc_overrides)
     if overrides:
@@ -271,10 +297,13 @@ async def report_mold_custom(
 @router.get("/operations/{operation_id}/commercial-invoice")
 async def report_commercial_invoice(
     operation_id: int,
-    db: AsyncSession = Depends(get_async_session),
+    request: Request,
+    db: AsyncSession = Depends(get_tenant_db),
 ):
     """Download: Commercial Invoice para o fornecedor (XLSX)."""
-    op, containers = await _load_operation_data(operation_id, db)
+    await require_procurement_capability(request, db, "procurement.reports_export")
+    company_id = request.state.company.get("id") if getattr(request.state, "company", None) else None
+    op, containers = await _load_operation_data(operation_id, db, company_id=company_id)
     xlsx_bytes = generate_commercial_invoice_xlsx(op, containers)
     filename = f"commercial_invoice_{op.get('name', operation_id)}.xlsx".replace(" ", "_")
     headers = {**XLSX_HEADERS, "Content-Disposition": f"attachment; filename={filename}"}
@@ -284,10 +313,13 @@ async def report_commercial_invoice(
 @router.get("/operations/{operation_id}/packing-list")
 async def report_packing_list(
     operation_id: int,
-    db: AsyncSession = Depends(get_async_session),
+    request: Request,
+    db: AsyncSession = Depends(get_tenant_db),
 ):
     """Download: Packing List para a transportadora (XLSX)."""
-    op, containers = await _load_operation_data(operation_id, db)
+    await require_procurement_capability(request, db, "procurement.reports_export")
+    company_id = request.state.company.get("id") if getattr(request.state, "company", None) else None
+    op, containers = await _load_operation_data(operation_id, db, company_id=company_id)
     xlsx_bytes = generate_packing_list_xlsx(op, containers)
     filename = f"packing_list_{op.get('name', operation_id)}.xlsx".replace(" ", "_")
     headers = {**XLSX_HEADERS, "Content-Disposition": f"attachment; filename={filename}"}
@@ -297,10 +329,13 @@ async def report_packing_list(
 @router.get("/operations/{operation_id}/unit-cost")
 async def report_unit_cost(
     operation_id: int,
-    db: AsyncSession = Depends(get_async_session),
+    request: Request,
+    db: AsyncSession = Depends(get_tenant_db),
 ):
     """Download: Custo Unitário por Produto para gerência (XLSX)."""
-    op, containers = await _load_operation_data(operation_id, db)
+    await require_procurement_capability(request, db, "procurement.reports_export")
+    company_id = request.state.company.get("id") if getattr(request.state, "company", None) else None
+    op, containers = await _load_operation_data(operation_id, db, company_id=company_id)
     xlsx_bytes = generate_unit_cost_xlsx(op, containers)
     filename = f"custo_unitario_{op.get('name', operation_id)}.xlsx".replace(" ", "_")
     headers = {**XLSX_HEADERS, "Content-Disposition": f"attachment; filename={filename}"}

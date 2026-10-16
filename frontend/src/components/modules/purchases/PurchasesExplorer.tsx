@@ -420,25 +420,21 @@ export function PurchasesExplorer({ operations, onRefresh, companySlug, isLoadin
                         title="Total em importação (CIF)"
                         value={`R$ ${agg.cif.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`}
                         subtitle="Custo final projetado"
-                        badge={<TagBadge color="#64748b">CIF</TagBadge>}
                     />
                     <KpiCard
                         title="FOB Produtos (USD)"
                         value={`$ ${agg.fob.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`}
                         subtitle="Câmbio médio: R$ 5,40"
-                        badge={<TagBadge color="#2563eb">USD</TagBadge>}
                     />
                     <KpiCard
                         title="Impostos DI estimados"
                         value={`R$ ${agg.diTaxes.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`}
                         subtitle={`${agg.cif > 0 ? ((agg.diTaxes / agg.cif) * 100).toFixed(1) : '0.0'}% do custo CIF`}
-                        badge={<TagBadge color="#d97706">DI</TagBadge>}
                     />
                     <KpiCard
                         title="Carga & ocupação"
                         value={`${agg.containers} ${agg.containers === 1 ? 'Contêiner' : 'Contêineres'}`}
                         subtitle={`${agg.qty.toLocaleString('pt-BR')} un · ${agg.totalCbm > 0 ? `${agg.totalCbm.toFixed(1)} m³` : 'A definir'}`}
-                        badge={<TagBadge color="#059669">Carga</TagBadge>}
                     />
                 </KpiGrid>
 

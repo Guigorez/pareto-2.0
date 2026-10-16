@@ -96,88 +96,179 @@ class CompanyMiddleware(BaseHTTPMiddleware):
                 )
                 
                 user_id = payload.get("sub")
-                email = payload.get("email") or request.headers.get("X-User-Email")
+                jwt_email = (
+                    payload.get("email")
+                    or payload.get("primary_email_address")
+                    or payload.get("email_address")
+                )
+                if not jwt_email and isinstance(payload.get("email_addresses"), list) and payload["email_addresses"]:
+                    first_email = payload["email_addresses"][0]
+                    if isinstance(first_email, dict):
+                        jwt_email = first_email.get("email_address") or first_email.get("email")
+                    elif isinstance(first_email, str):
+                        jwt_email = first_email
                 name = payload.get("name") or "Usuário"
-                explicit_admin = is_explicit_superuser_email(email)
 
-                # Buscar o ID real do usuário no banco pelo e-mail
-                # Verifica se o usuário está no Cache
+                # Chave de cache baseada no sub verificado do Clerk
                 current_time = time.time()
-                cached_user_entry = _user_auth_cache.get(email)
+                cached_user_entry = _user_auth_cache.get(user_id)
                 
                 user_nickname = None
                 user_image = None
+                real_user_id = None
+                resolved_email = None
+                explicit_admin = False
 
                 if cached_user_entry and (current_time - cached_user_entry[0]) < CACHE_TTL:
-                    # Usa os dados da memória RAM instantaneamente
                     cached_user = cached_user_entry[1]
                     real_user_id = cached_user["id"]
                     user_nickname = cached_user.get("nickname")
                     user_image = cached_user.get("image")
+                    resolved_email = cached_user.get("email")
+                    explicit_admin = cached_user.get("explicit_admin", False)
                 else:
-                    # Vai até o Banco de Dados (Cloud) se não tiver no cache ou se expirou
                     async with SessionLocal() as db:
                         from sqlalchemy import text
-                        # The legacy user.role_id column was retired. The
-                        # organization access resolver is the only source of
-                        # authorization data now.
-                        stmt = text('SELECT id, name, nickname, image FROM "user" WHERE email = :email')
-                        result = await db.execute(stmt, {"email": email})
-                        row = result.fetchone()
-                        if row:
-                            real_user_id = row[0]
-                            db_name = row[1]
-                            user_nickname = row[2]
-                            user_image = row[3]
-                            if not db_name or db_name == "Usuário":
-                                update_stmt = text("UPDATE \"user\" SET name = :name WHERE id = :id")
-                                await db.execute(update_stmt, {"name": name, "id": real_user_id})
+                        
+                        # 1. Se o JWT traz email criptograficamente assinado:
+                        if jwt_email:
+                            resolved_email = jwt_email
+                            explicit_admin = is_explicit_superuser_email(jwt_email)
+                            # Busca usuário pelo e-mail assinado ou pelo ID/sub do Clerk
+                            stmt = text('SELECT id, name, nickname, image, email FROM "user" WHERE email = :email OR id = :sub')
+                            result = await db.execute(stmt, {"email": jwt_email, "sub": user_id})
+                            row = result.fetchone()
+                            if row:
+                                real_user_id = row[0]
+                                db_name = row[1]
+                                user_nickname = row[2]
+                                user_image = row[3]
+                                if not db_name or db_name == "Usuário":
+                                    await db.execute(text('UPDATE "user" SET name = :name WHERE id = :id'), {"name": name, "id": real_user_id})
+                                    await db.commit()
+                                elif db_name and name == "Usuário":
+                                    name = db_name
+                            else:
+                                # Novo usuário autenticado via Clerk com email assinado
+                                # Usa user_id como chave primária para lookups futuros instantâneos
+                                now = utcnow()
+                                insert_stmt = text("""
+                                    INSERT INTO "user" (id, name, email, "emailVerified", "createdAt", "updatedAt")
+                                    VALUES (:id, :name, :email, :emailVerified, :createdAt, :updatedAt)
+                                    ON CONFLICT (id) DO UPDATE SET "updatedAt" = :updatedAt
+                                """)
+                                await db.execute(insert_stmt, {
+                                    "id": user_id,
+                                    "name": name,
+                                    "email": jwt_email,
+                                    "emailVerified": True,
+                                    "createdAt": now,
+                                    "updatedAt": now
+                                })
                                 await db.commit()
-                            elif db_name and name == "Usuário":
-                                name = db_name
-                            
+                                real_user_id = user_id
                         else:
-                            import uuid
-                            from datetime import datetime
-                            new_id = str(uuid.uuid4())
-                            now = utcnow()
-                            insert_stmt = text("""
-                                INSERT INTO "user" (id, name, email, "emailVerified", "createdAt", "updatedAt")
-                                VALUES (:id, :name, :email, :emailVerified, :createdAt, :updatedAt)
-                            """)
-                            await db.execute(insert_stmt, {
-                                "id": new_id,
-                                "name": name,
-                                "email": email,
-                                "emailVerified": True,
-                                "createdAt": now,
-                                "updatedAt": now
-                            })
-                            await db.commit()
-                            real_user_id = new_id
+                            # 2. JWT sem claim email: buscar pelo sub autenticado no banco
+                            stmt = text('SELECT id, name, nickname, image, email FROM "user" WHERE id = :sub')
+                            result = await db.execute(stmt, {"sub": user_id})
+                            row = result.fetchone()
                             
-                    # Salva no Cache para as próximas requisições
-                    _user_auth_cache[email] = (current_time, {
+                            # Fallback para tabela account caso exista vínculo
+                            if not row:
+                                try:
+                                    acc_stmt = text('SELECT u.id, u.name, u.nickname, u.image, u.email FROM "account" a JOIN "user" u ON a."userId" = u.id WHERE a."accountId" = :acc_id')
+                                    acc_res = await db.execute(acc_stmt, {"acc_id": user_id})
+                                    row = acc_res.fetchone()
+                                except Exception:
+                                    pass
+
+                            if row:
+                                real_user_id = row[0]
+                                db_name = row[1]
+                                user_nickname = row[2]
+                                user_image = row[3]
+                                resolved_email = row[4]
+                                explicit_admin = is_explicit_superuser_email(resolved_email) if resolved_email else False
+                                if db_name and name == "Usuário":
+                                    name = db_name
+                            else:
+                                # Usuário novo sem claim no JWT
+                                fallback_email = f"{user_id}@clerk.user"
+                                clerk_check = await db.execute(text('SELECT id, name, nickname, image, email FROM "user" WHERE id = :sub OR email = :email'), {"sub": user_id, "email": fallback_email})
+                                existing_clerk = clerk_check.fetchone()
+
+                                if existing_clerk:
+                                    real_user_id = existing_clerk[0]
+                                    resolved_email = existing_clerk[4] or fallback_email
+                                    explicit_admin = False
+                                else:
+                                    # X-User-Email NÃO é verificado; NÃO pode herdar conta pré-existente
+                                    header_email = request.headers.get("X-User-Email")
+                                    if header_email:
+                                        existing_check = await db.execute(text('SELECT id FROM "user" WHERE email = :email'), {"email": header_email})
+                                        if existing_check.fetchone():
+                                            resolved_email = fallback_email
+                                        else:
+                                            resolved_email = header_email
+                                    else:
+                                        resolved_email = fallback_email
+
+                                    explicit_admin = False
+                                    real_user_id = user_id
+                                    now = utcnow()
+                                    insert_stmt = text("""
+                                        INSERT INTO "user" (id, name, email, "emailVerified", "createdAt", "updatedAt")
+                                        VALUES (:id, :name, :email, :emailVerified, :createdAt, :updatedAt)
+                                        ON CONFLICT (id) DO UPDATE SET "updatedAt" = :updatedAt
+                                    """)
+                                    try:
+                                        await db.execute(insert_stmt, {
+                                            "id": real_user_id,
+                                            "name": name,
+                                            "email": resolved_email,
+                                            "emailVerified": False,
+                                            "createdAt": now,
+                                            "updatedAt": now
+                                        })
+                                        await db.commit()
+                                    except Exception:
+                                        await db.rollback()
+                                        resolved_email = fallback_email
+                                        await db.execute(text("""
+                                            INSERT INTO "user" (id, name, email, "emailVerified", "createdAt", "updatedAt")
+                                            VALUES (:id, :name, :email, :emailVerified, :createdAt, :updatedAt)
+                                            ON CONFLICT (id) DO NOTHING
+                                        """), {
+                                            "id": real_user_id,
+                                            "name": name,
+                                            "email": resolved_email,
+                                            "emailVerified": False,
+                                            "createdAt": now,
+                                            "updatedAt": now
+                                        })
+                                        await db.commit()
+
+                    _user_auth_cache[user_id] = (current_time, {
                         "id": real_user_id,
                         "name": name,
                         "nickname": user_nickname,
                         "image": user_image,
+                        "email": resolved_email,
+                        "explicit_admin": explicit_admin,
                     })
 
-                # Only the explicit administrator identity is a technical
-                # superuser. Other capabilities are resolved from the
-                # organization access model by the endpoint guard.
                 is_superuser = explicit_admin
 
                 request.state.user = {
                     "id": real_user_id,
                     "real_clerk_id": user_id, 
-                    "email": email, 
+                    "email": resolved_email, 
                     "name": name,
                     "nickname": user_nickname,
                     "image": user_image,
                     "avatar_base64": user_image,
                     "is_superuser": is_superuser,
+                    "role": "admin" if is_superuser else "user",
                 }
             except Exception as e:
                 if settings.ENV == "development":
@@ -208,6 +299,8 @@ class CompanyMiddleware(BaseHTTPMiddleware):
 
             if cached_company_entry and (current_time - cached_company_entry[0]) < CACHE_TTL:
                 company_dict = cached_company_entry[1]
+                if company_dict and "role_in_company" in company_dict:
+                    user["role"] = company_dict["role_in_company"]
             else:
                 async with SessionLocal() as db:
                     query = select(Company).where(Company.is_active == True)
@@ -238,6 +331,21 @@ class CompanyMiddleware(BaseHTTPMiddleware):
                     company_data = result.scalar_one_or_none()
 
                     if company_data:
+                        # Obter papel do usuário nesta empresa
+                        role_in_company = "admin" if is_superuser else "user"
+                        if not is_superuser:
+                            uc_role_result = await db.execute(
+                                select(UserCompany.role).where(
+                                    UserCompany.user_id == user_id,
+                                    UserCompany.company_id == company_data.id
+                                )
+                            )
+                            found_role = uc_role_result.scalar_one_or_none()
+                            if found_role:
+                                role_in_company = str(found_role).lower()
+
+                        user["role"] = role_in_company
+
                         company_dict = {
                             "id": company_data.id,
                             "slug": company_data.slug,
@@ -248,6 +356,7 @@ class CompanyMiddleware(BaseHTTPMiddleware):
                             "erp_database": getattr(company_data, "erp_database", None),
                             "erp_user": getattr(company_data, "erp_user", None),
                             "erp_password": getattr(company_data, "erp_password", None),
+                            "role_in_company": role_in_company,
                         }
 
                 _company_auth_cache[cache_key] = (current_time, company_dict)

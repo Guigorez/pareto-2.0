@@ -952,6 +952,7 @@ class AdsService:
                 merged_days[d_key]["add_to_cart"] += (r.add_to_cart or 0)
 
             total_items = 0
+            matched_daily_units = 0
             for i in range(7):
                 d = week_start + timedelta(days=i)
                 m = merged_days.get(d, {"budget": 0.0, "spent": 0.0, "orders_with_ads": 0, "total_orders": 0, "impressions": 0, "clicks": 0, "revenue": 0.0, "items_sold": 0, "add_to_cart": 0})
@@ -967,6 +968,8 @@ class AdsService:
                     total_orders=total_units,
                     orders_with_ads=ads_units,
                 )
+                if day_revenue > 0 and total_units > 0 and ads_units > 0:
+                    matched_daily_units += min(ads_units, total_units)
                 day_acos = (m["spent"] / day_ads_revenue * 100) if day_ads_revenue > 0 else None
                 day_tacos = (m["spent"] / day_revenue * 100) if day_revenue > 0 else None
 
@@ -998,6 +1001,23 @@ class AdsService:
                 total_revenue_funnel += grid_day.revenue
                 total_items_sold += grid_day.items_sold
                 weekly_add_to_cart += grid_day.add_to_cart
+
+            # Conciliação semanal de spillover (pedidos de Ads de um dia faturados no ERP no dia seguinte)
+            weekly_ads_units = total_items_sold if total_items_sold > 0 else total_orders_with_ads
+            weekly_total_units = total_items if total_items > 0 else total_orders
+            effective_weekly_ads_units = min(weekly_ads_units, weekly_total_units)
+            if (
+                effective_weekly_ads_units > matched_daily_units
+                and weekly_total_units > matched_daily_units
+                and total_revenue > total_ads_revenue
+            ):
+                spillover_units = effective_weekly_ads_units - matched_daily_units
+                remaining_units = weekly_total_units - matched_daily_units
+                remaining_revenue = total_revenue - total_ads_revenue
+                total_ads_revenue = round(
+                    total_ads_revenue + (remaining_revenue * (spillover_units / remaining_units)),
+                    2,
+                )
 
             weekly_acos = (total_spent / total_ads_revenue * 100) if total_ads_revenue > 0 else None
             weekly_tacos = (total_spent / total_revenue * 100) if total_revenue > 0 else None

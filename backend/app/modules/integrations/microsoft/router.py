@@ -13,7 +13,7 @@ from sqlmodel import select
 
 from app.core.config import settings
 from app.core.database import get_async_session
-from app.core.deps import get_current_user
+from app.core.dependencies import get_current_user
 from app.modules.audit.service import record_audit_event
 from app.modules.integrations.microsoft.models import MicrosoftIntegration
 from app.modules.integrations.microsoft.schemas import (

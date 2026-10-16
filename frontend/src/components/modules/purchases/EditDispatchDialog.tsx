@@ -113,10 +113,10 @@ export function EditDispatchDialog({
             <DialogContent className="sm:max-w-[520px] bg-white text-foreground border border-border rounded-xl shadow-2xl p-0 overflow-hidden">
                 
                 {/* Header */}
-                <div className="px-6 py-4 bg-muted/20 border-b border-border flex items-center justify-between">
-                    <div className="flex items-center gap-3">
-                        <div className="w-9 h-9 rounded-lg bg-primary/10 text-primary border border-primary/20 flex items-center justify-center shrink-0">
-                            <Ship className="w-4 h-4" />
+                <div className="px-6 pt-5 pb-4 border-b border-border/60 bg-card flex items-center justify-between">
+                    <div className="flex items-center gap-3 pr-8">
+                        <div className="w-9 h-9 rounded-lg bg-muted/50 border border-border flex items-center justify-center shrink-0 text-foreground">
+                            <Ship className="w-4 h-4 text-foreground" />
                         </div>
                         <div>
                             <DialogTitle className="text-base font-bold tracking-tight text-foreground font-display">
@@ -218,7 +218,7 @@ export function EditDispatchDialog({
                 </div>
 
                 {/* Footer */}
-                <div className="px-6 py-3 bg-muted/20 border-t border-border flex items-center justify-end gap-2">
+                <div className="px-6 py-3.5 border-t border-border/60 bg-card flex items-center justify-end gap-2">
                     <Button
                         type="button"
                         variant="outline"

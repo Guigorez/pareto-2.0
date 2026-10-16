@@ -62,8 +62,8 @@ export interface AdsItem extends Record<string, unknown> {
   usage: number;
   ads: number;
   total: number;
-  acos_week: number;
-  tacos_week: number;
+  acos_week: number | null;
+  tacos_week: number | null;
   isDailyRow?: boolean;
   isDailyRowContainer?: boolean;
   isExpanded?: boolean;
@@ -740,15 +740,15 @@ export default function AdsTableAstryx({
 
                   {/* ACOS Médio */}
                   <td className="px-4 py-3.5 text-center font-mono text-xs font-semibold text-primary">
-                    {item.isDailyRow
-                      ? "-"
+                    {item.isDailyRow || item.acos_week == null
+                      ? "--"
                       : formatPct(item.acos_week as number)}
                   </td>
 
                   {/* TACOS Médio */}
                   <td className="px-4 py-3.5 text-center font-mono text-xs font-semibold text-emerald-600 dark:text-emerald-400">
-                    {item.isDailyRow
-                      ? "-"
+                    {item.isDailyRow || item.tacos_week == null
+                      ? "--"
                       : formatPct(item.tacos_week as number)}
                   </td>
 

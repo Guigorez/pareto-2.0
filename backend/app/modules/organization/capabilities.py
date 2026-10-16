@@ -122,6 +122,8 @@ IMPLEMENTED_CAPABILITY_KEYS = frozenset(
         "procurement.simulate",
         "procurement.sync_sop",
         "procurement.labels_export",
+        "procurement.reports_export",
+        "reports.export",
         "inventory.update",
         "inventory.manage_visibility",
         "inventory.groups_manage",

@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import dataclasses
 import math
+import statistics
 from collections.abc import Sequence
 from datetime import date
 from typing import Any
@@ -387,8 +388,6 @@ def recommend_purchase(
     # Lead time variance compounding (Silver-Pyke-Peterson stochastic lead time formula)
     # sigma_DL = sqrt(L * sigma_D^2 + D^2 * sigma_L^2)
     if policy.lead_time_std_periods > 0.0 and protection_periods > 0 and expected_demand > 0:
-        from scipy.stats import norm
-
         mu_d = expected_demand / float(protection_periods)
         sigma_d = (
             float(np.std(point[:protection_periods]))
@@ -397,7 +396,7 @@ def recommend_purchase(
         )
         lead_time_val = float(policy.lead_time_periods)
         sigma_lead_time = float(policy.lead_time_std_periods)
-        z_factor = float(norm.ppf(policy.service_level))
+        z_factor = float(statistics.NormalDist().inv_cdf(policy.service_level))
         var_fixed = lead_time_val * (sigma_d**2)
         var_stochastic = var_fixed + (mu_d**2) * (sigma_lead_time**2)
         extra_ss = max(

@@ -2,7 +2,6 @@
 
 import React, { useState, useMemo, useCallback, useEffect } from 'react';
 import { ImportOperation, PurchaseCustomCost } from '@/api/purchase';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Button } from '@/components/ui/button';
@@ -459,7 +458,7 @@ export function OperationDynamicPremissas({ operation, onChange }: Props) {
         <div className="space-y-5">
 
             {/* ── Top Dynamic Control Bar (Template Manager & Quick Actions) ── */}
-            <div className="flex flex-wrap items-center justify-between gap-3 bg-slate-50/70 dark:bg-muted/20 border border-border p-3.5 rounded-lg">
+            <div className="flex flex-wrap items-center justify-between gap-3 bg-card border border-border p-3.5 rounded-lg">
                 
                 {/* Left: Template Selector & Info */}
                 <div className="flex items-center gap-2.5 flex-wrap">
@@ -605,7 +604,7 @@ export function OperationDynamicPremissas({ operation, onChange }: Props) {
                     </Button>
                 </div>
 
-                {/* Right: Total Summary Pill and Save Trigger */}
+                {/* Right: Total Summary Pill */}
                 <div className="flex items-center gap-3">
                     <div className="flex items-center gap-2 text-xs font-mono">
                         <span className="text-muted-foreground text-[11px]">Total Despesas Fixas:</span>
@@ -613,16 +612,6 @@ export function OperationDynamicPremissas({ operation, onChange }: Props) {
                             R$ {(summary.totalNacBrl + summary.totalOutrosBrl).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                         </span>
                     </div>
-
-                    <Button
-                        size="sm"
-                        onClick={() => window.dispatchEvent(new CustomEvent('operation-trigger-save'))}
-                        className="h-8 gap-1.5 px-3 text-xs font-semibold bg-zinc-900 text-white hover:bg-zinc-800 dark:bg-white dark:text-zinc-950 dark:hover:bg-zinc-100 rounded-lg cursor-pointer shadow-xs"
-                        title="Salvar premissas da operação"
-                    >
-                        <Save className="w-3.5 h-3.5" />
-                        <span>Salvar Premissas</span>
-                    </Button>
                 </div>
 
             </div>
@@ -631,20 +620,20 @@ export function OperationDynamicPremissas({ operation, onChange }: Props) {
             <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
                 
                 {/* ── Card 1: Câmbio e Frete Global ── */}
-                <Card className="border-border bg-card rounded-lg overflow-hidden flex flex-col justify-between">
+                <div className="border border-border bg-card rounded-lg overflow-hidden flex flex-col justify-between">
                     <div>
-                        <CardHeader className="px-4 py-2.5 bg-muted/20 border-b border-border flex flex-row items-center justify-between space-y-0">
+                        <div className="px-4 py-3 border-b border-border/60 flex items-center justify-between">
                             <div className="flex items-center gap-1.5">
                                 <DollarSign className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
-                                <CardTitle className="text-xs font-semibold text-foreground font-display">
+                                <span className="text-xs font-semibold text-foreground font-display">
                                     1. Câmbio e Origem
-                                </CardTitle>
+                                </span>
                             </div>
                             <span className="text-[10px] font-mono text-muted-foreground">
                                 {itemsOrigem.length} {itemsOrigem.length === 1 ? 'item' : 'itens'}
                             </span>
-                        </CardHeader>
-                        <CardContent className="p-4 space-y-3.5">
+                        </div>
+                        <div className="p-4 space-y-3.5">
                             {itemsOrigem.map(item => (
                                 <CostItemRow
                                     key={item.id}
@@ -653,10 +642,10 @@ export function OperationDynamicPremissas({ operation, onChange }: Props) {
                                     onRemove={() => handleRemoveItem(item.id, item.name)}
                                 />
                             ))}
-                        </CardContent>
+                        </div>
                     </div>
 
-                    <div className="p-3 border-t border-border/50 bg-muted/5">
+                    <div className="p-3 border-t border-border/50">
                         <Button
                             variant="ghost"
                             size="sm"
@@ -667,23 +656,23 @@ export function OperationDynamicPremissas({ operation, onChange }: Props) {
                             <span>Adicionar Custo de Origem</span>
                         </Button>
                     </div>
-                </Card>
+                </div>
 
                 {/* ── Card 2: Nacionalização ── */}
-                <Card className="border-border bg-card rounded-lg overflow-hidden flex flex-col justify-between">
+                <div className="border border-border bg-card rounded-lg overflow-hidden flex flex-col justify-between">
                     <div>
-                        <CardHeader className="px-4 py-2.5 bg-muted/20 border-b border-border flex flex-row items-center justify-between space-y-0">
+                        <div className="px-4 py-3 border-b border-border/60 flex items-center justify-between">
                             <div className="flex items-center gap-1.5">
                                 <Anchor className="w-4 h-4 text-sky-600 dark:text-sky-400" />
-                                <CardTitle className="text-xs font-semibold text-foreground font-display">
+                                <span className="text-xs font-semibold text-foreground font-display">
                                     2. Nacionalização & Porto
-                                </CardTitle>
+                                </span>
                             </div>
                             <span className="text-[10px] font-mono text-muted-foreground">
                                 {itemsNacionalizacao.length} {itemsNacionalizacao.length === 1 ? 'item' : 'itens'}
                             </span>
-                        </CardHeader>
-                        <CardContent className="p-4 space-y-3.5">
+                        </div>
+                        <div className="p-4 space-y-3.5">
                             {itemsNacionalizacao.map(item => (
                                 <CostItemRow
                                     key={item.id}
@@ -692,10 +681,10 @@ export function OperationDynamicPremissas({ operation, onChange }: Props) {
                                     onRemove={() => handleRemoveItem(item.id, item.name)}
                                 />
                             ))}
-                        </CardContent>
+                        </div>
                     </div>
 
-                    <div className="p-3 border-t border-border/50 bg-muted/5">
+                    <div className="p-3 border-t border-border/50">
                         <Button
                             variant="ghost"
                             size="sm"
@@ -706,23 +695,23 @@ export function OperationDynamicPremissas({ operation, onChange }: Props) {
                             <span>Adicionar Custo de Nacionalização</span>
                         </Button>
                     </div>
-                </Card>
+                </div>
 
                 {/* ── Card 3: Outros Custos ── */}
-                <Card className="border-border bg-card rounded-lg overflow-hidden flex flex-col justify-between">
+                <div className="border border-border bg-card rounded-lg overflow-hidden flex flex-col justify-between">
                     <div>
-                        <CardHeader className="px-4 py-2.5 bg-muted/20 border-b border-border flex flex-row items-center justify-between space-y-0">
+                        <div className="px-4 py-3 border-b border-border/60 flex items-center justify-between">
                             <div className="flex items-center gap-1.5">
                                 <Building2 className="w-4 h-4 text-purple-600 dark:text-purple-400" />
-                                <CardTitle className="text-xs font-semibold text-foreground font-display">
+                                <span className="text-xs font-semibold text-foreground font-display">
                                     3. Outros Custos & CD
-                                </CardTitle>
+                                </span>
                             </div>
                             <span className="text-[10px] font-mono text-muted-foreground">
                                 {itemsOutros.length} {itemsOutros.length === 1 ? 'item' : 'itens'}
                             </span>
-                        </CardHeader>
-                        <CardContent className="p-4 space-y-3.5">
+                        </div>
+                        <div className="p-4 space-y-3.5">
                             {itemsOutros.map(item => (
                                 <CostItemRow
                                     key={item.id}
@@ -731,10 +720,10 @@ export function OperationDynamicPremissas({ operation, onChange }: Props) {
                                     onRemove={() => handleRemoveItem(item.id, item.name)}
                                 />
                             ))}
-                        </CardContent>
+                        </div>
                     </div>
 
-                    <div className="p-3 border-t border-border/50 bg-muted/5">
+                    <div className="p-3 border-t border-border/50">
                         <Button
                             variant="ghost"
                             size="sm"
@@ -745,7 +734,7 @@ export function OperationDynamicPremissas({ operation, onChange }: Props) {
                             <span>Adicionar Outro Custo</span>
                         </Button>
                     </div>
-                </Card>
+                </div>
 
             </div>
 

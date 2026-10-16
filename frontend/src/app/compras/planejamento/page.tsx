@@ -32,6 +32,7 @@ import {
     SlidersHorizontal,
     FileSpreadsheet,
     FileCode2,
+    BarChart3,
     MapPin,
     Calendar,
     Target,
@@ -526,7 +527,6 @@ function PlanningContent() {
         { id: 'premissas', label: 'Premissas', icon: SlidersHorizontal, count: null },
         { id: 'preco_definitivo', label: 'Preço Definitivo', icon: DollarSign, count: null },
         { id: 'financeiro', label: 'Financeiro', icon: Receipt, count: null },
-        { id: 'arquivos', label: 'Arquivos', icon: FileSpreadsheet, count: null },
     ];
 
     const startDateStr = activeOperation?.date_negociacao 
@@ -597,12 +597,12 @@ function PlanningContent() {
                                     <span>Relatórios XLSX</span>
                                 </Button>
                             </DropdownMenuTrigger>
-                            <DropdownMenuContent align="end" className="w-48 text-xs">
+                            <DropdownMenuContent align="end" className="w-52 text-xs">
                                 <DropdownMenuItem 
                                     onClick={() => {
                                         setPreviewDocType('proforma');
                                         setIsPreviewModalOpen(true);
-                                    }}
+                                    }} 
                                     className="cursor-pointer"
                                 >
                                     <FileSpreadsheet className="w-3.5 h-3.5 mr-2 text-blue-600" />
@@ -619,7 +619,6 @@ function PlanningContent() {
                                     <FileSpreadsheet className="w-3.5 h-3.5 mr-2 text-amber-600" />
                                     <span>Commercial Invoice (CI)</span>
                                 </DropdownMenuItem>
-                                <DropdownMenuSeparator />
                                 <DropdownMenuItem 
                                     onClick={() => {
                                         setPreviewDocType('mold');
@@ -632,6 +631,15 @@ function PlanningContent() {
                                         <span className="font-medium">Proforma Mold (70%)</span>
                                         <span className="text-[9px] bg-purple-50 text-purple-600 dark:bg-purple-950/60 dark:text-purple-400 font-bold px-1.5 py-0.2 rounded border border-purple-200 dark:border-purple-800 uppercase tracking-wider ml-2">Preview</span>
                                     </div>
+                                </DropdownMenuItem>
+                                <DropdownMenuSeparator />
+                                <DropdownMenuItem onClick={() => downloadReport('summary', 'Resumo da Operação')} disabled={downloadingReport !== null} className="cursor-pointer">
+                                    <FileSpreadsheet className="w-3.5 h-3.5 mr-2 text-indigo-600" />
+                                    <span>Resumo da Operação</span>
+                                </DropdownMenuItem>
+                                <DropdownMenuItem onClick={() => downloadReport('unit-cost', 'Custo Unitário')} disabled={downloadingReport !== null} className="cursor-pointer">
+                                    <BarChart3 className="w-3.5 h-3.5 mr-2 text-rose-600" />
+                                    <span>Custo Unitário por SKU</span>
                                 </DropdownMenuItem>
                             </DropdownMenuContent>
                         </DropdownMenu>
@@ -653,10 +661,20 @@ function PlanningContent() {
                                 size="sm"
                                 onClick={() => window.dispatchEvent(new CustomEvent('operation-trigger-save'))}
                                 disabled={savingPremissas}
-                                className="bg-zinc-900 text-white hover:bg-zinc-800 dark:bg-white dark:text-zinc-950 dark:hover:bg-zinc-100 cursor-pointer"
+                                className="bg-zinc-900 text-white hover:bg-zinc-800 dark:bg-white dark:text-zinc-950 dark:hover:bg-zinc-100 cursor-pointer shadow-xs"
                             >
                                 {savingPremissas ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Save className="w-3.5 h-3.5" />}
                                 <span>{savingPremissas ? 'Salvando...' : 'Salvar Premissas'}</span>
+                            </Button>
+                        ) : currentTab === 'preco-definitivo' ? (
+                            <Button
+                                size="sm"
+                                onClick={() => window.dispatchEvent(new CustomEvent('operation-trigger-save'))}
+                                disabled={savingPremissas}
+                                className="bg-emerald-700 text-white hover:bg-emerald-800 dark:bg-emerald-600 dark:hover:bg-emerald-500 cursor-pointer shadow-xs"
+                            >
+                                {savingPremissas ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Save className="w-3.5 h-3.5" />}
+                                <span>{savingPremissas ? 'Salvando...' : 'Salvar Custos Reais'}</span>
                             </Button>
                         ) : isDefinitiveMode ? (
                             <Button

@@ -24,6 +24,9 @@ target/
 # Python
 __pycache__/
 .pytest_cache/
+.pytest-tmp*/
+**/.pytest-tmp*/
+**/.tmp_test/
 *.py[cod]
 *$py.class
 *.so

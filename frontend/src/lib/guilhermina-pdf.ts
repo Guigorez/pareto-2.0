@@ -1,5 +1,3 @@
-import { jsPDF } from "jspdf";
-
 export interface ProductInsightMetric {
   investimento?: string | number;
   total_pedidos?: string | number;
@@ -85,6 +83,7 @@ export async function exportGuilherminaNativePdf(
   dateStr?: string,
   fileName?: string
 ): Promise<void> {
+  const { jsPDF } = await import("jspdf");
   const doc = new jsPDF({
     orientation: "portrait",
     unit: "mm",

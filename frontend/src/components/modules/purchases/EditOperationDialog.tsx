@@ -146,11 +146,11 @@ export function EditOperationDialog({ open, onOpenChange, operation, onSuccess, 
         <Dialog open={open} onOpenChange={onOpenChange}>
             <DialogContent className="sm:max-w-[540px] p-0 rounded-xl border-border bg-card shadow-2xl overflow-hidden text-foreground">
                 
-                {/* ── Dialog Header (Pareto 2.0 Standard: bg-muted/20 border-b border-border) ── */}
-                <div className="px-6 py-4.5 bg-muted/20 border-b border-border">
+                {/* ── Dialog Header ── */}
+                <div className="px-6 pt-5 pb-4 border-b border-border/60 bg-card">
                     <DialogHeader>
-                        <div className="flex items-center gap-2.5">
-                            <div className="w-8 h-8 rounded-lg bg-card border border-border flex items-center justify-center text-foreground">
+                        <div className="flex items-center gap-2.5 pr-8">
+                            <div className="w-8 h-8 rounded-lg bg-muted/50 border border-border flex items-center justify-center text-foreground shrink-0">
                                 <Ship className="w-4 h-4" />
                             </div>
                             <div>

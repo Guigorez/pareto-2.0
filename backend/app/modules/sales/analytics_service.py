@@ -4,7 +4,7 @@ import unicodedata
 from collections import OrderedDict, defaultdict
 from datetime import date, timedelta
 from threading import Lock
-from typing import Any, Dict, List, Tuple, Optional
+from typing import Any, Dict, List, Optional, Tuple, Union
 
 from sqlalchemy import and_, func, text
 from sqlmodel import Session, select

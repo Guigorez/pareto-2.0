@@ -18,7 +18,6 @@ import {
 import { useExportEtiquetas } from "@/hooks/use-etiquetas";
 import { useUserContext } from "@/context/UserContext";
 import { toast } from "sonner";
-import * as ExcelJS from "exceljs";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
@@ -82,6 +81,7 @@ export default function EtiquetasPage() {
       const today = new Date();
       const formattedDate = `${today.getDate().toString().padStart(2, '0')}-${(today.getMonth() + 1).toString().padStart(2, '0')}-${today.getFullYear().toString().slice(-2)}`;
       
+      const ExcelJS = (await import("exceljs")).default;
       const workbook = new ExcelJS.Workbook();
       const sheet = workbook.addWorksheet('Etiquetas');
       

@@ -18,7 +18,6 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, Dialog
 import { EditContainerDialog } from './EditContainerDialog';
 import { OperationFinanceiro } from './OperationFinanceiro';
 import { OperationPrecoDefinitivo } from './OperationPrecoDefinitivo';
-import { OperationArquivos } from './OperationArquivos';
 import { OperationNotas } from './OperationNotas';
 import { OperationDynamicPremissas } from './OperationDynamicPremissas';
 import { updateOrder, deleteOrder } from '@/api/purchase';
@@ -95,11 +94,15 @@ export default function OperationDetail({ operationId, initialTab = 'premissas' 
         if (!operation) return;
         setIsSubmittingReview(true);
         try {
+            // Salva premissas atuais antes de enviar para revisão
+            const { id, containers, created_at, updated_at, ...updateData } = operation;
+            await updateOperation(id, updateData);
+
             const updated = await submitOperationForReview(operation.id, submitNotes);
             setOperation(updated);
             setIsSubmitModalOpen(false);
             setSubmitNotes('');
-            toast.success('Operação enviada para revisão da supervisão!');
+            toast.success('Operação salva e enviada para revisão da supervisão!');
         } catch (error: unknown) {
             console.error(error);
             toast.error(getErrorDetail(error, 'Erro ao enviar para revisão'));
@@ -246,7 +249,7 @@ export default function OperationDetail({ operationId, initialTab = 'premissas' 
                             <Button
                                 size="sm"
                                 onClick={() => setIsSubmitModalOpen(true)}
-                                className="h-8 gap-1.5 bg-primary text-primary-foreground text-xs"
+                                className="h-8 gap-1.5 bg-blue-600 hover:bg-blue-700 text-white text-xs font-medium shadow-xs cursor-pointer"
                             >
                                 <Send className="size-3.5" /> Enviar para Aprovação
                             </Button>
@@ -355,12 +358,6 @@ export default function OperationDetail({ operationId, initialTab = 'premissas' 
                     </div>
                 )}
 
-                {initialTab === 'arquivos' && (
-                    <div className="pt-4 animate-in fade-in slide-in-from-bottom-2 duration-300">
-                        <OperationArquivos operationId={operationId} operationName={operation.name} />
-                    </div>
-                )}
-
                 {initialTab === 'notas' && (
                     <div className="pt-4 animate-in fade-in slide-in-from-bottom-2 duration-300">
                         <OperationNotas operationId={operationId} />
@@ -383,12 +380,12 @@ export default function OperationDetail({ operationId, initialTab = 'premissas' 
                 <DialogContent>
                     <DialogHeader>
                         <DialogTitle className="flex items-center gap-2">
-                            <Send className="size-4 text-primary" /> Enviar Operação para Aprovação
+                            <Send className="size-4 text-blue-600" /> Enviar Operação para Aprovação
                         </DialogTitle>
                     </DialogHeader>
                     <div className="space-y-3 py-2 text-xs">
                         <p className="text-muted-foreground">
-                            A operação será enviada para a supervisão de Procurement (Carlos) para validação de custos, fornecedores e câmbio.
+                            As premissas atuais serão salvas e enviadas para a supervisão de Procurement (Carlos) para validação de custos, fornecedores e câmbio.
                         </p>
                         <div className="space-y-1">
                             <Label className="text-xs">Observações / Contexto da Cotação (Opcional)</Label>
@@ -402,7 +399,7 @@ export default function OperationDetail({ operationId, initialTab = 'premissas' 
                     </div>
                     <DialogFooter>
                         <Button variant="outline" size="sm" onClick={() => setIsSubmitModalOpen(false)}>Cancelar</Button>
-                        <Button size="sm" onClick={handleSubmitReview} disabled={isSubmittingReview}>
+                        <Button size="sm" onClick={handleSubmitReview} disabled={isSubmittingReview} className="bg-blue-600 hover:bg-blue-700 text-white cursor-pointer">
                             {isSubmittingReview ? <Loader2 className="size-3 animate-spin mr-1" /> : null}
                             Confirmar Envio
                         </Button>

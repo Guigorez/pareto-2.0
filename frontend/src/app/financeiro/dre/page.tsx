@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import React, { useState, useMemo } from "react";
 import { PageShell } from "@/components/layout/page/PageShell";
@@ -8,6 +8,7 @@ import {
   useDREComparative,
   useDREPeriods,
 } from "@/hooks/use-dre";
+import { useUserContext } from "@/context/UserContext";
 import {
   DREOperationalMonthRecord,
   DREViewMode,
@@ -31,6 +32,9 @@ import { exportDREToCSV } from "@/components/modules/finance/dre/dre-export";
 import { Table, Package, BarChart3, ShieldCheck, Layers } from "lucide-react";
 
 export default function DREPage() {
+  const { activeCompanySlug } = useUserContext();
+  const isNovoon = (activeCompanySlug || "").toLowerCase().includes("novoon");
+
   const [year, setYear] = useState<number>(2026);
   const [selectedMonth, setSelectedMonth] = useState<number | "all">("all");
   const [viewMode, setViewMode] = useState<DREViewMode>("realized");
@@ -83,69 +87,71 @@ export default function DREPage() {
   // Planejamento Oficial (Budget / S&OP)
   const plannedDataset: DREOperationalMonthRecord[] = useMemo(() => {
     return allMonthsKeys.map((mk) => {
-      const match = SANDBOX_DRE_DATA.find((s) => s.monthKey === mk.monthKey);
-      if (match) return match;
+      if (isNovoon) {
+        const match = SANDBOX_DRE_DATA.find((s) => s.monthKey === mk.monthKey);
+        if (match) return match;
 
-      // Se for 2025 ou mês sem sandbox de S&OP, usa a base histórica oficial
-      const realMatch = NOVOON_DRE_CONSOLIDATED.find((n) => n.monthKey === mk.monthKey);
-      if (realMatch) {
-        return {
-          monthKey: realMatch.monthKey,
-          monthName: realMatch.monthName,
-          isRealized: false,
-          grossRevenue: realMatch.grossRevenue,
-          marketplaceCommission: realMatch.marketplaceCommission,
-          freightCost: realMatch.freightCost,
-          netRevenue: realMatch.netRevenue,
-          taxes: realMatch.taxes,
-          fixedCosts: realMatch.fixedCosts,
-          adsSpend: realMatch.adsSpend,
-          lisaLogistics: realMatch.lisaFixed || realMatch.lisaVariable,
-          cmv: realMatch.cmv,
-          grossMargin: realMatch.grossProfit,
-          grossMarginPct: realMatch.grossMarginPct,
-          netProfit: realMatch.netProfit,
-          netProfitPct: realMatch.netProfitPct,
-          withdrawalsWeeks: realMatch.withdrawalsWeeks,
-          expensesWeeks: realMatch.expensesWeeks,
-          totalWithdrawals: realMatch.totalWithdrawals,
-          totalExpenses: realMatch.totalExpenses,
-          netOperatingCash: realMatch.netOperatingCash,
-        };
+        // Se for 2025 ou mês sem sandbox de S&OP, usa a base histórica oficial
+        const realMatch = NOVOON_DRE_CONSOLIDATED.find((n) => n.monthKey === mk.monthKey);
+        if (realMatch) {
+          return {
+            monthKey: realMatch.monthKey,
+            monthName: realMatch.monthName,
+            isRealized: false,
+            grossRevenue: realMatch.grossRevenue,
+            marketplaceCommission: realMatch.marketplaceCommission,
+            freightCost: realMatch.freightCost,
+            netRevenue: realMatch.netRevenue,
+            taxes: realMatch.taxes,
+            fixedCosts: realMatch.fixedCosts,
+            adsSpend: realMatch.adsSpend,
+            lisaLogistics: realMatch.lisaFixed || realMatch.lisaVariable,
+            cmv: realMatch.cmv,
+            grossMargin: realMatch.grossProfit,
+            grossMarginPct: realMatch.grossMarginPct,
+            netProfit: realMatch.netProfit,
+            netProfitPct: realMatch.netProfitPct,
+            withdrawalsWeeks: realMatch.withdrawalsWeeks,
+            expensesWeeks: realMatch.expensesWeeks,
+            totalWithdrawals: realMatch.totalWithdrawals,
+            totalExpenses: realMatch.totalExpenses,
+            netOperatingCash: realMatch.netOperatingCash,
+          };
+        }
       }
 
-      // Projeção base
+      // Período sem orçamento cadastrado: retorna estrutura zerada (sem falsa normalidade)
       return {
         monthKey: mk.monthKey,
         monthName: mk.monthName,
         isRealized: false,
-        grossRevenue: 350000.0,
-        marketplaceCommission: 66500.0,
-        freightCost: 15000.0,
-        netRevenue: 268500.0,
-        taxes: 10740.0,
-        fixedCosts: 44828.0,
-        adsSpend: 21000.0,
-        lisaLogistics: 9500.0,
-        cmv: 155000.0,
-        grossMargin: 113500.0,
-        grossMarginPct: 42.27,
-        netProfit: 35432.0,
-        netProfitPct: 10.12,
-        withdrawalsWeeks: [45000.0, 52000.0, 58000.0, 65000.0],
-        expensesWeeks: [1490.0, 31000.0, 13000.0, 1600.0],
-        totalWithdrawals: 220000.0,
-        totalExpenses: 47090.0,
-        netOperatingCash: 172910.0,
+        grossRevenue: 0.0,
+        marketplaceCommission: 0.0,
+        freightCost: 0.0,
+        netRevenue: 0.0,
+        taxes: 0.0,
+        fixedCosts: 0.0,
+        adsSpend: 0.0,
+        lisaLogistics: 0.0,
+        cmv: 0.0,
+        grossMargin: 0.0,
+        grossMarginPct: 0.0,
+        netProfit: 0.0,
+        netProfitPct: 0.0,
+        withdrawalsWeeks: [0.0, 0.0, 0.0, 0.0],
+        expensesWeeks: [0.0, 0.0, 0.0, 0.0],
+        totalWithdrawals: 0.0,
+        totalExpenses: 0.0,
+        netOperatingCash: 0.0,
       };
     });
-  }, [allMonthsKeys]);
+  }, [allMonthsKeys, isNovoon]);
 
   // Dataset Realizado Oficial (alimentado pelos dados reais do arquivo Novoon DRE + API)
   const realizedDataset: DREOperationalMonthRecord[] = useMemo(() => {
     return allMonthsKeys.map((mk, idx) => {
-      // 1. Verificar se existe registro oficial no histórico extraído da planilha
-      const novoonReal = NOVOON_DRE_CONSOLIDATED.find((n) => n.monthKey === mk.monthKey);
+      // 1. Verificar se existe registro oficial no histórico extraído da planilha (apenas Novoon)
+      const novoonReal = isNovoon ? NOVOON_DRE_CONSOLIDATED.find((n) => n.monthKey === mk.monthKey) : undefined;
 
       // 2. Verificar se o backend ao vivo retornou números para este mês
       const blockRev = comparativeData?.blocks.find((b) => b.id === "revenue");
@@ -161,19 +167,18 @@ export default function DREPage() {
         const varVal = blockVar?.result_months?.[idx]?.value ?? 0;
         const fixedVal = blockFixed?.result_months?.[idx]?.value ?? 0;
         const grossRev = (blockRev?.items.find((i) => i.key === "faturamento_bruto")
-          ?.months?.[idx]?.value ?? liveNetRev * 1.25);
+          ?.months?.[idx]?.value ?? liveNetRev);
         const commVal =
           blockVar?.items.find((i) => i.key.includes("comissao"))?.months?.[idx]
-            ?.value ?? liveNetRev * 0.18;
+            ?.value ?? 0;
         const freightVal =
           blockVar?.items.find((i) => i.key.includes("frete"))?.months?.[idx]
-            ?.value ?? liveNetRev * 0.04;
+            ?.value ?? 0;
         const taxesVal =
           blockRev?.items.find((i) => i.key === "impostos")?.months?.[idx]
-            ?.value ?? liveNetRev * 0.04;
+            ?.value ?? 0;
         const adsVal =
-          blockVar?.items.find((i) => i.key === "ads")?.months?.[idx]?.value ??
-          liveNetRev * 0.06;
+          blockVar?.items.find((i) => i.key === "ads")?.months?.[idx]?.value ?? 0;
 
         const grossMargin = liveNetRev - cogsVal;
         const netProfit = grossMargin - varVal - fixedVal;
@@ -192,13 +197,13 @@ export default function DREPage() {
           taxes: taxesVal,
           fixedCosts: fixedVal,
           adsSpend: adsVal,
-          lisaLogistics: novoonReal ? (novoonReal.lisaVariable || novoonReal.lisaFixed) : 9500,
+          lisaLogistics: novoonReal ? (novoonReal.lisaVariable || novoonReal.lisaFixed) : 0,
           netProfit: netProfit,
           netProfitPct: grossRev > 0 ? (netProfit / grossRev) * 100 : 0,
-          withdrawalsWeeks: novoonReal ? novoonReal.withdrawalsWeeks : [45000, 52000, 58000, 65000],
-          expensesWeeks: novoonReal ? novoonReal.expensesWeeks : [1490, 31000, 13000, 1600],
-          totalWithdrawals: novoonReal ? novoonReal.totalWithdrawals : 220000,
-          totalExpenses: novoonReal ? novoonReal.totalExpenses : 47090,
+          withdrawalsWeeks: novoonReal ? novoonReal.withdrawalsWeeks : [0, 0, 0, 0],
+          expensesWeeks: novoonReal ? novoonReal.expensesWeeks : [0, 0, 0, 0],
+          totalWithdrawals: novoonReal ? novoonReal.totalWithdrawals : 0,
+          totalExpenses: novoonReal ? novoonReal.totalExpenses : 0,
           netOperatingCash: novoonReal ? novoonReal.netOperatingCash : netProfit,
         };
       }
@@ -257,7 +262,7 @@ export default function DREPage() {
       const planMonth = plannedDataset[idx];
       return planMonth;
     });
-  }, [allMonthsKeys, comparativeData, plannedDataset]);
+  }, [allMonthsKeys, comparativeData, plannedDataset, isNovoon]);
 
   // Dataset Ativo filtrado por mês se selecionado
   const displayedData = useMemo(() => {

@@ -382,22 +382,20 @@ export function EditDatesDialog({
         <Dialog open={open} onOpenChange={onOpenChange}>
             <DialogContent className="sm:max-w-[680px] bg-card text-foreground border border-border rounded-xl shadow-2xl p-0 overflow-hidden font-sans">
                 
-                {/* ── 1. Dialog Header (Pareto 2.0: bg-muted/20 border-b border-border) ── */}
-                <div className="px-6 py-4 bg-muted/20 border-b border-border">
+                {/* ── 1. Dialog Header ── */}
+                <div className="px-6 pt-5 pb-4 border-b border-border/60 bg-card">
                     <DialogHeader>
-                        <div className="flex items-center justify-between">
-                            <div className="flex items-center gap-3">
-                                <div className="w-9 h-9 rounded-lg bg-card border border-border flex items-center justify-center text-foreground">
-                                    <Sliders className="w-4 h-4 text-foreground" />
-                                </div>
-                                <div>
-                                    <DialogTitle className="text-base font-semibold tracking-tight text-foreground font-display">
-                                        Cockpit Visual de Cronograma & Prazos
-                                    </DialogTitle>
-                                    <DialogDescription className="text-xs text-muted-foreground mt-0.5">
-                                        Ajuste as durações das etapas interativamente com cálculo dinâmico de ETD e ETA.
-                                    </DialogDescription>
-                                </div>
+                        <div className="flex items-center gap-3 pr-8">
+                            <div className="w-9 h-9 rounded-lg bg-muted/50 border border-border flex items-center justify-center text-foreground shrink-0">
+                                <Calendar className="w-4 h-4 text-foreground" />
+                            </div>
+                            <div>
+                                <DialogTitle className="text-base font-semibold tracking-tight text-foreground font-display">
+                                    Cronograma & Prazos da Operação
+                                </DialogTitle>
+                                <DialogDescription className="text-xs text-muted-foreground mt-0.5">
+                                    Ajuste as durações das etapas logísticas com cálculo automático de ETD e ETA
+                                </DialogDescription>
                             </div>
                         </div>
                     </DialogHeader>
@@ -640,7 +638,7 @@ export function EditDatesDialog({
                 </div>
 
                 {/* ── 3. Footer ── */}
-                <div className="px-6 py-3.5 bg-muted/20 border-t border-border flex items-center justify-between">
+                <div className="px-6 py-3.5 border-t border-border/60 bg-card flex items-center justify-between">
                     <div className="text-xs text-muted-foreground font-mono">
                         Duração total: <strong className="text-foreground">{totalDays} dias</strong>
                     </div>

@@ -14,7 +14,8 @@ from datetime import timedelta
 from typing import Any
 
 from fastapi import WebSocket
-from jose import JWTError, jwt
+import jwt
+from jwt.exceptions import PyJWTError
 
 from app.core.config import settings
 from app.core.time import utcnow
@@ -51,7 +52,7 @@ def decode_realtime_ticket(token: str) -> dict[str, Any]:
             settings.SECRET_KEY,
             algorithms=[REALTIME_TICKET_ALGORITHM],
         )
-    except JWTError as exc:
+    except PyJWTError as exc:
         raise ValueError("Invalid or expired realtime ticket") from exc
 
     if payload.get("type") != "realtime_ticket":

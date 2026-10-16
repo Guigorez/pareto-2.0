@@ -1,4 +1,4 @@
-import ExcelJS from "exceljs"
+import type * as ExcelJSType from "exceljs"
 import { DashboardResponse } from "./types"
 import { toLocalDateString } from "./periods"
 
@@ -8,22 +8,23 @@ export async function exportDashboardToExcel(
 ): Promise<void> {
     if (!data?.kpis) return
 
+    const ExcelJS = (await import("exceljs")).default
     const workbook = new ExcelJS.Workbook()
     workbook.creator = "Pareto 3.0"
     workbook.created = new Date()
 
-    const headerFill: ExcelJS.Fill = {
+    const headerFill: ExcelJSType.Fill = {
         type: "pattern",
         pattern: "solid",
         fgColor: { argb: "FF0F172A" },
     }
-    const headerFont: Partial<ExcelJS.Font> = {
+    const headerFont: Partial<ExcelJSType.Font> = {
         name: "Segoe UI",
         size: 11,
         bold: true,
         color: { argb: "FFFFFFFF" },
     }
-    const thinBorder: Partial<ExcelJS.Borders> = {
+    const thinBorder: Partial<ExcelJSType.Borders> = {
         top: { style: "thin", color: { argb: "FFE2E8F0" } },
         left: { style: "thin", color: { argb: "FFE2E8F0" } },
         bottom: { style: "thin", color: { argb: "FFE2E8F0" } },

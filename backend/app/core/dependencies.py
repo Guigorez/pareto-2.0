@@ -38,7 +38,7 @@ def get_tenant_db_sync(request: Request) -> Generator[Session, None, None]:
 
     with Session(_sync_engine) as session:
         try:
-            if settings.DATABASE_URL.startswith("postgresql"):
+            if settings.DATABASE_URL.startswith("postgresql") and schema_name and schema_name != "public":
                 from sqlalchemy import text
                 session.execute(text(f"SET search_path TO {schema_name}, public"))
             yield session
@@ -145,7 +145,8 @@ class RequirePermission:
         self.action = action
 
     def __call__(self, user: dict = Depends(get_current_user)):
-        if user.get("is_superuser"):
+        user_role = str(user.get("role", "")).strip().lower()
+        if user.get("is_superuser") or user_role in {"admin", "administrator", "administrador"}:
             return user
 
         accepted_resources = {
