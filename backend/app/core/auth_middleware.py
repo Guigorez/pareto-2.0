@@ -15,8 +15,20 @@ from app.modules.auth.models import TeamCompany, TeamMember
 
 # A chave publica do Clerk da Vercel
 DEFAULT_JWKS = "https://moving-katydid-89.clerk.accounts.dev/.well-known/jwks.json"
-JWKS_URL = os.environ.get("CLERK_JWKS_URL", DEFAULT_JWKS)
+JWKS_URL = (os.environ.get("CLERK_JWKS_URL") or DEFAULT_JWKS).strip().strip('"').strip("'")
 jwks_client = PyJWKClient(JWKS_URL, cache_keys=True)
+
+
+def _get_signing_key_resilient(token: str):
+    global jwks_client
+    try:
+        return jwks_client.get_signing_key_from_jwt(token)
+    except Exception as exc:
+        print(f"[Auth] Falha no jwks_client ({type(exc).__name__}: {exc}). Tentando fallback para DEFAULT_JWKS...")
+        fallback_client = PyJWKClient(DEFAULT_JWKS, cache_keys=False)
+        key = fallback_client.get_signing_key_from_jwt(token)
+        jwks_client = fallback_client
+        return key
 
 from typing import Dict, Tuple
 
@@ -139,7 +151,7 @@ class CompanyMiddleware(BaseHTTPMiddleware):
         else:
             token = auth_header.split(" ")[1]
             try:
-                signing_key = jwks_client.get_signing_key_from_jwt(token)
+                signing_key = _get_signing_key_resilient(token)
                 payload = jwt.decode(
                     token,
                     signing_key.key,
@@ -371,8 +383,18 @@ class CompanyMiddleware(BaseHTTPMiddleware):
                         "is_superuser": True,
                     }
                 else:
-                    print(f"[Auth] Erro ao validar token: {type(e).__name__}")
-                    return JSONResponse(status_code=401, content={"detail": "Não autorizado. Falha na validação do token."})
+                    import traceback
+                    tb = traceback.format_exc()
+                    print(f"[Auth] Erro ao validar token: {type(e).__name__}: {e}\n{tb}")
+                    return JSONResponse(
+                        status_code=401,
+                        content={
+                            "detail": f"Não autorizado. Falha na validação do token: {type(e).__name__}: {e}",
+                            "error_type": type(e).__name__,
+                            "error_msg": str(e),
+                            "traceback": tb,
+                        }
+                    )
 
         # 3. Identificar e autorizar a empresa pelo Header (x-company-slug)
         company_slug = request.headers.get("x-company-slug")

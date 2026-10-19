@@ -44,7 +44,7 @@ import {
 
 export default function FinanceDashboardPage() {
     const { activeCompanySlug } = useUserContext();
-    const { data: postings, isLoading } = usePostings({ limit: 1000 });
+    const { data: postings, isLoading, isError, error } = usePostings({ limit: 1000 });
     const { data: inventoryItems } = useInventory(500);
     const { data: importOperations } = useQuery({
         queryKey: ["import-operations", activeCompanySlug],
@@ -263,7 +263,7 @@ export default function FinanceDashboardPage() {
         };
     }, [postings, selectedPeriod]);
 
-    if (isLoading || !stats) {
+    if (isLoading) {
         return (
             <div className="min-h-dvh flex items-center justify-center p-4 sm:p-6">
                 <div className="flex flex-col items-center gap-3">
@@ -273,6 +273,24 @@ export default function FinanceDashboardPage() {
                     <p className="text-xs font-semibold text-muted-foreground uppercase tracking-widest">
                         Carregando painel financeiro & tesouraria...
                     </p>
+                </div>
+            </div>
+        );
+    }
+
+    if (isError && !stats) {
+        return (
+            <div className="min-h-dvh flex items-center justify-center p-4 sm:p-6">
+                <div className="flex flex-col items-center gap-3 max-w-md text-center">
+                    <p className="text-sm font-semibold text-destructive">
+                        Não foi possível carregar os lançamentos financeiros.
+                    </p>
+                    <p className="text-xs text-muted-foreground">
+                        {(error as any)?.response?.data?.detail || (error as Error)?.message || "Erro de conexão com o servidor."}
+                    </p>
+                    <Button variant="outline" size="sm" onClick={() => window.location.reload()}>
+                        Tentar novamente
+                    </Button>
                 </div>
             </div>
         );
