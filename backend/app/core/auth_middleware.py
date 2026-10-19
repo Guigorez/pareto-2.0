@@ -383,18 +383,8 @@ class CompanyMiddleware(BaseHTTPMiddleware):
                         "is_superuser": True,
                     }
                 else:
-                    import traceback
-                    tb = traceback.format_exc()
-                    print(f"[Auth] Erro ao validar token: {type(e).__name__}: {e}\n{tb}")
-                    return JSONResponse(
-                        status_code=401,
-                        content={
-                            "detail": f"Não autorizado. Falha na validação do token: {type(e).__name__}: {e}",
-                            "error_type": type(e).__name__,
-                            "error_msg": str(e),
-                            "traceback": tb,
-                        }
-                    )
+                    print(f"[Auth] Erro ao validar token: {type(e).__name__}: {e}")
+                    return JSONResponse(status_code=401, content={"detail": "Não autorizado. Falha na validação do token."})
 
         # 3. Identificar e autorizar a empresa pelo Header (x-company-slug)
         company_slug = request.headers.get("x-company-slug")
