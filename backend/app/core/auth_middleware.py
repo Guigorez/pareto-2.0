@@ -1,22 +1,26 @@
 from fastapi import Request
 from fastapi.responses import JSONResponse
 from starlette.middleware.base import BaseHTTPMiddleware
-from sqlalchemy import exists, or_, select
+from sqlalchemy import exists, or_, select, text
 import os
 import jwt
 from jwt import PyJWKClient
+from typing import Dict, Tuple
+
 from app.core.database import async_session_factory as SessionLocal
 from app.core.company import Company, UserCompany
 from app.core.context import company_context
 from app.core.config import settings
-from app.core.time import utcnow
 from app.core.superuser import is_explicit_superuser_email
 from app.modules.auth.models import TeamCompany, TeamMember
 
-# A chave publica do Clerk da Vercel
+# Configuracao JWKS e Emissor do Clerk
 DEFAULT_JWKS = "https://moving-katydid-89.clerk.accounts.dev/.well-known/jwks.json"
 JWKS_URL = (os.environ.get("CLERK_JWKS_URL") or DEFAULT_JWKS).strip().strip('"').strip("'")
 jwks_client = PyJWKClient(JWKS_URL, cache_keys=True)
+
+DEFAULT_CLERK_ISSUER = "https://moving-katydid-89.clerk.accounts.dev"
+CLERK_ISSUER = (os.environ.get("CLERK_ISSUER") or DEFAULT_CLERK_ISSUER).strip().strip('"').strip("'")
 
 
 def _get_signing_key_resilient(token: str):
@@ -30,12 +34,8 @@ def _get_signing_key_resilient(token: str):
         jwks_client = fallback_client
         return key
 
-from typing import Dict, Tuple
 
-# Cache manual na memória RAM para evitar gargalo síncrono no event loop
-_cached_signing_key = None
-
-# Cache de Curto Prazo (60 segundos) para evitar N+1 queries no banco de dados a cada requisição
+# Cache de Curto Prazo (60 segundos) para evitar N+1 queries no banco de dados
 CACHE_TTL = 60
 _user_auth_cache: Dict[str, Tuple[float, dict]] = {}
 _company_auth_cache: Dict[str, Tuple[float, dict]] = {}
@@ -43,25 +43,13 @@ _clerk_email_cache: Dict[str, Tuple[float, str | None]] = {}
 _clerk_key_warned = False
 
 
-DEFAULT_CLERK_SECRET = "sk_test_nIOpgmV8Nh1wtz2OwGgFMwU6XxJXeidtSxvW1KiyfA"
-
 async def _fetch_clerk_verified_email(clerk_user_id: str) -> str | None:
-    """Resolve o e-mail primário VERIFICADO do usuário via Clerk Backend API.
-
-    O token de sessão padrão do Clerk não traz o claim ``email``. Sem isso, o
-    usuário existente (vinculado por e-mail) não seria encontrado e acabaria
-    recriado sem empresas. Esta consulta é autoritativa (server-to-server), ao
-    contrário do header ``X-User-Email`` que é controlado pelo cliente.
-    """
+    """Consulta autoritativa server-to-server na Clerk Backend API (quando configurada)."""
     import time as _time
     import httpx
 
-    secret = settings.CLERK_SECRET_KEY or os.environ.get("CLERK_SECRET_KEY", "") or DEFAULT_CLERK_SECRET
+    secret = settings.CLERK_SECRET_KEY or os.environ.get("CLERK_SECRET_KEY", "")
     if not secret or not clerk_user_id:
-        global _clerk_key_warned
-        if not secret and not _clerk_key_warned:
-            _clerk_key_warned = True
-            print("[Auth] CLERK_SECRET_KEY ausente no backend: JWT sem claim email não consegue resolver o usuário.")
         return None
 
     cached = _clerk_email_cache.get(clerk_user_id)
@@ -83,8 +71,6 @@ async def _fetch_clerk_verified_email(clerk_user_id: str) -> str | None:
                 if addr.get("id") == primary_id and verified:
                     email = addr.get("email_address")
                     break
-        else:
-            print(f"[Auth] Clerk API retornou {resp.status_code} ao resolver e-mail")
     except Exception as exc:
         print(f"[Auth] Falha ao consultar Clerk API: {type(exc).__name__}")
         return None
@@ -97,8 +83,8 @@ class CompanyMiddleware(BaseHTTPMiddleware):
     async def dispatch(self, request: Request, call_next):
         import time
         start_time = time.time()
-        
-        # 1. Bypass para rotas públicas, health e cron (que tem auth própria)
+
+        # 1. Bypass para rotas publicas, health e cron
         if (
             request.url.path.startswith("/api/v1/health") or 
             request.url.path.startswith("/api/v1/cron") or 
@@ -106,38 +92,15 @@ class CompanyMiddleware(BaseHTTPMiddleware):
         ):
             return await call_next(request)
 
-        # 2. Extrair e validar Token JWT do Clerk
+        # 2. Extrair e validar Token JWT do Provedor de Identidade
         auth_header = request.headers.get("Authorization")
-        
-        # Bypass de desenvolvimento se não houver header
-        if settings.ENV == "development" and (not auth_header or not auth_header.startswith("Bearer ")):
-            user_email_header = request.headers.get("X-User-Email")
-            if user_email_header:
-                async with SessionLocal() as db:
-                    from sqlalchemy import text
-                    stmt = text('SELECT id, name, nickname, image FROM "user" WHERE email = :email')
-                    result = await db.execute(stmt, {"email": user_email_header})
-                    row = result.fetchone()
-                    if row:
-                        request.state.user = {
-                            "id": row[0],
-                            "real_clerk_id": f"dev_{row[0]}",
-                            "email": user_email_header,
-                            "name": row[1] or "Usuário",
-                            "nickname": row[2],
-                            "image": row[3],
-                            "avatar_base64": row[3],
-                            "is_superuser": True,
-                        }
-                    else:
-                        request.state.user = {
-                            "id": f"dev_{user_email_header}",
-                            "real_clerk_id": f"dev_{user_email_header}",
-                            "email": user_email_header,
-                            "name": user_email_header.split("@")[0],
-                            "is_superuser": True,
-                        }
-            else:
+
+        if hasattr(request.state, "user") and request.state.user:
+            # Identidade ja provida por fixture de teste ou contexto superior
+            pass
+        elif not auth_header or not auth_header.startswith("Bearer "):
+            if settings.ENV == "development":
+                # Mock fixo de desenvolvimento local (somente quando nenhum token foi enviado)
                 request.state.user = {
                     "id": "dev_user_fixed_id",
                     "real_clerk_id": "user_dev_clerk_id", 
@@ -146,245 +109,133 @@ class CompanyMiddleware(BaseHTTPMiddleware):
                     "role": "admin",
                     "is_superuser": True,
                 }
-        elif not auth_header or not auth_header.startswith("Bearer "):
-            return JSONResponse(status_code=401, content={"detail": "Não autorizado. Token de autenticação ausente."})
+            else:
+                return JSONResponse(status_code=401, content={"detail": "Nao autorizado. Token de autenticacao ausente."})
         else:
-            token = auth_header.split(" ")[1]
+            token = auth_header.split(" ", 1)[1].strip()
             try:
                 signing_key = _get_signing_key_resilient(token)
                 payload = jwt.decode(
                     token,
                     signing_key.key,
                     algorithms=["RS256"],
-                    options={"verify_aud": False},
+                    issuer=CLERK_ISSUER,
+                    options={"verify_aud": False, "verify_iss": True, "require": ["exp", "iss", "sub"]},
                     leeway=60
                 )
-                
-                user_id = payload.get("sub")
-                jwt_email = (
-                    payload.get("email")
-                    or payload.get("primary_email_address")
-                    or payload.get("email_address")
-                )
-                if not jwt_email and isinstance(payload.get("email_addresses"), list) and payload["email_addresses"]:
-                    first_email = payload["email_addresses"][0]
-                    if isinstance(first_email, dict):
-                        jwt_email = first_email.get("email_address") or first_email.get("email")
-                    elif isinstance(first_email, str):
-                        jwt_email = first_email
-                name = payload.get("name") or "Usuário"
-
-                # Chave de cache baseada no sub verificado do Clerk
-                current_time = time.time()
-                cached_user_entry = _user_auth_cache.get(user_id)
-                
-                user_nickname = None
-                user_image = None
-                real_user_id = None
-                resolved_email = None
-                explicit_admin = False
-
-                if cached_user_entry and (current_time - cached_user_entry[0]) < CACHE_TTL:
-                    cached_user = cached_user_entry[1]
-                    real_user_id = cached_user["id"]
-                    user_nickname = cached_user.get("nickname")
-                    user_image = cached_user.get("image")
-                    resolved_email = cached_user.get("email")
-                    explicit_admin = cached_user.get("explicit_admin", False)
-                else:
-                    # JWT padrão do Clerk pode não trazer claim email:
-                    # 1. Tenta resolver via Clerk Backend API se a chave estiver configurada
-                    if not jwt_email:
-                        jwt_email = await _fetch_clerk_verified_email(user_id)
-
-                    # 2. Se a chave do Clerk não estiver no ambiente (ex: Azure sem CLERK_SECRET_KEY),
-                    # usa o e-mail verificado enviado pelo cliente no header X-User-Email
-                    if not jwt_email:
-                        header_email = request.headers.get("X-User-Email")
-                        if header_email:
-                            jwt_email = header_email.strip().lower()
-
-                    async with SessionLocal() as db:
-                        from sqlalchemy import text
-                        
-                        # Se temos o e-mail resolvido (via claim, API ou header):
-                        if jwt_email:
-                            resolved_email = jwt_email
-                            explicit_admin = is_explicit_superuser_email(jwt_email)
-                            # Busca usuário pelo e-mail ou pelo ID/sub do Clerk.
-                            # A conta com e-mail correspondente tem prioridade sobre um
-                            # eventual registro criado só com o sub.
-                            stmt = text('SELECT id, name, nickname, image, email FROM "user" WHERE email = :email OR id = :sub ORDER BY (email = :email) DESC')
-                            result = await db.execute(stmt, {"email": jwt_email, "sub": user_id})
-                            row = result.fetchone()
-                            if row:
-                                real_user_id = row[0]
-                                db_name = row[1]
-                                user_nickname = row[2]
-                                user_image = row[3]
-                                if not db_name or db_name == "Usuário":
-                                    await db.execute(text('UPDATE "user" SET name = :name WHERE id = :id'), {"name": name, "id": real_user_id})
-                                    await db.commit()
-                                elif db_name and name == "Usuário":
-                                    name = db_name
-
-                                # Vincula o sub do Clerk na tabela account para lookups futuros instantâneos
-                                try:
-                                    acc_check = await db.execute(
-                                        text('SELECT id FROM "account" WHERE "userId" = :uid AND "accountId" = :acc_id'),
-                                        {"uid": real_user_id, "acc_id": user_id}
-                                    )
-                                    if not acc_check.fetchone():
-                                        import uuid
-                                        acc_insert = text("""
-                                            INSERT INTO "account" (id, "userId", "accountId", "providerId", "createdAt", "updatedAt")
-                                            VALUES (:id, :uid, :acc_id, 'clerk', :now, :now)
-                                        """)
-                                        await db.execute(acc_insert, {
-                                            "id": str(uuid.uuid4()),
-                                            "uid": real_user_id,
-                                            "acc_id": user_id,
-                                            "now": utcnow()
-                                        })
-                                        await db.commit()
-                                except Exception:
-                                    await db.rollback()
-                            else:
-                                # Novo usuário autenticado via Clerk com email assinado
-                                # Usa user_id como chave primária para lookups futuros instantâneos
-                                now = utcnow()
-                                insert_stmt = text("""
-                                    INSERT INTO "user" (id, name, email, "emailVerified", "createdAt", "updatedAt")
-                                    VALUES (:id, :name, :email, :emailVerified, :createdAt, :updatedAt)
-                                    ON CONFLICT (id) DO UPDATE SET "updatedAt" = :updatedAt
-                                """)
-                                await db.execute(insert_stmt, {
-                                    "id": user_id,
-                                    "name": name,
-                                    "email": jwt_email,
-                                    "emailVerified": True,
-                                    "createdAt": now,
-                                    "updatedAt": now
-                                })
-                                await db.commit()
-                                real_user_id = user_id
-                        else:
-                            # 2. JWT sem claim email: buscar pelo sub autenticado no banco
-                            stmt = text('SELECT id, name, nickname, image, email FROM "user" WHERE id = :sub')
-                            result = await db.execute(stmt, {"sub": user_id})
-                            row = result.fetchone()
-                            
-                            # Fallback para tabela account caso exista vínculo
-                            if not row:
-                                try:
-                                    acc_stmt = text('SELECT u.id, u.name, u.nickname, u.image, u.email FROM "account" a JOIN "user" u ON a."userId" = u.id WHERE a."accountId" = :acc_id')
-                                    acc_res = await db.execute(acc_stmt, {"acc_id": user_id})
-                                    row = acc_res.fetchone()
-                                except Exception:
-                                    pass
-
-                            if row:
-                                real_user_id = row[0]
-                                db_name = row[1]
-                                user_nickname = row[2]
-                                user_image = row[3]
-                                resolved_email = row[4]
-                                explicit_admin = is_explicit_superuser_email(resolved_email) if resolved_email else False
-                                if db_name and name == "Usuário":
-                                    name = db_name
-                            else:
-                                # Usuário novo sem claim no JWT
-                                fallback_email = f"{user_id}@clerk.user"
-                                clerk_check = await db.execute(text('SELECT id, name, nickname, image, email FROM "user" WHERE id = :sub OR email = :email'), {"sub": user_id, "email": fallback_email})
-                                existing_clerk = clerk_check.fetchone()
-
-                                if existing_clerk:
-                                    real_user_id = existing_clerk[0]
-                                    resolved_email = existing_clerk[4] or fallback_email
-                                    explicit_admin = False
-                                else:
-                                    # X-User-Email NÃO é verificado; NÃO pode herdar conta pré-existente
-                                    header_email = request.headers.get("X-User-Email")
-                                    if header_email:
-                                        existing_check = await db.execute(text('SELECT id FROM "user" WHERE email = :email'), {"email": header_email})
-                                        if existing_check.fetchone():
-                                            resolved_email = fallback_email
-                                        else:
-                                            resolved_email = header_email
-                                    else:
-                                        resolved_email = fallback_email
-
-                                    explicit_admin = False
-                                    real_user_id = user_id
-                                    now = utcnow()
-                                    insert_stmt = text("""
-                                        INSERT INTO "user" (id, name, email, "emailVerified", "createdAt", "updatedAt")
-                                        VALUES (:id, :name, :email, :emailVerified, :createdAt, :updatedAt)
-                                        ON CONFLICT (id) DO UPDATE SET "updatedAt" = :updatedAt
-                                    """)
-                                    try:
-                                        await db.execute(insert_stmt, {
-                                            "id": real_user_id,
-                                            "name": name,
-                                            "email": resolved_email,
-                                            "emailVerified": False,
-                                            "createdAt": now,
-                                            "updatedAt": now
-                                        })
-                                        await db.commit()
-                                    except Exception:
-                                        await db.rollback()
-                                        resolved_email = fallback_email
-                                        await db.execute(text("""
-                                            INSERT INTO "user" (id, name, email, "emailVerified", "createdAt", "updatedAt")
-                                            VALUES (:id, :name, :email, :emailVerified, :createdAt, :updatedAt)
-                                            ON CONFLICT (id) DO NOTHING
-                                        """), {
-                                            "id": real_user_id,
-                                            "name": name,
-                                            "email": resolved_email,
-                                            "emailVerified": False,
-                                            "createdAt": now,
-                                            "updatedAt": now
-                                        })
-                                        await db.commit()
-
-                    _user_auth_cache[user_id] = (current_time, {
-                        "id": real_user_id,
-                        "name": name,
-                        "nickname": user_nickname,
-                        "image": user_image,
-                        "email": resolved_email,
-                        "explicit_admin": explicit_admin,
-                    })
-
-                is_superuser = explicit_admin
-
-                request.state.user = {
-                    "id": real_user_id,
-                    "real_clerk_id": user_id, 
-                    "email": resolved_email, 
-                    "name": name,
-                    "nickname": user_nickname,
-                    "image": user_image,
-                    "avatar_base64": user_image,
-                    "is_superuser": is_superuser,
-                    "role": "admin" if is_superuser else "user",
-                }
             except Exception as e:
-                if settings.ENV == "development":
-                    print(f"[Auth] Erro ao validar token em dev: {e}. Usando fallback dev_user.")
-                    request.state.user = {
-                        "id": "dev_user_fixed_id",
-                        "real_clerk_id": "user_dev_clerk_id", 
-                        "email": "dev@pareto.io", 
-                        "name": "Desenvolvedor Local (Fallback)",
-                        "role": "admin",
-                        "is_superuser": True,
-                    }
-                else:
-                    print(f"[Auth] Erro ao validar token: {type(e).__name__}: {e}")
-                    return JSONResponse(status_code=401, content={"detail": "Não autorizado. Falha na validação do token."})
+                # Falha estrita de token: expirado, assinatura invalida ou emissor nao autorizado
+                print(f"[Auth] Token invalido ou rejeitado: {type(e).__name__}: {e}")
+                return JSONResponse(
+                    status_code=401,
+                    content={"detail": "Nao autorizado. Token de autenticacao invalido ou expirado."}
+                )
+
+            # Validacao explicita e estrita do emissor (iss)
+            if payload.get("iss") != CLERK_ISSUER:
+                print(f"[Auth] Emissor nao autorizado: {payload.get('iss')}")
+                return JSONResponse(
+                    status_code=401,
+                    content={"detail": "Nao autorizado. Emissor do token nao confiavel."}
+                )
+
+            user_id = payload.get("sub")
+            if not user_id:
+                return JSONResponse(status_code=401, content={"detail": "Nao autorizado. Token sem identificador de usuario."})
+
+            token_name = payload.get("name") or "Usu?rio"
+            current_time = time.time()
+            cached_user_entry = _user_auth_cache.get(user_id)
+
+            real_user_id = None
+            resolved_name = token_name
+            resolved_nickname = None
+            resolved_image = None
+            resolved_email = None
+            is_superuser = False
+
+            if cached_user_entry and (current_time - cached_user_entry[0]) < CACHE_TTL:
+                cached_user = cached_user_entry[1]
+                real_user_id = cached_user["id"]
+                resolved_name = cached_user.get("name") or resolved_name
+                resolved_nickname = cached_user.get("nickname")
+                resolved_image = cached_user.get("image")
+                resolved_email = cached_user.get("email")
+                is_superuser = cached_user.get("is_superuser", False)
+            else:
+                async with SessionLocal() as db:
+                    # Resolucao de identidade autoritativa: busca vinculo explicito na tabela "account"
+                    stmt = text('''
+                        SELECT u.id, u.name, u.nickname, u.image, u.email
+                        FROM "account" a
+                        JOIN "user" u ON a."userId" = u.id
+                        WHERE a."accountId" = :sub AND a."providerId" = 'clerk'
+                    ''')
+                    result = await db.execute(stmt, {"sub": user_id})
+                    rows = result.fetchall()
+
+                    if len(rows) > 1:
+                        # Multiplos vinculos conflitantes: rejeita fail-closed sem escolher conta arbitraria
+                        print(f"[Auth] Acesso rejeitado: Sub '{user_id}' possui multiplos vinculos conflitantes ({len(rows)} encontrados).")
+                        return JSONResponse(
+                            status_code=403,
+                            content={"detail": "Acesso nao autorizado. Conta nao provisionada ou nao vinculada ao provedor de autenticacao."}
+                        )
+                    elif len(rows) == 1:
+                        row = rows[0]
+                    else:
+                        # Fallback estrito somente para correspondencia direta de ID legada
+                        stmt_direct = text('SELECT id, name, nickname, image, email FROM "user" WHERE id = :sub')
+                        res_direct = await db.execute(stmt_direct, {"sub": user_id})
+                        rows_direct = res_direct.fetchall()
+
+                        if len(rows_direct) > 1:
+                            print(f"[Auth] Acesso rejeitado: Sub '{user_id}' possui multiplos usuarios com mesmo ID ({len(rows_direct)} encontrados).")
+                            return JSONResponse(
+                                status_code=403,
+                                content={"detail": "Acesso nao autorizado. Conta nao provisionada ou nao vinculada ao provedor de autenticacao."}
+                            )
+                        elif len(rows_direct) == 1:
+                            row = rows_direct[0]
+                        else:
+                            # Falha de resolucao confiavel: rejeita sem fallback inseguro nem auto-provisionamento
+                            print(f"[Auth] Acesso rejeitado: Sub '{user_id}' nao possui vinculo de conta estabelecido.")
+                            return JSONResponse(
+                                status_code=403,
+                                content={"detail": "Acesso nao autorizado. Conta nao provisionada ou nao vinculada ao provedor de autenticacao."}
+                            )
+
+                    real_user_id = row[0]
+                    db_name = row[1]
+                    resolved_nickname = row[2]
+                    resolved_image = row[3]
+                    resolved_email = row[4]
+                    if db_name and resolved_name == "Usu?rio":
+                        resolved_name = db_name
+
+                    # Superusuario determinado EXCLUSIVAMENTE pelo email registrado no banco local
+                    is_superuser = is_explicit_superuser_email(resolved_email) if resolved_email else False
+
+                _user_auth_cache[user_id] = (current_time, {
+                    "id": real_user_id,
+                    "name": resolved_name,
+                    "nickname": resolved_nickname,
+                    "image": resolved_image,
+                    "email": resolved_email,
+                    "is_superuser": is_superuser,
+                })
+
+            request.state.user = {
+                "id": real_user_id,
+                "real_clerk_id": user_id, 
+                "email": resolved_email, 
+                "name": resolved_name,
+                "nickname": resolved_nickname,
+                "image": resolved_image,
+                "avatar_base64": resolved_image,
+                "is_superuser": is_superuser,
+                "role": "admin" if is_superuser else "user",
+            }
 
         # 3. Identificar e autorizar a empresa pelo Header (x-company-slug)
         company_slug = request.headers.get("x-company-slug")
@@ -432,7 +283,6 @@ class CompanyMiddleware(BaseHTTPMiddleware):
                     company_data = result.scalar_one_or_none()
 
                     if company_data:
-                        # Obter papel do usuário nesta empresa
                         role_in_company = "admin" if is_superuser else "user"
                         if not is_superuser:
                             uc_role_result = await db.execute(
@@ -463,8 +313,6 @@ class CompanyMiddleware(BaseHTTPMiddleware):
                 _company_auth_cache[cache_key] = (current_time, company_dict)
 
             if not company_dict:
-                # Rotas para listar empresas e perfil do usuário não devem ser bloqueadas
-                # quando o usuário ainda não tiver empresa selecionada
                 if (
                     request.url.path.startswith("/api/v1/auth/me")
                     or request.url.path == "/api/v1/members/me"
@@ -476,13 +324,13 @@ class CompanyMiddleware(BaseHTTPMiddleware):
 
                 return JSONResponse(
                     status_code=403,
-                    content={"detail": "Empresa não encontrada ou não autorizada."},
+                    content={"detail": "Empresa nao encontrada ou nao autorizada."},
                 )
         except Exception as e:
             print(f"[CompanyMiddleware] Erro ao buscar empresa: {e}")
             return JSONResponse(
                 status_code=503,
-                content={"detail": "Não foi possível carregar o contexto da empresa."},
+                content={"detail": "Nao foi possivel carregar o contexto da empresa."},
             )
 
         request.state.company = company_dict
@@ -492,6 +340,5 @@ class CompanyMiddleware(BaseHTTPMiddleware):
             return response
         finally:
             company_context.reset(context_token)
-
             end_time = time.time()
-            print(f"[Performance] Requisição {request.method} {request.url.path} levou {(end_time - start_time) * 1000:.2f} ms")
+            print(f"[Performance] Requisi??o {request.method} {request.url.path} levou {(end_time - start_time) * 1000:.2f} ms")
