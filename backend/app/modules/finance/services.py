@@ -199,7 +199,13 @@ class FinanceService:
                 data["competence_date"] = FinanceService._default_competence(data["due_date"])
             
             data["type"] = posting_in.type.value
-            data["status"] = PostingStatus.PENDING.value
+            data["status"] = (
+                posting_in.status.value
+                if getattr(posting_in, "status", None)
+                else PostingStatus.PENDING.value
+            )
+            if data["status"] == PostingStatus.PAID.value and not data.get("payment_date"):
+                data["payment_date"] = data.get("due_date")
             data["company_id"] = company_id
 
             db_posting = FinancialPosting(**data)

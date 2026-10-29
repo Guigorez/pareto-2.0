@@ -30,6 +30,9 @@ import { PageShell } from "@/components/layout/page/PageShell";
 import { PageHeader } from "@/components/layout/page/PageHeader";
 import { KpiCard, KpiGrid } from "@/components/layout/page/KpiCard";
 import { TagBadge } from "@/components/ui/tag-badge";
+import { Ship } from "lucide-react";
+import { ImportTransactionModal } from "@/components/modules/finance/ImportTransactionModal";
+import { BankAccount, INITIAL_BANK_ACCOUNTS } from "@/types/finance";
 
 const formatCurrency = (value: number | string | null | undefined) => {
     const num = typeof value === "number" ? value : parseFloat(String(value ?? 0));
@@ -43,6 +46,21 @@ export default function FinancePostingsPage() {
     const [selectedPosting, setSelectedPosting] = useState<FinancialPosting | null>(null);
     const [isDetailOpen, setIsDetailOpen] = useState(false);
     const [isCreateOpen, setIsCreateOpen] = useState(false);
+    const [isImportModalOpen, setIsImportModalOpen] = useState(false);
+    const [accounts, setAccounts] = useState<BankAccount[]>(() => {
+        try {
+            const saved = localStorage.getItem("financeiro_bank_accounts");
+            if (saved) return JSON.parse(saved);
+        } catch {}
+        return INITIAL_BANK_ACCOUNTS;
+    });
+
+    const handleUpdateAccounts = (newAccounts: BankAccount[]) => {
+        setAccounts(newAccounts);
+        try {
+            localStorage.setItem("financeiro_bank_accounts", JSON.stringify(newAccounts));
+        } catch {}
+    };
     const [isEditOpen, setIsEditOpen] = useState(false);
     const [editPosting, setEditPosting] = useState<FinancialPosting | null>(null);
     
@@ -359,6 +377,18 @@ export default function FinancePostingsPage() {
                             )}
                         </div>
 
+                        {canManageFinance && (
+                            <Button
+                                size="sm"
+                                variant="outline"
+                                onClick={() => setIsImportModalOpen(true)}
+                                className="h-8 px-3 gap-1.5 text-xs font-semibold border-cyan-500/30 text-cyan-600 dark:text-cyan-400 hover:bg-cyan-500/10 cursor-pointer"
+                            >
+                                <Ship className="w-3.5 h-3.5" />
+                                <span>Lançar Importação (SWIFT)</span>
+                            </Button>
+                        )}
+
                         {/* Primary New Posting Button */}
                         <Button
                             size="sm"
@@ -467,6 +497,13 @@ export default function FinancePostingsPage() {
                 isOpen={canManageCategories && isCategoryModalOpen}
                 onOpenChange={setIsCategoryModalOpen}
                 initialMode={categoryModalMode}
+            />
+
+            <ImportTransactionModal
+                isOpen={isImportModalOpen}
+                onClose={() => setIsImportModalOpen(false)}
+                accounts={accounts}
+                onUpdateAccounts={handleUpdateAccounts}
             />
         </PageShell>
     );

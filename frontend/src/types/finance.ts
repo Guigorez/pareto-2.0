@@ -180,6 +180,9 @@ export interface MetricOverrides {
     containers?: number | null;
     debtSocioAngelo?: number | null;
     debtFinimp?: number | null;
+    // Conciliação Histórica de Capital ("Dinheiro Sumido")
+    totalAporteHistorico?: number | null;
+    lucroHistorico?: number | null;
     // Compatibilidade reversa
     futureReceivables?: number | null;
     overdueReceivables?: number | null;

@@ -73,36 +73,41 @@ async def trigger_inventory_sync(
 
 
 @router.get("/status", response_model=InventorySyncStatusResponse)
-async def get_inventory_sync_status(request: Request):
-
+async def get_inventory_sync_status(
+    request: Request,
+    db: AsyncSession = Depends(get_async_session),
+):
     """
     Get current inventory sync status.
     """
     company_id = request.state.company["id"]
-    async for db in get_async_session():
-        try:
-            # Last sync
-            result = await db.execute(text("SELECT MAX(synced_at) FROM inventory_history WHERE company_id = :company_id"), {"company_id": company_id})
-            last_sync = result.scalar()
-            
-            # Current stats
-            result = await db.execute(text("SELECT COUNT(*), SUM(quantity * cost_price) FROM inventory WHERE company_id = :company_id"), {"company_id": company_id})
-            row = result.fetchone()
-            total_items = row[0] if row else 0
-            total_value = row[1] if row else 0.0
+    try:
+        # Last sync
+        result = await db.execute(
+            text("SELECT MAX(synced_at) FROM inventory_history WHERE company_id = :company_id"),
+            {"company_id": company_id}
+        )
+        last_sync = result.scalar()
+        
+        # Current stats
+        result = await db.execute(
+            text("SELECT COUNT(*), SUM(quantity * cost_price) FROM inventory WHERE company_id = :company_id"),
+            {"company_id": company_id}
+        )
+        row = result.fetchone()
+        total_items = row[0] if row else 0
+        total_value = float(row[1] or 0.0) if row else 0.0
 
-            
-            return {
-                "last_sync": last_sync.isoformat() if last_sync else None,
-                "total_items": total_items or 0,
-                "total_value": total_value or 0.0,
-                "status": "healthy"
-            }
-        except Exception as e:
-            return {
-                "last_sync": None,
-                "total_items": 0,
-                "total_value": 0.0,
-                "status": f"error: {str(e)}"
-            }
-        break
+        return {
+            "last_sync": last_sync.isoformat() if last_sync else None,
+            "total_items": total_items or 0,
+            "total_value": total_value or 0.0,
+            "status": "healthy"
+        }
+    except Exception as e:
+        return {
+            "last_sync": None,
+            "total_items": 0,
+            "total_value": 0.0,
+            "status": f"error: {str(e)}"
+        }

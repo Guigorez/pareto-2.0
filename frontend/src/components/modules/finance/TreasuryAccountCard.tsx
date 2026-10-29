@@ -3,7 +3,7 @@
 import React from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { Plus, DollarSign, Edit2, Landmark } from "lucide-react";
+import { Plus, DollarSign, Edit2, Landmark, Ship } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import type { BankAccount } from "@/types/finance";
@@ -19,6 +19,7 @@ interface TreasuryAccountCardProps {
   onAddAccount: () => void;
   onEditAccount: (account: BankAccount) => void;
   onAdjustBalance: (account: BankAccount) => void;
+  onLaunchImport?: () => void;
   formatCurrency: (val: number) => string;
 }
 
@@ -31,6 +32,7 @@ export function TreasuryAccountCard({
   onAddAccount,
   onEditAccount,
   onAdjustBalance,
+  onLaunchImport,
   formatCurrency,
 }: TreasuryAccountCardProps) {
   const currentAccount = accounts[activeAccountIdx] || accounts[0];
@@ -203,7 +205,7 @@ export function TreasuryAccountCard({
         </div>
 
         {/* Linha Inferior: Ações Rápidas Integradas */}
-        <div className="border-t border-white/10 pt-3.5 relative z-10 grid grid-cols-3 gap-2">
+        <div className="border-t border-white/10 pt-3.5 relative z-10 grid grid-cols-2 sm:grid-cols-4 gap-2">
           <Button
             variant="ghost"
             size="sm"
@@ -223,6 +225,18 @@ export function TreasuryAccountCard({
             <Edit2 className="w-3.5 h-3.5 text-zinc-400 shrink-0" />
             <span>Editar</span>
           </Button>
+
+          {onLaunchImport && (
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={onLaunchImport}
+              className="h-8 text-xs font-medium bg-cyan-500/15 hover:bg-cyan-500/25 text-cyan-300 border border-cyan-500/30 rounded-lg gap-1.5 cursor-pointer transition-colors"
+            >
+              <Ship className="w-3.5 h-3.5 text-cyan-400 shrink-0" />
+              <span>Importação</span>
+            </Button>
+          )}
 
           <Link href="/financeiro/lancamentos?create=true" className="w-full">
             <Button

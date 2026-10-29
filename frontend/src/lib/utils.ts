@@ -24,6 +24,7 @@ export function getMarginTextColorClass(margin: number): string {
   if (margin >= 1) return "text-red-500"
   return "text-red-700"
 }
+
 export async function downloadFile(url: string, filename: string) {
     try {
         // Resolve URL if relative
@@ -82,6 +83,37 @@ export const formatPercent = (value: number | string | null | undefined) => {
   }).format(safeNum / 100);
 };
 
+/**
+ * Parses a number entered in Brazilian format (e.g. 487737,41 or 487.737,41)
+ * or international format (487737.41) into a valid JavaScript float.
+ */
+export function parsePtBrNumber(value: number | string | null | undefined): number {
+  if (value === null || value === undefined) return 0;
+  if (typeof value === "number") return Number.isFinite(value) ? value : 0;
+  let s = String(value).trim();
+  if (!s) return 0;
+
+  // Remove currency prefix and non-digits except comma, period, minus
+  s = s.replace(/^[^\d,-]+/, "").trim();
+
+  // If string contains both '.' and ','
+  if (s.includes(".") && s.includes(",")) {
+    if (s.lastIndexOf(",") > s.lastIndexOf(".")) {
+      // Brazilian format: 1.234,56 -> 1234.56
+      s = s.replace(/\./g, "").replace(",", ".");
+    } else {
+      // US format: 1,234.56 -> 1234.56
+      s = s.replace(/,/g, "");
+    }
+  } else if (s.includes(",")) {
+    // Comma decimal: 487737,41 -> 487737.41
+    s = s.replace(",", ".");
+  }
+
+  const parsed = parseFloat(s);
+  return Number.isFinite(parsed) ? parsed : 0;
+}
+
 export function resolveImageUrl(url?: string | null): string {
   if (!url) return '';
   if (
@@ -99,4 +131,3 @@ export function resolveImageUrl(url?: string | null): string {
   }
   return url;
 }
-

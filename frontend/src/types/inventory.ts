@@ -31,3 +31,10 @@ export interface InventoryAnalytics {
     aging_breakdown: Record<string, number>
     stock_coverage: number
 }
+
+export interface InventorySyncStatusResponse {
+    last_sync: string | null;
+    total_items: number;
+    total_value: number;
+    status: string;
+}

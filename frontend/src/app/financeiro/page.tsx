@@ -3,10 +3,10 @@
 import React, { useMemo, useState, useEffect } from "react";
 import { useUserContext } from "@/context/UserContext";
 import { usePostings } from "@/hooks/use-finance";
-import { useInventory } from "@/hooks/use-inventory";
+import { useInventory, useInventorySyncStatus } from "@/hooks/use-inventory";
 import { useQuery } from "@tanstack/react-query";
 import { getOperations, ImportOperation } from "@/api/purchase";
-import { Eye, EyeOff, Plus, Pencil, ChevronRight } from "lucide-react";
+import { Eye, EyeOff, Plus, Pencil, ChevronRight, Ship } from "lucide-react";
 import { format, parseISO, subMonths } from "date-fns";
 import { ptBR } from "date-fns/locale";
 
@@ -17,7 +17,7 @@ import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
 import { TagBadgeButton } from "@/components/ui/tag-badge";
 import { GrowthBadge } from "@/components/ui/growth-badge";
-import { formatCurrency } from "@/lib/utils";
+import { formatCurrency, parsePtBrNumber } from "@/lib/utils";
 
 import { TreasuryAccountCard } from "@/components/modules/finance/TreasuryAccountCard";
 import { CashFlowChartCard, CashFlowPeriod } from "@/components/modules/finance/CashFlowChartCard";
@@ -33,6 +33,7 @@ import { AdjustBalanceDialog } from "@/components/modules/finance/AdjustBalanceD
 import { DeleteAccountDialog } from "@/components/modules/finance/DeleteAccountDialog";
 import { EditMetricsDialog } from "@/components/modules/finance/EditMetricsDialog";
 import { PatrimonioDetailsDialog } from "@/components/modules/finance/PatrimonioDetailsDialog";
+import { ImportTransactionModal } from "@/components/modules/finance/ImportTransactionModal";
 
 import {
     BankAccount,
@@ -46,6 +47,7 @@ export default function FinanceDashboardPage() {
     const { activeCompanySlug } = useUserContext();
     const { data: postings, isLoading, isError, error } = usePostings({ limit: 1000 });
     const { data: inventoryItems } = useInventory(500);
+    const { data: inventorySyncStatus } = useInventorySyncStatus();
     const { data: importOperations } = useQuery({
         queryKey: ["import-operations", activeCompanySlug],
         queryFn: () => getOperations(),
@@ -62,6 +64,7 @@ export default function FinanceDashboardPage() {
     const [isDeleteOpen, setIsDeleteOpen] = useState(false);
     const [isEditMetricsOpen, setIsEditMetricsOpen] = useState(false);
     const [isPatrimonioDetailsOpen, setIsPatrimonioDetailsOpen] = useState(false);
+    const [isImportModalOpen, setIsImportModalOpen] = useState(false);
     const [selectedAccount, setSelectedAccount] = useState<BankAccount | null>(null);
 
     // Accounts & Overrides
@@ -72,7 +75,20 @@ export default function FinanceDashboardPage() {
         try {
             const savedOverrides = localStorage.getItem("financeiro_metric_overrides");
             if (savedOverrides) {
-                setMetricOverrides(JSON.parse(savedOverrides));
+                try {
+                    const parsed = JSON.parse(savedOverrides);
+                    const sanitized: MetricOverrides = {};
+                    for (const key of Object.keys(parsed) as (keyof MetricOverrides)[]) {
+                        const v = parsed[key];
+                        if (v !== undefined && v !== null && v !== "") {
+                            const n = parsePtBrNumber(v);
+                            sanitized[key] = isNaN(n) ? null : n;
+                        }
+                    }
+                    setMetricOverrides(sanitized);
+                } catch {
+                    setMetricOverrides({});
+                }
             }
             const savedAccounts = localStorage.getItem("financeiro_bank_accounts");
             if (savedAccounts) {
@@ -105,10 +121,13 @@ export default function FinanceDashboardPage() {
         } catch {}
     };
 
-    // Calculate Stock & Containers values
+    // Calculate Stock (Calculado automaticamente e diariamente via Ambar x Custo Real)
     const totalStockValue = useMemo(() => {
+        if (inventorySyncStatus?.total_value !== undefined && inventorySyncStatus.total_value > 0) {
+            return inventorySyncStatus.total_value;
+        }
         return (inventoryItems ?? []).reduce((acc, item) => acc + item.quantity * item.cost_price, 0);
-    }, [inventoryItems]);
+    }, [inventorySyncStatus, inventoryItems]);
 
     const totalContainersValue = useMemo(() => {
         return (importOperations ?? [])
@@ -296,6 +315,18 @@ export default function FinanceDashboardPage() {
         );
     }
 
+    const currentStats = stats || {
+        currentMonthIncome: 0,
+        prevMonthIncome: 0,
+        currentMonthExpense: 0,
+        prevMonthExpense: 0,
+        incomeDeltaPct: 0,
+        expenseDeltaPct: 0,
+        totalFutureReceivables: 0,
+        cashFlowData: [],
+        recentTransactions: [],
+    };
+
     const {
         currentMonthIncome,
         prevMonthIncome,
@@ -306,39 +337,39 @@ export default function FinanceDashboardPage() {
         totalFutureReceivables,
         cashFlowData,
         recentTransactions,
-    } = stats;
+    } = currentStats;
 
     const finalBankBalance =
-        metricOverrides.bankBalance !== undefined && metricOverrides.bankBalance !== null
-            ? metricOverrides.bankBalance
+        metricOverrides.bankBalance !== undefined && metricOverrides.bankBalance !== null && Number.isFinite(Number(metricOverrides.bankBalance))
+            ? Number(metricOverrides.bankBalance)
             : currentBankBalance;
 
     const finalContainersValue =
-        metricOverrides.containers !== undefined && metricOverrides.containers !== null
-            ? metricOverrides.containers
+        metricOverrides.containers !== undefined && metricOverrides.containers !== null && Number.isFinite(Number(metricOverrides.containers))
+            ? Number(metricOverrides.containers)
             : totalContainersValue;
 
     const finalStockValue =
-        metricOverrides.stock !== undefined && metricOverrides.stock !== null
-            ? metricOverrides.stock
+        metricOverrides.stock !== undefined && metricOverrides.stock !== null && Number.isFinite(Number(metricOverrides.stock))
+            ? Number(metricOverrides.stock)
             : totalStockValue;
 
     const finalMarketplaceReceivables =
-        metricOverrides.marketplaceReceivables !== undefined && metricOverrides.marketplaceReceivables !== null
-            ? metricOverrides.marketplaceReceivables
-            : metricOverrides.futureReceivables !== undefined && metricOverrides.futureReceivables !== null
-            ? metricOverrides.futureReceivables
+        metricOverrides.marketplaceReceivables !== undefined && metricOverrides.marketplaceReceivables !== null && Number.isFinite(Number(metricOverrides.marketplaceReceivables))
+            ? Number(metricOverrides.marketplaceReceivables)
+            : metricOverrides.futureReceivables !== undefined && metricOverrides.futureReceivables !== null && Number.isFinite(Number(metricOverrides.futureReceivables))
+            ? Number(metricOverrides.futureReceivables)
             : totalFutureReceivables;
 
     const finalDevedoresAnimoshop =
-        metricOverrides.devedoresAnimoshop !== undefined && metricOverrides.devedoresAnimoshop !== null
-            ? metricOverrides.devedoresAnimoshop
-            : 600000;
+        metricOverrides.devedoresAnimoshop !== undefined && metricOverrides.devedoresAnimoshop !== null && Number.isFinite(Number(metricOverrides.devedoresAnimoshop))
+            ? Number(metricOverrides.devedoresAnimoshop)
+            : 0;
 
     const finalDevedoresSocio =
-        metricOverrides.devedoresSocio !== undefined && metricOverrides.devedoresSocio !== null
-            ? metricOverrides.devedoresSocio
-            : 70000;
+        metricOverrides.devedoresSocio !== undefined && metricOverrides.devedoresSocio !== null && Number.isFinite(Number(metricOverrides.devedoresSocio))
+            ? Number(metricOverrides.devedoresSocio)
+            : 0;
 
     const finalDevedoresTotal = finalDevedoresAnimoshop + finalDevedoresSocio;
 
@@ -358,9 +389,24 @@ export default function FinanceDashboardPage() {
     const totalDividas = finalDebtSocioAngelo + finalDebtFinimp;
     const patrimonioLiquido = totalAtivos - totalDividas;
 
+    // Conciliação Histórica de Capital ("Dinheiro Sumido")
+    const finalAporteHistorico =
+        metricOverrides.totalAporteHistorico !== undefined && metricOverrides.totalAporteHistorico !== null
+            ? metricOverrides.totalAporteHistorico
+            : 0;
+
+    const finalLucroHistorico =
+        metricOverrides.lucroHistorico !== undefined && metricOverrides.lucroHistorico !== null
+            ? metricOverrides.lucroHistorico
+            : 0;
+
+    const totalCapitalHistorico = finalAporteHistorico + finalLucroHistorico;
+    // Subtrai o total de ativos pelo capital entrado e gerado (quanto mais perto de zero, mais sabemos onde está alocado)
+    const capitalAllocationDiff = totalAtivos - totalCapitalHistorico;
+
     const capitalLiquido = finalBankBalance;
 
-    const totalCashFlowInflow = cashFlowData.reduce((acc, c) => acc + c.receitas, 0);
+    const totalCashFlowInflow = cashFlowData.reduce((acc: number, c: { receitas: number }) => acc + c.receitas, 0);
 
     const handleAddAccount = (newAccount: BankAccount) => {
         const updated = [...accounts, newAccount];
@@ -417,6 +463,16 @@ export default function FinanceDashboardPage() {
                 subtitle="Fluxo de caixa, tesouraria e patrimônio financeiro da operação."
                 actions={
                     <div className="flex w-full items-center justify-end gap-2 flex-wrap sm:w-auto shrink-0">
+                        <Button
+                            variant="outline"
+                            size="action"
+                            onClick={() => setIsImportModalOpen(true)}
+                            className="w-full sm:w-auto shadow-2xs border-cyan-500/30 text-cyan-600 dark:text-cyan-400 hover:bg-cyan-500/10 gap-1.5"
+                        >
+                            <Ship className="w-3.5 h-3.5" />
+                            <span>Lançar Importação (SWIFT)</span>
+                        </Button>
+
                         <Button
                             variant="outline"
                             size="action"
@@ -524,10 +580,11 @@ export default function FinanceDashboardPage() {
                         onAddAccount={() => setIsAddOpen(true)}
                         onEditAccount={openEdit}
                         onAdjustBalance={openAdjust}
+                        onLaunchImport={() => setIsImportModalOpen(true)}
                         formatCurrency={formatCurrency}
                     />
 
-                    {/* 2. Pilares de Patrimônio */}
+                    {/* 2. Pilares de Patrimônio & Conciliação de Capital ("Dinheiro Sumido") */}
                     <PatrimonioBreakdownCard
                         patrimonioLiquido={patrimonioLiquido}
                         totalAtivos={totalAtivos}
@@ -541,8 +598,14 @@ export default function FinanceDashboardPage() {
                         finalDevedoresSocio={finalDevedoresSocio}
                         finalDebtSocioAngelo={finalDebtSocioAngelo}
                         finalDebtFinimp={finalDebtFinimp}
+                        finalAporteHistorico={finalAporteHistorico}
+                        finalLucroHistorico={finalLucroHistorico}
+                        totalCapitalHistorico={totalCapitalHistorico}
+                        capitalAllocationDiff={capitalAllocationDiff}
+                        lastStockSync={inventorySyncStatus?.last_sync}
                         showBalances={showBalances}
                         onOpenDetails={() => setIsPatrimonioDetailsOpen(true)}
+                        onOpenEditMetrics={() => setIsEditMetricsOpen(true)}
                     />
                 </div>
             </div>
@@ -586,6 +649,7 @@ export default function FinanceDashboardPage() {
                 totalContainersValue={totalContainersValue}
                 defaultDevedoresAnimoshop={finalDevedoresAnimoshop}
                 defaultDevedoresSocio={finalDevedoresSocio}
+                defaultLucroHistorico={finalLucroHistorico}
                 onSave={handleSaveMetrics}
                 onReset={handleResetMetrics}
             />
@@ -606,7 +670,19 @@ export default function FinanceDashboardPage() {
                 totalAtivos={totalAtivos}
                 totalDividas={totalDividas}
                 patrimonioLiquido={patrimonioLiquido}
+                finalAporteHistorico={finalAporteHistorico}
+                finalLucroHistorico={finalLucroHistorico}
+                totalCapitalHistorico={totalCapitalHistorico}
+                capitalAllocationDiff={capitalAllocationDiff}
                 showBalances={showBalances}
+            />
+
+            {/* Modal de Lançamento de Transação de Importação (Conectado ao Caixa & SWIFT Obrigatório) */}
+            <ImportTransactionModal
+                isOpen={isImportModalOpen}
+                onClose={() => setIsImportModalOpen(false)}
+                accounts={accounts}
+                onUpdateAccounts={updateAccountsAndPersist}
             />
         </PageShell>
     );
