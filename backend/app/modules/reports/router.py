@@ -22,6 +22,7 @@ from app.modules.reports.xlsx_service import (
     generate_operation_summary_xlsx,
     generate_packing_list_xlsx,
     generate_proforma_invoice_xlsx,
+    generate_spare_parts_xlsx,
     generate_unit_cost_xlsx,
 )
 
@@ -322,6 +323,22 @@ async def report_packing_list(
     op, containers = await _load_operation_data(operation_id, db, company_id=company_id)
     xlsx_bytes = generate_packing_list_xlsx(op, containers)
     filename = f"packing_list_{op.get('name', operation_id)}.xlsx".replace(" ", "_")
+    headers = {**XLSX_HEADERS, "Content-Disposition": f"attachment; filename={filename}"}
+    return Response(content=xlsx_bytes, media_type=XLSX_HEADERS["Content-Type"], headers=headers)
+
+
+@router.get("/operations/{operation_id}/spare-parts")
+async def report_spare_parts(
+    operation_id: int,
+    request: Request,
+    db: AsyncSession = Depends(get_tenant_db),
+):
+    """Download: Detalhes de Peças de Reposição (Spare Parts) (XLSX)."""
+    await require_procurement_capability(request, db, "procurement.reports_export")
+    company_id = request.state.company.get("id") if getattr(request.state, "company", None) else None
+    op, containers = await _load_operation_data(operation_id, db, company_id=company_id)
+    xlsx_bytes = generate_spare_parts_xlsx(op, containers)
+    filename = f"spare_parts_{op.get('name', operation_id)}.xlsx".replace(" ", "_")
     headers = {**XLSX_HEADERS, "Content-Disposition": f"attachment; filename={filename}"}
     return Response(content=xlsx_bytes, media_type=XLSX_HEADERS["Content-Type"], headers=headers)
 

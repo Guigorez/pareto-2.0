@@ -561,19 +561,31 @@ async def update_purchase_item(db: AsyncSession, item_id: int, item_data: Purcha
     return res.scalars().first()
 
 async def delete_purchase_item(db: AsyncSession, item_id: int, order_id: Optional[int] = None, operation_id: Optional[int] = None, keep_in_catalog: bool = False) -> bool:
-    from sqlalchemy import select, delete
+    from sqlalchemy import select, delete, or_
+    from sqlalchemy.orm.exc import StaleDataError, ObjectDeletedError
+    from app.modules.purchase.models import PurchaseOrder
     
     filters = [PurchaseItem.id == item_id]
     if order_id is not None:
         filters.append(PurchaseItem.order_id == order_id)
     if operation_id is not None:
-        filters.append(PurchaseItem.operation_id == operation_id)
+        filters.append(
+            or_(
+                PurchaseItem.operation_id == operation_id,
+                PurchaseItem.order_id.in_(
+                    select(PurchaseOrder.id).where(PurchaseOrder.operation_id == operation_id)
+                ),
+            )
+        )
         
     result = await db.execute(select(PurchaseItem).where(*filters))
     item = result.scalar_one_or_none()
     if not item: return False
     
     target_op_id = item.operation_id or operation_id
+    if not target_op_id and item.order_id:
+        res_order = await db.execute(select(PurchaseOrder.operation_id).where(PurchaseOrder.id == item.order_id))
+        target_op_id = res_order.scalar_one_or_none()
     target_order_id = item.order_id or order_id
     
     if keep_in_catalog:
@@ -585,7 +597,11 @@ async def delete_purchase_item(db: AsyncSession, item_id: int, order_id: Optiona
         await db.execute(delete(PurchaseItemVariant).where(PurchaseItemVariant.item_id == item_id))
         await db.delete(item)
         
-    await db.flush()
+    try:
+        await db.flush()
+    except (StaleDataError, ObjectDeletedError):
+        return True
+
     if target_op_id:
         await recalculate_operation(db, target_op_id, commit=False)
     elif target_order_id:

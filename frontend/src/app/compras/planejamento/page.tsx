@@ -37,7 +37,8 @@ import {
     Calendar,
     Target,
     Activity,
-    Lock
+    Lock,
+    Wrench
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Spinner } from '@/components/ui/spinner';
@@ -49,6 +50,8 @@ import { ProductThumbnail } from '@/components/ui/product-thumbnail';
 import { StatusDot } from '@/components/ui/status-dot';
 import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator } from '@/components/ui/dropdown-menu';
 import { AddProductDialog } from '@/components/modules/purchases/AddProductDialog';
+import { AddSparePartDialog } from '@/components/modules/purchases/AddSparePartDialog';
+import { AddLooseSparePartDialog } from '@/components/modules/purchases/AddLooseSparePartDialog';
 import { EditDispatchDialog } from '@/components/modules/purchases/EditDispatchDialog';
 import { EditPaymentDialog } from '@/components/modules/purchases/EditPaymentDialog';
 import { EditDatesDialog } from '@/components/modules/purchases/EditDatesDialog';
@@ -169,6 +172,9 @@ function PlanningContent() {
     const [changingCalculationMode, setChangingCalculationMode] = useState(false);
     const [isPreviewModalOpen, setIsPreviewModalOpen] = useState(false);
     const [previewDocType, setPreviewDocType] = useState<'proforma' | 'commercial-invoice' | 'packing-list' | 'mold'>('proforma');
+    const [isSparePartOpen, setIsSparePartOpen] = useState(false);
+    const [sparePartTargetProduct, setSparePartTargetProduct] = useState<PurchaseItem | null>(null);
+    const [isLooseSparePartOpen, setIsLooseSparePartOpen] = useState(false);
 
     const handleTabChange = (newTab: string) => {
         const params = new URLSearchParams(searchParams.toString());
@@ -462,28 +468,55 @@ function PlanningContent() {
         setLoading(true);
         try {
             if (activeOperation) {
-                const operationItems = activeOperation.items?.filter(item => getItemDisplayName(item) === productName) || [];
-                const containerItems: { orderId: number, itemId: number }[] = [];
+                const uniqueItemIds = new Set<number>();
+
+                (activeOperation.items || []).forEach(item => {
+                    if (item.id && (getItemDisplayName(item) === productName || item.product_name === productName)) {
+                        uniqueItemIds.add(item.id);
+                    }
+                });
+
                 (activeOperation.containers || []).forEach(container => {
                     (container.items || []).forEach(item => {
-                        if (getItemDisplayName(item) === productName) {
-                            containerItems.push({ orderId: container.id, itemId: item.id! });
+                        if (item.id && (getItemDisplayName(item) === productName || item.product_name === productName)) {
+                            uniqueItemIds.add(item.id);
                         }
                     });
                 });
 
-                const deletePromises: Promise<void>[] = [];
-                for (const item of operationItems) {
-                    if (item.id) deletePromises.push(deleteOperationItem(activeOperation.id, item.id));
+                (activeOrder?.items || []).forEach(item => {
+                    if (item.id && (getItemDisplayName(item) === productName || item.product_name === productName)) {
+                        uniqueItemIds.add(item.id);
+                    }
+                });
+
+                for (const itemId of Array.from(uniqueItemIds)) {
+                    try {
+                        await deleteOperationItem(activeOperation.id, itemId);
+                    } catch (err: unknown) {
+                        const status = (err as { response?: { status?: number } })?.response?.status;
+                        if (status !== 404) {
+                            throw err;
+                        }
+                    }
                 }
-                for (const ci of containerItems) {
-                    deletePromises.push(deleteItem(ci.orderId, ci.itemId));
-                }
-                await Promise.all(deletePromises);
             } else if (orderId && activeOrder) {
-                const item = activeOrder.items?.find(i => getItemDisplayName(i) === productName);
-                if (item?.id) {
-                    await deleteItem(activeOrder.id, item.id);
+                const uniqueItemIds = new Set<number>();
+                (activeOrder.items || []).forEach(item => {
+                    if (item.id && (getItemDisplayName(item) === productName || item.product_name === productName)) {
+                        uniqueItemIds.add(item.id);
+                    }
+                });
+
+                for (const itemId of Array.from(uniqueItemIds)) {
+                    try {
+                        await deleteItem(activeOrder.id, itemId);
+                    } catch (err: unknown) {
+                        const status = (err as { response?: { status?: number } })?.response?.status;
+                        if (status !== 404) {
+                            throw err;
+                        }
+                    }
                 }
             }
             toast.success(`Produto "${productName}" excluído com sucesso!`);
@@ -614,6 +647,10 @@ function PlanningContent() {
                                 <DropdownMenuItem onClick={() => downloadReport('packing-list', 'Packing List (PL)')} disabled={downloadingReport !== null}>
                                     <FileSpreadsheet className="w-3.5 h-3.5 mr-2 text-emerald-600" />
                                     <span>Packing List (PL)</span>
+                                </DropdownMenuItem>
+                                <DropdownMenuItem onClick={() => downloadReport('spare-parts', 'Detalhes de Peças (Spare Parts)')} disabled={downloadingReport !== null}>
+                                    <Wrench className="w-3.5 h-3.5 mr-2 text-emerald-600" />
+                                    <span>Detalhes de Peças (Spare Parts)</span>
                                 </DropdownMenuItem>
                                 <DropdownMenuItem onClick={() => downloadReport('commercial-invoice', 'Commercial Invoice (CI)')} disabled={downloadingReport !== null}>
                                     <FileSpreadsheet className="w-3.5 h-3.5 mr-2 text-amber-600" />
@@ -1016,15 +1053,27 @@ function PlanningContent() {
                                             <span>Carga Fechada</span>
                                         </span>
                                     ) : (
-                                        <Button
-                                            variant="ghost"
-                                            size="sm"
-                                            onClick={() => setIsAddProductOpen(true)}
-                                            className="h-8 text-xs text-muted-foreground hover:text-foreground gap-1 px-2.5 cursor-pointer"
-                                        >
-                                            <Plus className="w-3.5 h-3.5" />
-                                            <span>Adicionar</span>
-                                        </Button>
+                                        <div className="flex items-center gap-1.5">
+                                            <Button
+                                                variant="ghost"
+                                                size="sm"
+                                                onClick={() => setIsLooseSparePartOpen(true)}
+                                                className="h-8 text-xs text-muted-foreground hover:text-emerald-600 gap-1 px-2 cursor-pointer"
+                                                title="Adicionar peças de reposição avulsas ao contêiner"
+                                            >
+                                                <Wrench className="w-3.5 h-3.5 text-emerald-500" />
+                                                <span>Peças Avulsas</span>
+                                            </Button>
+                                            <Button
+                                                variant="ghost"
+                                                size="sm"
+                                                onClick={() => setIsAddProductOpen(true)}
+                                                className="h-8 text-xs text-muted-foreground hover:text-foreground gap-1 px-2.5 cursor-pointer"
+                                            >
+                                                <Plus className="w-3.5 h-3.5" />
+                                                <span>Adicionar</span>
+                                            </Button>
+                                        </div>
                                     )}
                                 </div>
 
@@ -1036,15 +1085,26 @@ function PlanningContent() {
                                             title="Nenhum produto cadastrado neste pedido"
                                             description="Adicione itens do catálogo ou insira novos produtos diretamente na ordem."
                                             action={
-                                                <Button
-                                                    size="sm"
-                                                    variant="soft"
-                                                    onClick={() => setIsAddProductOpen(true)}
-                                                    className="gap-1.5"
-                                                >
-                                                    <Plus className="size-3.5" />
-                                                    Adicionar Primeiro Produto
-                                                </Button>
+                                                <div className="flex items-center gap-2">
+                                                    <Button
+                                                        size="sm"
+                                                        variant="outline"
+                                                        onClick={() => setIsLooseSparePartOpen(true)}
+                                                        className="gap-1.5"
+                                                    >
+                                                        <Wrench className="size-3.5 text-emerald-600" />
+                                                        Peças Avulsas
+                                                    </Button>
+                                                    <Button
+                                                        size="sm"
+                                                        variant="soft"
+                                                        onClick={() => setIsAddProductOpen(true)}
+                                                        className="gap-1.5"
+                                                    >
+                                                        <Plus className="size-3.5" />
+                                                        Adicionar Primeiro Produto
+                                                    </Button>
+                                                </div>
                                             }
                                         />
                                     ) : (
@@ -1063,12 +1123,24 @@ function PlanningContent() {
 
                                                     {/* Product Info & Margin Chips */}
                                                     <div className="flex-1 min-w-0 pr-2">
-                                                        <div className="text-[11px] text-muted-foreground truncate mb-0.5">
-                                                            {item.supplier || 'Fornecedor não informado'}
+                                                        <div className="flex items-center gap-2 mb-0.5">
+                                                            <span className="text-[11px] text-muted-foreground truncate">
+                                                                {item.supplier || 'Fornecedor não informado'}
+                                                            </span>
+                                                            {item.is_spare_part && (
+                                                                <span className="inline-flex items-center gap-1 px-1.5 py-0.2 rounded text-[10px] font-semibold bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border border-emerald-500/20">
+                                                                    <Wrench className="w-2.5 h-2.5" /> Peças de Reposição
+                                                                </span>
+                                                            )}
                                                         </div>
                                                         <div className="font-semibold text-foreground text-xs truncate" title={item.product_name}>
                                                             {item.product_name}
                                                         </div>
+                                                        {item.is_spare_part && item.description && (
+                                                            <div className="text-[10px] text-muted-foreground line-clamp-2 mt-0.5 whitespace-pre-line font-mono bg-muted/20 px-1.5 py-0.5 rounded border border-border/40">
+                                                                {item.description}
+                                                            </div>
+                                                        )}
 
                                                         {/* Margin / Voltage Breakdown */}
                                                         {item.variants && item.variants.length > 0 ? (
@@ -1149,6 +1221,13 @@ function PlanningContent() {
                                                                     <span>Detalhamento Técnico</span>
                                                                 </DropdownMenuItem>
 
+                                                                {!item.is_spare_part && !isDefinitiveMode && (
+                                                                    <DropdownMenuItem onClick={() => { setSparePartTargetProduct(item); setIsSparePartOpen(true); }} className="cursor-pointer">
+                                                                        <Wrench className="w-3.5 h-3.5 mr-2 text-emerald-600" />
+                                                                        <span>Peças de Reposição</span>
+                                                                    </DropdownMenuItem>
+                                                                )}
+
                                                                 {!isDefinitiveMode ? (
                                                                     <>
                                                                         <DropdownMenuItem onClick={() => { setEditProduct(item); setIsEditProductOpen(true); }}>
@@ -1224,6 +1303,28 @@ function PlanningContent() {
                     onSuccess={loadData}
                 />
             )}
+
+            {sparePartTargetProduct && (
+                <AddSparePartDialog
+                    container={activeOrder?.id === -1 ? null : activeOrder}
+                    allContainers={orders}
+                    productItem={sparePartTargetProduct}
+                    open={isSparePartOpen}
+                    onOpenChange={(v) => {
+                        setIsSparePartOpen(v);
+                        if (!v) setSparePartTargetProduct(null);
+                    }}
+                    onSuccess={loadData}
+                />
+            )}
+
+            <AddLooseSparePartDialog
+                container={activeOrder?.id === -1 ? null : activeOrder}
+                allContainers={orders}
+                open={isLooseSparePartOpen}
+                onOpenChange={setIsLooseSparePartOpen}
+                onSuccess={loadData}
+            />
 
             {editProduct && (
                 <EditProductDialog

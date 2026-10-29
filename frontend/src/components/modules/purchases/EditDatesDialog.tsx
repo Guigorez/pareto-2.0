@@ -167,6 +167,19 @@ const daysDiff = (d1: Date, d2: Date): number => {
     return Math.max(1, Math.round((utc1 - utc2) / 86400000));
 };
 
+const toMiddayISOString = (d: Date): string => {
+    const y = d.getFullYear();
+    const m = String(d.getMonth() + 1).padStart(2, '0');
+    const day = String(d.getDate()).padStart(2, '0');
+    return `${y}-${m}-${day}T12:00:00Z`;
+};
+
+const formatDateString = (val?: string | null): string | null => {
+    if (!val) return null;
+    const clean = val.split('T')[0];
+    return clean ? `${clean}T12:00:00Z` : null;
+};
+
 export function EditDatesDialog({
     open,
     onOpenChange,
@@ -343,7 +356,7 @@ export function EditDatesDialog({
         if (!operation) return;
         setIsSaving(true);
         try {
-            // Map dates back to ISO strings
+            // Map dates back to ISO strings with midday UTC to prevent timezone shifts
             const planningDate = phaseTimeline[0]?.startDate;
             const fabricacaoDate = phaseTimeline.find(t => t.config.id === 'fabricacao')?.endDate;
             const estufagemDate = phaseTimeline.find(t => t.config.id === 'estufagem')?.endDate;
@@ -353,18 +366,18 @@ export function EditDatesDialog({
             const entregueDate = phaseTimeline.find(t => t.config.id === 'entregue')?.endDate;
 
             const updated = await updateOperation(operation.id, {
-                date_planning: planningDate ? planningDate.toISOString() : null,
-                date_negociacao: planningDate ? planningDate.toISOString() : null,
-                date_fabricacao: fabricacaoDate ? fabricacaoDate.toISOString() : null,
-                date_estufagem: estufagemDate ? estufagemDate.toISOString() : null,
-                date_embarcado: embarqueDate ? embarqueDate.toISOString() : null,
-                date_transporte: transporteDate ? transporteDate.toISOString() : null,
-                date_aduana: aduanaDate ? aduanaDate.toISOString() : null,
-                date_entregue: entregueDate ? entregueDate.toISOString() : null,
+                date_planning: planningDate ? toMiddayISOString(planningDate) : null,
+                date_negociacao: planningDate ? toMiddayISOString(planningDate) : null,
+                date_fabricacao: fabricacaoDate ? toMiddayISOString(fabricacaoDate) : null,
+                date_estufagem: estufagemDate ? toMiddayISOString(estufagemDate) : null,
+                date_embarcado: embarqueDate ? toMiddayISOString(embarqueDate) : null,
+                date_transporte: transporteDate ? toMiddayISOString(transporteDate) : null,
+                date_aduana: aduanaDate ? toMiddayISOString(aduanaDate) : null,
+                date_entregue: entregueDate ? toMiddayISOString(entregueDate) : null,
 
-                date_primeiro_pagamento: dateP1 ? new Date(`${dateP1}T12:00:00Z`).toISOString() : null,
-                date_segundo_pagamento: dateP2 ? new Date(`${dateP2}T12:00:00Z`).toISOString() : null,
-                date_nacionalizacao: dateNac ? new Date(`${dateNac}T12:00:00Z`).toISOString() : null,
+                date_primeiro_pagamento: formatDateString(dateP1),
+                date_segundo_pagamento: formatDateString(dateP2),
+                date_nacionalizacao: formatDateString(dateNac),
             });
 
             toast.success('Cronograma interativo e prazos salvos com sucesso!');
@@ -372,7 +385,8 @@ export function EditDatesDialog({
             onOpenChange(false);
         } catch (error) {
             console.error('Error updating dates:', error);
-            toast.error('Erro ao atualizar as datas da operação.');
+            const msg = (error as { response?: { data?: { detail?: string } } })?.response?.data?.detail;
+            toast.error(msg || 'Erro ao atualizar as datas da operação.');
         } finally {
             setIsSaving(false);
         }
@@ -380,10 +394,10 @@ export function EditDatesDialog({
 
     return (
         <Dialog open={open} onOpenChange={onOpenChange}>
-            <DialogContent className="sm:max-w-[680px] bg-card text-foreground border border-border rounded-xl shadow-2xl p-0 overflow-hidden font-sans">
+            <DialogContent className="sm:max-w-[700px] h-[90vh] max-h-[90vh] flex flex-col p-0 overflow-hidden bg-card text-foreground border border-border rounded-xl shadow-2xl font-sans">
                 
                 {/* ── 1. Dialog Header ── */}
-                <div className="px-6 pt-5 pb-4 border-b border-border/60 bg-card">
+                <div className="px-6 pt-5 pb-4 border-b border-border/60 bg-card shrink-0">
                     <DialogHeader>
                         <div className="flex items-center gap-3 pr-8">
                             <div className="w-9 h-9 rounded-lg bg-muted/50 border border-border flex items-center justify-center text-foreground shrink-0">
@@ -402,7 +416,7 @@ export function EditDatesDialog({
                 </div>
 
                 {/* ── 2. Scrollable Body Content ── */}
-                <div className="p-6 space-y-6 max-h-[75vh] overflow-y-auto no-scrollbar">
+                <div className="p-6 space-y-6 flex-1 min-h-0 overflow-y-auto">
                     
                     {/* ── Live Interactive Gantt Ribbon Preview ── */}
                     <div className="bg-muted/30 border border-border rounded-xl p-4 space-y-3">
@@ -638,7 +652,7 @@ export function EditDatesDialog({
                 </div>
 
                 {/* ── 3. Footer ── */}
-                <div className="px-6 py-3.5 border-t border-border/60 bg-card flex items-center justify-between">
+                <div className="px-6 py-3.5 border-t border-border/60 bg-card flex items-center justify-between shrink-0">
                     <div className="text-xs text-muted-foreground font-mono">
                         Duração total: <strong className="text-foreground">{totalDays} dias</strong>
                     </div>

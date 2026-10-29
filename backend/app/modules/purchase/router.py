@@ -436,7 +436,7 @@ async def delete_item(request: Request, order_id: int, item_id: int, keep_in_cat
     )
     item = item_result.scalar_one_or_none()
     if not item:
-        raise HTTPException(status_code=404, detail="Item not found")
+        return None
     item_snapshot = {
         "product_name": item.product_name,
         "product_code": item.product_code,
@@ -464,8 +464,6 @@ async def delete_item(request: Request, order_id: int, item_id: int, keep_in_cat
         order_id=order_id,
         keep_in_catalog=keep_in_catalog,
     )
-    if not deleted:
-        raise HTTPException(status_code=404, detail="Item not found")
     return None
 
 # =============================================================================

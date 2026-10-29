@@ -178,7 +178,7 @@ async def delete_operation_item(
     )
     item = item_res.scalars().first()
     if not item:
-        raise HTTPException(status_code=404, detail="Item not found")
+        return None
     snapshot = _operation_item_audit_snapshot(item)
     record_audit_event(
         db,
@@ -197,6 +197,4 @@ async def delete_operation_item(
     deleted = await service.delete_purchase_item(
         db, item_id, operation_id=operation_id, keep_in_catalog=keep_in_catalog
     )
-    if not deleted:
-        raise HTTPException(status_code=404, detail="Item not found")
     return None
