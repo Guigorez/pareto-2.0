@@ -5,6 +5,7 @@ from .magalu import MagaluProcessor
 from .olist import OlistProcessor
 from .madeira_madeira import MadeiraMadeiraProcessor
 from .site import SiteProcessor
+from .tiktok import TikTokProcessor
 
 __all__ = [
     "ShopeeProcessor",
@@ -14,4 +15,5 @@ __all__ = [
     "OlistProcessor",
     "MadeiraMadeiraProcessor",
     "SiteProcessor",
+    "TikTokProcessor",
 ]

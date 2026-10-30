@@ -139,6 +139,9 @@ export default function EtiquetasPage() {
         } else if (origemUpper.includes('SHOPEE')) {
             origemCell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFEE4D2D' } };
             origemCell.font = { color: { argb: 'FFFFFFFF' }, bold: true };
+        } else if (origemUpper.includes('TIKTOK') || origemUpper.includes('TIK TOK')) {
+            origemCell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF000000' } };
+            origemCell.font = { color: { argb: 'FFFFFFFF' }, bold: true };
         }
 
         // Cor da Empresa
@@ -168,6 +171,7 @@ export default function EtiquetasPage() {
       const originSet = new Set(lastResult.records.map(r => (r.Origem || 'Desconhecida').trim().split(' ')[0]));
       let originName = originSet.size === 1 ? Array.from(originSet)[0] : 'Múltiplas';
       if (originName.toUpperCase() === 'MERCADO') originName = 'Mercado Livre';
+      if (originName.toUpperCase() === 'TIKTOK') originName = 'TikTok';
       link.download = `Etiqueta ${formattedDate} ${originName}.xlsx`;
       
       link.click();
@@ -278,7 +282,7 @@ export default function EtiquetasPage() {
                     <KpiCard title="Repetidos" value={lastResult ? lastResult.duplicateIds.length + lastResult.recycledIds.length : "—"}
                       subtitle="Duplicados ou reciclados" />
                     <KpiCard title="Divergentes" value={lastResult ? lastResult.records.filter(record => {
-                      const validStatuses = ['READY_TO_SHIP', 'invoice_pending', 'approved', 'APPROVED', 'PRINTED', 'SHIPPED', 'INVOICED'];
+                      const validStatuses = ['READY_TO_SHIP', 'invoice_pending', 'approved', 'APPROVED', 'PRINTED', 'SHIPPED', 'INVOICED', 'AWAITING_SHIPMENT', 'awaiting_shipment', 'A ser enviado', 'Aguardando coleta'];
                       return !validStatuses.includes((record['Mktp Envio'] || '').trim());
                     }).length : "—"} subtitle="Status fora do esperado" />
                     <KpiCard title="Não no ERP" value={lastResult?.missingIds.length ?? "—"} subtitle="Pedidos não encontrados" />
@@ -420,7 +424,8 @@ export default function EtiquetasPage() {
                               <td className="px-4 py-3 text-center">
                                 <TagBadge color={
                                   (row.Origem || '').toUpperCase().includes('MERCADO LIVRE') ? '#d6ad00' :
-                                  (row.Origem || '').toUpperCase().includes('SHOPEE') ? '#ee4d2d' : '#64748b'
+                                  (row.Origem || '').toUpperCase().includes('SHOPEE') ? '#ee4d2d' :
+                                  (row.Origem || '').toUpperCase().includes('TIKTOK') ? '#000000' : '#64748b'
                                 } className="uppercase tracking-wide">
                                   {row.Origem || "—"}
                                 </TagBadge>
@@ -511,7 +516,7 @@ export default function EtiquetasPage() {
 
                     {/* 3. Lacunas & Divergências */}
                     {pillTab === "gap" && (() => {
-                      const validStatuses = ['READY_TO_SHIP', 'invoice_pending', 'approved', 'APPROVED', 'PRINTED', 'SHIPPED', 'INVOICED'];
+                      const validStatuses = ['READY_TO_SHIP', 'invoice_pending', 'approved', 'APPROVED', 'PRINTED', 'SHIPPED', 'INVOICED', 'AWAITING_SHIPMENT', 'awaiting_shipment', 'A ser enviado', 'Aguardando coleta'];
                       const divergentRecords = lastResult.records.filter(r => {
                         const mktp = (r['Mktp Envio'] || '').trim();
                         return mktp === '' || !validStatuses.includes(mktp);
@@ -666,7 +671,7 @@ export default function EtiquetasPage() {
                   <div className="p-4 bg-muted/20 border border-border rounded-lg space-y-1.5">
                     <div className="w-6 h-6 rounded-full bg-zinc-900 text-white dark:bg-white dark:text-zinc-950 font-bold text-xs flex items-center justify-center">1</div>
                     <h4 className="font-bold text-xs text-foreground">Exportar do Canal</h4>
-                    <p className="text-[11px] text-muted-foreground">Baixe a planilha de envios da Shopee ou Mercado Livre.</p>
+                    <p className="text-[11px] text-muted-foreground">Baixe a planilha de envios da Shopee, Mercado Livre ou TikTok.</p>
                   </div>
                   <div className="p-4 bg-muted/20 border border-border rounded-lg space-y-1.5">
                     <div className="w-6 h-6 rounded-full bg-zinc-900 text-white dark:bg-white dark:text-zinc-950 font-bold text-xs flex items-center justify-center">2</div>

@@ -25,6 +25,7 @@ from .processors import (
     OlistProcessor,
     ShopeeProcessor,
     SiteProcessor,
+    TikTokProcessor,
 )
 from .processors.base import NOVOON_AIRFRYER_REGEX, NOVOON_MIXER_REGEX, NOVOON_MIXER_EXCLUSION_REGEX
 from .schemas import (
@@ -58,6 +59,7 @@ _PROCESSOR_MAP = {
     "olist": OlistProcessor,
     "madeira_madeira": MadeiraMadeiraProcessor,
     "site": SiteProcessor,
+    "tiktok": TikTokProcessor,
 }
 
 _CHANNEL_ALIASES: Dict[str, List[str]] = {
@@ -72,6 +74,12 @@ _CHANNEL_ALIASES: Dict[str, List[str]] = {
         "SITE NOVO ON",
         "SITE NOVOON",
         "TRAY",
+    ],
+    "tiktok": [
+        "TIKTOK",
+        "TIK TOK",
+        "TIKTOK ANIMO SHOP",
+        "TIKTOK NOVOON",
     ],
 }
 
@@ -188,14 +196,29 @@ class MarketplaceService:
         import os
         ext = os.path.splitext(filename)[1].lower()
         
+        # Leitura preliminar de texto bruto nos primeiros bytes
+        raw_head = ""
+        for enc in ["utf-8-sig", "utf-8", "latin1", "cp1252"]:
+            try:
+                raw_head = file_bytes[:25000].decode(enc, errors="ignore").lower()
+                if raw_head:
+                    break
+            except Exception:
+                pass
+
         df = None
         if ext == ".csv":
-            for enc in ["utf-8", "latin1", "cp1252"]:
+            for enc in ["utf-8-sig", "utf-8", "latin1", "cp1252"]:
                 try:
                     df = pd.read_csv(io.BytesIO(file_bytes), nrows=15, sep=None, engine="python", encoding=enc)
                     break
                 except Exception:
                     continue
+            if df is None:
+                try:
+                    df = pd.read_csv(io.BytesIO(file_bytes), nrows=15, sep=",", engine="python")
+                except Exception:
+                    pass
         else:
             try:
                 import polars as pl
@@ -204,16 +227,34 @@ class MarketplaceService:
                 try:
                     df = pd.read_excel(io.BytesIO(file_bytes), nrows=15)
                 except Exception:
-                    pass
+                    try:
+                        df = pd.read_csv(io.BytesIO(file_bytes), nrows=15, sep=None, engine="python")
+                    except Exception:
+                        pass
 
-        if df is None:
+        all_text = raw_head
+        if df is not None:
+            cols_text = " ".join([str(c) for c in df.columns]).lower()
+            rows_text = ""
+            for _, row in df.iterrows():
+                rows_text += " " + " ".join([str(x) for x in row.values if pd.notna(x)]).lower()
+            all_text = f"{all_text} {cols_text} {rows_text}"
+
+        # TikTok Shop: "creator handle", "tiktok", "package id", "delivery option", ou termos específicos de status
+        if (
+            "creator handle" in all_text
+            or "tiktok" in all_text
+            or "tiktok" in filename.lower()
+            or ("order id" in all_text and ("package id" in all_text or "creator handle" in all_text or "delivery option" in all_text or "buyer username" in all_text or "warehouse name" in all_text))
+            or "saldo do tiktok shop" in all_text
+            or ("a ser enviado" in all_text and "aguardando coleta" in all_text)
+            or "platform unique order id" in all_text
+        ):
+            return "tiktok"
+
+        if df is None and not raw_head:
             raise ValueError("Falha ao ler o cabeçalho do arquivo. Verifique se é um CSV ou Excel válido.")
-            
-        # Concatena colunas e as primeiras 15 linhas em uma única string em minúsculo para busca
-        all_text = " ".join([str(c) for c in df.columns]).lower()
-        for _, row in df.iterrows():
-            all_text += " " + " ".join([str(x) for x in row.values if pd.notna(x)]).lower()
-        
+
         # Shopee: "id do pedido" ou "order id" e ("opção de envio" ou "status do pedido")
         if ("id do pedido" in all_text or "order id" in all_text) and ("opção de envio" in all_text or "status do pedido" in all_text):
             return "shopee"

@@ -12,6 +12,7 @@ MARKETPLACE_CHOICES = {
     "olist": "Olist",
     "madeira_madeira": "MadeiraMadeira",
     "site": "Site",
+    "tiktok": "TikTok",
 }
 
 # Maps marketplace slug to the channel string stored in Sale.channel
@@ -23,6 +24,7 @@ MARKETPLACE_TO_CHANNEL: dict = {
     "olist": "OLIST",
     "madeira_madeira": "MADEIRA MADEIRA",
     "site": "SITE",
+    "tiktok": "TIKTOK",
 }
 
 MES_TO_INT: dict = {

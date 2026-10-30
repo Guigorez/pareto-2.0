@@ -57,15 +57,39 @@ async def exportar_etiquetas(request: Request, file: UploadFile = File(...), db:
         order_ids = [oid.replace("LU-", "") for oid in raw_ids if oid and oid != "nan" and oid != "-"]
     else:
         order_ids = []
-    
+
+    # Extrai tracking_ids se presentes na planilha (ex: TikTok / Shopee)
+    tracking_col = None
+    for candidate in ["Tracking ID", "tracking_id", "Tracking Id", "Rastreio", "Código de rastreamento"]:
+        if candidate in df.columns:
+            tracking_col = candidate
+            break
+
+    tracking_ids = []
+    if tracking_col:
+        raw_track = df[tracking_col].dropna().astype(str).str.strip()
+        tracking_ids = [tid for tid in raw_track if tid and tid != "nan" and tid != "-"]
+
     all_order_ids = list(set(order_ids))
-            
-    if not all_order_ids:
+    if not all_order_ids and not tracking_ids:
         raise HTTPException(status_code=400, detail="Nenhum ID de pedido encontrado na planilha.")
+
+    # Constrói lista expandida para a query SQL (incluindo ids científicos convertidos e tracking)
+    search_terms = set(all_order_ids + tracking_ids)
+    for oid in all_order_ids:
+        if "e+" in oid.lower():
+            try:
+                search_terms.add(f"{float(oid):.0f}")
+            except Exception:
+                pass
+
+    search_terms_list = [s for s in search_terms if s]
+    if not search_terms_list:
+        raise HTTPException(status_code=400, detail="Nenhum ID de pedido válido para consulta.")
 
     from app.core.erp_gateway import query_rows
     
-    format_strings = ','.join(['%s'] * len(all_order_ids))
+    format_strings = ','.join(['%s'] * len(search_terms_list))
     
     query = f"""
         SELECT 
@@ -77,16 +101,18 @@ async def exportar_etiquetas(request: Request, file: UploadFile = File(...), db:
             p.POSICAO_API as 'Mktp Envio',
             ISNULL(p.POSICAO_ETQ, 0) as 'has_etiquetas_log',
             nf.NF_DT_EMISSAO,
-            nf.LOGISTICA
+            nf.LOGISTICA,
+            LTRIM(RTRIM(CAST(p.COD_RASTREAMENTO as NVARCHAR(100)))) as 'COD_RASTREAMENTO'
         FROM PEDIDO_MATERIAIS_CLIENTE p WITH (NOLOCK)
         LEFT JOIN GESTOR_CLIENTE c WITH (NOLOCK) ON p.COD_CLIENTE = c.COD_CLIENTE
         LEFT JOIN ECOM_ORIGEM e WITH (NOLOCK) ON p.ORIGEM = e.ORIGEM_ID
         LEFT JOIN NOTA_FISCAL nf WITH (NOLOCK) ON p.NF_ID = nf.NF_ID
         WHERE LTRIM(RTRIM(CAST(p.SEUPEDIDO as NVARCHAR(100)))) IN ({format_strings})
            OR LTRIM(RTRIM(CAST(p.INTEGRACAO as NVARCHAR(100)))) IN ({format_strings})
+           OR LTRIM(RTRIM(CAST(p.COD_RASTREAMENTO as NVARCHAR(100)))) IN ({format_strings})
     """
     try:
-        rows = query_rows(query, tuple(all_order_ids) + tuple(all_order_ids))
+        rows = query_rows(query, tuple(search_terms_list) * 3)
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Erro ao consultar ERP: {str(e)}")
 
@@ -113,13 +139,32 @@ async def exportar_etiquetas(request: Request, file: UploadFile = File(...), db:
         new_row.pop('NF_DT_EMISSAO', None)
         new_row['Bloco'] = bloco
             
-        found_ids.add(new_row.get('SEUPEDIDO', ''))
+        sp = new_row.get('SEUPEDIDO', '').strip()
+        cr = new_row.pop('COD_RASTREAMENTO', '').strip()
+        if sp:
+            found_ids.add(sp)
+        if cr:
+            found_ids.add(cr)
+
         # Mantendo SEUPEDIDO no json (ignorando-o no export do Excel no front)
         if 'Data' in new_row and new_row['Data']:
             new_row['Data'] = pd.to_datetime(new_row['Data']).strftime('%d/%m/%Y')
         enriched_records.append(new_row)
         
-    missing_ids = set(all_order_ids) - found_ids
+    # Identifica pedidos ausentes (checa se order_id, versão científica ou tracking_id correspondente foi encontrado)
+    missing_ids = []
+    for idx, r_df in df.iterrows():
+        o_id = str(r_df.get(id_col, "")).strip().replace("LU-", "") if id_col else ""
+        t_id = str(r_df.get(tracking_col, "")).strip() if tracking_col else ""
+        expanded_o = f"{float(o_id):.0f}" if "e+" in o_id.lower() else ""
+
+        matched = (
+            (o_id and o_id in found_ids)
+            or (expanded_o and expanded_o in found_ids)
+            or (t_id and t_id in found_ids)
+        )
+        if not matched and o_id and o_id not in missing_ids:
+            missing_ids.append(o_id)
     
     from collections import Counter
     order_counts = Counter(order_ids)
@@ -131,18 +176,19 @@ async def exportar_etiquetas(request: Request, file: UploadFile = File(...), db:
     
     await db.execute(delete(GeneratedLabel).where(GeneratedLabel.generated_date < twenty_days_ago, GeneratedLabel.company_id == company_id))
     
+    labels_to_check = list(set([r['SEUPEDIDO'] for r in enriched_records if r.get('SEUPEDIDO')] + all_order_ids))
     recycled_ids = []
-    if all_order_ids:
+    if labels_to_check:
         query = select(GeneratedLabel).where(
             GeneratedLabel.company_id == company_id,
-            GeneratedLabel.order_id.in_(all_order_ids)
+            GeneratedLabel.order_id.in_(labels_to_check)
         )
         res = await db.execute(query)
         existing_labels = res.scalars().all()
         existing_map = {lbl.order_id: lbl for lbl in existing_labels}
         
         new_labels_to_insert = []
-        for o_id in all_order_ids:
+        for o_id in labels_to_check:
             if o_id in existing_map:
                 lbl = existing_map[o_id]
                 gen_date = lbl.generated_date.date() if isinstance(lbl.generated_date, datetime.datetime) else lbl.generated_date
@@ -159,7 +205,7 @@ async def exportar_etiquetas(request: Request, file: UploadFile = File(...), db:
     return {
         "total_uploaded": len(order_ids),
         "total_records": len(enriched_records),
-        "missing_ids": list(missing_ids),
+        "missing_ids": missing_ids,
         "duplicate_ids": duplicate_ids,
         "recycled_ids": list(set(recycled_ids)),
         "records": enriched_records
