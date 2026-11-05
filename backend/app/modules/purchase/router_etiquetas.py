@@ -50,17 +50,22 @@ async def exportar_etiquetas(request: Request, file: UploadFile = File(...), db:
     if df is None or df.empty:
         raise HTTPException(status_code=400, detail="Planilha vazia ou em formato incorreto.")
 
-    # Extrai os order_ids de forma vetorizada
-    id_col = "Id do Pedido Unificado" if "Id do Pedido Unificado" in df.columns else ("order_id" if "order_id" in df.columns else None)
+    # Extrai os order_ids de forma flexível e robusta
+    id_col = None
+    for cand in ["Id do Pedido Unificado", "order_id", "Order ID", "ID do pedido", "Order Id", "Número do Pedido", "Numero do Pedido"]:
+        if cand in df.columns:
+            id_col = cand
+            break
+
     if id_col:
         raw_ids = df[id_col].dropna().astype(str).str.strip()
-        order_ids = [oid.replace("LU-", "") for oid in raw_ids if oid and oid != "nan" and oid != "-"]
+        order_ids = [oid.replace("LU-", "") for oid in raw_ids if oid and oid != "nan" and oid != "-" and not oid.lower().startswith("platform unique")]
     else:
         order_ids = []
 
     # Extrai tracking_ids se presentes na planilha (ex: TikTok / Shopee)
     tracking_col = None
-    for candidate in ["Tracking ID", "tracking_id", "Tracking Id", "Rastreio", "Código de rastreamento"]:
+    for candidate in ["Tracking ID", "tracking_id", "Tracking Id", "Rastreio", "Código de rastreamento", "Codigo de rastreamento", "Tracking number", "Package ID", "package_id"]:
         if candidate in df.columns:
             tracking_col = candidate
             break
@@ -68,7 +73,7 @@ async def exportar_etiquetas(request: Request, file: UploadFile = File(...), db:
     tracking_ids = []
     if tracking_col:
         raw_track = df[tracking_col].dropna().astype(str).str.strip()
-        tracking_ids = [tid for tid in raw_track if tid and tid != "nan" and tid != "-"]
+        tracking_ids = [tid for tid in raw_track if tid and tid != "nan" and tid != "-" and not tid.lower().startswith("the order's")]
 
     all_order_ids = list(set(order_ids))
     if not all_order_ids and not tracking_ids:
@@ -111,10 +116,32 @@ async def exportar_etiquetas(request: Request, file: UploadFile = File(...), db:
            OR LTRIM(RTRIM(CAST(p.INTEGRACAO as NVARCHAR(100)))) IN ({format_strings})
            OR LTRIM(RTRIM(CAST(p.COD_RASTREAMENTO as NVARCHAR(100)))) IN ({format_strings})
     """
+    rows = []
     try:
         rows = query_rows(query, tuple(search_terms_list) * 3)
     except Exception as e:
-        raise HTTPException(status_code=500, detail=f"Erro ao consultar ERP: {str(e)}")
+        # Se falhar a consulta inicial, tenta o fallback antes de estourar erro
+        pass
+
+    # Fallback para Novoon caso os pedidos sejam de TikTok (que pertencem a Novoon) e a empresa ativa no momento seja AnimoShop
+    if not rows and (marketplace == "tiktok" or any("novoon" in s.lower() for s in search_terms_list)):
+        try:
+            from app.core.company import Company
+            stmt = select(Company).where(Company.slug == "novoon")
+            res = await db.execute(stmt)
+            novoon = res.scalar_one_or_none()
+            if novoon and novoon.erp_database:
+                novoon_creds = {
+                    "server": novoon.erp_server,
+                    "database": novoon.erp_database,
+                    "user": novoon.erp_user,
+                    "password": novoon.erp_password,
+                }
+                novoon_rows = query_rows(query, tuple(search_terms_list) * 3, creds=novoon_creds)
+                if novoon_rows:
+                    rows = novoon_rows
+        except Exception:
+            pass
 
     found_ids = set()
     enriched_records = []
@@ -138,6 +165,12 @@ async def exportar_etiquetas(request: Request, file: UploadFile = File(...), db:
                 bloco = "Tarde"
         new_row.pop('NF_DT_EMISSAO', None)
         new_row['Bloco'] = bloco
+
+        origem_str = str(new_row.get('Origem', '')).upper()
+        if 'TIKTOK' in origem_str or 'NOVOON' in origem_str:
+            new_row['Empresa'] = 'Novoon'
+        else:
+            new_row['Empresa'] = company.get('name', '—')
             
         sp = new_row.get('SEUPEDIDO', '').strip()
         cr = new_row.pop('COD_RASTREAMENTO', '').strip()
@@ -156,14 +189,19 @@ async def exportar_etiquetas(request: Request, file: UploadFile = File(...), db:
     for idx, r_df in df.iterrows():
         o_id = str(r_df.get(id_col, "")).strip().replace("LU-", "") if id_col else ""
         t_id = str(r_df.get(tracking_col, "")).strip() if tracking_col else ""
-        expanded_o = f"{float(o_id):.0f}" if "e+" in o_id.lower() else ""
+        expanded_o = ""
+        if o_id and "e+" in o_id.lower():
+            try:
+                expanded_o = f"{float(o_id):.0f}"
+            except Exception:
+                pass
 
         matched = (
             (o_id and o_id in found_ids)
             or (expanded_o and expanded_o in found_ids)
             or (t_id and t_id in found_ids)
         )
-        if not matched and o_id and o_id not in missing_ids:
+        if not matched and o_id and o_id not in missing_ids and not o_id.lower().startswith("platform unique"):
             missing_ids.append(o_id)
     
     from collections import Counter

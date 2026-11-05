@@ -127,3 +127,93 @@ async def test_exportar_etiquetas_tiktok():
         assert rec2["Origem"] == "TIKTOK"
         assert rec2["Bloco"] == "Manhã"
         assert rec2["has_etiquetas_log"] == 1
+
+
+def test_tiktok_processor_xlsx_structure():
+    import io
+    import openpyxl
+
+    wb = openpyxl.Workbook()
+    ws = wb.active
+    ws.title = "OrderSKUList"
+
+    # Header
+    ws.append(["Order ID", "Package ID", "Order Status", "Seller SKU", "Product Name", "Tracking ID", "Order Amount", "Shipping Fee After Discount", "SKU Platform Discount", "SKU Seller Discount"])
+    # TikTok metadata row
+    ws.append(["Platform unique order ID.", "The order's Package ID", "Current order status.", "Seller sku", "Platform product name.", "The order's tracking number.", "Order total amount", "Fee", "Discount", "Discount"])
+    # Data row
+    ws.append(["586975273840051765", "1216441369150129736", "A ser enviado", "5012", "Air Fryer 2.5L", "632126780", "BRL 165,24", "BRL 0,00", "BRL 0,00", "BRL 0,00"])
+
+    buf = io.BytesIO()
+    wb.save(buf)
+    file_bytes = buf.getvalue()
+
+    proc = TikTokProcessor()
+    df = proc.process_file(file_bytes, "Para enviar pedido-2026-11-05.xlsx")
+
+    assert not df.empty
+    assert len(df) == 1
+    assert "Id do Pedido Unificado" in df.columns
+    assert "Tracking ID" in df.columns
+    assert df.iloc[0]["Id do Pedido Unificado"] == "586975273840051765"
+    assert df.iloc[0]["Tracking ID"] == "632126780"
+    assert df.iloc[0]["Produto"] == "Air Fryer 2.5L"
+    assert df.iloc[0]["faturamento"] == 165.24
+
+
+@pytest.mark.asyncio
+async def test_exportar_etiquetas_fallback_novoon():
+    raw_bytes = SAMPLE_TIKTOK_CSV.encode("utf-8")
+    
+    # User is in animoshop tenant
+    mock_request = MagicMock()
+    mock_request.state.company = {"id": 1, "slug": "animoshop", "name": "AnimoShop Dev"}
+    
+    upload_file = MagicMock()
+    upload_file.filename = "tiktok_orders.xlsx"
+    upload_file.read = AsyncMock(return_value=raw_bytes)
+    
+    mock_db = AsyncMock()
+    mock_novoon_company = MagicMock()
+    mock_novoon_company.erp_server = "erp.ambarxcall.com.br"
+    mock_novoon_company.erp_database = "AmbarNovoOn"
+    mock_novoon_company.erp_user = "novoon"
+    mock_novoon_company.erp_password = "pwd"
+    
+    # execute mock
+    mock_exec_res = MagicMock()
+    mock_exec_res.scalar_one_or_none.return_value = mock_novoon_company
+    mock_exec_res.scalars.return_value.all.return_value = []
+    mock_db.execute.return_value = mock_exec_res
+    
+    # First query (animoshop) returns [], fallback query (novoon) returns rows
+    mock_erp_rows = [
+        {
+            "SEUPEDIDO": "586841848966252104",
+            "Número": "13240",
+            "Origem": "TIKTOK",
+            "Data": datetime.datetime(2026, 11, 5, 10, 0, 0),
+            "Nome Cliente": "CLIENTE NOVOON",
+            "Mktp Envio": "AWAITING_SHIPMENT",
+            "has_etiquetas_log": 0,
+            "NF_DT_EMISSAO": datetime.datetime(2026, 11, 5, 11, 0, 0),
+            "LOGISTICA": 201,
+            "COD_RASTREAMENTO": "632126780",
+        }
+    ]
+    
+    query_calls = []
+    def fake_query_rows(sql, params, creds=None):
+        query_calls.append(creds)
+        if creds is not None:
+            return mock_erp_rows
+        return []
+
+    with patch("app.modules.purchase.router_etiquetas.require_procurement_capability", new_callable=AsyncMock), \
+         patch("app.core.erp_gateway.query_rows", side_effect=fake_query_rows):
+        
+        response = await exportar_etiquetas(request=mock_request, file=upload_file, db=mock_db)
+        
+        assert response["total_records"] == 1
+        assert response["records"][0]["Número"] == "13240"
+        assert response["records"][0]["Empresa"] == "Novoon"

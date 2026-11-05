@@ -112,7 +112,7 @@ export default function EtiquetasPage() {
       
       lastResult.records.forEach(r => {
         const origemUpper = (r['Origem'] || '').toUpperCase();
-        const empresa = activeCompany?.name || '—';
+        const empresa = r['Empresa'] || activeCompany?.name || '—';
 
         const row = sheet.addRow({
            'Número': r['Número'],

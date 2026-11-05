@@ -178,6 +178,20 @@ class MarketplaceProcessor(ABC):
             except Exception:
                 pass
 
+        # Leitura direta com openpyxl (evita bug de read_only=True do pandas que corta colunas de planilhas como TikTok)
+        try:
+            import openpyxl
+            wb = openpyxl.load_workbook(io.BytesIO(file_bytes), data_only=True)
+            ws = wb.active
+            rows = list(ws.iter_rows(values_only=True))
+            if rows and len(rows) > header:
+                header_row = rows[header]
+                cols = [str(c).strip() if c is not None else f"col_{i}" for i, c in enumerate(header_row)]
+                if len(cols) > 1:
+                    return pd.DataFrame(rows[header + 1:], columns=cols)
+        except Exception:
+            pass
+
         # Fallback legado seguro com pandas/openpyxl/xlrd
         try:
             return pd.read_excel(io.BytesIO(file_bytes), sheet_name=0, header=header, engine=engine)

@@ -12,32 +12,49 @@ class TikTokProcessor(MarketplaceProcessor):
 
     def _read_bytes(self, file_bytes: bytes, filename: str) -> Optional[pd.DataFrame]:
         df = None
-        # Tenta ler CSV primeiro com separador por virgula e deteccao automatica de encoding
-        for enc in ["utf-8-sig", "utf-8", "latin-1", "cp1252"]:
-            try:
-                df = self._read_csv_bytes(file_bytes, encoding=enc, sep=",")
-                if df is not None and not df.empty and ("Order ID" in df.columns or any("order" in str(c).lower() for c in df.columns)):
-                    break
-            except Exception:
-                continue
+        is_excel = (
+            filename.lower().endswith((".xlsx", ".xls", ".xlsm"))
+            or file_bytes.startswith(b"PK\x03\x04")
+            or file_bytes.startswith(b"\xd0\xcf\x11\xe0")
+        )
 
-        # Fallback sem sep fixo
-        if df is None or df.empty:
-            df = self._read_csv_bytes(file_bytes)
-
-        # Se falhar CSV, tenta ler como Excel (.xlsx/.xls)
-        if df is None or df.empty:
+        if is_excel:
             df = self._read_excel_bytes(file_bytes)
+            if df is None or df.empty:
+                # Fallback para CSV se o arquivo tiver extensão .xlsx mas for texto/csv
+                for enc in ["utf-8-sig", "utf-8", "latin-1", "cp1252"]:
+                    try:
+                        df = self._read_csv_bytes(file_bytes, encoding=enc, sep=",")
+                        if df is not None and not df.empty and ("Order ID" in df.columns or any("order" in str(c).lower() for c in df.columns)):
+                            break
+                    except Exception:
+                        continue
+        else:
+            for enc in ["utf-8-sig", "utf-8", "latin-1", "cp1252"]:
+                try:
+                    df = self._read_csv_bytes(file_bytes, encoding=enc, sep=",")
+                    if df is not None and not df.empty and ("Order ID" in df.columns or any("order" in str(c).lower() for c in df.columns)):
+                        break
+                except Exception:
+                    continue
+
+            if df is None or df.empty:
+                df = self._read_csv_bytes(file_bytes)
+
+            if df is None or df.empty:
+                df = self._read_excel_bytes(file_bytes)
 
         if df is None or df.empty:
             return None
 
-        # Limpeza do cabecalho descritivo do TikTok (linha secundaria descritiva que comeca com 'Platform unique order ID.')
-        if not df.empty and len(df) > 0:
-            first_col = df.columns[0]
-            val = str(df.iloc[0][first_col]).strip().lower()
-            if "platform unique order id" in val or "platform sku id" in val or "the order's" in val:
-                df = df.iloc[1:].reset_index(drop=True)
+        # Limpeza de linhas descritivas de metadados do TikTok (ex: 'Platform unique order ID.')
+        order_col = next((c for c in df.columns if "order" in str(c).lower()), df.columns[0])
+        df = df[
+            ~df[order_col]
+            .astype(str)
+            .str.lower()
+            .str.contains("platform unique|the order's", na=False)
+        ].reset_index(drop=True)
 
         return df
 
