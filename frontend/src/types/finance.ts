@@ -183,6 +183,12 @@ export interface MetricOverrides {
     // Conciliação Histórica de Capital ("Dinheiro Sumido")
     totalAporteHistorico?: number | null;
     lucroHistorico?: number | null;
+    // Ativos próprios de alimentação manual (Especificação 06/11/2026)
+    inmetrosEmAndamento?: number | null;
+    equipamentosEscritorio?: number | null;
+    // Abertura dos recebíveis de marketplaces
+    marketplaceReceivablesPending?: number | null;
+    marketplaceReceivablesAvailable?: number | null;
     // Compatibilidade reversa
     futureReceivables?: number | null;
     overdueReceivables?: number | null;

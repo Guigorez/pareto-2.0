@@ -14,7 +14,15 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
 import { formatCurrency, parsePtBrNumber, cn } from "@/lib/utils";
+import { computeOwnView, SPEC_OWN_DEFAULTS } from "@/lib/finance/patrimonio";
 import type { MetricOverrides } from "@/types/finance";
+
+/** undefined = nunca preenchido (usa valor da especificação); null = limpo pelo usuário. */
+function initialManual(value: number | null | undefined, fallback: number): string {
+    if (value === undefined) return String(fallback);
+    if (value === null) return "";
+    return String(value);
+}
 
 interface EditMetricsDialogProps {
     isOpen: boolean;
@@ -41,7 +49,6 @@ function EditMetricsForm({
     totalMarketplaceReceivables,
     totalStockValue,
     totalContainersValue,
-    defaultDevedoresAnimoshop = 0,
     defaultDevedoresSocio = 0,
     defaultLucroHistorico = 0,
     onSave,
@@ -66,10 +73,10 @@ function EditMetricsForm({
                 : metricOverrides.futureReceivables !== undefined && metricOverrides.futureReceivables !== null
                 ? String(metricOverrides.futureReceivables)
                 : String(totalMarketplaceReceivables),
-        devedoresAnimoshop:
-            metricOverrides.devedoresAnimoshop !== undefined && metricOverrides.devedoresAnimoshop !== null
-                ? String(metricOverrides.devedoresAnimoshop)
-                : String(defaultDevedoresAnimoshop),
+        marketplaceReceivablesPending: initialManual(metricOverrides.marketplaceReceivablesPending, SPEC_OWN_DEFAULTS.marketplaceReceivablesPending),
+        marketplaceReceivablesAvailable: initialManual(metricOverrides.marketplaceReceivablesAvailable, SPEC_OWN_DEFAULTS.marketplaceReceivablesAvailable),
+        inmetrosEmAndamento: initialManual(metricOverrides.inmetrosEmAndamento, SPEC_OWN_DEFAULTS.inmetrosEmAndamento),
+        equipamentosEscritorio: initialManual(metricOverrides.equipamentosEscritorio, SPEC_OWN_DEFAULTS.equipamentosEscritorio),
         devedoresSocio:
             metricOverrides.devedoresSocio !== undefined && metricOverrides.devedoresSocio !== null
                 ? String(metricOverrides.devedoresSocio)
@@ -82,31 +89,35 @@ function EditMetricsForm({
             metricOverrides.debtFinimp !== undefined && metricOverrides.debtFinimp !== null
                 ? String(metricOverrides.debtFinimp)
                 : "0",
-        totalAporteHistorico:
-            metricOverrides.totalAporteHistorico !== undefined && metricOverrides.totalAporteHistorico !== null
-                ? String(metricOverrides.totalAporteHistorico)
-                : "0",
-        lucroHistorico:
-            metricOverrides.lucroHistorico !== undefined && metricOverrides.lucroHistorico !== null
-                ? String(metricOverrides.lucroHistorico)
-                : String(defaultLucroHistorico || 0),
+        totalAporteHistorico: initialManual(metricOverrides.totalAporteHistorico, SPEC_OWN_DEFAULTS.totalAporteHistorico),
+        lucroHistorico: initialManual(
+            metricOverrides.lucroHistorico,
+            defaultLucroHistorico || SPEC_OWN_DEFAULTS.lucroHistorico,
+        ),
     });
 
-    // Cálculos dinâmicos em tempo real dentro do modal com suporte a pt-BR (vírgula e ponto)
-    const valBank = parsePtBrNumber(metricsForm.bankBalance);
-    const valContainers = parsePtBrNumber(metricsForm.containers);
-    const valStock = parsePtBrNumber(metricsForm.stock);
-    const valMarketplace = parsePtBrNumber(metricsForm.marketplaceReceivables);
-    const valAnimoshop = parsePtBrNumber(metricsForm.devedoresAnimoshop);
+    // Prévia em tempo real com a mesma regra da Posição Consolidada (operação própria)
+    const optional = (s: string) => (s.trim() === "" ? null : parsePtBrNumber(s));
+    const preview = computeOwnView({
+        bankBalance: parsePtBrNumber(metricsForm.bankBalance),
+        containers: parsePtBrNumber(metricsForm.containers),
+        stock: parsePtBrNumber(metricsForm.stock),
+        receivablesPending: optional(metricsForm.marketplaceReceivablesPending),
+        receivablesAvailable: optional(metricsForm.marketplaceReceivablesAvailable),
+        receivablesTotal: parsePtBrNumber(metricsForm.marketplaceReceivables),
+        inmetros: parsePtBrNumber(metricsForm.inmetrosEmAndamento),
+        equipamentos: parsePtBrNumber(metricsForm.equipamentosEscritorio),
+        devedoresSocio: parsePtBrNumber(metricsForm.devedoresSocio),
+        debtSocioAngelo: parsePtBrNumber(metricsForm.debtSocioAngelo),
+        debtFinimp: parsePtBrNumber(metricsForm.debtFinimp),
+        aporteHistorico: parsePtBrNumber(metricsForm.totalAporteHistorico),
+        lucroHistorico: parsePtBrNumber(metricsForm.lucroHistorico),
+    });
+    const hasReceivablesSplit = preview.assets.some((a) => a.key === "receivables" && a.children);
     const valSocio = parsePtBrNumber(metricsForm.devedoresSocio);
-
-    const valAtivos = valBank + valContainers + valStock + valMarketplace + valAnimoshop + valSocio;
-
-    const valAporte = parsePtBrNumber(metricsForm.totalAporteHistorico);
-    const valLucro = parsePtBrNumber(metricsForm.lucroHistorico);
-    const valCapitalTotal = valAporte + valLucro;
-
-    const valDiff = valAtivos - valCapitalTotal;
+    const valAtivos = preview.totalAssets;
+    const valCapitalTotal = preview.expectedEquity;
+    const valDiff = preview.reconciliationDiff;
 
     const handleSave = () => {
         const parseField = (str: string): number | null => {
@@ -120,7 +131,10 @@ function EditMetricsForm({
             containers: parseField(metricsForm.containers),
             stock: parseField(metricsForm.stock),
             marketplaceReceivables: parseField(metricsForm.marketplaceReceivables),
-            devedoresAnimoshop: parseField(metricsForm.devedoresAnimoshop),
+            marketplaceReceivablesPending: parseField(metricsForm.marketplaceReceivablesPending),
+            marketplaceReceivablesAvailable: parseField(metricsForm.marketplaceReceivablesAvailable),
+            inmetrosEmAndamento: parseField(metricsForm.inmetrosEmAndamento),
+            equipamentosEscritorio: parseField(metricsForm.equipamentosEscritorio),
             devedoresSocio: parseField(metricsForm.devedoresSocio),
             debtSocioAngelo: parseField(metricsForm.debtSocioAngelo),
             debtFinimp: parseField(metricsForm.debtFinimp),
@@ -329,15 +343,15 @@ function EditMetricsForm({
                     </p>
                 </div>
 
-                {/* 4. Recebíveis de Marketplaces */}
-                <div className="space-y-1.5 p-3 rounded-lg bg-muted/30 border border-border">
+                {/* 4. Recebíveis de Marketplaces (Total e Abertura) */}
+                <div className="space-y-2 p-3 rounded-lg bg-muted/30 border border-border">
                     <div className="flex items-center justify-between gap-2">
                         <Label
                             htmlFor="metric-marketplaceReceivables"
                             className="text-[11px] font-bold uppercase tracking-wider text-emerald-600 dark:text-emerald-400 flex items-center gap-1.5 truncate"
                         >
                             <span className="size-2 rounded-full bg-emerald-500 shrink-0" />
-                            <span className="truncate">Recebíveis Marketplaces (R$)</span>
+                            <span className="truncate">Recebíveis Marketplaces (Total R$)</span>
                         </Label>
                         <button
                             type="button"
@@ -345,6 +359,8 @@ function EditMetricsForm({
                                 setMetricsForm((prev) => ({
                                     ...prev,
                                     marketplaceReceivables: String(totalMarketplaceReceivables),
+                                    marketplaceReceivablesPending: "",
+                                    marketplaceReceivablesAvailable: "",
                                 }))
                             }
                             className="text-[10px] text-muted-foreground hover:text-foreground flex items-center gap-1 transition-colors font-medium cursor-pointer shrink-0 whitespace-nowrap"
@@ -363,46 +379,130 @@ function EditMetricsForm({
                         }
                         className="font-mono text-xs h-8"
                     />
-                </div>
 
-                {/* 5. Devedores (Créditos a Receber) */}
-                <div className="space-y-2 p-3 rounded-lg bg-purple-500/5 border border-purple-500/20">
-                    <Label className="text-[11px] font-bold uppercase tracking-wider text-purple-600 dark:text-purple-400 flex items-center gap-1.5">
-                        <span className="size-2 rounded-full bg-purple-500 shrink-0" />
-                        Devedores (Créditos a Receber)
-                    </Label>
-
-                    <div className="space-y-2 pt-1">
+                    <div className="pt-1.5 border-t border-border/50 grid grid-cols-1 sm:grid-cols-2 gap-2">
                         <div>
-                            <div className="flex justify-between text-[11px] mb-1">
-                                <span className="text-muted-foreground">• Animoshop (Intercompany):</span>
-                                <span className="font-mono text-foreground font-semibold">{formatCurrency(valAnimoshop)}</span>
-                            </div>
+                            <Label htmlFor="metric-rec-pending" className="text-[10px] font-semibold text-foreground">
+                                • A liberar (liquidação futura)
+                            </Label>
                             <Input
+                                id="metric-rec-pending"
                                 type="text"
                                 inputMode="decimal"
                                 placeholder="0,00"
-                                value={metricsForm.devedoresAnimoshop}
-                                onChange={(e) => setMetricsForm((prev) => ({ ...prev, devedoresAnimoshop: e.target.value }))}
-                                className="font-mono text-xs h-8"
+                                value={metricsForm.marketplaceReceivablesPending}
+                                onChange={(e) =>
+                                    setMetricsForm((prev) => ({ ...prev, marketplaceReceivablesPending: e.target.value }))
+                                }
+                                className="font-mono text-xs h-8 mt-1"
                             />
                         </div>
-
                         <div>
-                            <div className="flex justify-between text-[11px] mb-1">
-                                <span className="text-muted-foreground">• Sócio Investidor:</span>
-                                <span className="font-mono text-foreground font-semibold">{formatCurrency(valSocio)}</span>
-                            </div>
+                            <Label htmlFor="metric-rec-available" className="text-[10px] font-semibold text-foreground">
+                                • Disponível para saque (gráfica)
+                            </Label>
                             <Input
+                                id="metric-rec-available"
                                 type="text"
                                 inputMode="decimal"
                                 placeholder="0,00"
-                                value={metricsForm.devedoresSocio}
-                                onChange={(e) => setMetricsForm((prev) => ({ ...prev, devedoresSocio: e.target.value }))}
-                                className="font-mono text-xs h-8"
+                                value={metricsForm.marketplaceReceivablesAvailable}
+                                onChange={(e) =>
+                                    setMetricsForm((prev) => ({ ...prev, marketplaceReceivablesAvailable: e.target.value }))
+                                }
+                                className="font-mono text-xs h-8 mt-1"
                             />
                         </div>
                     </div>
+                    {hasReceivablesSplit && (
+                        <p className="text-[10px] text-emerald-600 dark:text-emerald-400">
+                            Subcontas preenchidas: total considerado na conciliação = {formatCurrency(preview.assets.find(a => a.key === "receivables")?.value ?? 0)}.
+                        </p>
+                    )}
+                </div>
+
+                {/* 5. Intangíveis & Imobilizados da Operação Própria */}
+                <div className="space-y-2 p-3 rounded-lg bg-muted/30 border border-border">
+                    <Label className="text-[11px] font-bold uppercase tracking-wider text-foreground flex items-center gap-1.5">
+                        <span className="size-2 rounded-full bg-purple-500 shrink-0" />
+                        Certificações & Imobilizado (Operação Própria)
+                    </Label>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1">
+                        <div>
+                            <div className="flex justify-between items-center">
+                                <Label htmlFor="metric-inmetros" className="text-[10px] font-semibold text-foreground">
+                                    Inmetros em Andamento (R$)
+                                </Label>
+                                <button
+                                    type="button"
+                                    onClick={() => setMetricsForm((prev) => ({ ...prev, inmetrosEmAndamento: String(SPEC_OWN_DEFAULTS.inmetrosEmAndamento) }))}
+                                    className="text-[9px] text-muted-foreground hover:text-foreground flex items-center gap-0.5"
+                                >
+                                    <RotateCcw className="size-2" /> Padrão
+                                </button>
+                            </div>
+                            <Input
+                                id="metric-inmetros"
+                                type="text"
+                                inputMode="decimal"
+                                placeholder="0,00"
+                                value={metricsForm.inmetrosEmAndamento}
+                                onChange={(e) => setMetricsForm((prev) => ({ ...prev, inmetrosEmAndamento: e.target.value }))}
+                                className="font-mono text-xs h-8 mt-1"
+                            />
+                        </div>
+
+                        <div>
+                            <div className="flex justify-between items-center">
+                                <Label htmlFor="metric-equipamentos" className="text-[10px] font-semibold text-foreground">
+                                    Equipamentos de Escritório (R$)
+                                </Label>
+                                <button
+                                    type="button"
+                                    onClick={() => setMetricsForm((prev) => ({ ...prev, equipamentosEscritorio: String(SPEC_OWN_DEFAULTS.equipamentosEscritorio) }))}
+                                    className="text-[9px] text-muted-foreground hover:text-foreground flex items-center gap-0.5"
+                                >
+                                    <RotateCcw className="size-2" /> Padrão
+                                </button>
+                            </div>
+                            <Input
+                                id="metric-equipamentos"
+                                type="text"
+                                inputMode="decimal"
+                                placeholder="0,00"
+                                value={metricsForm.equipamentosEscritorio}
+                                onChange={(e) => setMetricsForm((prev) => ({ ...prev, equipamentosEscritorio: e.target.value }))}
+                                className="font-mono text-xs h-8 mt-1"
+                            />
+                        </div>
+                    </div>
+                </div>
+
+                {/* 6. Devedores (Créditos a Receber de Sócios) */}
+                <div className="space-y-2 p-3 rounded-lg bg-purple-500/5 border border-purple-500/20">
+                    <Label className="text-[11px] font-bold uppercase tracking-wider text-purple-600 dark:text-purple-400 flex items-center gap-1.5">
+                        <span className="size-2 rounded-full bg-purple-500 shrink-0" />
+                        Devedores (Sócio Investidor)
+                    </Label>
+
+                    <div>
+                        <div className="flex justify-between text-[11px] mb-1">
+                            <span className="text-muted-foreground">• Sócio Investidor:</span>
+                            <span className="font-mono text-foreground font-semibold">{formatCurrency(valSocio)}</span>
+                        </div>
+                        <Input
+                            type="text"
+                            inputMode="decimal"
+                            placeholder="0,00"
+                            value={metricsForm.devedoresSocio}
+                            onChange={(e) => setMetricsForm((prev) => ({ ...prev, devedoresSocio: e.target.value }))}
+                            className="font-mono text-xs h-8"
+                        />
+                    </div>
+                    <p className="text-[10px] text-muted-foreground">
+                        Nota: A carteira e os créditos intercompany da AnimoShop são geridos no botão específico da operação.
+                    </p>
                 </div>
 
                 {/* 6. Dívidas & Passivos */}

@@ -6,7 +6,7 @@ import { usePostings } from "@/hooks/use-finance";
 import { useInventory, useInventorySyncStatus } from "@/hooks/use-inventory";
 import { useQuery } from "@tanstack/react-query";
 import { getOperations, ImportOperation } from "@/api/purchase";
-import { Eye, EyeOff, Plus, Pencil, ChevronRight, Ship } from "lucide-react";
+import { Eye, EyeOff, Plus, Pencil, ChevronRight, Ship, Store } from "lucide-react";
 import { format, parseISO, subMonths } from "date-fns";
 import { ptBR } from "date-fns/locale";
 
@@ -25,15 +25,37 @@ import {
     FinanceRecentTransactionsTable,
     RecentTransactionItem,
 } from "@/components/modules/finance/FinanceRecentTransactionsTable";
-import { PatrimonioBreakdownCard } from "@/components/modules/finance/PatrimonioBreakdownCard";
+import { ConsolidatedPositionCard } from "@/components/modules/finance/ConsolidatedPositionCard";
+import { ConsolidatedPositionDetailsDialog } from "@/components/modules/finance/ConsolidatedPositionDetailsDialog";
+import { EditAnimoshopPortfolioDialog } from "@/components/modules/finance/EditAnimoshopPortfolioDialog";
 
 import { AddAccountDialog } from "@/components/modules/finance/AddAccountDialog";
 import { EditAccountDialog } from "@/components/modules/finance/EditAccountDialog";
 import { AdjustBalanceDialog } from "@/components/modules/finance/AdjustBalanceDialog";
 import { DeleteAccountDialog } from "@/components/modules/finance/DeleteAccountDialog";
 import { EditMetricsDialog } from "@/components/modules/finance/EditMetricsDialog";
-import { PatrimonioDetailsDialog } from "@/components/modules/finance/PatrimonioDetailsDialog";
 import { ImportTransactionModal } from "@/components/modules/finance/ImportTransactionModal";
+import {
+    Select,
+    SelectContent,
+    SelectItem,
+    SelectTrigger,
+    SelectValue,
+} from "@/components/ui/select";
+
+import {
+    computeOwnView,
+    computeAnimoshopView,
+    computeConsolidatedView,
+    resolveReceivables,
+    diffNumericRecords,
+    SPEC_ANIMOSHOP_PORTFOLIO,
+    SPEC_OWN_DEFAULTS,
+    type PatrimonioScope,
+    type AnimoshopPortfolio,
+    type PatrimonioHistoryEntry,
+    type OwnOperationInputs,
+} from "@/lib/finance/patrimonio";
 
 import {
     BankAccount,
@@ -57,6 +79,12 @@ export default function FinanceDashboardPage() {
     const [selectedPeriod, setSelectedPeriod] = useState<CashFlowPeriod>("6m");
     const [activeAccountIdx, setActiveAccountIdx] = useState(0);
 
+    // Multi-operação e Carteira AnimoShop
+    const [patrimonioScope, setPatrimonioScope] = useState<PatrimonioScope>("propria");
+    const [animoshopPortfolio, setAnimoshopPortfolio] = useState<AnimoshopPortfolio>(SPEC_ANIMOSHOP_PORTFOLIO);
+    const [patrimonioHistory, setPatrimonioHistory] = useState<PatrimonioHistoryEntry[]>([]);
+    const [isAnimoshopModalOpen, setIsAnimoshopModalOpen] = useState(false);
+
     // Dialog states
     const [isAddOpen, setIsAddOpen] = useState(false);
     const [isEditOpen, setIsEditOpen] = useState(false);
@@ -73,6 +101,22 @@ export default function FinanceDashboardPage() {
 
     useEffect(() => {
         try {
+            const savedScope = localStorage.getItem("financeiro_patrimonio_scope");
+            if (savedScope === "propria" || savedScope === "animoshop" || savedScope === "consolidado") {
+                setPatrimonioScope(savedScope);
+            }
+            const savedAnimo = localStorage.getItem("financeiro_animoshop_portfolio");
+            if (savedAnimo) {
+                try {
+                    setAnimoshopPortfolio({ ...SPEC_ANIMOSHOP_PORTFOLIO, ...JSON.parse(savedAnimo) });
+                } catch {}
+            }
+            const savedHistory = localStorage.getItem("financeiro_patrimonio_history");
+            if (savedHistory) {
+                try {
+                    setPatrimonioHistory(JSON.parse(savedHistory));
+                } catch {}
+            }
             const savedOverrides = localStorage.getItem("financeiro_metric_overrides");
             if (savedOverrides) {
                 try {
@@ -107,6 +151,37 @@ export default function FinanceDashboardPage() {
         }
     }, []);
 
+    const updateScopeAndPersist = (newScope: PatrimonioScope) => {
+        setPatrimonioScope(newScope);
+        try {
+            localStorage.setItem("financeiro_patrimonio_scope", newScope);
+        } catch {}
+    };
+
+    const appendHistory = (entry: PatrimonioHistoryEntry) => {
+        setPatrimonioHistory((prev) => {
+            const updated = [entry, ...prev].slice(0, 50);
+            try {
+                localStorage.setItem("financeiro_patrimonio_history", JSON.stringify(updated));
+            } catch {}
+            return updated;
+        });
+    };
+
+    const updateAnimoshopAndPersist = (newPortfolio: AnimoshopPortfolio) => {
+        const changes = diffNumericRecords(
+            animoshopPortfolio as unknown as Record<string, unknown>,
+            newPortfolio as unknown as Record<string, unknown>,
+        );
+        if (changes.length > 0) {
+            appendHistory({ at: new Date().toISOString(), source: "animoshop", changes });
+        }
+        setAnimoshopPortfolio(newPortfolio);
+        try {
+            localStorage.setItem("financeiro_animoshop_portfolio", JSON.stringify(newPortfolio));
+        } catch {}
+    };
+
     const updateAccountsAndPersist = (newAccounts: BankAccount[]) => {
         setAccounts(newAccounts);
         try {
@@ -115,6 +190,13 @@ export default function FinanceDashboardPage() {
     };
 
     const updateOverridesAndPersist = (newOverrides: MetricOverrides) => {
+        const changes = diffNumericRecords(
+            metricOverrides as unknown as Record<string, unknown>,
+            newOverrides as unknown as Record<string, unknown>,
+        );
+        if (changes.length > 0) {
+            appendHistory({ at: new Date().toISOString(), source: "indicadores", changes });
+        }
         setMetricOverrides(newOverrides);
         try {
             localStorage.setItem("financeiro_metric_overrides", JSON.stringify(newOverrides));
@@ -142,24 +224,25 @@ export default function FinanceDashboardPage() {
         return accounts.reduce((acc, account) => acc + account.balance, 0);
     }, [accounts]);
 
-    // Derived Statistics and Cash Flow
     const stats = useMemo(() => {
         if (!postings) return null;
 
-        const today = new Date();
-        today.setHours(0, 0, 0, 0);
-        const currentMonthKey = format(today, "yyyy-MM");
-        const prevMonthKey = format(subMonths(today, 1), "yyyy-MM");
+        const now = new Date();
+        const currentMonthKey = format(now, "yyyy-MM");
+        const prevMonth = subMonths(now, 1);
+        const prevMonthKey = format(prevMonth, "yyyy-MM");
+        const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
 
         let currentMonthIncome = 0;
         let prevMonthIncome = 0;
         let currentMonthExpense = 0;
         let prevMonthExpense = 0;
 
+        const payable = postings.filter((p) => p.type === "payable");
         const receivable = postings.filter((p) => p.type === "receivable");
 
         postings.forEach((p) => {
-            const dateStr = p.due_date || p.created_at;
+            const dateStr = p.due_date || p.payment_date || p.created_at;
             if (!dateStr) return;
             const itemMonth = dateStr.substring(0, 7);
             const amount = typeof p.amount === "number" ? p.amount : (parseFloat(String(p.amount)) || 0);
@@ -282,39 +365,6 @@ export default function FinanceDashboardPage() {
         };
     }, [postings, selectedPeriod]);
 
-    if (isLoading) {
-        return (
-            <div className="min-h-dvh flex items-center justify-center p-4 sm:p-6">
-                <div className="flex flex-col items-center gap-3">
-                    <div className="w-10 h-10 rounded-xl bg-primary flex items-center justify-center text-primary-foreground font-bold text-sm shadow-2xs">
-                        <Spinner size="md" variant="inverted" />
-                    </div>
-                    <p className="text-xs font-semibold text-muted-foreground uppercase tracking-widest">
-                        Carregando painel financeiro & tesouraria...
-                    </p>
-                </div>
-            </div>
-        );
-    }
-
-    if (isError && !stats) {
-        return (
-            <div className="min-h-dvh flex items-center justify-center p-4 sm:p-6">
-                <div className="flex flex-col items-center gap-3 max-w-md text-center">
-                    <p className="text-sm font-semibold text-destructive">
-                        Não foi possível carregar os lançamentos financeiros.
-                    </p>
-                    <p className="text-xs text-muted-foreground">
-                        {(error as any)?.response?.data?.detail || (error as Error)?.message || "Erro de conexão com o servidor."}
-                    </p>
-                    <Button variant="outline" size="sm" onClick={() => window.location.reload()}>
-                        Tentar novamente
-                    </Button>
-                </div>
-            </div>
-        );
-    }
-
     const currentStats = stats || {
         currentMonthIncome: 0,
         prevMonthIncome: 0,
@@ -339,72 +389,61 @@ export default function FinanceDashboardPage() {
         recentTransactions,
     } = currentStats;
 
-    const finalBankBalance =
-        metricOverrides.bankBalance !== undefined && metricOverrides.bankBalance !== null && Number.isFinite(Number(metricOverrides.bankBalance))
-            ? Number(metricOverrides.bankBalance)
-            : currentBankBalance;
+    // Resolução dos dados da Operação Própria (Novoon CNPJ)
+    const ownInputs: OwnOperationInputs = useMemo(() => {
+        const initialNum = (val: number | null | undefined, fallback: number) => {
+            if (val === undefined) return fallback;
+            if (val === null) return 0;
+            return Number.isFinite(Number(val)) ? Number(val) : 0;
+        };
 
-    const finalContainersValue =
-        metricOverrides.containers !== undefined && metricOverrides.containers !== null && Number.isFinite(Number(metricOverrides.containers))
-            ? Number(metricOverrides.containers)
-            : totalContainersValue;
+        return {
+            bankBalance: initialNum(metricOverrides.bankBalance, currentBankBalance),
+            containers: initialNum(metricOverrides.containers, totalContainersValue),
+            stock: initialNum(metricOverrides.stock, totalStockValue),
+            receivablesPending:
+                metricOverrides.marketplaceReceivablesPending !== undefined
+                    ? metricOverrides.marketplaceReceivablesPending
+                    : SPEC_OWN_DEFAULTS.marketplaceReceivablesPending,
+            receivablesAvailable:
+                metricOverrides.marketplaceReceivablesAvailable !== undefined
+                    ? metricOverrides.marketplaceReceivablesAvailable
+                    : SPEC_OWN_DEFAULTS.marketplaceReceivablesAvailable,
+            receivablesTotal: initialNum(
+                metricOverrides.marketplaceReceivables ?? metricOverrides.futureReceivables,
+                totalFutureReceivables,
+            ),
+            inmetros: initialNum(metricOverrides.inmetrosEmAndamento, SPEC_OWN_DEFAULTS.inmetrosEmAndamento),
+            equipamentos: initialNum(
+                metricOverrides.equipamentosEscritorio,
+                SPEC_OWN_DEFAULTS.equipamentosEscritorio,
+            ),
+            devedoresSocio: initialNum(metricOverrides.devedoresSocio, 0),
+            debtSocioAngelo: initialNum(metricOverrides.debtSocioAngelo, 0),
+            debtFinimp: initialNum(metricOverrides.debtFinimp, 0),
+            aporteHistorico: initialNum(
+                metricOverrides.totalAporteHistorico,
+                SPEC_OWN_DEFAULTS.totalAporteHistorico,
+            ),
+            lucroHistorico: initialNum(metricOverrides.lucroHistorico, SPEC_OWN_DEFAULTS.lucroHistorico),
+        };
+    }, [metricOverrides, currentBankBalance, totalContainersValue, totalStockValue, totalFutureReceivables]);
 
-    const finalStockValue =
-        metricOverrides.stock !== undefined && metricOverrides.stock !== null && Number.isFinite(Number(metricOverrides.stock))
-            ? Number(metricOverrides.stock)
-            : totalStockValue;
+    const ownView = useMemo(() => computeOwnView(ownInputs), [ownInputs]);
+    const animoView = useMemo(() => computeAnimoshopView(animoshopPortfolio), [animoshopPortfolio]);
+    const consolidatedView = useMemo(() => computeConsolidatedView(ownView, animoView), [ownView, animoView]);
 
-    const finalMarketplaceReceivables =
-        metricOverrides.marketplaceReceivables !== undefined && metricOverrides.marketplaceReceivables !== null && Number.isFinite(Number(metricOverrides.marketplaceReceivables))
-            ? Number(metricOverrides.marketplaceReceivables)
-            : metricOverrides.futureReceivables !== undefined && metricOverrides.futureReceivables !== null && Number.isFinite(Number(metricOverrides.futureReceivables))
-            ? Number(metricOverrides.futureReceivables)
-            : totalFutureReceivables;
+    const currentPatrimonioView = useMemo(() => {
+        if (patrimonioScope === "animoshop") return animoView;
+        if (patrimonioScope === "consolidado") return consolidatedView;
+        return ownView;
+    }, [patrimonioScope, ownView, animoView, consolidatedView]);
 
-    const finalDevedoresAnimoshop =
-        metricOverrides.devedoresAnimoshop !== undefined && metricOverrides.devedoresAnimoshop !== null && Number.isFinite(Number(metricOverrides.devedoresAnimoshop))
-            ? Number(metricOverrides.devedoresAnimoshop)
-            : 0;
-
-    const finalDevedoresSocio =
-        metricOverrides.devedoresSocio !== undefined && metricOverrides.devedoresSocio !== null && Number.isFinite(Number(metricOverrides.devedoresSocio))
-            ? Number(metricOverrides.devedoresSocio)
-            : 0;
-
-    const finalDevedoresTotal = finalDevedoresAnimoshop + finalDevedoresSocio;
-
-    const totalAtivos =
-        finalBankBalance + finalContainersValue + finalStockValue + finalMarketplaceReceivables + finalDevedoresTotal;
-
-    const finalDebtSocioAngelo =
-        metricOverrides.debtSocioAngelo !== undefined && metricOverrides.debtSocioAngelo !== null
-            ? metricOverrides.debtSocioAngelo
-            : 0;
-
-    const finalDebtFinimp =
-        metricOverrides.debtFinimp !== undefined && metricOverrides.debtFinimp !== null
-            ? metricOverrides.debtFinimp
-            : 0;
-
-    const totalDividas = finalDebtSocioAngelo + finalDebtFinimp;
-    const patrimonioLiquido = totalAtivos - totalDividas;
-
-    // Conciliação Histórica de Capital ("Dinheiro Sumido")
-    const finalAporteHistorico =
-        metricOverrides.totalAporteHistorico !== undefined && metricOverrides.totalAporteHistorico !== null
-            ? metricOverrides.totalAporteHistorico
-            : 0;
-
-    const finalLucroHistorico =
-        metricOverrides.lucroHistorico !== undefined && metricOverrides.lucroHistorico !== null
-            ? metricOverrides.lucroHistorico
-            : 0;
-
-    const totalCapitalHistorico = finalAporteHistorico + finalLucroHistorico;
-    // Subtrai o total de ativos pelo capital entrado e gerado (quanto mais perto de zero, mais sabemos onde está alocado)
-    const capitalAllocationDiff = totalAtivos - totalCapitalHistorico;
-
-    const capitalLiquido = finalBankBalance;
+    // Liquidez Imediata = Saldo Bancário + Disponível para Saque nos Marketplaces
+    const receivablesInfo = useMemo(() => resolveReceivables(ownInputs), [ownInputs]);
+    const capitalLiquido = useMemo(() => {
+        return ownInputs.bankBalance + (receivablesInfo.hasSplit ? receivablesInfo.available : 0);
+    }, [ownInputs.bankBalance, receivablesInfo]);
 
     const totalCashFlowInflow = cashFlowData.reduce((acc: number, c: { receitas: number }) => acc + c.receitas, 0);
 
@@ -455,6 +494,39 @@ export default function FinanceDashboardPage() {
         updateOverridesAndPersist({});
     };
 
+    if (isLoading) {
+        return (
+            <div className="min-h-dvh flex items-center justify-center p-4 sm:p-6">
+                <div className="flex flex-col items-center gap-3">
+                    <div className="w-10 h-10 rounded-xl bg-primary flex items-center justify-center text-primary-foreground font-bold text-sm shadow-2xs">
+                        <Spinner size="md" variant="inverted" />
+                    </div>
+                    <p className="text-xs font-semibold text-muted-foreground uppercase tracking-widest">
+                        Carregando painel financeiro & tesouraria...
+                    </p>
+                </div>
+            </div>
+        );
+    }
+
+    if (isError && !stats) {
+        return (
+            <div className="min-h-dvh flex items-center justify-center p-4 sm:p-6">
+                <div className="flex flex-col items-center gap-3 max-w-md text-center">
+                    <p className="text-sm font-semibold text-destructive">
+                        Não foi possível carregar os lançamentos financeiros.
+                    </p>
+                    <p className="text-xs text-muted-foreground">
+                        {(error as any)?.response?.data?.detail || (error as Error)?.message || "Erro de conexão com o servidor."}
+                    </p>
+                    <Button variant="outline" size="sm" onClick={() => window.location.reload()}>
+                        Tentar novamente
+                    </Button>
+                </div>
+            </div>
+        );
+    }
+
     return (
         <PageShell className="space-y-6">
             {/* 1. Header Executivo Consolidado */}
@@ -463,6 +535,34 @@ export default function FinanceDashboardPage() {
                 subtitle="Fluxo de caixa, tesouraria e patrimônio financeiro da operação."
                 actions={
                     <div className="flex w-full items-center justify-end gap-2 flex-wrap sm:w-auto shrink-0">
+                        {/* Seletor de Escopo Patrimonial */}
+                        <div className="w-full sm:w-[220px]">
+                            <Select
+                                value={patrimonioScope}
+                                onValueChange={(val: PatrimonioScope) => updateScopeAndPersist(val)}
+                            >
+                                <SelectTrigger size="sm" className="h-8 text-xs font-semibold shadow-2xs">
+                                    <SelectValue placeholder="Selecione a operação" />
+                                </SelectTrigger>
+                                <SelectContent>
+                                    <SelectItem value="propria">🏢 Novoon Própria</SelectItem>
+                                    <SelectItem value="animoshop">🔄 Novoon na AnimoShop</SelectItem>
+                                    <SelectItem value="consolidado">🌐 Consolidado Global</SelectItem>
+                                </SelectContent>
+                            </Select>
+                        </div>
+
+                        <Button
+                            variant="outline"
+                            size="action"
+                            onClick={() => setIsAnimoshopModalOpen(true)}
+                            className="w-full sm:w-auto shadow-2xs border-purple-500/30 text-purple-600 dark:text-purple-400 hover:bg-purple-500/10 gap-1.5"
+                            title="Ajustar dados da carteira alocada na AnimoShop"
+                        >
+                            <Store className="w-3.5 h-3.5" />
+                            <span>Carteira AnimoShop</span>
+                        </Button>
+
                         <Button
                             variant="outline"
                             size="action"
@@ -539,12 +639,16 @@ export default function FinanceDashboardPage() {
                             numericValue={showBalances ? capitalLiquido : undefined}
                             prefix="R$ "
                             decimals={2}
-                            subtitle={`Patrimônio líquido: ${showBalances ? formatCurrency(patrimonioLiquido) : "••••"}`}
+                            subtitle={
+                                receivablesInfo.hasSplit
+                                    ? `Bancos: ${formatCurrency(ownInputs.bankBalance)} · Saque: ${formatCurrency(receivablesInfo.available)}`
+                                    : `Patrimônio líquido: ${showBalances ? formatCurrency(currentPatrimonioView.totalAssets - currentPatrimonioView.totalLiabilities) : "••••"}`
+                            }
                             badge={
                                 <TagBadgeButton
                                     color="#64748b"
                                     onClick={() => setIsPatrimonioDetailsOpen(true)}
-                                    title="Ver detalhes do balanço patrimonial"
+                                    title="Ver detalhes do balanço patrimonial por operação"
                                 >
                                     Balanço <ChevronRight className="size-3" />
                                 </TagBadgeButton>
@@ -584,28 +688,18 @@ export default function FinanceDashboardPage() {
                         formatCurrency={formatCurrency}
                     />
 
-                    {/* 2. Pilares de Patrimônio & Conciliação de Capital ("Dinheiro Sumido") */}
-                    <PatrimonioBreakdownCard
-                        patrimonioLiquido={patrimonioLiquido}
-                        totalAtivos={totalAtivos}
-                        totalDividas={totalDividas}
-                        finalBankBalance={finalBankBalance}
-                        finalContainersValue={finalContainersValue}
-                        finalStockValue={finalStockValue}
-                        finalMarketplaceReceivables={finalMarketplaceReceivables}
-                        finalDevedoresTotal={finalDevedoresTotal}
-                        finalDevedoresAnimoshop={finalDevedoresAnimoshop}
-                        finalDevedoresSocio={finalDevedoresSocio}
-                        finalDebtSocioAngelo={finalDebtSocioAngelo}
-                        finalDebtFinimp={finalDebtFinimp}
-                        finalAporteHistorico={finalAporteHistorico}
-                        finalLucroHistorico={finalLucroHistorico}
-                        totalCapitalHistorico={totalCapitalHistorico}
-                        capitalAllocationDiff={capitalAllocationDiff}
-                        lastStockSync={inventorySyncStatus?.last_sync}
+                    {/* 2. Posição Patrimonial por Operação (Própria · AnimoShop · Consolidado) */}
+                    <ConsolidatedPositionCard
+                        view={currentPatrimonioView}
                         showBalances={showBalances}
                         onOpenDetails={() => setIsPatrimonioDetailsOpen(true)}
-                        onOpenEditMetrics={() => setIsEditMetricsOpen(true)}
+                        onEdit={() => {
+                            if (patrimonioScope === "animoshop") {
+                                setIsAnimoshopModalOpen(true);
+                            } else {
+                                setIsEditMetricsOpen(true);
+                            }
+                        }}
                     />
                 </div>
             </div>
@@ -647,33 +741,26 @@ export default function FinanceDashboardPage() {
                 totalMarketplaceReceivables={totalFutureReceivables}
                 totalStockValue={totalStockValue}
                 totalContainersValue={totalContainersValue}
-                defaultDevedoresAnimoshop={finalDevedoresAnimoshop}
-                defaultDevedoresSocio={finalDevedoresSocio}
-                defaultLucroHistorico={finalLucroHistorico}
+                defaultDevedoresSocio={ownInputs.devedoresSocio}
+                defaultLucroHistorico={ownInputs.lucroHistorico}
                 onSave={handleSaveMetrics}
                 onReset={handleResetMetrics}
             />
 
-            <PatrimonioDetailsDialog
+            <EditAnimoshopPortfolioDialog
+                isOpen={isAnimoshopModalOpen}
+                onClose={() => setIsAnimoshopModalOpen(false)}
+                portfolio={animoshopPortfolio}
+                onSave={updateAnimoshopAndPersist}
+            />
+
+            <ConsolidatedPositionDetailsDialog
                 isOpen={isPatrimonioDetailsOpen}
                 onClose={() => setIsPatrimonioDetailsOpen(false)}
-                accountsCount={accounts.length}
-                finalBankBalance={finalBankBalance}
-                finalContainersValue={finalContainersValue}
-                finalStockValue={finalStockValue}
-                finalMarketplaceReceivables={finalMarketplaceReceivables}
-                finalDevedoresTotal={finalDevedoresTotal}
-                finalDevedoresAnimoshop={finalDevedoresAnimoshop}
-                finalDevedoresSocio={finalDevedoresSocio}
-                finalDebtSocioAngelo={finalDebtSocioAngelo}
-                finalDebtFinimp={finalDebtFinimp}
-                totalAtivos={totalAtivos}
-                totalDividas={totalDividas}
-                patrimonioLiquido={patrimonioLiquido}
-                finalAporteHistorico={finalAporteHistorico}
-                finalLucroHistorico={finalLucroHistorico}
-                totalCapitalHistorico={totalCapitalHistorico}
-                capitalAllocationDiff={capitalAllocationDiff}
+                own={ownView}
+                animo={animoView}
+                consolidated={consolidatedView}
+                history={patrimonioHistory}
                 showBalances={showBalances}
             />
 

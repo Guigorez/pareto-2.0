@@ -97,12 +97,15 @@ frontend/err.log
 tmp/
 display-traduzido-pt-br.png
 /*.xlsx
+/*.xls
 !/Fluxo de Caixa Novoon - Análise 2026 (1).xlsx
 
 # Local code intelligence/cache
 .agents/
 .codegraph/
 .turbo/
+skills-lock.json
+**/skills-lock.json
 scratch/
 
 # Forecast laboratory local artifacts.  Model weights and raw tenant exports
