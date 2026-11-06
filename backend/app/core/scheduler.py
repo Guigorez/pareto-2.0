@@ -10,7 +10,7 @@ Schedule (managed by Render Cron Jobs, see render.yaml):
 
   - 08:00 BRT: Delta sync (sales + inventory)
   - 14:00 BRT: Delta sync (sales + inventory)
-  - 17:30 BRT: Delta sync (sales + inventory)
+  - 17:00 BRT: Delta sync (sales + inventory)
   - 23:59 BRT: Full sync  (sales full + inventory)
   - 02:00 BRT daily: ghost-sale reconciliation for the recent two months
 """
@@ -34,7 +34,7 @@ SYNC_TIMES_BRT = (
     datetime_time(2, 0),
     datetime_time(8, 0),
     datetime_time(14, 0),
-    datetime_time(17, 30),
+    datetime_time(17, 0),
     datetime_time(23, 59),
 )
 

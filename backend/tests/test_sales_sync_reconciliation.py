@@ -177,6 +177,16 @@ def test_next_sync_time_uses_the_external_bahia_schedule() -> None:
         tzinfo=timezone,
     )
 
+    before_evening_sync = datetime(2026, 9, 2, 16, 30, tzinfo=timezone)
+    assert get_next_sync_time(before_evening_sync) == datetime(
+        2026,
+        9,
+        2,
+        17,
+        0,
+        tzinfo=timezone,
+    )
+
     after_last_sync = datetime(2026, 9, 2, 23, 59, 1, tzinfo=timezone)
     assert get_next_sync_time(after_last_sync) == datetime(
         2026,

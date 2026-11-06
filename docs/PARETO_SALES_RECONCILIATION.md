@@ -57,7 +57,7 @@ antigo permanecia salvo.
 
 O workflow `.github/workflows/erp_sync.yml` executa:
 
-- 08:00, 14:00 e 17:30 BRT: sync delta de vendas e estoque;
+- 08:00, 14:00 e 17:00 BRT: sync delta de vendas e estoque;
 - 23:59 BRT: sync completo do dia e estoque;
 - 02:00 BRT: reconciliação diária dos dois meses recentes, incluindo estados
   terminais.

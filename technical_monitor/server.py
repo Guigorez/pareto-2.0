@@ -54,7 +54,7 @@ LOCAL_SERVICES = (
 SYNC_SCHEDULE = (
     {"time": "08:00", "mode": "delta", "scope": "vendas + estoque"},
     {"time": "14:00", "mode": "delta", "scope": "vendas + estoque"},
-    {"time": "17:30", "mode": "delta", "scope": "vendas + estoque"},
+    {"time": "17:00", "mode": "delta", "scope": "vendas + estoque"},
     {"time": "23:59", "mode": "full", "scope": "vendas + estoque"},
     {
         "time": "02:00",
