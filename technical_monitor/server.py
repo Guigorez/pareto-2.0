@@ -52,10 +52,10 @@ LOCAL_SERVICES = (
 )
 
 SYNC_SCHEDULE = (
-    {"time": "08:00", "mode": "delta", "scope": "vendas + estoque"},
-    {"time": "14:00", "mode": "delta", "scope": "vendas + estoque"},
-    {"time": "17:00", "mode": "delta", "scope": "vendas + estoque"},
-    {"time": "23:59", "mode": "full", "scope": "vendas + estoque"},
+    *(
+        {"time": f"{hour:02d}:00", "mode": "delta", "scope": "vendas + estoque"}
+        for hour in (*range(8, 24, 2), 0)
+    ),
     {
         "time": "02:00",
         "mode": "reconcile",

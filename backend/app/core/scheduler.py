@@ -1,4 +1,4 @@
-"""
+﻿"""
 Scheduler Module - ERP Sync Wrappers
 =====================================
 
@@ -8,10 +8,7 @@ These functions are called by the Render Cron Jobs via the /cron endpoints.
 Schedule (managed by Render Cron Jobs, see render.yaml):
   Recommended: Use /cron/sync/all to trigger BOTH sales + inventory together.
 
-  - 08:00 BRT: Delta sync (sales + inventory)
-  - 14:00 BRT: Delta sync (sales + inventory)
-  - 17:00 BRT: Delta sync (sales + inventory)
-  - 23:59 BRT: Full sync  (sales full + inventory)
+  - Every 2h from 08:00 to 00:00 BRT (08,10,...,22,00): Delta sync (sales + inventory)
   - 02:00 BRT daily: ghost-sale reconciliation for the recent two months
 """
 
@@ -30,13 +27,7 @@ from app.core.context import company_context
 log = structlog.get_logger("scheduler")
 
 SYNC_TIMEZONE = ZoneInfo("America/Bahia")
-SYNC_TIMES_BRT = (
-    datetime_time(2, 0),
-    datetime_time(8, 0),
-    datetime_time(14, 0),
-    datetime_time(17, 0),
-    datetime_time(23, 59),
-)
+SYNC_TIMES_BRT = (datetime_time(0, 0), datetime_time(2, 0)) + tuple(datetime_time(h, 0) for h in range(8, 24, 2))
 
 
 def get_next_sync_time(now: Optional[datetime] = None) -> datetime:

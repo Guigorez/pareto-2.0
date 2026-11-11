@@ -182,13 +182,23 @@ def test_next_sync_time_uses_the_external_bahia_schedule() -> None:
         2026,
         9,
         2,
-        17,
+        18,
         0,
         tzinfo=timezone,
     )
 
-    after_last_sync = datetime(2026, 9, 2, 23, 59, 1, tzinfo=timezone)
+    after_last_sync = datetime(2026, 9, 2, 22, 0, 1, tzinfo=timezone)
     assert get_next_sync_time(after_last_sync) == datetime(
+        2026,
+        9,
+        3,
+        0,
+        0,
+        tzinfo=timezone,
+    )
+
+    after_midnight_sync = datetime(2026, 9, 3, 0, 0, 1, tzinfo=timezone)
+    assert get_next_sync_time(after_midnight_sync) == datetime(
         2026,
         9,
         3,
@@ -228,4 +238,14 @@ def test_fetch_inventory_polars_forwards_company_credentials() -> None:
         assert mock_read.call_count == 1
         _, kwargs = mock_read.call_args
         assert kwargs["creds"] == mock_creds
+
+
+
+def test_sales_query_total_value_matches_bi_total_pedido() -> None:
+    from app.core.sync_engine import _build_sales_query
+
+    query = _build_sales_query('2026-11-01', '2026-11-11', include_cancellations=True)
+
+    assert 'COALESCE(p.TOTAL_PEDIDO, totals.total_value, 0) as total_value' in query
+    assert 'COALESCE(p.VLRFRETE, 0) as freight_value' in query
 

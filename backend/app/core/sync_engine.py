@@ -413,7 +413,9 @@ def _build_sales_query(start_str: str, end_str: str, include_cancellations: bool
             WHEN UPPER(LTRIM(RTRIM(ISNULL(p.STATUS, '')))) = 'TO_CONFIRM' THEN 'TO_CONFIRM'
             ELSE ISNULL(p.STATUS, 'Indefinido')
         END as status,
-        totals.total_value,
+        -- Faturamento alinhado ao BI: TOTAL_PEDIDO inclui o frete pago pelo comprador (VLRFRETE).
+        -- Fallback para a soma dos itens apenas se o ERP nao informar TOTAL_PEDIDO.
+        COALESCE(p.TOTAL_PEDIDO, totals.total_value, 0) as total_value,
         totals.items_count,
         totals.total_cost,
         -- Buyer Profile Fields
