@@ -2,13 +2,12 @@
 
 import pytest
 from sqlalchemy import select
-from app.core.database import async_session_factory
 from app.modules.purchase.models import SupplierFactory, MoldFactory
 
 
 @pytest.mark.asyncio
-async def test_factories_multitenant_isolation():
-    async with async_session_factory() as session:
+async def test_factories_multitenant_isolation(isolated_purchase_sessions):
+    async with isolated_purchase_sessions() as session:
         company_1 = 1
         company_2 = 2
 

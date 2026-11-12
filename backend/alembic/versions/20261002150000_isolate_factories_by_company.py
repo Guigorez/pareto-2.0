@@ -17,37 +17,20 @@ depends_on = None
 
 
 def upgrade():
-    # 1. Add nullable company_id column to purchase_supplier_factory
-    op.add_column(
-        'purchase_supplier_factory',
-        sa.Column('company_id', sa.Integer(), nullable=True)
-    )
-
-    # 2. Add nullable company_id column to mold_factory
-    op.add_column(
-        'mold_factory',
-        sa.Column('company_id', sa.Integer(), nullable=True)
-    )
-
-    # 3. Migrate existing records to Novoon (company_id=2) where Runchen operates
-    op.execute("UPDATE purchase_supplier_factory SET company_id = 2 WHERE company_id IS NULL")
-    op.execute("UPDATE mold_factory SET company_id = 2 WHERE company_id IS NULL")
-
-    # 4. Set NOT NULL and create index for purchase_supplier_factory
-    op.alter_column('purchase_supplier_factory', 'company_id', nullable=False)
-    op.create_index(
-        'ix_purchase_supplier_factory_company_id',
-        'purchase_supplier_factory',
-        ['company_id']
-    )
-
-    # 5. Set NOT NULL and create index for mold_factory
-    op.alter_column('mold_factory', 'company_id', nullable=False)
-    op.create_index(
-        'ix_mold_factory_company_id',
-        'mold_factory',
-        ['company_id']
-    )
+    bind = op.get_bind()
+    for table in ('purchase_supplier_factory', 'mold_factory'):
+        inspector = sa.inspect(bind)
+        columns = {column['name'] for column in inspector.get_columns(table)}
+        if 'company_id' not in columns:
+            op.add_column(table, sa.Column('company_id', sa.Integer(), nullable=True))
+        # Preserve the original migration's tenant mapping.
+        op.execute(sa.text(f'UPDATE {table} SET company_id = 2 WHERE company_id IS NULL'))
+        with op.batch_alter_table(table) as batch:
+            batch.alter_column('company_id', existing_type=sa.Integer(), nullable=False)
+        index_name = f'ix_{table}_company_id'
+        indexes = {index['name'] for index in sa.inspect(bind).get_indexes(table)}
+        if index_name not in indexes:
+            op.create_index(index_name, table, ['company_id'])
 
 
 def downgrade():

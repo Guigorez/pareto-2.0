@@ -24,8 +24,9 @@ def test_db():
         poolclass=StaticPool,
     )
     from app.modules.config.models import AppConfig
-    DailySummary.__table__.create(engine)
-    AppConfig.__table__.create(engine)
+    from app.core.database import register_sqlmodel_metadata
+    register_sqlmodel_metadata()
+    SQLModel.metadata.create_all(engine)
     with Session(engine) as session:
         yield session
 
@@ -163,7 +164,17 @@ def test_dashboard_service_with_comparison(test_db: Session):
     ))
     test_db.commit()
 
-    # Call get_dashboard with include_products=False (fast path) and include_previous=True
+    # The dashboard reconciles summaries against canonical sales in both periods.
+    for day, orders, revenue in [(6, 3, 300.0), (7, 3, 300.0), (8, 5, 500.0), (9, 5, 500.0)]:
+        for index in range(orders):
+            test_db.add(Sale(
+                company_id=company_id, erp_order_id=day * 100 + index,
+                issue_date=date(2026, 3, day), total_value=revenue / orders,
+                channel="SHOPEE", status="COMPLETED", items_count=2,
+            ))
+    test_db.commit()
+
+    # Call get_dashboard with include_products=False and include_previous=True
     resp = DashboardService.get_dashboard(
         session=test_db,
         company_id=company_id,

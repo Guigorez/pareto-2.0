@@ -379,9 +379,47 @@
             "title": "Revenue",
             "type": "number"
           },
+          "revenue_share_percent": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Revenue Share Percent"
+          },
           "roas": {
             "title": "Roas",
             "type": "number"
+          },
+          "shopee_reported_revenue": {
+            "default": 0.0,
+            "title": "Shopee Reported Revenue",
+            "type": "number"
+          },
+          "source_category": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Category"
+          },
+          "spend_share_percent": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Spend Share Percent"
           },
           "total_budget": {
             "title": "Total Budget",
@@ -616,6 +654,14 @@
             "title": "Revenue",
             "type": "number"
           },
+          "sources": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/AdSpendDailySource"
+            },
+            "title": "Sources",
+            "type": "array"
+          },
           "spent": {
             "title": "Spent",
             "type": "number"
@@ -640,6 +686,11 @@
             "default": 0,
             "title": "Total Orders",
             "type": "integer"
+          },
+          "total_sales_revenue": {
+            "default": 0.0,
+            "title": "Total Sales Revenue",
+            "type": "number"
           }
         },
         "required": [
@@ -648,6 +699,65 @@
           "spent"
         ],
         "title": "AdSpendDailyGrid",
+        "type": "object"
+      },
+      "AdSpendDailySource": {
+        "description": "Original SKU values retained when voltage variants are consolidated.",
+        "properties": {
+          "add_to_cart": {
+            "default": 0,
+            "title": "Add To Cart",
+            "type": "integer"
+          },
+          "budget": {
+            "default": 0.0,
+            "title": "Budget",
+            "type": "number"
+          },
+          "clicks": {
+            "default": 0,
+            "title": "Clicks",
+            "type": "integer"
+          },
+          "impressions": {
+            "default": 0,
+            "title": "Impressions",
+            "type": "integer"
+          },
+          "items_sold": {
+            "default": 0,
+            "title": "Items Sold",
+            "type": "integer"
+          },
+          "orders_with_ads": {
+            "default": 0,
+            "title": "Orders With Ads",
+            "type": "integer"
+          },
+          "product_sku": {
+            "title": "Product Sku",
+            "type": "string"
+          },
+          "revenue": {
+            "default": 0.0,
+            "title": "Revenue",
+            "type": "number"
+          },
+          "spent": {
+            "default": 0.0,
+            "title": "Spent",
+            "type": "number"
+          },
+          "total_orders": {
+            "default": 0,
+            "title": "Total Orders",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "product_sku"
+        ],
+        "title": "AdSpendDailySource",
         "type": "object"
       },
       "AdSpendResponse": {
@@ -971,6 +1081,11 @@
               }
             ],
             "title": "Weekly Target Margin"
+          },
+          "weekly_total_sales_revenue": {
+            "default": 0.0,
+            "title": "Weekly Total Sales Revenue",
+            "type": "number"
           }
         },
         "required": [
@@ -1249,35 +1364,126 @@
       "AdsDashboardKPIs": {
         "properties": {
           "acos": {
-            "title": "Acos",
-            "type": "number"
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Acos"
           },
           "budget_utilization": {
             "title": "Budget Utilization",
             "type": "number"
           },
+          "budget_variance": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Budget Variance"
+          },
           "cpa": {
-            "title": "Cpa",
-            "type": "number"
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cpa"
+          },
+          "kpi_metadata": {
+            "additionalProperties": true,
+            "default": {},
+            "title": "Kpi Metadata",
+            "type": "object"
           },
           "margin_with_ads": {
-            "title": "Margin With Ads",
-            "type": "number"
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Margin With Ads"
           },
           "margin_without_ads": {
-            "title": "Margin Without Ads",
-            "type": "number"
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Margin Without Ads"
+          },
+          "planned_budget": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Planned Budget"
+          },
+          "planned_vs_realized_percent": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Planned Vs Realized Percent"
           },
           "roas": {
-            "title": "Roas",
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Roas"
+          },
+          "shopee_reported_revenue": {
+            "default": 0.0,
+            "title": "Shopee Reported Revenue",
             "type": "number"
           },
           "tacos": {
-            "title": "Tacos",
-            "type": "number"
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tacos"
           },
           "total_budget": {
             "title": "Total Budget",
+            "type": "number"
+          },
+          "total_sales_revenue": {
+            "default": 0.0,
+            "title": "Total Sales Revenue",
             "type": "number"
           },
           "total_spent": {
@@ -1288,13 +1494,7 @@
         "required": [
           "total_budget",
           "total_spent",
-          "budget_utilization",
-          "roas",
-          "tacos",
-          "acos",
-          "cpa",
-          "margin_with_ads",
-          "margin_without_ads"
+          "budget_utilization"
         ],
         "title": "AdsDashboardKPIs",
         "type": "object"
@@ -2444,6 +2644,20 @@
         "title": "Body_parse_boleto_api_v1_finance_parse_boleto_post",
         "type": "object"
       },
+      "Body_preview_shopee_upload_api_v1_ads_upload_shopee_preview_post": {
+        "properties": {
+          "file": {
+            "contentMediaType": "application/octet-stream",
+            "title": "File",
+            "type": "string"
+          }
+        },
+        "required": [
+          "file"
+        ],
+        "title": "Body_preview_shopee_upload_api_v1_ads_upload_shopee_preview_post",
+        "type": "object"
+      },
       "Body_upload_document_api_v1_purchase_operations__operation_id__documents_upload_post": {
         "properties": {
           "file": {
@@ -2514,7 +2728,7 @@
         "title": "Body_upload_product_photo_api_v1_purchase_upload_photo_post",
         "type": "object"
       },
-      "Body_upload_shopee_csv_api_v1_ads_upload_shopee_post": {
+      "Body_upload_shopee_file_api_v1_ads_upload_shopee_post": {
         "properties": {
           "file": {
             "contentMediaType": "application/octet-stream",
@@ -2525,7 +2739,7 @@
         "required": [
           "file"
         ],
-        "title": "Body_upload_shopee_csv_api_v1_ads_upload_shopee_post",
+        "title": "Body_upload_shopee_file_api_v1_ads_upload_shopee_post",
         "type": "object"
       },
       "BoletoData": {
@@ -3266,6 +3480,86 @@
           "avg_ticket"
         ],
         "title": "ChannelBreakdownItem",
+        "type": "object"
+      },
+      "ChannelComparisonItem": {
+        "properties": {
+          "channel": {
+            "title": "Channel",
+            "type": "string"
+          },
+          "contribution_percent": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Contribution Percent"
+          },
+          "current_orders": {
+            "title": "Current Orders",
+            "type": "integer"
+          },
+          "current_revenue": {
+            "title": "Current Revenue",
+            "type": "number"
+          },
+          "growth_percent": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Growth Percent"
+          },
+          "is_churned": {
+            "default": false,
+            "title": "Is Churned",
+            "type": "boolean"
+          },
+          "is_new": {
+            "default": false,
+            "title": "Is New",
+            "type": "boolean"
+          },
+          "orders_delta": {
+            "title": "Orders Delta",
+            "type": "integer"
+          },
+          "previous_orders": {
+            "title": "Previous Orders",
+            "type": "integer"
+          },
+          "previous_revenue": {
+            "title": "Previous Revenue",
+            "type": "number"
+          },
+          "revenue_delta": {
+            "title": "Revenue Delta",
+            "type": "number"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "channel",
+          "current_revenue",
+          "previous_revenue",
+          "current_orders",
+          "previous_orders",
+          "revenue_delta",
+          "orders_delta",
+          "status"
+        ],
+        "title": "ChannelComparisonItem",
         "type": "object"
       },
       "ChannelPerformance": {
@@ -4881,6 +5175,18 @@
             ],
             "title": "Channel Performance"
           },
+          "end_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "End Date"
+          },
           "kpi_series": {
             "anyOf": [
               {
@@ -4893,6 +5199,32 @@
           },
           "kpis": {
             "$ref": "#/components/schemas/DashboardKPIs"
+          },
+          "start_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Start Date"
+          },
+          "top_products": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/ProductPerformance"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Top Products"
           }
         },
         "required": [
@@ -4901,8 +5233,83 @@
         "title": "DashboardComparison",
         "type": "object"
       },
+      "DashboardGoalComparison": {
+        "properties": {
+          "achievement_percent": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Achievement Percent"
+          },
+          "actual_revenue": {
+            "default": 0.0,
+            "title": "Actual Revenue",
+            "type": "number"
+          },
+          "month": {
+            "title": "Month",
+            "type": "integer"
+          },
+          "revenue_gap": {
+            "default": 0.0,
+            "title": "Revenue Gap",
+            "type": "number"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "target_items": {
+            "title": "Target Items",
+            "type": "integer"
+          },
+          "target_orders": {
+            "title": "Target Orders",
+            "type": "integer"
+          },
+          "target_revenue": {
+            "title": "Target Revenue",
+            "type": "number"
+          },
+          "year": {
+            "title": "Year",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "year",
+          "month",
+          "target_revenue",
+          "target_orders",
+          "target_items",
+          "status"
+        ],
+        "title": "DashboardGoalComparison",
+        "type": "object"
+      },
       "DashboardKPIs": {
         "properties": {
+          "ads_available": {
+            "default": true,
+            "title": "Ads Available",
+            "type": "boolean"
+          },
+          "ads_spend": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ads Spend"
+          },
           "average_cost": {
             "title": "Average Cost",
             "type": "number"
@@ -4911,18 +5318,43 @@
             "title": "Average Ticket",
             "type": "number"
           },
+          "cmv_available": {
+            "default": true,
+            "title": "Cmv Available",
+            "type": "boolean"
+          },
+          "cmv_cost": {
+            "default": 0.0,
+            "title": "Cmv Cost",
+            "type": "number"
+          },
           "consolidated_revenue": {
             "default": 0.0,
             "title": "Consolidated Revenue",
             "type": "number"
+          },
+          "costs_available": {
+            "default": true,
+            "title": "Costs Available",
+            "type": "boolean"
           },
           "coverage_pct": {
             "default": 0.0,
             "title": "Coverage Pct",
             "type": "number"
           },
+          "freight_revenue": {
+            "default": 0.0,
+            "title": "Freight Revenue",
+            "type": "number"
+          },
           "gross_margin_percent": {
             "title": "Gross Margin Percent",
+            "type": "number"
+          },
+          "items_revenue": {
+            "default": 0.0,
+            "title": "Items Revenue",
             "type": "number"
           },
           "net_margin_percent": {
@@ -4933,6 +5365,16 @@
           "net_profit": {
             "default": 0.0,
             "title": "Net Profit",
+            "type": "number"
+          },
+          "operational_deductions": {
+            "default": 0.0,
+            "title": "Operational Deductions",
+            "type": "number"
+          },
+          "tax_credits": {
+            "default": 0.0,
+            "title": "Tax Credits",
             "type": "number"
           },
           "total_difal": {
@@ -5014,11 +5456,31 @@
               }
             ]
           },
+          "goal": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DashboardGoalComparison"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "kpi_series": {
             "$ref": "#/components/schemas/KPISeries"
           },
           "kpis": {
             "$ref": "#/components/schemas/DashboardKPIs"
+          },
+          "period_comparison": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PeriodComparisonResponse"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "previous": {
             "anyOf": [
@@ -5029,6 +5491,14 @@
                 "type": "null"
               }
             ]
+          },
+          "state_performance": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/StatePerformance"
+            },
+            "title": "State Performance",
+            "type": "array"
           },
           "top_products": {
             "items": {
@@ -11732,6 +12202,74 @@
         "title": "OrganizationOverviewResponse",
         "type": "object"
       },
+      "PeriodComparisonResponse": {
+        "properties": {
+          "channels_comparison": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/ChannelComparisonItem"
+            },
+            "title": "Channels Comparison",
+            "type": "array"
+          },
+          "current_period": {
+            "additionalProperties": true,
+            "title": "Current Period",
+            "type": "object"
+          },
+          "entries_count": {
+            "default": 0,
+            "title": "Entries Count",
+            "type": "integer"
+          },
+          "exits_count": {
+            "default": 0,
+            "title": "Exits Count",
+            "type": "integer"
+          },
+          "previous_period": {
+            "additionalProperties": true,
+            "title": "Previous Period",
+            "type": "object"
+          },
+          "products_comparison": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/ProductComparisonItem"
+            },
+            "title": "Products Comparison",
+            "type": "array"
+          },
+          "reconciliation": {
+            "additionalProperties": true,
+            "default": {},
+            "title": "Reconciliation",
+            "type": "object"
+          },
+          "total_revenue_delta": {
+            "title": "Total Revenue Delta",
+            "type": "number"
+          },
+          "total_revenue_growth_percent": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Total Revenue Growth Percent"
+          }
+        },
+        "required": [
+          "current_period",
+          "previous_period",
+          "total_revenue_delta"
+        ],
+        "title": "PeriodComparisonResponse",
+        "type": "object"
+      },
       "PeriodInfo": {
         "properties": {
           "days_in_month": {
@@ -13054,6 +13592,91 @@
           "total_revenue"
         ],
         "title": "ProductChannelStats",
+        "type": "object"
+      },
+      "ProductComparisonItem": {
+        "properties": {
+          "contribution_percent": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Contribution Percent"
+          },
+          "current_revenue": {
+            "title": "Current Revenue",
+            "type": "number"
+          },
+          "current_volume": {
+            "title": "Current Volume",
+            "type": "number"
+          },
+          "growth_percent": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Growth Percent"
+          },
+          "is_churned": {
+            "default": false,
+            "title": "Is Churned",
+            "type": "boolean"
+          },
+          "is_new": {
+            "default": false,
+            "title": "Is New",
+            "type": "boolean"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "previous_revenue": {
+            "title": "Previous Revenue",
+            "type": "number"
+          },
+          "previous_volume": {
+            "title": "Previous Volume",
+            "type": "number"
+          },
+          "revenue_delta": {
+            "title": "Revenue Delta",
+            "type": "number"
+          },
+          "sku": {
+            "title": "Sku",
+            "type": "string"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "volume_delta": {
+            "title": "Volume Delta",
+            "type": "number"
+          }
+        },
+        "required": [
+          "sku",
+          "name",
+          "current_revenue",
+          "previous_revenue",
+          "current_volume",
+          "previous_volume",
+          "revenue_delta",
+          "volume_delta",
+          "status"
+        ],
+        "title": "ProductComparisonItem",
         "type": "object"
       },
       "ProductPerformance": {
@@ -18005,6 +18628,132 @@
         "title": "SOPMoveProductRequest",
         "type": "object"
       },
+      "SOPPreviewResponse": {
+        "properties": {
+          "matched_skus_count": {
+            "title": "Matched Skus Count",
+            "type": "integer"
+          },
+          "month": {
+            "title": "Month",
+            "type": "integer"
+          },
+          "products": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/SOPProductPreviewItem"
+            },
+            "title": "Products",
+            "type": "array"
+          },
+          "projected_revenue": {
+            "title": "Projected Revenue",
+            "type": "number"
+          },
+          "sheet_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sheet Id"
+          },
+          "sheet_name": {
+            "title": "Sheet Name",
+            "type": "string"
+          },
+          "total_products_count": {
+            "title": "Total Products Count",
+            "type": "integer"
+          },
+          "total_target_volume": {
+            "title": "Total Target Volume",
+            "type": "integer"
+          },
+          "unmatched_skus_count": {
+            "title": "Unmatched Skus Count",
+            "type": "integer"
+          },
+          "year": {
+            "title": "Year",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "sheet_name",
+          "year",
+          "month",
+          "total_products_count",
+          "matched_skus_count",
+          "unmatched_skus_count",
+          "total_target_volume",
+          "projected_revenue"
+        ],
+        "title": "SOPPreviewResponse",
+        "type": "object"
+      },
+      "SOPProductPreviewItem": {
+        "properties": {
+          "current_goal_volume": {
+            "default": 0,
+            "title": "Current Goal Volume",
+            "type": "integer"
+          },
+          "delta_volume": {
+            "default": 0,
+            "title": "Delta Volume",
+            "type": "integer"
+          },
+          "is_new_in_goal": {
+            "default": false,
+            "title": "Is New In Goal",
+            "type": "boolean"
+          },
+          "material_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Material Id"
+          },
+          "product_name": {
+            "title": "Product Name",
+            "type": "string"
+          },
+          "projected_revenue": {
+            "default": 0.0,
+            "title": "Projected Revenue",
+            "type": "number"
+          },
+          "sku": {
+            "title": "Sku",
+            "type": "string"
+          },
+          "sop_target_volume": {
+            "title": "Sop Target Volume",
+            "type": "integer"
+          },
+          "unit_cost": {
+            "default": 0.0,
+            "title": "Unit Cost",
+            "type": "number"
+          }
+        },
+        "required": [
+          "sku",
+          "product_name",
+          "sop_target_volume"
+        ],
+        "title": "SOPProductPreviewItem",
+        "type": "object"
+      },
       "SOPPurchasePremises": {
         "properties": {
           "advisory_fee": {
@@ -18791,6 +19540,556 @@
           "delivery_days"
         ],
         "title": "ShippingServiceOption",
+        "type": "object"
+      },
+      "ShopeeUploadPreviewAggregateItem": {
+        "properties": {
+          "clicks": {
+            "default": 0,
+            "title": "Clicks",
+            "type": "integer"
+          },
+          "excluded_from_spend_to_prevent_duplication": {
+            "default": true,
+            "title": "Excluded From Spend To Prevent Duplication",
+            "type": "boolean"
+          },
+          "gmv": {
+            "default": 0.0,
+            "title": "Gmv",
+            "type": "number"
+          },
+          "impressions": {
+            "default": 0,
+            "title": "Impressions",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "note": {
+            "title": "Note",
+            "type": "string"
+          },
+          "orders": {
+            "default": 0,
+            "title": "Orders",
+            "type": "integer"
+          },
+          "shopee_product_id": {
+            "default": "-",
+            "title": "Shopee Product Id",
+            "type": "string"
+          },
+          "spent": {
+            "default": 0.0,
+            "title": "Spent",
+            "type": "number"
+          }
+        },
+        "required": [
+          "name",
+          "note"
+        ],
+        "title": "ShopeeUploadPreviewAggregateItem",
+        "type": "object"
+      },
+      "ShopeeUploadPreviewMatchItem": {
+        "properties": {
+          "action": {
+            "default": "insert",
+            "title": "Action",
+            "type": "string"
+          },
+          "ad_name": {
+            "title": "Ad Name",
+            "type": "string"
+          },
+          "add_to_cart": {
+            "default": 0,
+            "title": "Add To Cart",
+            "type": "integer"
+          },
+          "after_metrics": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "After Metrics"
+          },
+          "before_metrics": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Before Metrics"
+          },
+          "category": {
+            "default": "DIARIO",
+            "title": "Category",
+            "type": "string"
+          },
+          "clicks": {
+            "default": 0,
+            "title": "Clicks",
+            "type": "integer"
+          },
+          "diff_metrics": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Diff Metrics"
+          },
+          "gmv": {
+            "default": 0.0,
+            "title": "Gmv",
+            "type": "number"
+          },
+          "group_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Group Id"
+          },
+          "has_divergent_collision": {
+            "default": false,
+            "title": "Has Divergent Collision",
+            "type": "boolean"
+          },
+          "has_manual_collision": {
+            "default": false,
+            "title": "Has Manual Collision",
+            "type": "boolean"
+          },
+          "impressions": {
+            "default": 0,
+            "title": "Impressions",
+            "type": "integer"
+          },
+          "items_sold": {
+            "default": 0,
+            "title": "Items Sold",
+            "type": "integer"
+          },
+          "orders": {
+            "default": 0,
+            "title": "Orders",
+            "type": "integer"
+          },
+          "product_sku": {
+            "title": "Product Sku",
+            "type": "string"
+          },
+          "provenance_status": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Provenance Status"
+          },
+          "shopee_acos": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Shopee Acos"
+          },
+          "shopee_product_id": {
+            "title": "Shopee Product Id",
+            "type": "string"
+          },
+          "shopee_roas": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Shopee Roas"
+          },
+          "spent": {
+            "default": 0.0,
+            "title": "Spent",
+            "type": "number"
+          },
+          "status": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Status"
+          }
+        },
+        "required": [
+          "shopee_product_id",
+          "ad_name",
+          "product_sku"
+        ],
+        "title": "ShopeeUploadPreviewMatchItem",
+        "type": "object"
+      },
+      "ShopeeUploadPreviewResponse": {
+        "properties": {
+          "aggregate_rows": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/ShopeeUploadPreviewAggregateItem"
+            },
+            "title": "Aggregate Rows",
+            "type": "array"
+          },
+          "matches": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/ShopeeUploadPreviewMatchItem"
+            },
+            "title": "Matches",
+            "type": "array"
+          },
+          "replace_policy_options": {
+            "default": [
+              "upsert",
+              "update"
+            ],
+            "items": {
+              "type": "string"
+            },
+            "title": "Replace Policy Options",
+            "type": "array"
+          },
+          "success": {
+            "default": true,
+            "title": "Success",
+            "type": "boolean"
+          },
+          "summary": {
+            "$ref": "#/components/schemas/ShopeeUploadSummary"
+          },
+          "unmapped_products": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/ShopeeUploadPreviewUnmappedItem"
+            },
+            "title": "Unmapped Products",
+            "type": "array"
+          }
+        },
+        "required": [
+          "summary"
+        ],
+        "title": "ShopeeUploadPreviewResponse",
+        "type": "object"
+      },
+      "ShopeeUploadPreviewUnmappedItem": {
+        "properties": {
+          "clicks": {
+            "default": 0,
+            "title": "Clicks",
+            "type": "integer"
+          },
+          "gmv": {
+            "default": 0.0,
+            "title": "Gmv",
+            "type": "number"
+          },
+          "impressions": {
+            "default": 0,
+            "title": "Impressions",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "reason": {
+            "default": "Shopee ID não mapeado no catálogo ou ProductProfile",
+            "title": "Reason",
+            "type": "string"
+          },
+          "shopee_product_id": {
+            "title": "Shopee Product Id",
+            "type": "string"
+          },
+          "spent": {
+            "default": 0.0,
+            "title": "Spent",
+            "type": "number"
+          }
+        },
+        "required": [
+          "shopee_product_id",
+          "name"
+        ],
+        "title": "ShopeeUploadPreviewUnmappedItem",
+        "type": "object"
+      },
+      "ShopeeUploadSummary": {
+        "properties": {
+          "aggregate_rows_count": {
+            "title": "Aggregate Rows Count",
+            "type": "integer"
+          },
+          "ambiguous_collision_skus": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Ambiguous Collision Skus",
+            "type": "array"
+          },
+          "before_after_preview": {
+            "default": [],
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Before After Preview",
+            "type": "array"
+          },
+          "can_import": {
+            "default": true,
+            "title": "Can Import",
+            "type": "boolean"
+          },
+          "date_error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Date Error"
+          },
+          "date_valid": {
+            "default": true,
+            "title": "Date Valid",
+            "type": "boolean"
+          },
+          "divergent_collision_skus": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Divergent Collision Skus",
+            "type": "array"
+          },
+          "filename": {
+            "title": "Filename",
+            "type": "string"
+          },
+          "format": {
+            "title": "Format",
+            "type": "string"
+          },
+          "has_ambiguous_collision": {
+            "default": false,
+            "title": "Has Ambiguous Collision",
+            "type": "boolean"
+          },
+          "has_divergent_collision": {
+            "default": false,
+            "title": "Has Divergent Collision",
+            "type": "boolean"
+          },
+          "has_manual_collision": {
+            "default": false,
+            "title": "Has Manual Collision",
+            "type": "boolean"
+          },
+          "has_regressive_collision": {
+            "default": false,
+            "title": "Has Regressive Collision",
+            "type": "boolean"
+          },
+          "has_updates": {
+            "default": false,
+            "title": "Has Updates",
+            "type": "boolean"
+          },
+          "identical_rows_count": {
+            "default": 0,
+            "title": "Identical Rows Count",
+            "type": "integer"
+          },
+          "ignored_rows_count": {
+            "default": 0,
+            "title": "Ignored Rows Count",
+            "type": "integer"
+          },
+          "ignored_skus": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Ignored Skus",
+            "type": "array"
+          },
+          "importable_rows_count": {
+            "default": 0,
+            "title": "Importable Rows Count",
+            "type": "integer"
+          },
+          "is_multi_day": {
+            "default": false,
+            "title": "Is Multi Day",
+            "type": "boolean"
+          },
+          "manual_collision_skus": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Manual Collision Skus",
+            "type": "array"
+          },
+          "matched_rows_count": {
+            "title": "Matched Rows Count",
+            "type": "integer"
+          },
+          "no_changes": {
+            "default": false,
+            "title": "No Changes",
+            "type": "boolean"
+          },
+          "overlap_notes": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Overlap Notes",
+            "type": "array"
+          },
+          "overlap_risk_detected": {
+            "default": false,
+            "title": "Overlap Risk Detected",
+            "type": "boolean"
+          },
+          "period_end": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Period End"
+          },
+          "period_start": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Period Start"
+          },
+          "regressive_collision_skus": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Regressive Collision Skus",
+            "type": "array"
+          },
+          "report_type": {
+            "title": "Report Type",
+            "type": "string"
+          },
+          "total_clicks": {
+            "title": "Total Clicks",
+            "type": "integer"
+          },
+          "total_file_rows": {
+            "title": "Total File Rows",
+            "type": "integer"
+          },
+          "total_gmv": {
+            "title": "Total Gmv",
+            "type": "number"
+          },
+          "total_impressions": {
+            "title": "Total Impressions",
+            "type": "integer"
+          },
+          "total_orders": {
+            "title": "Total Orders",
+            "type": "integer"
+          },
+          "total_spent": {
+            "title": "Total Spent",
+            "type": "number"
+          },
+          "unmapped_rows_count": {
+            "title": "Unmapped Rows Count",
+            "type": "integer"
+          },
+          "updated_rows_count": {
+            "default": 0,
+            "title": "Updated Rows Count",
+            "type": "integer"
+          },
+          "valid_data_rows": {
+            "title": "Valid Data Rows",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "filename",
+          "format",
+          "report_type",
+          "total_file_rows",
+          "valid_data_rows",
+          "matched_rows_count",
+          "unmapped_rows_count",
+          "aggregate_rows_count",
+          "total_spent",
+          "total_gmv",
+          "total_impressions",
+          "total_clicks",
+          "total_orders"
+        ],
+        "title": "ShopeeUploadSummary",
         "type": "object"
       },
       "SimulationItem": {
@@ -25564,12 +26863,24 @@
     },
     "/api/v1/ads/upload/shopee": {
       "post": {
-        "operationId": "upload_shopee_csv_api_v1_ads_upload_shopee_post",
+        "operationId": "upload_shopee_file_api_v1_ads_upload_shopee_post",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "replace_policy",
+            "required": false,
+            "schema": {
+              "default": "upsert",
+              "title": "Replace Policy",
+              "type": "string"
+            }
+          }
+        ],
         "requestBody": {
           "content": {
             "multipart/form-data": {
               "schema": {
-                "$ref": "#/components/schemas/Body_upload_shopee_csv_api_v1_ads_upload_shopee_post"
+                "$ref": "#/components/schemas/Body_upload_shopee_file_api_v1_ads_upload_shopee_post"
               }
             }
           },
@@ -25595,7 +26906,49 @@
             "description": "Validation Error"
           }
         },
-        "summary": "Upload Shopee Ads CSV",
+        "summary": "Upload Shopee Ads (CSV ou XLSX)",
+        "tags": [
+          "ADS / Marketing",
+          "ADS / Marketing"
+        ]
+      }
+    },
+    "/api/v1/ads/upload/shopee/preview": {
+      "post": {
+        "operationId": "preview_shopee_upload_api_v1_ads_upload_shopee_preview_post",
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_preview_shopee_upload_api_v1_ads_upload_shopee_preview_post"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShopeeUploadPreviewResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Prévia de Upload Shopee Ads (Dry-run sem escrita)",
         "tags": [
           "ADS / Marketing",
           "ADS / Marketing"
@@ -36031,6 +37384,47 @@
         ]
       }
     },
+    "/api/v1/reports/operations/{operation_id}/spare-parts": {
+      "get": {
+        "description": "Download: Detalhes de Peças de Reposição (Spare Parts) (XLSX).",
+        "operationId": "report_spare_parts_api_v1_reports_operations__operation_id__spare_parts_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "operation_id",
+            "required": true,
+            "schema": {
+              "title": "Operation Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Report Spare Parts",
+        "tags": [
+          "Reports"
+        ]
+      }
+    },
     "/api/v1/reports/operations/{operation_id}/summary": {
       "get": {
         "description": "Download: Resumo Interno da Operação (XLSX).",
@@ -36837,6 +38231,175 @@
         ]
       }
     },
+    "/api/v1/sales/analytics/period-comparison": {
+      "get": {
+        "description": "Retorna comparativo detalhado e reconciliado entre períodos para canais e produtos,\ntratando explicitamente base zero (entradas), saídas e garantindo integridade matemática.",
+        "operationId": "get_period_comparison_api_v1_sales_analytics_period_comparison_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "start_date",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Start Date"
+            }
+          },
+          {
+            "in": "query",
+            "name": "end_date",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "End Date"
+            }
+          },
+          {
+            "in": "query",
+            "name": "previous_start",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Previous Start"
+            }
+          },
+          {
+            "in": "query",
+            "name": "previous_end",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Previous End"
+            }
+          },
+          {
+            "description": "previous_period | same_period_last_year | custom",
+            "in": "query",
+            "name": "comparison_type",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": "previous_period",
+              "description": "previous_period | same_period_last_year | custom",
+              "title": "Comparison Type"
+            }
+          },
+          {
+            "in": "query",
+            "name": "product_search",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Product Search"
+            }
+          },
+          {
+            "in": "query",
+            "name": "channel",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Channel"
+            }
+          },
+          {
+            "in": "query",
+            "name": "channels",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Channels"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PeriodComparisonResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Period Comparison",
+        "tags": [
+          "Sales"
+        ]
+      }
+    },
     "/api/v1/sales/analytics/product-trends": {
       "get": {
         "operationId": "get_analytics_product_trends_api_v1_sales_analytics_product_trends_get",
@@ -36920,7 +38483,7 @@
     },
     "/api/v1/sales/analytics/product/{sku}/channels": {
       "get": {
-        "description": "Retorna performance detalhada e margem por canal (Marketplace) para um produto.",
+        "description": "Retorna performance detalhada e margem por canal (Marketplace) para um produto com suporte a filtro por canal.",
         "operationId": "get_product_channels_breakdown_api_v1_sales_analytics_product__sku__channels_get",
         "parameters": [
           {
@@ -36964,6 +38527,42 @@
                 }
               ],
               "title": "End Date"
+            }
+          },
+          {
+            "description": "Filtro por canal de venda (ex: TIKTOK, SHOPEE, MERCADO LIVRE)",
+            "in": "query",
+            "name": "channel",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Filtro por canal de venda (ex: TIKTOK, SHOPEE, MERCADO LIVRE)",
+              "title": "Channel"
+            }
+          },
+          {
+            "description": "Filtro por múltiplos canais de venda separados por vírgula (ex: TIKTOK,SHOPEE)",
+            "in": "query",
+            "name": "channels",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Filtro por múltiplos canais de venda separados por vírgula (ex: TIKTOK,SHOPEE)",
+              "title": "Channels"
             }
           }
         ],
@@ -37364,6 +38963,36 @@
               ],
               "description": "Data final customizada para o período comparativo",
               "title": "Previous End"
+            }
+          },
+          {
+            "description": "Tipo de comparação (previous_period | same_period_last_year | custom)",
+            "in": "query",
+            "name": "comparison_type",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Tipo de comparação (previous_period | same_period_last_year | custom)",
+              "title": "Comparison Type"
+            }
+          },
+          {
+            "description": "Incluir dados comparativos com a meta mensal estabelecida",
+            "in": "query",
+            "name": "include_goal",
+            "required": false,
+            "schema": {
+              "default": false,
+              "description": "Incluir dados comparativos com a meta mensal estabelecida",
+              "title": "Include Goal",
+              "type": "boolean"
             }
           }
         ],
@@ -37810,6 +39439,74 @@
           }
         },
         "summary": "Get Goal Progress Data",
+        "tags": [
+          "Sales"
+        ]
+      }
+    },
+    "/api/v1/sales/goals/sop-preview/{year}/{month}": {
+      "get": {
+        "description": "Retorna a prévia analítica de importação do S&OP para a meta mensal (Luneta),\ncomparando os volumes planejados com os atuais sem sobrescrever dados.",
+        "operationId": "get_sop_preview_api_v1_sales_goals_sop_preview__year___month__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "year",
+            "required": true,
+            "schema": {
+              "title": "Year",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "month",
+            "required": true,
+            "schema": {
+              "title": "Month",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "sheet_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Sheet Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SOPPreviewResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Sop Preview",
         "tags": [
           "Sales"
         ]

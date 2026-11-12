@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState } from "react";
 import { Package } from "lucide-react";
 import { cn, resolveImageUrl } from "@/lib/utils";
 
@@ -28,13 +28,9 @@ export function ProductThumbnail({
   fallbackIcon,
   ...props
 }: ProductThumbnailProps) {
-  const [hasError, setHasError] = useState(false);
+  const [failedSrc, setFailedSrc] = useState<string | null>(null);
   const sizeConfig = SIZE_MAP[size] || SIZE_MAP.md;
   const resolvedSrc = resolveImageUrl(src);
-
-  useEffect(() => {
-    setHasError(false);
-  }, [src]);
 
   return (
     <div
@@ -45,12 +41,12 @@ export function ProductThumbnail({
       )}
       {...props}
     >
-      {resolvedSrc && !hasError ? (
+      {resolvedSrc && resolvedSrc !== failedSrc ? (
         <img
           src={resolvedSrc}
           alt={alt}
           className="w-full h-full object-cover"
-          onError={() => setHasError(true)}
+          onError={() => setFailedSrc(resolvedSrc)}
           loading="lazy"
         />
       ) : (

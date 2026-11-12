@@ -301,7 +301,7 @@ export function MoldSheet({
                                                 <div>Beneficiary Address: {beneficiaryAddress || shipperAddress || '—'}</div>
                                                 <div>Swift Code: {swiftCode || '—'}</div>
                                                 <div>Beneficiary Bank: {beneficiaryBank || '—'}</div>
-                                                <div>Beneficiary Bank's Address: {beneficiaryBankAddress || '—'}{bankCode ? ` Bank Code: ${bankCode}` : ''}</div>
+                                                <div>Beneficiary Bank&apos;s Address: {beneficiaryBankAddress || '—'}{bankCode ? ` Bank Code: ${bankCode}` : ''}</div>
                                                 <div>Branch Code: {branchCode || '—'}</div>
                                             </div>
                                         </div>

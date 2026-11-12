@@ -62,19 +62,20 @@ def upgrade() -> None:
     """)
 
     # 6. Make company_id NOT NULL
-    op.alter_column("purchase_ncm_tax", "company_id", nullable=False)
+    with op.batch_alter_table("purchase_ncm_tax") as batch:
+        batch.alter_column("company_id", existing_type=sa.Integer(), nullable=False)
 
     # 7. Add Foreign Key to companies table if not exists
     fks = [fk["name"] for fk in inspector.get_foreign_keys("purchase_ncm_tax")]
     if "fk_purchase_ncm_tax_company" not in fks:
-        op.create_foreign_key(
-            "fk_purchase_ncm_tax_company",
-            "purchase_ncm_tax",
-            "companies",
-            ["company_id"],
-            ["id"],
-            ondelete="CASCADE",
-        )
+        with op.batch_alter_table("purchase_ncm_tax") as batch:
+            batch.create_foreign_key(
+                "fk_purchase_ncm_tax_company",
+                "companies",
+                ["company_id"],
+                ["id"],
+                ondelete="CASCADE",
+            )
 
     # 8. Re-create non-unique index on ncm_code
     op.create_index(
@@ -96,11 +97,11 @@ def upgrade() -> None:
     # 10. Create unique constraint per company + ncm_code
     constraints = [c["name"] for c in inspector.get_unique_constraints("purchase_ncm_tax")]
     if "uq_purchase_ncm_tax_company_ncm" not in constraints:
-        op.create_unique_constraint(
-            "uq_purchase_ncm_tax_company_ncm",
-            "purchase_ncm_tax",
-            ["company_id", "ncm_code"],
-        )
+        with op.batch_alter_table("purchase_ncm_tax") as batch:
+            batch.create_unique_constraint(
+                "uq_purchase_ncm_tax_company_ncm",
+                ["company_id", "ncm_code"],
+            )
 
 
 def downgrade() -> None:
@@ -109,7 +110,8 @@ def downgrade() -> None:
 
     constraints = [c["name"] for c in inspector.get_unique_constraints("purchase_ncm_tax")]
     if "uq_purchase_ncm_tax_company_ncm" in constraints:
-        op.drop_constraint("uq_purchase_ncm_tax_company_ncm", "purchase_ncm_tax", type_="unique")
+        with op.batch_alter_table("purchase_ncm_tax") as batch:
+            batch.drop_constraint("uq_purchase_ncm_tax_company_ncm", type_="unique")
 
     indexes = [idx["name"] for idx in inspector.get_indexes("purchase_ncm_tax")]
     if "ix_purchase_ncm_tax_company_id" in indexes:
@@ -137,5 +139,6 @@ def downgrade() -> None:
     if "company_id" in columns:
         fks = [fk["name"] for fk in inspector.get_foreign_keys("purchase_ncm_tax")]
         if "fk_purchase_ncm_tax_company" in fks:
-            op.drop_constraint("fk_purchase_ncm_tax_company", "purchase_ncm_tax", type_="foreignkey")
+            with op.batch_alter_table("purchase_ncm_tax") as batch:
+                batch.drop_constraint("fk_purchase_ncm_tax_company", type_="foreignkey")
         op.drop_column("purchase_ncm_tax", "company_id")

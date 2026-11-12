@@ -403,8 +403,25 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Upload Shopee Ads CSV */
-        post: operations["upload_shopee_csv_api_v1_ads_upload_shopee_post"];
+        /** Upload Shopee Ads (CSV ou XLSX) */
+        post: operations["upload_shopee_file_api_v1_ads_upload_shopee_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/ads/upload/shopee/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Prévia de Upload Shopee Ads (Dry-run sem escrita) */
+        post: operations["preview_shopee_upload_api_v1_ads_upload_shopee_preview_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1397,6 +1414,58 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/finance/postings/{posting_id}/audit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Posting Audit */
+        get: operations["get_posting_audit_api_v1_finance_postings__posting_id__audit_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/finance/postings/{posting_id}/comments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Posting Comments */
+        get: operations["list_posting_comments_api_v1_finance_postings__posting_id__comments_get"];
+        put?: never;
+        /** Create Posting Comment */
+        post: operations["create_posting_comment_api_v1_finance_postings__posting_id__comments_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/finance/postings/{posting_id}/comments/{comment_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Delete Posting Comment */
+        delete: operations["delete_posting_comment_api_v1_finance_postings__posting_id__comments__comment_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/finance/upload": {
         parameters: {
             query?: never;
@@ -1812,11 +1881,60 @@ export interface paths {
         };
         /**
          * Get Home Hub
-         * @description Retorna os dados agredados para o dashboard Home 360 (Camadas: Individual e Equipe)
+         * @description Retorna os dados agregados para o dashboard Home 360 (Camadas: Individual e Equipe)
          */
         get: operations["get_home_hub_api_v1_home_hub_get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/home/preferences": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Home Preferences
+         * @description Retorna as preferências de layout de widgets da Home para o usuário logado no tenant ativo.
+         *     Se o usuário possuir layout salvo, retorna com preset='custom'.
+         *     Se não possuir layout salvo, retorna o preset padrão recomendado para a sua role sem gravar no banco.
+         */
+        get: operations["get_home_preferences_api_v1_home_preferences_get"];
+        /**
+         * Update Home Preferences
+         * @description Salva ou atualiza a customização de layout de widgets da Home para o usuário no tenant ativo.
+         *     Persiste visibilidade, ordem e tamanho dos widgets em formato JSON.
+         *     Implementa upsert atômico concorrente imune a IntegrityError e StaleDataError.
+         */
+        put: operations["update_home_preferences_api_v1_home_preferences_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/home/preferences/reset": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reset Home Preferences
+         * @description Restaura as preferências da Home para o padrão recomendado pelo sistema (baseado no cargo/role do usuário).
+         *     Remove o registro customizado do usuário atomicamente via SQL DELETE, imune a StaleDataError sob concorrência.
+         */
+        post: operations["reset_home_preferences_api_v1_home_preferences_reset_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3574,6 +3692,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/purchase/upload-photo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Upload Product Photo */
+        post: operations["upload_product_photo_api_v1_purchase_upload_photo_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/reports/operations/{operation_id}/commercial-invoice": {
         parameters: {
             query?: never;
@@ -3588,6 +3723,30 @@ export interface paths {
         get: operations["report_commercial_invoice_api_v1_reports_operations__operation_id__commercial_invoice_get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/reports/operations/{operation_id}/mold": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Report Mold
+         * @description Download: Proforma Invoice do Molde (70%) para a fábrica de moldes (XLSX).
+         */
+        get: operations["report_mold_api_v1_reports_operations__operation_id__mold_get"];
+        put?: never;
+        /**
+         * Report Mold Custom
+         * @description Download: Proforma Invoice do Molde customizada com overrides de edição/preview (XLSX).
+         */
+        post: operations["report_mold_custom_api_v1_reports_operations__operation_id__mold_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3626,6 +3785,30 @@ export interface paths {
          * @description Download: Proforma Invoice para o fornecedor (XLSX).
          */
         get: operations["report_proforma_api_v1_reports_operations__operation_id__proforma_get"];
+        put?: never;
+        /**
+         * Report Proforma Custom
+         * @description Download: Proforma Invoice customizada com overrides de edição/preview (XLSX).
+         */
+        post: operations["report_proforma_custom_api_v1_reports_operations__operation_id__proforma_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/reports/operations/{operation_id}/spare-parts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Report Spare Parts
+         * @description Download: Detalhes de Peças de Reposição (Spare Parts) (XLSX).
+         */
+        get: operations["report_spare_parts_api_v1_reports_operations__operation_id__spare_parts_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3869,6 +4052,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/sales/analytics/period-comparison": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Period Comparison
+         * @description Retorna comparativo detalhado e reconciliado entre períodos para canais e produtos,
+         *     tratando explicitamente base zero (entradas), saídas e garantindo integridade matemática.
+         */
+        get: operations["get_period_comparison_api_v1_sales_analytics_period_comparison_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/sales/analytics/product-trends": {
         parameters: {
             query?: never;
@@ -3895,9 +4099,29 @@ export interface paths {
         };
         /**
          * Get Product Channels Breakdown
-         * @description Retorna performance detalhada e margem por canal (Marketplace) para um produto.
+         * @description Retorna performance detalhada e margem por canal (Marketplace) para um produto com suporte a filtro por canal.
          */
         get: operations["get_product_channels_breakdown_api_v1_sales_analytics_product__sku__channels_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sales/analytics/retrospective": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Monthly Retrospective
+         * @description Retorna o fechamento mensal e retrospectiva interativa com mapa de calor de vendas e pódio de produtos.
+         */
+        get: operations["get_monthly_retrospective_api_v1_sales_analytics_retrospective_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3935,7 +4159,7 @@ export interface paths {
         };
         /**
          * Get Sales Dashboard
-         * @description Retorna KPIs e métricas do Dashboard de Vendas com suporte a multi-período unificado.
+         * @description Retorna KPIs e métricas do Dashboard de Vendas com suporte a multi-período unificado e filtro por produto e canal.
          */
         get: operations["get_sales_dashboard_api_v1_sales_dashboard_get"];
         put?: never;
@@ -4082,6 +4306,27 @@ export interface paths {
          * @description Retorna o progresso atual das metas cruzando com as vendas reais.
          */
         get: operations["get_goal_progress_data_api_v1_sales_goals_progress__year___month__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sales/goals/sop-preview/{year}/{month}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Sop Preview
+         * @description Retorna a prévia analítica de importação do S&OP para a meta mensal (Luneta),
+         *     comparando os volumes planejados com os atuais sem sobrescrever dados.
+         */
+        get: operations["get_sop_preview_api_v1_sales_goals_sop_preview__year___month__get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -4414,6 +4659,46 @@ export interface paths {
          *     e identificação automática de zona de destino via CEP.
          */
         post: operations["calculate_shipping_api_v1_shipping_calculate_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sync/jobs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Sync Jobs
+         * @description List recent background sync jobs for the active company.
+         */
+        get: operations["list_sync_jobs_api_v1_sync_jobs_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sync/jobs/{job_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Sync Job Status
+         * @description Get real-time execution status of a specific background sync job.
+         */
+        get: operations["get_sync_job_status_api_v1_sync_jobs__job_id__get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -5623,8 +5908,19 @@ export interface components {
             product_sku: string;
             /** Revenue */
             revenue: number;
+            /** Revenue Share Percent */
+            revenue_share_percent?: number | null;
             /** Roas */
             roas: number;
+            /**
+             * Shopee Reported Revenue
+             * @default 0
+             */
+            shopee_reported_revenue: number;
+            /** Source Category */
+            source_category?: string | null;
+            /** Spend Share Percent */
+            spend_share_percent?: number | null;
             /** Total Budget */
             total_budget: number;
             /** Total Spent */
@@ -5707,10 +6003,78 @@ export interface components {
              * @default 0
              */
             revenue: number;
+            /**
+             * Sources
+             * @default []
+             */
+            sources: components["schemas"]["AdSpendDailySource"][];
             /** Spent */
             spent: number;
             /** Tacos */
             tacos?: number | null;
+            /**
+             * Total Items
+             * @default 0
+             */
+            total_items: number;
+            /**
+             * Total Orders
+             * @default 0
+             */
+            total_orders: number;
+            /**
+             * Total Sales Revenue
+             * @default 0
+             */
+            total_sales_revenue: number;
+        };
+        /**
+         * AdSpendDailySource
+         * @description Original SKU values retained when voltage variants are consolidated.
+         */
+        AdSpendDailySource: {
+            /**
+             * Add To Cart
+             * @default 0
+             */
+            add_to_cart: number;
+            /**
+             * Budget
+             * @default 0
+             */
+            budget: number;
+            /**
+             * Clicks
+             * @default 0
+             */
+            clicks: number;
+            /**
+             * Impressions
+             * @default 0
+             */
+            impressions: number;
+            /**
+             * Items Sold
+             * @default 0
+             */
+            items_sold: number;
+            /**
+             * Orders With Ads
+             * @default 0
+             */
+            orders_with_ads: number;
+            /** Product Sku */
+            product_sku: string;
+            /**
+             * Revenue
+             * @default 0
+             */
+            revenue: number;
+            /**
+             * Spent
+             * @default 0
+             */
+            spent: number;
             /**
              * Total Orders
              * @default 0
@@ -5798,6 +6162,11 @@ export interface components {
             /** Product Sku */
             product_sku: string;
             /**
+             * Total Items
+             * @default 0
+             */
+            total_items: number;
+            /**
              * Total Orders
              * @default 0
              */
@@ -5849,6 +6218,11 @@ export interface components {
             weekly_tacos?: number | null;
             /** Weekly Target Margin */
             weekly_target_margin?: number | null;
+            /**
+             * Weekly Total Sales Revenue
+             * @default 0
+             */
+            weekly_total_sales_revenue: number;
         };
         /** AdsAgentRequest */
         AdsAgentRequest: {
@@ -5977,23 +6351,74 @@ export interface components {
         /** AdsDashboardKPIs */
         AdsDashboardKPIs: {
             /** Acos */
-            acos: number;
+            acos?: number | null;
             /** Budget Utilization */
             budget_utilization: number;
+            /** Budget Variance */
+            budget_variance?: number | null;
             /** Cpa */
-            cpa: number;
+            cpa?: number | null;
+            /**
+             * Kpi Metadata
+             * @default {}
+             */
+            kpi_metadata: {
+                [key: string]: unknown;
+            };
             /** Margin With Ads */
-            margin_with_ads: number;
+            margin_with_ads?: number | null;
             /** Margin Without Ads */
-            margin_without_ads: number;
+            margin_without_ads?: number | null;
+            /** Planned Budget */
+            planned_budget?: number | null;
+            /** Planned Vs Realized Percent */
+            planned_vs_realized_percent?: number | null;
             /** Roas */
-            roas: number;
+            roas?: number | null;
+            /**
+             * Shopee Reported Revenue
+             * @default 0
+             */
+            shopee_reported_revenue: number;
             /** Tacos */
-            tacos: number;
+            tacos?: number | null;
             /** Total Budget */
             total_budget: number;
+            /**
+             * Total Sales Revenue
+             * @default 0
+             */
+            total_sales_revenue: number;
             /** Total Spent */
             total_spent: number;
+        };
+        /** AdsMetrics */
+        AdsMetrics: {
+            /**
+             * Acos Pct
+             * @default 0
+             */
+            acos_pct: number;
+            /**
+             * Attributed Revenue
+             * @default 0
+             */
+            attributed_revenue: number;
+            /**
+             * Has Ads Data
+             * @default false
+             */
+            has_ads_data: boolean;
+            /**
+             * Roas
+             * @default 0
+             */
+            roas: number;
+            /**
+             * Total Spend
+             * @default 0
+             */
+            total_spend: number;
         };
         /** AdsProductGroupCreate */
         AdsProductGroupCreate: {
@@ -6276,6 +6701,19 @@ export interface components {
             /** Sku */
             sku?: string | null;
         };
+        /** BestDayInfo */
+        BestDayInfo: {
+            /** Date */
+            date: string;
+            /** Day Of Month */
+            day_of_month: number;
+            /** Orders Count */
+            orders_count: number;
+            /** Revenue */
+            revenue: number;
+            /** Weekday */
+            weekday: string;
+        };
         /** BlockCommand */
         BlockCommand: {
             /**
@@ -6395,6 +6833,11 @@ export interface components {
             /** File */
             file: string;
         };
+        /** Body_preview_shopee_upload_api_v1_ads_upload_shopee_preview_post */
+        Body_preview_shopee_upload_api_v1_ads_upload_shopee_preview_post: {
+            /** File */
+            file: string;
+        };
         /** Body_upload_document_api_v1_purchase_operations__operation_id__documents_upload_post */
         Body_upload_document_api_v1_purchase_operations__operation_id__documents_upload_post: {
             /** File */
@@ -6415,8 +6858,13 @@ export interface components {
             /** File */
             file: string;
         };
-        /** Body_upload_shopee_csv_api_v1_ads_upload_shopee_post */
-        Body_upload_shopee_csv_api_v1_ads_upload_shopee_post: {
+        /** Body_upload_product_photo_api_v1_purchase_upload_photo_post */
+        Body_upload_product_photo_api_v1_purchase_upload_photo_post: {
+            /** File */
+            file: string;
+        };
+        /** Body_upload_shopee_file_api_v1_ads_upload_shopee_post */
+        Body_upload_shopee_file_api_v1_ads_upload_shopee_post: {
             /** File */
             file: string;
         };
@@ -6448,6 +6896,10 @@ export interface components {
              * @default true
              */
             is_valid: boolean;
+            /** Payer Cnpj */
+            payer_cnpj?: string | null;
+            /** Payer Name */
+            payer_name?: string | null;
             /** Type */
             type: string;
         };
@@ -6658,6 +7110,52 @@ export interface components {
             description?: string | null;
             /** Name */
             name?: string | null;
+        };
+        /** ChannelBreakdownItem */
+        ChannelBreakdownItem: {
+            /** Avg Ticket */
+            avg_ticket: number;
+            /** Channel */
+            channel: string;
+            /** Orders Count */
+            orders_count: number;
+            /** Revenue */
+            revenue: number;
+            /** Share Pct */
+            share_pct: number;
+        };
+        /** ChannelComparisonItem */
+        ChannelComparisonItem: {
+            /** Channel */
+            channel: string;
+            /** Contribution Percent */
+            contribution_percent?: number | null;
+            /** Current Orders */
+            current_orders: number;
+            /** Current Revenue */
+            current_revenue: number;
+            /** Growth Percent */
+            growth_percent?: number | null;
+            /**
+             * Is Churned
+             * @default false
+             */
+            is_churned: boolean;
+            /**
+             * Is New
+             * @default false
+             */
+            is_new: boolean;
+            /** Orders Delta */
+            orders_delta: number;
+            /** Previous Orders */
+            previous_orders: number;
+            /** Previous Revenue */
+            previous_revenue: number;
+            /** Revenue Delta */
+            revenue_delta: number;
+            /** Status */
+            status: string;
         };
         /** ChannelPerformance */
         ChannelPerformance: {
@@ -7303,27 +7801,92 @@ export interface components {
         DashboardComparison: {
             /** Channel Performance */
             channel_performance?: components["schemas"]["ChannelPerformance"][] | null;
+            /** End Date */
+            end_date?: string | null;
             kpi_series?: components["schemas"]["KPISeries"] | null;
             kpis: components["schemas"]["DashboardKPIs"];
+            /** Start Date */
+            start_date?: string | null;
+            /** Top Products */
+            top_products?: components["schemas"]["ProductPerformance"][] | null;
+        };
+        /** DashboardGoalComparison */
+        DashboardGoalComparison: {
+            /** Achievement Percent */
+            achievement_percent?: number | null;
+            /**
+             * Actual Revenue
+             * @default 0
+             */
+            actual_revenue: number;
+            /** Month */
+            month: number;
+            /**
+             * Revenue Gap
+             * @default 0
+             */
+            revenue_gap: number;
+            /** Status */
+            status: string;
+            /** Target Items */
+            target_items: number;
+            /** Target Orders */
+            target_orders: number;
+            /** Target Revenue */
+            target_revenue: number;
+            /** Year */
+            year: number;
         };
         /** DashboardKPIs */
         DashboardKPIs: {
+            /**
+             * Ads Available
+             * @default true
+             */
+            ads_available: boolean;
+            /** Ads Spend */
+            ads_spend?: number | null;
             /** Average Cost */
             average_cost: number;
             /** Average Ticket */
             average_ticket: number;
+            /**
+             * Cmv Available
+             * @default true
+             */
+            cmv_available: boolean;
+            /**
+             * Cmv Cost
+             * @default 0
+             */
+            cmv_cost: number;
             /**
              * Consolidated Revenue
              * @default 0
              */
             consolidated_revenue: number;
             /**
+             * Costs Available
+             * @default true
+             */
+            costs_available: boolean;
+            /**
              * Coverage Pct
              * @default 0
              */
             coverage_pct: number;
+            /**
+             * Freight Revenue
+             * @default 0
+             */
+            freight_revenue: number;
             /** Gross Margin Percent */
             gross_margin_percent: number;
+            /**
+             * Items Revenue
+             * @default 0
+             */
+            items_revenue: number;
             /**
              * Net Margin Percent
              * @default 0
@@ -7334,6 +7897,16 @@ export interface components {
              * @default 0
              */
             net_profit: number;
+            /**
+             * Operational Deductions
+             * @default 0
+             */
+            operational_deductions: number;
+            /**
+             * Tax Credits
+             * @default 0
+             */
+            tax_credits: number;
             /**
              * Total Difal
              * @default 0
@@ -7366,9 +7939,16 @@ export interface components {
              */
             city_performance: components["schemas"]["CityPerformance"][];
             current_month?: components["schemas"]["DashboardComparison"] | null;
+            goal?: components["schemas"]["DashboardGoalComparison"] | null;
             kpi_series: components["schemas"]["KPISeries"];
             kpis: components["schemas"]["DashboardKPIs"];
+            period_comparison?: components["schemas"]["PeriodComparisonResponse"] | null;
             previous?: components["schemas"]["DashboardComparison"] | null;
+            /**
+             * State Performance
+             * @default []
+             */
+            state_performance: components["schemas"]["StatePerformance"][];
             /** Top Products */
             top_products: components["schemas"]["ProductPerformance"][];
         };
@@ -8299,6 +8879,29 @@ export interface components {
             /** Total Quantity */
             total_quantity: number;
         };
+        /** GeographyMetrics */
+        GeographyMetrics: {
+            /**
+             * States Count
+             * @default 0
+             */
+            states_count: number;
+            /**
+             * Top States
+             * @default []
+             */
+            top_states: components["schemas"]["StateGeoItem"][];
+            /**
+             * Total Difal
+             * @default 0
+             */
+            total_difal: number;
+            /**
+             * Total Freight
+             * @default 0
+             */
+            total_freight: number;
+        };
         /** GlobalKPI */
         GlobalKPI: {
             /**
@@ -8344,6 +8947,128 @@ export interface components {
         HTTPValidationError: {
             /** Detail */
             detail?: components["schemas"]["ValidationError"][];
+        };
+        /** HeatmapCell */
+        HeatmapCell: {
+            /**
+             * Hour
+             * @description 0 a 23
+             */
+            hour: number;
+            /**
+             * Hour Label
+             * @description Ex: 14h às 15h
+             */
+            hour_label: string;
+            /**
+             * Intensity Level
+             * @description 0 (sem vendas) a 4 (pico)
+             * @default 0
+             */
+            intensity_level: number;
+            /**
+             * Orders Count
+             * @default 0
+             */
+            orders_count: number;
+            /**
+             * Revenue
+             * @default 0
+             */
+            revenue: number;
+            /**
+             * Weekday
+             * @description 0=Domingo, 1=Segunda, ..., 6=Sábado
+             */
+            weekday: number;
+            /**
+             * Weekday Name
+             * @description Nome do dia em português
+             */
+            weekday_name: string;
+        };
+        /** HeatmapData */
+        HeatmapData: {
+            /**
+             * Dayparting Insight
+             * @default
+             */
+            dayparting_insight: string;
+            /**
+             * Matrix
+             * @description 7 linhas (dias da semana, 0=Dom a 6=Sáb), 24 colunas (horas 0 a 23)
+             */
+            matrix: components["schemas"]["HeatmapCell"][][];
+            /**
+             * Max Orders In Slot
+             * @default 0
+             */
+            max_orders_in_slot: number;
+            /**
+             * Night Orders Pct
+             * @description % de pedidos entre 18h e 06h
+             * @default 0
+             */
+            night_orders_pct: number;
+            /** Peak Day */
+            peak_day?: {
+                [key: string]: unknown;
+            } | null;
+            /** Peak Slot */
+            peak_slot?: {
+                [key: string]: unknown;
+            } | null;
+            /**
+             * Total Orders Analyzed
+             * @default 0
+             */
+            total_orders_analyzed: number;
+            /**
+             * Weekend Orders Pct
+             * @description % de pedidos em Sáb e Dom
+             * @default 0
+             */
+            weekend_orders_pct: number;
+        };
+        /**
+         * HomeHubResponse
+         * @description Contract for GET /api/v1/home/hub.
+         *
+         *     Ensures strict backward compatibility with existing frontend clients.
+         */
+        HomeHubResponse: {
+            my_day: components["schemas"]["HomeMyDayData"];
+            team: components["schemas"]["HomeTeamData"];
+        };
+        /**
+         * HomeMyDayData
+         * @description Individual productivity metrics.
+         */
+        HomeMyDayData: {
+            next_task?: components["schemas"]["NextTaskItem"] | null;
+            /** Pending Tasks */
+            pending_tasks: number;
+            /** Recent Mentions */
+            recent_mentions?: components["schemas"]["RecentMentionItem"][];
+            /** Unread Notifications */
+            unread_notifications: number;
+        };
+        /**
+         * HomeTeamData
+         * @description Team-wide operational and sales indicators.
+         */
+        HomeTeamData: {
+            /** Active Imports */
+            active_imports: number;
+            /**
+             * Role Context
+             * @default user
+             */
+            role_context: string;
+            /** Sales Today */
+            sales_today: number;
+            /** Team Tasks Pending */
+            team_tasks_pending: number;
         };
         /** ImportCostResponse */
         ImportCostResponse: {
@@ -8440,6 +9165,10 @@ export interface components {
             dispatch_destination?: string | null;
             /** Dispatch Port */
             dispatch_port?: string | null;
+            /** Document Overrides */
+            document_overrides?: {
+                [key: string]: unknown;
+            } | null;
             /**
              * Exchange Rate
              * @default 1
@@ -8613,6 +9342,10 @@ export interface components {
             dispatch_destination?: string | null;
             /** Dispatch Port */
             dispatch_port?: string | null;
+            /** Document Overrides */
+            document_overrides?: {
+                [key: string]: unknown;
+            } | null;
             /**
              * Exchange Rate
              * @default 1
@@ -8776,6 +9509,10 @@ export interface components {
             dispatch_destination?: string | null;
             /** Dispatch Port */
             dispatch_port?: string | null;
+            /** Document Overrides */
+            document_overrides?: {
+                [key: string]: unknown;
+            } | null;
             /** Exchange Rate */
             exchange_rate?: number | null;
             /**
@@ -9381,6 +10118,10 @@ export interface components {
             beneficiary_name?: string | null;
             /** Branch Code */
             branch_code?: string | null;
+            /** Company Id */
+            company_id?: number | null;
+            /** Logo Url */
+            logo_url?: string | null;
             /** Name */
             name: string;
             /** Port Of Loading */
@@ -9416,8 +10157,12 @@ export interface components {
             beneficiary_name?: string | null;
             /** Branch Code */
             branch_code?: string | null;
+            /** Company Id */
+            company_id?: number | null;
             /** Id */
             id: number;
+            /** Logo Url */
+            logo_url?: string | null;
             /** Name */
             name: string;
             /** Port Of Loading */
@@ -9453,6 +10198,10 @@ export interface components {
             beneficiary_name?: string | null;
             /** Branch Code */
             branch_code?: string | null;
+            /** Company Id */
+            company_id?: number | null;
+            /** Logo Url */
+            logo_url?: string | null;
             /** Name */
             name?: string | null;
             /** Port Of Loading */
@@ -9468,6 +10217,20 @@ export interface components {
             /** Swift Code */
             swift_code?: string | null;
         };
+        /** MonthlyRetrospectiveResponse */
+        MonthlyRetrospectiveResponse: {
+            ads: components["schemas"]["AdsMetrics"];
+            /** Channels */
+            channels: components["schemas"]["ChannelBreakdownItem"][];
+            geography: components["schemas"]["GeographyMetrics"];
+            heatmap: components["schemas"]["HeatmapData"];
+            period: components["schemas"]["PeriodInfo"];
+            /** Podium */
+            podium: components["schemas"]["SkuPodiumItem"][];
+            post_sales: components["schemas"]["PostSalesMetrics"];
+            summary: components["schemas"]["SummaryMetrics"];
+            verdict: components["schemas"]["VerdictMetrics"];
+        };
         /** NcmTaxCreate */
         NcmTaxCreate: {
             /**
@@ -9475,6 +10238,8 @@ export interface components {
              * @default 0
              */
             cofins_rate: number;
+            /** Company Id */
+            company_id?: number | null;
             /** Description */
             description?: string | null;
             /**
@@ -9507,6 +10272,8 @@ export interface components {
              * @default 0
              */
             cofins_rate: number;
+            /** Company Id */
+            company_id?: number | null;
             /** Description */
             description?: string | null;
             /**
@@ -9550,6 +10317,18 @@ export interface components {
             ncm_code?: string | null;
             /** Pis Rate */
             pis_rate?: number | null;
+        };
+        /**
+         * NextTaskItem
+         * @description Next scheduled task for the user.
+         */
+        NextTaskItem: {
+            /** Due Date */
+            due_date?: string | null;
+            /** Priority */
+            priority?: string | null;
+            /** Title */
+            title: string;
         };
         /** NotificationCreate */
         NotificationCreate: {
@@ -9786,6 +10565,63 @@ export interface components {
             /** Team Memberships */
             team_memberships: components["schemas"]["TeamMembershipResponse"][];
         };
+        /** PeriodComparisonResponse */
+        PeriodComparisonResponse: {
+            /**
+             * Channels Comparison
+             * @default []
+             */
+            channels_comparison: components["schemas"]["ChannelComparisonItem"][];
+            /** Current Period */
+            current_period: {
+                [key: string]: unknown;
+            };
+            /**
+             * Entries Count
+             * @default 0
+             */
+            entries_count: number;
+            /**
+             * Exits Count
+             * @default 0
+             */
+            exits_count: number;
+            /** Previous Period */
+            previous_period: {
+                [key: string]: unknown;
+            };
+            /**
+             * Products Comparison
+             * @default []
+             */
+            products_comparison: components["schemas"]["ProductComparisonItem"][];
+            /**
+             * Reconciliation
+             * @default {}
+             */
+            reconciliation: {
+                [key: string]: unknown;
+            };
+            /** Total Revenue Delta */
+            total_revenue_delta: number;
+            /** Total Revenue Growth Percent */
+            total_revenue_growth_percent?: number | null;
+        };
+        /** PeriodInfo */
+        PeriodInfo: {
+            /** Days In Month */
+            days_in_month: number;
+            /** End Date */
+            end_date: string;
+            /** Month */
+            month: number;
+            /** Month Name */
+            month_name: string;
+            /** Start Date */
+            start_date: string;
+            /** Year */
+            year: number;
+        };
         /** PlanItemCreate */
         PlanItemCreate: {
             /**
@@ -9839,6 +10675,90 @@ export interface components {
             name: string;
             /** Period Start */
             period_start: number;
+        };
+        /** PostSalesMetrics */
+        PostSalesMetrics: {
+            /**
+             * Has Refund Data
+             * @default false
+             */
+            has_refund_data: boolean;
+            /**
+             * Refund Rate Pct
+             * @default 0
+             */
+            refund_rate_pct: number;
+            /** Top Reason */
+            top_reason?: string | null;
+            /**
+             * Total Refunds Count
+             * @default 0
+             */
+            total_refunds_count: number;
+            /**
+             * Total Refunds Value
+             * @default 0
+             */
+            total_refunds_value: number;
+        };
+        /** PostingAuditItem */
+        PostingAuditItem: {
+            /** Action */
+            action: string;
+            /** Actor Id */
+            actor_id?: string | null;
+            /** Actor Name */
+            actor_name?: string | null;
+            /** Changes */
+            changes?: {
+                [key: string]: unknown;
+            } | null;
+            /** Id */
+            id: number;
+            /**
+             * Occurred At
+             * Format: date-time
+             */
+            occurred_at: string;
+            /**
+             * Outcome
+             * @default success
+             */
+            outcome: string | null;
+            /** Reason */
+            reason?: string | null;
+        };
+        /** PostingCommentCreate */
+        PostingCommentCreate: {
+            /** Content */
+            content: string;
+        };
+        /** PostingCommentRead */
+        PostingCommentRead: {
+            /** Company Id */
+            company_id: number;
+            /** Content */
+            content: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Id */
+            id: number;
+            /** Posting Id */
+            posting_id: number;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+            /** User Avatar */
+            user_avatar?: string | null;
+            /** User Id */
+            user_id: string;
+            /** User Name */
+            user_name: string;
         };
         /** PostingCreate */
         PostingCreate: {
@@ -10014,6 +10934,24 @@ export interface components {
             title?: string | null;
             type?: components["schemas"]["PostingType"] | null;
         };
+        /**
+         * PreferenceUpdateResponse
+         * @description Confirmation payload returned upon successful preference save.
+         */
+        PreferenceUpdateResponse: {
+            /**
+             * Status
+             * @description Status code string
+             * @default ok
+             */
+            status: string;
+            /**
+             * Updated At
+             * Format: date-time
+             * @description UTC timestamp of the persist operation
+             */
+            updated_at: string;
+        };
         /** PresenceHeartbeatRequest */
         PresenceHeartbeatRequest: {
             /** Avatar Base64 */
@@ -10137,6 +11075,41 @@ export interface components {
             top_cities: string[];
             /** Total Revenue */
             total_revenue: number;
+        };
+        /** ProductComparisonItem */
+        ProductComparisonItem: {
+            /** Contribution Percent */
+            contribution_percent?: number | null;
+            /** Current Revenue */
+            current_revenue: number;
+            /** Current Volume */
+            current_volume: number;
+            /** Growth Percent */
+            growth_percent?: number | null;
+            /**
+             * Is Churned
+             * @default false
+             */
+            is_churned: boolean;
+            /**
+             * Is New
+             * @default false
+             */
+            is_new: boolean;
+            /** Name */
+            name: string;
+            /** Previous Revenue */
+            previous_revenue: number;
+            /** Previous Volume */
+            previous_volume: number;
+            /** Revenue Delta */
+            revenue_delta: number;
+            /** Sku */
+            sku: string;
+            /** Status */
+            status: string;
+            /** Volume Delta */
+            volume_delta: number;
         };
         /** ProductPerformance */
         ProductPerformance: {
@@ -10652,6 +11625,11 @@ export interface components {
              */
             ipi_tax_rate: number;
             /**
+             * Is Catalog Deleted
+             * @default false
+             */
+            is_catalog_deleted: boolean;
+            /**
              * Is Spare Part
              * @default false
              */
@@ -10977,6 +11955,11 @@ export interface components {
              * @default 0
              */
             ipi_value: number;
+            /**
+             * Is Catalog Deleted
+             * @default false
+             */
+            is_catalog_deleted: boolean;
             /**
              * Is Spare Part
              * @default false
@@ -11361,6 +12344,11 @@ export interface components {
             spare_parts_json?: string | null;
             /** Supplier */
             supplier?: string | null;
+            /**
+             * Sync To Catalog
+             * @default false
+             */
+            sync_to_catalog: boolean | null;
             /** Unit Exw */
             unit_exw?: number | null;
             /** Unit Fob */
@@ -11635,6 +12623,22 @@ export interface components {
             priority: string;
             /** Title */
             title: string;
+        };
+        /**
+         * RecentMentionItem
+         * @description User mention in an operational note.
+         */
+        RecentMentionItem: {
+            /** Author */
+            author: string;
+            /** Content */
+            content: string;
+            /** Created At */
+            created_at: string;
+            /** Id */
+            id: number;
+            /** Operation Id */
+            operation_id: number;
         };
         /** RecurrenceCreate */
         RecurrenceCreate: {
@@ -12310,6 +13314,68 @@ export interface components {
             /** Target Sheet Id */
             target_sheet_id: number;
         };
+        /** SOPPreviewResponse */
+        SOPPreviewResponse: {
+            /** Matched Skus Count */
+            matched_skus_count: number;
+            /** Month */
+            month: number;
+            /**
+             * Products
+             * @default []
+             */
+            products: components["schemas"]["SOPProductPreviewItem"][];
+            /** Projected Revenue */
+            projected_revenue: number;
+            /** Sheet Id */
+            sheet_id?: number | null;
+            /** Sheet Name */
+            sheet_name: string;
+            /** Total Products Count */
+            total_products_count: number;
+            /** Total Target Volume */
+            total_target_volume: number;
+            /** Unmatched Skus Count */
+            unmatched_skus_count: number;
+            /** Year */
+            year: number;
+        };
+        /** SOPProductPreviewItem */
+        SOPProductPreviewItem: {
+            /**
+             * Current Goal Volume
+             * @default 0
+             */
+            current_goal_volume: number;
+            /**
+             * Delta Volume
+             * @default 0
+             */
+            delta_volume: number;
+            /**
+             * Is New In Goal
+             * @default false
+             */
+            is_new_in_goal: boolean;
+            /** Material Id */
+            material_id?: number | null;
+            /** Product Name */
+            product_name: string;
+            /**
+             * Projected Revenue
+             * @default 0
+             */
+            projected_revenue: number;
+            /** Sku */
+            sku: string;
+            /** Sop Target Volume */
+            sop_target_volume: number;
+            /**
+             * Unit Cost
+             * @default 0
+             */
+            unit_cost: number;
+        };
         /** SOPPurchasePremises */
         SOPPurchasePremises: {
             /**
@@ -12692,6 +13758,340 @@ export interface components {
             /** Service Name */
             service_name: string;
         };
+        /** ShopeeUploadPreviewAggregateItem */
+        ShopeeUploadPreviewAggregateItem: {
+            /**
+             * Clicks
+             * @default 0
+             */
+            clicks: number;
+            /**
+             * Excluded From Spend To Prevent Duplication
+             * @default true
+             */
+            excluded_from_spend_to_prevent_duplication: boolean;
+            /**
+             * Gmv
+             * @default 0
+             */
+            gmv: number;
+            /**
+             * Impressions
+             * @default 0
+             */
+            impressions: number;
+            /** Name */
+            name: string;
+            /** Note */
+            note: string;
+            /**
+             * Orders
+             * @default 0
+             */
+            orders: number;
+            /**
+             * Shopee Product Id
+             * @default -
+             */
+            shopee_product_id: string;
+            /**
+             * Spent
+             * @default 0
+             */
+            spent: number;
+        };
+        /** ShopeeUploadPreviewMatchItem */
+        ShopeeUploadPreviewMatchItem: {
+            /**
+             * Action
+             * @default insert
+             */
+            action: string;
+            /** Ad Name */
+            ad_name: string;
+            /**
+             * Add To Cart
+             * @default 0
+             */
+            add_to_cart: number;
+            /** After Metrics */
+            after_metrics?: {
+                [key: string]: unknown;
+            } | null;
+            /** Before Metrics */
+            before_metrics?: {
+                [key: string]: unknown;
+            } | null;
+            /**
+             * Category
+             * @default DIARIO
+             */
+            category: string;
+            /**
+             * Clicks
+             * @default 0
+             */
+            clicks: number;
+            /** Diff Metrics */
+            diff_metrics?: {
+                [key: string]: unknown;
+            } | null;
+            /**
+             * Gmv
+             * @default 0
+             */
+            gmv: number;
+            /** Group Id */
+            group_id?: number | null;
+            /**
+             * Has Divergent Collision
+             * @default false
+             */
+            has_divergent_collision: boolean;
+            /**
+             * Has Manual Collision
+             * @default false
+             */
+            has_manual_collision: boolean;
+            /**
+             * Impressions
+             * @default 0
+             */
+            impressions: number;
+            /**
+             * Items Sold
+             * @default 0
+             */
+            items_sold: number;
+            /**
+             * Orders
+             * @default 0
+             */
+            orders: number;
+            /** Product Sku */
+            product_sku: string;
+            /** Provenance Status */
+            provenance_status?: string | null;
+            /** Shopee Acos */
+            shopee_acos?: number | null;
+            /** Shopee Product Id */
+            shopee_product_id: string;
+            /** Shopee Roas */
+            shopee_roas?: number | null;
+            /**
+             * Spent
+             * @default 0
+             */
+            spent: number;
+            /** Status */
+            status?: string | null;
+        };
+        /** ShopeeUploadPreviewResponse */
+        ShopeeUploadPreviewResponse: {
+            /**
+             * Aggregate Rows
+             * @default []
+             */
+            aggregate_rows: components["schemas"]["ShopeeUploadPreviewAggregateItem"][];
+            /**
+             * Matches
+             * @default []
+             */
+            matches: components["schemas"]["ShopeeUploadPreviewMatchItem"][];
+            /**
+             * Replace Policy Options
+             * @default [
+             *       "upsert",
+             *       "update"
+             *     ]
+             */
+            replace_policy_options: string[];
+            /**
+             * Success
+             * @default true
+             */
+            success: boolean;
+            summary: components["schemas"]["ShopeeUploadSummary"];
+            /**
+             * Unmapped Products
+             * @default []
+             */
+            unmapped_products: components["schemas"]["ShopeeUploadPreviewUnmappedItem"][];
+        };
+        /** ShopeeUploadPreviewUnmappedItem */
+        ShopeeUploadPreviewUnmappedItem: {
+            /**
+             * Clicks
+             * @default 0
+             */
+            clicks: number;
+            /**
+             * Gmv
+             * @default 0
+             */
+            gmv: number;
+            /**
+             * Impressions
+             * @default 0
+             */
+            impressions: number;
+            /** Name */
+            name: string;
+            /**
+             * Reason
+             * @default Shopee ID não mapeado no catálogo ou ProductProfile
+             */
+            reason: string;
+            /** Shopee Product Id */
+            shopee_product_id: string;
+            /**
+             * Spent
+             * @default 0
+             */
+            spent: number;
+        };
+        /** ShopeeUploadSummary */
+        ShopeeUploadSummary: {
+            /** Aggregate Rows Count */
+            aggregate_rows_count: number;
+            /**
+             * Ambiguous Collision Skus
+             * @default []
+             */
+            ambiguous_collision_skus: string[];
+            /**
+             * Before After Preview
+             * @default []
+             */
+            before_after_preview: {
+                [key: string]: unknown;
+            }[];
+            /**
+             * Can Import
+             * @default true
+             */
+            can_import: boolean;
+            /** Date Error */
+            date_error?: string | null;
+            /**
+             * Date Valid
+             * @default true
+             */
+            date_valid: boolean;
+            /**
+             * Divergent Collision Skus
+             * @default []
+             */
+            divergent_collision_skus: string[];
+            /** Filename */
+            filename: string;
+            /** Format */
+            format: string;
+            /**
+             * Has Ambiguous Collision
+             * @default false
+             */
+            has_ambiguous_collision: boolean;
+            /**
+             * Has Divergent Collision
+             * @default false
+             */
+            has_divergent_collision: boolean;
+            /**
+             * Has Manual Collision
+             * @default false
+             */
+            has_manual_collision: boolean;
+            /**
+             * Has Regressive Collision
+             * @default false
+             */
+            has_regressive_collision: boolean;
+            /**
+             * Has Updates
+             * @default false
+             */
+            has_updates: boolean;
+            /**
+             * Identical Rows Count
+             * @default 0
+             */
+            identical_rows_count: number;
+            /**
+             * Ignored Rows Count
+             * @default 0
+             */
+            ignored_rows_count: number;
+            /**
+             * Ignored Skus
+             * @default []
+             */
+            ignored_skus: string[];
+            /**
+             * Importable Rows Count
+             * @default 0
+             */
+            importable_rows_count: number;
+            /**
+             * Is Multi Day
+             * @default false
+             */
+            is_multi_day: boolean;
+            /**
+             * Manual Collision Skus
+             * @default []
+             */
+            manual_collision_skus: string[];
+            /** Matched Rows Count */
+            matched_rows_count: number;
+            /**
+             * No Changes
+             * @default false
+             */
+            no_changes: boolean;
+            /**
+             * Overlap Notes
+             * @default []
+             */
+            overlap_notes: string[];
+            /**
+             * Overlap Risk Detected
+             * @default false
+             */
+            overlap_risk_detected: boolean;
+            /** Period End */
+            period_end?: string | null;
+            /** Period Start */
+            period_start?: string | null;
+            /**
+             * Regressive Collision Skus
+             * @default []
+             */
+            regressive_collision_skus: string[];
+            /** Report Type */
+            report_type: string;
+            /** Total Clicks */
+            total_clicks: number;
+            /** Total File Rows */
+            total_file_rows: number;
+            /** Total Gmv */
+            total_gmv: number;
+            /** Total Impressions */
+            total_impressions: number;
+            /** Total Orders */
+            total_orders: number;
+            /** Total Spent */
+            total_spent: number;
+            /** Unmapped Rows Count */
+            unmapped_rows_count: number;
+            /**
+             * Updated Rows Count
+             * @default 0
+             */
+            updated_rows_count: number;
+            /** Valid Data Rows */
+            valid_data_rows: number;
+        };
         /** SimulationItem */
         SimulationItem: {
             /**
@@ -12794,6 +14194,11 @@ export interface components {
              * @default 0
              */
             ipi_tax_rate: number;
+            /**
+             * Is Catalog Deleted
+             * @default false
+             */
+            is_catalog_deleted: boolean;
             /**
              * Is Spare Part
              * @default false
@@ -12984,6 +14389,19 @@ export interface components {
             /** Wape */
             wape: number;
         };
+        /** SkuPodiumItem */
+        SkuPodiumItem: {
+            /** Metric Label */
+            metric_label: string;
+            /** Metric Value */
+            metric_value: string;
+            /** Name */
+            name: string;
+            /** Secondary Info */
+            secondary_info?: string | null;
+            /** Sku */
+            sku: string;
+        };
         /** StateDifalItem */
         StateDifalItem: {
             /** Orders Count */
@@ -12992,6 +14410,19 @@ export interface components {
             total_difal: number;
             /** Total Revenue */
             total_revenue: number;
+            /** Uf */
+            uf: string;
+        };
+        /** StateGeoItem */
+        StateGeoItem: {
+            /** Name */
+            name: string;
+            /** Orders Count */
+            orders_count: number;
+            /** Revenue */
+            revenue: number;
+            /** Share Pct */
+            share_pct: number;
             /** Uf */
             uf: string;
         };
@@ -13018,6 +14449,43 @@ export interface components {
             /** Title */
             title: string;
         };
+        /** SummaryMetrics */
+        SummaryMetrics: {
+            /**
+             * Avg Ticket
+             * @default 0
+             */
+            avg_ticket: number;
+            best_day?: components["schemas"]["BestDayInfo"] | null;
+            /**
+             * Previous Month Revenue
+             * @default 0
+             */
+            previous_month_revenue: number;
+            /** Revenue Growth Pct */
+            revenue_growth_pct?: number | null;
+            /** Target Achievement Pct */
+            target_achievement_pct?: number | null;
+            /** Target Orders */
+            target_orders?: number | null;
+            /** Target Revenue */
+            target_revenue?: number | null;
+            /**
+             * Total Items
+             * @default 0
+             */
+            total_items: number;
+            /**
+             * Total Orders
+             * @default 0
+             */
+            total_orders: number;
+            /**
+             * Total Revenue
+             * @default 0
+             */
+            total_revenue: number;
+        };
         /** SupplierFactoryCreate */
         SupplierFactoryCreate: {
             /** Authorized Signatory */
@@ -13034,6 +14502,8 @@ export interface components {
             beneficiary_bank_address?: string | null;
             /** Beneficiary Name */
             beneficiary_name?: string | null;
+            /** Company Id */
+            company_id?: number | null;
             /** Factory Address */
             factory_address?: string | null;
             /** Factory Email */
@@ -13073,6 +14543,8 @@ export interface components {
             beneficiary_bank_address?: string | null;
             /** Beneficiary Name */
             beneficiary_name?: string | null;
+            /** Company Id */
+            company_id?: number | null;
             /**
              * Created At
              * Format: date-time
@@ -13124,6 +14596,8 @@ export interface components {
             beneficiary_bank_address?: string | null;
             /** Beneficiary Name */
             beneficiary_name?: string | null;
+            /** Company Id */
+            company_id?: number | null;
             /** Factory Address */
             factory_address?: string | null;
             /** Factory Email */
@@ -14326,6 +15800,56 @@ export interface components {
              */
             start: string;
         };
+        /**
+         * UserDashboardPreferenceResponse
+         * @description Response returned when querying user dashboard preferences.
+         */
+        UserDashboardPreferenceResponse: {
+            /**
+             * Preset
+             * @description Preset identifier applied (e.g. 'default', 'finance', 'custom')
+             * @default default
+             */
+            preset: string;
+            /**
+             * Updated At
+             * @description UTC timestamp when the preference was last updated
+             */
+            updated_at?: string | null;
+            /**
+             * Version
+             * @description Preference schema version
+             * @default 1
+             */
+            version: number;
+            /**
+             * Widgets
+             * @description List of configured widgets sorted by their display order
+             */
+            widgets?: components["schemas"]["WidgetConfigItem"][];
+        };
+        /**
+         * UserDashboardPreferenceUpdate
+         * @description Payload for updating user dashboard layout preferences.
+         */
+        UserDashboardPreferenceUpdate: {
+            /**
+             * Preset
+             * @description Optional preset tag name (e.g. 'custom')
+             */
+            preset?: string | null;
+            /**
+             * Version
+             * @description Client payload version
+             * @default 1
+             */
+            version: number | null;
+            /**
+             * Widgets
+             * @description Non-empty list of widget configurations to persist (maximum 50 widgets)
+             */
+            widgets: components["schemas"]["WidgetConfigItem"][];
+        };
         /** UserSchema */
         UserSchema: {
             /** Avatar */
@@ -14349,6 +15873,60 @@ export interface components {
             msg: string;
             /** Error Type */
             type: string;
+        };
+        /** VerdictMetrics */
+        VerdictMetrics: {
+            /**
+             * Operational Score
+             * @description Score 0 a 100
+             * @default 85
+             */
+            operational_score: number;
+            /**
+             * Recommendations
+             * @default []
+             */
+            recommendations: string[];
+            /**
+             * Score Label
+             * @default Muito Bom
+             */
+            score_label: string;
+        };
+        /**
+         * WidgetConfigItem
+         * @description Configuration and positioning parameters for a single dashboard widget.
+         */
+        WidgetConfigItem: {
+            /**
+             * Id
+             * @description Unique widget identifier (e.g. 'my_day', 'sales_mtd')
+             */
+            id: string;
+            /**
+             * Order
+             * @description Display order index (0-indexed) within the grid container
+             */
+            order: number;
+            /**
+             * Settings
+             * @description Optional widget-specific configurations or local filter states
+             */
+            settings?: {
+                [key: string]: unknown;
+            } | null;
+            /**
+             * Size
+             * @description Grid width allocation: 'full', 'half', 'third', 'two_thirds'
+             * @default half
+             */
+            size: string | null;
+            /**
+             * Visible
+             * @description Whether this widget is rendered on the dashboard grid
+             * @default true
+             */
+            visible: boolean;
         };
     };
     responses: never;
@@ -15211,16 +16789,18 @@ export interface operations {
             };
         };
     };
-    upload_shopee_csv_api_v1_ads_upload_shopee_post: {
+    upload_shopee_file_api_v1_ads_upload_shopee_post: {
         parameters: {
-            query?: never;
+            query?: {
+                replace_policy?: string;
+            };
             header?: never;
             path?: never;
             cookie?: never;
         };
         requestBody: {
             content: {
-                "multipart/form-data": components["schemas"]["Body_upload_shopee_csv_api_v1_ads_upload_shopee_post"];
+                "multipart/form-data": components["schemas"]["Body_upload_shopee_file_api_v1_ads_upload_shopee_post"];
             };
         };
         responses: {
@@ -15231,6 +16811,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    preview_shopee_upload_api_v1_ads_upload_shopee_preview_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["Body_preview_shopee_upload_api_v1_ads_upload_shopee_preview_post"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShopeeUploadPreviewResponse"];
                 };
             };
             /** @description Validation Error */
@@ -17154,6 +18767,135 @@ export interface operations {
             };
         };
     };
+    get_posting_audit_api_v1_finance_postings__posting_id__audit_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                posting_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PostingAuditItem"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_posting_comments_api_v1_finance_postings__posting_id__comments_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                posting_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PostingCommentRead"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_posting_comment_api_v1_finance_postings__posting_id__comments_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                posting_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PostingCommentCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PostingCommentRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_posting_comment_api_v1_finance_postings__posting_id__comments__comment_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                posting_id: number;
+                comment_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     upload_file_api_v1_finance_upload_post: {
         parameters: {
             query?: never;
@@ -17808,9 +19550,80 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": components["schemas"]["HomeHubResponse"];
+                };
+            };
+        };
+    };
+    get_home_preferences_api_v1_home_preferences_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserDashboardPreferenceResponse"];
+                };
+            };
+        };
+    };
+    update_home_preferences_api_v1_home_preferences_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UserDashboardPreferenceUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PreferenceUpdateResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    reset_home_preferences_api_v1_home_preferences_reset_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserDashboardPreferenceResponse"];
                 };
             };
         };
@@ -21769,6 +23582,39 @@ export interface operations {
             };
         };
     };
+    upload_product_photo_api_v1_purchase_upload_photo_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["Body_upload_product_photo_api_v1_purchase_upload_photo_post"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     report_commercial_invoice_api_v1_reports_operations__operation_id__commercial_invoice_get: {
         parameters: {
             query?: never;
@@ -21779,6 +23625,74 @@ export interface operations {
             cookie?: never;
         };
         requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    report_mold_api_v1_reports_operations__operation_id__mold_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                operation_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    report_mold_custom_api_v1_reports_operations__operation_id__mold_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                operation_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
         responses: {
             /** @description Successful Response */
             200: {
@@ -21832,6 +23746,74 @@ export interface operations {
         };
     };
     report_proforma_api_v1_reports_operations__operation_id__proforma_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                operation_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    report_proforma_custom_api_v1_reports_operations__operation_id__proforma_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                operation_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    report_spare_parts_api_v1_reports_operations__operation_id__spare_parts_get: {
         parameters: {
             query?: never;
             header?: never;
@@ -22310,6 +24292,45 @@ export interface operations {
             };
         };
     };
+    get_period_comparison_api_v1_sales_analytics_period_comparison_get: {
+        parameters: {
+            query?: {
+                start_date?: string | null;
+                end_date?: string | null;
+                previous_start?: string | null;
+                previous_end?: string | null;
+                /** @description previous_period | same_period_last_year | custom */
+                comparison_type?: string | null;
+                product_search?: string | null;
+                channel?: string | null;
+                channels?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PeriodComparisonResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     get_analytics_product_trends_api_v1_sales_analytics_product_trends_get: {
         parameters: {
             query?: {
@@ -22348,6 +24369,10 @@ export interface operations {
             query?: {
                 start_date?: string | null;
                 end_date?: string | null;
+                /** @description Filtro por canal de venda (ex: TIKTOK, SHOPEE, MERCADO LIVRE) */
+                channel?: string | null;
+                /** @description Filtro por múltiplos canais de venda separados por vírgula (ex: TIKTOK,SHOPEE) */
+                channels?: string | null;
             };
             header?: never;
             path: {
@@ -22377,12 +24402,49 @@ export interface operations {
             };
         };
     };
+    get_monthly_retrospective_api_v1_sales_analytics_retrospective_get: {
+        parameters: {
+            query?: {
+                /** @description Ano alvo (ex: 2026) */
+                year?: number | null;
+                /** @description Mês alvo (1 a 12) */
+                month?: number | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MonthlyRetrospectiveResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     get_analytics_top_products_api_v1_sales_analytics_top_products_get: {
         parameters: {
             query?: {
                 top_n?: number;
                 start_date?: string | null;
                 end_date?: string | null;
+                product_search?: string | null;
+                channel?: string | null;
+                channels?: string | null;
             };
             header?: never;
             path?: never;
@@ -22415,6 +24477,12 @@ export interface operations {
             query?: {
                 start_date?: string | null;
                 end_date?: string | null;
+                /** @description Filtro de busca por nome ou SKU do produto para recalcular o dashboard */
+                product_search?: string | null;
+                /** @description Filtro por canal de venda (ex: TIKTOK, SHOPEE, MERCADO LIVRE) */
+                channel?: string | null;
+                /** @description Filtro por múltiplos canais de venda separados por vírgula (ex: TIKTOK,SHOPEE) */
+                channels?: string | null;
                 /** @description Se False, retorna apenas KPIs e séries sem processar lista de produtos (modo leve/comparativo) */
                 include_products?: boolean;
                 /** @description Incluir dados comparativos do período anterior */
@@ -22425,6 +24493,10 @@ export interface operations {
                 previous_start?: string | null;
                 /** @description Data final customizada para o período comparativo */
                 previous_end?: string | null;
+                /** @description Tipo de comparação (previous_period | same_period_last_year | custom) */
+                comparison_type?: string | null;
+                /** @description Incluir dados comparativos com a meta mensal estabelecida */
+                include_goal?: boolean;
             };
             header?: never;
             path?: never;
@@ -22695,6 +24767,40 @@ export interface operations {
                 };
                 content: {
                     "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_sop_preview_api_v1_sales_goals_sop_preview__year___month__get: {
+        parameters: {
+            query?: {
+                sheet_id?: number | null;
+            };
+            header?: never;
+            path: {
+                year: number;
+                month: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SOPPreviewResponse"];
                 };
             };
             /** @description Validation Error */
@@ -23414,6 +25520,68 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ShippingQuoteResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_sync_jobs_api_v1_sync_jobs_get: {
+        parameters: {
+            query?: {
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_sync_job_status_api_v1_sync_jobs__job_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                job_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
                 };
             };
             /** @description Validation Error */

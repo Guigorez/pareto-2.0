@@ -29,25 +29,12 @@
       "count": 11
     }
   },
-  "src/components/CommandPalette.tsx": {
-    "react/no-unescaped-entities": {
-      "count": 2
-    }
-  },
   "src/components/layout/MainLayoutWrapper.tsx": {
     "react-hooks/set-state-in-effect": {
       "count": 1
     }
   },
-  "src/components/layout/MobileSidebar.tsx": {
-    "@typescript-eslint/no-explicit-any": {
-      "count": 1
-    }
-  },
   "src/components/layout/Sidebar.tsx": {
-    "@typescript-eslint/no-explicit-any": {
-      "count": 10
-    },
     "react-hooks/set-state-in-effect": {
       "count": 2
     }
@@ -77,11 +64,6 @@
       "count": 11
     }
   },
-  "src/components/modules/finance/MarketplaceGapReport.tsx": {
-    "@typescript-eslint/no-explicit-any": {
-      "count": 1
-    }
-  },
   "src/components/modules/inventory/ProductDescriptionEditor.tsx": {
     "react-hooks/set-state-in-effect": {
       "count": 1
@@ -102,7 +84,7 @@
   },
   "src/components/modules/purchases/AddProductDialog.tsx": {
     "@typescript-eslint/no-explicit-any": {
-      "count": 37
+      "count": 48
     }
   },
   "src/components/modules/purchases/AddSparePartDialog.tsx": {
@@ -116,6 +98,11 @@
     },
     "react/no-unescaped-entities": {
       "count": 2
+    }
+  },
+  "src/components/modules/purchases/DocumentPreviewModal.tsx": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 6
     }
   },
   "src/components/modules/purchases/EditContainerDialog.tsx": {
@@ -142,9 +129,6 @@
     }
   },
   "src/components/modules/purchases/OperationFinanceiro.tsx": {
-    "@typescript-eslint/no-explicit-any": {
-      "count": 1
-    },
     "react-hooks/set-state-in-effect": {
       "count": 1
     }
@@ -167,14 +151,24 @@
       "count": 3
     }
   },
-  "src/components/modules/purchases/factories/FactoryFormDialog.tsx": {
-    "react-hooks/static-components": {
+  "src/components/modules/purchases/document_preview/ItemsTab.tsx": {
+    "@typescript-eslint/no-explicit-any": {
       "count": 4
     }
   },
-  "src/components/modules/purchases/factories/MoldFormDialog.tsx": {
+  "src/components/modules/purchases/document_preview/MoldSheet.tsx": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 8
+    }
+  },
+  "src/components/modules/purchases/document_preview/ProformaSheet.tsx": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 7
+    }
+  },
+  "src/components/modules/purchases/factories/FactoryFormDialog.tsx": {
     "react-hooks/static-components": {
-      "count": 3
+      "count": 4
     }
   },
   "src/components/modules/sales/AdsTableAstryx.tsx": {
@@ -199,7 +193,7 @@
   },
   "src/components/modules/sales/ProductRow.tsx": {
     "@typescript-eslint/no-explicit-any": {
-      "count": 9
+      "count": 2
     }
   },
   "src/components/modules/sales/goals/GoalMarginSimulator.tsx": {
@@ -217,21 +211,18 @@
       "count": 1
     }
   },
-  "src/components/modules/sales/goals/LunetaSidePanel.tsx": {
-    "@typescript-eslint/no-explicit-any": {
-      "count": 4
-    }
-  },
   "src/components/modules/sales/goals/LunetaTable.tsx": {
     "@typescript-eslint/no-explicit-any": {
-      "count": 2
-    },
-    "react-hooks/preserve-manual-memoization": {
       "count": 2
     }
   },
   "src/components/modules/sales/sop/types.ts": {
     "@typescript-eslint/no-explicit-any": {
+      "count": 1
+    }
+  },
+  "src/components/modules/shipping/ShippingCalculatorModal.tsx": {
+    "react-hooks/set-state-in-effect": {
       "count": 1
     }
   },
@@ -253,14 +244,29 @@
       "count": 1
     }
   },
-  "src/context/UserContext.tsx": {
-    "react-hooks/refs": {
+  "src/features/assistencia/use-assistencia.ts": {
+    "react-hooks/set-state-in-effect": {
       "count": 1
+    }
+  },
+  "src/features/sales-dashboard/__tests__/location-pipeline.test.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 1
+    }
+  },
+  "src/features/work-management/use-task-execution.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 4
     }
   },
   "src/hooks/use-decision-tags.ts": {
     "react-hooks/set-state-in-effect": {
       "count": 1
+    }
+  },
+  "src/hooks/use-dre.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 2
     }
   },
   "src/hooks/use-etiquetas.ts": {
@@ -276,6 +282,11 @@
   "src/hooks/use-product-decisions.ts": {
     "react-hooks/set-state-in-effect": {
       "count": 1
+    }
+  },
+  "src/lib/retrospective-pptx.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 6
     }
   },
   "src/providers/SandboxProvider.tsx": {

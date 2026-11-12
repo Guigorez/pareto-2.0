@@ -48,8 +48,12 @@ interface ProductDetailModalProps {
     onSuccess?: () => void;
 }
 
-export function ProductDetailModal({ item, exchangeRate, open, onOpenChange, onSuccess }: ProductDetailModalProps) {
-    if (!item) return null;
+export function ProductDetailModal(props: ProductDetailModalProps) {
+    if (!props.item) return null;
+    return <ProductDetailContent {...props} item={props.item} />;
+}
+
+function ProductDetailContent({ item, exchangeRate, open, onOpenChange, onSuccess }: Omit<ProductDetailModalProps, 'item'> & { item: PurchaseItem }) {
 
     const [activeTab, setActiveTab] = useState('marketplaces');
     const [auditSearch, setAuditSearch] = useState('');

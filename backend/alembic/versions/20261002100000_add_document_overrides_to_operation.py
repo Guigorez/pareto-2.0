@@ -19,7 +19,13 @@ depends_on: Union[str, Sequence[str], None] = None
 
 
 def upgrade() -> None:
-    op.execute("ALTER TABLE purchase_import_operation ADD COLUMN IF NOT EXISTS document_overrides JSONB;")
+    bind = op.get_bind()
+    columns = {column["name"] for column in sa.inspect(bind).get_columns("purchase_import_operation")}
+    if "document_overrides" not in columns:
+        op.add_column(
+            "purchase_import_operation",
+            sa.Column("document_overrides", sa.JSON().with_variant(postgresql.JSONB(), "postgresql"), nullable=True),
+        )
 
 
 def downgrade() -> None:

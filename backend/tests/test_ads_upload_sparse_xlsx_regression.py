@@ -44,7 +44,7 @@ def _sparse_shopee_xlsx() -> bytes:
     ]
     sheet = (
         '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'
-        f'<sheetData>{''.join(rows)}</sheetData></worksheet>'
+        f"<sheetData>{''.join(rows)}</sheetData></worksheet>"
     )
     shared = (
         '<sst xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'

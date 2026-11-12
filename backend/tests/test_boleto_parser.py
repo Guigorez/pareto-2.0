@@ -117,10 +117,12 @@ def test_extrair_dados_boleto_de_pdf_scanned():
 
 def test_extrair_dados_boleto_de_imagem():
     from pathlib import Path
-    import fitz
     from app.modules.finance.boleto_parser import extrair_dados_boleto_de_imagem
 
     caminho = Path("boletos_teste/boleto_amostra_itau.pdf")
+    if not caminho.exists():
+        pytest.skip("Amostra local de boleto não incluída no repositório.")
+    fitz = pytest.importorskip("fitz")
     if caminho.exists():
         doc = fitz.open(caminho)
         pix = doc[0].get_pixmap(matrix=fitz.Matrix(2.0, 2.0))

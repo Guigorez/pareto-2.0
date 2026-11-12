@@ -2,15 +2,14 @@
 
 import pytest
 from sqlalchemy import select
-from app.core.database import async_session_factory
 from app.modules.purchase import service
 from app.modules.purchase.models import NcmTax
 from app.modules.purchase.schemas import NcmTaxCreate, NcmTaxUpdate
 
 
 @pytest.mark.asyncio
-async def test_ncm_tenant_isolation():
-    async with async_session_factory() as session:
+async def test_ncm_tenant_isolation(isolated_purchase_sessions):
+    async with isolated_purchase_sessions() as session:
         # Ensure two distinct companies (1 and 2)
         company_1 = 1
         company_2 = 2

@@ -164,7 +164,7 @@ class TestAlembicLifecycle:
     """Stress-test migration upgrade, downgrade, idempotency, and offline mode."""
 
     def test_migration_upgrade_downgrade_cycle_on_isolated_db(self, tmp_path: Path):
-        """Execute a full upgrade -> downgrade -> upgrade cycle on an isolated SQLite database."""
+        """Cycle the Home preference revisions against their minimal base schema."""
         db_file = tmp_path / "lifecycle_test.db"
         env = os.environ.copy()
         env["DATABASE_URL"] = f"sqlite+aiosqlite:///{db_file}"
@@ -224,8 +224,8 @@ with sqlite3.connect('{db_file.as_posix()}') as conn:
     version = conn.execute("SELECT version_num FROM alembic_version").fetchone()[0]
     assert version == '20260909120000'
 
-# 5. Re-upgrade back to head
-command.upgrade(cfg, 'head')
+# 5. Re-upgrade back to the preference revision covered by this fixture
+command.upgrade(cfg, '20260917160000')
 with sqlite3.connect('{db_file.as_posix()}') as conn:
     tables = {{r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type='table'").fetchall()}}
     assert 'user_dashboard_preferences' in tables

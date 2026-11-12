@@ -221,9 +221,8 @@ async def init_db():
     Heavy schema alterations are offloaded to app.core.migrate_schema to guarantee <1s boot times.
     Set RUN_SCHEMA_SYNC_ON_STARTUP=true to run complete DDL synchronization on boot.
     """
-    from sqlmodel import SQLModel, select
+    from sqlmodel import SQLModel
     from sqlalchemy import text
-    from app.core.company import Company, UserCompany
     from app.modules.organization.capabilities import ensure_default_capabilities
 
     register_sqlmodel_metadata()
@@ -240,33 +239,11 @@ async def init_db():
         await run_schema_sync()
         return
 
-    # 3. Fast-path: ensure capability catalog is present and default company exists
+    # Tenant provisioning requires real ERP credentials and explicit memberships.
+    # Schema initialization must not invent a company or a development admin.
     async with async_session_factory() as session:
         await ensure_default_capabilities(session)
-
-        # Ensure default company if clean database
-        companies_stmt = select(Company.id).where(Company.is_active == True).limit(1)
-        res = await session.execute(companies_stmt)
-        if not res.scalar_one_or_none():
-            default_company = Company(
-                id=1,
-                slug="animoshop",
-                name="AnimoShop",
-                trading_name="AnimoShop",
-                schema_name="public",
-                is_active=True
-            )
-            session.add(default_company)
-            await session.commit()
-
-            user_company_link = UserCompany(
-                user_id="dev_user_fixed_id",
-                company_id=1,
-                role="Admin",
-                is_default=True
-            )
-            session.add(user_company_link)
-            await session.commit()
+        await session.commit()
 
 
 async def _migrate_sale_items_from_json():

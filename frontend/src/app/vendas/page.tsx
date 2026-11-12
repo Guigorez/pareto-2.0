@@ -204,14 +204,12 @@ export default function SalesPage() {
 
     // Keep discovered options available when the filtered response contains only
     // the selected channels. A company's catalogue stays inside its own scope.
-    useEffect(() => {
-        if (data && !isPlaceholderData && (channelCatalog.source !== data || channelCatalog.scope !== activeCompanySlug)) {
-            const incoming = (data.channel_performance || []).map((channel) => channel.channel_name.trim()).filter(Boolean)
-            const known = channelCatalog.scope === activeCompanySlug ? channelCatalog.names : []
-            const names = [...new Map([...known, ...incoming].map((name) => [name.toUpperCase(), name])).values()].sort((a, b) => a.localeCompare(b, "pt-BR"))
-            setChannelCatalog({ scope: activeCompanySlug, names, source: data })
-        }
-    }, [data, isPlaceholderData, activeCompanySlug, channelCatalog.source, channelCatalog.scope, channelCatalog.names])
+    if (data && !isPlaceholderData && (channelCatalog.source !== data || channelCatalog.scope !== activeCompanySlug)) {
+        const incoming = (data.channel_performance || []).map((channel) => channel.channel_name.trim()).filter(Boolean)
+        const known = channelCatalog.scope === activeCompanySlug ? channelCatalog.names : []
+        const names = [...new Map([...known, ...incoming].map((name) => [name.toUpperCase(), name])).values()].sort((a, b) => a.localeCompare(b, "pt-BR"))
+        setChannelCatalog({ scope: activeCompanySlug, names, source: data })
+    }
 
     // Export Handlers
     const handleExportExcel = () => {

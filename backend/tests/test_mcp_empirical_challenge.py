@@ -16,6 +16,7 @@ from datetime import datetime, timedelta
 import json
 import os
 import re
+from pathlib import Path
 from typing import Any, Dict, Optional
 import pytest
 from jsonschema import Draft7Validator, ValidationError
@@ -93,9 +94,10 @@ def test_all_mcp_json_schemas_draft07_valid():
     schemas_validated = 0
 
     for rel_path in files:
-        if not os.path.exists(rel_path):
+        schema_path = Path(__file__).resolve().parents[2] / rel_path
+        if not schema_path.exists():
             continue
-        with open(rel_path, "r", encoding="utf-8") as f:
+        with schema_path.open("r", encoding="utf-8") as f:
             content = f.read()
 
         blocks = re.findall(r"```json\s*(.*?)\s*```", content, re.DOTALL)
