@@ -12,6 +12,7 @@ Supports:
 import json
 from datetime import date, datetime, timedelta
 from typing import Any, Dict, List, Optional, Tuple, Union
+from zoneinfo import ZoneInfo
 
 from sqlalchemy import select
 from sqlmodel import Session
@@ -36,6 +37,7 @@ logger = structlog.get_logger("sales.dashboard_service")
 
 # Global dashboard cache: 500 entries, 5 min default TTL
 _dashboard_cache: TTLCache[str, DashboardResponse] = TTLCache(maxsize=500, default_ttl=300.0)
+DASHBOARD_TIMEZONE = ZoneInfo("America/Bahia")
 
 
 def get_dashboard_cache() -> TTLCache[str, DashboardResponse]:
@@ -560,7 +562,9 @@ class DashboardService:
         """
         Main entry point for Sales Dashboard calculation with multi-channel support.
         """
-        today = date.today()
+        # Dia de negocio em horario de Brasilia: o servidor roda em UTC e, apos 21h BRT,
+        # date.today() ja seria o dia seguinte, fazendo o cache de "hoje" durar 24h.
+        today = datetime.now(DASHBOARD_TIMEZONE).date()
         if not end_date:
             end_date = today
         if not start_date:
