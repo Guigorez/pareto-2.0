@@ -4,7 +4,11 @@ import {
     DialogFooter, DialogHeader, DialogTitle, DialogTrigger
 } from "@/components/ui/dialog"
 import { Button } from "@/components/ui/button"
-import { Download, Loader2, Database } from "lucide-react"
+import { Spinner } from "@/components/ui/spinner"
+import {
+    Select, SelectContent, SelectItem, SelectTrigger, SelectValue
+} from "@/components/ui/select"
+import { Download, Database } from "lucide-react"
 import api from "@/services/api"
 import { toast } from "sonner"
 
@@ -82,15 +86,16 @@ export function ImportSOPDialog({ trigger, selectedPeriod, onImport }: ImportSOP
         <Dialog open={open} onOpenChange={setOpen}>
             <DialogTrigger asChild>
                 {trigger || (
-                    <button className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-foreground hover:bg-muted/50 rounded-md transition-colors cursor-pointer">
-                        <Download className="w-3.5 h-3.5 text-muted-foreground" /> Puxar do S&OP
-                    </button>
+                    <Button variant="outline" size="sm" className="h-8 gap-1.5 text-xs">
+                        <Download className="w-3.5 h-3.5 text-muted-foreground" />
+                        Puxar do S&OP
+                    </Button>
                 )}
             </DialogTrigger>
-            <DialogContent className="w-full max-w-md bg-card border border-border rounded-xl shadow-xl">
+            <DialogContent className="w-full max-w-md bg-white dark:bg-[#131316] border border-zinc-200/80 dark:border-zinc-800/80 rounded-xl shadow-xl">
                 <DialogHeader>
                     <DialogTitle className="flex items-center gap-2 text-base font-semibold text-foreground">
-                        <Database className="h-4 w-4 text-primary" />
+                        <Database className="h-4 w-4 text-indigo-500" />
                         Importar do S&OP
                     </DialogTitle>
                     <DialogDescription className="text-xs text-muted-foreground">
@@ -101,35 +106,41 @@ export function ImportSOPDialog({ trigger, selectedPeriod, onImport }: ImportSOP
                 <div className="space-y-4 py-2">
                     {isLoadingSheets ? (
                         <div className="flex items-center justify-center p-8">
-                            <Loader2 className="w-6 h-6 animate-spin text-muted-foreground" />
+                            <Spinner size="md" className="text-muted-foreground" />
                         </div>
                     ) : sheets.length === 0 ? (
-                        <div className="text-center p-4 bg-muted/20 rounded-lg border border-dashed border-border">
+                        <div className="card-surface-elevated text-center p-4 bg-zinc-50/50 dark:bg-[#18181b] rounded-xl border border-zinc-200/80 dark:border-zinc-800/80">
                             <p className="text-xs text-muted-foreground">Nenhuma aba de S&OP encontrada.</p>
                         </div>
                     ) : (
                         <div className="space-y-1.5">
                             <label className="text-xs font-medium text-muted-foreground">Aba de Origem</label>
-                            <select 
-                                value={selectedSheetId || ''} 
-                                onChange={(e) => setSelectedSheetId(Number(e.target.value))}
-                                className="w-full h-9 px-3 text-xs rounded-lg border border-border bg-background text-foreground focus:outline-none focus:ring-1 focus:ring-primary cursor-pointer font-medium"
+                            <Select
+                                value={selectedSheetId ? String(selectedSheetId) : ""}
+                                onValueChange={(val) => setSelectedSheetId(Number(val))}
                             >
-                                {sheets.map(sheet => (
-                                    <option key={sheet.id} value={sheet.id}>{sheet.name}</option>
-                                ))}
-                            </select>
+                                <SelectTrigger className="w-full h-9 text-xs bg-white dark:bg-[#18181b] border-zinc-200/80 dark:border-zinc-800">
+                                    <SelectValue placeholder="Selecione a aba..." />
+                                </SelectTrigger>
+                                <SelectContent>
+                                    {sheets.map((sheet) => (
+                                        <SelectItem key={sheet.id} value={String(sheet.id)} className="text-xs">
+                                            {sheet.name}
+                                        </SelectItem>
+                                    ))}
+                                </SelectContent>
+                            </Select>
                         </div>
                     )}
                 </div>
 
-                <DialogFooter className="flex items-center justify-end gap-2 pt-4 border-t border-border mt-4">
+                <DialogFooter className="flex items-center justify-end gap-2 pt-4 border-t border-zinc-200/80 dark:border-zinc-800/80 mt-4">
                     <Button
                         type="button"
                         variant="outline"
                         size="sm"
                         onClick={() => setOpen(false)}
-                        className="h-8 px-3 text-xs font-medium rounded-lg border-border hover:bg-muted/50 cursor-pointer"
+                        className="h-8 px-3 text-xs font-medium rounded-lg cursor-pointer"
                     >
                         Cancelar
                     </Button>
@@ -138,9 +149,9 @@ export function ImportSOPDialog({ trigger, selectedPeriod, onImport }: ImportSOP
                         size="sm"
                         onClick={handleImport}
                         disabled={!selectedSheetId || isImporting}
-                        className="h-8 px-3.5 text-xs font-semibold rounded-lg bg-foreground text-background hover:bg-foreground/90 gap-1.5 cursor-pointer disabled:opacity-50"
+                        className="h-8 px-3.5 text-xs font-medium rounded-lg gap-1.5 cursor-pointer"
                     >
-                        {isImporting ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Download className="w-3.5 h-3.5" />}
+                        {isImporting ? <Spinner size="xs" /> : <Download className="w-3.5 h-3.5" />}
                         Importar Metas
                     </Button>
                 </DialogFooter>

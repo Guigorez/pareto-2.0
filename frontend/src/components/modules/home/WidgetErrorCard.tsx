@@ -2,6 +2,8 @@
 
 import React from 'react'
 import { AlertCircle, Lock, RefreshCw } from 'lucide-react'
+import { Button } from '@/components/ui/button'
+import { Spinner } from '@/components/ui/spinner'
 
 interface WidgetErrorCardProps {
     error: unknown
@@ -31,9 +33,9 @@ export function WidgetErrorCard({
         <div
             data-testid="widget-error-boundary"
             role="alert"
-            className="flex flex-col items-center justify-center p-6 text-center rounded-lg border border-dashed border-rose-200 dark:border-rose-900/40 bg-rose-50/40 dark:bg-rose-950/20"
+            className="flex flex-col items-center justify-center p-6 text-center rounded-xl border border-dashed border-rose-500/30 bg-rose-500/5"
         >
-            <div className="flex h-9 w-9 items-center justify-center rounded-full bg-rose-100 dark:bg-rose-900/60 text-rose-600 dark:text-rose-400 mb-3">
+            <div className="flex h-9 w-9 items-center justify-center rounded-full bg-rose-500/10 border border-rose-500/20 text-rose-600 dark:text-rose-400 mb-3">
                 {isForbidden ? <Lock className="h-4 w-4" /> : <AlertCircle className="h-4 w-4" />}
             </div>
 
@@ -50,15 +52,21 @@ export function WidgetErrorCard({
             </p>
 
             {!isForbidden && onRetry && (
-                <button
+                <Button
                     type="button"
+                    variant="outline"
+                    size="sm"
                     onClick={onRetry}
                     disabled={isRetrying}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md border border-rose-300 dark:border-rose-800 text-rose-700 dark:text-rose-300 hover:bg-rose-100/60 dark:hover:bg-rose-900/40 transition-colors disabled:opacity-50 cursor-pointer"
+                    className="gap-1.5 border-rose-500/30 text-rose-600 dark:text-rose-400 hover:bg-rose-500/10"
                 >
-                    <RefreshCw className={`h-3 w-3 ${isRetrying ? 'animate-spin' : ''}`} />
+                    {isRetrying ? (
+                        <Spinner size="xs" variant="current" />
+                    ) : (
+                        <RefreshCw className="h-3 w-3" />
+                    )}
                     Tentar novamente
-                </button>
+                </Button>
             )}
         </div>
     )

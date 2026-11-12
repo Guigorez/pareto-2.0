@@ -5,7 +5,8 @@ from typing import Any, Dict, List, Optional, Sequence
 from sqlmodel import Session, desc, select
 
 from app.core.time import utcnow
-from app.modules.sales.models import GoalActivityLog, GoalProduct, SmartGoal
+from app.modules.sales.models import GoalActivityLog, GoalProduct, SmartGoal, SOPSheet, SOPSheetProduct, SOPTarget
+from app.modules.sales.schemas import SOPPreviewResponse, SOPProductPreviewItem
 
 
 class GoalsService:
@@ -860,3 +861,139 @@ class GoalsService:
             "micro": sku_insights
         }
 
+
+    @staticmethod
+    def get_sop_preview(
+        session: Session,
+        year: int,
+        month: int,
+        company_id: int,
+        sheet_id: Optional[int] = None,
+    ) -> SOPPreviewResponse:
+        """
+        Gera a prévia analítica de importação de dados do S&OP para a meta mensal (Luneta).
+        Preserva o fluxo existente de importação e fornece comparação exata de volumes e impactos projetados.
+        """
+        # 1. Localiza a aba (SOPSheet)
+        if sheet_id is not None:
+            sheet = session.exec(
+                select(SOPSheet).where(SOPSheet.id == sheet_id, SOPSheet.company_id == company_id)
+            ).first()
+        else:
+            sheet = session.exec(
+                select(SOPSheet).where(SOPSheet.company_id == company_id).order_by(SOPSheet.display_order)
+            ).first()
+
+        if not sheet:
+            return SOPPreviewResponse(
+                sheet_id=None,
+                sheet_name="Nenhuma aba S&OP cadastrada",
+                year=year,
+                month=month,
+                total_products_count=0,
+                matched_skus_count=0,
+                unmatched_skus_count=0,
+                total_target_volume=0,
+                projected_revenue=0.0,
+                products=[],
+            )
+
+        # 2. Busca os produtos e metas da aba para o ano/mes especificado
+        sheet_products = session.exec(
+            select(SOPSheetProduct)
+            .where(SOPSheetProduct.sheet_id == sheet.id)
+            .order_by(SOPSheetProduct.display_order)
+        ).all()
+
+        material_ids = [sp.material_id for sp in sheet_products]
+
+        # Carrega alvos do SOPTarget
+        targets = []
+        if material_ids:
+            targets = session.exec(
+                select(SOPTarget).where(
+                    SOPTarget.company_id == company_id,
+                    SOPTarget.material_id.in_(material_ids),
+                    SOPTarget.year == year,
+                    SOPTarget.month == month,
+                )
+            ).all()
+        target_by_mat = {t.material_id: (getattr(t, 'target_qty', 0) or getattr(t, 'target_quantity', 0) or 0) for t in targets}
+
+        # Carrega dados de inventario/produtos para obter SKU, nome e custo
+        from app.modules.inventory.models import Inventory
+        inventories = []
+        if material_ids:
+            inventories = session.exec(
+                select(Inventory).where(
+                    Inventory.company_id == company_id,
+                    Inventory.material_id.in_(material_ids),
+                )
+            ).all()
+        inv_by_mat = {inv.material_id: inv for inv in inventories}
+
+        # 3. Carrega meta existente para comparar delta
+        existing_goal = GoalsService.get_goal_by_period(session, year, month, company_id)
+        current_goal_vol_by_sku: Dict[str, int] = {}
+        if existing_goal and existing_goal.id:
+            existing_goal_prods = GoalsService.get_goal_products(session, existing_goal.id)
+            for egp in existing_goal_prods:
+                sku_clean = (egp.product_code or "").strip().upper()
+                current_goal_vol_by_sku[sku_clean] = egp.target_volume
+
+        preview_products: List[SOPProductPreviewItem] = []
+        total_target_vol = 0
+        total_projected_rev = 0.0
+        matched_count = 0
+        unmatched_count = 0
+
+        for sp in sheet_products:
+            mat_id = sp.material_id
+            sop_vol = int(target_by_mat.get(mat_id, 0))
+            inv_item = inv_by_mat.get(mat_id)
+
+            sku = inv_item.sku.strip() if inv_item and inv_item.sku else f"MAT-{mat_id}"
+            prod_name = inv_item.product_name if inv_item and inv_item.product_name else f"Material {mat_id}"
+            unit_cost = float(inv_item.cost_price or 0.0) if inv_item and inv_item.cost_price else 0.0
+            estimated_price = unit_cost * 1.6 if unit_cost > 0 else 50.0
+
+            if inv_item:
+                matched_count += 1
+            else:
+                unmatched_count += 1
+
+            sku_upper = sku.upper()
+            current_vol = current_goal_vol_by_sku.get(sku_upper, 0)
+            delta_vol = sop_vol - current_vol
+            is_new = sku_upper not in current_goal_vol_by_sku
+
+            proj_rev = round(sop_vol * estimated_price, 2)
+            total_target_vol += sop_vol
+            total_projected_rev += proj_rev
+
+            preview_products.append(
+                SOPProductPreviewItem(
+                    material_id=mat_id,
+                    sku=sku,
+                    product_name=prod_name,
+                    sop_target_volume=sop_vol,
+                    current_goal_volume=current_vol,
+                    delta_volume=delta_vol,
+                    unit_cost=unit_cost,
+                    projected_revenue=proj_rev,
+                    is_new_in_goal=is_new,
+                )
+            )
+
+        return SOPPreviewResponse(
+            sheet_id=sheet.id,
+            sheet_name=sheet.name,
+            year=year,
+            month=month,
+            total_products_count=len(sheet_products),
+            matched_skus_count=matched_count,
+            unmatched_skus_count=unmatched_count,
+            total_target_volume=total_target_vol,
+            projected_revenue=round(total_projected_rev, 2),
+            products=preview_products,
+        )

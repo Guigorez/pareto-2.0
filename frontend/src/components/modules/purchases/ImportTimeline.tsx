@@ -1,5 +1,8 @@
 'use client';
+import { NativeSelect } from "@/components/ui/native-select"
 
+import { Input } from "@/components/ui/input"
+import { BareButton } from "@/components/ui/button"
 import React, { useState } from 'react';
 import { ImportOperation, PurchaseOrder, updateOperation } from '@/api/purchase';
 import { cn } from '@/lib/utils';
@@ -8,6 +11,7 @@ import { ProductOverviewList } from './ProductOverviewList';
 import { ImportGanttChart } from './ImportGanttChart';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { toast } from 'sonner';
+import { Badge } from '@/components/ui/badge';
 
 const TIMELINE_STEPS = [
     { id: 'planning', label: 'Planejamento', short: 'Plan' },
@@ -81,14 +85,14 @@ export function ImportTimeline({ operation, virtualContainers, onDataChanged }: 
     return (
         <div className="grid grid-cols-1 xl:grid-cols-2 gap-4 mt-2">
             {/* Left: Timeline Stepper */}
-            <section className="bg-white rounded-xl border border-slate-200 p-5 flex flex-col gap-2">
+            <section className="card-surface-elevated bg-card rounded-xl border border-border p-5 flex flex-col gap-2">
                 <div className="flex items-center justify-between">
-                    <h3 className="font-mono text-[10px] font-bold uppercase tracking-widest text-slate-500">
+                    <h3 className="font-mono text-[10px] font-semibold uppercase tracking-widest text-muted-foreground">
                         TIMELINE DA IMPORTAÇÃO
                     </h3>
-                    <span className="text-[10px] text-slate-600 font-bold font-mono tracking-wide px-3 py-1 bg-slate-100 rounded-full border border-slate-200 uppercase">
+                    <Badge variant="secondary" size="sm" className="font-mono uppercase">
                         Etapa {activeIndex + 1} de {TIMELINE_STEPS.length}
-                    </span>
+                    </Badge>
                 </div>
 
                 <div className="flex items-center justify-between w-full px-2 pb-2">
@@ -121,27 +125,27 @@ export function ImportTimeline({ operation, virtualContainers, onDataChanged }: 
                                         <div
                                             className={cn(
                                                 'w-8 h-8 rounded-full flex items-center justify-center transition-all duration-300 group-hover:scale-110',
-                                                isCompleted && 'bg-emerald-50 border border-emerald-200 text-emerald-600',
-                                                isCurrent && 'bg-slate-900 text-white',
-                                                isFuture && 'bg-white border border-slate-200 text-slate-300 group-hover:border-slate-400 group-hover:text-slate-600'
+                                                isCompleted && 'bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800/60 text-emerald-600 dark:text-emerald-400',
+                                                isCurrent && 'bg-primary text-primary-foreground',
+                                                isFuture && 'bg-background border border-border text-muted-foreground/50 group-hover:border-zinc-400 dark:group-hover:border-zinc-600 group-hover:text-foreground'
                                             )}
                                         >
-                                            {isCompleted ? <Check className="w-4 h-4" /> : <span className="text-[12px] font-bold font-mono">{idx + 1}</span>}
+                                            {isCompleted ? <Check className="w-4 h-4" /> : <span className="text-xs font-bold font-mono">{idx + 1}</span>}
                                         </div>
                                         <div className="flex flex-col items-center">
                                             <span
                                                 className={cn(
-                                                    'text-[9px] font-bold uppercase tracking-wider text-center',
-                                                    isCompleted && 'text-emerald-600',
-                                                    isCurrent && 'text-slate-900',
-                                                    isFuture && 'text-slate-400 group-hover:text-slate-600 transition-colors'
+                                                    'text-[10px] font-semibold uppercase tracking-wider text-center',
+                                                    isCompleted && 'text-emerald-600 dark:text-emerald-400',
+                                                    isCurrent && 'text-foreground',
+                                                    isFuture && 'text-muted-foreground group-hover:text-foreground transition-colors'
                                                 )}
                                             >
                                                 <span className="hidden sm:inline">{step.label}</span>
                                                 <span className="sm:hidden">{step.short}</span>
                                             </span>
                                             {phaseDate && (
-                                                <span className="text-[9px] text-slate-500 font-medium mt-0.5 whitespace-nowrap hidden sm:inline-block">
+                                                <span className="text-[10px] text-muted-foreground font-medium mt-0.5 whitespace-nowrap hidden sm:inline-block">
                                                     {new Date(phaseDate).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })}
                                                 </span>
                                             )}
@@ -150,49 +154,49 @@ export function ImportTimeline({ operation, virtualContainers, onDataChanged }: 
                                 </PopoverTrigger>
                                 <PopoverContent className="w-64 p-4" align="center">
                                     <div className="space-y-4">
-                                        <div className="flex items-center gap-2 border-b border-slate-100 pb-3 mb-3">
-                                            <div className="w-8 h-8 rounded-lg bg-blue-50 flex items-center justify-center text-blue-600">
+                                        <div className="flex items-center gap-2 border-b border-border pb-3 mb-3">
+                                            <div className="w-8 h-8 rounded-lg bg-blue-50 dark:bg-blue-950/40 flex items-center justify-center text-blue-600 dark:text-blue-400">
                                                 <CalendarIcon className="w-4 h-4" />
                                             </div>
                                             <div>
-                                                <h4 className="text-sm font-semibold text-slate-800">
+                                                <h4 className="text-sm font-semibold text-foreground">
                                                     Data: {step.label}
                                                 </h4>
-                                                <p className="text-xs text-slate-500">Defina a data desta etapa</p>
+                                                <p className="text-xs text-muted-foreground">Defina a data desta etapa</p>
                                             </div>
                                         </div>
 
                                         <div className="space-y-4">
                                             <div className="space-y-2">
-                                                <label className="text-xs font-semibold text-slate-600 block">Data da Etapa</label>
-                                                <input
+                                                <label className="text-xs font-semibold text-foreground/80 block">Data da Etapa</label>
+                                                <Input
                                                     type="date"
                                                     value={tempDate}
                                                     onChange={(e) => setTempDate(e.target.value)}
-                                                    className="w-full text-sm border-slate-200 border rounded-lg px-3 py-2 outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-shadow"
+                                                    className="w-full text-sm bg-background text-foreground border-border border rounded-lg px-3 py-2 outline-none focus:ring-2 focus:ring-ring/20 focus:border-ring transition-shadow"
                                                 />
                                             </div>
                                             
                                             {step.id === 'fabricacao' && (
                                                 <div className="space-y-2">
-                                                    <label className="text-xs font-semibold text-slate-600 block">Invoice Number</label>
-                                                    <input
+                                                    <label className="text-xs font-semibold text-foreground/80 block">Invoice Number</label>
+                                                    <Input
                                                         type="text"
                                                         value={tempInvoice}
                                                         placeholder="Ex: INV-2024-001"
                                                         onChange={(e) => setTempInvoice(e.target.value)}
-                                                        className="w-full text-sm border-slate-200 border rounded-lg px-3 py-2 outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-shadow"
+                                                        className="w-full text-sm bg-background text-foreground border-border border rounded-lg px-3 py-2 outline-none focus:ring-2 focus:ring-ring/20 focus:border-ring transition-shadow"
                                                     />
                                                 </div>
                                             )}
                                             
                                             {step.id === 'negociacao' && (
                                                 <div className="space-y-2">
-                                                    <label className="text-xs font-semibold text-slate-600 block">Incoterms® 2020</label>
-                                                    <select
+                                                    <label className="text-xs font-semibold text-foreground/80 block">Incoterms® 2020</label>
+                                                    <NativeSelect
                                                         value={tempIncoterms}
                                                         onChange={(e) => setTempIncoterms(e.target.value)}
-                                                        className="w-full text-sm border-slate-200 border rounded-lg px-3 py-2 outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-shadow bg-white"
+                                                        className="w-full text-sm border-border border rounded-lg px-3 py-2 outline-none focus:ring-2 focus:ring-ring/20 focus:border-ring transition-shadow bg-background text-foreground"
                                                     >
                                                         <option value="EXW">EXW - Ex Works</option>
                                                         <option value="FCA">FCA - Free Carrier</option>
@@ -205,20 +209,20 @@ export function ImportTimeline({ operation, virtualContainers, onDataChanged }: 
                                                         <option value="DPU">DPU - Delivered at Place Unloaded</option>
                                                         <option value="DAP">DAP - Delivered at Place</option>
                                                         <option value="DDP">DDP - Delivered Duty Paid</option>
-                                                    </select>
+                                                    </NativeSelect>
                                                 </div>
                                             )}
                                         </div>
 
                                         <div className="flex justify-end gap-2 pt-2">
-                                            <button
+                                            <BareButton
                                                 onClick={() => setEditingDateStep(null)}
-                                                className="px-3 py-1.5 text-xs font-semibold text-slate-500 hover:text-slate-700 transition-colors"
+                                                className="px-3 py-1.5 text-xs font-semibold text-muted-foreground hover:text-foreground transition-colors"
                                                 disabled={isSavingDate}
                                             >
                                                 Cancelar
-                                            </button>
-                                            <button
+                                            </BareButton>
+                                            <BareButton
                                                 onClick={() => handleDateSubmit(step.id)}
                                                 disabled={isSavingDate}
                                                 className="px-4 py-1.5 text-xs font-semibold text-white bg-blue-600 hover:bg-blue-700 active:bg-blue-800 rounded-md transition-all disabled:opacity-50 flex items-center gap-1.5"
@@ -231,7 +235,7 @@ export function ImportTimeline({ operation, virtualContainers, onDataChanged }: 
                                                 ) : (
                                                     'Salvar'
                                                 )}
-                                            </button>
+                                            </BareButton>
                                         </div>
                                     </div>
                                 </PopoverContent>
@@ -242,9 +246,9 @@ export function ImportTimeline({ operation, virtualContainers, onDataChanged }: 
             </section>
 
             {/* Right: Gantt Chart (Calendar) */}
-            <section className="bg-white rounded-xl border border-slate-200 p-5 flex flex-col gap-2">
+            <section className="card-surface-elevated bg-card rounded-xl border border-border p-5 flex flex-col gap-2">
                 <div className="flex items-center justify-between">
-                    <h3 className="font-mono text-[10px] font-bold uppercase tracking-widest text-slate-500">
+                    <h3 className="font-mono text-[10px] font-semibold uppercase tracking-widest text-muted-foreground">
                         CALENDÁRIO DE IMPORTAÇÃO
                     </h3>
                 </div>
@@ -255,7 +259,7 @@ export function ImportTimeline({ operation, virtualContainers, onDataChanged }: 
                         onDataChanged={onDataChanged}
                     />
                 ) : (
-                    <div className="text-center text-slate-400 py-8">
+                    <div className="text-center text-muted-foreground py-8">
                         Nenhum contêiner para exibir no calendário.
                     </div>
                 )}

@@ -12,6 +12,8 @@ import {
     TooltipTrigger,
 } from '@/components/ui/tooltip'
 import { cn } from '@/lib/utils'
+import { StatusBadge } from '@/components/ui/status-badge'
+import { Badge } from '@/components/ui/badge'
 
 interface UsdBrlResponse {
     USDBRL: {
@@ -101,6 +103,7 @@ export function MarketSourcingHeaderTicker() {
             let status: 'open' | 'lunch' | 'extended' | 'closed' = 'closed'
             let statusLabel = 'Fechado'
             let statusColor = 'text-zinc-500'
+            let statusDotColor = 'bg-zinc-400 dark:bg-zinc-500'
             let hint = 'Fábricas e escritórios na China fechados (noite/madrugada).'
 
             const isWeekend = weekday === 'SÁB' || weekday === 'DOM' || weekday === 'SAB'
@@ -109,26 +112,31 @@ export function MarketSourcingHeaderTicker() {
                 status = 'closed'
                 statusLabel = 'Fim de Semana'
                 statusColor = 'text-amber-600 dark:text-amber-400'
+                statusDotColor = 'bg-amber-500'
                 hint = 'Fim de semana na China. Atendimento de fábricas somente sob plantão.'
             } else if (totalMinutes >= 540 && totalMinutes < 720) {
                 status = 'open'
                 statusLabel = 'Aberto'
                 statusColor = 'text-emerald-600 dark:text-emerald-400'
+                statusDotColor = 'bg-emerald-500'
                 hint = 'Expediente comercial ativo (Manhã). Fábricas e agentes online no WeChat!'
             } else if (totalMinutes >= 720 && totalMinutes < 810) {
                 status = 'lunch'
                 statusLabel = 'Almoço'
                 statusColor = 'text-amber-600 dark:text-amber-400'
+                statusDotColor = 'bg-amber-500'
                 hint = 'Horário de almoço na China (12h - 13h30). Respostas podem demorar.'
             } else if (totalMinutes >= 810 && totalMinutes < 1080) {
                 status = 'open'
                 statusLabel = 'Aberto'
                 statusColor = 'text-emerald-600 dark:text-emerald-400'
+                statusDotColor = 'bg-emerald-500'
                 hint = 'Expediente comercial ativo (Tarde). Fábricas e despachantes em plena operação!'
             } else if (totalMinutes >= 1080 && totalMinutes < 1260) {
                 status = 'extended'
                 statusLabel = 'Plantão'
                 statusColor = 'text-blue-600 dark:text-blue-400'
+                statusDotColor = 'bg-blue-500'
                 hint = 'Início da noite na China. Vendedores comerciais ainda checam mensagens.'
             }
 
@@ -140,9 +148,10 @@ export function MarketSourcingHeaderTicker() {
                 status,
                 statusLabel,
                 statusColor,
+                statusDotColor,
                 hint
             }
-        } catch (e) {
+        } catch {
             return null
         }
     }, [now])
@@ -171,19 +180,19 @@ export function MarketSourcingHeaderTicker() {
     }, [dollarQuote])
 
     return (
-        <div className="flex items-center gap-2 text-xs font-mono text-muted-foreground px-2 py-1 rounded-lg hover:bg-muted/30 transition-colors shrink-0 cursor-default select-none">
+        <div className="flex items-center gap-2 text-xs text-zinc-500 dark:text-zinc-400 px-2 py-1 rounded-lg hover:bg-black/[0.03] dark:hover:bg-white/[0.04] transition-colors shrink-0 cursor-default select-none">
             
             {/* ── 1. USD / BRL Ticker ── */}
             <Tooltip>
                 <TooltipTrigger asChild>
-                    <div className="flex items-center gap-1.5 hover:text-foreground transition-colors cursor-default select-none text-left">
-                        <span className="text-[10px] font-bold text-muted-foreground tracking-tight">USD</span>
-                        <span className="font-bold text-foreground tabular-nums">
+                    <div className="flex items-center gap-1 hover:text-zinc-950 dark:hover:text-zinc-50 transition-colors cursor-default select-none text-left">
+                        <span className="text-[11px] font-medium text-zinc-400 dark:text-zinc-500">USD</span>
+                        <span className="text-[12px] font-medium font-mono text-zinc-900 dark:text-zinc-100 tabular-nums">
                             {dollarInfo ? dollarInfo.shortBid : (isLoadingDollar ? '---' : '5.60')}
                         </span>
                         {dollarInfo && (
                             <span className={cn(
-                                "text-[10px] font-semibold tabular-nums flex items-center",
+                                "text-[11px] font-medium font-mono tabular-nums inline-flex items-center",
                                 dollarInfo.wentUp ? "text-rose-600 dark:text-rose-400" : "text-emerald-600 dark:text-emerald-400"
                             )}>
                                 {dollarInfo.wentUp ? <ArrowUpRight className="w-2.5 h-2.5 mr-0.5 inline" /> : <ArrowDownRight className="w-2.5 h-2.5 mr-0.5 inline" />}
@@ -192,21 +201,21 @@ export function MarketSourcingHeaderTicker() {
                         )}
                     </div>
                 </TooltipTrigger>
-                <TooltipContent side="bottom" align="center" sideOffset={6} className="p-3.5 max-w-xs space-y-2 bg-popover text-popover-foreground border-border rounded-xl cursor-default select-none">
-                    <div className="flex items-center justify-between border-b border-border/60 pb-2">
-                        <span className="text-xs font-bold text-foreground font-display">
+                    <TooltipContent side="bottom" align="center" sideOffset={6} className="p-3.5 max-w-xs space-y-2 bg-white dark:bg-[#18181b] text-popover-foreground border border-black/[0.08] dark:border-white/[0.10] rounded-xl shadow-lg cursor-default select-none">
+                    <div className="flex items-center justify-between border-b border-zinc-200/80 dark:border-zinc-800/80 pb-2">
+                        <span className="text-xs font-semibold text-zinc-950 dark:text-zinc-50">
                             Dólar Comercial (USD/BRL)
                         </span>
-                        <span className="text-[10px] font-mono text-muted-foreground bg-muted/50 px-1.5 py-0.5 rounded border border-border/60">
-                            Ao Vivo
-                        </span>
+                        <Badge variant="secondary" size="xs" className="font-mono">
+                            Ao vivo
+                        </Badge>
                     </div>
 
                     {dollarInfo ? (
                         <div className="space-y-1.5 text-xs font-mono">
                             <div className="flex justify-between items-center text-muted-foreground">
                                 <span>Compra / Venda:</span>
-                                <span className="font-bold text-foreground">R$ {dollarInfo.bid} / {dollarInfo.ask}</span>
+                                <span className="font-semibold text-foreground">R$ {dollarInfo.bid} / {dollarInfo.ask}</span>
                             </div>
                             <div className="flex justify-between items-center text-muted-foreground">
                                 <span>Máxima do Dia:</span>
@@ -218,7 +227,7 @@ export function MarketSourcingHeaderTicker() {
                             </div>
                             <div className="flex justify-between items-center text-muted-foreground">
                                 <span>Variação Diária:</span>
-                                <span className={dollarInfo.wentUp ? "text-rose-600 font-bold" : "text-emerald-600 font-bold"}>
+                                <span className={dollarInfo.wentUp ? "text-rose-600 font-semibold" : "text-emerald-600 font-semibold"}>
                                     {dollarInfo.pctChange}
                                 </span>
                             </div>
@@ -233,64 +242,63 @@ export function MarketSourcingHeaderTicker() {
                 </TooltipContent>
             </Tooltip>
 
-            {/* ── Center Subtle Pipe Separator ── */}
-            <span className="text-border/90 select-none">|</span>
+            {/* ── Center Subtle Divider ── */}
+            <span className="h-3 w-px bg-black/[0.08] dark:bg-white/[0.10] select-none" aria-hidden="true" />
 
             {/* ── 2. China Clock & Status ── */}
             {chinaTimeInfo && (
                 <Tooltip>
                     <TooltipTrigger asChild>
-                        <div className="flex items-center gap-1.5 hover:text-foreground transition-colors cursor-default select-none text-left">
-                            <span className="text-[10px] font-bold text-muted-foreground tracking-tight">CN</span>
-                            <span className="font-bold text-foreground tabular-nums">
+                        <div className="flex items-center gap-1.5 hover:text-zinc-950 dark:hover:text-zinc-50 transition-colors cursor-default select-none text-left">
+                            <span className="text-[11px] font-medium text-zinc-400 dark:text-zinc-500">CN</span>
+                            <span className="text-[12px] font-medium font-mono text-zinc-900 dark:text-zinc-100 tabular-nums">
                                 {chinaTimeInfo.shortTimeStr}
                             </span>
-                            <span className="text-[10px] text-muted-foreground uppercase font-medium hidden sm:inline">
-                                {chinaTimeInfo.weekday}
-                            </span>
-                            <span className={cn("text-[10px] font-semibold", chinaTimeInfo.statusColor)}>
-                                ({chinaTimeInfo.statusLabel})
-                            </span>
+                            <span
+                                className={cn("size-1.5 rounded-full shrink-0", chinaTimeInfo.statusDotColor)}
+                                title={chinaTimeInfo.statusLabel}
+                                aria-label={chinaTimeInfo.statusLabel}
+                            />
                         </div>
                     </TooltipTrigger>
-                    <TooltipContent side="bottom" align="center" sideOffset={6} className="p-3.5 w-76 space-y-2.5 bg-popover text-popover-foreground border-border rounded-xl cursor-default select-none">
-                        <div className="flex items-center justify-between border-b border-border/60 pb-2">
-                            <span className="text-xs font-bold text-foreground font-display">
+                    <TooltipContent side="bottom" align="center" sideOffset={6} className="p-3.5 w-76 space-y-2.5 bg-white dark:bg-[#18181b] text-popover-foreground border border-black/[0.08] dark:border-white/[0.10] rounded-xl shadow-lg cursor-default select-none">
+                        <div className="flex items-center justify-between border-b border-zinc-200/80 dark:border-zinc-800/80 pb-2">
+                            <span className="text-xs font-semibold text-zinc-950 dark:text-zinc-50">
                                 Fuso Horário da China
                             </span>
-                            <span className="text-[10px] font-mono text-muted-foreground bg-muted/50 px-1.5 py-0.5 rounded border border-border/60">
+                            <Badge variant="secondary" size="xs" className="font-mono">
                                 UTC+8 • +11h BR
-                            </span>
+                            </Badge>
                         </div>
 
                         <div className="space-y-1.5 text-xs">
                             <div className="flex justify-between items-center font-mono">
                                 <span className="text-muted-foreground">Horário na China:</span>
-                                <span className="font-bold text-foreground tabular-nums">
+                                <span className="font-semibold text-foreground tabular-nums">
                                     {chinaTimeInfo.timeStr} <span className="text-xs font-medium text-muted-foreground">({chinaTimeInfo.weekday})</span>
                                 </span>
                             </div>
 
                             <div className="flex items-center justify-between">
-                                <span className="text-muted-foreground text-xs">Status do Expediente:</span>
-                                <span className={cn("text-[10px] font-bold px-2 py-0.5 rounded-full border border-border bg-muted/40", chinaTimeInfo.statusColor)}>
+                                <span className="text-muted-foreground text-xs">Status do expediente:</span>
+                                <StatusBadge size="xs" status={chinaTimeInfo.status === "open" ? "healthy" : chinaTimeInfo.status === "lunch" ? "warning" : chinaTimeInfo.status === "extended" ? "extended" : "neutral"}>
                                     {chinaTimeInfo.statusLabel}
-                                </span>
+                                </StatusBadge>
                             </div>
                         </div>
 
-                        <div className="pt-2 border-t border-border/40 space-y-1.5">
-                            <div className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
-                                Janela de Negociação no WeChat (Horário BR)
+                        <div className="pt-2 border-t border-zinc-200/60 dark:border-zinc-800/60 space-y-1.5">
+                            <div className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400">
+                                Janela no WeChat (Horário BR)
                             </div>
                             <div className="grid grid-cols-2 gap-1.5 text-[10px]">
-                                <div className="bg-muted/20 p-2 rounded-lg border border-border/60">
-                                    <span className="font-bold text-foreground block">22h às 02h (BRT)</span>
-                                    <span className="text-muted-foreground text-[9px]">Manhã na China (Ao Vivo)</span>
+                                <div className="bg-zinc-50 dark:bg-zinc-900/60 p-2 rounded-lg border border-zinc-200/80 dark:border-zinc-800/80">
+                                    <span className="font-semibold text-foreground block">22h às 02h (BRT)</span>
+                                    <span className="text-muted-foreground text-[10px]">Manhã na China (Ao vivo)</span>
                                 </div>
-                                <div className="bg-muted/20 p-2 rounded-lg border border-border/60">
-                                    <span className="font-bold text-foreground block">07h às 09h (BRT)</span>
-                                    <span className="text-muted-foreground text-[9px]">Fim de Tarde (Fechamento)</span>
+                                <div className="bg-zinc-50 dark:bg-zinc-900/60 p-2 rounded-lg border border-zinc-200/80 dark:border-zinc-800/80">
+                                    <span className="font-semibold text-foreground block">07h às 09h (BRT)</span>
+                                    <span className="text-muted-foreground text-[10px]">Fim de tarde (Fechamento)</span>
                                 </div>
                             </div>
                         </div>

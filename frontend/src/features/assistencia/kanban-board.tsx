@@ -26,8 +26,9 @@ import {
   Plus,
 } from "lucide-react"
 
-import { Button } from "@/components/ui/button"
+import { BareButton, Button } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
+import { Badge } from "@/components/ui/badge"
 
 import {
   ASSISTENCIA_COLUMNS,
@@ -90,7 +91,7 @@ function KanbanColumn({
         onClick={onToggleCollapse}
         data-collapsed="true"
         className={cn(
-          "flex w-[56px] min-w-[56px] shrink-0 grow-0 basis-[56px] cursor-pointer flex-col rounded-xl border border-border bg-muted/20 p-2 transition-all hover:bg-muted/35 min-h-[580px]",
+          "flex w-[56px] min-w-[56px] shrink-0 grow-0 basis-[56px] cursor-pointer flex-col rounded-xl border border-zinc-200/80 dark:border-zinc-800/80 bg-zinc-50/70 dark:bg-[#18181b] p-2 transition-all hover:bg-zinc-100/70 dark:hover:bg-zinc-900/60 min-h-[580px]",
           isOver && "border-primary/50 bg-primary/[0.05] ring-1 ring-primary/20",
         )}
         title={`Clique para expandir a coluna "${column.label}"`}
@@ -98,13 +99,13 @@ function KanbanColumn({
         <div className="[writing-mode:vertical-rl] rotate-180 flex flex-1 items-center gap-3 py-3 w-full mx-auto select-none">
           <span className={cn("size-2 rounded-full shrink-0", column.dotClassName)} />
 
-          <h2 className="text-xs font-bold uppercase tracking-wider text-foreground whitespace-nowrap">
+          <h2 className="text-xs font-semibold text-foreground whitespace-nowrap">
             {column.label}
           </h2>
 
-          <span className="rounded-md border border-border bg-card px-1.5 py-0.5 font-mono text-[10px] tabular-nums text-muted-foreground">
+          <Badge variant="secondary" size="xs" className="font-mono tabular-nums">
             {tickets.length}
-          </span>
+          </Badge>
 
           <Button
             variant="ghost"
@@ -127,7 +128,7 @@ function KanbanColumn({
     <section
       ref={setNodeRef}
       className={cn(
-        "flex w-[310px] min-w-[310px] shrink-0 flex-col rounded-xl border border-border bg-muted/20 p-2.5 transition-colors min-h-[580px]",
+        "flex w-[310px] min-w-[310px] shrink-0 flex-col rounded-xl border border-zinc-200/80 dark:border-zinc-800/80 bg-zinc-50/70 dark:bg-[#18181b] p-2.5 transition-colors min-h-[580px]",
         isOver && "border-primary/50 bg-primary/[0.05] ring-1 ring-primary/20",
       )}
     >
@@ -135,12 +136,12 @@ function KanbanColumn({
       <div className="mb-2.5 flex h-8 items-center justify-between px-1">
         <div className="flex items-center gap-2 min-w-0">
           <span className={cn("size-2 rounded-full shrink-0", column.dotClassName)} />
-          <h2 className="text-xs font-bold uppercase tracking-wider text-foreground truncate" title={column.tooltip}>
+          <h2 className="text-xs font-semibold text-foreground truncate" title={column.tooltip}>
             {column.label}
           </h2>
-          <span className="rounded-md border border-border bg-card px-1.5 py-0.5 font-mono text-[10px] font-semibold tabular-nums text-muted-foreground">
+          <Badge variant="secondary" size="xs" className="font-mono tabular-nums">
             {tickets.length}
-          </span>
+          </Badge>
         </div>
 
         <div className="flex items-center gap-0.5">
@@ -180,16 +181,16 @@ function KanbanColumn({
                   onDelete={onDeleteTicket}
                 />
               ))}
-              <button
+              <BareButton
                 type="button"
                 onClick={() => onCreateTicket(column.id)}
-                className="flex h-9 w-full items-center justify-center rounded-lg border border-dashed border-border bg-card/40 px-4 text-center text-xs font-medium text-muted-foreground transition-colors hover:border-primary/40 hover:bg-card hover:text-foreground cursor-pointer"
+                className="flex h-9 w-full items-center justify-center rounded-lg border border-dashed border-zinc-200/80 dark:border-zinc-800/80 bg-white/70 dark:bg-[#131316]/70 px-4 text-center text-xs font-medium text-muted-foreground transition-colors hover:border-primary/40 hover:bg-white dark:hover:bg-[#131316] hover:text-foreground cursor-pointer"
               >
                 <Plus className="mr-1.5 size-3.5" /> Novo atendimento
-              </button>
+              </BareButton>
             </>
           ) : (
-            <div className="flex flex-col items-center justify-center rounded-lg border border-dashed border-border/80 bg-card/40 p-6 text-center my-auto min-h-[220px]">
+            <div className="flex flex-col items-center justify-center rounded-lg border border-dashed border-zinc-200/80 dark:border-zinc-800/80 bg-white/70 dark:bg-[#131316]/70 p-6 text-center my-auto min-h-[220px]">
               <div className="rounded-full bg-muted/60 p-2.5 text-muted-foreground/60 mb-2">
                 <Icon className="size-5" />
               </div>
@@ -310,7 +311,7 @@ export function KanbanBoard({
       </div>
 
       {/* ── Overlay flutuante durante o arrasto ── */}
-      <DragOverlay dropAnimation={{ duration: 180, easing: "cubic-bezier(0.18, 0.67, 0.6, 1.22)" }}>
+      <DragOverlay dropAnimation={{ duration: 180, easing: "cubic-bezier(0.22, 1, 0.36, 1)" }}>
         {activeTicket ? (
           <div className="w-[300px]">
             <TicketCardView ticket={activeTicket} tags={tags} isOverlay />

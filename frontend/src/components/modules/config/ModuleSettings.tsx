@@ -5,7 +5,9 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Label } from '@/components/ui/label'
 import { Input } from '@/components/ui/input'
 import { Button } from '@/components/ui/button'
-import { Save, Loader2 } from 'lucide-react'
+import { Badge } from '@/components/ui/badge'
+import { Spinner } from '@/components/ui/spinner'
+import { Save } from 'lucide-react'
 import { useAppConfigs, useUpdateConfig } from '@/hooks/use-app-config'
 import { toast } from 'sonner'
 import { useTranslation } from '@/hooks/use-translation'
@@ -70,7 +72,7 @@ export function ModuleSettings() {
     if (isLoading) {
         return (
             <div className="flex flex-col items-center justify-center p-16 gap-3">
-                <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
+                <Spinner size="lg" variant="muted" />
                 <p className="text-xs text-muted-foreground">Carregando parâmetros dos módulos...</p>
             </div>
         )
@@ -79,7 +81,7 @@ export function ModuleSettings() {
     return (
         <div className="space-y-6">
             {/* Vendas */}
-            <Card className="rounded-xl border border-border bg-card">
+            <Card className="rounded-xl border border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-[#131316] shadow-xs">
                 <CardHeader className="pb-4">
                     <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
                         <div>
@@ -96,7 +98,7 @@ export function ModuleSettings() {
                             disabled={isSavingSales}
                             className="gap-2 shrink-0 h-8"
                         >
-                            {isSavingSales ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Save className="h-3.5 w-3.5" />}
+                            {isSavingSales ? <Spinner size="sm" variant="current" /> : <Save className="h-3.5 w-3.5" />}
                             Salvar Vendas
                         </Button>
                     </div>
@@ -129,9 +131,9 @@ export function ModuleSettings() {
                                 <Label htmlFor="goalType" className="text-xs font-medium text-foreground">
                                     {t('settingsModules.module.defaultGoal')}
                                 </Label>
-                                <span className="text-[10px] font-mono text-muted-foreground px-1.5 py-0.5 rounded bg-muted/40 border border-border">
+                                <Badge variant="secondary" size="xs" className="font-mono">
                                     Ativo
-                                </span>
+                                </Badge>
                             </div>
                             <Input
                                 id="goalType"
@@ -148,7 +150,7 @@ export function ModuleSettings() {
             </Card>
 
             {/* Suprimentos */}
-            <Card className="rounded-xl border border-border bg-card">
+            <Card className="rounded-xl border border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-[#131316] shadow-xs">
                 <CardHeader className="pb-4">
                     <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
                         <div>
@@ -165,7 +167,7 @@ export function ModuleSettings() {
                             disabled={isSavingProcurement}
                             className="gap-2 shrink-0 h-8"
                         >
-                            {isSavingProcurement ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Save className="h-3.5 w-3.5" />}
+                            {isSavingProcurement ? <Spinner size="sm" variant="current" /> : <Save className="h-3.5 w-3.5" />}
                             Salvar Suprimentos
                         </Button>
                     </div>
@@ -218,7 +220,7 @@ export function ModuleSettings() {
             </Card>
 
             {/* Simulador de Preço */}
-            <Card className="rounded-xl border border-border bg-card">
+            <Card className="rounded-xl border border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-[#131316] shadow-xs">
                 <CardHeader className="pb-3">
                     <CardTitle className="text-sm font-semibold text-foreground">
                         Simulador de Preço (Configurações Globais)
@@ -228,15 +230,15 @@ export function ModuleSettings() {
                     </CardDescription>
                 </CardHeader>
                 <CardContent className="pt-0">
-                    <div className="p-3.5 rounded-lg border border-border bg-muted/10 flex flex-col sm:flex-row items-start sm:items-center gap-3">
+                    <div className="p-3.5 rounded-lg border border-zinc-200/80 dark:border-zinc-800/80 bg-zinc-50/70 dark:bg-[#18181b] flex flex-col sm:flex-row items-start sm:items-center gap-3">
                         <div className="flex-1 space-y-0.5">
                             <div className="flex items-center gap-2">
                                 <p className="text-xs font-semibold text-foreground">
                                     {t('settingsModules.module.financialIntegration')}
                                 </p>
-                                <span className="px-1.5 py-0.5 rounded text-[10px] font-mono text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 border border-emerald-500/20">
+                                <Badge variant="success" size="xs" className="font-mono">
                                     Integrado
-                                </span>
+                                </Badge>
                             </div>
                             <p className="text-xs text-muted-foreground leading-relaxed">
                                 {t('settingsModules.module.financialIntegrationDesc')}

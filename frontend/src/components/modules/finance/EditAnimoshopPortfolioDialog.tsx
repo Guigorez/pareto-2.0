@@ -37,8 +37,8 @@ function PortfolioForm({ onClose, portfolio, onSave }: Omit<Props, "isOpen">) {
     return (
         <>
             <DialogHeader>
-                <DialogTitle className="text-base font-bold font-display flex items-center gap-2">
-                    <Store className="size-4 text-primary" /> Carteira Novoon na AnimoShop
+                <DialogTitle className="text-base font-semibold flex items-center gap-2">
+                    <Store className="size-4 text-indigo-500" /> Carteira Novoon na AnimoShop
                 </DialogTitle>
                 <DialogDescription className="text-xs">
                     Crédito intercompany = vendas − frete interno − repasses devolvidos. PL = aporte − devolvido − perdas.
@@ -47,11 +47,11 @@ function PortfolioForm({ onClose, portfolio, onSave }: Omit<Props, "isOpen">) {
 
             <div className="grid gap-3 py-2 max-h-[60vh] overflow-y-auto pr-1">
                 {groups.map((group) => (
-                    <div key={group} className="space-y-2 p-3 rounded-lg bg-muted/30 border border-border">
-                        <span className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">{group}</span>
+                    <div key={group} className="space-y-2 p-3 rounded-lg bg-zinc-50/70 dark:bg-[#18181b] border border-zinc-200/80 dark:border-zinc-800/80">
+                        <span className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400">{group}</span>
                         {ANIMOSHOP_PORTFOLIO_FIELDS.filter((f) => f.group === group).map((f) => (
                             <div key={f.key} className="space-y-1">
-                                <Label htmlFor={`animo-${f.key}`} className="text-[10px] font-semibold text-foreground">
+                                <Label htmlFor={`animo-${f.key}`} className="text-[11px] font-medium text-foreground">
                                     {f.label}
                                 </Label>
                                 <Input
@@ -61,14 +61,14 @@ function PortfolioForm({ onClose, portfolio, onSave }: Omit<Props, "isOpen">) {
                                     placeholder="0,00"
                                     value={form[f.key]}
                                     onChange={(e) => setForm((prev) => ({ ...prev, [f.key]: e.target.value }))}
-                                    className="font-mono text-xs h-8"
+                                    className="font-mono tabular-nums text-xs h-8 bg-white dark:bg-[#131316]"
                                 />
                             </div>
                         ))}
                     </div>
                 ))}
 
-                <div className="p-2.5 rounded-lg bg-background border border-border space-y-1 text-[11px] font-mono">
+                <div className="p-2.5 rounded-lg bg-zinc-50/70 dark:bg-[#18181b] border border-zinc-200/80 dark:border-zinc-800/80 space-y-1 text-[11px] font-mono tabular-nums">
                     <div className="flex justify-between text-muted-foreground">
                         <span>Ativos na AnimoShop:</span>
                         <span className="font-semibold text-emerald-600 dark:text-emerald-400">{formatCurrency(preview.totalAssets)}</span>
@@ -77,7 +77,7 @@ function PortfolioForm({ onClose, portfolio, onSave }: Omit<Props, "isOpen">) {
                         <span>PL remanescente esperado:</span>
                         <span className="font-semibold text-foreground">{formatCurrency(preview.expectedEquity)}</span>
                     </div>
-                    <div className="flex justify-between pt-1 border-t border-border/50 font-bold text-xs">
+                    <div className="flex justify-between pt-1 border-t border-zinc-200/60 dark:border-zinc-800/60 font-semibold text-xs">
                         <span>Diferença:</span>
                         <span
                             className={cn(
@@ -97,19 +97,18 @@ function PortfolioForm({ onClose, portfolio, onSave }: Omit<Props, "isOpen">) {
                     type="button"
                     variant="outline"
                     size="sm"
-                    className="h-8 px-3 text-xs text-muted-foreground"
+                    className="gap-1 text-muted-foreground"
                     onClick={() => setForm(toForm(SPEC_ANIMOSHOP_PORTFOLIO))}
                 >
-                    <RotateCcw className="size-3 mr-1" /> Valores da especificação
+                    <RotateCcw className="size-3" /> Valores da especificação
                 </Button>
                 <div className="flex items-center gap-2">
-                    <Button type="button" variant="ghost" size="sm" className="h-8 px-3 text-xs" onClick={onClose}>
+                    <Button type="button" variant="ghost" size="sm" onClick={onClose}>
                         Cancelar
                     </Button>
                     <Button
                         type="button"
                         size="sm"
-                        className="h-8 px-4 text-xs font-semibold"
                         onClick={() => {
                             onSave(fromForm(form));
                             onClose();
@@ -127,7 +126,7 @@ export function EditAnimoshopPortfolioDialog(props: Props) {
     if (!props.isOpen) return null;
     return (
         <Dialog open={props.isOpen} onOpenChange={(o) => !o && props.onClose()}>
-            <DialogContent className="bg-card border-border rounded-xl shadow-xl sm:max-w-[520px] text-foreground">
+            <DialogContent className="bg-white dark:bg-[#131316] border border-zinc-200/80 dark:border-zinc-800/80 rounded-xl shadow-xl sm:max-w-lg text-foreground">
                 <PortfolioForm {...props} />
             </DialogContent>
         </Dialog>

@@ -73,39 +73,39 @@ export function SyncSOPDialog({ open, onOpenChange, operations }: SyncSOPDialogP
 
                 <div className="py-4 space-y-6">
                     <div className="space-y-3">
-                        <h4 className="text-sm font-semibold text-slate-800">Modo de Sincronização</h4>
+                        <h4 className="text-sm font-semibold text-foreground">Modo de Sincronização</h4>
                         <RadioGroup value={mode} onValueChange={(v) => setMode(v as 'overwrite' | 'add')}>
                             <div className="flex items-center space-x-2">
                                 <RadioGroupItem value="overwrite" id="r1" />
                                 <Label htmlFor="r1" className="text-sm font-normal">
-                                    <strong className="text-slate-900 block">Sobrescrever planejamento</strong>
-                                    <span className="text-slate-500">Substitui as quantidades no S&OP pelos valores atuais das operações.</span>
+                                    <strong className="text-foreground block">Sobrescrever planejamento</strong>
+                                    <span className="text-muted-foreground">Substitui as quantidades no S&OP pelos valores atuais das operações.</span>
                                 </Label>
                             </div>
                             <div className="flex items-center space-x-2 mt-2">
                                 <RadioGroupItem value="add" id="r2" />
                                 <Label htmlFor="r2" className="text-sm font-normal">
-                                    <strong className="text-slate-900 block">Somar ao planejamento</strong>
-                                    <span className="text-slate-500">Adiciona as quantidades das operações aos valores já existentes no S&OP.</span>
+                                    <strong className="text-foreground block">Somar ao planejamento</strong>
+                                    <span className="text-muted-foreground">Adiciona as quantidades das operações aos valores já existentes no S&OP.</span>
                                 </Label>
                             </div>
                         </RadioGroup>
                     </div>
 
                     <div className="grid grid-cols-2 gap-4">
-                        <div className="border rounded-md p-3 bg-emerald-50/50">
-                            <h4 className="text-xs font-bold uppercase tracking-wider text-emerald-800 mb-2">
+                        <div className="border border-emerald-200/70 dark:border-emerald-800/40 rounded-md p-3 bg-emerald-50/50 dark:bg-emerald-950/30">
+                            <h4 className="text-xs font-semibold uppercase tracking-wider text-emerald-800 dark:text-emerald-300 mb-2">
                                 Prontas para Sync ({validOperations.length})
                             </h4>
                             <ScrollArea className="h-32">
                                 <ul className="space-y-1">
                                     {validOperations.length === 0 && (
-                                        <li className="text-xs text-slate-500 italic">Nenhuma operação com Data de Entrega.</li>
+                                        <li className="text-xs text-muted-foreground italic">Nenhuma operação com Data de Entrega.</li>
                                     )}
                                     {validOperations.map(op => (
-                                        <li key={op.id} className="text-xs text-emerald-900 flex justify-between">
+                                        <li key={op.id} className="text-xs text-emerald-900 dark:text-emerald-100 flex justify-between">
                                             <span className="truncate pr-2">{op.name}</span>
-                                            <span className="text-emerald-600/70 shrink-0 font-mono">
+                                            <span className="text-emerald-600/70 dark:text-emerald-400/80 shrink-0 font-mono">
                                                 {new Date(op.date_entregue!).toLocaleDateString('pt-BR')}
                                             </span>
                                         </li>
@@ -114,18 +114,18 @@ export function SyncSOPDialog({ open, onOpenChange, operations }: SyncSOPDialogP
                             </ScrollArea>
                         </div>
                         
-                        <div className="border rounded-md p-3 bg-rose-50/50 border-rose-100">
-                            <h4 className="text-xs font-bold uppercase tracking-wider text-rose-800 mb-2 flex justify-between items-center">
+                        <div className="border rounded-md p-3 bg-rose-50/50 dark:bg-rose-950/30 border-rose-200/70 dark:border-rose-800/40">
+                            <h4 className="text-xs font-semibold uppercase tracking-wider text-rose-800 dark:text-rose-300 mb-2 flex justify-between items-center">
                                 <span>Ignoradas ({invalidOperations.length})</span>
                             </h4>
                             <ScrollArea className="h-32">
                                 <ul className="space-y-1">
                                     {invalidOperations.length === 0 && (
-                                        <li className="text-xs text-slate-500 italic">Nenhuma operação ignorada.</li>
+                                        <li className="text-xs text-muted-foreground italic">Nenhuma operação ignorada.</li>
                                     )}
                                     {invalidOperations.map(op => (
-                                        <li key={op.id} className="text-xs text-rose-900">
-                                            {op.name} <span className="text-rose-500 italic">- Sem Data Entrega</span>
+                                        <li key={op.id} className="text-xs text-rose-900 dark:text-rose-100">
+                                            {op.name} <span className="text-rose-500 dark:text-rose-400 italic">- Sem Data Entrega</span>
                                         </li>
                                     ))}
                                 </ul>

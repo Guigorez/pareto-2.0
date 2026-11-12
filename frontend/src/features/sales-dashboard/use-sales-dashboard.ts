@@ -2,6 +2,7 @@ import { useQuery, keepPreviousData } from "@tanstack/react-query"
 import { format } from "date-fns"
 import api from "@/services/api"
 import { useSandbox } from "@/providers/SandboxProvider"
+import { useUserContext } from "@/context/UserContext"
 import { getSandboxDashboard } from "@/data/sandbox-data"
 import { DashboardResponse } from "./types"
 
@@ -21,6 +22,7 @@ export interface UseSalesDashboardParams {
 
 export function useSalesDashboard(params: UseSalesDashboardParams) {
     const { scenario } = useSandbox()
+    const { activeCompanySlug } = useUserContext()
 
     const {
         startDate,
@@ -60,7 +62,7 @@ export function useSalesDashboard(params: UseSalesDashboardParams) {
     }
 
     const query = useQuery<DashboardResponse>({
-        queryKey: ["sales-dashboard-unified", scenario !== "off" ? `sandbox-${scenario}` : serializedParams],
+        queryKey: ["sales-dashboard-unified", activeCompanySlug, scenario !== "off" ? `sandbox-${scenario}` : serializedParams],
         enabled,
         placeholderData: scenario === "skeleton" ? undefined : keepPreviousData,
         staleTime: scenario !== "off" ? Infinity : 60 * 1000,

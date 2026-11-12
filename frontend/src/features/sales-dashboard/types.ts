@@ -8,6 +8,7 @@ import {
     DashboardResponse,
     KPISeries,
     ProductPerformance,
+    StatePerformance,
 } from "@/types/dashboard"
 
 export type {
@@ -19,6 +20,7 @@ export type {
     DashboardResponse,
     KPISeries,
     ProductPerformance,
+    StatePerformance,
 }
 
 export type PeriodPresetKey =
@@ -104,4 +106,6 @@ export interface CityPipelineItem {
 export interface LocationPipelineData {
     stateSegments: StateSegmentItem[]
     cityItems: CityPipelineItem[]
+    hasStateData?: boolean
+    stateUnavailableMessage?: string
 }

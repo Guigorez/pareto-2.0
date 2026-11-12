@@ -9,14 +9,14 @@ import {
   Activity,
 } from 'lucide-react';
 import { PageHeader, PageShell, KpiCard, KpiGrid } from '@/components/layout/page';
-import { TagBadge } from '@/components/ui/tag-badge';
+import { Badge } from '@/components/ui/badge';
+import { UnderlineTabs } from '@/components/ui/tabs';
 import { getForecastAlerts, ForecastAlert, scanInventoryHealth } from '@/api/forecasting';
 import { InventoryAlertsTable } from './InventoryAlertsTable';
 import { ContainerConsolidationSimulator } from './ContainerConsolidationSimulator';
 import { SkuForecastViewer } from './SkuForecastViewer';
 import { PromotionalScenarioSimulator } from './PromotionalScenarioSimulator';
 import { ShadowAccuracyViewer } from './ShadowAccuracyViewer';
-import { cn } from '@/lib/utils';
 
 export function ForecastingExplorer() {
   const [activeTab, setActiveTab] = useState<'alerts' | 'consolidation' | 'sku' | 'promo' | 'shadow'>('alerts');
@@ -93,14 +93,7 @@ export function ForecastingExplorer() {
       {/* ── Top Header ── */}
       <PageHeader
         title="Previsão & Reposição (Forecasting)"
-        actions={
-          <div className="flex items-center gap-2">
-            <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-primary/10 text-primary border border-primary/20 flex items-center gap-1.5">
-              <span className="w-1.5 h-1.5 rounded-full bg-primary animate-pulse" />
-              ENGINE CONSULTIVO
-            </span>
-          </div>
-        }
+        subtitle="Monitoramento de ruptura, cobertura, consolidação marítima e auditoria ex-post."
       />
 
       {/* ── Top KPI Grid ── */}
@@ -109,19 +102,16 @@ export function ForecastingExplorer() {
           title="Receita em Risco (Ruptura)"
           value={fmtBrl(kpis.revenueAtRisk)}
           subtitle={`${kpis.criticalCount} SKUs em ruptura iminente`}
-          badge={<TagBadge color="#ef4444">Ruptura</TagBadge>}
         />
         <KpiCard
           title="Capital Ocioso (Excesso)"
           value={fmtBrl(kpis.idleCapitalAtRisk)}
           subtitle="Cobertura > 180 dias ou sem giro"
-          badge={<TagBadge color="#a855f7">Excesso</TagBadge>}
         />
         <KpiCard
           title="Alertas de Inventário"
           value={`${kpis.totalAlerts} Ativos`}
-          subtitle={`${kpis.criticalCount} Críticos · ${kpis.warningCount} Atenção`}
-          badge={<TagBadge color="#f59e0b">Alertas</TagBadge>}
+          subtitle={`${kpis.criticalCount} críticos · ${kpis.warningCount} atenção`}
         />
         <KpiCard
           title="Telemetria de Snapshots"
@@ -132,92 +122,49 @@ export function ForecastingExplorer() {
               : 'Verificar contagem física no ERP'
           }
           badge={
-            <TagBadge color={staleSkusCount === 0 ? '#10b981' : '#f59e0b'}>
-              {staleSkusCount === 0 ? 'Sync OK' : 'Gate 2'}
-            </TagBadge>
+            staleSkusCount > 0 ? (
+              <Badge variant="amber" size="xs" dot>
+                Gate 2
+              </Badge>
+            ) : undefined
           }
         />
       </KpiGrid>
 
       {/* ── Tabs Navigation Bar ── */}
-      <div className="flex items-center justify-between border-b border-border">
-        <div className="flex items-center gap-6 overflow-x-auto -mb-px">
-          <button
-            type="button"
-            onClick={() => setActiveTab('alerts')}
-            className={cn(
-              'flex items-center gap-2 py-3 text-xs font-medium transition-all cursor-pointer whitespace-nowrap border-b-2',
-              activeTab === 'alerts'
-                ? 'border-primary text-primary font-bold'
-                : 'border-transparent text-muted-foreground hover:text-foreground'
-            )}
-          >
-            <ShieldAlert className="w-4 h-4" />
-            <span>Alertas de Estoque & Ruptura</span>
-            {kpis.totalAlerts > 0 && (
-              <span className="px-1.5 py-0.2 text-[10px] font-mono font-bold rounded-full bg-primary/10 text-primary">
-                {kpis.totalAlerts}
-              </span>
-            )}
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setActiveTab('consolidation')}
-            className={cn(
-              'flex items-center gap-2 py-3 text-xs font-medium transition-all cursor-pointer whitespace-nowrap border-b-2',
-              activeTab === 'consolidation'
-                ? 'border-primary text-primary font-bold'
-                : 'border-transparent text-muted-foreground hover:text-foreground'
-            )}
-          >
-            <Container className="w-4 h-4" />
-            <span>Consolidação de Contêiner (Smart Top-Up)</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setActiveTab('sku')}
-            className={cn(
-              'flex items-center gap-2 py-3 text-xs font-medium transition-all cursor-pointer whitespace-nowrap border-b-2',
-              activeTab === 'sku'
-                ? 'border-primary text-primary font-bold'
-                : 'border-transparent text-muted-foreground hover:text-foreground'
-            )}
-          >
-            <TrendingUp className="w-4 h-4" />
-            <span>Projeção Consultiva por SKU</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setActiveTab('promo')}
-            className={cn(
-              'flex items-center gap-2 py-3 text-xs font-medium transition-all cursor-pointer whitespace-nowrap border-b-2',
-              activeTab === 'promo'
-                ? 'border-primary text-primary font-bold'
-                : 'border-transparent text-muted-foreground hover:text-foreground'
-            )}
-          >
-            <Tag className="w-4 h-4" />
-            <span>Cenários Promocionais (What-If)</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setActiveTab('shadow')}
-            className={cn(
-              'flex items-center gap-2 py-3 text-xs font-medium transition-all cursor-pointer whitespace-nowrap border-b-2',
-              activeTab === 'shadow'
-                ? 'border-primary text-primary font-bold'
-                : 'border-transparent text-muted-foreground hover:text-foreground'
-            )}
-          >
-            <Activity className="w-4 h-4" />
-            <span>Auditoria Shadow Mode & Drift</span>
-          </button>
-        </div>
-      </div>
+      <UnderlineTabs
+        layoutId="forecasting-tabs"
+        activeTab={activeTab}
+        onTabChange={(id) => setActiveTab(id as typeof activeTab)}
+        tabs={[
+          {
+            id: 'alerts',
+            label: 'Alertas de Estoque & Ruptura',
+            icon: ShieldAlert,
+            count: kpis.totalAlerts > 0 ? kpis.totalAlerts : null,
+          },
+          {
+            id: 'consolidation',
+            label: 'Consolidação de Contêiner (Smart Top-Up)',
+            icon: Container,
+          },
+          {
+            id: 'sku',
+            label: 'Projeção Consultiva por SKU',
+            icon: TrendingUp,
+          },
+          {
+            id: 'promo',
+            label: 'Cenários Promocionais (What-If)',
+            icon: Tag,
+          },
+          {
+            id: 'shadow',
+            label: 'Auditoria Shadow Mode & Drift',
+            icon: Activity,
+          },
+        ]}
+      />
 
       {/* ── Active Tab Content ── */}
       <div>

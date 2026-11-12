@@ -1,5 +1,6 @@
 'use client';
 
+import { Textarea } from "@/components/ui/textarea"
 import React, { useState } from 'react';
 import {
     CheckCircle2,
@@ -14,7 +15,7 @@ import {
     REAL_OPERATION_CONTEXT,
 } from '../mock-data';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
-import { Button } from '@/components/ui/button';
+import { BareButton, Button } from "@/components/ui/button";
 import { cn } from '@/lib/utils';
 import { toast } from 'sonner';
 
@@ -139,7 +140,7 @@ export function VariationTerminal({
                                 {msg.reactions && msg.reactions.length > 0 && (
                                     <div className="mt-2 flex items-center gap-1">
                                         {msg.reactions.map((rx, idx) => (
-                                            <button
+                                            <BareButton
                                                 key={idx}
                                                 onClick={() => onReact(msg.id, rx.emoji)}
                                                 className={cn(
@@ -149,7 +150,7 @@ export function VariationTerminal({
                                             >
                                                 <span>{rx.emoji}</span>
                                                 <span>{rx.count}</span>
-                                            </button>
+                                            </BareButton>
                                         ))}
                                     </div>
                                 )}
@@ -161,8 +162,8 @@ export function VariationTerminal({
 
             {/* Editorial Composer (Notion/Linear style) */}
             <div className="p-3.5 border-t border-border/60 bg-muted/10">
-                <div className="rounded-xl border border-border bg-card p-2 focus-within:border-primary/60 transition-colors">
-                    <textarea
+                <div className="card-surface-elevated rounded-xl border border-border bg-card p-2 focus-within:border-primary/60 transition-colors">
+                    <Textarea
                         value={inputText}
                         onChange={(e) => setInputText(e.target.value)}
                         onKeyDown={handleKeyDown}
@@ -172,14 +173,14 @@ export function VariationTerminal({
                     />
 
                     <div className="flex items-center justify-between pt-2 border-t border-border/40 px-1">
-                        <button
+                        <BareButton
                             type="button"
                             onClick={() => toast.info('Anexar arquivo de fatura ou packing list')}
                             className="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground p-1 rounded hover:bg-muted transition-colors cursor-pointer"
                         >
                             <Paperclip className="h-3.5 w-3.5" />
                             <span>Anexo</span>
-                        </button>
+                        </BareButton>
 
                         <Button
                             size="sm"

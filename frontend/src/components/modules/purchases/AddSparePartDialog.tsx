@@ -404,16 +404,16 @@ export function AddSparePartDialog({
                         {trigger ? (
                             trigger
                         ) : (
-                            <div className="h-6 px-2 rounded bg-white border border-slate-200 flex items-center gap-1 text-[10px] font-semibold text-slate-400 hover:text-emerald-600 hover:border-emerald-300 transition-colors cursor-pointer">
+                            <div className="h-6 px-2 rounded bg-background border border-border flex items-center gap-1 text-[10px] font-semibold text-muted-foreground hover:text-emerald-600 hover:border-emerald-300 transition-colors cursor-pointer">
                                 <Wrench className="w-3 h-3" />
                                 <span>Peças</span>
                             </div>
                         )}
                     </DialogTrigger>
                 )}
-                <DialogContent className="sm:max-w-[700px] max-h-[90vh] overflow-y-auto">
+                <DialogContent className="sm:max-w-2xl max-h-[90vh] overflow-y-auto">
                     <DialogHeader>
-                        <DialogTitle className="flex items-center gap-2 text-xl font-bold">
+                        <DialogTitle className="flex items-center gap-2 text-xl font-semibold tracking-tight">
                             <Wrench className="w-5 h-5 text-emerald-500" />
                             Peças de Reposição - {productItem.product_name}
                         </DialogTitle>
@@ -452,7 +452,7 @@ export function AddSparePartDialog({
                         </div>
 
                         {initialVoltages.map(v => (
-                            <div key={v} className="space-y-4 border p-4 rounded-lg bg-slate-50 dark:bg-zinc-900/50">
+                            <div key={v} className="space-y-4 border border-border p-4 rounded-lg bg-muted/50">
                                 <div className="flex items-center justify-between">
                                     <Label className="text-sm font-semibold">
                                         Peças {v !== 'N/A' && `- ${v}`}
@@ -574,33 +574,33 @@ export function AddSparePartDialog({
             </Dialog>
             
             <AlertDialog open={showOverflow} onOpenChange={setShowOverflow}>
-                <AlertDialogContent className="sm:max-w-[500px]">
+                <AlertDialogContent className="sm:max-w-lg">
                     <AlertDialogHeader>
                         <AlertDialogTitle className="flex items-center gap-2">
                             <Zap className="w-5 h-5 text-amber-500" />
                             Transbordo Necessário
                         </AlertDialogTitle>
-                        <AlertDialogDescription className="text-slate-600 space-y-4">
+                        <AlertDialogDescription className="text-muted-foreground space-y-4">
                             <p>
                                 A quantidade total de caixas ultrapassa o espaço disponível neste contêiner. 
                                 O sistema calculará a melhor distribuição para as caixas restantes.
                             </p>
                             
-                            <div className="bg-slate-50 border rounded-lg p-3 space-y-2">
-                                <p className="text-sm font-semibold text-slate-800 mb-2">Plano de Distribuição:</p>
+                            <div className="bg-muted/50 border border-border rounded-lg p-3 space-y-2">
+                                <p className="text-sm font-semibold text-foreground mb-2">Plano de Distribuição:</p>
                                 {distributionPlan.map((slot, i) => (
                                     <div key={i} className="flex justify-between items-center text-sm">
                                         <div className="flex items-center gap-2">
-                                            <Package className="w-4 h-4 text-slate-400" />
-                                            <span className={slot.isNew ? "text-emerald-600 font-medium" : "text-slate-700"}>
+                                            <Package className="w-4 h-4 text-muted-foreground" />
+                                            <span className={slot.isNew ? "text-emerald-600 dark:text-emerald-400 font-medium" : "text-foreground/80"}>
                                                 {slot.containerName}
                                             </span>
                                         </div>
-                                        <span className="font-semibold">{slot.quantity} cx</span>
+                                        <span className="font-semibold text-foreground">{slot.quantity} cx</span>
                                     </div>
                                 ))}
                             </div>
-                            <p className="text-sm text-slate-500">
+                            <p className="text-sm text-muted-foreground">
                                 Deseja confirmar e aplicar este plano de distribuição?
                             </p>
                         </AlertDialogDescription>

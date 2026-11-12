@@ -7,7 +7,6 @@ import {
   FileCheck,
   History,
   ListChecks,
-  Loader2,
   LockOpen,
   Plus,
   RotateCcw,
@@ -20,13 +19,15 @@ import {
 } from "lucide-react"
 import { toast } from "sonner"
 
-import { Button } from "@/components/ui/button"
+import { BareButton, Button } from "@/components/ui/button"
+import { StatusBadge } from "@/components/ui/status-badge"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from "@/components/ui/sheet"
+import { Spinner } from "@/components/ui/spinner"
 import { Switch } from "@/components/ui/switch"
 import { Textarea } from "@/components/ui/textarea"
 import { RichTextEditor } from "@/components/ui/rich-text-editor"
@@ -383,14 +384,14 @@ function EditorForm({ item, boardId, initialStatus, initialScope, allowedScopes,
   const latestBlock = activityQuery.data?.find((activity) => activity.event_type === "task_blocked")
 
   return (
-    <form onSubmit={handleSubmit} className="flex min-h-0 flex-1 flex-col bg-card">
+    <form onSubmit={handleSubmit} className="flex min-h-0 flex-1 flex-col bg-white dark:bg-[#131316]">
       {/* ── Dialog/Sheet Header: Amarelo suave quando for privada ── */}
       <div
         className={cn(
-          "shrink-0 border-b px-4 py-4 transition-colors duration-300 sm:px-6 sm:py-4.5",
+          "shrink-0 border-b px-4 py-4 transition-colors duration-300 sm:px-6",
           isPrivate
             ? "border-amber-200/90 bg-amber-100/75 dark:border-amber-900/60 dark:bg-amber-950/40"
-            : "border-border bg-muted/20",
+            : "border-zinc-200/80 dark:border-zinc-800/80 bg-zinc-50 dark:bg-[#18181b]",
         )}
       >
         <SheetHeader className="p-0">
@@ -398,7 +399,7 @@ function EditorForm({ item, boardId, initialStatus, initialScope, allowedScopes,
             <div className="min-w-0 flex-1 basis-56">
               <SheetTitle
                 className={cn(
-                  "font-display text-sm font-semibold tracking-tight truncate transition-colors",
+                  "text-sm font-semibold tracking-tight truncate transition-colors",
                   isPrivate ? "text-amber-950 dark:text-amber-100" : "text-foreground",
                 )}
               >
@@ -422,7 +423,7 @@ function EditorForm({ item, boardId, initialStatus, initialScope, allowedScopes,
                 "flex shrink-0 cursor-pointer items-center gap-2 rounded-lg border px-2.5 py-1.5 transition-colors",
                 isPrivate
                   ? "border-amber-300/90 bg-amber-50/90 text-amber-900 hover:bg-amber-100/90 dark:border-amber-800/90 dark:bg-amber-900/50 dark:text-amber-100 dark:hover:bg-amber-900/70"
-                  : "border-border bg-card text-foreground hover:bg-muted/30",
+                  : "border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-[#131316] text-foreground hover:bg-zinc-50 dark:hover:bg-[#18181b]",
               )}
             >
               <Switch
@@ -451,7 +452,7 @@ function EditorForm({ item, boardId, initialStatus, initialScope, allowedScopes,
       ) : null}
 
       {/* ── Form Body ── */}
-      <div className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain bg-card px-4 py-4 sm:px-6 sm:py-5">
+      <div className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain bg-white dark:bg-[#131316] px-4 py-4 sm:px-6 sm:py-5">
         {/* Título */}
         <div className="space-y-1.5">
           <Label htmlFor="work-title" className="text-xs font-medium text-foreground">
@@ -464,7 +465,7 @@ function EditorForm({ item, boardId, initialStatus, initialScope, allowedScopes,
             onChange={(event) => setTitle(event.target.value)}
             placeholder="Ex.: Aprovar orçamento de fornecedor"
             autoFocus
-            className="h-9 w-full rounded-lg border border-border bg-card px-3 text-sm text-foreground outline-none transition-colors focus:border-ring focus:ring-1 focus:ring-ring/30 placeholder:text-muted-foreground/50"
+            className="h-9 w-full rounded-lg border border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-[#131316] px-3 text-sm text-foreground outline-none transition-colors focus:border-ring focus:ring-1 focus:ring-ring/30 placeholder:text-muted-foreground/50"
           />
           <p className="text-[11px] text-muted-foreground">Comece com um verbo e descreva uma entrega observável.</p>
         </div>
@@ -484,11 +485,11 @@ function EditorForm({ item, boardId, initialStatus, initialScope, allowedScopes,
         </div>
 
         {item ? (
-          <section className="space-y-3 rounded-lg border border-primary/20 bg-primary/[0.025] p-3.5">
+          <section className="space-y-3 rounded-xl border border-indigo-500/20 bg-indigo-500/[0.03] p-3.5">
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div>
-                <h3 className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-foreground">
-                  <Target className="size-3.5 text-primary" /> Plano de execução
+                <h3 className="flex items-center gap-1.5 text-xs font-semibold text-foreground">
+                  <Target className="size-3.5 text-indigo-600 dark:text-indigo-400" /> Plano de execução
                 </h3>
                 <p className="mt-1 text-[11px] text-muted-foreground">O mesmo plano usado pelo Meu Dia e pelo Modo Foco.</p>
               </div>
@@ -498,18 +499,18 @@ function EditorForm({ item, boardId, initialStatus, initialScope, allowedScopes,
               <p className="text-[11px] text-muted-foreground">Carregando plano...</p>
             ) : focusPlanQuery.data ? (
               <div className="grid gap-2 sm:grid-cols-2">
-                <div className="rounded-md border border-border bg-card px-3 py-2">
-                  <p className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">Resultado esperado</p>
+                <div className="rounded-lg border border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-[#131316] px-3 py-2">
+                  <p className="text-[11px] font-medium text-muted-foreground">Resultado esperado</p>
                   <p className="mt-1 line-clamp-2 text-xs font-medium text-foreground">{focusPlanQuery.data.objective}</p>
                 </div>
-                <div className="rounded-md border border-border bg-card px-3 py-2">
-                  <p className="flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground"><ListChecks className="size-3" /> Critérios</p>
-                  <p className="mt-1 text-xs font-medium text-foreground">
+                <div className="rounded-lg border border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-[#131316] px-3 py-2">
+                  <p className="flex items-center gap-1 text-[11px] font-medium text-muted-foreground"><ListChecks className="size-3" /> Critérios</p>
+                  <p className="mt-1 text-xs font-medium font-mono tabular-nums text-foreground">
                     {focusPlanQuery.data.completion_criteria.filter((criterion) => criterion.completed).length}/{focusPlanQuery.data.completion_criteria.length} verificados
                   </p>
                 </div>
-                <div className="rounded-md border border-border bg-card px-3 py-2 sm:col-span-2">
-                  <p className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">Próxima ação</p>
+                <div className="rounded-lg border border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-[#131316] px-3 py-2 sm:col-span-2">
+                  <p className="text-[11px] font-medium text-muted-foreground">Próxima ação</p>
                   <p className="mt-1 line-clamp-2 text-xs text-foreground">{focusPlanQuery.data.next_action || "Nenhuma ação definida."}</p>
                 </div>
               </div>
@@ -629,7 +630,7 @@ function EditorForm({ item, boardId, initialStatus, initialScope, allowedScopes,
         </div>
 
         {/* Atividades Externas & Evidências */}
-        <div className="rounded-xl border border-border/80 bg-muted/20 p-3.5 space-y-3">
+        <div className="card-surface-elevated rounded-xl border border-zinc-200/80 dark:border-zinc-800/80 bg-zinc-50/70 dark:bg-[#18181b] p-3.5 space-y-3">
           <div className="flex items-center justify-between gap-3">
             <div className="space-y-0.5">
               <Label className="text-xs font-semibold text-foreground flex items-center gap-1.5">
@@ -758,7 +759,7 @@ function EditorForm({ item, boardId, initialStatus, initialScope, allowedScopes,
                   className="max-w-full px-2 py-1 text-[11px]"
                 >
                   <span className="max-w-48 truncate">{tag}</span>
-                  <button
+                  <BareButton
                     type="button"
                     onClick={() => setTags((current) => current.filter((_, currentIndex) => currentIndex !== index))}
                     disabled={isReadOnly}
@@ -766,7 +767,7 @@ function EditorForm({ item, boardId, initialStatus, initialScope, allowedScopes,
                     aria-label={`Remover etiqueta ${tag}`}
                   >
                     <X className="size-3" />
-                  </button>
+                  </BareButton>
                 </TagBadge>
               ))}
             </div>
@@ -800,7 +801,7 @@ function EditorForm({ item, boardId, initialStatus, initialScope, allowedScopes,
         </div>
 
         {/* Atribuir a mim */}
-        <label className={cn("flex items-center gap-3 rounded-lg border border-border bg-card p-3 transition-colors", !isReadOnly && "cursor-pointer hover:bg-muted/15")}>
+        <label className={cn("flex items-center gap-3 rounded-xl border border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-[#131316] p-3 transition-colors", !isReadOnly && "cursor-pointer hover:bg-zinc-50 dark:hover:bg-[#18181b]")}>
           <Checkbox checked={assignedToMe} disabled={isReadOnly} onCheckedChange={(checked) => setAssignedToMe(checked === true)} />
           <div className="min-w-0">
             <span className="block text-xs font-semibold text-foreground">Atribuir a mim</span>
@@ -810,46 +811,46 @@ function EditorForm({ item, boardId, initialStatus, initialScope, allowedScopes,
 
         {/* Distribuição para outras pessoas: somente supervisão autorizada */}
         {canAssign ? (
-          <div className="space-y-2 rounded-lg border border-border bg-card p-3">
+          <div className="card-surface-elevated space-y-2 rounded-xl border border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-[#131316] p-3">
             <div>
               <p className="text-xs font-semibold text-foreground">Distribuir para</p>
               <p className="mt-0.5 text-[11px] text-muted-foreground">Escolha uma ou mais pessoas do time para executar esta demanda.</p>
             </div>
             {assigneesQuery.isLoading ? (
-              <p className="flex items-center gap-2 text-[11px] text-muted-foreground"><Loader2 className="size-3.5 animate-spin" /> Carregando pessoas elegíveis...</p>
+              <p className="flex items-center gap-2 text-[11px] text-muted-foreground"><Spinner size="xs" variant="muted" /> Carregando pessoas elegíveis...</p>
             ) : otherAssigneeOptions.length > 0 ? (
               <div className="grid gap-2 sm:grid-cols-2">
                 {otherAssigneeOptions.map((assignee) => (
-                  <label key={assignee.id} className="flex cursor-pointer items-center gap-2 rounded-md border border-border/70 px-3 py-2 text-xs transition-colors hover:bg-muted/25">
+                  <label key={assignee.id} className="flex cursor-pointer items-center gap-2 rounded-lg border border-zinc-200/80 dark:border-zinc-800/80 bg-zinc-50/70 dark:bg-[#18181b] px-3 py-2 text-xs transition-colors hover:bg-zinc-100/70 dark:hover:bg-zinc-800/60">
                     <Checkbox
                       checked={assignedUserIds.includes(assignee.id)}
                       onCheckedChange={(checked) => setAssignedUserIds((current) => checked === true ? [...new Set([...current, assignee.id])] : current.filter((id) => id !== assignee.id))}
                     />
                     <Avatar className="size-5 shrink-0">
                       <AvatarImage src={assignee.avatar} alt={assignee.name} />
-                      <AvatarFallback className="text-[8px] font-semibold">{getInitials(assignee.name)}</AvatarFallback>
+                      <AvatarFallback className="text-[9px] font-semibold">{getInitials(assignee.name)}</AvatarFallback>
                     </Avatar>
                     <span className="min-w-0 truncate">{assignee.name}</span>
                   </label>
                 ))}
               </div>
             ) : (
-              <p className="rounded-md border border-dashed border-border p-3 text-[11px] text-muted-foreground">Nenhuma outra pessoa elegível foi encontrada para este time.</p>
+              <p className="rounded-lg border border-dashed border-zinc-200/80 dark:border-zinc-800/80 p-3 text-[11px] text-muted-foreground">Nenhuma outra pessoa elegível foi encontrada para este time.</p>
             )}
             <p className="text-[11px] text-muted-foreground">A distribuição exige autoridade de supervisão e fica registrada no histórico.</p>
           </div>
         ) : item?.assignees.some((assignee) => assignee.id !== actorId && assignee.role !== "supervisor") ? (
-          <div className="space-y-2 rounded-lg border border-border bg-muted/15 p-3">
+          <div className="card-surface-elevated space-y-2 rounded-xl border border-zinc-200/80 dark:border-zinc-800/80 bg-zinc-50/70 dark:bg-[#18181b] p-3">
             <p className="text-xs font-semibold text-foreground">Responsáveis adicionais</p>
             <div className="flex flex-wrap gap-1.5">
               {item.assignees.filter((assignee) => assignee.id !== actorId && assignee.role !== "supervisor").map((assignee) => (
-                <span key={assignee.id} className="inline-flex items-center gap-1.5 rounded-md border border-border bg-card px-2 py-1 text-[11px] text-muted-foreground">
+                <TagBadge key={assignee.id}>
                   <Avatar className="size-4 shrink-0">
                     <AvatarImage src={assignee.avatar} alt={assignee.name} />
                     <AvatarFallback className="text-[7px] font-semibold">{getInitials(assignee.name)}</AvatarFallback>
                   </Avatar>
                   {assignee.name}
-                </span>
+                </TagBadge>
               ))}
             </div>
             <p className="text-[11px] text-muted-foreground">Você pode acompanhar a demanda, mas não tem autoridade para redistribuí-la.</p>
@@ -866,7 +867,7 @@ function EditorForm({ item, boardId, initialStatus, initialScope, allowedScopes,
             onValueChange={(value) => setSupervisorId(value === "none" ? "" : value)}
             disabled={!canAssign}
           >
-            <SelectTrigger className="h-9 w-full rounded-lg border border-border bg-card px-3 text-xs text-foreground outline-none transition-colors focus:border-ring focus:ring-1 focus:ring-ring/30">
+            <SelectTrigger className="h-9 w-full rounded-lg border border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-[#131316] px-3 text-xs text-foreground outline-none transition-colors focus:border-ring focus:ring-1 focus:ring-ring/30">
               <SelectValue placeholder="Sem supervisor" />
             </SelectTrigger>
             <SelectContent>
@@ -890,10 +891,10 @@ function EditorForm({ item, boardId, initialStatus, initialScope, allowedScopes,
         {/* Bloqueio / Impedimento */}
         {item && item.status !== "done" ? (
           <div className={cn(
-            "rounded-lg border p-4 transition-colors",
+            "rounded-xl border p-4 transition-colors",
             item.status === "blocked"
-              ? "border-rose-300/80 bg-rose-50/60 dark:border-rose-900/80 dark:bg-rose-950/20"
-              : "border-border bg-card",
+              ? "border-rose-500/30 bg-rose-500/5"
+              : "border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-[#131316]",
           )}>
             {item.status === "blocked" ? (
               <div className="space-y-3">
@@ -914,7 +915,7 @@ function EditorForm({ item, boardId, initialStatus, initialScope, allowedScopes,
                   onClick={handleUnblock}
                   disabled={isReadOnly || unblockMutation.isPending}
                 >
-                  {unblockMutation.isPending ? <Loader2 className="size-3.5 animate-spin" /> : <LockOpen className="size-3.5" />}
+                  {unblockMutation.isPending ? <Spinner size="xs" variant="current" /> : <LockOpen className="size-3.5" />}
                   Desbloquear e devolver ao estado anterior
                 </Button>
               </div>
@@ -929,7 +930,7 @@ function EditorForm({ item, boardId, initialStatus, initialScope, allowedScopes,
                   disabled={isReadOnly}
                   onChange={(event) => setBlockReason(event.target.value)}
                   placeholder="Ex.: Aguardando validação do time Fiscal para emissão da nota..."
-                  className="min-h-20 w-full resize-y rounded-lg border border-border bg-card p-3 text-xs text-foreground outline-none transition-colors focus:border-ring focus:ring-1 focus:ring-ring/30 placeholder:text-muted-foreground/50"
+                  className="min-h-20 w-full resize-y rounded-lg border border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-[#131316] p-3 text-xs text-foreground outline-none transition-colors focus:border-ring focus:ring-1 focus:ring-ring/30 placeholder:text-muted-foreground/50"
                 />
                 <div className="flex justify-end gap-2">
                   <Button type="button" variant="ghost" size="sm" onClick={() => setShowBlockForm(false)} className="h-8 text-xs">
@@ -943,13 +944,13 @@ function EditorForm({ item, boardId, initialStatus, initialScope, allowedScopes,
                     disabled={isReadOnly || blockMutation.isPending}
                     className="h-8 text-xs gap-1.5 cursor-pointer"
                   >
-                    {blockMutation.isPending ? <Loader2 className="size-3.5 animate-spin" /> : <ShieldAlert className="size-3.5" />}
+                    {blockMutation.isPending ? <Spinner size="xs" variant="current" /> : <ShieldAlert className="size-3.5" />}
                     Confirmar Bloqueio
                   </Button>
                 </div>
               </div>
             ) : (
-              <button
+              <BareButton
                 type="button"
                 onClick={() => setShowBlockForm(true)}
                 disabled={isReadOnly}
@@ -960,23 +961,23 @@ function EditorForm({ item, boardId, initialStatus, initialScope, allowedScopes,
                   <span className="block text-xs font-semibold text-foreground">A demanda está impedida?</span>
                   <span className="block text-[11px] text-muted-foreground">Registre o bloqueio para que fique visível no fluxo e no painel.</span>
                 </div>
-              </button>
+              </BareButton>
             )}
           </div>
         ) : null}
 
         {/* Revisão da supervisão: decisão separada da etapa Kanban */}
         {item ? (
-          <div className="space-y-3 rounded-lg border border-border bg-card p-3.5">
+          <div className="card-surface-elevated space-y-3 rounded-xl border border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-[#131316] p-3.5">
             <div className="flex items-start justify-between gap-3">
               <div className="flex items-start gap-2">
                 <CheckCircle2 className="mt-0.5 size-4 text-primary" />
                 <div>
-                  <p className="text-xs font-bold text-foreground">Revisão da supervisão</p>
+                  <p className="text-xs font-semibold text-foreground">Revisão da supervisão</p>
                   <p className="mt-0.5 text-[11px] text-muted-foreground">Aprovação é independente da coluna do Kanban.</p>
                 </div>
               </div>
-              <span className="rounded-full border border-border bg-muted/40 px-2 py-0.5 text-[10px] font-semibold text-muted-foreground">
+              <StatusBadge size="xs" status={item.approval_state === "approved" ? "approved" : item.approval_state === "pending" ? "pending" : item.approval_state === "changes_requested" ? "changes_requested" : item.approval_state === "reopened" ? "reopened" : "not_required"}>
                 {item.approval_state === "pending"
                   ? "Aguardando"
                   : item.approval_state === "approved"
@@ -986,7 +987,7 @@ function EditorForm({ item, boardId, initialStatus, initialScope, allowedScopes,
                       : item.approval_state === "reopened"
                         ? "Reaberto"
                         : "Não solicitado"}
-              </span>
+              </StatusBadge>
             </div>
             {item.approval_reason ? <p className="text-[11px] text-muted-foreground">{item.approval_reason}</p> : null}
             <div className="flex flex-wrap gap-2">
@@ -999,7 +1000,7 @@ function EditorForm({ item, boardId, initialStatus, initialScope, allowedScopes,
                   disabled={reviewMutation.isPending}
                   className="h-8 gap-1.5 text-xs"
                 >
-                  {reviewMutation.isPending ? <Loader2 className="size-3.5 animate-spin" /> : <Send className="size-3.5" />}
+                  {reviewMutation.isPending ? <Spinner size="xs" variant="current" /> : <Send className="size-3.5" />}
                   Enviar para revisão
                 </Button>
               ) : null}
@@ -1012,7 +1013,7 @@ function EditorForm({ item, boardId, initialStatus, initialScope, allowedScopes,
                     disabled={approvalMutation.isPending}
                     className="h-8 gap-1.5 text-xs"
                   >
-                    {approvalMutation.isPending ? <Loader2 className="size-3.5 animate-spin" /> : <CheckCircle2 className="size-3.5" />}
+                    {approvalMutation.isPending ? <Spinner size="xs" variant="current" /> : <CheckCircle2 className="size-3.5" />}
                     Aprovar
                   </Button>
                   <Button
@@ -1048,14 +1049,14 @@ function EditorForm({ item, boardId, initialStatus, initialScope, allowedScopes,
 
         {/* Histórico Recente */}
         {item ? (
-          <div className="space-y-2.5 rounded-lg border border-border bg-card p-3.5">
-            <div className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-foreground">
+          <div className="card-surface-elevated space-y-2.5 rounded-xl border border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-[#131316] p-3.5">
+            <div className="flex items-center gap-1.5 text-xs font-semibold text-foreground">
               <History className="size-3.5 text-muted-foreground" /> Histórico Recente
             </div>
             {activityQuery.isLoading ? (
               <p className="text-[10px] text-muted-foreground">Carregando histórico...</p>
             ) : activityQuery.data && activityQuery.data.length > 0 ? (
-              <div className="space-y-2 border-l border-border pl-3">
+              <div className="space-y-2 border-l border-zinc-200/80 dark:border-zinc-800/80 pl-3">
                 {activityQuery.data.slice(0, 5).map((activity) => (
                   <div
                     key={activity.id}
@@ -1067,7 +1068,7 @@ function EditorForm({ item, boardId, initialStatus, initialScope, allowedScopes,
                         : activityLabel(activity.event_type)}
                     </span>
                     {activity.reason ? <span> — {activity.reason}</span> : null}
-                    <span className="mt-0.5 block font-mono text-[10px] text-muted-foreground/80">
+                    <span className="mt-0.5 block font-mono tabular-nums text-[10px] text-muted-foreground/80">
                       {new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeStyle: "short" }).format(new Date(activity.created_at))}
                     </span>
                   </div>
@@ -1081,7 +1082,7 @@ function EditorForm({ item, boardId, initialStatus, initialScope, allowedScopes,
       </div>
 
       {/* ── Footer ── */}
-      <SheetFooter className="shrink-0 flex-row flex-wrap items-center justify-between border-t border-border bg-muted/20 px-4 py-3.5 sm:px-6">
+      <SheetFooter className="shrink-0 flex-row flex-wrap items-center justify-between border-t border-zinc-200/80 dark:border-zinc-800/80 bg-zinc-50 dark:bg-[#18181b] px-4 py-3.5 sm:px-6">
         {item && !isReadOnly ? (
           <Button
             type="button"
@@ -1111,7 +1112,7 @@ function EditorForm({ item, boardId, initialStatus, initialScope, allowedScopes,
             disabled={isSaving || isReadOnly}
             className="px-3.5"
           >
-            {isSaving ? <Loader2 className="size-3.5 animate-spin" /> : null}
+            {isSaving ? <Spinner size="xs" variant="current" /> : null}
             {item ? (isReadOnly ? "Somente visualização" : "Salvar Alterações") : "Criar Tarefa"}
           </Button>
         </div>
@@ -1123,7 +1124,7 @@ function EditorForm({ item, boardId, initialStatus, initialScope, allowedScopes,
 export function WorkItemEditor({ item, boardId, initialStatus, initialScope, allowedScopes, teams, tagDefinitions = [], statusCounts, open, onOpenChange }: WorkItemEditorProps) {
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent className="w-full gap-0 p-0 sm:max-w-xl shadow-2xl border-l border-border bg-card overflow-hidden" showCloseButton>
+      <SheetContent className="w-full gap-0 p-0 sm:max-w-xl shadow-2xl border-l border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-[#131316] overflow-hidden" showCloseButton>
         <EditorForm item={item} boardId={boardId} initialStatus={initialStatus} initialScope={initialScope} allowedScopes={allowedScopes} teams={teams} tagDefinitions={tagDefinitions} statusCounts={statusCounts} supervisorsEnabled={open} onOpenChange={onOpenChange} />
       </SheetContent>
     </Sheet>

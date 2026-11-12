@@ -1,21 +1,21 @@
 "use client";
 
+import { Checkbox } from "@/components/ui/checkbox"
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import React from "react";
 import {
   ChevronDown,
   ChevronUp,
-  ChevronRight,
   Pencil,
   Trash2,
   Store,
   Plus,
 } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { BareButton, Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-import { DailyMetricsPopover } from "@/components/modules/sales/DailyMetricsPopover";
 import { DailyInputCell } from "@/components/modules/sales/DailyInputCell";
 import { DecisionTagSelector } from "@/components/modules/sales/DecisionTagSelector";
-import type { AdSpendDailyGrid, AdSpendWeeklyGrid } from "@/hooks/use-ads";
+import type { AdSpendDailyGrid, AdSpendDailySource, AdSpendWeeklyGrid } from "@/hooks/use-ads";
 import type { ProductProfileCatalogItem } from "@/hooks/use-product-profile";
 
 
@@ -26,9 +26,7 @@ import {
   formatCurrency,
   formatPct,
   formatOptionalPct,
-  getAcosDisplay,
   getRowId,
-  getDailyKey,
   formatDateLabel,
   formatMarketplaceLabel,
 } from "./ads-utils";
@@ -99,7 +97,6 @@ export const ProductRow = React.memo(function ProductRow({
     onSetAddingMktGroupId,
     onSaveDailyField,
   };
-  const isEditingMode = isDeleting;
 
   const productBudgetUsage =
     group.weekly_budget > 0
@@ -135,19 +132,17 @@ export const ProductRow = React.memo(function ProductRow({
   return (
     <div key={group.id} className="flex flex-col">
       <div
-        className="grid grid-cols-12 gap-4 p-4 items-center hover:bg-muted/40 cursor-pointer transition-colors group border-b border-border"
+        className="grid grid-cols-12 gap-4 p-4 items-center hover:bg-zinc-50/70 dark:hover:bg-zinc-900/30 cursor-pointer transition-colors group border-b border-zinc-200/80 dark:border-zinc-800/80"
         onClick={() => onToggleExpand(group.id)}
       >
         <div className="col-span-3 flex items-center gap-3 truncate">
           {isDeleting && (
-            <input
-              type="checkbox"
+            <Checkbox
               checked={group.marketplaces.every((m) =>
                 selectedForDelete.has(getRowId(m)),
               )}
-              onChange={(e) => {
-                e.stopPropagation();
-                const checked = e.target.checked;
+              onClick={(event) => event.stopPropagation()}
+              onCheckedChange={(checked) => {
                 group.marketplaces.forEach((m) => {
                   const rowId = getRowId(m);
                   if (
@@ -200,9 +195,9 @@ export const ProductRow = React.memo(function ProductRow({
             className={cn(
               "text-xs font-mono tabular-nums font-bold",
               productBudgetUsage >= 100
-                ? "text-destructive"
+                ? "text-rose-600 dark:text-rose-400"
                 : productBudgetUsage > 80
-                  ? "text-amber-500"
+                  ? "text-amber-600 dark:text-amber-400"
                   : "text-muted-foreground",
             )}
           >
@@ -215,7 +210,7 @@ export const ProductRow = React.memo(function ProductRow({
         <div className="col-span-1 text-right text-xs font-mono tabular-nums font-bold text-foreground">
           {group.total_orders}
         </div>
-        <div className="col-span-1 text-right text-xs font-mono tabular-nums font-bold text-primary">
+        <div className="col-span-1 text-right text-xs font-mono tabular-nums font-bold text-indigo-600 dark:text-indigo-400">
           {formatOptionalPct(group.weekly_acos)}
         </div>
         <div className="col-span-2 flex justify-end items-center relative pr-14">
@@ -237,13 +232,13 @@ export const ProductRow = React.memo(function ProductRow({
             <Button
               variant="ghost"
               size="icon"
-              className="h-6 w-6 opacity-0 group-hover:opacity-100 hover:bg-destructive/10 transition-opacity"
+              className="h-6 w-6 opacity-0 group-hover:opacity-100 hover:bg-rose-500/10 transition-opacity"
               onClick={(e) => {
                 e.stopPropagation();
                 void onDeleteProduct(group);
               }}
             >
-              <Trash2 className="h-3 w-3 text-destructive" />
+              <Trash2 className="h-3 w-3 text-rose-600 dark:text-rose-400" />
             </Button>
           </div>
         </div>
@@ -259,438 +254,178 @@ export const ProductRowExpanded = React.memo(function ProductRowExpanded(
 ) {
   const {
     group,
-    isExpanded,
     isDeleting,
     selectedForDelete,
     activeMarketplace,
     addingMktGroupId,
-    catalogMap,
-    mounted,
-    weekStartStr,
-    onToggleExpand,
     onSelectMarketplace,
     onToggleDeleteSelection,
-    onEditPlan,
-    onDeleteProduct,
     onDeleteSingle,
     onAddMarketplace,
     onSetAddingMktGroupId,
     onSaveDailyField,
   } = props;
 
-  const [activeDetailedDay, setActiveDetailedDay] = React.useState<
-    string | null
-  >(null);
+  const [collapsedMarketplaces, setCollapsedMarketplaces] = React.useState<Set<string>>(() => new Set());
 
   return (
-    <div className="border-t border-border bg-muted/20 p-4 sm:p-5">
-      <div className="flex flex-col gap-4 lg:flex-row">
-        {/* Left Column: Marketplaces */}
-        <div className="w-full shrink-0 lg:w-[172px]">
-          <div className="flex flex-col gap-1 w-full">
-            <div className="flex flex-col gap-1.5">
-              <div className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground mb-1 px-1">
-                Marketplaces
-              </div>
-              {group.marketplaces.map((m: any) => {
-                const mktId = m.marketplace ?? m.channel;
-                const isActive =
-                  activeMarketplace === mktId ||
-                  (group.marketplaces[0] === m && !activeMarketplace);
-                const rowId = getRowId(m);
-                const isSelected = selectedForDelete.has(rowId);
+    <div className="border-t border-border bg-background px-3 py-2 sm:px-4">
+      <div className="overflow-x-auto">
+        <Table className="w-full min-w-[980px] table-fixed border-collapse text-left text-xs">
+          <colgroup>
+            <col className="w-[140px]" />
+            <col className="w-[75px]" />
+            <col className="w-[60px]" />
+            <col className="w-[60px]" />
+            <col className="w-[90px]" />
+            <col className="w-[80px]" />
+            <col className="w-[85px]" />
+            <col className="w-[85px]" />
+            <col className="w-[85px]" />
+            <col className="w-[65px]" />
+            <col className="w-[65px]" />
+            <col className="w-[90px]" />
+          </colgroup>
+          <TableHeader>
+            <TableRow className="border-b border-border/70 text-[10px] font-medium text-muted-foreground">
+              <TableHead className="px-3 py-2">Marketplace</TableHead>
+              <TableHead className="px-3 py-2">Dia</TableHead>
+              <TableHead className="px-3 py-2">ACOS</TableHead>
+              <TableHead className="px-3 py-2">TACOS</TableHead>
+              <TableHead className="px-1 py-2">Investimento</TableHead>
+              <TableHead className="px-1 py-2">Total pedidos</TableHead>
+              <TableHead className="px-1 py-2">Despesas</TableHead>
+              <TableHead className="px-1 py-2">Itens vendidos</TableHead>
+              <TableHead className="px-1 py-2">Impressões</TableHead>
+              <TableHead className="px-1 py-2">Cliques</TableHead>
+              <TableHead className="px-1 py-2">Carrinho</TableHead>
+              <TableHead className="px-1 py-2">Pedidos Ads</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody className="divide-y divide-border/60">
+            {group.marketplaces.map((m) => {
+              const mktId = m.marketplace ?? m.channel;
+              const isActive = activeMarketplace === mktId || (group.marketplaces[0] === m && !activeMarketplace);
+              const isCollapsed = collapsedMarketplaces.has(mktId);
+              const rowId = getRowId(m);
+              const isSelected = selectedForDelete.has(rowId);
+              const visibleDayCount = isCollapsed ? 1 : m.days.length;
+              const marketplaceRowSpan = Math.max(1, visibleDayCount);
+              const addMarketplaceKey = `${group.id}:${mktId}`;
 
-                return (
-                  <div key={mktId} className="flex items-center w-full">
-                    {isDeleting && (
-                      <div className="pl-1 pr-1.5 shrink-0">
-                        <input
-                          type="checkbox"
-                          checked={isSelected}
-                          onChange={(e) => {
-                            e.stopPropagation();
-                            onToggleDeleteSelection(rowId);
-                          }}
-                          className="h-4 w-4 rounded border-border bg-background text-primary focus:ring-primary cursor-pointer"
-                        />
-                      </div>
-                    )}
-                    <div className="flex-1 min-w-0">
-                      <button
-                        type="button"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          setActiveDetailedDay(null);
-                          onSelectMarketplace(group.id, mktId);
-                        }}
-                        className={cn(
-                          "flex h-8 items-center gap-2 w-full px-2.5 text-xs rounded-lg transition-all",
-                          isActive
-                            ? "bg-card border border-border text-foreground font-semibold"
-                            : "text-muted-foreground hover:bg-card/60 hover:text-foreground font-medium"
+              const marketplaceCell = (
+                <TableCell rowSpan={marketplaceRowSpan} className="align-top border-r border-border/60 px-3 py-2">
+                  <div className="flex h-full flex-col items-start gap-2">
+                    <div>
+                      <div className="flex items-start gap-2">
+                        {isDeleting && (
+                          <Checkbox checked={isSelected} onCheckedChange={() => onToggleDeleteSelection(rowId)} aria-label={`Selecionar ${formatMarketplaceLabel(mktId)} para exclusão`} className="mt-0.5" />
                         )}
-                      >
-                        <Store className={cn("w-3.5 h-3.5 shrink-0", isActive ? "text-primary" : "text-muted-foreground")} />
-                        <span className="flex-1 text-left truncate">{formatMarketplaceLabel(mktId)}</span>
-                        <div className="shrink-0">
-                          <div
-                            role="button"
-                            tabIndex={0}
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              e.preventDefault();
-                              onDeleteSingle(m);
-                            }}
-                            onKeyDown={(e) => {
-                              if (e.key === "Enter" || e.key === " ") {
-                                e.preventDefault();
-                                e.stopPropagation();
-                                onDeleteSingle(m);
-                              }
-                            }}
-                            className="p-1 rounded-md text-muted-foreground/60 hover:text-destructive hover:bg-destructive/10 transition-colors cursor-pointer opacity-70 hover:opacity-100 flex items-center justify-center"
-                            title="Excluir Marketplace"
-                          >
-                            <Trash2 className="w-3.5 h-3.5" />
-                          </div>
-                        </div>
-                      </button>
-                    </div>
-                  </div>
-                );
-              })}
-
-              <div className="relative mt-0.5">
-                <button
-                  type="button"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    onSetAddingMktGroupId(
-                      addingMktGroupId === group.id ? null : group.id,
-                    );
-                  }}
-                  className="flex h-8 items-center gap-2 w-full px-2.5 text-xs font-medium rounded-lg border border-dashed border-border text-muted-foreground hover:text-foreground hover:border-border hover:bg-card/50 transition-colors"
-                >
-                  <Plus className="w-3.5 h-3.5 shrink-0" />
-                  <span className="flex-1 text-left truncate">Add Marketplace</span>
-                </button>
-
-                {addingMktGroupId === group.id && (
-                  <div
-                    className="absolute top-full left-0 mt-2 w-[220px] bg-popover border border-border rounded-xl shadow-xl z-50 p-2 animate-in fade-in zoom-in-95 duration-100 text-popover-foreground"
-                    onClick={(e) => e.stopPropagation()}
-                  >
-                    <div className="flex flex-col gap-1">
-                      <div className="px-2 py-1 text-[10px] font-bold uppercase text-muted-foreground tracking-wider mb-1 flex justify-between items-center border-b border-border">
-                        Escolher MKT
-                        <button
-                          className="hover:text-foreground transition-colors"
-                          onClick={() => onSetAddingMktGroupId(null)}
-                        >
-                          ✕
-                        </button>
-                      </div>
-                      {MARKETPLACE_OPTIONS.filter(
-                        (mkt) =>
-                          !group.marketplaces.some(
-                            (m: any) =>
-                              (m.marketplace ?? m.channel) === mkt.value,
-                          ),
-                      ).map((mkt) => (
-                        <button
-                          key={mkt.value}
+                        <BareButton
+                          type="button"
+                          aria-expanded={!isCollapsed}
                           onClick={() => {
-                            void onAddMarketplace(group, mkt.value);
-                            onSetAddingMktGroupId(null);
+                            setCollapsedMarketplaces((previous) => {
+                              const next = new Set(previous);
+                              if (next.has(mktId)) next.delete(mktId);
+                              else next.add(mktId);
+                              return next;
+                            });
+                            onSelectMarketplace(group.id, mktId);
                           }}
-                          className="text-left px-2.5 py-1.5 text-xs font-medium text-popover-foreground hover:bg-muted hover:text-primary rounded-lg transition-colors"
+                          className={cn("flex min-w-0 items-center gap-1.5 text-left font-semibold transition-colors hover:text-foreground", isActive ? "text-foreground" : "text-muted-foreground")}
                         >
-                          {mkt.label}
-                        </button>
-                      ))}
+                          <Store className="size-3.5 shrink-0 text-muted-foreground" />
+                          <span className="truncate">{formatMarketplaceLabel(mktId)}</span>
+                          <ChevronDown className={cn("size-3 shrink-0 text-muted-foreground transition-transform", !isCollapsed && "rotate-180")} />
+                        </BareButton>
+                        <BareButton type="button" onClick={() => onDeleteSingle(m)} aria-label={`Excluir marketplace ${formatMarketplaceLabel(mktId)}`} title="Excluir Marketplace" className="ml-auto shrink-0 rounded p-1 text-muted-foreground/70 transition-colors hover:bg-rose-500/10 hover:text-rose-600 dark:hover:text-rose-400">
+                          <Trash2 className="size-3.5" />
+                        </BareButton>
+                      </div>
+                    </div>
+                    <div>
+                      <BareButton type="button" onClick={() => onSetAddingMktGroupId(addingMktGroupId === addMarketplaceKey ? null : addMarketplaceKey)} className="inline-flex h-7 items-center gap-1.5 whitespace-nowrap rounded-md px-1.5 text-[10px] font-medium text-muted-foreground transition-colors hover:bg-muted/40 hover:text-foreground">
+                        <Plus className="size-3.5" />
+                        <span>Adicionar marketplace</span>
+                      </BareButton>
+                      {addingMktGroupId === addMarketplaceKey && (
+                        <div className="mt-1 rounded-lg border border-border bg-popover p-1.5 text-popover-foreground shadow-sm" onClick={(event) => event.stopPropagation()}>
+                          <div className="mb-1 flex items-center justify-between border-b border-border px-1.5 py-1 text-[10px] font-medium text-muted-foreground">
+                            Escolher canal
+                            <BareButton type="button" className="hover:text-foreground" onClick={() => onSetAddingMktGroupId(null)}>×</BareButton>
+                          </div>
+                          <div className="flex flex-col gap-0.5">
+                            {MARKETPLACE_OPTIONS.filter((option) => !group.marketplaces.some((marketplace) => (marketplace.marketplace ?? marketplace.channel) === option.value)).map((option) => (
+                              <BareButton key={option.value} type="button" onClick={() => { void onAddMarketplace(group, option.value); onSetAddingMktGroupId(null); }} className="rounded-md px-1.5 py-1 text-left text-[10px] transition-colors hover:bg-muted">
+                                {option.label}
+                              </BareButton>
+                            ))}
+                          </div>
+                        </div>
+                      )}
                     </div>
                   </div>
-                )}
-              </div>
-            </div>
-          </div>
-        </div>
+                </TableCell>
+              );
 
-        {/* Right Column: Weekly Data */}
-        <div className="min-w-0 flex-1">
-          {group.marketplaces.map((m: any) => {
-            const mktId = m.marketplace ?? m.channel;
-            const isActive =
-              activeMarketplace === mktId ||
-              (group.marketplaces[0] === m && !activeMarketplace);
+              if (isCollapsed || m.days.length === 0) {
+                return (
+                  <TableRow key={mktId} className="hover:bg-muted/20">
+                    {marketplaceCell}
+                    <TableCell colSpan={11} className="px-3 py-2 text-muted-foreground">{m.days.length} dias recolhidos</TableCell>
+                  </TableRow>
+                );
+              }
 
-            if (!isActive) return null;
-
-            return (
-              <div key={mktId} className="flex flex-col gap-3">
-                {/* The 7 Day Cards */}
-                <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-7">
-                  {m.days.map((day: any, i: number) => {
-                    const isDayActive = activeDetailedDay === day.date;
-                    const totalUnits = Number(day.total_items || 0);
-                    const adsUnits = Number(day.items_sold || 0);
-                    const totalOrders = Number(day.total_orders || 0);
-                    const adsOrders = Number(day.orders_with_ads || 0);
-
-                    const hasMoreAdsOrders = (() => {
-                      if (totalUnits > 0 && adsUnits > 0) {
-                        return adsUnits > totalUnits;
-                      }
-                      if (adsOrders > 0 && totalOrders > 0 && adsOrders !== adsUnits) {
-                        return adsOrders > totalOrders;
-                      }
-                      if (totalUnits === 0 && totalOrders > 0 && adsOrders > totalOrders && adsUnits === 0) {
-                        return true;
-                      }
-                      return false;
-                    })();
-
-                    return (
-                      <div
-                        key={day.date}
-                        onClick={() =>
-                          setActiveDetailedDay(isDayActive ? null : day.date)
-                        }
-                        className={cn(
-                          "flex min-w-0 flex-col items-center justify-between rounded-xl p-2.5 text-center transition-all cursor-pointer select-none h-32 group",
-                          isDayActive
-                            ? hasMoreAdsOrders
-                              ? "bg-card border-2 border-destructive ring-2 ring-destructive/15"
-                              : "bg-card border-2 border-primary ring-2 ring-primary/15"
-                            : hasMoreAdsOrders
-                              ? "bg-card border border-destructive/40 hover:border-destructive/70"
-                              : "bg-card border border-border hover:border-border hover:bg-card/90"
-                        )}
-                      >
-                        <div className="flex items-center gap-1.5">
-                          <span
-                            className={cn(
-                              "text-[10px] font-bold uppercase tracking-wider",
-                              isDayActive
-                                ? hasMoreAdsOrders
-                                  ? "text-destructive"
-                                  : "text-primary"
-                                : "text-muted-foreground"
-                            )}
-                          >
-                            {DAYS_SHORT[i]}
-                          </span>
-                          <span
-                            className={cn(
-                              "text-[11px] font-mono font-bold",
-                              hasMoreAdsOrders ? "text-destructive" : "text-foreground"
-                            )}
-                          >
-                            {formatDateLabel(day.date)}
-                          </span>
-                        </div>
-
-                        <div className="w-full border-t border-border my-1.5 shrink-0" />
-
-                        <div className="grid grid-cols-2 w-full gap-1.5">
-                          <div className="flex flex-col items-center bg-muted/40 dark:bg-muted/20 rounded-md py-1 px-1">
-                            <span className="text-[9px] font-bold uppercase tracking-wider text-muted-foreground/80">
-                              ACOS
-                            </span>
-                            <span
-                              className={cn(
-                                "text-[11px] font-mono font-bold tracking-tight mt-0.5",
-                                isDayActive
-                                  ? "text-primary"
-                                  : "text-foreground/90"
-                              )}
-                            >
-                              {formatOptionalPct(day.acos) || "--"}
-                            </span>
-                          </div>
-                          <div className="flex flex-col items-center bg-muted/40 dark:bg-muted/20 rounded-md py-1 px-1">
-                            <span className="text-[9px] font-bold uppercase tracking-wider text-muted-foreground/80">
-                              TACOS
-                            </span>
-                            <span
-                              className={cn(
-                                "text-[11px] font-mono font-bold tracking-tight mt-0.5",
-                                isDayActive
-                                  ? "text-emerald-600 dark:text-emerald-400"
-                                  : "text-foreground/90"
-                              )}
-                            >
-                              {formatOptionalPct(day.tacos) || "--"}
-                            </span>
-                          </div>
-                        </div>
-
-                        <div className="w-full border-t border-border my-1.5 shrink-0" />
-
-                        <div className="flex items-center justify-center">
-                          <span
-                            className={cn(
-                              "text-[10px] font-semibold transition-colors flex items-center gap-1",
-                              isDayActive
-                                ? "text-primary font-bold"
-                                : "text-muted-foreground group-hover:text-foreground"
-                            )}
-                          >
-                            {isDayActive ? "Ocultar" : "Detalhamento"}
-                            <ChevronDown
-                              className={cn(
-                                "w-3 h-3 transition-transform duration-200",
-                                isDayActive && "rotate-180 text-primary"
-                              )}
+              return (
+                <React.Fragment key={mktId}>
+                  {m.days.map((day: AdSpendDailyGrid, dayIndex: number) => {
+                    const sources = day.sources?.length ? day.sources : [{ ...day, product_sku: m.product_sku }];
+                    const renderEditableMetric = (field: Exclude<keyof AdSpendDailySource, "product_sku">, label: string, type: "spent" | "orders") => (
+                      <div className="flex min-w-0 flex-col gap-1">
+                        {sources.map((source) => (
+                          <div key={`${source.product_sku}-${field}`} className="min-w-0">
+                            {sources.length > 1 && <span className="mb-0.5 block truncate text-[9px] leading-3 text-muted-foreground">{source.product_sku}</span>}
+                            <DailyInputCell
+                              compact
+                              serverValue={source[field]}
+                              type={type}
+                              label={label}
+                              step={type === "orders" ? "1" : "0.01"}
+                              title={`${label} · SKU ${source.product_sku} · clique para editar`}
+                              onCommit={(value) => onSaveDailyField({ ...m, product_sku: source.product_sku }, day.date, field, value)}
                             />
-                          </span>
-                        </div>
+                          </div>
+                        ))}
                       </div>
+                    );
+                    return (
+                      <React.Fragment key={day.date}>
+                        <TableRow className="transition-colors hover:bg-muted/25">
+                          {dayIndex === 0 && marketplaceCell}
+                          <TableCell className="border-r border-border/40 px-3 py-2 font-medium text-foreground">{DAYS_SHORT[dayIndex]} <span className="ml-1 font-mono text-[11px] font-normal tabular-nums text-muted-foreground">{formatDateLabel(day.date)}</span></TableCell>
+                          <TableCell className="border-r border-border/40 px-3 py-2 font-mono tabular-nums text-foreground">{formatOptionalPct(day.acos) || "--"}</TableCell>
+                          <TableCell className="border-r border-border/40 px-3 py-2 font-mono tabular-nums text-foreground">{formatOptionalPct(day.tacos) || "--"}</TableCell>
+                          <TableCell className="border-r border-border/40 px-1 py-1">{renderEditableMetric("budget", "Investimento", "spent")}</TableCell>
+                          <TableCell className="border-r border-border/40 px-1 py-1">{renderEditableMetric("total_orders", "Total pedidos", "orders")}</TableCell>
+                          <TableCell className="border-r border-border/40 px-1 py-1">{renderEditableMetric("spent", "Despesas", "spent")}</TableCell>
+                          <TableCell className="border-r border-border/40 px-1 py-1">{renderEditableMetric("items_sold", "Itens vendidos", "orders")}</TableCell>
+                          <TableCell className="border-r border-border/40 px-1 py-1">{renderEditableMetric("impressions", "Impressões", "orders")}</TableCell>
+                          <TableCell className="border-r border-border/40 px-1 py-1">{renderEditableMetric("clicks", "Cliques", "orders")}</TableCell>
+                          <TableCell className="border-r border-border/40 px-1 py-1">{renderEditableMetric("add_to_cart", "Carrinho", "orders")}</TableCell>
+                          <TableCell className="px-1 py-1">{renderEditableMetric("orders_with_ads", "Pedidos Ads", "orders")}</TableCell>
+                        </TableRow>
+                      </React.Fragment>
                     );
                   })}
-                </div>
-
-                {/* Detailed Pane */}
-                {activeDetailedDay &&
-                  m.days.find((d: any) => d.date === activeDetailedDay) &&
-                  (() => {
-                    const activeDay = m.days.find(
-                      (d: any) => d.date === activeDetailedDay,
-                    );
-                    const dayIndex = m.days.findIndex(
-                      (d: any) => d.date === activeDetailedDay,
-                    );
-                    return (
-                      <section className="bg-card rounded-xl border border-border p-4 sm:p-5 mt-1 animate-in fade-in slide-in-from-top-2">
-                        <div className="flex justify-between items-center mb-4 pb-2 border-b border-border">
-                          <div className="flex items-center gap-2">
-                            <span className="w-2 h-2 rounded-full bg-primary animate-pulse" />
-                            <h2 className="text-xs font-bold uppercase tracking-wider text-foreground">
-                              Detalhamento Diário — {DAYS_SHORT[dayIndex]} (
-                              {formatDateLabel(activeDay.date)})
-                            </h2>
-                          </div>
-                          <button
-                            type="button"
-                            onClick={() => setActiveDetailedDay(null)}
-                            className="h-7 px-2.5 text-xs font-medium text-muted-foreground hover:text-foreground transition-colors cursor-pointer rounded-md hover:bg-muted/50 inline-flex items-center"
-                          >
-                            Fechar
-                          </button>
-                        </div>
-                        <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-2.5 sm:gap-3">
-                          <DailyInputCell
-                            key={`${mktId}-${activeDay.date}-budget`}
-                            serverValue={activeDay.budget}
-                            type="spent"
-                            label="Investimento"
-                            onCommit={(v) =>
-                              onSaveDailyField(m, activeDay.date, "budget", v)
-                            }
-                          />
-                          <DailyInputCell
-                            key={`${mktId}-${activeDay.date}-total_orders`}
-                            serverValue={activeDay.total_orders}
-                            type="orders"
-                            label="Total Pedidos"
-                            step="1"
-                            onCommit={(v) =>
-                              onSaveDailyField(
-                                m,
-                                activeDay.date,
-                                "total_orders",
-                                v,
-                              )
-                            }
-                          />
-                          <DailyInputCell
-                            key={`${mktId}-${activeDay.date}-spent`}
-                            serverValue={activeDay.spent}
-                            type="spent"
-                            label="Despesas"
-                            onCommit={(v) =>
-                              onSaveDailyField(m, activeDay.date, "spent", v)
-                            }
-                          />
-                          <DailyInputCell
-                            key={`${mktId}-${activeDay.date}-items_sold`}
-                            serverValue={activeDay.items_sold}
-                            type="orders"
-                            label="Itens Vendidos"
-                            step="1"
-                            onCommit={(v) =>
-                              onSaveDailyField(
-                                m,
-                                activeDay.date,
-                                "items_sold",
-                                v,
-                              )
-                            }
-                          />
-                          <DailyInputCell
-                            key={`${mktId}-${activeDay.date}-impressions`}
-                            serverValue={activeDay.impressions}
-                            type="orders"
-                            label="Impressões"
-                            step="1"
-                            onCommit={(v) =>
-                              onSaveDailyField(
-                                m,
-                                activeDay.date,
-                                "impressions",
-                                v,
-                              )
-                            }
-                          />
-                          <DailyInputCell
-                            key={`${mktId}-${activeDay.date}-clicks`}
-                            serverValue={activeDay.clicks}
-                            type="orders"
-                            label="Cliques"
-                            step="1"
-                            onCommit={(v) =>
-                              onSaveDailyField(m, activeDay.date, "clicks", v)
-                            }
-                          />
-                          <DailyInputCell
-                            key={`${mktId}-${activeDay.date}-add_to_cart`}
-                            serverValue={activeDay.add_to_cart}
-                            type="orders"
-                            label="Carrinho"
-                            step="1"
-                            onCommit={(v) =>
-                              onSaveDailyField(
-                                m,
-                                activeDay.date,
-                                "add_to_cart",
-                                v,
-                              )
-                            }
-                          />
-                          <DailyInputCell
-                            key={`${mktId}-${activeDay.date}-orders_with_ads`}
-                            serverValue={activeDay.orders_with_ads}
-                            type="orders"
-                            label="Pedidos Ads"
-                            step="1"
-                            onCommit={(v) =>
-                              onSaveDailyField(
-                                m,
-                                activeDay.date,
-                                "orders_with_ads",
-                                v,
-                              )
-                            }
-                          />
-                        </div>
-                      </section>
-                    );
-                  })()}
-              </div>
-            );
-          })}
-        </div>
+                </React.Fragment>
+              );
+            })}
+          </TableBody>
+        </Table>
       </div>
+
     </div>
   );
 });

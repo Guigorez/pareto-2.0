@@ -8,10 +8,11 @@ import {
     DialogTitle,
     DialogDescription,
 } from '@/components/ui/dialog';
-import { Button } from '@/components/ui/button';
+import { BareButton, Button } from "@/components/ui/button";
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { SegmentedControl } from '@/components/ui/segmented-control';
 import { Badge } from '@/components/ui/badge';
 import {
     FileSpreadsheet,
@@ -1054,7 +1055,7 @@ export function DocumentPreviewModal({
 
     return (
         <Dialog open={isOpen} onOpenChange={open => !open && onClose()}>
-            <DialogContent className="max-w-screen-2xl sm:max-w-screen-2xl w-full h-[92vh] max-h-[960px] p-0 sm:p-0 gap-0 flex flex-col overflow-hidden bg-slate-100 dark:bg-zinc-950 border-border">
+            <DialogContent className="max-w-screen-2xl sm:max-w-screen-2xl w-full h-[92vh] max-h-[960px] p-0 sm:p-0 gap-0 flex flex-col overflow-hidden bg-zinc-100 dark:bg-zinc-950 border-border">
                 {/* ── 1. Top Bar / Modal Header ── */}
                 <div className="flex items-center justify-between px-6 py-3.5 pr-14 border-b bg-card shrink-0 gap-4">
                     <div className="flex items-center gap-3">
@@ -1072,7 +1073,7 @@ export function DocumentPreviewModal({
                         </div>
                         <div>
                             <div className="flex items-center gap-2">
-                                <DialogTitle className="text-base font-bold text-foreground">
+                                <DialogTitle className="text-base font-semibold tracking-tight text-foreground">
                                     Studio de Documentos: {docType === 'mold' ? 'Proforma Mold (Molde)' : 'Proforma Invoice (PI)'}
                                 </DialogTitle>
                                 <Badge
@@ -1096,44 +1097,22 @@ export function DocumentPreviewModal({
                     {/* View Controls & Action Button */}
                     <div className="flex items-center gap-2.5">
                         {/* View Mode Toggle */}
-                        <div className="hidden md:flex items-center bg-muted p-0.5 rounded-lg border text-xs">
-                            <button
-                                type="button"
-                                onClick={() => setViewMode('split')}
-                                className={cn(
-                                    "px-2.5 py-1 rounded-md font-medium transition-colors flex items-center gap-1.5",
-                                    viewMode === 'split' ? "bg-card text-foreground shadow-xs" : "text-muted-foreground hover:text-foreground"
-                                )}
-                            >
-                                <span className={cn(
-                                    "w-2 h-2 rounded-full",
-                                    docType === 'mold' ? "bg-purple-500" : "bg-blue-500"
-                                )} />
-                                Dividido
-                            </button>
-                            <button
-                                type="button"
-                                onClick={() => setViewMode('preview')}
-                                className={cn(
-                                    "px-2.5 py-1 rounded-md font-medium transition-colors flex items-center gap-1.5",
-                                    viewMode === 'preview' ? "bg-card text-foreground shadow-xs" : "text-muted-foreground hover:text-foreground"
-                                )}
-                            >
-                                <Eye className="w-3.5 h-3.5" />
-                                Somente Folha
-                            </button>
-                            <button
-                                type="button"
-                                onClick={() => setViewMode('edit')}
-                                className={cn(
-                                    "px-2.5 py-1 rounded-md font-medium transition-colors flex items-center gap-1.5",
-                                    viewMode === 'edit' ? "bg-card text-foreground shadow-xs" : "text-muted-foreground hover:text-foreground"
-                                )}
-                            >
-                                <Edit3 className="w-3.5 h-3.5" />
-                                Somente Edição
-                            </button>
-                        </div>
+                        <SegmentedControl<'split' | 'preview' | 'edit'>
+                            size="xs"
+                            aria-label="Modo de visualização do documento"
+                            value={viewMode}
+                            onChange={setViewMode}
+                            className="hidden md:inline-flex"
+                            items={[
+                                {
+                                    id: 'split',
+                                    label: 'Dividido',
+                                    icon: () => <span className={cn("size-2 rounded-full", docType === 'mold' ? "bg-purple-500" : "bg-blue-500")} />,
+                                },
+                                { id: 'preview', label: 'Somente Folha', icon: Eye },
+                                { id: 'edit', label: 'Somente Edição', icon: Edit3 },
+                            ]}
+                        />
 
                         {/* Save Changes Button */}
                         <Button
@@ -1183,7 +1162,7 @@ export function DocumentPreviewModal({
                             {/* Tabs Navigation */}
                             <div className="p-3 border-b bg-muted/40 shrink-0">
                                 <div className="grid grid-cols-4 gap-1 bg-muted p-1 rounded-lg text-xs">
-                                    <button
+                                    <BareButton
                                         type="button"
                                         onClick={() => setActiveTab('buyer')}
                                         className={cn(
@@ -1193,8 +1172,8 @@ export function DocumentPreviewModal({
                                     >
                                         <Building2 className="w-3.5 h-3.5 mb-1" />
                                         <span>Comprador</span>
-                                    </button>
-                                    <button
+                                    </BareButton>
+                                    <BareButton
                                         type="button"
                                         onClick={() => setActiveTab('shipping')}
                                         className={cn(
@@ -1204,8 +1183,8 @@ export function DocumentPreviewModal({
                                     >
                                         <Truck className="w-3.5 h-3.5 mb-1" />
                                         <span>{docType === 'mold' ? 'Termos/Emenda' : 'Envio/Termos'}</span>
-                                    </button>
-                                    <button
+                                    </BareButton>
+                                    <BareButton
                                         type="button"
                                         onClick={() => setActiveTab('factory')}
                                         className={cn(
@@ -1215,8 +1194,8 @@ export function DocumentPreviewModal({
                                     >
                                         <CreditCard className="w-3.5 h-3.5 mb-1" />
                                         <span>{docType === 'mold' ? 'Molde/Banco' : 'Fábrica/Banco'}</span>
-                                    </button>
-                                    <button
+                                    </BareButton>
+                                    <BareButton
                                         type="button"
                                         onClick={() => setActiveTab('items')}
                                         className={cn(
@@ -1226,7 +1205,7 @@ export function DocumentPreviewModal({
                                     >
                                         <Package className="w-3.5 h-3.5 mb-1" />
                                         <span>{docType === 'mold' ? `Moldes (${moldItems.length})` : `Itens (${items.length})`}</span>
-                                    </button>
+                                    </BareButton>
                                 </div>
                             </div>
 
@@ -1356,7 +1335,7 @@ export function DocumentPreviewModal({
 
                     {/* RIGHT PANEL: Live Sheet Preview (Folha de PI Estilizada) */}
                     {(viewMode === 'split' || viewMode === 'preview') && (
-                        <div className="flex-1 min-w-0 overflow-y-auto p-4 md:p-6 lg:p-8 bg-slate-200/60 dark:bg-zinc-900 flex justify-center items-start">
+                        <div className="flex-1 min-w-0 overflow-y-auto p-4 md:p-6 lg:p-8 bg-zinc-200/60 dark:bg-zinc-900 flex justify-center items-start">
                             {docType === 'mold' ? (
                                 /* Dedicated Mold Sheet Canvas (Matching factory invoice standard) */
                                 <MoldSheet

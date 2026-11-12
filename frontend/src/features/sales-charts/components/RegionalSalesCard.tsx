@@ -1,7 +1,9 @@
 'use client';
 
 import React, { useState } from 'react';
-import { Loader2, MapPin } from 'lucide-react';
+import { MapPin } from 'lucide-react';
+import { SegmentedControl } from '@/components/ui/segmented-control';
+import { Spinner } from '@/components/ui/spinner';
 import { StateSalesMetric, RegionSalesMetric, SalesMetricType } from '../types';
 import { BrazilResponsiveCanvasMap } from './BrazilResponsiveCanvasMap';
 import { formatCurrency, cn } from '@/lib/utils';
@@ -28,70 +30,44 @@ export function RegionalSalesCard({
   const [hoveredRegion, setHoveredRegion] = useState<string | null>(null);
 
   return (
-    <div className="flex flex-col border border-border rounded-lg bg-card overflow-hidden shadow-2xs relative">
+    <div className="flex flex-col border border-zinc-200/80 dark:border-zinc-800/80 rounded-xl bg-white dark:bg-[#131316] overflow-hidden shadow-xs relative">
       {/* Updating indicator */}
       {isUpdating && (
-        <div className="absolute top-0 inset-x-0 h-0.5 bg-primary/20 overflow-hidden pointer-events-none z-10">
-          <div className="w-full h-full bg-gradient-to-r from-transparent via-primary to-transparent animate-shimmer" />
+        <div className="absolute top-0 inset-x-0 h-0.5 bg-indigo-500/15 overflow-hidden pointer-events-none z-10">
+          <div className="w-full h-full bg-gradient-to-r from-transparent via-indigo-500 to-transparent animate-shimmer" />
         </div>
       )}
 
       {/* Header Bar */}
-      <div className="px-4 py-3 sm:px-6 sm:py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-border bg-muted/20">
+      <div className="px-4 py-3 sm:px-6 sm:py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-zinc-200/80 dark:border-zinc-800/80 bg-zinc-50/50 dark:bg-zinc-900/30">
         <div>
           <div className="flex items-center gap-2">
-            <MapPin className="w-4 h-4 text-primary" />
-            <h3 className="text-sm sm:text-base font-semibold text-foreground tracking-tight font-display">
+            <MapPin className="w-4 h-4 text-muted-foreground" />
+            <h3 className="text-sm sm:text-base font-semibold text-foreground tracking-tight">
               Vendas por Região & Estados
             </h3>
             {isUpdating && (
-              <Loader2 className="w-3.5 h-3.5 animate-spin text-primary opacity-80" />
+              <Spinner size="xs" variant="primary" />
             )}
           </div>
-          <p className="text-xs text-muted-foreground mt-0.5 font-mono">
+          <p className="text-xs text-muted-foreground mt-0.5">
             Malha territorial oficial do IBGE com projeção proporcional e densidade de vendas
           </p>
         </div>
 
-        {/* Metric Selector Pills (Pareto segmented buttons style) */}
-        <div className="inline-flex items-center p-0.5 bg-muted/60 border border-border rounded-lg self-start sm:self-auto">
-          <button
-            type="button"
-            onClick={() => onChangeMetric('revenue')}
-            className={cn(
-              'px-2.5 py-1 text-xs font-medium rounded-md transition-colors',
-              selectedMetric === 'revenue'
-                ? 'bg-background text-foreground shadow-2xs font-semibold'
-                : 'text-muted-foreground hover:text-foreground'
-            )}
-          >
-            Faturamento
-          </button>
-          <button
-            type="button"
-            onClick={() => onChangeMetric('orders')}
-            className={cn(
-              'px-2.5 py-1 text-xs font-medium rounded-md transition-colors',
-              selectedMetric === 'orders'
-                ? 'bg-background text-foreground shadow-2xs font-semibold'
-                : 'text-muted-foreground hover:text-foreground'
-            )}
-          >
-            Pedidos
-          </button>
-          <button
-            type="button"
-            onClick={() => onChangeMetric('ticket')}
-            className={cn(
-              'px-2.5 py-1 text-xs font-medium rounded-md transition-colors',
-              selectedMetric === 'ticket'
-                ? 'bg-background text-foreground shadow-2xs font-semibold'
-                : 'text-muted-foreground hover:text-foreground'
-            )}
-          >
-            Ticket Médio
-          </button>
-        </div>
+        {/* Metric Selector Pills (MoleUI SegmentedControl) */}
+        <SegmentedControl
+          size="sm"
+          layoutId="regional-metric-toggle"
+          items={[
+            { id: 'revenue', label: 'Faturamento' },
+            { id: 'orders', label: 'Pedidos' },
+            { id: 'ticket', label: 'Ticket Médio' },
+          ]}
+          value={selectedMetric}
+          onChange={onChangeMetric}
+          className="self-start sm:self-auto"
+        />
       </div>
 
       {/* Content: Map & Regional Breakdown */}
@@ -109,8 +85,8 @@ export function RegionalSalesCard({
 
         {/* Right: Regional Summary List */}
         <div className="lg:col-span-5 flex flex-col gap-4 min-w-0">
-          <div className="flex items-center justify-between pb-2 border-b border-border">
-            <span className="text-xs font-semibold text-foreground uppercase tracking-wider">
+          <div className="flex items-center justify-between pb-2 border-b border-zinc-200/80 dark:border-zinc-800/80">
+            <span className="text-xs font-semibold text-foreground">
               Participação Regional
             </span>
             <span className="text-[11px] text-muted-foreground font-mono">
@@ -127,10 +103,10 @@ export function RegionalSalesCard({
                   onMouseEnter={() => setHoveredRegion(region.regionName)}
                   onMouseLeave={() => setHoveredRegion(null)}
                   className={cn(
-                    'p-2.5 rounded-lg border transition-all cursor-pointer',
+                    'p-2.5 rounded-xl border transition-all cursor-pointer',
                     isHovered
-                      ? 'bg-muted/70 border-primary/40 shadow-xs'
-                      : 'bg-muted/20 border-border/60 hover:bg-muted/40 hover:border-border'
+                      ? 'bg-zinc-100/80 dark:bg-zinc-900/70 border-indigo-500/40 shadow-xs'
+                      : 'bg-zinc-50/60 dark:bg-[#18181b] border-zinc-200/80 dark:border-zinc-800/80 hover:bg-zinc-100/60 dark:hover:bg-zinc-900/50 hover:border-zinc-300/80 dark:hover:border-zinc-700/80'
                   )}
                 >
                   <div className="flex items-center justify-between text-xs">
@@ -143,7 +119,7 @@ export function RegionalSalesCard({
                         {region.regionName}
                       </span>
                     </div>
-                    <div className="flex items-center gap-2 font-mono">
+                    <div className="flex items-center gap-2 font-mono tabular-nums">
                       <span className="font-semibold text-foreground">
                         {selectedMetric === 'revenue'
                           ? formatCurrency(region.revenue)
@@ -158,7 +134,7 @@ export function RegionalSalesCard({
                   </div>
 
                   {/* Progress bar */}
-                  <div className="w-full h-1.5 bg-muted rounded-full mt-2 overflow-hidden">
+                  <div className="w-full h-1.5 bg-zinc-200/70 dark:bg-zinc-800 rounded-full mt-2 overflow-hidden">
                     <div
                       className="h-full rounded-full transition-all duration-500"
                       style={{
@@ -168,7 +144,7 @@ export function RegionalSalesCard({
                     />
                   </div>
 
-                  <div className="flex items-center justify-between text-[11px] text-muted-foreground mt-1.5">
+                  <div className="flex items-center justify-between text-[11px] text-muted-foreground tabular-nums mt-1.5">
                     <span>{region.orders.toLocaleString('pt-BR')} pedidos</span>
                     <span>Ticket Médio: {formatCurrency(region.avgTicket)}</span>
                   </div>

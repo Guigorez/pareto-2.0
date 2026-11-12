@@ -1,5 +1,6 @@
 'use client';
 
+import { Input } from "@/components/ui/input"
 import React, { useState } from 'react';
 import {
     Check,
@@ -14,7 +15,7 @@ import {
     REAL_OPERATION_CONTEXT,
 } from '../mock-data';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
-import { Button } from '@/components/ui/button';
+import { BareButton, Button } from "@/components/ui/button";
 import { cn } from '@/lib/utils';
 import { toast } from 'sonner';
 
@@ -108,10 +109,10 @@ export function VariationAppleMessenger({
                                 {/* High contrast bubble */}
                                 <div
                                     className={cn(
-                                        "relative px-4 py-2.5 rounded-[18px] text-xs leading-relaxed transition-all shadow-xs",
+                                        "relative px-4 py-2.5 rounded-2xl text-xs leading-relaxed transition-all shadow-xs",
                                         isMe
-                                            ? "bg-gradient-to-b from-blue-500 to-blue-600 text-white rounded-br-[4px]"
-                                            : "bg-white dark:bg-zinc-800 text-zinc-900 dark:text-zinc-100 border border-slate-200/80 dark:border-zinc-700/80 rounded-bl-[4px]"
+                                            ? "bg-gradient-to-b from-blue-500 to-blue-600 text-white rounded-br-sm"
+                                            : "bg-white dark:bg-zinc-800 text-zinc-900 dark:text-zinc-100 border border-zinc-200/80 dark:border-zinc-700/80 rounded-bl-sm"
                                     )}
                                 >
                                     <p className="whitespace-pre-wrap break-words pr-1.5">{msg.content}</p>
@@ -123,7 +124,7 @@ export function VariationAppleMessenger({
                                                 "mt-2 flex items-center justify-between p-2 rounded-xl border text-xs",
                                                 isMe
                                                     ? "bg-white/15 border-white/25 text-white"
-                                                    : "bg-slate-50 dark:bg-zinc-900 border-slate-200 dark:border-zinc-700 text-foreground"
+                                                    : "bg-zinc-50 dark:bg-zinc-900 border-zinc-200 dark:border-zinc-700 text-foreground"
                                             )}
                                         >
                                             <div className="flex items-center gap-2 min-w-0">
@@ -161,7 +162,7 @@ export function VariationAppleMessenger({
                                 {msg.reactions && msg.reactions.length > 0 && (
                                     <div className={cn("flex items-center gap-1 px-1", isMe && "justify-end")}>
                                         {msg.reactions.map((rx, idx) => (
-                                            <button
+                                            <BareButton
                                                 key={idx}
                                                 onClick={() => onReact(msg.id, rx.emoji)}
                                                 className={cn(
@@ -171,7 +172,7 @@ export function VariationAppleMessenger({
                                             >
                                                 <span>{rx.emoji}</span>
                                                 <span>{rx.count}</span>
-                                            </button>
+                                            </BareButton>
                                         ))}
                                     </div>
                                 )}
@@ -183,16 +184,16 @@ export function VariationAppleMessenger({
 
             {/* Input Capsule Bar */}
             <div className="p-3 border-t border-border/40 bg-white/80 dark:bg-zinc-900/80 backdrop-blur-md">
-                <div className="flex items-center gap-2 bg-white dark:bg-zinc-800 rounded-full border border-slate-200 dark:border-zinc-700 px-3 py-1.5 shadow-xs focus-within:border-blue-500">
-                    <button
+                <div className="flex items-center gap-2 bg-white dark:bg-zinc-800 rounded-full border border-zinc-200 dark:border-zinc-700 px-3 py-1.5 shadow-xs focus-within:border-blue-500">
+                    <BareButton
                         type="button"
                         onClick={() => toast.info('Anexar fatura ou documento')}
                         className="text-muted-foreground hover:text-foreground transition-colors cursor-pointer p-0.5"
                     >
                         <Paperclip className="h-3.5 w-3.5" />
-                    </button>
+                    </BareButton>
 
-                    <input
+                    <Input
                         type="text"
                         value={inputText}
                         onChange={(e) => setInputText(e.target.value)}

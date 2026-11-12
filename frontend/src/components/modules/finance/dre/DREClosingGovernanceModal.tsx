@@ -1,5 +1,6 @@
 "use client";
 
+import { Textarea } from "@/components/ui/textarea"
 import React, { useState } from "react";
 import {
   Dialog,
@@ -20,13 +21,12 @@ import {
 } from "@/hooks/use-dre";
 import {
   CheckCircle2,
-  Clock,
   AlertCircle,
   ShieldCheck,
   Send,
   RotateCcw,
-  Sparkles,
 } from "lucide-react";
+import { Spinner } from "@/components/ui/spinner";
 
 interface DREClosingGovernanceModalProps {
   open: boolean;
@@ -105,8 +105,9 @@ export function DREClosingGovernanceModal({
       }
       setNotes("");
       setActiveAction(null);
-    } catch (err: any) {
-      alert(err?.response?.data?.detail || err?.message || "Erro ao atualizar fechamento.");
+    } catch (err: unknown) {
+      const e = err as { response?: { data?: { detail?: string } }; message?: string };
+      alert(e?.response?.data?.detail || e?.message || "Erro ao atualizar fechamento.");
     }
   };
 
@@ -115,14 +116,14 @@ export function DREClosingGovernanceModal({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-md">
+      <DialogContent className="max-w-md bg-white dark:bg-[#131316] border-zinc-200/80 dark:border-zinc-800/80">
         <DialogHeader>
           <div className="flex items-center justify-between">
             <DialogTitle className="text-base font-semibold">
               Fechamento & Governança — {monthNames[month]} / {year}
             </DialogTitle>
             <TagBadge color={currentStatus === "approved" ? "#10b981" : "#6366f1"}>
-              {currentStatus.toUpperCase()}
+              {currentStatus}
             </TagBadge>
           </div>
           <DialogDescription className="text-xs text-muted-foreground">
@@ -131,29 +132,30 @@ export function DREClosingGovernanceModal({
         </DialogHeader>
 
         {isLoading ? (
-          <div className="py-8 text-center text-xs text-muted-foreground">
-            Carregando dados de fechamento...
+          <div className="py-8 flex items-center justify-center gap-2 text-xs text-muted-foreground">
+            <Spinner size="sm" variant="primary" />
+            <span>Carregando dados de fechamento...</span>
           </div>
         ) : (
           <div className="space-y-4 py-2">
             {/* Snapshots gravados */}
             {closing?.net_revenue_snapshot != null && (
-              <div className="grid grid-cols-3 gap-2 p-3 rounded-lg border border-border bg-muted/20 text-xs">
+              <div className="card-surface-elevated grid grid-cols-3 gap-2 p-3 rounded-xl border border-zinc-200/80 dark:border-zinc-800/80 bg-zinc-50/70 dark:bg-[#18181b] text-xs">
                 <div>
                   <span className="text-[10px] text-muted-foreground">Rec. Líquida Gravada</span>
-                  <div className="font-mono font-bold mt-0.5">
+                  <div className="font-mono tabular-nums font-bold mt-0.5">
                     {formatCurrency(Number(closing.net_revenue_snapshot))}
                   </div>
                 </div>
                 <div>
                   <span className="text-[10px] text-muted-foreground">Lucro Gravado</span>
-                  <div className="font-mono font-bold text-emerald-600 dark:text-emerald-400 mt-0.5">
+                  <div className="font-mono tabular-nums font-bold text-emerald-600 dark:text-emerald-400 mt-0.5">
                     {formatCurrency(Number(closing.net_profit_snapshot))}
                   </div>
                 </div>
                 <div>
                   <span className="text-[10px] text-muted-foreground">Margem Gravada</span>
-                  <div className="font-mono font-bold mt-0.5">
+                  <div className="font-mono tabular-nums font-bold mt-0.5">
                     {Number(closing.margin_snapshot).toFixed(1)}%
                   </div>
                 </div>
@@ -161,43 +163,45 @@ export function DREClosingGovernanceModal({
             )}
 
             {/* Histórico do ciclo */}
-            <div className="space-y-2 border-l-2 border-border pl-3 text-xs">
-              {closing?.submitted_by && (
-                <div>
-                  <span className="text-muted-foreground text-[11px]">Submetido por:</span>{" "}
-                  <strong className="text-foreground">{closing.submitted_by_name || closing.submitted_by}</strong>
-                  {closing.submitted_at && (
-                    <span className="text-muted-foreground text-[10px] block">
-                      {new Date(closing.submitted_at).toLocaleString("pt-BR")}
-                    </span>
-                  )}
-                </div>
-              )}
+            {(closing?.submitted_by || closing?.reviewed_by || closing?.presented_by) && (
+              <div className="card-surface-elevated space-y-2 rounded-xl border border-zinc-200/80 dark:border-zinc-800/80 bg-zinc-50/70 dark:bg-[#18181b] p-3 text-xs">
+                {closing?.submitted_by && (
+                  <div>
+                    <span className="text-muted-foreground text-[11px]">Submetido por:</span>{" "}
+                    <strong className="text-foreground">{closing.submitted_by_name || closing.submitted_by}</strong>
+                    {closing.submitted_at && (
+                      <span className="text-muted-foreground text-[10px] block font-mono tabular-nums">
+                        {new Date(closing.submitted_at).toLocaleString("pt-BR")}
+                      </span>
+                    )}
+                  </div>
+                )}
 
-              {closing?.reviewed_by && (
-                <div>
-                  <span className="text-muted-foreground text-[11px]">Revisado por:</span>{" "}
-                  <strong className="text-foreground">{closing.reviewed_by_name || closing.reviewed_by}</strong>
-                  {closing.review_decision && (
-                    <span className="text-indigo-600 dark:text-indigo-400 font-medium ml-1">
-                      ({closing.review_decision})
-                    </span>
-                  )}
-                  {closing.review_notes && (
-                    <p className="italic text-muted-foreground text-[11px] mt-0.5">
-                      "{closing.review_notes}"
-                    </p>
-                  )}
-                </div>
-              )}
+                {closing?.reviewed_by && (
+                  <div>
+                    <span className="text-muted-foreground text-[11px]">Revisado por:</span>{" "}
+                    <strong className="text-foreground">{closing.reviewed_by_name || closing.reviewed_by}</strong>
+                    {closing.review_decision && (
+                      <span className="text-indigo-600 dark:text-indigo-400 font-medium ml-1">
+                        ({closing.review_decision})
+                      </span>
+                    )}
+                    {closing.review_notes && (
+                      <p className="italic text-muted-foreground text-[11px] mt-0.5">
+                        &ldquo;{closing.review_notes}&rdquo;
+                      </p>
+                    )}
+                  </div>
+                )}
 
-              {closing?.presented_by && (
-                <div>
-                  <span className="text-muted-foreground text-[11px]">Apresentado por:</span>{" "}
-                  <strong className="text-foreground">{closing.presented_by_name || closing.presented_by}</strong>
-                </div>
-              )}
-            </div>
+                {closing?.presented_by && (
+                  <div>
+                    <span className="text-muted-foreground text-[11px]">Apresentado por:</span>{" "}
+                    <strong className="text-foreground">{closing.presented_by_name || closing.presented_by}</strong>
+                  </div>
+                )}
+              </div>
+            )}
 
             {/* Ações disponíveis de acordo com o status atual */}
             <div className="pt-2">
@@ -223,16 +227,16 @@ export function DREClosingGovernanceModal({
                     <Button
                       size="sm"
                       variant={activeAction === "approve" ? "default" : "outline"}
-                      className="text-xs h-8 gap-1.5 bg-emerald-600 hover:bg-emerald-700 text-white"
+                      className="text-xs h-8 gap-1.5"
                       onClick={() => setActiveAction("approve")}
                     >
-                      <CheckCircle2 className="w-3 h-3" />
+                      <CheckCircle2 className="w-3 h-3 text-emerald-500" />
                       Aprovar DRE
                     </Button>
                     <Button
                       size="sm"
                       variant={activeAction === "changes" ? "default" : "outline"}
-                      className="text-xs h-8 gap-1.5 text-rose-600 hover:text-rose-700"
+                      className="text-xs h-8 gap-1.5 text-rose-600 dark:text-rose-400 hover:text-rose-700"
                       onClick={() => setActiveAction("changes")}
                     >
                       <AlertCircle className="w-3 h-3" />
@@ -246,10 +250,10 @@ export function DREClosingGovernanceModal({
                     <Button
                       size="sm"
                       variant={activeAction === "present" ? "default" : "outline"}
-                      className="text-xs h-8 gap-1.5 bg-indigo-600 hover:bg-indigo-700 text-white"
+                      className="text-xs h-8 gap-1.5"
                       onClick={() => setActiveAction("present")}
                     >
-                      <ShieldCheck className="w-3 h-3" />
+                      <ShieldCheck className="w-3 h-3 text-indigo-500" />
                       Marcar Apresentado
                     </Button>
                     <Button
@@ -272,11 +276,11 @@ export function DREClosingGovernanceModal({
                 <label className="text-xs font-medium text-foreground">
                   Notas da Ação ({activeAction}):
                 </label>
-                <textarea
+                <Textarea
                   value={notes}
                   onChange={(e) => setNotes(e.target.value)}
                   placeholder="Descreva o parecer contábil, conferências ou motivo da solicitação..."
-                  className="w-full h-20 p-2 text-xs border border-border rounded-md bg-background focus:outline-none focus:ring-1 focus:ring-ring"
+                  className="w-full h-20 p-2 text-xs border border-zinc-200/80 dark:border-zinc-800/80 rounded-lg bg-zinc-50/70 dark:bg-[#18181b] focus:outline-none focus:ring-1 focus:ring-ring"
                 />
               </div>
             )}

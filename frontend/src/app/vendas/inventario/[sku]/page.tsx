@@ -1,5 +1,8 @@
 "use client"
+import { Textarea } from "@/components/ui/textarea"
+import { Input } from "@/components/ui/input"
 
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import React, { useState, useMemo } from 'react'
 import Image from 'next/image'
 import { 
@@ -16,7 +19,6 @@ import {
     TrendingUp,
     Save,
     Plus,
-    Loader2,
     AlertCircle
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
@@ -30,7 +32,10 @@ import {
 } from '@/hooks/use-product-profile'
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '@/components/ui/dialog'
 import { DataTablePagination } from '@/components/ui/pagination'
-import { Button } from '@/components/ui/button'
+import { BareButton, Button } from "@/components/ui/button"
+import { Badge } from '@/components/ui/badge'
+import { Spinner } from '@/components/ui/spinner'
+import { EmptyState } from '@/components/ui/empty-state'
 import { ProductDescriptionEditor } from '@/components/modules/inventory/ProductDescriptionEditor'
 import { toast } from 'sonner'
 
@@ -94,7 +99,7 @@ export default function ProductDetailPage({ params }: { params: Promise<{ sku: s
     if (isLoadingProfile) {
         return (
             <div className="flex h-64 flex-col items-center justify-center gap-3 text-muted-foreground">
-                <Loader2 className="h-7 w-7 animate-spin" />
+                <Spinner size="lg" variant="primary" />
                 <span className="text-sm">Carregando ficha do produto...</span>
             </div>
         )
@@ -102,7 +107,7 @@ export default function ProductDetailPage({ params }: { params: Promise<{ sku: s
 
     if (isError || !realProfile) {
         return (
-            <div className="flex h-64 flex-col items-center justify-center gap-3 text-rose-500">
+            <div className="flex h-64 flex-col items-center justify-center gap-3 text-rose-600 dark:text-rose-400">
                 <AlertCircle className="h-7 w-7" />
                 <span className="text-sm">Não foi possível carregar este produto.</span>
             </div>
@@ -394,25 +399,25 @@ function ProductDetailContent({
     }
 
     return (
-        <div className="w-full space-y-4 animate-in fade-in duration-300 font-sans text-foreground md:space-y-6 pb-[env(safe-area-inset-bottom)]">
+        <div className="w-full space-y-5 animate-page-enter font-sans text-foreground md:space-y-6 pb-[env(safe-area-inset-bottom)]">
             
             {/* Top Product Header Row */}
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                 <div>
-                    <h1 className="text-2xl md:text-[26px] font-bold tracking-tight text-foreground">
+                    <h1 className="text-xl md:text-2xl font-semibold tracking-tight text-foreground">
                         {formData.displayName || realProfile?.display_name || realProfile?.erp_name || `Produto ${sku}`}
                     </h1>
                     <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs md:text-[13px] mt-1.5">
                         <p>
-                            <span className="font-semibold text-foreground">Fabricante : </span>
+                            <span className="font-medium text-foreground">Fabricante: </span>
                             <span className="text-muted-foreground">{formData.supplierName || '—'}</span>
                         </p>
                         <p>
-                            <span className="font-semibold text-foreground">NCM : </span>
-                            <span className="text-muted-foreground">{formData.ncm || '—'}</span>
+                            <span className="font-medium text-foreground">NCM: </span>
+                            <span className="text-muted-foreground font-mono">{formData.ncm || '—'}</span>
                         </p>
                         <p>
-                            <span className="font-semibold text-foreground">SKU : </span>
+                            <span className="font-medium text-foreground">SKU: </span>
                             <span className="text-muted-foreground font-mono">{sku}</span>
                         </p>
                     </div>
@@ -423,7 +428,8 @@ function ProductDetailContent({
                     <Button 
                         onClick={() => setIsEditDialogOpen(true)}
                         size="sm"
-                        className=""
+                        variant="default"
+                        className="cursor-pointer"
                     >
                         <Pencil className="w-3.5 h-3.5" />
                         Editar Ficha
@@ -436,7 +442,7 @@ function ProductDetailContent({
                 
                 {/* Left: Main Active Image with Navigation Arrows */}
                 <div className="lg:col-span-5">
-                    <div className="relative w-full aspect-square rounded-2xl overflow-hidden bg-slate-900 border border-slate-200/80 dark:border-white/10 group h-full flex items-center justify-center">
+                    <div className="relative w-full aspect-square rounded-2xl overflow-hidden bg-zinc-950 border border-zinc-200/80 dark:border-zinc-800/80 shadow-xs group h-full flex items-center justify-center">
                         <Image
                             src={activePhoto} 
                             alt={formData.displayName || `Produto ${sku}`}
@@ -448,21 +454,21 @@ function ProductDetailContent({
                         {/* Left / Right Chevron Overlay if multiple photos */}
                         {imageList.length > 1 && (
                             <>
-                                <button 
+                                <BareButton 
                                     onClick={prevImage}
                                     className="absolute left-2.5 top-1/2 -translate-y-1/2 w-8 h-8 flex items-center justify-center text-white/80 hover:text-white bg-black/40 hover:bg-black/70 rounded-full transition-colors backdrop-blur-sm"
                                     aria-label="Imagem anterior"
                                 >
                                     <ChevronLeft className="w-5 h-5 stroke-[2]" />
-                                </button>
+                                </BareButton>
 
-                                <button 
+                                <BareButton 
                                     onClick={nextImage}
                                     className="absolute right-2.5 top-1/2 -translate-y-1/2 w-8 h-8 flex items-center justify-center text-white/80 hover:text-white bg-black/40 hover:bg-black/70 rounded-full transition-colors backdrop-blur-sm"
                                     aria-label="Próxima imagem"
                                 >
                                     <ChevronRight className="w-5 h-5 stroke-[2]" />
-                                </button>
+                                </BareButton>
                             </>
                         )}
 
@@ -478,83 +484,67 @@ function ProductDetailContent({
                 {/* Right Column: Top 4 KPI Cards + Specs Card (Matches Main Photo Height) */}
                 <div className="lg:col-span-7 flex flex-col justify-between gap-4 h-full">
                     
-                    {/* 4 Stat / KPI Cards - Standardized */}
+                    {/* 4 Stat / KPI Cards - MoleUI */}
                     <div className="grid grid-cols-2 sm:grid-cols-4 gap-3.5 shrink-0">
                         
                         {/* 1. Custo de Importação */}
-                        <div className="flex flex-col justify-between bg-card border border-border rounded-lg overflow-hidden">
-                            <div className="px-4 py-2 bg-muted/20 border-b border-border flex items-center justify-between shrink-0">
-                                <span className="text-xs font-medium text-muted-foreground truncate">Custo Importação</span>
-                            </div>
-                            <div className="p-3.5 flex-1 flex flex-col justify-center">
-                                <div className="text-xl font-bold tracking-tight text-foreground font-display tabular-nums">
-                                    {fmtMoney(costPriceNum)}
-                                </div>
+                        <div className="card-surface-elevated flex flex-col justify-between bg-white dark:bg-[#131316] border border-zinc-200/80 dark:border-zinc-800/80 rounded-xl p-4 shadow-xs">
+                            <span className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400 truncate">Custo importação</span>
+                            <div className="text-lg xl:text-xl font-bold tracking-tight text-foreground font-mono tabular-nums mt-1.5">
+                                {fmtMoney(costPriceNum)}
                             </div>
                         </div>
 
                         {/* 2. Estoque */}
-                        <div className="flex flex-col justify-between bg-card border border-border rounded-lg overflow-hidden">
-                            <div className="px-4 py-2 bg-muted/20 border-b border-border flex items-center justify-between shrink-0">
-                                <span className="text-xs font-medium text-muted-foreground truncate">Estoque</span>
-                            </div>
-                            <div className="p-3.5 flex-1 flex flex-col justify-center">
-                                <div className="text-xl font-bold tracking-tight text-foreground font-display tabular-nums">
-                                    {fmt(currentStock)} <span className="text-xs font-normal text-muted-foreground">un</span>
-                                </div>
+                        <div className="card-surface-elevated flex flex-col justify-between bg-white dark:bg-[#131316] border border-zinc-200/80 dark:border-zinc-800/80 rounded-xl p-4 shadow-xs">
+                            <span className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400 truncate">Estoque</span>
+                            <div className="text-lg xl:text-xl font-bold tracking-tight text-foreground font-mono tabular-nums mt-1.5">
+                                {fmt(currentStock)} <span className="text-xs font-sans font-normal text-muted-foreground">un</span>
                             </div>
                         </div>
 
                         {/* 3. CMV */}
-                        <div className="flex flex-col justify-between bg-card border border-border rounded-lg overflow-hidden">
-                            <div className="px-4 py-2 bg-muted/20 border-b border-border flex items-center justify-between shrink-0">
-                                <span className="text-xs font-medium text-muted-foreground truncate">CMV</span>
-                            </div>
-                            <div className="p-3.5 flex-1 flex flex-col justify-center">
-                                <div className="text-xl font-bold tracking-tight text-foreground font-display tabular-nums">
-                                    {fmtMoney(costPriceNum)}
-                                </div>
+                        <div className="card-surface-elevated flex flex-col justify-between bg-white dark:bg-[#131316] border border-zinc-200/80 dark:border-zinc-800/80 rounded-xl p-4 shadow-xs">
+                            <span className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400 truncate">CMV</span>
+                            <div className="text-lg xl:text-xl font-bold tracking-tight text-foreground font-mono tabular-nums mt-1.5">
+                                {fmtMoney(costPriceNum)}
                             </div>
                         </div>
 
                         {/* 4. Crédito de ICMS */}
-                        <div className="flex flex-col justify-between bg-card border border-border rounded-lg overflow-hidden">
-                            <div className="px-4 py-2 bg-muted/20 border-b border-border flex items-center justify-between shrink-0">
-                                <span className="text-xs font-medium text-muted-foreground truncate">Crédito de ICMS</span>
-                            </div>
-                            <div className="p-3.5 flex-1 flex flex-col justify-center">
-                                <div className="text-xl font-bold tracking-tight text-foreground font-display tabular-nums">
-                                    {fmtMoney(taxCreditNum)}
-                                </div>
+                        <div className="card-surface-elevated flex flex-col justify-between bg-white dark:bg-[#131316] border border-zinc-200/80 dark:border-zinc-800/80 rounded-xl p-4 shadow-xs">
+                            <span className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400 truncate">Crédito de ICMS</span>
+                            <div className="text-lg xl:text-xl font-bold tracking-tight text-foreground font-mono tabular-nums mt-1.5">
+                                {fmtMoney(taxCreditNum)}
                             </div>
                         </div>
 
                     </div>
 
                     {/* Product Specs & Description Box */}
-                    <div className="bg-card border border-border rounded-lg p-5 flex-1 flex flex-col justify-between">
+                    <div className="card-surface-elevated bg-white dark:bg-[#131316] border border-zinc-200/80 dark:border-zinc-800/80 rounded-xl p-5 shadow-xs flex-1 flex flex-col justify-between">
                         {/* Top: 4 Horizontal Specs Columns */}
                         <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 items-start w-full">
                             <div className="flex flex-col">
-                                <span className="text-[11px] font-medium text-muted-foreground">Custo Estimado por Unidade (Mês)</span>
-                                <span className="text-xs sm:text-sm font-semibold text-foreground font-mono mt-1">R$ {estimatedMonthlyStorageCost}</span>
+                                <span className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400">Custo armazenagem (mês)</span>
+                                <span className="text-xs sm:text-sm font-semibold text-foreground font-mono tabular-nums mt-1">R$ {estimatedMonthlyStorageCost}</span>
                             </div>
                             <div className="flex flex-col">
-                                <span className="text-[11px] font-medium text-muted-foreground">Dimensões</span>
-                                <span className="text-xs sm:text-sm font-semibold text-foreground font-mono mt-1">{lengthNum} x {widthNum} x {heightNum} cm</span>
+                                <span className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400">Dimensões</span>
+                                <span className="text-xs sm:text-sm font-semibold text-foreground font-mono tabular-nums mt-1">{lengthNum} × {widthNum} × {heightNum} cm</span>
                             </div>
                             <div className="flex flex-col">
-                                <span className="text-[11px] font-medium text-muted-foreground">Peso</span>
-                                <span className="text-xs sm:text-sm font-semibold text-foreground font-mono mt-1">{weightNum} kg</span>
+                                <span className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400">Peso</span>
+                                <span className="text-xs sm:text-sm font-semibold text-foreground font-mono tabular-nums mt-1">{weightNum} kg</span>
                             </div>
                             <div className="flex flex-col">
-                                <span className="text-[11px] font-medium text-muted-foreground">Volume Espacial</span>
-                                <span className="text-xs sm:text-sm font-semibold text-foreground font-mono mt-1">{volumeM3} m³</span>
+                                <span className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400">Volume espacial</span>
+                                <span className="text-xs sm:text-sm font-semibold text-foreground font-mono tabular-nums mt-1">{volumeM3} m³</span>
                             </div>
                         </div>
 
                         {/* Divisor */}
-                        <div className="border-t border-border my-4" />
+                        <div className="border-t border-zinc-200/80 dark:border-zinc-800/80 my-4" />
 
                         {/* Bottom: Descrição com Editor Tiptap e Botão Lápis */}
                         <ProductDescriptionEditor
@@ -591,10 +581,10 @@ function ProductDetailContent({
                                 key={idx}
                                 onClick={() => setActiveImageIndex(idx)}
                                 className={cn(
-                                    "group relative aspect-square rounded-xl overflow-hidden bg-muted transition-all p-0.5 cursor-pointer",
+                                    "group relative aspect-square rounded-xl overflow-hidden bg-zinc-50 dark:bg-[#18181b] transition-all p-0.5 cursor-pointer",
                                     isActive 
-                                        ? "border-2 border-primary" 
-                                        : "border border-border opacity-75 hover:opacity-100"
+                                        ? "border-2 border-indigo-500 ring-2 ring-indigo-500/20" 
+                                        : "border border-zinc-200/80 dark:border-zinc-800/80 opacity-75 hover:opacity-100"
                                 )}
                             >
                                 <Image
@@ -605,43 +595,43 @@ function ProductDetailContent({
                                     className="w-full h-full object-cover rounded-lg"
                                 />
                                 {/* Remove photo button on hover */}
-                                <button
+                                <BareButton
                                     type="button"
                                     onClick={(e) => handleRemovePhoto(idx, e)}
                                     title="Remover foto"
-                                    className="absolute top-1 right-1 w-5 h-5 bg-black/70 hover:bg-destructive text-white rounded-full flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity"
+                                    className="absolute top-1 right-1 w-5 h-5 bg-black/70 hover:bg-rose-600 text-white rounded-full flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity cursor-pointer"
                                 >
                                     <X className="w-3 h-3" />
-                                </button>
+                                </BareButton>
                             </div>
                         )
                     })}
 
                     {/* Plus Button (+) if less than 4 photos */}
                     {imageList.length < 4 && (
-                        <button
+                        <BareButton
                             type="button"
                             onClick={() => setIsAddPhotoOpen(true)}
-                            className="aspect-square rounded-xl border-2 border-dashed border-border hover:border-primary/50 flex flex-col items-center justify-center text-muted-foreground hover:text-foreground bg-muted/20 hover:bg-muted/40 transition-all cursor-pointer group"
+                            className="aspect-square rounded-xl border-2 border-dashed border-zinc-200/80 dark:border-zinc-800/80 hover:border-indigo-500/40 flex flex-col items-center justify-center text-muted-foreground hover:text-foreground bg-zinc-50/50 dark:bg-[#18181b] hover:bg-zinc-100/70 dark:hover:bg-zinc-800/60 transition-all cursor-pointer group"
                             title="Adicionar mais fotos (limite de 4)"
                         >
                             <Plus className="w-5 h-5 text-muted-foreground group-hover:scale-110 group-hover:text-foreground transition-transform" />
                             <span className="text-[10px] font-medium text-muted-foreground group-hover:text-foreground mt-0.5">
                                 Adicionar
                             </span>
-                        </button>
+                        </BareButton>
                     )}
                 </div>
             </div>
 
             {/* Kardex (Extrato de Movimentação) Card - Enters after, spanning full width */}
-            <div className="bg-card border border-border rounded-lg overflow-hidden w-full">
+            <div className="bg-white dark:bg-[#131316] border border-zinc-200/80 dark:border-zinc-800/80 rounded-xl shadow-xs overflow-hidden w-full">
                 
                 {/* Header Row */}
-                <div className="p-5 flex items-center justify-between border-b border-border bg-muted/20">
+                <div className="px-5 py-4 flex items-center justify-between border-b border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-[#131316]">
                     <div className="flex items-center gap-2">
                         <FileText className="w-4 h-4 text-muted-foreground" />
-                        <h2 className="text-sm font-bold text-card-foreground">
+                        <h2 className="text-sm font-semibold text-foreground">
                             Kardex (Extrato de Movimentação)
                         </h2>
                     </div>
@@ -649,7 +639,7 @@ function ProductDetailContent({
                         variant="outline"
                         size="sm"
                         onClick={() => setModalStep(1)}
-                        className=""
+                        className="cursor-pointer"
                     >
                         <PlusCircle className="w-3.5 h-3.5" />
                         Nova Entrada
@@ -658,61 +648,66 @@ function ProductDetailContent({
 
                 {/* Kardex Table */}
                 <div className="w-full overflow-x-auto">
-                    <table className="w-full text-left text-xs">
-                        <thead>
-                            <tr className="bg-muted/40 border-b border-border text-muted-foreground font-medium">
-                                <th className="px-6 py-3.5">Data</th>
-                                <th className="px-6 py-3.5">Documento</th>
-                                <th className="px-6 py-3.5">Tipo</th>
-                                <th className="px-6 py-3.5 text-right">Qtd</th>
-                                <th className="px-6 py-3.5 text-right">Saldo Físico</th>
-                            </tr>
-                        </thead>
-                        <tbody className="divide-y divide-border">
+                    <Table className="w-full text-left text-xs">
+                        <TableHeader>
+                            <TableRow className="bg-zinc-50/50 dark:bg-zinc-900/30 border-b border-zinc-200/80 dark:border-zinc-800/80 text-[11px] font-medium text-zinc-500 dark:text-zinc-400">
+                                <TableHead className="px-6 py-3">Data</TableHead>
+                                <TableHead className="px-6 py-3">Documento</TableHead>
+                                <TableHead className="px-6 py-3">Tipo</TableHead>
+                                <TableHead className="px-6 py-3 text-right">Qtd</TableHead>
+                                <TableHead className="px-6 py-3 text-right">Saldo Físico</TableHead>
+                            </TableRow>
+                        </TableHeader>
+                        <TableBody className="divide-y divide-zinc-200/80 dark:divide-zinc-800/80">
                             {paginatedKardex.map((mov) => {
                                 const isQtyNum = typeof mov.qty === 'number'
                                 const isPositive = isQtyNum && mov.qty > 0
                                 return (
-                                    <tr key={mov.id} className="hover:bg-muted/30 transition-colors">
-                                        <td className="px-6 py-3.5 font-mono text-muted-foreground">{mov.date}</td>
-                                        <td className="px-6 py-3.5 font-medium text-foreground">{mov.doc}</td>
-                                        <td className="px-6 py-3.5">
+                                    <TableRow key={mov.id} className="hover:bg-zinc-50/70 dark:hover:bg-zinc-900/30 transition-colors">
+                                        <TableCell className="px-6 py-3.5 font-mono tabular-nums text-muted-foreground">{mov.date}</TableCell>
+                                        <TableCell className="px-6 py-3.5 font-medium text-foreground">{mov.doc}</TableCell>
+                                        <TableCell className="px-6 py-3.5">
                                             {mov.type === 'IN' ? (
-                                                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-semibold bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-400 border border-emerald-200/80 dark:border-emerald-800/40">
+                                                <Badge variant="emerald" size="sm" className="gap-1">
                                                     <ArrowDownRight className="w-3 h-3" /> Entrada
-                                                </span>
+                                                </Badge>
                                             ) : (
-                                                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-semibold bg-rose-50 text-rose-700 dark:bg-rose-950/40 dark:text-rose-400 border border-rose-200/80 dark:border-rose-800/40">
+                                                <Badge variant="rose" size="sm" className="gap-1">
                                                     <ArrowUpRight className="w-3 h-3" /> Saída
-                                                </span>
+                                                </Badge>
                                             )}
-                                        </td>
-                                        <td className={cn(
-                                            "px-6 py-3.5 text-right font-mono font-medium",
+                                        </TableCell>
+                                        <TableCell className={cn(
+                                            "px-6 py-3.5 text-right font-mono tabular-nums font-medium",
                                             isPositive ? "text-emerald-600 dark:text-emerald-400" : "text-rose-600 dark:text-rose-400"
                                         )}>
                                             {isPositive ? `+${mov.qty}` : mov.qty}
-                                        </td>
-                                        <td className="px-6 py-3.5 text-right font-mono font-bold text-foreground">
-                                            {typeof mov.balance === 'number' ? fmt(mov.balance) : mov.balance} <span className="text-muted-foreground font-normal">un</span>
-                                        </td>
-                                    </tr>
+                                        </TableCell>
+                                        <TableCell className="px-6 py-3.5 text-right font-mono tabular-nums font-bold text-foreground">
+                                            {typeof mov.balance === 'number' ? fmt(mov.balance) : mov.balance} <span className="text-muted-foreground font-sans font-normal">un</span>
+                                        </TableCell>
+                                    </TableRow>
                                 )
                             })}
 
                             {kardexList.length === 0 && (
-                                <tr>
-                                    <td colSpan={5} className="px-6 py-10 text-center text-muted-foreground text-xs font-mono">
-                                        Nenhuma movimentação registrada no Kardex.
-                                    </td>
-                                </tr>
+                                <TableRow>
+                                    <TableCell colSpan={5} className="p-6">
+                                        <EmptyState
+                                            size="sm"
+                                            icon={<FileText className="h-5 w-5" />}
+                                            title="Nenhuma movimentação registrada"
+                                            description="As movimentações do Kardex aparecerão aqui conforme entradas e saídas forem lançadas."
+                                        />
+                                    </TableCell>
+                                </TableRow>
                             )}
-                        </tbody>
-                    </table>
+                        </TableBody>
+                    </Table>
                 </div>
 
                 {/* Kardex Table Footer / Pagination */}
-                <div className="border-t border-border px-4 py-2">
+                <div className="border-t border-zinc-200/80 dark:border-zinc-800/80 px-5 py-3.5 bg-white dark:bg-[#131316]">
                     <DataTablePagination
                         currentPage={kardexPage}
                         totalPages={Math.max(1, Math.ceil(kardexList.length / kardexPageSize))}
@@ -731,7 +726,7 @@ function ProductDetailContent({
 
             {/* Modal de Edição da Ficha Técnica */}
             <Dialog open={isEditDialogOpen} onOpenChange={setIsEditDialogOpen}>
-                <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
+                <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto bg-white dark:bg-[#131316] border-zinc-200/80 dark:border-zinc-800/80">
                     <DialogHeader>
                         <DialogTitle>Editar Ficha Técnica</DialogTitle>
                         <DialogDescription>
@@ -741,106 +736,106 @@ function ProductDetailContent({
 
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4 py-4 text-xs">
                         <div className="col-span-2">
-                            <label className="font-semibold block mb-1">Nome de Exibição</label>
-                            <input 
+                            <label className="font-medium text-muted-foreground block mb-1.5">Nome de Exibição</label>
+                            <Input 
                                 type="text" 
                                 value={formData.displayName} 
                                 onChange={e => setFormData({ ...formData, displayName: e.target.value })}
-                                className="w-full bg-background border border-border rounded-lg p-2 text-sm"
+                                className="w-full bg-white dark:bg-[#18181b] border border-zinc-200/80 dark:border-zinc-800/80 rounded-lg p-2 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500/60"
                             />
                         </div>
 
                         <div>
-                            <label className="font-semibold block mb-1">Custo de Importação / CMV (R$)</label>
-                            <input 
+                            <label className="font-medium text-muted-foreground block mb-1.5">Custo de Importação / CMV (R$)</label>
+                            <Input 
                                 type="number" 
                                 step="0.01"
                                 value={formData.costPrice} 
                                 onChange={e => setFormData({ ...formData, costPrice: e.target.value })}
-                                className="w-full bg-background border border-border rounded-lg p-2 text-sm"
+                                className="w-full bg-white dark:bg-[#18181b] border border-zinc-200/80 dark:border-zinc-800/80 rounded-lg p-2 text-sm font-mono tabular-nums text-foreground focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500/60"
                             />
                         </div>
 
                         <div>
-                            <label className="font-semibold block mb-1">Crédito de ICMS (R$)</label>
-                            <input 
+                            <label className="font-medium text-muted-foreground block mb-1.5">Crédito de ICMS (R$)</label>
+                            <Input 
                                 type="number" 
                                 step="0.01"
                                 value={formData.taxCredit} 
                                 onChange={e => setFormData({ ...formData, taxCredit: e.target.value })}
-                                className="w-full bg-background border border-border rounded-lg p-2 text-sm"
+                                className="w-full bg-white dark:bg-[#18181b] border border-zinc-200/80 dark:border-zinc-800/80 rounded-lg p-2 text-sm font-mono tabular-nums text-foreground focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500/60"
                             />
                         </div>
 
                         <div>
-                            <label className="font-semibold block mb-1">Dimensões (Comp x Larg x Alt cm)</label>
-                            <div className="grid grid-cols-3 gap-1">
-                                <input 
+                            <label className="font-medium text-muted-foreground block mb-1.5">Dimensões (Comp × Larg × Alt cm)</label>
+                            <div className="grid grid-cols-3 gap-1.5">
+                                <Input 
                                     type="number" 
                                     placeholder="C" 
                                     value={formData.lengthCm} 
                                     onChange={e => setFormData({ ...formData, lengthCm: e.target.value })}
-                                    className="w-full bg-background border border-border rounded-lg p-2 text-sm"
+                                    className="w-full bg-white dark:bg-[#18181b] border border-zinc-200/80 dark:border-zinc-800/80 rounded-lg p-2 text-sm font-mono tabular-nums text-foreground focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500/60"
                                 />
-                                <input 
+                                <Input 
                                     type="number" 
                                     placeholder="L" 
                                     value={formData.widthCm} 
                                     onChange={e => setFormData({ ...formData, widthCm: e.target.value })}
-                                    className="w-full bg-background border border-border rounded-lg p-2 text-sm"
+                                    className="w-full bg-white dark:bg-[#18181b] border border-zinc-200/80 dark:border-zinc-800/80 rounded-lg p-2 text-sm font-mono tabular-nums text-foreground focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500/60"
                                 />
-                                <input 
+                                <Input 
                                     type="number" 
                                     placeholder="A" 
                                     value={formData.heightCm} 
                                     onChange={e => setFormData({ ...formData, heightCm: e.target.value })}
-                                    className="w-full bg-background border border-border rounded-lg p-2 text-sm"
+                                    className="w-full bg-white dark:bg-[#18181b] border border-zinc-200/80 dark:border-zinc-800/80 rounded-lg p-2 text-sm font-mono tabular-nums text-foreground focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500/60"
                                 />
                             </div>
                         </div>
 
                         <div>
-                            <label className="font-semibold block mb-1">Peso (kg)</label>
-                            <input 
+                            <label className="font-medium text-muted-foreground block mb-1.5">Peso (kg)</label>
+                            <Input 
                                 type="number" 
                                 step="0.1"
                                 value={formData.weightKg} 
                                 onChange={e => setFormData({ ...formData, weightKg: e.target.value })}
-                                className="w-full bg-background border border-border rounded-lg p-2 text-sm"
+                                className="w-full bg-white dark:bg-[#18181b] border border-zinc-200/80 dark:border-zinc-800/80 rounded-lg p-2 text-sm font-mono tabular-nums text-foreground focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500/60"
                             />
                         </div>
 
                         <div>
-                            <label className="font-semibold block mb-1">Taxa de Armazenagem m² (R$/mês)</label>
-                            <input 
+                            <label className="font-medium text-muted-foreground block mb-1.5">Taxa de Armazenagem m² (R$/mês)</label>
+                            <Input 
                                 type="number" 
                                 step="0.01"
                                 value={formData.storageRate} 
                                 onChange={e => setFormData({ ...formData, storageRate: e.target.value })}
                                 placeholder="Padrão: 41.87 (2x R$ 20.94)"
-                                className="w-full bg-background border border-border rounded-lg p-2 text-sm"
+                                className="w-full bg-white dark:bg-[#18181b] border border-zinc-200/80 dark:border-zinc-800/80 rounded-lg p-2 text-sm font-mono tabular-nums text-foreground focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500/60"
                             />
                         </div>
 
                         <div>
-                            <label className="font-semibold block mb-1">Unidades por Palete</label>
-                            <input 
+                            <label className="font-medium text-muted-foreground block mb-1.5">Unidades por Palete</label>
+                            <Input 
                                 type="number" 
                                 value={formData.unitsPerPallet} 
                                 onChange={e => setFormData({ ...formData, unitsPerPallet: e.target.value })}
                                 placeholder="Automático (1.8m³ / vol)"
-                                className="w-full bg-background border border-border rounded-lg p-2 text-sm"
+                                className="w-full bg-white dark:bg-[#18181b] border border-zinc-200/80 dark:border-zinc-800/80 rounded-lg p-2 text-sm font-mono tabular-nums text-foreground focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500/60"
                             />
                         </div>
 
                         <div className="col-span-2">
-                            <label className="font-semibold block mb-1">Descrição</label>
-                            <textarea 
+                            <label className="font-medium text-muted-foreground block mb-1.5">Descrição</label>
+                            <Textarea 
                                 rows={3}
                                 value={formData.notes} 
                                 onChange={e => setFormData({ ...formData, notes: e.target.value })}
                                 placeholder="Descrição detalhada do produto..."
-                                className="w-full bg-background border border-border rounded-lg p-2 text-sm"
+                                className="w-full bg-white dark:bg-[#18181b] border border-zinc-200/80 dark:border-zinc-800/80 rounded-lg p-2 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500/60"
                             />
                         </div>
                     </div>
@@ -849,7 +844,7 @@ function ProductDetailContent({
                         <Button variant="ghost" size="sm" onClick={() => setIsEditDialogOpen(false)}>
                             Cancelar
                         </Button>
-                        <Button size="sm" onClick={handleSaveProfile} disabled={isSavingProfile} className="">
+                        <Button size="sm" variant="default" onClick={handleSaveProfile} disabled={isSavingProfile} className="cursor-pointer">
                             <Save className="w-3.5 h-3.5" />
                             {isSavingProfile ? 'Salvando...' : 'Salvar Alterações'}
                         </Button>
@@ -859,7 +854,7 @@ function ProductDetailContent({
 
             {/* Modal para Adicionar Foto */}
             <Dialog open={isAddPhotoOpen} onOpenChange={setIsAddPhotoOpen}>
-                <DialogContent className="max-w-md">
+                <DialogContent className="max-w-md bg-white dark:bg-[#131316] border-zinc-200/80 dark:border-zinc-800/80">
                     <DialogHeader>
                         <DialogTitle>Adicionar Foto do Produto</DialogTitle>
                         <DialogDescription>
@@ -868,19 +863,19 @@ function ProductDetailContent({
                     </DialogHeader>
                     <div className="py-4 space-y-4">
                         <div>
-                            <label className="block text-xs font-semibold text-foreground mb-1.5">
+                            <label className="block text-xs font-medium text-muted-foreground mb-1.5">
                                 URL da Imagem
                             </label>
-                            <input
+                            <Input
                                 type="url"
                                 placeholder="https://exemplo.com/foto.jpg"
                                 value={newPhotoUrl}
                                 onChange={(e) => setNewPhotoUrl(e.target.value)}
-                                className="w-full bg-background border border-border rounded-lg px-3 py-2 text-xs text-foreground placeholder:text-muted-foreground focus:outline-none focus:border-primary/50 font-mono"
+                                className="w-full bg-white dark:bg-[#18181b] border border-zinc-200/80 dark:border-zinc-800/80 rounded-lg px-3 py-2 text-xs text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500/60 font-mono"
                             />
                         </div>
                         {/^https?:\/\//i.test(newPhotoUrl.trim()) && (
-                            <div className="flex justify-center p-2 bg-muted/30 border border-border rounded-lg">
+                            <div className="flex justify-center p-2 bg-zinc-50/70 dark:bg-[#18181b] border border-zinc-200/80 dark:border-zinc-800/80 rounded-lg">
                                 <Image
                                     src={newPhotoUrl.trim()} 
                                     alt="Pré-visualização" 
@@ -899,10 +894,11 @@ function ProductDetailContent({
                         </Button>
                         <Button
                             size="sm"
+                            variant="default"
                             type="button"
                             onClick={handleAddPhoto}
                             disabled={!newPhotoUrl.trim() || isSavingProfile}
-                            className=""
+                            className="cursor-pointer"
                         >
                             <Plus className="w-3.5 h-3.5" />
                             {isSavingProfile ? 'Salvando...' : 'Adicionar Foto'}
@@ -913,29 +909,29 @@ function ProductDetailContent({
 
             {/* Modal de Entrada & Conciliação CMV */}
             {modalStep > 0 && (
-                <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 animate-in fade-in duration-200">
+                <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-[2px] animate-in fade-in duration-200">
                     {/* STEP 1: Formulário */}
                     {modalStep === 1 && (
-                        <div className="w-full max-w-2xl bg-card border border-border rounded-2xl shadow-xl overflow-hidden transition-colors">
-                            <div className="p-6 border-b border-border bg-muted/40 flex justify-between items-start">
+                        <div className="w-full max-w-2xl bg-white dark:bg-[#131316] border border-zinc-200/80 dark:border-zinc-800/80 rounded-2xl shadow-xl overflow-hidden transition-colors">
+                            <div className="p-6 border-b border-zinc-200/80 dark:border-zinc-800/80 bg-zinc-50/50 dark:bg-zinc-900/30 flex justify-between items-start">
                                 <div>
-                                    <h2 className="text-xl font-bold text-foreground">Nova Movimentação Física</h2>
-                                    <p className="text-sm text-muted-foreground mt-1">Insira os dados da entrada de mercadoria.</p>
+                                    <h2 className="text-lg font-semibold text-foreground">Nova Movimentação Física</h2>
+                                    <p className="text-xs text-muted-foreground mt-1">Insira os dados da entrada de mercadoria.</p>
                                 </div>
-                                <button onClick={() => setModalStep(0)} className="text-muted-foreground hover:text-foreground transition-colors">
-                                    <X className="w-5 h-5" />
-                                </button>
+                                <BareButton onClick={() => setModalStep(0)} className="text-muted-foreground hover:text-foreground transition-colors cursor-pointer">
+                                    <X className="w-4 h-4" />
+                                </BareButton>
                             </div>
                             
                             <div className="p-6 space-y-6">
                                 <div className="grid grid-cols-2 gap-4">
                                     <div>
                                         <label className="block text-xs font-medium text-muted-foreground mb-2">Produto</label>
-                                        <div className="bg-muted border border-border rounded-lg px-4 py-2.5 text-sm text-foreground">{formData.displayName} ({sku})</div>
+                                        <div className="bg-zinc-50/70 dark:bg-[#18181b] border border-zinc-200/80 dark:border-zinc-800/80 rounded-lg px-4 py-2.5 text-sm text-foreground">{formData.displayName} ({sku})</div>
                                     </div>
                                     <div>
                                         <label className="block text-xs font-medium text-muted-foreground mb-2">Tipo de Movimento</label>
-                                        <div className="bg-emerald-50 dark:bg-emerald-900/20 border border-emerald-200 dark:border-emerald-500/30 rounded-lg px-4 py-2.5 text-sm font-medium text-emerald-700 dark:text-emerald-400 flex items-center gap-2">
+                                        <div className="bg-emerald-500/10 border border-emerald-500/20 rounded-lg px-4 py-2.5 text-sm font-medium text-emerald-600 dark:text-emerald-400 flex items-center gap-2">
                                             <ArrowDownRight className="w-4 h-4" /> Entrada (IN)
                                         </div>
                                     </div>
@@ -944,86 +940,91 @@ function ProductDetailContent({
                                 <div className="grid grid-cols-2 gap-4">
                                     <div>
                                         <label className="block text-xs font-medium text-muted-foreground mb-2">Origem</label>
-                                        <div className="bg-background border border-border rounded-lg px-4 py-2.5 text-sm text-foreground">
+                                        <div className="bg-zinc-50/70 dark:bg-[#18181b] border border-zinc-200/80 dark:border-zinc-800/80 rounded-lg px-4 py-2.5 text-sm text-foreground">
                                             Entrada manual
                                         </div>
                                     </div>
                                     <div>
                                         <label className="block text-xs font-medium text-muted-foreground mb-2">Quantidade Recebida</label>
-                                        <input
+                                        <Input
                                             type="number"
                                             min="1"
                                             step="1"
                                             value={newStockStr}
                                             onChange={(e) => setNewStockStr(e.target.value)}
-                                            className="w-full bg-background border border-border rounded-lg px-4 py-2.5 text-sm text-foreground focus:outline-none focus:border-primary/50"
+                                            className="w-full bg-white dark:bg-[#18181b] border border-zinc-200/80 dark:border-zinc-800/80 rounded-lg px-4 py-2.5 text-sm font-mono tabular-nums text-foreground focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500/60"
                                         />
                                     </div>
                                 </div>
                             </div>
 
-                            <div className="p-4 bg-muted/40 border-t border-border flex justify-end">
-                                <button 
+                            <div className="p-4 bg-zinc-50/50 dark:bg-zinc-900/30 border-t border-zinc-200/80 dark:border-zinc-800/80 flex justify-end gap-2">
+                                <Button variant="ghost" size="sm" onClick={() => setModalStep(0)}>
+                                    Cancelar
+                                </Button>
+                                <Button 
+                                    variant="default"
+                                    size="sm"
                                     onClick={() => setModalStep(2)}
                                     disabled={newStock <= 0}
-                                    className="bg-blue-600 hover:bg-blue-700 text-white px-5 h-8 rounded-lg text-xs font-semibold transition-colors flex items-center gap-1.5 disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer"
+                                    className="cursor-pointer"
                                 >
                                     <span>Salvar Movimentação</span>
                                     <ArrowDownRight className="w-3.5 h-3.5 rotate-[-90deg]" />
-                                </button>
+                                </Button>
                             </div>
                         </div>
                     )}
 
                     {/* STEP 2: Conciliação CMV */}
                     {modalStep === 2 && (
-                        <div className="w-full max-w-2xl bg-card border border-blue-200 dark:border-blue-500/30 rounded-2xl shadow-2xl overflow-hidden transition-colors animate-in zoom-in-95 duration-200 ring-4 ring-blue-500/10">
-                            <div className="p-6 border-b border-blue-100 dark:border-blue-500/20 bg-blue-50 dark:bg-blue-500/5 flex justify-between items-start">
+                        <div className="w-full max-w-2xl bg-white dark:bg-[#131316] border border-zinc-200/80 dark:border-zinc-800/80 rounded-2xl shadow-2xl overflow-hidden transition-colors animate-in zoom-in-95 duration-200">
+                            <div className="p-6 border-b border-zinc-200/80 dark:border-zinc-800/80 bg-zinc-50/50 dark:bg-zinc-900/30 flex justify-between items-start relative">
                                 <div className="flex-1 flex flex-col items-center">
-                                    <div className="flex items-center justify-center w-12 h-12 bg-blue-100 dark:bg-blue-500/20 rounded-full mb-4 mx-auto">
-                                        <Calculator className="w-6 h-6 text-blue-600 dark:text-blue-500" />
+                                    <div className="flex items-center justify-center w-11 h-11 bg-indigo-500/10 border border-indigo-500/20 rounded-xl mb-3.5 mx-auto">
+                                        <Calculator className="w-5 h-5 text-indigo-600 dark:text-indigo-400" />
                                     </div>
-                                    <h2 className="text-xl font-bold text-center text-foreground">Etapa Obrigatória: Conciliação de CMV</h2>
-                                    <p className="text-sm text-center text-muted-foreground mt-2 max-w-md mx-auto">
+                                    <h2 className="text-lg font-semibold text-center text-foreground">Etapa Obrigatória: Conciliação de CMV</h2>
+                                    <p className="text-xs text-center text-muted-foreground mt-1.5 max-w-md mx-auto">
                                         Antes de concluir a entrada, atualize o Custo Médio Ponderado. Insira o custo unitário da nota recebida.
                                     </p>
                                 </div>
-                                <button onClick={() => setModalStep(0)} className="text-muted-foreground hover:text-foreground transition-colors absolute right-6 top-6">
-                                    <X className="w-5 h-5" />
-                                </button>
+                                <BareButton onClick={() => setModalStep(0)} className="text-muted-foreground hover:text-foreground transition-colors absolute right-6 top-6 cursor-pointer">
+                                    <X className="w-4 h-4" />
+                                </BareButton>
                             </div>
 
                             <div className="p-8 flex flex-col items-center justify-center space-y-6">
                                 <div className="flex items-center justify-center gap-8 w-full max-w-md">
                                     <div className="text-center">
-                                        <p className="text-xs text-muted-foreground uppercase font-mono mb-1">Estoque Antigo</p>
-                                        <p className="text-lg font-mono text-foreground">{fmt(oldStock)} <span className="text-xs text-muted-foreground">un</span></p>
-                                        <p className="text-sm font-mono text-muted-foreground">a {fmtMoney(oldCost)}</p>
+                                        <p className="text-[11px] text-zinc-500 dark:text-zinc-400 font-medium mb-1">Estoque antigo</p>
+                                        <p className="text-lg font-mono tabular-nums text-foreground">{fmt(oldStock)} <span className="text-xs font-sans text-muted-foreground">un</span></p>
+                                        <p className="text-sm font-mono tabular-nums text-muted-foreground">a {fmtMoney(oldCost)}</p>
                                     </div>
                                     
-                                    <div className="text-3xl text-border font-light">+</div>
+                                    <div className="text-2xl text-zinc-300 dark:text-zinc-700 font-light">+</div>
                                     
-                                    <div className="text-center bg-blue-50 dark:bg-blue-500/10 border border-blue-200 dark:border-blue-500/30 rounded-xl p-4 w-40">
-                                        <p className="text-xs text-blue-600 dark:text-blue-400 uppercase font-mono mb-2">Lote Novo ({newStock} un)</p>
+                                    <div className="text-center bg-indigo-500/5 border border-indigo-500/20 rounded-xl p-4 w-44">
+                                        <p className="text-[11px] text-indigo-600 dark:text-indigo-400 font-medium mb-2">Lote novo ({newStock} un)</p>
                                         <div className="relative">
                                             <span className="absolute left-3 top-1/2 -translate-y-1/2 text-sm text-muted-foreground">R$</span>
-                                            <input 
+                                            <Input 
                                                 type="number"
                                                 min="0"
                                                 step="0.01"
                                                 value={newCostStr}
                                                 onChange={e => setNewCostStr(e.target.value)}
-                                                className="w-full bg-background border border-blue-300 dark:border-blue-500/50 rounded-md py-1.5 pl-8 pr-2 text-base text-foreground font-mono text-center focus:outline-none focus:ring-2 focus:ring-blue-500/50"
+                                                className="w-full bg-white dark:bg-[#18181b] border border-indigo-500/30 rounded-lg py-1.5 pl-8 pr-2 text-base text-foreground font-mono tabular-nums text-center focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500"
                                             />
                                         </div>
                                     </div>
                                 </div>
 
-                                <div className="w-full max-w-md border-t border-border pt-6">
-                                    <p className="text-xs text-center text-muted-foreground uppercase font-mono mb-1">Novo Custo Médio Ponderado</p>
+                                <div className="w-full max-w-md border-t border-zinc-200/80 dark:border-zinc-800/80 pt-6">
+                                    <p className="text-[11px] text-center text-zinc-500 dark:text-zinc-400 font-medium mb-1">Novo custo médio ponderado</p>
                                     <div className="flex justify-center items-end gap-3">
-                                        <span className="text-4xl font-mono font-bold text-foreground">{fmtMoney(newCMV)}</span>
-                                        <span className={cn("text-sm font-bold flex items-center mb-1", diff > 0 ? "text-rose-600" : "text-emerald-600")}>
+                                        <span className="text-4xl font-mono tabular-nums font-bold text-foreground">{fmtMoney(newCMV)}</span>
+                                        <span className={cn("text-sm font-mono tabular-nums font-semibold flex items-center mb-1", diff > 0 ? "text-rose-600 dark:text-rose-400" : "text-emerald-600 dark:text-emerald-400")}>
                                             {diff > 0 ? <TrendingUp className="w-4 h-4 mr-1"/> : <ArrowDownRight className="w-4 h-4 mr-1"/>} 
                                             {diff > 0 ? "+" : ""}{fmtMoney(diff)}
                                         </span>
@@ -1031,41 +1032,47 @@ function ProductDetailContent({
                                 </div>
                             </div>
 
-                            <div className="p-4 bg-muted/40 border-t border-border flex gap-3">
-                                <button 
+                            <div className="p-4 bg-zinc-50/50 dark:bg-zinc-900/30 border-t border-zinc-200/80 dark:border-zinc-800/80 flex gap-3">
+                                <Button 
+                                    variant="outline"
+                                    size="sm"
                                     onClick={() => setModalStep(1)}
-                                    className="flex-1 bg-background border border-border text-foreground h-8 rounded-lg text-xs font-semibold hover:bg-muted/40 transition-colors cursor-pointer"
+                                    className="flex-1 cursor-pointer"
                                 >
                                     Voltar
-                                </button>
-                                <button 
+                                </Button>
+                                <Button 
+                                    variant="default"
+                                    size="sm"
                                     onClick={handleSaveNewEntry}
                                     disabled={isCreatingInventoryEntry || newStock <= 0}
-                                    className="flex-1 bg-emerald-600 hover:bg-emerald-700 text-white h-8 rounded-lg text-xs font-semibold transition-colors flex items-center justify-center gap-1.5 disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer"
+                                    className="flex-1 cursor-pointer"
                                 >
                                     <CheckCircle2 className="w-3.5 h-3.5" />
                                     <span>Aprovar e Salvar Tudo</span>
-                                </button>
+                                </Button>
                             </div>
                         </div>
                     )}
 
                     {/* STEP 3: Sucesso */}
                     {modalStep === 3 && (
-                        <div className="w-full max-w-md bg-emerald-50 dark:bg-emerald-500/5 border border-emerald-200 dark:border-emerald-500/20 rounded-2xl shadow-xl overflow-hidden p-12 flex flex-col items-center justify-center animate-in zoom-in-95 duration-300 text-center transition-colors">
-                            <div className="w-20 h-20 bg-emerald-100 dark:bg-emerald-500/20 rounded-full flex items-center justify-center mb-6">
-                                <CheckCircle2 className="w-10 h-10 text-emerald-600 dark:text-emerald-500" />
+                        <div className="w-full max-w-md bg-white dark:bg-[#131316] border border-zinc-200/80 dark:border-zinc-800/80 rounded-2xl shadow-xl overflow-hidden p-10 flex flex-col items-center justify-center animate-in zoom-in-95 duration-300 text-center transition-colors">
+                            <div className="w-16 h-16 bg-emerald-500/10 border border-emerald-500/20 rounded-full flex items-center justify-center mb-5">
+                                <CheckCircle2 className="w-8 h-8 text-emerald-600 dark:text-emerald-400" />
                             </div>
-                            <h2 className="text-2xl font-bold text-emerald-900 dark:text-emerald-500 mb-2">Sucesso Total!</h2>
+                            <h2 className="text-xl font-semibold text-foreground mb-2">Entrada Registrada</h2>
                             <p className="text-muted-foreground max-w-md mx-auto text-sm">
-                                A entrada de {newStock} unidades foi registrada e o Custo Médio foi atualizado para {fmtMoney(newCMV)}.
+                                A entrada de {newStock} unidades foi registrada e o Custo Médio foi atualizado para <span className="font-mono tabular-nums font-medium text-foreground">{fmtMoney(newCMV)}</span>.
                             </p>
-                            <button 
+                            <Button 
+                                variant="default"
+                                size="sm"
                                 onClick={() => setModalStep(0)}
-                                className="mt-8 bg-emerald-600 text-white px-6 py-2 rounded-lg text-sm font-medium hover:bg-emerald-700 transition-colors"
+                                className="mt-7 px-6 cursor-pointer"
                             >
                                 Fechar
-                            </button>
+                            </Button>
                         </div>
                     )}
                 </div>

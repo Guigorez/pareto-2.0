@@ -33,12 +33,12 @@ export function ConfirmDialog({
 }: ConfirmDialogProps) {
     return (
         <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
-            <DialogContent className="sm:max-w-[400px] p-6 rounded-3xl border-none shadow-2xl">
+            <DialogContent className="sm:max-w-sm p-6 rounded-xl border border-border shadow-2xl">
                 <DialogHeader className="space-y-3">
-                    <DialogTitle className="text-xl font-bold text-slate-900 dark:text-white">
+                    <DialogTitle className="text-xl font-semibold tracking-tight text-foreground">
                         {title}
                     </DialogTitle>
-                    <DialogDescription className="text-sm text-slate-500 dark:text-slate-400 leading-relaxed">
+                    <DialogDescription className="text-sm text-muted-foreground leading-relaxed">
                         {description}
                     </DialogDescription>
                 </DialogHeader>
@@ -47,17 +47,18 @@ export function ConfirmDialog({
                         variant="outline"
                         size="sm"
                         onClick={onClose}
-                        className="flex-1 sm:flex-none h-8 px-5 rounded-lg font-bold text-xs border-none bg-[#FFDEDE] text-[#702D4E] hover:bg-[#FFDEDE]/80 transition-all active:scale-95"
+                        className="flex-1 sm:flex-none px-5"
                     >
                         {cancelLabel}
                     </Button>
                     <Button
+                        variant={variant === "destructive" ? "destructive" : "default"}
                         size="sm"
                         onClick={() => {
                             onConfirm()
                             onClose()
                         }}
-                        className="flex-1 sm:flex-none h-8 px-6 rounded-lg font-bold text-xs text-white bg-[#702D4E] hover:bg-[#702D4E]/90 transition-all active:scale-95"
+                        className="flex-1 sm:flex-none px-6"
                     >
                         {confirmLabel}
                     </Button>

@@ -1,5 +1,6 @@
 "use client";
 
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import React, { useState } from "react";
 import {
   useDRESubcategories,
@@ -17,9 +18,16 @@ import {
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { TagBadge } from "@/components/ui/tag-badge";
 import { DRESubcategoryDefinition } from "@/types/dre";
-import { Plus, Trash2, Edit2, Layers, Check } from "lucide-react";
+import { Plus, Trash2, Edit2, Layers } from "lucide-react";
 
 interface DRESubcategoriesManagerProps {
   open?: boolean;
@@ -100,8 +108,9 @@ export function DRESubcategoriesManager({
         });
       }
       setIsFormOpen(false);
-    } catch (err: any) {
-      alert(err?.response?.data?.detail || err?.message || "Erro ao salvar subcategoria.");
+    } catch (err: unknown) {
+      const e = err as { response?: { data?: { detail?: string } }; message?: string };
+      alert(e?.response?.data?.detail || e?.message || "Erro ao salvar subcategoria.");
     }
   };
 
@@ -109,8 +118,9 @@ export function DRESubcategoriesManager({
     if (!confirm("Deseja realmente remover esta subcategoria do DRE?")) return;
     try {
       await deleteMutation.mutateAsync(id);
-    } catch (err: any) {
-      alert(err?.response?.data?.detail || err?.message || "Erro ao remover subcategoria.");
+    } catch (err: unknown) {
+      const e = err as { response?: { data?: { detail?: string } }; message?: string };
+      alert(e?.response?.data?.detail || e?.message || "Erro ao remover subcategoria.");
     }
   };
 
@@ -130,7 +140,7 @@ export function DRESubcategoriesManager({
         <Button
           size="sm"
           onClick={handleOpenCreate}
-          className="text-xs h-8 gap-1.5 bg-emerald-600 hover:bg-emerald-700 text-white"
+          className="text-xs h-8 gap-1.5"
         >
           <Plus className="w-3.5 h-3.5" />
           <span>Nova Subcategoria</span>
@@ -142,39 +152,39 @@ export function DRESubcategoriesManager({
           Carregando subcategorias...
         </div>
       ) : (
-        <div className="overflow-x-auto rounded-lg border border-border bg-card">
-          <table className="w-full text-xs text-left border-collapse">
-            <thead>
-              <tr className="border-b border-border bg-muted/20 text-muted-foreground">
-                <th className="py-2.5 px-3 font-medium">Nome / Rótulo</th>
-                <th className="py-2.5 px-3 font-medium">Código Interno</th>
-                <th className="py-2.5 px-3 font-medium">Bloco do DRE</th>
-                <th className="py-2.5 px-3 font-medium text-center">Ordem</th>
-                <th className="py-2.5 px-3 font-medium text-center">Status</th>
-                <th className="py-2.5 px-3 font-medium text-right">Ações</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-border/60">
+        <div className="overflow-x-auto rounded-xl border border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-[#131316] shadow-xs">
+          <Table className="w-full text-xs text-left border-collapse">
+            <TableHeader>
+              <TableRow className="bg-zinc-50/70 dark:bg-zinc-900/40 border-b border-zinc-200/80 dark:border-zinc-800/80 text-[11px] font-medium text-zinc-500 dark:text-zinc-400">
+                <TableHead className="py-2.5 px-3 font-medium">Nome / Rótulo</TableHead>
+                <TableHead className="py-2.5 px-3 font-medium">Código Interno</TableHead>
+                <TableHead className="py-2.5 px-3 font-medium">Bloco do DRE</TableHead>
+                <TableHead className="py-2.5 px-3 font-medium text-center">Ordem</TableHead>
+                <TableHead className="py-2.5 px-3 font-medium text-center">Status</TableHead>
+                <TableHead className="py-2.5 px-3 font-medium text-right">Ações</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody className="divide-y divide-zinc-200/60 dark:divide-zinc-800/60">
               {(subcategories || []).map((item) => (
-                <tr key={item.id} className="hover:bg-muted/40 transition-colors">
-                  <td className="py-2 px-3 font-medium text-foreground">{item.label}</td>
-                  <td className="py-2 px-3 font-mono text-[11px] text-muted-foreground">
+                <TableRow key={item.id} className="hover:bg-zinc-50/70 dark:hover:bg-zinc-900/40 transition-colors">
+                  <TableCell className="py-2 px-3 font-medium text-foreground">{item.label}</TableCell>
+                  <TableCell className="py-2 px-3 font-mono text-[11px] text-muted-foreground">
                     {item.code}
-                  </td>
-                  <td className="py-2 px-3">
+                  </TableCell>
+                  <TableCell className="py-2 px-3">
                     <TagBadge color="#3b82f6" className="font-normal text-[10px]">
                       {blockLabels[item.block] || item.block}
                     </TagBadge>
-                  </td>
-                  <td className="py-2 px-3 text-center font-mono text-muted-foreground">
+                  </TableCell>
+                  <TableCell className="py-2 px-3 text-center font-mono tabular-nums text-muted-foreground">
                     {item.sort_order}
-                  </td>
-                  <td className="py-2 px-3 text-center">
+                  </TableCell>
+                  <TableCell className="py-2 px-3 text-center">
                     <TagBadge color={item.is_active ? "#10b981" : "#71717a"} className="text-[10px]">
                       {item.is_active ? "Ativo" : "Inativo"}
                     </TagBadge>
-                  </td>
-                  <td className="py-2 px-3 text-right">
+                  </TableCell>
+                  <TableCell className="py-2 px-3 text-right">
                     <div className="flex items-center justify-end gap-1">
                       <Button
                         size="icon"
@@ -193,17 +203,17 @@ export function DRESubcategoriesManager({
                         <Trash2 className="w-3 h-3" />
                       </Button>
                     </div>
-                  </td>
-                </tr>
+                  </TableCell>
+                </TableRow>
               ))}
-            </tbody>
-          </table>
+            </TableBody>
+          </Table>
         </div>
       )}
 
       {/* Sub-dialog para criar/editar subcategoria */}
       <Dialog open={isFormOpen} onOpenChange={setIsFormOpen}>
-        <DialogContent className="max-w-sm">
+        <DialogContent className="max-w-sm bg-white dark:bg-[#131316] border-zinc-200/80 dark:border-zinc-800/80">
           <DialogHeader>
             <DialogTitle className="text-sm font-semibold">
               {editingItem ? "Editar Subcategoria DRE" : "Nova Subcategoria DRE"}
@@ -237,16 +247,17 @@ export function DRESubcategoriesManager({
 
             <div>
               <label className="text-muted-foreground font-medium block mb-1">Bloco de Destino</label>
-              <select
-                value={formBlock}
-                onChange={(e) => setFormBlock(e.target.value)}
-                className="w-full h-8 px-2 text-xs border border-border rounded-md bg-card text-foreground"
-              >
-                <option value="cogs">2. Custo dos Produtos (CMV)</option>
-                <option value="variable">3. Despesas Variáveis</option>
-                <option value="fixed">4. Despesas Fixas Operacionais</option>
-                <option value="financial">5. Resultado Financeiro</option>
-              </select>
+              <Select value={formBlock} onValueChange={setFormBlock}>
+                <SelectTrigger className="w-full h-8 text-xs bg-zinc-50/70 dark:bg-[#18181b] border-zinc-200/80 dark:border-zinc-800/80">
+                  <SelectValue placeholder="Selecione o bloco" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="cogs">2. Custo dos Produtos (CMV)</SelectItem>
+                  <SelectItem value="variable">3. Despesas Variáveis</SelectItem>
+                  <SelectItem value="fixed">4. Despesas Fixas Operacionais</SelectItem>
+                  <SelectItem value="financial">5. Resultado Financeiro</SelectItem>
+                </SelectContent>
+              </Select>
             </div>
 
             <div>
@@ -273,7 +284,7 @@ export function DRESubcategoriesManager({
               variant="default"
               size="sm"
               onClick={handleSave}
-              className="text-xs bg-emerald-600 hover:bg-emerald-700 text-white"
+              className="text-xs"
             >
               Salvar
             </Button>
@@ -289,7 +300,7 @@ export function DRESubcategoriesManager({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-3xl">
+      <DialogContent className="max-w-3xl bg-white dark:bg-[#131316] border-zinc-200/80 dark:border-zinc-800/80">
         <DialogHeader>
           <DialogTitle className="text-base font-semibold">Configuração do Plano DRE</DialogTitle>
           <DialogDescription className="text-xs text-muted-foreground">

@@ -1,15 +1,6 @@
 "use client";
 
 import { marketplaceEvents } from "@/data/marketplace-calendar";
-import { TagBadge } from "@/components/ui/tag-badge";
-
-const MARKETPLACE_TAG_COLORS: Record<string, string> = {
-  Shopee: "#f97316",
-  Magalu: "#3b82f6",
-  "Mercado Livre": "#fb923c",
-  Amazon: "#94a3b8",
-  Todos: "#8b5cf6",
-};
 
 export function MarketplaceCalendar({
   className = "",
@@ -33,20 +24,20 @@ export function MarketplaceCalendar({
 
   return (
     <div
-      className={`border border-border rounded-lg bg-card overflow-hidden flex flex-col h-full ${className}`}
+      className={`card-surface-elevated rounded-xl border border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-[#131316] overflow-hidden flex flex-col h-full ${className}`}
     >
       {/* Header Bar */}
-      <div className="px-6 py-4 border-b border-border bg-muted/20 flex items-center justify-between shrink-0">
+      <div className="px-5 py-3.5 border-b border-zinc-200/80 dark:border-zinc-800/80 flex items-center justify-between shrink-0">
         <h3 className="text-sm font-semibold text-foreground tracking-tight">
           Calendário de Eventos
         </h3>
-        <span className="text-[11px] font-mono text-muted-foreground">
+        <span className="text-[11px] font-mono tabular-nums text-muted-foreground">
           {upcoming.length} próximos
         </span>
       </div>
 
       {/* Events List */}
-      <div className="p-5 min-h-0 flex-1 space-y-3.5 overflow-y-auto">
+      <div className="px-4 py-3 min-h-0 flex-1 overflow-y-auto">
         {upcoming.length === 0 ? (
           <div className="flex h-full items-center justify-center text-xs text-muted-foreground py-8">
             Nenhum evento próximo.
@@ -58,31 +49,24 @@ export function MarketplaceCalendar({
               new Set(events.flatMap((event) => event.marketplaces)),
             );
             return (
-              <div key={dateKey} className="flex items-start gap-3 group">
-                <div className="w-10 shrink-0 text-center py-1 px-1 rounded-md bg-muted/30 border border-border/60">
-                  <div className="text-[9px] font-mono font-bold uppercase text-muted-foreground">
+              <div key={dateKey} className="flex items-start gap-3 border-b border-border/60 py-3 first:pt-1 last:border-0 last:pb-1">
+                <div className="w-10 shrink-0 text-center pt-0.5">
+                  <div className="text-[10px] font-medium uppercase text-muted-foreground">
                     {date
                       .toLocaleDateString("pt-BR", { month: "short" })
                       .replace(".", "")}
                   </div>
-                  <div className="text-base font-bold leading-tight font-display tabular-nums text-foreground">
+                  <div className="text-lg font-semibold leading-5 tabular-nums text-foreground">
                     {date.getDate()}
                   </div>
                 </div>
                 <div className="min-w-0 flex-1">
-                  <p className="text-xs font-semibold text-foreground truncate">
+                  <p className="text-[13px] font-semibold leading-5 text-foreground">
                     {events.map((event) => event.title).join(" · ")}
                   </p>
-                  <div className="mt-1 flex flex-wrap gap-1">
-                    {marketplaces.map((marketplace) => (
-                      <TagBadge
-                        key={marketplace}
-                        color={MARKETPLACE_TAG_COLORS[marketplace] ?? "#94a3b8"}
-                      >
-                        {marketplace}
-                      </TagBadge>
-                    ))}
-                  </div>
+                  <p className="mt-0.5 text-[11px] leading-4 text-muted-foreground">
+                    {marketplaces.join(" · ")}
+                  </p>
                 </div>
               </div>
             );

@@ -25,11 +25,11 @@ import {
     UploadCloud,
     CheckCircle2,
     Landmark,
-    Loader2,
     FileCheck,
     DollarSign,
     Hash,
 } from "lucide-react";
+import { Spinner } from "@/components/ui/spinner";
 import { toast } from "sonner";
 import { useQueryClient } from "@tanstack/react-query";
 import { useCreatePosting, useCategories } from "@/hooks/use-finance";
@@ -119,10 +119,11 @@ export function ImportTransactionModal({
                     ? "Comprovante em reais anexado com sucesso!"
                     : "Documento SWIFT anexado com sucesso!"
             );
-        } catch (err: any) {
+        } catch (err: unknown) {
             console.error("Upload error:", err);
+            const detail = (err as { response?: { data?: { detail?: string } } })?.response?.data?.detail;
             toast.error(
-                err?.response?.data?.detail || "Erro ao fazer upload do documento."
+                detail || "Erro ao fazer upload do documento."
             );
         } finally {
             setUploading(false);
@@ -245,20 +246,21 @@ export function ImportTransactionModal({
             setNotes("");
             setComprovanteReais(null);
             setComprovanteSwift(null);
-        } catch (err: any) {
+        } catch (err: unknown) {
             console.error("Failed to launch import transaction:", err);
+            const detail = (err as { response?: { data?: { detail?: string } } })?.response?.data?.detail;
             toast.error(
-                err?.response?.data?.detail || "Erro ao registrar transação de importação."
+                detail || "Erro ao registrar transação de importação."
             );
         }
     };
 
     return (
         <Dialog open={isOpen} onOpenChange={onClose}>
-            <DialogContent className="max-w-xl max-h-[90vh] overflow-y-auto">
+            <DialogContent className="max-w-xl max-h-[90vh] overflow-y-auto bg-white dark:bg-[#131316] border border-zinc-200/80 dark:border-zinc-800/80 rounded-xl shadow-xl">
                 <DialogHeader>
-                    <DialogTitle className="text-base font-bold font-display text-foreground flex items-center gap-2">
-                        <Ship className="size-5 text-cyan-500" />
+                    <DialogTitle className="text-base font-semibold text-foreground flex items-center gap-2">
+                        <Ship className="size-4 text-indigo-500" />
                         <span>Lançamento de Importação & Câmbio</span>
                     </DialogTitle>
                     <DialogDescription className="text-xs text-muted-foreground">
@@ -268,11 +270,11 @@ export function ImportTransactionModal({
 
                 <form onSubmit={handleSubmit} className="space-y-4 py-2 text-xs">
                     {/* 1. Conexão ao Caixa: Seleção da Conta Bancária */}
-                    <div className="p-3 rounded-xl bg-muted/30 border border-border space-y-2">
+                    <div className="card-surface-elevated p-3 rounded-xl bg-zinc-50/70 dark:bg-[#18181b] border border-zinc-200/80 dark:border-zinc-800/80 space-y-2">
                         <div className="flex items-center justify-between">
-                            <Label className="text-[11px] font-bold uppercase tracking-wider text-foreground flex items-center gap-1.5">
-                                <Landmark className="size-3.5 text-primary" />
-                                <span>Conta Bancária de Saída (Caixa)</span>
+                            <Label className="text-[11px] font-medium text-foreground flex items-center gap-1.5">
+                                <Landmark className="size-3.5 text-indigo-500" />
+                                <span>Conta bancária de saída (caixa)</span>
                             </Label>
                             <span className="text-[10px] text-muted-foreground">
                                 Conexão Direta ao Caixa
@@ -283,7 +285,7 @@ export function ImportTransactionModal({
                             value={selectedAccountId}
                             onValueChange={setSelectedAccountId}
                         >
-                            <SelectTrigger className="h-9 text-xs bg-background">
+                            <SelectTrigger className="h-9 text-xs bg-white dark:bg-[#131316]">
                                 <SelectValue placeholder="Selecione a conta de saída" />
                             </SelectTrigger>
                             <SelectContent>
@@ -291,7 +293,7 @@ export function ImportTransactionModal({
                                     <SelectItem key={acc.id} value={String(acc.id)}>
                                         <div className="flex items-center justify-between gap-4 w-full">
                                             <span className="font-semibold">{acc.bankName}</span>
-                                            <span className="text-muted-foreground font-mono">
+                                            <span className="text-muted-foreground font-mono tabular-nums">
                                                 {formatCurrency(acc.balance)}
                                             </span>
                                         </div>
@@ -301,7 +303,7 @@ export function ImportTransactionModal({
                         </Select>
 
                         {selectedAccount && (
-                            <div className="flex justify-between items-center text-[11px] pt-1 border-t border-border/50 text-muted-foreground font-mono">
+                            <div className="flex justify-between items-center text-[11px] pt-1 border-t border-zinc-200/60 dark:border-zinc-800/60 text-muted-foreground font-mono tabular-nums">
                                 <span>Saldo atual: {formatCurrency(selectedAccount.balance)}</span>
                                 <span className={cn(
                                     "font-semibold",
@@ -327,7 +329,7 @@ export function ImportTransactionModal({
                                 placeholder="0,00"
                                 value={amountStr}
                                 onChange={(e) => setAmountStr(e.target.value)}
-                                className="font-mono text-sm font-bold text-foreground h-9"
+                                className="font-mono tabular-nums text-sm font-bold text-foreground h-9 bg-zinc-50/70 dark:bg-[#18181b]"
                                 required
                             />
                             <p className="text-[10px] text-muted-foreground">
@@ -338,7 +340,7 @@ export function ImportTransactionModal({
                         {/* Código SWIFT */}
                         <div className="space-y-1.5">
                             <Label htmlFor="import-swift" className="text-xs font-semibold flex items-center gap-1">
-                                <Hash className="size-3 text-cyan-500" />
+                                <Hash className="size-3 text-indigo-500" />
                                 <span>Código SWIFT / MT103 <span className="text-rose-500">*</span></span>
                             </Label>
                             <Input
@@ -347,7 +349,7 @@ export function ImportTransactionModal({
                                 placeholder="Ex: BCOBBRSXXXX / MT103"
                                 value={swiftCode}
                                 onChange={(e) => setSwiftCode(e.target.value)}
-                                className="font-mono text-xs uppercase h-9"
+                                className="font-mono text-xs uppercase h-9 bg-zinc-50/70 dark:bg-[#18181b]"
                                 required
                             />
                             <p className="text-[10px] text-muted-foreground">
@@ -433,16 +435,16 @@ export function ImportTransactionModal({
                     </div>
 
                     {/* 5. Seção de Documentos & Comprovantes OBRIGATÓRIOS */}
-                    <div className="p-3 rounded-xl bg-muted/20 border border-border space-y-3">
+                    <div className="card-surface-elevated p-3 rounded-xl bg-zinc-50/70 dark:bg-[#18181b] border border-zinc-200/80 dark:border-zinc-800/80 space-y-3">
                         <div className="flex items-center justify-between">
-                            <span className="text-[11px] font-bold uppercase tracking-wider text-foreground flex items-center gap-1.5">
-                                <FileCheck className="size-3.5 text-primary" />
+                            <span className="text-[11px] font-medium text-foreground flex items-center gap-1.5">
+                                <FileCheck className="size-3.5 text-indigo-500" />
                                 <span>Comprovantes & Documentação de Comércio Exterior</span>
                             </span>
                         </div>
 
                         {/* Comprovante em Reais (OBRIGATÓRIO) */}
-                        <div className="p-2.5 rounded-lg bg-background border border-border space-y-1.5">
+                        <div className="p-2.5 rounded-lg bg-white dark:bg-[#131316] border border-zinc-200/80 dark:border-zinc-800/80 space-y-1.5">
                             <div className="flex justify-between items-center">
                                 <Label className="text-xs font-semibold text-foreground flex items-center gap-1">
                                     <span>Comprovante com Valores em Reais (BRL) <span className="text-rose-500">*</span></span>
@@ -473,16 +475,16 @@ export function ImportTransactionModal({
                                 </div>
                             ) : (
                                 <div className="flex items-center gap-2">
-                                    <label className="flex items-center gap-2 px-3 py-1.5 rounded-md border border-input bg-muted/30 hover:bg-muted text-xs cursor-pointer transition-colors w-full justify-center">
+                                    <label className="flex items-center gap-2 px-3 py-1.5 rounded-md border border-zinc-200/80 dark:border-zinc-800/80 bg-zinc-50/70 dark:bg-[#18181b] hover:bg-zinc-100 dark:hover:bg-zinc-800/60 text-xs cursor-pointer transition-colors w-full justify-center">
                                         {isUploadingReais ? (
-                                            <Loader2 className="size-3.5 animate-spin text-primary" />
+                                            <Spinner size="xs" variant="primary" />
                                         ) : (
                                             <UploadCloud className="size-3.5 text-muted-foreground" />
                                         )}
                                         <span className="font-medium">
                                             {isUploadingReais ? "Enviando arquivo..." : "Selecionar Comprovante em Reais (PDF/Imagem)"}
                                         </span>
-                                        <input
+                                        <Input
                                             type="file"
                                             accept=".pdf,.png,.jpg,.jpeg"
                                             className="hidden"
@@ -495,7 +497,7 @@ export function ImportTransactionModal({
                         </div>
 
                         {/* Comprovante / Mensagem SWIFT (Opcional/Complementar) */}
-                        <div className="p-2.5 rounded-lg bg-background border border-border space-y-1.5">
+                        <div className="p-2.5 rounded-lg bg-white dark:bg-[#131316] border border-zinc-200/80 dark:border-zinc-800/80 space-y-1.5">
                             <div className="flex justify-between items-center">
                                 <Label className="text-xs font-semibold text-foreground">
                                     Extrato / Mensagem SWIFT MT103 (Documento Adicional)
@@ -508,8 +510,8 @@ export function ImportTransactionModal({
                             </div>
 
                             {comprovanteSwift ? (
-                                <div className="flex items-center justify-between p-2 rounded bg-cyan-500/10 border border-cyan-500/20 text-xs">
-                                    <span className="truncate max-w-[280px] font-mono text-cyan-700 dark:text-cyan-300">
+                                <div className="flex items-center justify-between p-2 rounded bg-indigo-500/10 border border-indigo-500/20 text-xs">
+                                    <span className="truncate max-w-[280px] font-mono text-indigo-700 dark:text-indigo-300">
                                         {comprovanteSwift.name}
                                     </span>
                                     <Button
@@ -524,16 +526,16 @@ export function ImportTransactionModal({
                                 </div>
                             ) : (
                                 <div className="flex items-center gap-2">
-                                    <label className="flex items-center gap-2 px-3 py-1.5 rounded-md border border-input bg-muted/30 hover:bg-muted text-xs cursor-pointer transition-colors w-full justify-center">
+                                    <label className="flex items-center gap-2 px-3 py-1.5 rounded-md border border-zinc-200/80 dark:border-zinc-800/80 bg-zinc-50/70 dark:bg-[#18181b] hover:bg-zinc-100 dark:hover:bg-zinc-800/60 text-xs cursor-pointer transition-colors w-full justify-center">
                                         {isUploadingSwift ? (
-                                            <Loader2 className="size-3.5 animate-spin text-primary" />
+                                            <Spinner size="xs" variant="primary" />
                                         ) : (
                                             <UploadCloud className="size-3.5 text-muted-foreground" />
                                         )}
                                         <span className="font-medium">
                                             {isUploadingSwift ? "Enviando arquivo..." : "Selecionar Documento SWIFT (PDF/Imagem)"}
                                         </span>
-                                        <input
+                                        <Input
                                             type="file"
                                             accept=".pdf,.png,.jpg,.jpeg"
                                             className="hidden"
@@ -575,11 +577,11 @@ export function ImportTransactionModal({
                             type="submit"
                             size="sm"
                             disabled={isSubmitting || isUploadingReais || isUploadingSwift}
-                            className="bg-cyan-600 hover:bg-cyan-700 text-white font-semibold gap-1.5 shadow-2xs"
+                            className="gap-1.5"
                         >
                             {isSubmitting ? (
                                 <>
-                                    <Loader2 className="size-3.5 animate-spin" />
+                                    <Spinner size="xs" variant="inverted" />
                                     <span>Conectando ao Caixa...</span>
                                 </>
                             ) : (

@@ -1,10 +1,13 @@
 'use client';
 
+import { Checkbox } from "@/components/ui/checkbox"
 import React, { useState, useMemo, useCallback, useEffect } from 'react';
 import { ImportOperation, PurchaseCustomCost } from '@/api/purchase';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Button } from '@/components/ui/button';
+import { BareButton, Button } from "@/components/ui/button";
+import { Badge } from '@/components/ui/badge';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import {
     DropdownMenu,
     DropdownMenuTrigger,
@@ -31,7 +34,7 @@ import {
     DollarSign,
     Anchor,
     Building2,
-    Sparkles
+    Layers
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
@@ -458,12 +461,12 @@ export function OperationDynamicPremissas({ operation, onChange }: Props) {
         <div className="space-y-5">
 
             {/* ── Top Dynamic Control Bar (Template Manager & Quick Actions) ── */}
-            <div className="flex flex-wrap items-center justify-between gap-3 bg-card border border-border p-3.5 rounded-lg">
+            <div className="card-surface-elevated flex flex-wrap items-center justify-between gap-3 rounded-xl border border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-[#131316] p-3.5 shadow-xs">
                 
                 {/* Left: Template Selector & Info */}
                 <div className="flex items-center gap-2.5 flex-wrap">
-                    <div className="flex items-center gap-1.5 text-xs font-semibold text-foreground">
-                        <FolderKanban className="w-4 h-4 text-primary" />
+                    <div className="flex items-center gap-1.5 text-xs font-semibold text-zinc-900 dark:text-zinc-100">
+                        <FolderKanban className="w-4 h-4 text-zinc-500 dark:text-zinc-400" />
                         <span>Layout de Custos:</span>
                     </div>
 
@@ -473,14 +476,14 @@ export function OperationDynamicPremissas({ operation, onChange }: Props) {
                             <Button
                                 variant="outline"
                                 size="sm"
-                                className="h-8 gap-1.5 px-3 text-xs font-semibold bg-white dark:bg-zinc-900 border border-border text-foreground hover:bg-muted/50 rounded-lg cursor-pointer"
+                                className="h-8 gap-1.5 px-3 text-xs font-medium cursor-pointer"
                             >
-                                <Sparkles className="w-3.5 h-3.5 text-amber-500" />
+                                <Layers className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400" />
                                 <span>{activeTemplateName}</span>
                             </Button>
                         </DropdownMenuTrigger>
                         <DropdownMenuContent align="start" className="w-72">
-                            <DropdownMenuLabel className="text-[11px] font-mono text-muted-foreground uppercase">
+                            <DropdownMenuLabel className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400">
                                 Modelos Nativos do Sistema
                             </DropdownMenuLabel>
                             {PRESET_TEMPLATES.map(tpl => {
@@ -492,14 +495,14 @@ export function OperationDynamicPremissas({ operation, onChange }: Props) {
                                         className="cursor-pointer text-xs flex items-center justify-between py-2"
                                     >
                                         <div className="min-w-0 pr-2">
-                                            <div className="font-semibold text-foreground truncate">{tpl.name}</div>
-                                            <div className="text-[10px] text-muted-foreground truncate">
+                                            <div className="font-semibold text-zinc-900 dark:text-zinc-100 truncate">{tpl.name}</div>
+                                            <div className="text-[10px] text-zinc-500 dark:text-zinc-400 truncate font-mono tabular-nums">
                                                 {tplSum.hasValues 
                                                     ? `${tplSum.count} itens • R$ ${tplSum.totalBrl.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
                                                     : `${tplSum.count} itens • Valores em branco`}
                                             </div>
                                         </div>
-                                        {activeTemplateName === tpl.name && <Check className="w-3.5 h-3.5 text-primary shrink-0 ml-2" />}
+                                        {activeTemplateName === tpl.name && <Check className="w-3.5 h-3.5 text-zinc-900 dark:text-zinc-100 shrink-0 ml-2" />}
                                     </DropdownMenuItem>
                                 );
                             })}
@@ -507,7 +510,7 @@ export function OperationDynamicPremissas({ operation, onChange }: Props) {
                             {savedTemplates.length > 0 && (
                                 <>
                                     <DropdownMenuSeparator />
-                                    <DropdownMenuLabel className="text-[11px] font-mono text-muted-foreground uppercase">
+                                    <DropdownMenuLabel className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400">
                                         Seus Modelos Salvos
                                     </DropdownMenuLabel>
                                     {savedTemplates.map(tpl => {
@@ -519,16 +522,16 @@ export function OperationDynamicPremissas({ operation, onChange }: Props) {
                                                 className="cursor-pointer text-xs flex items-center justify-between group py-2"
                                             >
                                                 <div className="min-w-0 pr-2">
-                                                    <span className="font-semibold text-foreground truncate block">{tpl.name}</span>
-                                                    <span className="text-[10px] text-muted-foreground truncate block">
+                                                    <span className="font-semibold text-zinc-900 dark:text-zinc-100 truncate block">{tpl.name}</span>
+                                                    <span className="text-[10px] text-zinc-500 dark:text-zinc-400 truncate block font-mono tabular-nums">
                                                         {tplSum.hasValues
                                                             ? `${tplSum.count} itens • R$ ${tplSum.totalBrl.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
                                                             : `${tplSum.count} itens • Valores em branco`}
                                                     </span>
                                                 </div>
                                                 <div className="flex items-center gap-1 shrink-0">
-                                                    {activeTemplateName === tpl.name && <Check className="w-3.5 h-3.5 text-primary" />}
-                                                    <button
+                                                    {activeTemplateName === tpl.name && <Check className="w-3.5 h-3.5 text-zinc-900 dark:text-zinc-100" />}
+                                                    <BareButton
                                                         type="button"
                                                         onClick={(e) => {
                                                             e.stopPropagation();
@@ -542,19 +545,19 @@ export function OperationDynamicPremissas({ operation, onChange }: Props) {
                                                                 console.error(err);
                                                             }
                                                         }}
-                                                        className="p-1 text-muted-foreground hover:text-emerald-600 opacity-0 group-hover:opacity-100 transition-opacity"
+                                                        className="p-1 text-zinc-400 hover:text-emerald-600 dark:hover:text-emerald-400 opacity-0 group-hover:opacity-100 transition-opacity"
                                                         title={`Atualizar modelo "${tpl.name}" com valores da tela`}
                                                     >
                                                         <Save className="w-3 h-3" />
-                                                    </button>
-                                                    <button
+                                                    </BareButton>
+                                                    <BareButton
                                                         type="button"
                                                         onClick={(e) => handleDeleteSavedTemplate(tpl.id, tpl.name, e)}
-                                                        className="p-1 text-muted-foreground hover:text-rose-500 opacity-0 group-hover:opacity-100 transition-opacity"
+                                                        className="p-1 text-zinc-400 hover:text-rose-500 opacity-0 group-hover:opacity-100 transition-opacity"
                                                         title="Excluir este modelo salvo"
                                                     >
                                                         <Trash2 className="w-3 h-3" />
-                                                    </button>
+                                                    </BareButton>
                                                 </div>
                                             </DropdownMenuItem>
                                         );
@@ -570,7 +573,7 @@ export function OperationDynamicPremissas({ operation, onChange }: Props) {
                             variant="outline"
                             size="sm"
                             onClick={handleQuickUpdateActiveTemplate}
-                            className="h-8 gap-1.5 px-3 text-xs font-semibold text-emerald-700 dark:text-emerald-400 border-emerald-300 dark:border-emerald-800 bg-emerald-50/70 dark:bg-emerald-950/30 hover:bg-emerald-100/80 rounded-lg cursor-pointer transition-all"
+                            className="h-8 gap-1.5 px-3 text-xs font-medium text-emerald-700 dark:text-emerald-400 border-emerald-500/30 bg-emerald-500/10 hover:bg-emerald-500/15 cursor-pointer"
                             title={`Salvar os valores atuais da tela no modelo "${activeSavedTemplate.name}"`}
                         >
                             <Save className="w-3.5 h-3.5" />
@@ -585,10 +588,10 @@ export function OperationDynamicPremissas({ operation, onChange }: Props) {
                             setNewTemplateName(activeSavedTemplate ? activeSavedTemplate.name : '');
                             setIsSaveTemplateOpen(true);
                         }}
-                        className="h-8 gap-1.5 px-3 text-xs font-medium bg-white dark:bg-zinc-900 border border-border hover:bg-muted/50 rounded-lg cursor-pointer"
+                        className="h-8 gap-1.5 px-3 text-xs font-medium cursor-pointer"
                         title="Salvar a lista atual de itens como um novo modelo padrão"
                     >
-                        <BookmarkPlus className="w-3.5 h-3.5 text-muted-foreground" />
+                        <BookmarkPlus className="w-3.5 h-3.5 text-zinc-500 dark:text-zinc-400" />
                         <span className="hidden sm:inline">Salvar como Modelo</span>
                     </Button>
 
@@ -596,7 +599,7 @@ export function OperationDynamicPremissas({ operation, onChange }: Props) {
                         variant="ghost"
                         size="sm"
                         onClick={() => handleApplyTemplate(PRESET_TEMPLATES[0])}
-                        className="h-8 gap-1.5 px-2 text-xs text-muted-foreground hover:text-foreground rounded-lg cursor-pointer"
+                        className="h-8 gap-1.5 px-2.5 text-xs text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-100 cursor-pointer"
                         title="Restaurar lista padrão de despesas com valores de referência"
                     >
                         <RotateCcw className="w-3 h-3" />
@@ -606,9 +609,9 @@ export function OperationDynamicPremissas({ operation, onChange }: Props) {
 
                 {/* Right: Total Summary Pill */}
                 <div className="flex items-center gap-3">
-                    <div className="flex items-center gap-2 text-xs font-mono">
-                        <span className="text-muted-foreground text-[11px]">Total Despesas Fixas:</span>
-                        <span className="font-bold text-foreground font-display bg-white dark:bg-zinc-900 px-2 py-0.5 rounded border border-border">
+                    <div className="flex items-center gap-2 text-xs">
+                        <span className="text-zinc-500 dark:text-zinc-400 text-[11px]">Total Despesas Fixas:</span>
+                        <span className="font-semibold text-zinc-900 dark:text-zinc-100 font-mono tabular-nums bg-zinc-50/80 dark:bg-zinc-900/50 px-2.5 py-0.5 rounded-md border border-zinc-200/80 dark:border-zinc-800/80">
                             R$ {(summary.totalNacBrl + summary.totalOutrosBrl).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                         </span>
                     </div>
@@ -620,16 +623,16 @@ export function OperationDynamicPremissas({ operation, onChange }: Props) {
             <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
                 
                 {/* ── Card 1: Câmbio e Frete Global ── */}
-                <div className="border border-border bg-card rounded-lg overflow-hidden flex flex-col justify-between">
+                <div className="rounded-xl border border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-[#131316] shadow-xs overflow-hidden flex flex-col justify-between">
                     <div>
-                        <div className="px-4 py-3 border-b border-border/60 flex items-center justify-between">
+                        <div className="px-4 py-3 border-b border-zinc-200/70 dark:border-zinc-800/70 flex items-center justify-between">
                             <div className="flex items-center gap-1.5">
                                 <DollarSign className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
-                                <span className="text-xs font-semibold text-foreground font-display">
+                                <span className="text-xs font-semibold text-zinc-900 dark:text-zinc-100">
                                     1. Câmbio e Origem
                                 </span>
                             </div>
-                            <span className="text-[10px] font-mono text-muted-foreground">
+                            <span className="text-[11px] font-mono tabular-nums text-zinc-500 dark:text-zinc-400">
                                 {itemsOrigem.length} {itemsOrigem.length === 1 ? 'item' : 'itens'}
                             </span>
                         </div>
@@ -645,12 +648,12 @@ export function OperationDynamicPremissas({ operation, onChange }: Props) {
                         </div>
                     </div>
 
-                    <div className="p-3 border-t border-border/50">
+                    <div className="p-3 border-t border-zinc-200/60 dark:border-zinc-800/60">
                         <Button
-                            variant="ghost"
+                            variant="outline"
                             size="sm"
                             onClick={() => openAddCostDialog('origem')}
-                            className="w-full h-8 text-xs font-semibold text-muted-foreground hover:text-foreground hover:bg-muted/40 border border-dashed border-border rounded-lg gap-1.5 cursor-pointer"
+                            className="w-full h-8 text-xs font-medium text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-100 border-dashed gap-1.5 cursor-pointer"
                         >
                             <Plus className="w-3.5 h-3.5" />
                             <span>Adicionar Custo de Origem</span>
@@ -659,16 +662,16 @@ export function OperationDynamicPremissas({ operation, onChange }: Props) {
                 </div>
 
                 {/* ── Card 2: Nacionalização ── */}
-                <div className="border border-border bg-card rounded-lg overflow-hidden flex flex-col justify-between">
+                <div className="rounded-xl border border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-[#131316] shadow-xs overflow-hidden flex flex-col justify-between">
                     <div>
-                        <div className="px-4 py-3 border-b border-border/60 flex items-center justify-between">
+                        <div className="px-4 py-3 border-b border-zinc-200/70 dark:border-zinc-800/70 flex items-center justify-between">
                             <div className="flex items-center gap-1.5">
                                 <Anchor className="w-4 h-4 text-sky-600 dark:text-sky-400" />
-                                <span className="text-xs font-semibold text-foreground font-display">
+                                <span className="text-xs font-semibold text-zinc-900 dark:text-zinc-100">
                                     2. Nacionalização & Porto
                                 </span>
                             </div>
-                            <span className="text-[10px] font-mono text-muted-foreground">
+                            <span className="text-[11px] font-mono tabular-nums text-zinc-500 dark:text-zinc-400">
                                 {itemsNacionalizacao.length} {itemsNacionalizacao.length === 1 ? 'item' : 'itens'}
                             </span>
                         </div>
@@ -684,12 +687,12 @@ export function OperationDynamicPremissas({ operation, onChange }: Props) {
                         </div>
                     </div>
 
-                    <div className="p-3 border-t border-border/50">
+                    <div className="p-3 border-t border-zinc-200/60 dark:border-zinc-800/60">
                         <Button
-                            variant="ghost"
+                            variant="outline"
                             size="sm"
                             onClick={() => openAddCostDialog('nacionalizacao')}
-                            className="w-full h-8 text-xs font-semibold text-muted-foreground hover:text-foreground hover:bg-muted/40 border border-dashed border-border rounded-lg gap-1.5 cursor-pointer"
+                            className="w-full h-8 text-xs font-medium text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-100 border-dashed gap-1.5 cursor-pointer"
                         >
                             <Plus className="w-3.5 h-3.5" />
                             <span>Adicionar Custo de Nacionalização</span>
@@ -698,16 +701,16 @@ export function OperationDynamicPremissas({ operation, onChange }: Props) {
                 </div>
 
                 {/* ── Card 3: Outros Custos ── */}
-                <div className="border border-border bg-card rounded-lg overflow-hidden flex flex-col justify-between">
+                <div className="rounded-xl border border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-[#131316] shadow-xs overflow-hidden flex flex-col justify-between">
                     <div>
-                        <div className="px-4 py-3 border-b border-border/60 flex items-center justify-between">
+                        <div className="px-4 py-3 border-b border-zinc-200/70 dark:border-zinc-800/70 flex items-center justify-between">
                             <div className="flex items-center gap-1.5">
-                                <Building2 className="w-4 h-4 text-purple-600 dark:text-purple-400" />
-                                <span className="text-xs font-semibold text-foreground font-display">
+                                <Building2 className="w-4 h-4 text-indigo-600 dark:text-indigo-400" />
+                                <span className="text-xs font-semibold text-zinc-900 dark:text-zinc-100">
                                     3. Outros Custos & CD
                                 </span>
                             </div>
-                            <span className="text-[10px] font-mono text-muted-foreground">
+                            <span className="text-[11px] font-mono tabular-nums text-zinc-500 dark:text-zinc-400">
                                 {itemsOutros.length} {itemsOutros.length === 1 ? 'item' : 'itens'}
                             </span>
                         </div>
@@ -723,12 +726,12 @@ export function OperationDynamicPremissas({ operation, onChange }: Props) {
                         </div>
                     </div>
 
-                    <div className="p-3 border-t border-border/50">
+                    <div className="p-3 border-t border-zinc-200/60 dark:border-zinc-800/60">
                         <Button
-                            variant="ghost"
+                            variant="outline"
                             size="sm"
                             onClick={() => openAddCostDialog('outros')}
-                            className="w-full h-8 text-xs font-semibold text-muted-foreground hover:text-foreground hover:bg-muted/40 border border-dashed border-border rounded-lg gap-1.5 cursor-pointer"
+                            className="w-full h-8 text-xs font-medium text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-100 border-dashed gap-1.5 cursor-pointer"
                         >
                             <Plus className="w-3.5 h-3.5" />
                             <span>Adicionar Outro Custo</span>
@@ -742,7 +745,7 @@ export function OperationDynamicPremissas({ operation, onChange }: Props) {
             <Dialog open={isAddCostOpen} onOpenChange={setIsAddCostOpen}>
                 <DialogContent className="sm:max-w-md">
                     <DialogHeader>
-                        <DialogTitle className="text-base font-bold font-display">
+                        <DialogTitle className="text-base font-semibold">
                             Adicionar Novo Custo Dinâmico
                         </DialogTitle>
                     </DialogHeader>
@@ -761,28 +764,36 @@ export function OperationDynamicPremissas({ operation, onChange }: Props) {
                         <div className="grid grid-cols-2 gap-3">
                             <div className="space-y-1.5">
                                 <Label className="text-xs font-medium">Categoria</Label>
-                                <select
+                                <Select
                                     value={targetCategory}
-                                    onChange={(e) => setTargetCategory(e.target.value as DynamicCostItem['category'])}
-                                    className="w-full h-8 rounded-md border border-input bg-background px-3 py-1 text-xs"
+                                    onValueChange={(val) => setTargetCategory(val as DynamicCostItem['category'])}
                                 >
-                                    <option value="origem">1. Câmbio e Origem</option>
-                                    <option value="nacionalizacao">2. Nacionalização & Porto</option>
-                                    <option value="outros">3. Outros Custos & CD</option>
-                                </select>
+                                    <SelectTrigger className="h-8 text-xs">
+                                        <SelectValue />
+                                    </SelectTrigger>
+                                    <SelectContent>
+                                        <SelectItem value="origem">1. Câmbio e Origem</SelectItem>
+                                        <SelectItem value="nacionalizacao">2. Nacionalização & Porto</SelectItem>
+                                        <SelectItem value="outros">3. Outros Custos & CD</SelectItem>
+                                    </SelectContent>
+                                </Select>
                             </div>
 
                             <div className="space-y-1.5">
                                 <Label className="text-xs font-medium">Moeda / Tipo</Label>
-                                <select
+                                <Select
                                     value={newCostCurrency}
-                                    onChange={(e) => setNewCostCurrency(e.target.value as DynamicCostItem['currency'])}
-                                    className="w-full h-8 rounded-md border border-input bg-background px-3 py-1 text-xs"
+                                    onValueChange={(val) => setNewCostCurrency(val as DynamicCostItem['currency'])}
                                 >
-                                    <option value="BRL">R$ (Reais)</option>
-                                    <option value="USD">US$ (Dólar)</option>
-                                    <option value="%">% (Percentual)</option>
-                                </select>
+                                    <SelectTrigger className="h-8 text-xs">
+                                        <SelectValue />
+                                    </SelectTrigger>
+                                    <SelectContent>
+                                        <SelectItem value="BRL">R$ (Reais)</SelectItem>
+                                        <SelectItem value="USD">US$ (Dólar)</SelectItem>
+                                        <SelectItem value="%">% (Percentual)</SelectItem>
+                                    </SelectContent>
+                                </Select>
                             </div>
                         </div>
 
@@ -793,15 +804,15 @@ export function OperationDynamicPremissas({ operation, onChange }: Props) {
                                 placeholder="0,00"
                                 value={newCostValue ? newCostValue.toString() : ''}
                                 onChange={(e) => setNewCostValue(parseBrazilianNumber(e.target.value))}
-                                className="h-8 text-xs font-mono"
+                                className="h-8 text-xs font-mono tabular-nums"
                             />
                         </div>
                     </div>
                     <DialogFooter>
-                        <Button variant="outline" size="sm" className="h-8" onClick={() => setIsAddCostOpen(false)}>
+                        <Button variant="outline" size="sm" onClick={() => setIsAddCostOpen(false)}>
                             Cancelar
                         </Button>
-                        <Button size="sm" onClick={handleAddCost} className="h-8 bg-zinc-900 text-white dark:bg-white dark:text-zinc-950 font-semibold cursor-pointer">
+                        <Button size="sm" onClick={handleAddCost}>
                             Adicionar ao Layout
                         </Button>
                     </DialogFooter>
@@ -812,23 +823,23 @@ export function OperationDynamicPremissas({ operation, onChange }: Props) {
             <Dialog open={isSaveTemplateOpen} onOpenChange={setIsSaveTemplateOpen}>
                 <DialogContent className="sm:max-w-md">
                     <DialogHeader>
-                        <DialogTitle className="text-base font-bold font-display">
+                        <DialogTitle className="text-base font-semibold">
                             Salvar Layout Atual como Modelo
                         </DialogTitle>
                     </DialogHeader>
                     <div className="space-y-3 py-2 text-xs">
-                        <p className="text-muted-foreground leading-relaxed">
+                        <p className="text-zinc-500 dark:text-zinc-400 leading-relaxed">
                             Este modelo guardará as despesas e estimativas configuradas para serem reutilizadas em novas operações com 1 clique.
                         </p>
 
-                        <div className="bg-muted/40 p-2.5 rounded border border-border/60 space-y-1 text-[11px]">
-                            <div className="flex justify-between text-muted-foreground">
+                        <div className="bg-zinc-50/80 dark:bg-zinc-900/50 p-2.5 rounded-lg border border-zinc-200/80 dark:border-zinc-800/80 space-y-1 text-[11px]">
+                            <div className="flex justify-between text-zinc-500 dark:text-zinc-400">
                                 <span>Total de despesas configuradas:</span>
-                                <span className="font-semibold text-foreground font-mono">{items.length} itens</span>
+                                <span className="font-semibold text-zinc-900 dark:text-zinc-100 font-mono tabular-nums">{items.length} itens</span>
                             </div>
-                            <div className="flex justify-between text-muted-foreground">
+                            <div className="flex justify-between text-zinc-500 dark:text-zinc-400">
                                 <span>Total estimado atual:</span>
-                                <span className="font-semibold text-foreground font-mono">
+                                <span className="font-semibold text-zinc-900 dark:text-zinc-100 font-mono tabular-nums">
                                     R$ {(summary.totalNacBrl + summary.totalOutrosBrl).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                                 </span>
                             </div>
@@ -846,18 +857,17 @@ export function OperationDynamicPremissas({ operation, onChange }: Props) {
                         </div>
 
                         <div className="flex items-start space-x-2.5 pt-2">
-                            <input
-                                type="checkbox"
+                            <Checkbox
+                                size="sm"
                                 id="saveWithValues"
                                 checked={saveWithValues}
-                                onChange={(e) => setSaveWithValues(e.target.checked)}
-                                className="mt-0.5 rounded border-border text-primary focus:ring-primary h-4 w-4 cursor-pointer"
+                                onCheckedChange={(checked) => setSaveWithValues(checked === true)}
                             />
                             <div className="space-y-0.5">
                                 <Label htmlFor="saveWithValues" className="text-xs font-medium cursor-pointer select-none">
                                     Salvar com os valores preenchidos na tela
                                 </Label>
-                                <p className="text-[10px] text-muted-foreground">
+                                <p className="text-[10px] text-zinc-500 dark:text-zinc-400">
                                     Ao aplicar este modelo, estes custos serão carregados automaticamente. Se desmarcado, salvará com valores zerados.
                                 </p>
                             </div>
@@ -870,10 +880,10 @@ export function OperationDynamicPremissas({ operation, onChange }: Props) {
                         )}
                     </div>
                     <DialogFooter>
-                        <Button variant="outline" size="sm" className="h-8" onClick={() => setIsSaveTemplateOpen(false)}>
+                        <Button variant="outline" size="sm" onClick={() => setIsSaveTemplateOpen(false)}>
                             Cancelar
                         </Button>
-                        <Button size="sm" onClick={handleSaveTemplate} className="h-8 bg-zinc-900 text-white dark:bg-white dark:text-zinc-950 font-semibold cursor-pointer">
+                        <Button size="sm" onClick={handleSaveTemplate}>
                             Salvar Modelo
                         </Button>
                     </DialogFooter>
@@ -904,13 +914,6 @@ function CostItemRow({ item, onChange, onRemove }: CostItemRowProps) {
         }).format(val);
     };
 
-    // Keep local string in sync with item.value when not focused
-    useEffect(() => {
-        if (!isFocused) {
-            setLocalStr(item.value === 0 || item.value == null ? '' : formatDisplay(item.value));
-        }
-    }, [item.value, isFocused]);
-
     const handleFocus = () => {
         setIsFocused(true);
         // Show editable plain number string on focus
@@ -939,24 +942,24 @@ function CostItemRow({ item, onChange, onRemove }: CostItemRowProps) {
     return (
         <div className="space-y-1 group/item relative">
             <div className="flex items-center justify-between">
-                <Label className="text-xs font-medium text-muted-foreground flex items-center gap-1.5">
+                <Label className="text-xs font-medium text-zinc-600 dark:text-zinc-400 flex items-center gap-1.5">
                     <span>{item.name} ({prefix})</span>
                     {item.isAuto && (
-                        <span className="text-[9px] border border-border bg-muted/60 text-muted-foreground px-1.5 py-0.2 rounded font-mono uppercase tracking-wider">
-                            AUTOMÁTICO
-                        </span>
+                        <Badge variant="zinc" size="xs">
+                            Automático
+                        </Badge>
                     )}
                 </Label>
 
                 {item.isRemovable !== false && (
-                    <button
+                    <BareButton
                         type="button"
                         onClick={onRemove}
-                        className="opacity-0 group-hover/item:opacity-100 p-1 text-muted-foreground hover:text-rose-500 rounded transition-all cursor-pointer"
+                        className="opacity-0 group-hover/item:opacity-100 p-1 text-zinc-400 hover:text-rose-500 rounded transition-all cursor-pointer"
                         title={`Remover ${item.name}`}
                     >
                         <Trash2 className="w-3 h-3" />
-                    </button>
+                    </BareButton>
                 )}
             </div>
 
@@ -969,7 +972,7 @@ function CostItemRow({ item, onChange, onRemove }: CostItemRowProps) {
                     onBlur={handleBlur}
                     placeholder="0,00"
                     className={cn(
-                        "font-mono tabular-nums text-xs h-8 bg-background border-border"
+                        "font-mono tabular-nums text-xs h-8"
                     )}
                 />
             </div>

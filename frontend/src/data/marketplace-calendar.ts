@@ -1,4 +1,4 @@
-export type Marketplace = "Shopee" | "Magalu" | "Mercado Livre" | "Amazon";
+export type Marketplace = "Shopee" | "Magalu" | "Mercado Livre" | "Amazon" | "TikTok";
 
 export type MarketplaceEvent = {
   date: string;
@@ -8,7 +8,7 @@ export type MarketplaceEvent = {
   certainty?: "confirmed" | "pending";
 };
 
-const all = ["Shopee", "Magalu", "Mercado Livre", "Amazon"] as Marketplace[];
+const all: Marketplace[] = ["Shopee", "Magalu", "Mercado Livre", "Amazon", "TikTok"];
 const doubleDays = (year: number): MarketplaceEvent[] =>
   Array.from({ length: 12 }, (_, index) => {
     const month = String(index + 1).padStart(2, "0");

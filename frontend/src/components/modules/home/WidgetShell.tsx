@@ -1,8 +1,10 @@
 'use client'
+import { BareButton } from "@/components/ui/button"
 
 import React from 'react'
 import Link from 'next/link'
 import { ArrowUpRight, GripVertical } from 'lucide-react'
+import { Badge } from '@/components/ui/badge'
 import { WIDGET_CATALOG, WidgetId, WidgetSize } from './types'
 
 interface WidgetShellProps {
@@ -10,7 +12,6 @@ interface WidgetShellProps {
     title?: string
     subtitle?: string
     sectorLabel?: string
-    badgeClass?: string
     href?: string
     size?: WidgetSize
     isDraggable?: boolean
@@ -25,7 +26,6 @@ export function WidgetShell({
     title,
     subtitle,
     sectorLabel,
-    badgeClass,
     href,
     size = 'half',
     isDraggable = true,
@@ -38,14 +38,14 @@ export function WidgetShell({
     const resolvedTitle = title || catalogInfo?.title || id
     const resolvedSubtitle = subtitle || catalogInfo?.description
     const resolvedSector = sectorLabel || catalogInfo?.sectorLabel || 'Módulo'
-    const resolvedBadgeClass = badgeClass || catalogInfo?.badgeClass || 'bg-muted text-muted-foreground border-border'
+    const resolvedBadgeVariant = catalogInfo?.badgeVariant || 'secondary'
     const resolvedHref = href || catalogInfo?.href
 
     return (
         <section
             data-testid={`widget-card-${id}`}
             aria-label={resolvedTitle}
-            className={`group relative flex flex-col justify-between bg-card border border-border rounded-xl p-4 sm:p-5 shadow-2xs hover:border-slate-300 dark:hover:border-zinc-700/80 transition-all duration-200 ${
+            className={`card-surface-elevated group relative flex flex-col justify-between bg-white dark:bg-[#131316] border border-zinc-200/80 dark:border-zinc-800/80 rounded-xl p-4 sm:p-5 hover:border-zinc-300 dark:hover:border-zinc-700/80 transition-all duration-200 ${
                 size === 'full' ? 'col-span-1 md:col-span-2' : 'col-span-1'
             } ${className}`}
         >
@@ -53,22 +53,20 @@ export function WidgetShell({
             <div className="flex items-start justify-between gap-3 pb-3 border-b border-border/60">
                 <div className="flex items-center gap-2.5 min-w-0">
                     {isDraggable && (
-                        <button
+                        <BareButton
                             type="button"
                             aria-label={`Reordenar ${resolvedTitle}`}
                             className="text-muted-foreground/50 hover:text-foreground cursor-grab active:cursor-grabbing p-1 -ml-1.5 rounded-md hover:bg-muted/50 transition-colors shrink-0"
                             {...dragHandleProps}
                         >
                             <GripVertical className="h-4 w-4" />
-                        </button>
+                        </BareButton>
                     )}
                     <div className="min-w-0">
                         <div className="flex items-center gap-2 flex-wrap">
-                            <span
-                                className={`text-[10px] font-mono font-medium px-2 py-0.5 rounded-full border ${resolvedBadgeClass}`}
-                            >
+                            <Badge variant={resolvedBadgeVariant} size="xs" className="font-mono">
                                 {resolvedSector}
-                            </span>
+                            </Badge>
                             <h3 className="text-sm font-semibold text-foreground tracking-tight truncate">
                                 {resolvedTitle}
                             </h3>

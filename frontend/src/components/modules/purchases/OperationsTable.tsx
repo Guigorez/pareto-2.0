@@ -22,14 +22,13 @@ interface OperationsTableProps {
 export function OperationsTable({ operations, onDelete, onEdit }: OperationsTableProps) {
     const router = useRouter();
 
-    const getStatusColor = (status: string) => {
+    const getStatusVariant = (status: string) => {
         switch (status.toLowerCase()) {
-            case 'planning': return 'bg-gray-500';
-            case 'pending': return 'bg-yellow-500';
-            case 'in_transit': return 'bg-blue-500';
-            case 'customs': return 'bg-orange-500';
-            case 'completed': return 'bg-green-500';
-            default: return 'bg-gray-500';
+            case 'pending': return 'warning' as const;
+            case 'in_transit': return 'info' as const;
+            case 'customs': return 'warning' as const;
+            case 'completed': return 'success' as const;
+            default: return 'secondary' as const;
         }
     };
 
@@ -63,12 +62,12 @@ export function OperationsTable({ operations, onDelete, onEdit }: OperationsTabl
                                     <TableCell className="font-medium text-muted-foreground">#{op.id}</TableCell>
                                     <TableCell>
                                         <div className="flex flex-col">
-                                            <span className="font-semibold text-slate-900">{op.name}</span>
+                                            <span className="font-semibold text-foreground">{op.name}</span>
                                             <span className="text-xs text-muted-foreground line-clamp-1">{op.description || 'Sem descrição'}</span>
                                         </div>
                                     </TableCell>
                                     <TableCell>
-                                        <Badge className={`${getStatusColor(op.status)} text-white hover:opacity-90`}>
+                                        <Badge variant={getStatusVariant(op.status)} size="sm" dot>
                                             {op.status.replace('_', ' ').toUpperCase()}
                                         </Badge>
                                     </TableCell>
@@ -97,7 +96,7 @@ export function OperationsTable({ operations, onDelete, onEdit }: OperationsTabl
                                             <Button
                                                 variant="ghost"
                                                 size="icon"
-                                                className="h-8 w-8 text-slate-500"
+                                                className="h-8 w-8 text-muted-foreground"
                                                 title="Editar"
                                                 onClick={() => onEdit?.(op)}
                                             >

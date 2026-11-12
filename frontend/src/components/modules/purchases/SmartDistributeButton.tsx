@@ -153,50 +153,50 @@ export function SmartDistributeButton({ operation, containers, containerType, on
                 size="sm"
                 onClick={() => setIsConfirmOpen(true)}
                 disabled={loading}
-                className="h-8 bg-slate-900 text-white hover:bg-slate-800 gap-2 font-bold text-[11px] tracking-wide rounded-lg transition-all px-4"
+                className="h-8 bg-primary text-primary-foreground hover:bg-primary/90 gap-2 font-bold text-[11px] tracking-wide rounded-lg transition-all px-4"
             >
                 {loading ? (
-                    <Loader2 className="w-3.5 h-3.5 animate-spin text-white" />
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
                 ) : (
-                    <Zap className="w-3.5 h-3.5 text-white" />
+                    <Zap className="w-3.5 h-3.5" />
                 )}
                 Distribuir Produtos
             </Button>
 
             <AlertDialog open={isConfirmOpen} onOpenChange={setIsConfirmOpen}>
-                <AlertDialogContent className="sm:max-w-[420px] border-slate-200 shadow-2xl">
+                <AlertDialogContent className="sm:max-w-md border-border shadow-2xl">
                     <AlertDialogHeader>
-                        <AlertDialogTitle className="flex items-center gap-2.5 text-amber-600">
-                            <div className="w-8 h-8 rounded-full bg-amber-50 flex items-center justify-center shrink-0">
-                                <Zap className="w-4 h-4 text-amber-600" />
+                        <AlertDialogTitle className="flex items-center gap-2.5 text-amber-600 dark:text-amber-400">
+                            <div className="w-8 h-8 rounded-full bg-amber-50 dark:bg-amber-950/40 flex items-center justify-center shrink-0">
+                                <Zap className="w-4 h-4 text-amber-600 dark:text-amber-400" />
                             </div>
                             <span className="text-lg font-bold tracking-tight">Otimizar Distribuição?</span>
                         </AlertDialogTitle>
                         <AlertDialogDescription asChild>
-                            <div className="text-sm text-slate-500 pt-2 leading-relaxed space-y-3">
+                            <div className="text-sm text-muted-foreground pt-2 leading-relaxed space-y-3">
                                 <p>
-                                    Você está prestes a redistribuir <strong className="text-slate-900 font-bold">{totalItems} produtos</strong> entre <strong className="text-slate-900 font-bold">{totalContainers} contêineres</strong>.
+                                    Você está prestes a redistribuir <strong className="text-foreground font-bold">{totalItems} produtos</strong> entre <strong className="text-foreground font-bold">{totalContainers} contêineres</strong>.
                                 </p>
-                                <div className="bg-slate-50 p-3 rounded-lg border border-slate-100 text-[13px]">
+                                <div className="bg-muted/50 p-3 rounded-lg border border-border text-[13px]">
                                     <ul className="space-y-1">
                                         <li className="flex justify-between">
                                             <span>Algoritmo:</span>
-                                            <span className="font-mono font-bold text-slate-700">FFD (CBM Priority)</span>
+                                            <span className="font-mono font-bold text-foreground">FFD (CBM Priority)</span>
                                         </li>
                                         <li className="flex justify-between">
                                             <span>Capacidade Alvo:</span>
-                                            <span className="font-mono font-bold text-slate-700">{capacity} m³</span>
+                                            <span className="font-mono font-bold text-foreground">{capacity} m³</span>
                                         </li>
                                     </ul>
                                 </div>
-                                <p className="text-xs text-amber-600 font-medium italic">
+                                <p className="text-xs text-amber-600 dark:text-amber-400 font-medium italic">
                                     * Esta ação moverá os produtos entre contêineres, mas pode ser revertida manualmente movendo os itens de volta.
                                 </p>
                             </div>
                         </AlertDialogDescription>
                     </AlertDialogHeader>
                     <AlertDialogFooter className="gap-2 mt-4">
-                        <AlertDialogCancel className="rounded-lg border-slate-200 text-slate-600 hover:bg-slate-50 font-semibold h-10 px-4">
+                        <AlertDialogCancel className="rounded-lg border-border text-foreground/80 hover:bg-muted font-semibold h-10 px-4">
                             Agora não
                         </AlertDialogCancel>
                         <AlertDialogAction

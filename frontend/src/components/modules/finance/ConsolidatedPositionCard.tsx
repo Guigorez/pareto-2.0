@@ -1,8 +1,10 @@
 "use client";
 
+import { BareButton } from "@/components/ui/button"
 import React, { useState } from "react";
 import { Layers, ChevronRight, ChevronDown, Scale, CheckCircle2, AlertTriangle, TrendingUp, Pencil } from "lucide-react";
 import { ProgressBar } from "@/components/ui/progress-bar";
+import { Badge } from "@/components/ui/badge";
 import { formatCurrency, cn } from "@/lib/utils";
 import {
     PATRIMONIO_SCOPE_LABELS,
@@ -12,10 +14,10 @@ import {
 
 const DOT_CLASS: Record<PatrimonioLine["color"], string> = {
     blue: "bg-blue-500",
-    cyan: "bg-cyan-500",
+    cyan: "bg-sky-500",
     amber: "bg-amber-500",
     emerald: "bg-emerald-500",
-    purple: "bg-purple-500",
+    purple: "bg-indigo-500",
     rose: "bg-rose-500",
     neutral: "bg-muted-foreground",
 };
@@ -45,7 +47,7 @@ export function ReconciliationStatus({ diff, showBalances }: { diff: number; sho
                     ? "bg-emerald-500/5 border-emerald-500/20 text-emerald-700 dark:text-emerald-400"
                     : diff < 0
                     ? "bg-rose-500/5 border-rose-500/20 text-rose-700 dark:text-rose-400"
-                    : "bg-cyan-500/5 border-cyan-500/20 text-cyan-700 dark:text-cyan-400",
+                    : "bg-indigo-500/5 border-indigo-500/20 text-indigo-700 dark:text-indigo-400",
             )}
         >
             <Icon className="size-3.5 mt-0.5 shrink-0" />
@@ -73,7 +75,7 @@ function LineRow({ line, max, showBalances, expandable }: { line: PatrimonioLine
     const hasChildren = expandable && !!line.children?.length;
     return (
         <div>
-            <button
+            <BareButton
                 type="button"
                 disabled={!hasChildren}
                 onClick={() => setOpen((o) => !o)}
@@ -87,16 +89,16 @@ function LineRow({ line, max, showBalances, expandable }: { line: PatrimonioLine
                     <span className={cn("size-2 rounded-full shrink-0", DOT_CLASS[line.color])} />
                     <span className="truncate">{line.label}</span>
                     {line.hint && (
-                        <span className="text-[9px] px-1.5 py-0.5 rounded bg-muted text-muted-foreground font-semibold shrink-0">
+                        <Badge variant="secondary" size="xs" className="shrink-0">
                             {line.hint}
-                        </span>
+                        </Badge>
                     )}
                     {hasChildren && (open ? <ChevronDown className="size-3 shrink-0" /> : <ChevronRight className="size-3 shrink-0" />)}
                 </span>
                 <span className="font-mono font-semibold text-foreground tabular-nums shrink-0">
                     {showBalances ? formatCurrency(line.value) : "••••"}
                 </span>
-            </button>
+            </BareButton>
             <ProgressBar value={Math.max(line.value, 0)} max={max} color={line.color} />
             {hasChildren && open && (
                 <div className="mt-1.5 ml-3.5 pl-2 border-l border-border space-y-1">
@@ -117,52 +119,52 @@ export function ConsolidatedPositionCard({ view, showBalances, onOpenDetails, on
     const netEquity = view.totalAssets - view.totalLiabilities;
 
     return (
-        <div className={cn("bg-card border border-border rounded-xl p-5 shadow-2xs space-y-4", className)}>
-            <div className="flex items-start justify-between gap-3 pb-3 border-b border-border">
+        <div className={cn("card-surface-elevated rounded-xl border border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-[#131316] p-5 shadow-xs space-y-4", className)}>
+            <div className="flex items-start justify-between gap-3 pb-3 border-b border-zinc-200/80 dark:border-zinc-800/80">
                 <div className="min-w-0">
-                    <h3 className="font-bold text-sm text-foreground font-display flex items-center gap-1.5">
-                        <Layers className="size-4 text-primary shrink-0" />
+                    <h3 className="font-semibold text-sm text-foreground flex items-center gap-1.5">
+                        <Layers className="size-4 text-indigo-500 shrink-0" />
                         <span className="truncate">{PATRIMONIO_SCOPE_LABELS[view.scope]}</span>
                     </h3>
                     <p className="text-[11px] text-muted-foreground mt-0.5">{SUBTITLES[view.scope]}</p>
                 </div>
                 <div className="flex flex-col items-end gap-0.5 shrink-0">
-                    <span className="text-[10px] uppercase font-bold text-emerald-600 dark:text-emerald-400">Patrimônio Líquido</span>
-                    <span className="text-sm font-extrabold text-foreground font-mono tabular-nums">
+                    <span className="text-[11px] font-medium text-emerald-600 dark:text-emerald-400">Patrimônio líquido</span>
+                    <span className="text-sm font-bold text-foreground font-mono tabular-nums">
                         {showBalances ? formatCurrency(netEquity) : "••••"}
                     </span>
                     {onOpenDetails && (
-                        <button
+                        <BareButton
                             type="button"
                             onClick={onOpenDetails}
-                            className="text-[10px] text-primary hover:underline cursor-pointer font-medium flex items-center gap-0.5 mt-0.5"
+                            className="text-[11px] text-indigo-600 dark:text-indigo-400 hover:underline cursor-pointer font-medium flex items-center gap-0.5 mt-0.5"
                         >
                             <span>Ver detalhes</span>
                             <ChevronRight className="size-3" />
-                        </button>
+                        </BareButton>
                     )}
                 </div>
             </div>
 
-            <div className="grid grid-cols-2 gap-2 p-2.5 rounded-lg bg-muted/30 border border-border text-xs">
+            <div className="grid grid-cols-2 gap-2 p-2.5 rounded-lg bg-zinc-50/70 dark:bg-[#18181b] border border-zinc-200/80 dark:border-zinc-800/80 text-xs">
                 <div>
-                    <span className="text-[10px] text-muted-foreground block">Total de Ativos:</span>
-                    <span className="font-mono font-bold text-emerald-600 dark:text-emerald-400 text-xs">
+                    <span className="text-[11px] text-muted-foreground block">Total de ativos</span>
+                    <span className="font-mono font-semibold text-emerald-600 dark:text-emerald-400 text-xs tabular-nums">
                         {showBalances ? formatCurrency(view.totalAssets) : "••••"}
                     </span>
                 </div>
                 <div>
-                    <span className="text-[10px] text-muted-foreground block">Dívidas & Passivos:</span>
-                    <span className={cn("font-mono font-bold text-xs", view.totalLiabilities > 0 ? "text-rose-600 dark:text-rose-400" : "text-muted-foreground")}>
+                    <span className="text-[11px] text-muted-foreground block">Dívidas & passivos</span>
+                    <span className={cn("font-mono font-semibold text-xs tabular-nums", view.totalLiabilities > 0 ? "text-rose-600 dark:text-rose-400" : "text-muted-foreground")}>
                         {showBalances ? (view.totalLiabilities > 0 ? `- ${formatCurrency(view.totalLiabilities)}` : "R$ 0,00 (100% capital próprio)") : "••••"}
                     </span>
                 </div>
             </div>
 
             <div className="space-y-3">
-                <div className="flex items-center justify-between text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
-                    <span>1. Ativos Alocados</span>
-                    <span className="font-mono text-emerald-600 dark:text-emerald-400">
+                <div className="flex items-center justify-between text-[11px] font-medium text-zinc-500 dark:text-zinc-400">
+                    <span>1. Ativos alocados</span>
+                    <span className="font-mono font-semibold text-emerald-600 dark:text-emerald-400 tabular-nums">
                         {showBalances ? formatCurrency(view.totalAssets) : "••••"}
                     </span>
                 </div>
@@ -174,33 +176,33 @@ export function ConsolidatedPositionCard({ view, showBalances, onOpenDetails, on
             </div>
 
             {view.liabilities.length > 0 && (
-                <div className="pt-3 border-t border-border space-y-1.5">
-                    <div className="flex items-center justify-between text-[10px] font-bold uppercase tracking-wider text-rose-600 dark:text-rose-400">
-                        <span>2. Dívidas & Financiamentos</span>
-                        <span className="font-mono">{showBalances ? `- ${formatCurrency(view.totalLiabilities)}` : "••••"}</span>
+                <div className="pt-3 border-t border-zinc-200/80 dark:border-zinc-800/80 space-y-1.5">
+                    <div className="flex items-center justify-between text-[11px] font-medium text-rose-600 dark:text-rose-400">
+                        <span>2. Dívidas & financiamentos</span>
+                        <span className="font-mono font-semibold tabular-nums">{showBalances ? `- ${formatCurrency(view.totalLiabilities)}` : "••••"}</span>
                     </div>
                     {view.liabilities.map((l) => (
                         <div key={l.key} className="flex justify-between text-[11px] text-muted-foreground">
                             <span>{l.label}</span>
-                            <span className="font-mono text-rose-600 dark:text-rose-400">{showBalances ? `- ${formatCurrency(l.value)}` : "••••"}</span>
+                            <span className="font-mono text-rose-600 dark:text-rose-400 tabular-nums">{showBalances ? `- ${formatCurrency(l.value)}` : "••••"}</span>
                         </div>
                     ))}
                 </div>
             )}
 
-            <div className="pt-3 border-t border-border space-y-2">
-                <div className="flex items-center justify-between text-[10px] font-bold uppercase tracking-wider text-primary">
+            <div className="pt-3 border-t border-zinc-200/80 dark:border-zinc-800/80 space-y-2">
+                <div className="flex items-center justify-between text-[11px] font-medium text-indigo-600 dark:text-indigo-400">
                     <span className="flex items-center gap-1.5">
-                        <Scale className="size-3.5" /> {view.liabilities.length > 0 ? "3" : "2"}. Conciliação Histórica
+                        <Scale className="size-3.5" /> {view.liabilities.length > 0 ? "3" : "2"}. Conciliação histórica
                     </span>
                     {onEdit && (
-                        <button
+                        <BareButton
                             type="button"
                             onClick={onEdit}
-                            className="text-[10px] normal-case tracking-normal font-medium text-muted-foreground hover:text-foreground flex items-center gap-1 cursor-pointer"
+                            className="text-[11px] font-medium text-muted-foreground hover:text-foreground flex items-center gap-1 cursor-pointer"
                         >
                             <Pencil className="size-3" /> Ajustar
-                        </button>
+                        </BareButton>
                     )}
                 </div>
                 <div className="space-y-1 text-[11px]">
@@ -212,7 +214,7 @@ export function ConsolidatedPositionCard({ view, showBalances, onOpenDetails, on
                             </span>
                         </div>
                     ))}
-                    <div className="flex justify-between pt-1 border-t border-border/50 font-semibold text-foreground">
+                    <div className="flex justify-between pt-1 border-t border-zinc-200/60 dark:border-zinc-800/60 font-semibold text-foreground">
                         <span>(=) PL Esperado</span>
                         <span className="font-mono tabular-nums">{showBalances ? formatCurrency(view.expectedEquity) : "••••"}</span>
                     </div>

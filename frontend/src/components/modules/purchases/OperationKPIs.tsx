@@ -80,19 +80,19 @@ export function OperationKPIs({ operation }: Props) {
     ];
 
     return (
-        <section className="bg-white rounded-xl border border-slate-200 grid grid-cols-1 md:grid-cols-5 divide-y md:divide-y-0 md:divide-x divide-slate-100">
+        <section className="bg-card rounded-xl border border-border grid grid-cols-1 md:grid-cols-5 divide-y md:divide-y-0 md:divide-x divide-border">
             {kpis.map((kpi) => (
                 <div
                     key={kpi.label}
-                    className="p-5 flex flex-col hover:bg-slate-50/50 transition-colors"
+                    className="p-5 flex flex-col hover:bg-muted/40 transition-colors"
                 >
                     <div className="flex items-center gap-1.5 mb-2">
                         <kpi.icon className={`w-4 h-4 ${kpi.color}`} />
-                        <span className="font-mono text-[10px] uppercase tracking-widest text-slate-400">
+                        <span className="font-mono text-[10px] uppercase tracking-widest text-muted-foreground">
                             {kpi.label}
                         </span>
                     </div>
-                    <div className="text-xl font-bold tracking-tight text-slate-900">
+                    <div className="text-xl font-bold tracking-tight text-foreground">
                         {kpi.value}
                     </div>
                 </div>

@@ -26,9 +26,9 @@ class SalesAnalyticsService:
                 for item in AnalyticsService._parse_sale_items(sale):
                     code = str(item.get("code") or "").strip()
                     if inventory_costs and code in inventory_costs:
-                        unit_cost = inventory_costs[code]
+                        unit_cost = float(inventory_costs[code] or 0.0)
                     else:
-                        unit_cost = float(item.get("cost") or item.get("cost_price") or 0)
+                        unit_cost = float(item.get("cost") or item.get("cost_price") or 0.0)
                     quantity = float(item.get("quantity") or 0)
                     sale_cost += unit_cost * quantity
             computed_costs[id(sale)] = sale_cost
@@ -198,11 +198,19 @@ class SalesAnalyticsService:
                     gross_margin_percent=0.0,
                     consolidated_revenue=0.0,
                     coverage_pct=0.0,
+                    items_revenue=0.0,
+                    freight_revenue=0.0,
+                    cmv_cost=0.0,
+                    operational_deductions=0.0,
+                    costs_available=True,
+                    cmv_available=True,
+                    ads_available=True,
                 ),
                 top_products=[],
                 channel_performance=[],
                 kpi_series=kpi_series or empty_series,
                 city_performance=[],
+                state_performance=[],
             )
 
         # 2. Calcular KPIs Gerais
@@ -238,6 +246,18 @@ class SalesAnalyticsService:
         consolidated_revenue = sum(sale.total_value for sale in sales_data if getattr(sale, "consolidated_at", None) is not None)
         coverage_pct = (consolidated_revenue / total_revenue * 100) if total_revenue > 0 else 0.0
 
+        freight_revenue = sum(float(getattr(sale, "freight_value", 0.0) or 0.0) for sale in sales_data)
+        if total_revenue_override is not None:
+            items_revenue = total_revenue
+            freight_revenue = 0.0
+        else:
+            items_revenue = max(0.0, total_revenue - freight_revenue) if freight_revenue <= total_revenue else total_revenue
+
+        cmv_raw = sum(computed_costs[id(sale)] for sale in sales_data)
+        cmv_available = (cmv_raw > 0) or (len(sales_data) == 0)
+        costs_available = cmv_available
+        operational_deductions = max(0.0, total_cost - cmv_raw) if total_cost > cmv_raw else 0.0
+
         kpis = DashboardKPIs(
             total_revenue=round(total_revenue, 2),
             total_orders=total_orders,
@@ -250,6 +270,13 @@ class SalesAnalyticsService:
             net_margin_percent=round(net_margin, 2),
             consolidated_revenue=round(consolidated_revenue, 2),
             coverage_pct=round(coverage_pct, 2),
+            items_revenue=round(items_revenue, 2),
+            freight_revenue=round(freight_revenue, 2),
+            cmv_cost=round(cmv_raw, 2),
+            operational_deductions=round(operational_deductions, 2),
+            costs_available=costs_available,
+            cmv_available=cmv_available,
+            ads_available=True,
         )
 
         # 3. Top Produtos
@@ -278,30 +305,51 @@ class SalesAnalyticsService:
             channel_totals_override=channel_totals_override,
         )
 
-        # 5. Performance por Cidade
-        cities_map = {}
+        # 5. Performance por Estado e Cidade (base integral, sem truncamento na agregação)
+        states_map: Dict[str, Dict[str, Any]] = {}
+        cities_map: Dict[str, Dict[str, Any]] = {}
         for sale in sales_data:
+            uf_val = (sale.uf or "").strip().upper()
+            if not uf_val:
+                uf_val = "NÃO INFORMADO"
+            if uf_val not in states_map:
+                states_map[uf_val] = {"revenue": 0.0, "orders": 0}
+            states_map[uf_val]["revenue"] += sale.total_value
+            states_map[uf_val]["orders"] += 1
+
             city_val = sale.city.strip() if sale.city else ""
-            uf_val = sale.uf.strip() if sale.uf else ""
-            if city_val and uf_val:
+            if city_val and uf_val != "NÃO INFORMADO":
                 city_label = f"{city_val}, {uf_val}"
             elif city_val:
                 city_label = city_val
-            elif uf_val:
+            elif uf_val != "NÃO INFORMADO":
                 city_label = uf_val
             else:
                 city_label = "Não Informado"
                 
             if city_label not in cities_map:
-                cities_map[city_label] = {"revenue": 0.0, "orders": 0}
+                cities_map[city_label] = {"revenue": 0.0, "orders": 0, "uf": uf_val if uf_val != "NÃO INFORMADO" else None}
             cities_map[city_label]["revenue"] += sale.total_value
             cities_map[city_label]["orders"] += 1
             
+        sorted_states = sorted(states_map.items(), key=lambda x: x[1]["revenue"], reverse=True)
         sorted_cities = sorted(cities_map.items(), key=lambda x: x[1]["revenue"], reverse=True)
-        from app.modules.sales.schemas import CityPerformance
+        from app.modules.sales.schemas import CityPerformance, StatePerformance
+
+        state_performance = [
+            StatePerformance(
+                uf=st_uf,
+                total_revenue=round(st_data["revenue"], 2),
+                orders_count=st_data["orders"],
+                share_percent=round((st_data["revenue"] / total_revenue * 100), 2) if total_revenue > 0 else 0.0,
+            )
+            for st_uf, st_data in sorted_states
+        ]
+
         city_performance = [
             CityPerformance(
                 city_name=c_label,
+                uf=c_data.get("uf"),
                 revenue=round(c_data["revenue"], 2),
                 orders_count=c_data["orders"]
             )
@@ -319,4 +367,5 @@ class SalesAnalyticsService:
                 average_cost=[],
             ),
             city_performance=city_performance,
+            state_performance=state_performance,
         )

@@ -3,7 +3,8 @@
 import React from 'react';
 import { Label } from '@/components/ui/label';
 import { Input } from '@/components/ui/input';
-import { Button } from '@/components/ui/button';
+import { BareButton, Button } from "@/components/ui/button";
+import { Badge } from '@/components/ui/badge';
 import { Wrench, ExternalLink, Factory, Sparkles } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { MoldFactory, SupplierFactory } from '@/api/factory';
@@ -115,7 +116,7 @@ export function FactoryTab({
                             {availableMoldFactories.map(mf => {
                                 const isSelected = selectedMoldFactoryId === mf.id || shipperName === mf.seller_name || shipperName === mf.name;
                                 return (
-                                    <button
+                                    <BareButton
                                         key={mf.id}
                                         type="button"
                                         onClick={() => applyMoldFactory(mf)}
@@ -138,22 +139,22 @@ export function FactoryTab({
                                                 <div className="font-bold text-[11px] truncate flex items-center gap-1.5">
                                                     <span className="truncate">{mf.name}</span>
                                                     {isSelected && (
-                                                        <span className="text-[8px] bg-purple-600 text-white font-bold px-1 py-0.2 rounded-xs uppercase tracking-wider">
+                                                        <Badge variant="success" size="xs" className="uppercase tracking-wider">
                                                             Ativo
-                                                        </span>
+                                                        </Badge>
                                                     )}
                                                 </div>
                                                 <div className="text-[10px] opacity-80 truncate">
                                                     Seller: {mf.seller_name || '—'}
                                                 </div>
                                                 {mf.beneficiary_bank && (
-                                                    <div className="text-[9px] opacity-70 truncate font-mono">
+                                                    <div className="text-[10px] opacity-70 truncate font-mono">
                                                         {mf.beneficiary_bank} {mf.swift_code ? `· ${mf.swift_code}` : ''}
                                                     </div>
                                                 )}
                                             </div>
                                         </div>
-                                    </button>
+                                    </BareButton>
                                 );
                             })}
                         </div>
@@ -192,7 +193,7 @@ export function FactoryTab({
                             {availableFactories.map(f => {
                                 const isSelected = selectedFactoryId === f.id || shipperName === f.shipper_name || shipperName === f.name;
                                 return (
-                                    <button
+                                    <BareButton
                                         key={f.id}
                                         type="button"
                                         onClick={() => applySupplierFactory(f)}
@@ -206,20 +207,20 @@ export function FactoryTab({
                                         <div className="font-bold text-[11px] truncate flex items-center justify-between">
                                             <span className="truncate">{f.name}</span>
                                             {isSelected && (
-                                                <span className="text-[9px] bg-blue-600 text-white font-bold px-1.5 py-0.5 rounded-sm uppercase tracking-wider">
+                                                <Badge variant="info" size="xs" className="uppercase tracking-wider">
                                                     Ativo
-                                                </span>
+                                                </Badge>
                                             )}
                                         </div>
                                         <div className="text-[10px] opacity-80 mt-1 truncate">
                                             Shipper: {f.shipper_name || '—'}
                                         </div>
                                         {f.shipper_contact && (
-                                            <div className="text-[9.5px] opacity-70 mt-0.5 truncate">
+                                            <div className="text-[10px] opacity-70 mt-0.5 truncate">
                                                 Tel: {f.shipper_contact}
                                             </div>
                                         )}
-                                    </button>
+                                    </BareButton>
                                 );
                             })}
                         </div>
@@ -250,21 +251,21 @@ export function FactoryTab({
                                 Selo da Empresa (Logo)
                             </Label>
                             <div className="flex items-center gap-1.5">
-                                <button
+                                <BareButton
                                     type="button"
                                     onClick={() => setMoldLogoUrl('/logos/aoja_logo.png')}
                                     className="text-[10px] text-purple-600 hover:text-purple-700 dark:text-purple-400 hover:underline font-medium cursor-pointer"
                                 >
                                     Selo AOJA
-                                </button>
+                                </BareButton>
                                 {moldLogoUrl && (
-                                    <button
+                                    <BareButton
                                         type="button"
                                         onClick={() => setMoldLogoUrl('')}
                                         className="text-[10px] text-muted-foreground hover:text-rose-600 cursor-pointer"
                                     >
                                         Limpar
-                                    </button>
+                                    </BareButton>
                                 )}
                             </div>
                         </div>

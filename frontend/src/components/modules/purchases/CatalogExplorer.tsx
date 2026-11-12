@@ -1,5 +1,7 @@
 "use client"
+import { NativeSelect } from "@/components/ui/native-select"
 
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import api from "@/services/api"
 import { useState, useEffect, useRef } from "react"
 import { 
@@ -16,16 +18,16 @@ import { useProductProfileCatalog } from "@/hooks/use-product-profile"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Separator } from "@/components/ui/separator"
-import { Button } from "@/components/ui/button"
+import { BareButton, Button } from "@/components/ui/button"
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from "@/components/ui/sheet"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { 
-    Package, Plus, Search, Trash2, Edit2, Save, AlertTriangle, 
-    Globe, FileText, DollarSign, Layers, CheckCircle2, Factory, Wrench, X, Calculator
+    Package, Plus, Search, Trash2, Edit2, Save, 
+    DollarSign, Layers, Wrench, X, Calculator, Loader2
 } from "lucide-react"
 import { toast } from "sonner"
 import { DataTableShell } from "@/components/layout/page"
-import { TagBadge } from "@/components/ui/tag-badge"
+import { Badge } from "@/components/ui/badge"
 import { ProductThumbnail } from "@/components/ui/product-thumbnail"
 import { ParetoDelete } from "@/components/ui/pareto-delete"
 import { useUserContext } from "@/context/UserContext"
@@ -261,21 +263,13 @@ export function CatalogExplorer() {
             }))
             setProductToDelete(null)
             loadData()
-        } catch (e: any) {
+        } catch (e: unknown) {
             console.error("Failed to delete product", e)
-            const detailMsg = e?.response?.data?.detail || "Erro ao remover produto do catálogo."
+            const detailMsg = (e as { response?: { data?: { detail?: string } } })?.response?.data?.detail || "Erro ao remover produto do catálogo."
             toast.error(detailMsg)
         } finally {
             setIsDeleting(false)
         }
-    }
-
-    if (isLoading) {
-        return (
-            <div className="p-12 space-y-4">
-                <div className="h-56 md:h-96 bg-muted/30 animate-pulse rounded-lg border border-border" />
-            </div>
-        )
     }
 
     return (
@@ -284,260 +278,251 @@ export function CatalogExplorer() {
             {/* ── 2. Toolbar & Controls ── */}
             <DataTableShell
                 title="Produtos do catálogo"
-                count={<TagBadge color="#64748b" className="font-mono">{filteredCatalog.length} de {totalItems}</TagBadge>}
+                count={
+                    <Badge variant="zinc" size="xs" className="font-mono">
+                        {filteredCatalog.length} de {totalItems}
+                    </Badge>
+                }
+                isLoading={isLoading}
+                loadingRows={6}
+                loadingCols={7}
+                isEmpty={!isLoading && filteredCatalog.length === 0}
+                emptyIcon={<Package />}
+                emptyTitle="Nenhum produto encontrado"
+                emptyDescription={
+                    search || selectedSupplierFilter !== "all"
+                        ? "Tente ajustar os termos da busca ou os filtros aplicados."
+                        : "Comece cadastrando os primeiros produtos do catálogo de importação."
+                }
+                emptyAction={
+                    <Button size="sm" onClick={handleOpenCreate}>
+                        <Plus className="w-3.5 h-3.5" />
+                        <span>Adicionar Produto</span>
+                    </Button>
+                }
                 toolbar={
-                <div className="flex w-full flex-col items-stretch justify-between gap-3 sm:flex-row sm:items-center">
-                    <div className="flex items-center gap-2.5 flex-wrap flex-1">
-                    {/* Search Input */}
-                    <div className="relative min-w-[240px] max-w-sm">
-                        <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
-                        <Input
-                            type="text"
-                            value={search}
-                            onChange={(e) => setSearch(e.target.value)}
-                            placeholder="Buscar produto, SKU, NCM, fabricante..."
-                            className="h-8 pl-8 pr-7 text-xs bg-background border-border"
-                        />
-                        {search && (
-                            <button
-                                onClick={() => setSearch("")}
-                                className="absolute right-2 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground cursor-pointer"
-                            >
-                                <X className="w-3.5 h-3.5" />
-                            </button>
-                        )}
+                    <div className="flex w-full flex-col items-stretch justify-between gap-3 sm:flex-row sm:items-center">
+                        <div className="flex items-center gap-2.5 flex-wrap flex-1">
+                            {/* Search Input */}
+                            <div className="relative min-w-[240px] max-w-sm">
+                                <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-zinc-400 dark:text-zinc-500" />
+                                <Input
+                                    type="text"
+                                    value={search}
+                                    onChange={(e) => setSearch(e.target.value)}
+                                    placeholder="Buscar produto, SKU, NCM, fabricante..."
+                                    className="h-8 pl-8 pr-7 text-xs"
+                                />
+                                {search && (
+                                    <BareButton
+                                        type="button"
+                                        onClick={() => setSearch("")}
+                                        className="absolute right-2 top-1/2 -translate-y-1/2 text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-100 cursor-pointer"
+                                        aria-label="Limpar busca"
+                                    >
+                                        <X className="w-3.5 h-3.5" />
+                                    </BareButton>
+                                )}
+                            </div>
+
+                            {/* Filter by Supplier */}
+                            {uniqueSuppliersList.length > 0 && (
+                                <Select value={selectedSupplierFilter} onValueChange={setSelectedSupplierFilter}>
+                                    <SelectTrigger size="sm" className="h-8 text-xs min-w-[200px]">
+                                        <SelectValue placeholder="Fabricante" />
+                                    </SelectTrigger>
+                                    <SelectContent>
+                                        <SelectItem value="all">Todos os fabricantes ({uniqueSuppliersList.length})</SelectItem>
+                                        {uniqueSuppliersList.map(s => (
+                                            <SelectItem key={s} value={s}>{s}</SelectItem>
+                                        ))}
+                                    </SelectContent>
+                                </Select>
+                            )}
+                        </div>
+
+                        {/* New Product Action Button */}
+                        <Button size="sm" onClick={handleOpenCreate} className="shrink-0">
+                            <Plus className="w-3.5 h-3.5" />
+                            <span>Novo Produto</span>
+                        </Button>
                     </div>
-
-                    {/* Filter by Supplier */}
-                    {uniqueSuppliersList.length > 0 && (
-                        <Select value={selectedSupplierFilter} onValueChange={setSelectedSupplierFilter}>
-                            <SelectTrigger size="sm" className="h-8 text-xs bg-background border-border min-w-[200px]">
-                                <SelectValue placeholder="Fabricante" />
-                            </SelectTrigger>
-                            <SelectContent>
-                                <SelectItem value="all">Todos os Fabricantes ({uniqueSuppliersList.length})</SelectItem>
-                                {uniqueSuppliersList.map(s => (
-                                    <SelectItem key={s} value={s}>{s}</SelectItem>
-                                ))}
-                            </SelectContent>
-                        </Select>
-                    )}
-
-                    <span className="text-[11px] font-medium text-muted-foreground pl-1 tabular-nums">
-                        {filteredCatalog.length} de {totalItems} produtos
-                    </span>
-                    </div>
-
-                {/* New Product Action Button */}
-                <Button 
-                    size="sm"
-                    onClick={handleOpenCreate}
-                    className="h-8 px-3 text-xs font-semibold bg-zinc-900 text-white hover:bg-zinc-800 dark:bg-white dark:text-zinc-950 dark:hover:bg-zinc-100 rounded-lg gap-1.5 cursor-pointer shrink-0"
-                >
-                    <Plus className="w-3.5 h-3.5" />
-                    <span>Novo Produto</span>
-                </Button>
-                </div>
                 }
             >
                 {/* ── 3. Full-Width Products Table ── */}
-                {filteredCatalog.length === 0 ? (
-                    <div className="p-16 text-center">
-                        <Package className="w-10 h-10 text-muted-foreground/40 mx-auto mb-3" />
-                        <h3 className="text-sm font-semibold text-foreground">Nenhum produto encontrado</h3>
-                        <p className="text-xs text-muted-foreground mt-1 max-w-sm mx-auto">
-                            {search || selectedSupplierFilter !== "all" 
-                                ? "Tente ajustar os termos da busca ou os filtros aplicados." 
-                                : "Comece cadastrando os primeiros produtos do catálogo de importação."}
-                        </p>
-                        <Button 
-                            size="sm"
-                            onClick={handleOpenCreate} 
-                            className="mt-4 h-8 px-3 text-xs font-semibold bg-zinc-900 text-white hover:bg-zinc-800 dark:bg-white dark:text-zinc-950 dark:hover:bg-zinc-100 rounded-lg gap-1.5 cursor-pointer"
-                        >
-                            <Plus className="w-3.5 h-3.5" />
-                            <span>Adicionar Produto</span>
-                        </Button>
-                    </div>
-                ) : (
-                    <div className="overflow-x-auto">
-                        <table className="w-full text-left border-collapse">
-                            <thead>
-                                <tr className="border-b border-border bg-muted/20 text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
-                                    <th className="px-4 py-3">Produto & Identificação</th>
-                                    <th className="px-4 py-3">Voltagem / SKUs</th>
-                                    <th className="px-4 py-3">NCM</th>
-                                    <th className="px-4 py-3">Embalagem & CBM</th>
-                                    <th className="px-4 py-3">Fabricante</th>
-                                    <th className="px-4 py-3 text-right">FOB Unit.</th>
-                                    <th className="px-4 py-3 text-right">Venda Sugerida</th>
-                                    <th className="px-4 py-3 text-center">Ações</th>
-                                </tr>
-                            </thead>
-                            <tbody className="divide-y divide-border/60">
-                                {filteredCatalog.map(product => {
-                                    const cbm = getCartonCbm(product)
-                                    return (
-                                        <tr key={product.id} className="hover:bg-muted/30 transition-colors group">
-                                            {/* Product & Photo */}
-                                            <td className="px-4 py-3.5">
-                                                <div className="flex items-center gap-3">
-                                                    <ProductThumbnail
-                                                        src={product.photo_url}
-                                                        alt={product.product_name}
-                                                        size="md"
-                                                    />
-                                                    <div className="min-w-0">
-                                                        <div className="text-xs font-bold text-foreground font-display line-clamp-1" title={product.product_name}>
-                                                            {product.product_name}
-                                                        </div>
-                                                        <div className="flex items-center gap-1.5 mt-0.5">
-                                                            {product.product_code && (
-                                                                <TagBadge color="#64748b" className="font-mono">
-                                                                    Cód: {product.product_code}
-                                                                </TagBadge>
-                                                            )}
-                                                            {product.product_sku && (
-                                                                <TagBadge color="#2563eb" className="font-mono font-semibold">
-                                                                    {product.product_sku}
-                                                                </TagBadge>
-                                                            )}
-                                                        </div>
-                                                    </div>
+                <Table className="w-full text-left border-collapse">
+                    <TableHeader>
+                        <TableRow className="border-b border-zinc-200/80 dark:border-zinc-800/80 bg-zinc-50/50 dark:bg-zinc-900/30 text-[11px] font-medium text-zinc-500 dark:text-zinc-400">
+                            <TableHead className="px-4 py-3">Produto & identificação</TableHead>
+                            <TableHead className="px-4 py-3">Voltagem / SKUs</TableHead>
+                            <TableHead className="px-4 py-3">NCM</TableHead>
+                            <TableHead className="px-4 py-3">Embalagem & CBM</TableHead>
+                            <TableHead className="px-4 py-3">Fabricante</TableHead>
+                            <TableHead className="px-4 py-3 text-right">FOB unit.</TableHead>
+                            <TableHead className="px-4 py-3 text-right">Venda sugerida</TableHead>
+                            <TableHead className="px-4 py-3 text-center">Ações</TableHead>
+                        </TableRow>
+                    </TableHeader>
+                    <TableBody className="divide-y divide-zinc-200/70 dark:divide-zinc-800/70">
+                        {filteredCatalog.map(product => {
+                            const cbm = getCartonCbm(product)
+                            return (
+                                <TableRow key={product.id} className="hover:bg-zinc-50/70 dark:hover:bg-zinc-900/40 transition-colors group">
+                                    {/* Product & Photo */}
+                                    <TableCell className="px-4 py-3.5">
+                                        <div className="flex items-center gap-3">
+                                            <ProductThumbnail
+                                                src={product.photo_url}
+                                                alt={product.product_name}
+                                                size="md"
+                                            />
+                                            <div className="min-w-0">
+                                                <div className="text-xs font-semibold text-zinc-950 dark:text-zinc-50 line-clamp-1" title={product.product_name}>
+                                                    {product.product_name}
                                                 </div>
-                                            </td>
-
-                                            {/* Voltage & Specific SKUs */}
-                                            <td className="px-4 py-3.5">
-                                                <div className="flex flex-col gap-1">
-                                                    <div className="flex items-center gap-1 flex-wrap">
-                                                        {product.sku_127v && (
-                                                            <TagBadge color="#2563eb" className="font-mono font-semibold">
-                                                                127V: {product.sku_127v}
-                                                            </TagBadge>
-                                                        )}
-                                                        {product.sku_220v && (
-                                                            <TagBadge color="#7c3aed" className="font-mono font-semibold">
-                                                                220V: {product.sku_220v}
-                                                            </TagBadge>
-                                                        )}
-                                                        {product.sku_bivolt && (
-                                                            <TagBadge color="#059669" className="font-mono font-semibold">
-                                                                BIVOLT: {product.sku_bivolt}
-                                                            </TagBadge>
-                                                        )}
-                                                        {!product.sku_127v && !product.sku_220v && !product.sku_bivolt && (
-                                                            <span className="text-[10px] text-muted-foreground font-mono">
-                                                                {product.voltage || "Padrão"}
-                                                            </span>
-                                                        )}
-                                                    </div>
-                                                </div>
-                                            </td>
-
-                                            {/* NCM */}
-                                            <td className="px-4 py-3.5">
-                                                {product.ncm_code ? (
-                                                    <TagBadge color="#64748b" className="font-mono">
-                                                        {product.ncm_code}
-                                                    </TagBadge>
-                                                ) : (
-                                                    <span className="text-xs text-muted-foreground">—</span>
-                                                )}
-                                            </td>
-
-                                            {/* Packaging & CBM */}
-                                            <td className="px-4 py-3.5">
-                                                <div className="text-xs space-y-0.5">
-                                                    <div className="font-mono text-[11px] font-semibold text-foreground flex items-center gap-1">
-                                                        <span>{cbm > 0 ? `${cbm.toFixed(3)} m³` : "—"}</span>
-                                                        <span className="text-muted-foreground font-normal">/ cx</span>
-                                                    </div>
-                                                    <div className="text-[10px] text-muted-foreground font-medium">
-                                                        {product.quantity_per_carton || 1} un/cx
-                                                        {product.carton_gross_weight ? ` • ${product.carton_gross_weight} kg` : ""}
-                                                    </div>
-                                                </div>
-                                            </td>
-
-                                            {/* Supplier / Factory */}
-                                            <td className="px-4 py-3.5">
-                                                <div className="min-w-0">
-                                                    <div className="text-xs font-semibold text-foreground truncate" title={product.supplier || ''}>
-                                                        {product.supplier || "—"}
-                                                    </div>
-                                                    {product.mold_supplier && (
-                                                        <div className="text-[10px] text-amber-600 dark:text-amber-400 flex items-center gap-1 mt-0.5 truncate">
-                                                            <Wrench className="w-2.5 h-2.5 shrink-0" />
-                                                            <span>Molde: {product.mold_supplier}</span>
-                                                        </div>
+                                                <div className="flex items-center gap-1.5 mt-1">
+                                                    {product.product_code && (
+                                                        <Badge variant="zinc" size="xs" className="font-mono">
+                                                            Cód: {product.product_code}
+                                                        </Badge>
+                                                    )}
+                                                    {product.product_sku && (
+                                                        <Badge variant="indigo" size="xs" className="font-mono">
+                                                            {product.product_sku}
+                                                        </Badge>
                                                     )}
                                                 </div>
-                                            </td>
+                                            </div>
+                                        </div>
+                                    </TableCell>
 
-                                            {/* FOB Unit USD */}
-                                            <td className="px-4 py-3.5 text-right">
-                                                <div className="font-mono font-bold text-xs text-foreground tabular-nums">
-                                                    $ {(product.unit_fob || 0).toFixed(2)}
-                                                </div>
-                                                <span className="text-[10px] text-muted-foreground uppercase font-semibold">USD</span>
-                                            </td>
+                                    {/* Voltage & Specific SKUs */}
+                                    <TableCell className="px-4 py-3.5">
+                                        <div className="flex items-center gap-1 flex-wrap">
+                                            {product.sku_127v && (
+                                                <Badge variant="zinc" size="xs" className="font-mono">
+                                                    127V: {product.sku_127v}
+                                                </Badge>
+                                            )}
+                                            {product.sku_220v && (
+                                                <Badge variant="zinc" size="xs" className="font-mono">
+                                                    220V: {product.sku_220v}
+                                                </Badge>
+                                            )}
+                                            {product.sku_bivolt && (
+                                                <Badge variant="emerald" size="xs" className="font-mono">
+                                                    Bivolt: {product.sku_bivolt}
+                                                </Badge>
+                                            )}
+                                            {!product.sku_127v && !product.sku_220v && !product.sku_bivolt && (
+                                                <span className="text-[11px] text-zinc-500 dark:text-zinc-400 font-mono">
+                                                    {product.voltage || "Padrão"}
+                                                </span>
+                                            )}
+                                        </div>
+                                    </TableCell>
 
-                                            {/* Sale Price BRL */}
-                                            <td className="px-4 py-3.5 text-right">
-                                                <div className="font-mono font-bold text-xs text-blue-600 dark:text-blue-400 tabular-nums">
-                                                    R$ {(product.sale_price || 0).toFixed(2)}
-                                                </div>
-                                                <span className="text-[10px] text-muted-foreground uppercase font-semibold">BRL</span>
-                                            </td>
+                                    {/* NCM */}
+                                    <TableCell className="px-4 py-3.5">
+                                        {product.ncm_code ? (
+                                            <Badge variant="outline" size="xs" className="font-mono">
+                                                {product.ncm_code}
+                                            </Badge>
+                                        ) : (
+                                            <span className="text-xs text-zinc-400 dark:text-zinc-500">—</span>
+                                        )}
+                                    </TableCell>
 
-                                            {/* Actions */}
-                                            <td className="px-4 py-3.5">
-                                                <div className="flex items-center justify-center gap-1">
-                                                    <Button 
-                                                        size="sm" 
-                                                        variant="ghost" 
-                                                        onClick={() => handleOpenEdit(product)}
-                                                        className="h-8 w-8 p-0 text-muted-foreground hover:text-foreground hover:bg-muted rounded-md cursor-pointer"
-                                                        title="Editar produto"
-                                                    >
-                                                        <Edit2 className="w-3.5 h-3.5" />
-                                                    </Button>
-                                                    <Button 
-                                                        size="sm" 
-                                                        variant="ghost" 
-                                                        onClick={() => setProductToDelete(product)}
-                                                        className="h-8 w-8 p-0 text-muted-foreground hover:text-rose-600 hover:bg-rose-500/10 rounded-md cursor-pointer"
-                                                        title="Excluir produto"
-                                                    >
-                                                        <Trash2 className="w-3.5 h-3.5" />
-                                                    </Button>
+                                    {/* Packaging & CBM */}
+                                    <TableCell className="px-4 py-3.5">
+                                        <div className="text-xs space-y-0.5">
+                                            <div className="font-mono tabular-nums text-[11px] font-medium text-zinc-950 dark:text-zinc-50 flex items-center gap-1">
+                                                <span>{cbm > 0 ? `${cbm.toFixed(3)} m³` : "—"}</span>
+                                                <span className="text-zinc-500 dark:text-zinc-400 font-normal">/ cx</span>
+                                            </div>
+                                            <div className="text-[11px] text-zinc-500 dark:text-zinc-400 font-mono tabular-nums">
+                                                {product.quantity_per_carton || 1} un/cx
+                                                {product.carton_gross_weight ? ` · ${product.carton_gross_weight} kg` : ""}
+                                            </div>
+                                        </div>
+                                    </TableCell>
+
+                                    {/* Supplier / Factory */}
+                                    <TableCell className="px-4 py-3.5">
+                                        <div className="min-w-0">
+                                            <div className="text-xs font-medium text-zinc-950 dark:text-zinc-50 truncate" title={product.supplier || ''}>
+                                                {product.supplier || "—"}
+                                            </div>
+                                            {product.mold_supplier && (
+                                                <div className="text-[11px] text-amber-600 dark:text-amber-400 flex items-center gap-1 mt-0.5 truncate">
+                                                    <Wrench className="w-3 h-3 shrink-0" />
+                                                    <span>Molde: {product.mold_supplier}</span>
                                                 </div>
-                                            </td>
-                                        </tr>
-                                    )
-                                })}
-                            </tbody>
-                        </table>
-                    </div>
-                )}
+                                            )}
+                                        </div>
+                                    </TableCell>
+
+                                    {/* FOB Unit USD */}
+                                    <TableCell className="px-4 py-3.5 text-right">
+                                        <div className="font-mono font-medium text-xs text-zinc-950 dark:text-zinc-50 tabular-nums">
+                                            $ {(product.unit_fob || 0).toFixed(2)}
+                                        </div>
+                                        <span className="text-[10px] text-zinc-500 dark:text-zinc-400 font-mono">USD</span>
+                                    </TableCell>
+
+                                    {/* Sale Price BRL */}
+                                    <TableCell className="px-4 py-3.5 text-right">
+                                        <div className="font-mono font-medium text-xs text-indigo-600 dark:text-indigo-400 tabular-nums">
+                                            R$ {(product.sale_price || 0).toFixed(2)}
+                                        </div>
+                                        <span className="text-[10px] text-zinc-500 dark:text-zinc-400 font-mono">BRL</span>
+                                    </TableCell>
+
+                                    {/* Actions */}
+                                    <TableCell className="px-4 py-3.5">
+                                        <div className="flex items-center justify-center gap-1">
+                                            <Button 
+                                                size="icon-sm" 
+                                                variant="ghost"
+                                                onClick={() => handleOpenEdit(product)}
+                                                className="text-zinc-500 hover:text-zinc-950 dark:text-zinc-400 dark:hover:text-zinc-50"
+                                                title="Editar produto"
+                                            >
+                                                <Edit2 className="w-3.5 h-3.5" />
+                                            </Button>
+                                            <Button 
+                                                size="icon-sm" 
+                                                variant="ghost"
+                                                onClick={() => setProductToDelete(product)}
+                                                className="text-zinc-500 hover:text-rose-600 hover:bg-rose-500/10"
+                                                title="Excluir produto"
+                                            >
+                                                <Trash2 className="w-3.5 h-3.5" />
+                                            </Button>
+                                        </div>
+                                    </TableCell>
+                                </TableRow>
+                            )
+                        })}
+                    </TableBody>
+                </Table>
             </DataTableShell>
 
             {/* ── 4. Edit / Create Sheet (Drawer) ── */}
             <Sheet open={isSheetOpen} onOpenChange={(open) => !open && setIsSheetOpen(false)}>
-                <SheetContent side="right" className="w-[90vw] sm:max-w-xl overflow-hidden bg-card border-l border-border text-foreground p-0 flex flex-col">
+                <SheetContent side="right" className="w-[90vw] sm:max-w-xl overflow-hidden bg-white dark:bg-[#131316] border-l border-zinc-200/80 dark:border-zinc-800/80 text-zinc-950 dark:text-zinc-50 p-0 flex flex-col">
                     {editingProduct && (
                         <div className="flex min-h-0 flex-1 flex-col">
-                            <SheetHeader className="border-b border-border px-6 py-5">
-                                <div className="flex items-center gap-2">
-                                    <div className="w-8 h-8 rounded-lg bg-primary/10 border border-primary/20 flex items-center justify-center">
-                                        <Package className="w-4 h-4 text-primary" />
+                            <SheetHeader className="border-b border-zinc-200/80 dark:border-zinc-800/80 px-6 py-5">
+                                <div className="flex items-center gap-3">
+                                    <div className="w-8 h-8 rounded-lg bg-zinc-100 dark:bg-zinc-900 border border-zinc-200/80 dark:border-zinc-800/80 flex items-center justify-center shrink-0">
+                                        <Package className="w-4 h-4 text-zinc-600 dark:text-zinc-300" />
                                     </div>
                                     <div>
-                                        <SheetTitle className="text-base font-bold text-foreground font-display">
+                                        <SheetTitle className="text-sm font-semibold text-zinc-950 dark:text-zinc-50">
                                             {editingProduct.id ? "Editar Produto do Catálogo" : "Novo Produto no Catálogo"}
                                         </SheetTitle>
-                                        <SheetDescription className="text-xs text-muted-foreground">
+                                        <SheetDescription className="text-xs text-zinc-500 dark:text-zinc-400">
                                             Especificações técnicas, dimensões de caixa e premissas de custo.
                                         </SheetDescription>
                                     </div>
@@ -546,83 +531,83 @@ export function CatalogExplorer() {
 
                             <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-6 py-5 pb-6">
                                 {/* 1. Identificação */}
-                                <div className="bg-muted/20 border border-border/70 rounded-lg p-4 space-y-3">
-                                    <div className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
-                                        <Package className="w-3 h-3 text-primary" />
-                                        <span>Identificação Básica</span>
+                                <div className="card-surface-elevated rounded-xl border border-zinc-200/80 dark:border-zinc-800/80 bg-zinc-50/50 dark:bg-zinc-900/30 p-4 space-y-3">
+                                    <div className="text-xs font-semibold text-zinc-700 dark:text-zinc-300 flex items-center gap-1.5">
+                                        <Package className="w-3.5 h-3.5 text-zinc-500 dark:text-zinc-400" />
+                                        <span>Identificação básica</span>
                                     </div>
 
                                     <div className="grid grid-cols-3 gap-3">
                                         <div className="col-span-2 space-y-1">
-                                            <Label className="text-xs font-semibold text-foreground">Nome do Produto *</Label>
+                                            <Label className="text-xs font-medium text-zinc-700 dark:text-zinc-300">Nome do produto *</Label>
                                             <Input 
                                                 value={editingProduct.product_name || ""} 
                                                 onChange={(e) => setEditingProduct({ ...editingProduct, product_name: e.target.value })}
                                                 placeholder="Ex: Air Fryer 12L Digital"
-                                                className="h-8 text-xs bg-background border-border font-medium"
+                                                className="h-8 text-xs font-medium"
                                             />
                                         </div>
                                         <div className="col-span-1 space-y-1">
-                                            <Label className="text-xs font-semibold text-foreground">Cód. Interno</Label>
+                                            <Label className="text-xs font-medium text-zinc-700 dark:text-zinc-300">Cód. interno</Label>
                                             <Input 
                                                 value={editingProduct.product_code || ""} 
                                                 onChange={(e) => setEditingProduct({ ...editingProduct, product_code: e.target.value })}
                                                 placeholder="Ex: AF-12L"
-                                                className="h-8 text-xs bg-background border-border font-mono"
+                                                className="h-8 text-xs font-mono"
                                             />
                                         </div>
                                     </div>
 
                                     <div className="grid grid-cols-2 gap-3">
                                         <div className="space-y-1">
-                                            <Label className="text-xs font-semibold text-foreground">Fabricante / Fornecedor</Label>
-                                            <select
+                                            <Label className="text-xs font-medium text-zinc-700 dark:text-zinc-300">Fabricante / Fornecedor</Label>
+                                            <NativeSelect
                                                 value={editingProduct.supplier || ""}
                                                 onChange={(e) => setEditingProduct({ ...editingProduct, supplier: e.target.value })}
-                                                className="flex h-8 w-full rounded-md border border-border bg-background px-2.5 text-xs outline-none cursor-pointer font-medium"
+                                                className="flex h-8 w-full rounded-lg border border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-[#131316] px-2.5 text-xs outline-none cursor-pointer font-medium focus:border-ring focus:ring-2 focus:ring-ring/20"
                                             >
-                                                <option value="">Selecione a Fábrica...</option>
+                                                <option value="">Selecione a fábrica...</option>
                                                 {factories.map(f => (
                                                     <option key={f.id} value={f.name}>{f.name}</option>
                                                 ))}
-                                            </select>
+                                            </NativeSelect>
                                         </div>
                                         <div className="space-y-1">
-                                            <Label className="text-xs font-semibold text-foreground">Ferramentaria de Molde</Label>
-                                            <select
+                                            <Label className="text-xs font-medium text-zinc-700 dark:text-zinc-300">Ferramentaria de molde</Label>
+                                            <NativeSelect
                                                 value={editingProduct.mold_supplier || ""}
                                                 onChange={(e) => setEditingProduct({ ...editingProduct, mold_supplier: e.target.value })}
-                                                className="flex h-8 w-full rounded-md border border-border bg-background px-2.5 text-xs outline-none cursor-pointer font-medium"
+                                                className="flex h-8 w-full rounded-lg border border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-[#131316] px-2.5 text-xs outline-none cursor-pointer font-medium focus:border-ring focus:ring-2 focus:ring-ring/20"
                                             >
-                                                <option value="">Selecione o Molde...</option>
+                                                <option value="">Selecione o molde...</option>
                                                 {moldFactories.map(f => (
                                                     <option key={f.id} value={f.name}>{f.name}</option>
                                                 ))}
-                                            </select>
+                                            </NativeSelect>
                                         </div>
                                     </div>
 
                                     <div className="grid grid-cols-3 gap-3">
                                         <div className="col-span-1 space-y-1">
                                             <div className="flex items-center justify-between">
-                                                <Label className="text-xs font-semibold text-foreground">NCM *</Label>
+                                                <Label className="text-xs font-medium text-zinc-700 dark:text-zinc-300">NCM *</Label>
                                                 {isCustomNcm ? (
-                                                    <button
+                                                    <BareButton
                                                         type="button"
                                                         onClick={() => setIsCustomNcm(false)}
-                                                        className="text-[10px] text-primary hover:underline cursor-pointer"
+                                                        className="text-[11px] text-indigo-600 dark:text-indigo-400 hover:underline cursor-pointer"
                                                     >
                                                         Selecionar
-                                                    </button>
+                                                    </BareButton>
                                                 ) : (
-                                                    <button
+                                                    <BareButton
                                                         type="button"
                                                         onClick={() => setIsCustomNcm(true)}
-                                                        className="text-[10px] text-muted-foreground hover:text-foreground cursor-pointer"
+                                                        className="text-[11px] text-zinc-500 hover:text-zinc-950 dark:text-zinc-400 dark:hover:text-zinc-50 cursor-pointer"
                                                         title="Digitar NCM manualmente"
                                                     >
                                                         Digitar
-                                                    </button>
+                                                    </BareButton>
                                                 )}
                                             </div>
                                             {isCustomNcm ? (
@@ -630,11 +615,11 @@ export function CatalogExplorer() {
                                                     value={editingProduct.ncm_code || ""} 
                                                     onChange={(e) => setEditingProduct({ ...editingProduct, ncm_code: e.target.value })}
                                                     placeholder="Ex: 85167920"
-                                                    className="h-8 text-xs bg-background border-border font-mono font-bold"
+                                                    className="h-8 text-xs font-mono font-medium"
                                                     autoFocus
                                                 />
                                             ) : (
-                                                <select
+                                                <NativeSelect
                                                     value={editingProduct.ncm_code || ""}
                                                     onChange={(e) => {
                                                         if (e.target.value === "__custom__") {
@@ -643,7 +628,7 @@ export function CatalogExplorer() {
                                                             setEditingProduct({ ...editingProduct, ncm_code: e.target.value })
                                                         }
                                                     }}
-                                                    className="flex h-8 w-full rounded-md border border-border bg-background px-2.5 text-xs outline-none cursor-pointer font-medium font-mono font-bold"
+                                                    className="flex h-8 w-full rounded-lg border border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-[#131316] px-2.5 text-xs outline-none cursor-pointer font-medium font-mono focus:border-ring focus:ring-2 focus:ring-ring/20"
                                                 >
                                                     <option value="">Selecione o NCM...</option>
                                                     {ncms.map(n => (
@@ -657,14 +642,14 @@ export function CatalogExplorer() {
                                                         </option>
                                                     )}
                                                     <option value="__custom__">+ Digitar outro NCM...</option>
-                                                </select>
+                                                </NativeSelect>
                                             )}
                                             {(() => {
                                                 const matchedNcm = ncms.find(n => n.ncm_code === editingProduct.ncm_code)
                                                 if (!matchedNcm) return null
                                                 return (
-                                                    <span className="text-[10px] text-muted-foreground block truncate" title={matchedNcm.description || ""}>
-                                                        {matchedNcm.description ? `${matchedNcm.description} • ` : ""}II: {(matchedNcm.ii_rate * 100).toFixed(0)}%
+                                                    <span className="text-[10px] text-zinc-500 dark:text-zinc-400 block truncate" title={matchedNcm.description || ""}>
+                                                        {matchedNcm.description ? `${matchedNcm.description} · ` : ""}II: {(matchedNcm.ii_rate * 100).toFixed(0)}%
                                                     </span>
                                                 )
                                             })()}
@@ -673,37 +658,37 @@ export function CatalogExplorer() {
                                             <ImageUploadInput 
                                                 value={editingProduct.photo_url || ""} 
                                                 onChange={(val) => setEditingProduct({ ...editingProduct, photo_url: val })}
-                                                label="Foto do Produto"
+                                                label="Foto do produto"
                                             />
                                         </div>
                                     </div>
 
                                     <div className="space-y-1">
-                                        <Label className="text-xs font-semibold text-foreground">Descrição Técnica</Label>
+                                        <Label className="text-xs font-medium text-zinc-700 dark:text-zinc-300">Descrição técnica</Label>
                                         <Input 
                                             value={editingProduct.description || ""} 
                                             onChange={(e) => setEditingProduct({ ...editingProduct, description: e.target.value })}
                                             placeholder="Ex: 1800W, visor digital touch, acabamento inox..."
-                                            className="h-8 text-xs bg-background border-border"
+                                            className="h-8 text-xs"
                                         />
                                     </div>
                                 </div>
 
                                 {/* 2. Voltagens & SKUs */}
-                                <div className="bg-muted/20 border border-border/70 rounded-lg p-4 space-y-3">
-                                    <div className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground flex items-center justify-between">
+                                <div className="card-surface-elevated rounded-xl border border-zinc-200/80 dark:border-zinc-800/80 bg-zinc-50/50 dark:bg-zinc-900/30 p-4 space-y-3">
+                                    <div className="text-xs font-semibold text-zinc-700 dark:text-zinc-300 flex items-center justify-between">
                                         <span className="flex items-center gap-1.5">
-                                            <Layers className="w-3 h-3 text-blue-500" />
-                                            <span>SKUs por Voltagem</span>
+                                            <Layers className="w-3.5 h-3.5 text-zinc-500 dark:text-zinc-400" />
+                                            <span>SKUs por voltagem</span>
                                         </span>
-                                        <span className="text-[10px] font-mono text-muted-foreground">
+                                        <span className="text-[11px] font-mono text-zinc-500 dark:text-zinc-400 font-normal">
                                             {systemSkus.length} SKUs no sistema
                                         </span>
                                     </div>
 
                                     <div className="grid grid-cols-3 gap-3">
                                         <div className="space-y-1">
-                                            <Label className="text-xs font-semibold text-blue-600 dark:text-blue-400">SKU 127V</Label>
+                                            <Label className="text-xs font-medium text-zinc-700 dark:text-zinc-300">SKU 127V</Label>
                                             <AutocompleteInput 
                                                 value={editingProduct.sku_127v || ""} 
                                                 onChange={(val) => handleSkuChange('sku_127v', val)}
@@ -712,7 +697,7 @@ export function CatalogExplorer() {
                                             />
                                         </div>
                                         <div className="space-y-1">
-                                            <Label className="text-xs font-semibold text-purple-600 dark:text-purple-400">SKU 220V</Label>
+                                            <Label className="text-xs font-medium text-zinc-700 dark:text-zinc-300">SKU 220V</Label>
                                             <AutocompleteInput 
                                                 value={editingProduct.sku_220v || ""} 
                                                 onChange={(val) => handleSkuChange('sku_220v', val)}
@@ -721,7 +706,7 @@ export function CatalogExplorer() {
                                             />
                                         </div>
                                         <div className="space-y-1">
-                                            <Label className="text-xs font-semibold text-emerald-600 dark:text-emerald-400">SKU Bivolt</Label>
+                                            <Label className="text-xs font-medium text-zinc-700 dark:text-zinc-300">SKU Bivolt</Label>
                                             <AutocompleteInput 
                                                 value={editingProduct.sku_bivolt || ""} 
                                                 onChange={(val) => handleSkuChange('sku_bivolt', val)}
@@ -733,120 +718,120 @@ export function CatalogExplorer() {
                                 </div>
 
                                 {/* 3. Embalagem & Cubagem */}
-                                <div className="bg-muted/20 border border-border/70 rounded-lg p-4 space-y-3">
+                                <div className="card-surface-elevated rounded-xl border border-zinc-200/80 dark:border-zinc-800/80 bg-zinc-50/50 dark:bg-zinc-900/30 p-4 space-y-3">
                                     <div className="flex items-center justify-between">
-                                        <div className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
-                                            <Calculator className="w-3 h-3 text-amber-600" />
-                                            <span>Dimensões de Caixa (Master Carton)</span>
+                                        <div className="text-xs font-semibold text-zinc-700 dark:text-zinc-300 flex items-center gap-1.5">
+                                            <Calculator className="w-3.5 h-3.5 text-zinc-500 dark:text-zinc-400" />
+                                            <span>Dimensões de caixa (Master Carton)</span>
                                         </div>
                                         {editingProduct.carton_length && editingProduct.carton_width && editingProduct.carton_height ? (
-                                            <span className="text-[10px] font-mono font-bold text-amber-600 bg-amber-50 dark:bg-amber-950/40 px-2 py-0.5 rounded border border-amber-200 dark:border-amber-800">
+                                            <Badge variant="amber" size="xs" className="font-mono">
                                                 CBM: {((editingProduct.carton_length * editingProduct.carton_width * editingProduct.carton_height) / 1_000_000).toFixed(4)} m³
-                                            </span>
+                                            </Badge>
                                         ) : null}
                                     </div>
 
                                     <div className="grid grid-cols-4 gap-2.5">
                                         <div className="space-y-1">
-                                            <Label className="text-[10px] font-semibold text-muted-foreground uppercase">Qtd / Caixa</Label>
+                                            <Label className="text-[11px] font-medium text-zinc-600 dark:text-zinc-400">Qtd / caixa</Label>
                                             <Input 
                                                 type="number"
                                                 value={editingProduct.quantity_per_carton === 0 ? '' : (editingProduct.quantity_per_carton ?? 1)} 
                                                 placeholder="1"
                                                 onFocus={(e) => e.target.select()}
                                                 onChange={(e) => setEditingProduct({ ...editingProduct, quantity_per_carton: Number(e.target.value) })}
-                                                className="h-8 text-xs bg-background border-border font-mono font-bold"
+                                                className="h-8 text-xs font-mono font-medium"
                                             />
                                         </div>
                                         <div className="space-y-1">
-                                            <Label className="text-[10px] font-semibold text-muted-foreground uppercase">Comp. (cm)</Label>
+                                            <Label className="text-[11px] font-medium text-zinc-600 dark:text-zinc-400">Comp. (cm)</Label>
                                             <Input 
                                                 type="number"
                                                 value={editingProduct.carton_length === 0 ? '' : (editingProduct.carton_length ?? '')} 
                                                 placeholder="0"
                                                 onFocus={(e) => e.target.select()}
                                                 onChange={(e) => setEditingProduct({ ...editingProduct, carton_length: Number(e.target.value) })}
-                                                className="h-8 text-xs bg-background border-border font-mono"
+                                                className="h-8 text-xs font-mono"
                                             />
                                         </div>
                                         <div className="space-y-1">
-                                            <Label className="text-[10px] font-semibold text-muted-foreground uppercase">Larg. (cm)</Label>
+                                            <Label className="text-[11px] font-medium text-zinc-600 dark:text-zinc-400">Larg. (cm)</Label>
                                             <Input 
                                                 type="number"
                                                 value={editingProduct.carton_width === 0 ? '' : (editingProduct.carton_width ?? '')} 
                                                 placeholder="0"
                                                 onFocus={(e) => e.target.select()}
                                                 onChange={(e) => setEditingProduct({ ...editingProduct, carton_width: Number(e.target.value) })}
-                                                className="h-8 text-xs bg-background border-border font-mono"
+                                                className="h-8 text-xs font-mono"
                                             />
                                         </div>
                                         <div className="space-y-1">
-                                            <Label className="text-[10px] font-semibold text-muted-foreground uppercase">Alt. (cm)</Label>
+                                            <Label className="text-[11px] font-medium text-zinc-600 dark:text-zinc-400">Alt. (cm)</Label>
                                             <Input 
                                                 type="number"
                                                 value={editingProduct.carton_height === 0 ? '' : (editingProduct.carton_height ?? '')} 
                                                 placeholder="0"
                                                 onFocus={(e) => e.target.select()}
                                                 onChange={(e) => setEditingProduct({ ...editingProduct, carton_height: Number(e.target.value) })}
-                                                className="h-8 text-xs bg-background border-border font-mono"
+                                                className="h-8 text-xs font-mono"
                                             />
                                         </div>
                                     </div>
 
                                     <div className="grid grid-cols-2 gap-3 pt-1">
                                         <div className="space-y-1">
-                                            <Label className="text-xs font-semibold text-foreground">Peso Líquido (kg)</Label>
+                                            <Label className="text-xs font-medium text-zinc-700 dark:text-zinc-300">Peso líquido (kg)</Label>
                                             <Input 
                                                 type="number" step="any"
                                                 value={editingProduct.carton_net_weight === 0 ? '' : (editingProduct.carton_net_weight ?? '')} 
                                                 placeholder="0"
                                                 onFocus={(e) => e.target.select()}
                                                 onChange={(e) => setEditingProduct({ ...editingProduct, carton_net_weight: Number(e.target.value) })}
-                                                className="h-8 text-xs bg-background border-border font-mono"
+                                                className="h-8 text-xs font-mono"
                                             />
                                         </div>
                                         <div className="space-y-1">
-                                            <Label className="text-xs font-semibold text-foreground">Peso Bruto (kg)</Label>
+                                            <Label className="text-xs font-medium text-zinc-700 dark:text-zinc-300">Peso bruto (kg)</Label>
                                             <Input 
                                                 type="number" step="any"
                                                 value={editingProduct.carton_gross_weight === 0 ? '' : (editingProduct.carton_gross_weight ?? '')} 
                                                 placeholder="0"
                                                 onFocus={(e) => e.target.select()}
                                                 onChange={(e) => setEditingProduct({ ...editingProduct, carton_gross_weight: Number(e.target.value) })}
-                                                className="h-8 text-xs bg-background border-border font-mono"
+                                                className="h-8 text-xs font-mono"
                                             />
                                         </div>
                                     </div>
                                 </div>
 
                                 {/* 4. Custos e Preços */}
-                                <div className="bg-muted/20 border border-border/70 rounded-lg p-4 space-y-3">
-                                    <div className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
-                                        <DollarSign className="w-3 h-3 text-emerald-600" />
-                                        <span>Preços de Referência</span>
+                                <div className="card-surface-elevated rounded-xl border border-zinc-200/80 dark:border-zinc-800/80 bg-zinc-50/50 dark:bg-zinc-900/30 p-4 space-y-3">
+                                    <div className="text-xs font-semibold text-zinc-700 dark:text-zinc-300 flex items-center gap-1.5">
+                                        <DollarSign className="w-3.5 h-3.5 text-zinc-500 dark:text-zinc-400" />
+                                        <span>Preços de referência</span>
                                     </div>
 
                                     <div className="grid grid-cols-2 gap-3">
                                         <div className="space-y-1">
-                                            <Label className="text-xs font-semibold text-foreground">FOB Unitário (USD)</Label>
+                                            <Label className="text-xs font-medium text-zinc-700 dark:text-zinc-300">FOB unitário (USD)</Label>
                                             <Input 
                                                 type="number" step="any"
                                                 value={editingProduct.unit_fob === 0 ? '' : (editingProduct.unit_fob ?? '')} 
                                                 placeholder="0.00"
                                                 onFocus={(e) => e.target.select()}
                                                 onChange={(e) => setEditingProduct({ ...editingProduct, unit_fob: Number(e.target.value) })}
-                                                className="h-8 text-xs bg-background border-border font-mono font-bold"
+                                                className="h-8 text-xs font-mono font-medium"
                                             />
                                         </div>
                                         <div className="space-y-1">
-                                            <Label className="text-xs font-semibold text-blue-600 dark:text-blue-400">Preço Venda Sugerido (R$)</Label>
+                                            <Label className="text-xs font-medium text-indigo-600 dark:text-indigo-400">Preço venda sugerido (R$)</Label>
                                             <Input 
                                                 type="number" step="any"
                                                 value={editingProduct.sale_price === 0 ? '' : (editingProduct.sale_price ?? '')} 
                                                 placeholder="0.00"
                                                 onFocus={(e) => e.target.select()}
                                                 onChange={(e) => setEditingProduct({ ...editingProduct, sale_price: Number(e.target.value) })}
-                                                className="h-8 text-xs bg-background border-blue-200 dark:border-blue-800 text-blue-600 dark:text-blue-400 font-mono font-bold"
+                                                className="h-8 text-xs border-indigo-200 dark:border-indigo-800 text-indigo-600 dark:text-indigo-400 font-mono font-medium"
                                             />
                                         </div>
                                     </div>
@@ -854,7 +839,7 @@ export function CatalogExplorer() {
                             </div>
 
                             {/* Drawer Footer Actions */}
-                            <div className="shrink-0 border-t border-border bg-card px-6 py-4 flex items-center justify-end gap-2.5">
+                            <div className="shrink-0 border-t border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-[#131316] px-6 py-4 flex items-center justify-end gap-2">
                                 <Button 
                                     variant="outline" 
                                     size="sm"
@@ -862,33 +847,31 @@ export function CatalogExplorer() {
                                         setIsSheetOpen(false)
                                         setEditingProduct(null)
                                     }}
-                                    className="h-8 px-4 text-xs font-semibold cursor-pointer"
-                                 >
-                                     Cancelar
-                                 </Button>
-                                 <Button 
-                                     size="sm"
-                                     onClick={handleSave} 
-                                     disabled={isSaving}
-                                     className="h-8 px-4 text-xs font-semibold bg-zinc-900 text-white hover:bg-zinc-800 dark:bg-white dark:text-zinc-950 dark:hover:bg-zinc-100 rounded-lg flex items-center gap-1.5 cursor-pointer"
-                                 >
-                                     {isSaving ? (
-                                         <>
-                                             <span className="w-3 h-3 border-2 border-white dark:border-zinc-950 border-t-transparent rounded-full animate-spin"></span>
-                                             <span>Salvando...</span>
-                                         </>
-                                     ) : (
-                                         <>
-                                             <Save className="w-3.5 h-3.5" />
-                                             <span>Salvar Produto</span>
-                                         </>
-                                     )}
-                                 </Button>
-                             </div>
-                         </div>
-                     )}
-                 </SheetContent>
-             </Sheet>
+                                >
+                                    Cancelar
+                                </Button>
+                                <Button 
+                                    size="sm"
+                                    onClick={handleSave} 
+                                    disabled={isSaving}
+                                >
+                                    {isSaving ? (
+                                        <>
+                                            <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                                            <span>Salvando...</span>
+                                        </>
+                                    ) : (
+                                        <>
+                                            <Save className="w-3.5 h-3.5" />
+                                            <span>Salvar Produto</span>
+                                        </>
+                                    )}
+                                </Button>
+                            </div>
+                        </div>
+                    )}
+                </SheetContent>
+            </Sheet>
 
              {/* ── 5. Confirm Delete Modal (Pareto Standard) ── */}
              <ParetoDelete

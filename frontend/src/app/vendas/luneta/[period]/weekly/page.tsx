@@ -5,6 +5,8 @@ import { useRouter } from "next/navigation"
 import { Calendar, Lock, LockOpen, Target, TrendingUp } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
+import { EmptyState } from "@/components/ui/empty-state"
+import { Spinner } from "@/components/ui/spinner"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import {
     Table,
@@ -295,7 +297,7 @@ export default function WeeklyGoalsPage({ params }: WeeklyGoalsPageProps) {
         return (
             <div className="flex items-center justify-center h-48 md:h-96">
                 <div className="text-center space-y-3">
-                    <div className="rounded-full h-8 w-8 border-b-2 border-blue-600 mx-auto" />
+                    <Spinner size="lg" className="mx-auto" />
                     <p className="text-muted-foreground text-sm">Carregando produtos...</p>
                 </div>
             </div>
@@ -305,9 +307,9 @@ export default function WeeklyGoalsPage({ params }: WeeklyGoalsPageProps) {
     if (inventoryError || goalError) {
         return (
             <div className="flex items-center justify-center h-48 md:h-96">
-                <Card className="border-red-200 bg-red-50 max-w-md">
+                <Card className="border-rose-200/80 dark:border-rose-800/60 bg-rose-50/70 dark:bg-rose-950/30 max-w-md shadow-xs">
                     <CardContent className="p-6 text-center space-y-3">
-                        <p className="text-red-600 font-medium">Erro ao carregar dados</p>
+                        <p className="text-rose-700 dark:text-rose-300 font-medium">Erro ao carregar dados</p>
                         <Button variant="outline" size="sm" onClick={() => router.push("/vendas/luneta")}>
                             Voltar para Lista
                         </Button>
@@ -319,26 +321,25 @@ export default function WeeklyGoalsPage({ params }: WeeklyGoalsPageProps) {
 
     if (activeProducts.length === 0) {
         return (
-            <div className="max-w-3xl mx-auto py-10 px-4 space-y-4">
-                <Card className="border border-dashed border-border">
-                    <CardHeader>
-                        <CardTitle>Nenhuma meta mensal encontrada</CardTitle>
-                        <CardDescription>
-                            Para definir o preco por periodo, primeiro configure a meta mensal.
-                        </CardDescription>
-                    </CardHeader>
-                    <CardContent>
-                        <Button onClick={() => router.push(`/vendas/luneta/${period}`)}>
-                            Voltar para Meta Mensal
-                        </Button>
-                    </CardContent>
-                </Card>
+            <div className="max-w-3xl mx-auto py-10 px-4">
+                <div className="rounded-xl border border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-[#131316] shadow-xs">
+                    <EmptyState
+                        icon={<Target />}
+                        title="Nenhuma meta mensal encontrada"
+                        description="Para definir o preço por período, primeiro configure a meta mensal."
+                        action={
+                            <Button size="sm" onClick={() => router.push(`/vendas/luneta/${period}`)}>
+                                Voltar para Meta Mensal
+                            </Button>
+                        }
+                    />
+                </div>
             </div>
         )
     }
 
     return (
-        <div className="space-y-4 max-w-[1400px] mx-auto py-4 px-3 md:space-y-6 md:py-6 md:px-4 pb-[env(safe-area-inset-bottom)]">
+        <div className="space-y-4 max-w-7xl mx-auto py-4 px-3 md:space-y-6 md:py-6 md:px-4 pb-[env(safe-area-inset-bottom)]">
             <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
                 <div className="space-y-1">
                     <div className="flex items-center gap-3">
@@ -346,8 +347,8 @@ export default function WeeklyGoalsPage({ params }: WeeklyGoalsPageProps) {
                             <Target className="h-5 w-5 text-primary" />
                         </div>
                         <div>
-                            <h1 className="text-2xl md:text-3xl font-bold tracking-tight text-foreground">Meta Semanal</h1>
-                            <p className="text-muted-foreground">Defina apenas o preco da semana atual.</p>
+                            <h1 className="text-2xl md:text-3xl font-semibold tracking-tight text-foreground">Meta Semanal</h1>
+                            <p className="text-sm text-muted-foreground">Defina apenas o preco da semana atual.</p>
                         </div>
                     </div>
                 </div>
@@ -365,10 +366,10 @@ export default function WeeklyGoalsPage({ params }: WeeklyGoalsPageProps) {
                 </div>
             </div>
 
-            <Card className="border border-border">
+            <Card className="rounded-xl border border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-[#131316] shadow-xs">
                 <CardHeader className="pb-4">
-                    <CardTitle className="flex items-center gap-2">
-                        <TrendingUp className="h-4 w-4" />
+                    <CardTitle className="flex items-center gap-2 text-base font-semibold tracking-tight">
+                        <TrendingUp className="h-4 w-4 text-primary" />
                         Meta Semanal (períodos)
                     </CardTitle>
                     <CardDescription>
@@ -379,15 +380,15 @@ export default function WeeklyGoalsPage({ params }: WeeklyGoalsPageProps) {
                     <div className="overflow-x-auto">
                         <Table>
                             <TableHeader>
-                                <TableRow className="bg-muted/40">
-                                    <TableHead className="w-[26%]">Produto</TableHead>
+                                <TableRow className="bg-zinc-50/50 dark:bg-zinc-900/30 border-b border-zinc-200/80 dark:border-zinc-800/80 hover:bg-transparent">
+                                    <TableHead className="w-[26%] text-[11px] font-medium text-zinc-500 dark:text-zinc-400">Produto</TableHead>
                                     {weeks.map((week) => (
-                                        <TableHead key={week.number} className="text-center min-w-[160px]">
+                                        <TableHead key={week.number} className="text-center min-w-[160px] text-[11px] font-medium text-zinc-500 dark:text-zinc-400">
                                             <div className="flex flex-col items-center">
-                                                <span className="text-sm font-semibold">Período {week.number}</span>
-                                                <span className="text-[10px] text-muted-foreground">{week.label}</span>
+                                                <span className="text-xs font-semibold text-foreground">Período {week.number}</span>
+                                                <span className="text-[10px] text-muted-foreground font-mono">{week.label}</span>
                                                 {week.number === currentWeekNumber && (
-                                                    <Badge className="mt-1 text-[10px] bg-primary/10 text-primary border border-primary/20">
+                                                    <Badge variant="indigo" size="xs" className="mt-1">
                                                         Atual
                                                     </Badge>
                                                 )}
@@ -402,7 +403,7 @@ export default function WeeklyGoalsPage({ params }: WeeklyGoalsPageProps) {
                                         <TableCell>
                                             <div className="flex flex-col">
                                                 <span className="font-semibold text-foreground">{product.name}</span>
-                                                <span className="text-xs text-muted-foreground">SKU {product.sku}</span>
+                                                <span className="text-xs text-muted-foreground font-mono">SKU {product.sku}</span>
                                             </div>
                                         </TableCell>
                                         {weeks.map((week, index: number) => {
@@ -415,27 +416,27 @@ export default function WeeklyGoalsPage({ params }: WeeklyGoalsPageProps) {
                                                 <TableCell key={`${product.id}-${week.number}`} className="text-center">
                                                     <div
                                                         className={cn(
-                                                            "rounded-lg border p-3 space-y-2 transition-all duration-200",
+                                                            "rounded-xl border p-3 space-y-2 transition-all duration-200",
                                                             isLocked
-                                                                ? "bg-muted/30 border-border"
-                                                                : "bg-card border-primary/20 hover:border-primary/40 cursor-pointer"
+                                                                ? "bg-zinc-50/60 dark:bg-zinc-900/40 border-zinc-200/80 dark:border-zinc-800/80"
+                                                                : "bg-white dark:bg-[#18181b] border-indigo-500/30 hover:border-indigo-500/60 cursor-pointer shadow-2xs"
                                                         )}
                                                         onClick={() => !isLocked && openSimulator(product, index, price, weeklyQty)}
                                                     >
-                                                        <div className="flex items-center justify-center gap-1 text-xs text-muted-foreground">
-                                                            {isLocked ? <Lock className="h-3 w-3" /> : <LockOpen className="h-3 w-3" />}
+                                                        <div className="flex items-center justify-center gap-1 text-xs font-mono text-muted-foreground">
+                                                            {isLocked ? <Lock className="h-3 w-3" /> : <LockOpen className="h-3 w-3 text-indigo-500" />}
                                                             <span>{weeklyQty} un</span>
                                                         </div>
                                                         <div className={cn(
-                                                            "h-8 flex items-center justify-center font-bold text-lg rounded-md",
+                                                            "h-8 flex items-center justify-center font-mono font-semibold tabular-nums text-base rounded-md",
                                                             isLocked
                                                                 ? "text-muted-foreground/60"
-                                                                : "text-foreground bg-primary/10"
+                                                                : "text-indigo-700 dark:text-indigo-300 bg-indigo-500/10"
                                                         )}>
                                                             R$ {price.toFixed(2)}
                                                         </div>
                                                         <div className="text-[10px] text-muted-foreground">
-                                                            {isLocked ? "Bloqueado" : "Clique para Simular"}
+                                                            {isLocked ? "Bloqueado" : "Clique para simular"}
                                                         </div>
                                                     </div>
                                                 </TableCell>

@@ -12,7 +12,6 @@ import {
     Pencil,
     RefreshCw,
     Send,
-    Sparkles,
     Trash2,
     WifiOff,
     X,
@@ -35,7 +34,8 @@ import {
 } from '@/hooks/use-operation-chat-realtime';
 import { useUserContext } from '@/context/UserContext';
 import { cn } from '@/lib/utils';
-import { Button } from '@/components/ui/button';
+import { BareButton, Button } from "@/components/ui/button";
+import { Badge } from '@/components/ui/badge';
 import { Textarea } from '@/components/ui/textarea';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import {
@@ -68,7 +68,7 @@ const AVATAR_COLORS = [
     'bg-zinc-800 text-white',
     'bg-blue-600 text-white',
     'bg-emerald-600 text-white',
-    'bg-violet-600 text-white',
+    'bg-indigo-700 text-white',
     'bg-amber-600 text-white',
     'bg-indigo-600 text-white',
 ];
@@ -274,7 +274,7 @@ function MessageContent({ content }: { content: string }) {
             {parts.map((part, index) => (
                 part.startsWith('@') ? (
                     <span
-                        className="rounded bg-primary/10 px-1 py-0.2 font-semibold text-primary"
+                        className="rounded bg-indigo-500/10 px-1 py-0.5 font-semibold text-indigo-700 dark:text-indigo-300"
                         key={`${part}-${index}`}
                     >
                         {part}
@@ -871,20 +871,20 @@ export function OperationNotesSidebar({ operationId, className }: OperationNotes
 
     return (
         <section className={cn(
-            "flex h-full min-h-[560px] w-full flex-col overflow-hidden rounded-2xl border border-border bg-card text-foreground shadow-sm font-sans",
+            "flex h-full min-h-[560px] w-full flex-col overflow-hidden rounded-xl border border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-[#131316] text-foreground shadow-xs font-sans",
             className
         )}>
-            {/* Header: V2 Linear Editorial Clean (Compact single-line matching reference) */}
-            <header className="flex shrink-0 items-center justify-between gap-2 border-b border-border/60 bg-muted/20 px-3.5 py-2.5">
+            {/* Header: V2 Linear Editorial Clean */}
+            <header className="flex shrink-0 items-center justify-between gap-2 border-b border-zinc-200/70 dark:border-zinc-800/70 bg-zinc-50/50 dark:bg-zinc-900/30 px-3.5 py-2.5">
                 <div className="flex min-w-0 items-center gap-2">
-                    <span className="font-mono text-xs font-bold text-muted-foreground">
+                    <span className="font-mono tabular-nums text-xs font-semibold text-zinc-500 dark:text-zinc-400">
                         #{operationId}
                     </span>
-                    <h2 className="truncate text-xs font-semibold tracking-tight text-foreground">
+                    <h2 className="truncate text-xs font-semibold tracking-tight text-zinc-900 dark:text-zinc-100">
                         Histórico & Notas
                     </h2>
-                    <span className="text-muted-foreground/40 text-xs hidden sm:inline">•</span>
-                    <div className="hidden sm:flex items-center gap-1.5 text-[10px] text-muted-foreground font-mono">
+                    <span className="text-zinc-300 dark:text-zinc-700 text-xs hidden sm:inline">•</span>
+                    <div className="hidden sm:flex items-center gap-1.5 text-[11px] text-zinc-500 dark:text-zinc-400 font-mono">
                         <span className={cn('h-1.5 w-1.5 shrink-0 rounded-full', connectionCopy.dotClassName)} />
                         <span>{connectionCopy.label}</span>
                     </div>
@@ -892,9 +892,9 @@ export function OperationNotesSidebar({ operationId, className }: OperationNotes
 
                 <div className="flex shrink-0 items-center gap-1.5">
                     {status !== 'connected' ? (
-                        <button
+                        <BareButton
                             aria-label="Tentar reconectar"
-                            className="inline-flex h-6 w-6 touch-manipulation items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+                            className="inline-flex h-6 w-6 touch-manipulation items-center justify-center rounded-md text-zinc-500 dark:text-zinc-400 transition-colors hover:bg-zinc-100 dark:hover:bg-zinc-800 hover:text-zinc-900 dark:hover:text-zinc-100"
                             onClick={() => {
                                 reconnect();
                                 void loadNotes();
@@ -907,24 +907,24 @@ export function OperationNotesSidebar({ operationId, className }: OperationNotes
                             ) : (
                                 <RefreshCw className="h-3 w-3 animate-spin" />
                             )}
-                        </button>
+                        </BareButton>
                     ) : null}
-                    <span className="rounded-full border border-border bg-muted/60 px-2 py-0.5 text-[10px] font-semibold tabular-nums text-muted-foreground">
+                    <Badge variant="secondary" size="xs" className="font-mono tabular-nums">
                         {notes.length}
-                    </span>
+                    </Badge>
                 </div>
             </header>
 
             {/* V2 Linear Editorial Feed with Vertical Guide Thread */}
             <div
-                className="relative min-h-0 flex-1 overscroll-contain overflow-y-auto px-4 py-4 before:absolute before:left-7 before:top-4 before:bottom-4 before:w-px before:bg-border/60 bg-background"
+                className="relative min-h-0 flex-1 overscroll-contain overflow-y-auto px-4 py-4 before:absolute before:left-7 before:top-4 before:bottom-4 before:w-px before:bg-zinc-200/70 dark:before:bg-zinc-800/70 bg-white dark:bg-[#131316]"
                 onScroll={handleFeedScroll}
                 ref={feedRef}
             >
                 {hasMore ? (
                     <div className="flex justify-center pb-3">
                         <Button
-                            className="h-6 text-[10px] text-muted-foreground hover:text-foreground"
+                            className="h-6 text-[10px] text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-100"
                             disabled={isLoadingOlder}
                             onClick={() => void loadOlderNotes()}
                             size="sm"
@@ -944,19 +944,19 @@ export function OperationNotesSidebar({ operationId, className }: OperationNotes
                 ) : null}
 
                 {loading ? (
-                    <div className="flex h-full flex-col items-center justify-center gap-2 text-muted-foreground">
-                        <Loader2 className="h-5 w-5 animate-spin text-primary" />
+                    <div className="flex h-full flex-col items-center justify-center gap-2 text-zinc-500 dark:text-zinc-400">
+                        <Loader2 className="h-5 w-5 animate-spin text-zinc-500 dark:text-zinc-400" />
                         <span className="text-xs font-medium">Carregando notas da operação…</span>
                     </div>
                 ) : notes.length === 0 ? (
                     <div className="flex h-full flex-col items-center justify-center px-6 py-10 text-center">
-                        <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-border bg-muted/40">
-                            <Sparkles className="h-4 w-4 text-muted-foreground" />
+                        <div className="flex h-9 w-9 items-center justify-center rounded-lg border border-zinc-200/80 dark:border-zinc-800/80 bg-zinc-50 dark:bg-zinc-900">
+                            <MessageSquare className="h-4 w-4 text-zinc-400 dark:text-zinc-500" />
                         </div>
-                        <h3 className="mt-3 text-xs font-semibold text-foreground">
+                        <h3 className="mt-3 text-xs font-semibold text-zinc-900 dark:text-zinc-100">
                             Nenhuma nota registrada
                         </h3>
-                        <p className="mt-1 max-w-64 text-[11px] leading-relaxed text-muted-foreground">
+                        <p className="mt-1 max-w-64 text-[11px] leading-relaxed text-zinc-500 dark:text-zinc-400">
                             Registre alinhamentos, atualizações de carga e decisões para manter o time sincronizado.
                         </p>
                     </div>
@@ -980,9 +980,9 @@ export function OperationNotesSidebar({ operationId, className }: OperationNotes
                                 <React.Fragment key={note.id}>
                                     {showDate ? (
                                         <li aria-label={dateLabel} className="relative z-10 flex items-center justify-center py-2">
-                                            <span className="rounded-full border border-border bg-muted/90 px-2.5 py-0.5 text-[10px] font-semibold text-muted-foreground shadow-2xs">
+                                            <Badge variant="secondary" size="sm">
                                                 {dateLabel}
-                                            </span>
+                                            </Badge>
                                         </li>
                                     ) : null}
 
@@ -1001,7 +1001,7 @@ export function OperationNotesSidebar({ operationId, className }: OperationNotes
                                             ) : null}
                                             <AvatarFallback
                                                 className={cn(
-                                                    'h-full w-full text-[9px] font-bold text-white',
+                                                    'h-full w-full text-[10px] font-semibold text-white',
                                                     getAvatarColor(authorName),
                                                 )}
                                             >
@@ -1012,16 +1012,16 @@ export function OperationNotesSidebar({ operationId, className }: OperationNotes
                                         {/* Comment Body */}
                                         <div className="flex-1 min-w-0">
                                             {editing ? (
-                                                <div className="w-full space-y-2 rounded-xl border border-primary/50 bg-card p-2.5 shadow-xs">
+                                                <div className="card-surface-elevated w-full space-y-2 rounded-xl border border-primary/50 bg-card p-2.5 shadow-xs">
                                                     <div className="flex items-center justify-between gap-2 text-[11px]">
                                                         <span className="inline-flex items-center gap-1 font-semibold text-primary">
                                                             <Pencil className="h-3 w-3" />
                                                             Editando nota
                                                         </span>
-                                                        <span className="inline-flex items-center gap-1 rounded bg-amber-500/10 px-1.5 py-0.2 text-[10px] font-semibold tabular-nums text-amber-700 dark:text-amber-300">
+                                                        <Badge variant="warning" size="xs" className="tabular-nums">
                                                             <Clock3 className="h-2.5 w-2.5" />
                                                             {Math.floor(editRemainingSeconds / 60)}:{String(editRemainingSeconds % 60).padStart(2, '0')}
-                                                        </span>
+                                                        </Badge>
                                                     </div>
                                                     <Textarea
                                                         aria-label="Editar mensagem"
@@ -1080,7 +1080,7 @@ export function OperationNotesSidebar({ operationId, className }: OperationNotes
                                                     {/* Hover Action Bar */}
                                                     <div className="mt-1 flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
                                                         {canEdit && (
-                                                            <button
+                                                            <BareButton
                                                                 aria-label="Editar nota"
                                                                 className="inline-flex h-5 w-5 items-center justify-center rounded text-muted-foreground hover:bg-muted hover:text-foreground cursor-pointer"
                                                                 onClick={() => startEditing(note)}
@@ -1088,9 +1088,9 @@ export function OperationNotesSidebar({ operationId, className }: OperationNotes
                                                                 type="button"
                                                             >
                                                                 <Pencil className="h-2.5 w-2.5" />
-                                                            </button>
+                                                            </BareButton>
                                                         )}
-                                                        <button
+                                                        <BareButton
                                                             aria-label="Copiar nota"
                                                             className="inline-flex h-5 w-5 items-center justify-center rounded text-muted-foreground hover:bg-muted hover:text-foreground cursor-pointer"
                                                             onClick={() => void copyMessage(note)}
@@ -1102,9 +1102,9 @@ export function OperationNotesSidebar({ operationId, className }: OperationNotes
                                                             ) : (
                                                                 <Copy className="h-2.5 w-2.5" />
                                                             )}
-                                                        </button>
+                                                        </BareButton>
                                                         {mine && (
-                                                            <button
+                                                            <BareButton
                                                                 aria-label="Excluir nota"
                                                                 className="inline-flex h-5 w-5 items-center justify-center rounded text-muted-foreground hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-950/40 cursor-pointer"
                                                                 onClick={() => {
@@ -1115,7 +1115,7 @@ export function OperationNotesSidebar({ operationId, className }: OperationNotes
                                                                 type="button"
                                                             >
                                                                 <Trash2 className="h-2.5 w-2.5" />
-                                                            </button>
+                                                            </BareButton>
                                                         )}
                                                     </div>
                                                 </div>
@@ -1131,25 +1131,25 @@ export function OperationNotesSidebar({ operationId, className }: OperationNotes
             </div>
 
             {/* V2 Editorial Composer */}
-            <form className="relative shrink-0 border-t border-border/60 bg-muted/10 p-3" onSubmit={submitMessage}>
+            <form className="relative shrink-0 border-t border-zinc-200/70 dark:border-zinc-800/70 bg-zinc-50/40 dark:bg-zinc-900/20 p-3" onSubmit={submitMessage}>
                 {mentionSearch !== null ? (
                     <div
                         aria-label="Pessoas que podem ser mencionadas"
-                        className="absolute bottom-full left-3 z-40 mb-2 max-h-48 w-64 overflow-y-auto rounded-xl border border-border bg-popover p-1 text-popover-foreground shadow-xl"
+                        className="absolute bottom-full left-3 z-40 mb-2 max-h-48 w-64 overflow-y-auto rounded-xl border border-zinc-200/80 dark:border-zinc-800/80 bg-popover p-1 text-popover-foreground shadow-lg"
                         role="listbox"
                     >
-                        <div className="flex items-center justify-between px-2 py-1 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
+                        <div className="flex items-center justify-between px-2 py-1 text-[11px] font-medium text-zinc-500 dark:text-zinc-400">
                             <span>Mencionar</span>
-                            <button
+                            <BareButton
                                 className="inline-flex h-5 w-5 items-center justify-center rounded hover:bg-muted"
                                 onClick={() => setMentionSearch(null)}
                                 type="button"
                             >
                                 <X className="h-3 w-3" />
-                            </button>
+                            </BareButton>
                         </div>
                         {filteredUsers.length > 0 ? filteredUsers.map((user) => (
-                            <button
+                            <BareButton
                                 className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-xs hover:bg-muted transition-colors cursor-pointer"
                                 key={user.id}
                                 onClick={() => selectMention(user)}
@@ -1157,26 +1157,26 @@ export function OperationNotesSidebar({ operationId, className }: OperationNotes
                             >
                                 <Avatar className="h-5 w-5 shrink-0 rounded-full">
                                     {user.avatar ? <AvatarImage alt={user.name} src={user.avatar} /> : null}
-                                    <AvatarFallback className="text-[9px] font-bold">
+                                    <AvatarFallback className="text-[9px] font-semibold">
                                         {user.name.charAt(0).toUpperCase()}
                                     </AvatarFallback>
                                 </Avatar>
                                 <div className="min-w-0 flex-1">
                                     <span className="block truncate text-xs font-medium text-foreground">{user.name}</span>
-                                    <span className="block truncate text-[9px] text-muted-foreground">{user.email}</span>
+                                    <span className="block truncate text-[10px] text-muted-foreground">{user.email}</span>
                                 </div>
-                            </button>
+                            </BareButton>
                         )) : (
                             <p className="p-2 text-center text-xs text-muted-foreground">Ninguém encontrado.</p>
                         )}
                     </div>
                 ) : null}
 
-                <div className="rounded-xl border border-border bg-card p-2 focus-within:border-primary/60 transition-colors shadow-2xs">
+                <div className="card-surface-elevated rounded-xl border border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-[#131316] p-2 focus-within:border-zinc-400 dark:focus-within:border-zinc-600 transition-colors shadow-2xs">
                     <Textarea
                         aria-label="Nota para a equipe"
                         autoComplete="off"
-                        className="min-h-10 max-h-24 resize-none border-0 bg-transparent px-1 pt-0.5 text-xs shadow-none focus-visible:ring-0 placeholder:text-muted-foreground"
+                        className="min-h-10 max-h-24 resize-none border-0 bg-transparent px-1 pt-0.5 text-xs shadow-none focus-visible:ring-0 placeholder:text-zinc-400 dark:placeholder:text-zinc-500"
                         maxLength={MESSAGE_LIMIT}
                         onChange={handleInputChange}
                         onKeyDown={(event) => {
@@ -1191,18 +1191,19 @@ export function OperationNotesSidebar({ operationId, className }: OperationNotes
                         value={inputValue}
                     />
 
-                    <div className="flex items-center justify-between pt-2 border-t border-border/40 px-0.5">
-                        <button
-                            className="inline-flex items-center gap-1 text-[11px] text-muted-foreground hover:text-foreground p-1 rounded hover:bg-muted transition-colors cursor-pointer"
+                    <div className="flex items-center justify-between pt-2 border-t border-zinc-200/60 dark:border-zinc-800/60 px-0.5">
+                        <BareButton
+                            className="inline-flex items-center gap-1 text-[11px] text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-100 p-1 rounded hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors cursor-pointer"
                             onClick={openMentions}
                             type="button"
                         >
                             <AtSign className="h-3 w-3" />
                             <span>Mencionar</span>
-                        </button>
+                        </BareButton>
 
                         <Button
-                            className="h-7 px-3 text-xs gap-1.5 rounded-lg bg-zinc-900 text-white hover:bg-zinc-800 dark:bg-white dark:text-zinc-950 dark:hover:bg-zinc-200 font-medium"
+                            size="sm"
+                            className="h-7 px-3 text-xs gap-1.5 font-medium"
                             disabled={isSubmitting || !inputValue.trim()}
                             type="submit"
                         >
@@ -1218,9 +1219,9 @@ export function OperationNotesSidebar({ operationId, className }: OperationNotes
             </form>
 
             <AlertDialog open={isDeleteDialogOpen} onOpenChange={setIsDeleteDialogOpen}>
-                <AlertDialogContent className="sm:max-w-[360px]">
+                <AlertDialogContent className="sm:max-w-sm">
                     <AlertDialogHeader>
-                        <AlertDialogTitle className="text-sm font-bold">Excluir Nota</AlertDialogTitle>
+                        <AlertDialogTitle className="text-sm font-semibold tracking-tight">Excluir Nota</AlertDialogTitle>
                         <AlertDialogDescription className="text-xs">
                             Esta nota será excluída permanentemente do diário da operação.
                         </AlertDialogDescription>

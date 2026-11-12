@@ -110,7 +110,7 @@ export function EditDispatchDialog({
 
     return (
         <Dialog open={open} onOpenChange={onOpenChange}>
-            <DialogContent className="sm:max-w-[520px] bg-white text-foreground border border-border rounded-xl shadow-2xl p-0 overflow-hidden">
+            <DialogContent className="sm:max-w-lg bg-card text-foreground border border-border rounded-xl shadow-2xl p-0 overflow-hidden">
                 
                 {/* Header */}
                 <div className="px-6 pt-5 pb-4 border-b border-border/60 bg-card flex items-center justify-between">
@@ -119,7 +119,7 @@ export function EditDispatchDialog({
                             <Ship className="w-4 h-4 text-foreground" />
                         </div>
                         <div>
-                            <DialogTitle className="text-base font-bold tracking-tight text-foreground font-display">
+                            <DialogTitle className="text-base font-semibold tracking-tight text-foreground font-display">
                                 Editar Operação & Logística
                             </DialogTitle>
                             <p className="text-xs text-muted-foreground mt-0.5">

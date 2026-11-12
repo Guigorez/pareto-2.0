@@ -1,5 +1,5 @@
 from datetime import date, datetime
-from typing import List, Literal, Optional, Union
+from typing import Any, Dict, List, Literal, Optional, Union
 from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict
@@ -59,6 +59,15 @@ class DashboardKPIs(BaseModel):
     net_margin_percent: float = 0.0
     consolidated_revenue: float = 0.0
     coverage_pct: float = 0.0
+    items_revenue: float = 0.0
+    freight_revenue: float = 0.0
+    cmv_cost: float = 0.0
+    operational_deductions: float = 0.0
+    ads_spend: Optional[float] = None
+    tax_credits: float = 0.0
+    costs_available: bool = True
+    cmv_available: bool = True
+    ads_available: bool = True
 
 
 class DailyMetricPoint(BaseModel):
@@ -161,10 +170,99 @@ class CityPerformance(BaseModel):
     orders_count: int
 
 
+class ProductComparisonItem(BaseModel):
+    sku: str
+    name: str
+    current_revenue: float
+    previous_revenue: float
+    current_volume: float
+    previous_volume: float
+    revenue_delta: float
+    volume_delta: float
+    growth_percent: Optional[float] = None
+    contribution_percent: Optional[float] = None
+    status: str
+    is_new: bool = False
+    is_churned: bool = False
+
+
+class ChannelComparisonItem(BaseModel):
+    channel: str
+    current_revenue: float
+    previous_revenue: float
+    current_orders: int
+    previous_orders: int
+    revenue_delta: float
+    orders_delta: int
+    growth_percent: Optional[float] = None
+    contribution_percent: Optional[float] = None
+    status: str
+    is_new: bool = False
+    is_churned: bool = False
+
+
+class PeriodComparisonResponse(BaseModel):
+    current_period: Dict[str, Any]
+    previous_period: Dict[str, Any]
+    total_revenue_delta: float
+    total_revenue_growth_percent: Optional[float] = None
+    products_comparison: List[ProductComparisonItem] = []
+    channels_comparison: List[ChannelComparisonItem] = []
+    reconciliation: Dict[str, Any] = {}
+    entries_count: int = 0
+    exits_count: int = 0
+
+
+class DashboardGoalComparison(BaseModel):
+    year: int
+    month: int
+    target_revenue: float
+    target_orders: int
+    target_items: int
+    status: str
+    actual_revenue: float = 0.0
+    achievement_percent: Optional[float] = None
+    revenue_gap: float = 0.0
+
+
+class SOPProductPreviewItem(BaseModel):
+    material_id: Optional[int] = None
+    sku: str
+    product_name: str
+    sop_target_volume: int
+    current_goal_volume: int = 0
+    delta_volume: int = 0
+    unit_cost: float = 0.0
+    projected_revenue: float = 0.0
+    is_new_in_goal: bool = False
+
+
+class SOPPreviewResponse(BaseModel):
+    sheet_id: Optional[int] = None
+    sheet_name: str
+    year: int
+    month: int
+    total_products_count: int
+    matched_skus_count: int
+    unmatched_skus_count: int
+    total_target_volume: int
+    projected_revenue: float
+    products: List[SOPProductPreviewItem] = []
+
 class DashboardComparison(BaseModel):
     kpis: DashboardKPIs
     kpi_series: Optional[KPISeries] = None
     channel_performance: Optional[List[ChannelPerformance]] = None
+    top_products: Optional[List[ProductPerformance]] = None
+    start_date: Optional[date] = None
+    end_date: Optional[date] = None
+
+
+class StatePerformance(BaseModel):
+    uf: str
+    total_revenue: float
+    orders_count: int
+    share_percent: float
 
 
 class DashboardResponse(BaseModel):
@@ -173,10 +271,13 @@ class DashboardResponse(BaseModel):
     channel_performance: List[ChannelPerformance]
     kpi_series: KPISeries
     city_performance: List[CityPerformance] = []
+    state_performance: List[StatePerformance] = []
     previous: Optional[DashboardComparison] = None
     current_month: Optional[DashboardComparison] = None
     applied_ads_percent: Optional[float] = None
     cached: Optional[bool] = False
+    period_comparison: Optional[PeriodComparisonResponse] = None
+    goal: Optional[DashboardGoalComparison] = None
 
     model_config = ConfigDict(from_attributes=True)
 
@@ -196,13 +297,6 @@ class BuyerProfileMetrics(BaseModel):
     
     # Ticket vs Freight by Region (Scatter plot data)
     regional_data: List["RegionPerformance"]
-
-
-class StatePerformance(BaseModel):
-    uf: str
-    total_revenue: float
-    orders_count: int
-    share_percent: float
 
 
 class RegionPerformance(BaseModel):
@@ -344,6 +438,20 @@ class AdSpendWeeklyCreate(BaseModel):
     total_orders: Optional[int] = None
 
 
+class AdSpendDailySource(BaseModel):
+    """Original SKU values retained when voltage variants are consolidated."""
+    product_sku: str
+    budget: float = 0.0
+    spent: float = 0.0
+    orders_with_ads: int = 0
+    total_orders: int = 0
+    impressions: int = 0
+    clicks: int = 0
+    revenue: float = 0.0
+    items_sold: int = 0
+    add_to_cart: int = 0
+
+
 class AdSpendDailyGrid(BaseModel):
     date: date
     budget: float
@@ -354,6 +462,8 @@ class AdSpendDailyGrid(BaseModel):
     impressions: int = 0
     clicks: int = 0
     revenue: float = 0.0
+    total_sales_revenue: float = 0.0
+    sources: List[AdSpendDailySource] = []
     items_sold: int = 0
     add_to_cart: int = 0
     acos: Optional[float] = None
@@ -375,6 +485,7 @@ class AdSpendWeeklyGrid(BaseModel):
     weekly_impressions: int = 0
     weekly_clicks: int = 0
     weekly_revenue: float = 0.0
+    weekly_total_sales_revenue: float = 0.0
     weekly_items_sold: int = 0
     weekly_add_to_cart: int = 0
     weekly_acos: Optional[float] = None
@@ -564,12 +675,18 @@ class AdsDashboardKPIs(BaseModel):
     total_budget: float
     total_spent: float
     budget_utilization: float
-    roas: float
-    tacos: float
-    acos: float
-    cpa: float
-    margin_with_ads: float
-    margin_without_ads: float
+    roas: Optional[float] = None
+    tacos: Optional[float] = None
+    acos: Optional[float] = None
+    cpa: Optional[float] = None
+    margin_with_ads: Optional[float] = None
+    margin_without_ads: Optional[float] = None
+    shopee_reported_revenue: float = 0.0
+    total_sales_revenue: float = 0.0
+    planned_budget: Optional[float] = None
+    budget_variance: Optional[float] = None
+    planned_vs_realized_percent: Optional[float] = None
+    kpi_metadata: Dict[str, Any] = {}
 
 
 class AdSpendByProduct(BaseModel):
@@ -583,6 +700,10 @@ class AdSpendByProduct(BaseModel):
     roas: float
     acos: float
     margin_percent: float
+    shopee_reported_revenue: float = 0.0
+    spend_share_percent: Optional[float] = None
+    revenue_share_percent: Optional[float] = None
+    source_category: Optional[str] = None
 
 
 class StateDifalItem(BaseModel):
@@ -590,3 +711,116 @@ class StateDifalItem(BaseModel):
     total_difal: float
     orders_count: int
     total_revenue: float
+
+
+class ShopeeUploadPreviewMatchItem(BaseModel):
+    shopee_product_id: str
+    ad_name: str
+    product_sku: str
+    group_id: Optional[int] = None
+    spent: float = 0.0
+    gmv: float = 0.0
+    impressions: int = 0
+    clicks: int = 0
+    orders: int = 0
+    items_sold: int = 0
+    add_to_cart: int = 0
+    category: str = "DIARIO"
+    status: Optional[str] = None
+    shopee_acos: Optional[float] = None
+    shopee_roas: Optional[float] = None
+    has_manual_collision: bool = False
+    has_divergent_collision: bool = False
+    action: str = "insert"
+    provenance_status: Optional[str] = None
+    before_metrics: Optional[Dict[str, Any]] = None
+    after_metrics: Optional[Dict[str, Any]] = None
+    diff_metrics: Optional[Dict[str, Any]] = None
+
+
+class ShopeeUploadPreviewUnmappedItem(BaseModel):
+    shopee_product_id: str
+    name: str
+    spent: float = 0.0
+    gmv: float = 0.0
+    impressions: int = 0
+    clicks: int = 0
+    reason: str = "Shopee ID não mapeado no catálogo ou ProductProfile"
+
+
+class ShopeeUploadPreviewAggregateItem(BaseModel):
+    name: str
+    shopee_product_id: str = "-"
+    spent: float = 0.0
+    gmv: float = 0.0
+    impressions: int = 0
+    clicks: int = 0
+    orders: int = 0
+    note: str
+    excluded_from_spend_to_prevent_duplication: bool = True
+
+
+class ShopeeUploadSummary(BaseModel):
+    filename: str
+    format: str
+    report_type: str
+    period_start: Optional[str] = None
+    period_end: Optional[str] = None
+    is_multi_day: bool = False
+    date_valid: bool = True
+    date_error: Optional[str] = None
+    can_import: bool = True
+    total_file_rows: int
+    valid_data_rows: int
+    matched_rows_count: int
+    ignored_rows_count: int = 0
+    ignored_skus: List[str] = []
+    importable_rows_count: int = 0
+    no_changes: bool = False
+    unmapped_rows_count: int
+    aggregate_rows_count: int
+    total_spent: float
+    total_gmv: float
+    total_impressions: int
+    total_clicks: int
+    total_orders: int
+    overlap_risk_detected: bool = False
+    overlap_notes: List[str] = []
+    has_manual_collision: bool = False
+    manual_collision_skus: List[str] = []
+    has_divergent_collision: bool = False
+    divergent_collision_skus: List[str] = []
+    has_updates: bool = False
+    updated_rows_count: int = 0
+    identical_rows_count: int = 0
+    has_ambiguous_collision: bool = False
+    ambiguous_collision_skus: List[str] = []
+    has_regressive_collision: bool = False
+    regressive_collision_skus: List[str] = []
+    before_after_preview: List[Dict[str, Any]] = []
+
+
+class ShopeeUploadPreviewResponse(BaseModel):
+    success: bool = True
+    summary: ShopeeUploadSummary
+    matches: List[ShopeeUploadPreviewMatchItem] = []
+    unmapped_products: List[ShopeeUploadPreviewUnmappedItem] = []
+    aggregate_rows: List[ShopeeUploadPreviewAggregateItem] = []
+    replace_policy_options: List[str] = ["upsert", "update"]
+
+
+class ShopeeUploadConfirmResponse(BaseModel):
+    success: bool = True
+    period: str
+    report_type: str
+    inserted_count: int
+    updated_count: int = 0
+    skipped_count: int = 0
+    no_changes: bool = False
+    replace_policy: str = "upsert"
+    total_spent: float
+    total_gmv: float
+    unmapped_products: List[ShopeeUploadPreviewUnmappedItem] = []
+    overlap_notes: List[str] = []
+    updated_skus: List[str] = []
+    inserted_skus: List[str] = []

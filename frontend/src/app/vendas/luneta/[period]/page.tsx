@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation"
 import { Calendar, Package, Target } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
+import { Spinner } from "@/components/ui/spinner"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import { SearchInput } from "@/components/ui/search-input"
@@ -169,7 +170,7 @@ export default function GoalsPage({ params }: GoalsPageProps) {
         return (
             <div className="flex items-center justify-center h-48 md:h-96">
                 <div className="text-center space-y-3">
-                    <div className="rounded-full h-8 w-8 border-b-2 border-blue-600 mx-auto" />
+                    <Spinner size="lg" className="mx-auto" />
                     <p className="text-muted-foreground text-sm">Carregando produtos do estoque...</p>
                 </div>
             </div>
@@ -179,10 +180,10 @@ export default function GoalsPage({ params }: GoalsPageProps) {
     if (inventoryError || goalError) {
         return (
             <div className="flex items-center justify-center h-48 md:h-96">
-                <Card className="border-red-200 bg-red-50 max-w-md">
+                <Card className="border-rose-200/80 dark:border-rose-800/60 bg-rose-50/70 dark:bg-rose-950/30 max-w-md shadow-xs">
                     <CardContent className="p-6 text-center space-y-3">
-                        <p className="text-red-600 font-medium">Erro ao carregar dados</p>
-                        <p className="text-sm text-red-500">Verifique a conexão com o backend.</p>
+                        <p className="text-rose-700 dark:text-rose-300 font-medium">Erro ao carregar dados</p>
+                        <p className="text-sm text-rose-600 dark:text-rose-400">Verifique a conexão com o backend.</p>
                         <Button variant="outline" size="sm" onClick={() => router.push("/vendas/luneta")}>
                             Voltar para Lista
                         </Button>
@@ -193,7 +194,7 @@ export default function GoalsPage({ params }: GoalsPageProps) {
     }
 
     return (
-        <div className="space-y-4 max-w-[1400px] mx-auto py-4 px-3 md:space-y-6 md:py-6 md:px-4 pb-[env(safe-area-inset-bottom)]">
+        <div className="space-y-4 max-w-7xl mx-auto py-4 px-3 md:space-y-6 md:py-6 md:px-4 pb-[env(safe-area-inset-bottom)]">
             <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
                 <div className="space-y-1">
                     <div className="flex items-center gap-3">
@@ -201,8 +202,8 @@ export default function GoalsPage({ params }: GoalsPageProps) {
                             <Target className="h-5 w-5 text-primary" />
                         </div>
                         <div>
-                            <h1 className="text-2xl md:text-3xl font-bold tracking-tight text-foreground">Meta Mensal</h1>
-                            <p className="text-muted-foreground">Defina apenas o volume mensal. Depois ajuste o preco por periodo.</p>
+                            <h1 className="text-2xl md:text-3xl font-semibold tracking-tight text-foreground">Meta Mensal</h1>
+                            <p className="text-sm text-muted-foreground">Defina apenas o volume mensal. Depois ajuste o preco por periodo.</p>
                         </div>
                     </div>
                 </div>
@@ -227,14 +228,14 @@ export default function GoalsPage({ params }: GoalsPageProps) {
                 </div>
             </div>
 
-            <Card className="border border-border">
+            <Card className="rounded-xl border border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-[#131316] shadow-xs">
                 <CardHeader className="pb-4">
-                    <CardTitle className="flex items-center gap-2">
-                        <Package className="h-4 w-4" />
+                    <CardTitle className="flex items-center gap-2 text-base font-semibold tracking-tight">
+                        <Package className="h-4 w-4 text-primary" />
                         Meta Mensal (volume)
                     </CardTitle>
                     <CardDescription>
-                        Defina quantos itens vender no mes. O volume semanal sera distribuido automaticamente.
+                        Defina quantos itens vender no mês. O volume semanal será distribuído automaticamente.
                     </CardDescription>
                 </CardHeader>
                 <CardContent>
@@ -260,13 +261,13 @@ export default function GoalsPage({ params }: GoalsPageProps) {
                     </div>
                     <Table>
                         <TableHeader>
-                            <TableRow className="bg-muted/40">
-                                <TableHead className="w-[35%]">Produto</TableHead>
-                                <TableHead>SKU</TableHead>
-                                <TableHead>Estoque</TableHead>
-                                <TableHead className="text-right">Vendas Mês Passado</TableHead>
-                                <TableHead className="text-right text-nowrap">Taxa Sucesso</TableHead>
-                                <TableHead className="text-right">Meta mensal (itens)</TableHead>
+                            <TableRow className="bg-zinc-50/50 dark:bg-zinc-900/30 border-b border-zinc-200/80 dark:border-zinc-800/80 hover:bg-transparent">
+                                <TableHead className="w-[35%] text-[11px] font-medium text-zinc-500 dark:text-zinc-400">Produto</TableHead>
+                                <TableHead className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400">SKU</TableHead>
+                                <TableHead className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400">Estoque</TableHead>
+                                <TableHead className="text-right text-[11px] font-medium text-zinc-500 dark:text-zinc-400">Vendas Mês Passado</TableHead>
+                                <TableHead className="text-right text-nowrap text-[11px] font-medium text-zinc-500 dark:text-zinc-400">Taxa Sucesso</TableHead>
+                                <TableHead className="text-right text-[11px] font-medium text-zinc-500 dark:text-zinc-400">Meta mensal (itens)</TableHead>
                             </TableRow>
                         </TableHeader>
                         <TableBody>
@@ -278,21 +279,31 @@ export default function GoalsPage({ params }: GoalsPageProps) {
                                         <TableCell>
                                             <div className="flex flex-col">
                                                 <span className="font-semibold text-foreground">{product.name}</span>
-                                                <span className="text-xs text-muted-foreground">Custo medio: R$ {product.cost.toFixed(2)}</span>
+                                                <span className="text-xs text-muted-foreground font-mono tabular-nums">Custo médio: R$ {product.cost.toFixed(2)}</span>
                                             </div>
                                         </TableCell>
-                                        <TableCell className="text-sm text-muted-foreground">{product.sku}</TableCell>
+                                        <TableCell className="text-xs font-mono text-muted-foreground">{product.sku}</TableCell>
                                         <TableCell>
-                                            <Badge variant="secondary" className="text-xs">
+                                            <Badge variant="zinc" size="xs" className="font-mono">
                                                 {product.stock} un
                                             </Badge>
                                         </TableCell>
-                                        <TableCell className="text-right font-medium">
+                                        <TableCell className="text-right font-medium font-mono tabular-nums">
                                             {pContext?.last_month_sales || 0} un
                                         </TableCell>
                                         <TableCell className="text-right">
                                             {pContext?.success_rate != null ? (
-                                                <Badge variant="outline" className={pContext.success_rate >= 100 ? "text-emerald-600 bg-emerald-50 border-emerald-200" : pContext.success_rate >= 80 ? "text-amber-600 bg-amber-50 border-amber-200" : "text-red-600 bg-red-50 border-red-200"}>
+                                                <Badge
+                                                    variant={
+                                                        pContext.success_rate >= 100
+                                                            ? "success"
+                                                            : pContext.success_rate >= 80
+                                                                ? "warning"
+                                                                : "danger"
+                                                    }
+                                                    size="xs"
+                                                    className="font-mono"
+                                                >
                                                     {pContext.success_rate}%
                                                 </Badge>
                                             ) : (

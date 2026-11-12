@@ -1,9 +1,11 @@
 'use client';
 
+import { BareButton } from "@/components/ui/button"
 import React, { useState } from 'react';
-import { FileSpreadsheet, Package, BarChart3, ClipboardList, Loader2, Download, ArrowRight } from 'lucide-react';
+import { FileSpreadsheet, BarChart3, Loader2, Download, ArrowRight } from 'lucide-react';
 import { toast } from 'sonner';
 import api from '@/services/api';
+import { Badge } from '@/components/ui/badge';
 
 interface Props {
     operationId: number;
@@ -16,9 +18,8 @@ const REPORTS = [
         label: 'Resumo da Operação',
         description: 'Visão consolidada de metas, custos gerais e indicadores financeiros da operação.',
         icon: FileSpreadsheet,
-        gradient: 'from-indigo-500 to-indigo-700',
-        iconBg: 'bg-indigo-50',
-        iconColor: 'text-indigo-600',
+        iconBg: 'bg-indigo-500/10',
+        iconColor: 'text-indigo-600 dark:text-indigo-400',
         badge: 'Gerencial',
     },
     {
@@ -26,9 +27,8 @@ const REPORTS = [
         label: 'Custo Unitário',
         description: 'Breakdown completo de impostos, despesas aduaneiras e margens por SKU.',
         icon: BarChart3,
-        gradient: 'from-rose-500 to-rose-700',
-        iconBg: 'bg-rose-50',
-        iconColor: 'text-rose-600',
+        iconBg: 'bg-rose-500/10',
+        iconColor: 'text-rose-600 dark:text-rose-400',
         badge: 'Financeiro',
     },
 ] as const;
@@ -62,52 +62,52 @@ export function OperationArquivos({ operationId, operationName }: Props) {
     };
 
     return (
-        <div className="space-y-8 pt-4 animate-in fade-in slide-in-from-bottom-2 duration-300">
+        <div className="space-y-6 pt-4 animate-in fade-in slide-in-from-bottom-2 duration-300">
             {/* Header */}
             <div>
-                <h2 className="text-lg font-bold text-slate-800 tracking-tight">Central de Relatórios</h2>
-                <p className="text-sm text-slate-500 mt-0.5">
+                <h2 className="text-base font-semibold text-zinc-900 dark:text-zinc-100 tracking-tight">Central de Relatórios</h2>
+                <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-0.5">
                     Gere e exporte planilhas dinâmicas diretamente dos dados da operação.
                 </p>
             </div>
 
             {/* Reports Grid */}
-            <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-4">
+            <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
                 {REPORTS.map(({ key, label, description, icon: Icon, iconBg, iconColor, badge }) => {
                     const isLoading = downloading === key;
                     const isDisabled = !!downloading;
 
                     return (
-                        <button
+                        <BareButton
                             key={key}
                             onClick={() => downloadReport(key, label)}
                             disabled={isDisabled}
-                            className={`group relative flex flex-col items-start gap-4 rounded-xl border border-border bg-card p-5 text-left transition-all duration-200
-                                ${!isDisabled ? 'hover:border-primary/40 cursor-pointer' : 'opacity-60 cursor-not-allowed'}
+                            className={`group relative flex flex-col items-start gap-3.5 rounded-xl border border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-[#131316] p-5 text-left shadow-xs transition-all duration-150
+                                ${!isDisabled ? 'hover:border-zinc-300 dark:hover:border-zinc-700 cursor-pointer' : 'opacity-60 cursor-not-allowed'}
                             `}
                         >
                             {/* Badge */}
-                            <span className="absolute top-4 right-4 text-[10px] font-bold uppercase tracking-widest text-slate-400">
+                            <Badge variant="zinc" size="xs" className="absolute top-4 right-4">
                                 {badge}
-                            </span>
+                            </Badge>
 
                             {/* Icon */}
-                            <div className={`flex h-11 w-11 items-center justify-center rounded-xl ${iconBg} transition-transform duration-200 group-hover:scale-105`}>
+                            <div className={`flex h-9 w-9 items-center justify-center rounded-lg ${iconBg}`}>
                                 {isLoading ? (
-                                    <Loader2 className={`h-5 w-5 animate-spin ${iconColor}`} />
+                                    <Loader2 className={`h-4 w-4 animate-spin ${iconColor}`} />
                                 ) : (
-                                    <Icon className={`h-5 w-5 ${iconColor}`} />
+                                    <Icon className={`h-4 w-4 ${iconColor}`} />
                                 )}
                             </div>
 
                             {/* Content */}
                             <div className="flex-1 space-y-1">
-                                <h3 className="text-sm font-bold text-slate-800 leading-snug">{label}</h3>
-                                <p className="text-xs text-slate-500 leading-relaxed">{description}</p>
+                                <h3 className="text-sm font-semibold text-zinc-900 dark:text-zinc-100 leading-snug">{label}</h3>
+                                <p className="text-xs text-zinc-500 dark:text-zinc-400 leading-relaxed">{description}</p>
                             </div>
 
                             {/* Footer */}
-                            <div className={`flex items-center gap-1.5 text-xs font-semibold ${iconColor} transition-all duration-150 group-hover:gap-2.5`}>
+                            <div className={`flex items-center gap-1.5 text-xs font-medium ${iconColor} transition-all duration-150 group-hover:gap-2`}>
                                 {isLoading ? (
                                     <span>Gerando...</span>
                                 ) : (
@@ -118,13 +118,13 @@ export function OperationArquivos({ operationId, operationName }: Props) {
                                     </>
                                 )}
                             </div>
-                        </button>
+                        </BareButton>
                     );
                 })}
             </div>
 
             {/* Tip */}
-            <p className="text-[11px] text-slate-400 text-center pb-2">
+            <p className="text-[11px] text-zinc-400 dark:text-zinc-500 text-center pb-2">
                 Os relatórios são gerados em tempo real a partir dos dados atuais da operação.
             </p>
         </div>

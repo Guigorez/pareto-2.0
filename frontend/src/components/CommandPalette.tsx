@@ -1,22 +1,50 @@
 "use client"
+import { BareButton } from "@/components/ui/button"
 
 import * as React from "react"
+import axios from "axios"
 import { useRouter } from "next/navigation"
-import { motion } from "framer-motion"
+import { useTheme } from "next-themes"
 import {
+    ArrowDown,
+    ArrowUp,
+    Container,
+    CornerDownLeft,
+    DollarSign,
+    History,
+    Layers,
+    LayoutDashboard,
+    Package,
     Search,
     Settings,
-    Container,
-    LayoutDashboard,
-    Loader2,
-    Package,
+    Ship,
     ShoppingCart,
-    FileText,
     Star,
-    History,
-    Zap,
+    SunMoon,
+    User,
+    X,
 } from "lucide-react"
 
+import api from "@/services/api"
+import { cn } from "@/lib/utils"
+import { useRBAC } from "@/hooks/useRBAC"
+import { useUserContext } from "@/context/UserContext"
+import { useCommandPalette } from "@/providers/CommandPaletteProvider"
+import { PERMISSIONS, type PermissionResource } from "@/config/permissions"
+import {
+    NAVIGATION_GROUPS,
+    filterBetaNavigation,
+    flattenNavigationItems,
+} from "@/config/navigation"
+import {
+    type CommandFilterScope,
+    getCommandScopeLabel,
+    matchesSearchQuery,
+    nextCommandScope,
+    normalizeSearchResultUrl,
+    splitHighlightSegments,
+} from "@/lib/command-palette-utils"
+import { Spinner } from "@/components/ui/spinner"
 import {
     Command,
     CommandEmpty,
@@ -28,18 +56,13 @@ import {
 import {
     Dialog,
     DialogContent,
+    DialogDescription,
     DialogHeader,
     DialogTitle,
-    DialogDescription,
 } from "@/components/ui/dialog"
 
-import axios from "axios"
-import { useCommandPalette } from "@/providers/CommandPaletteProvider"
-import { useUserContext } from "@/context/UserContext"
-import { useRBAC } from "@/hooks/useRBAC"
-import { flattenNavigationItems, NAVIGATION_GROUPS } from "@/config/navigation"
-import type { PermissionResource } from "@/config/permissions"
-import { cn } from "@/lib/utils"
+const IS_BETA = process.env.NEXT_PUBLIC_BETA_MODE === "true"
+const RECENT_PAGES_STORAGE_KEY = "pareto_recent_pages"
 
 type SearchResult = {
     id: string
@@ -55,516 +78,1066 @@ type StaticPage = {
     subtitle: string
     url: string
     icon: React.ComponentType<{ className?: string }>
-    color: string
     synonyms?: string[]
     permission?: PermissionResource
 }
 
-const CANONICAL_NAVIGATION_PAGES: StaticPage[] = flattenNavigationItems(NAVIGATION_GROUPS).map((item) => ({
-    id: item.id ?? `nav_${item.href?.replace(/[^a-z0-9]+/gi, '_').replace(/^_|_$/g, '')}`,
+type QuickAction = {
+    id: string
+    title: string
+    subtitle: string
+    synonyms?: string[]
+    icon: React.ComponentType<{ className?: string }>
+    action: () => void
+}
+
+type SearchSnapshot = {
+    query: string
+    results: SearchResult[]
+    error: boolean
+}
+
+const CANONICAL_NAVIGATION_GROUPS = IS_BETA
+    ? filterBetaNavigation(NAVIGATION_GROUPS)
+    : NAVIGATION_GROUPS
+
+const CANONICAL_NAVIGATION_PAGES: StaticPage[] = flattenNavigationItems(
+    CANONICAL_NAVIGATION_GROUPS,
+).map((item) => ({
+    id:
+        item.id ??
+        `nav_${item.href?.replace(/[^a-z0-9]+/gi, "_").replace(/^_|_$/g, "")}`,
     title: item.label,
-    subtitle: item.description ?? 'Abrir módulo',
+    subtitle: item.description ?? "Abrir módulo",
     url: item.href!,
     icon: item.icon ?? LayoutDashboard,
-    color: item.color ?? 'text-slate-500',
     synonyms: item.synonyms,
     permission: item.permission,
 }))
 
 const ADDITIONAL_STATIC_PAGES: StaticPage[] = [
-    // Abas Compras
-    { id: 'tab_purchases_ops', title: 'Operações (Aba)', subtitle: 'Importações', url: '/compras', icon: Container, color: 'text-blue-400', synonyms: ['operações', 'ops'], permission: 'Compras / Importação' },
-    { id: 'tab_purchases_taxes', title: 'Impostos (Aba)', subtitle: 'Importações', url: '/compras?tab=taxes', icon: FileText, color: 'text-blue-400', synonyms: ['impostos', 'taxes', 'tributos'], permission: 'Compras / Importação' },
-    { id: 'tab_purchases_catalog', title: 'Catálogo (Aba)', subtitle: 'Importações', url: '/compras?tab=catalog', icon: Package, color: 'text-blue-400', synonyms: ['catálogo', 'catalog', 'fornecedores'], permission: 'Compras / Importação' },
-    
-    // Abas Configurações
-    { id: 'tab_settings_profile', title: 'Meu Perfil (Aba)', subtitle: 'Administração', url: '/configuracoes?tab=perfil', icon: Settings, color: 'text-slate-400', synonyms: ['perfil', 'conta'], permission: 'Sistema / Configuração' },
+    {
+        id: "tab_settings_profile",
+        title: "Meu Perfil",
+        subtitle: "Conta pessoal",
+        url: "/configuracoes?tab=perfil",
+        icon: User,
+        synonyms: ["perfil", "conta", "minha conta", "avatar"],
+    },
+    {
+        id: "tab_settings_finance",
+        title: "Taxas & Marketplaces",
+        subtitle: "Configurações",
+        url: "/configuracoes?tab=financeiro",
+        icon: DollarSign,
+        synonyms: ["taxas", "comissões", "marketplaces", "tarifas"],
+        permission: PERMISSIONS.PAGE_SYSTEM_SETTINGS,
+    },
+    {
+        id: "tab_settings_import",
+        title: "Importação & CBM",
+        subtitle: "Configurações",
+        url: "/configuracoes?tab=importacao",
+        icon: Ship,
+        synonyms: ["cbm", "contêiner", "cubagem", "parâmetros de importação"],
+        permission: PERMISSIONS.PAGE_SYSTEM_SETTINGS,
+    },
+    {
+        id: "tab_settings_modules",
+        title: "Módulos do ERP",
+        subtitle: "Configurações",
+        url: "/configuracoes?tab=modulos",
+        icon: Layers,
+        synonyms: ["módulos", "recursos", "features", "habilitar"],
+        permission: PERMISSIONS.PAGE_SYSTEM_SETTINGS,
+    },
 ]
 
-const STATIC_PAGES: StaticPage[] = [...CANONICAL_NAVIGATION_PAGES, ...ADDITIONAL_STATIC_PAGES]
-
-const QUICK_ACTIONS = [
-    { id: 'action_new_sale', title: 'Criar nova venda', subtitle: 'Ação Rápida', icon: Zap, color: 'text-amber-500', action: () => alert('Criar venda em breve!') },
-    { id: 'action_toggle_theme', title: 'Alternar Tema', subtitle: 'Ação Rápida', icon: Settings, color: 'text-slate-500', action: () => { document.documentElement.classList.toggle('dark') } },
+const STATIC_PAGES: StaticPage[] = [
+    ...CANONICAL_NAVIGATION_PAGES,
+    ...ADDITIONAL_STATIC_PAGES,
 ]
 
-function CommandPaletteItem({
-    id,
-    value,
-    onSelect,
-    onHover,
-    isActive,
+const emptySubscribe = () => () => {}
+
+function useIsMounted(): boolean {
+    return React.useSyncExternalStore(
+        emptySubscribe,
+        () => true,
+        () => false,
+    )
+}
+
+function readRecentPagesFromStorage(): string[] {
+    if (typeof window === "undefined") return []
+    try {
+        const raw = window.localStorage.getItem(RECENT_PAGES_STORAGE_KEY)
+        if (!raw) return []
+        const parsed: unknown = JSON.parse(raw)
+        return Array.isArray(parsed)
+            ? parsed.filter((entry): entry is string => typeof entry === "string")
+            : []
+    } catch {
+        return []
+    }
+}
+
+function Kbd({
     children,
+    square = false,
     className,
 }: {
-    id: string
-    value: string
-    onSelect: () => void
-    onHover: () => void
-    isActive: boolean
     children: React.ReactNode
+    square?: boolean
     className?: string
 }) {
     return (
-        <CommandItem
-            key={id}
-            value={value}
-            onSelect={onSelect}
-            onMouseEnter={onHover}
+        <kbd
             className={cn(
-                "relative group flex items-center gap-3 px-3 py-2.5 rounded-xl cursor-pointer select-none transition-colors z-10",
-                isActive ? "text-foreground" : "text-muted-foreground hover:text-foreground",
-                className
+                "inline-flex h-5 min-w-5 items-center justify-center rounded-[5px] border border-black/[0.08] dark:border-white/[0.12] bg-zinc-50/90 dark:bg-white/[0.06] font-sans text-[10.5px] font-medium text-zinc-500 dark:text-zinc-400 shadow-[0_1px_0_rgba(0,0,0,0.04)] select-none",
+                square ? "w-5 px-0" : "px-1.5",
+                className,
             )}
         >
-            {isActive && (
-                <motion.div
-                    layoutId="command-palette-active-pill"
-                    className="absolute inset-0 rounded-xl bg-primary/10 dark:bg-primary/20 border border-primary/20 -z-10 pointer-events-none"
-                    transition={{ type: "spring", stiffness: 500, damping: 36 }}
-                />
-            )}
             {children}
+        </kbd>
+    )
+}
+
+function HighlightText({
+    text,
+    query,
+    mono = false,
+}: {
+    text: string
+    query: string
+    mono?: boolean
+}) {
+    const trimmed = query.trim()
+
+    if (!trimmed) {
+        return (
+            <span
+                className={cn(
+                    "text-[13px] font-medium text-zinc-900 dark:text-zinc-100 truncate",
+                    mono && "font-mono text-[12.5px]",
+                )}
+            >
+                {text}
+            </span>
+        )
+    }
+
+    const segments = splitHighlightSegments(text, trimmed)
+    return (
+        <span
+            className={cn(
+                "text-[13px] text-zinc-700 dark:text-zinc-300 truncate",
+                mono && "font-mono text-[12.5px]",
+            )}
+        >
+            {segments.map((segment, index) => (
+                <span
+                    key={index}
+                    className={
+                        segment.matched
+                            ? "font-semibold text-zinc-950 dark:text-zinc-50"
+                            : "font-normal"
+                    }
+                >
+                    {segment.text}
+                </span>
+            ))}
+        </span>
+    )
+}
+
+function CommandPaletteItem({
+    value,
+    onSelect,
+    children,
+    rightSlot,
+}: {
+    value: string
+    onSelect: () => void
+    children: React.ReactNode
+    rightSlot?: React.ReactNode
+}) {
+    return (
+        <CommandItem
+            value={value}
+            onSelect={onSelect}
+            className="group flex items-center justify-between gap-3 px-2.5 py-2 rounded-lg cursor-pointer"
+        >
+            <div className="flex items-center gap-2.5 min-w-0 flex-1 [&_svg]:size-4 [&_svg]:shrink-0 [&_svg]:stroke-[1.6] [&_svg]:text-zinc-400 dark:[&_svg]:text-zinc-500 group-data-[selected=true]:[&_svg]:text-zinc-700 dark:group-data-[selected=true]:[&_svg]:text-zinc-200 [&_svg]:transition-colors">
+                {children}
+            </div>
+            <div className="flex items-center gap-1.5 shrink-0">
+                {rightSlot}
+                <span className="hidden group-data-[selected=true]:inline-flex items-center gap-1.5 text-[11.5px] font-normal text-zinc-400 dark:text-zinc-500">
+                    <span>Abrir</span>
+                    <Kbd square className="bg-white dark:bg-white/[0.08]">
+                        <CornerDownLeft className="size-2.5 stroke-[1.75] text-current" />
+                    </Kbd>
+                </span>
+            </div>
         </CommandItem>
+    )
+}
+
+function FavoriteToggleButton({
+    isFavorite,
+    onToggle,
+}: {
+    isFavorite: boolean
+    onToggle: () => void
+}) {
+    return (
+        <BareButton
+            type="button"
+            aria-label={isFavorite ? "Remover dos favoritos" : "Adicionar aos favoritos"}
+            title={isFavorite ? "Remover dos fixados" : "Fixar na barra lateral"}
+            className={cn(
+                "inline-flex size-6 items-center justify-center rounded-md transition-opacity cursor-pointer hover:bg-black/[0.05] dark:hover:bg-white/[0.08]",
+                isFavorite
+                    ? "text-amber-500 dark:text-amber-400 opacity-100"
+                    : "text-zinc-400 dark:text-zinc-500 hover:text-zinc-700 dark:hover:text-zinc-200 opacity-0 group-hover:opacity-100 group-data-[selected=true]:opacity-100 focus-visible:opacity-100",
+            )}
+            onClick={(e) => {
+                e.preventDefault()
+                e.stopPropagation()
+                onToggle()
+            }}
+            onPointerDown={(e) => {
+                e.preventDefault()
+                e.stopPropagation()
+            }}
+        >
+            <Star className={cn("size-3.5 text-current", isFavorite && "fill-current")} />
+        </BareButton>
+    )
+}
+
+function CommandPalettePanel({
+    inputRef,
+    recentPages,
+    onTrackRecentPage,
+    onClose,
+}: {
+    inputRef: React.RefObject<HTMLInputElement | null>
+    recentPages: string[]
+    onTrackRecentPage: (id: string) => void
+    onClose: () => void
+}) {
+    const router = useRouter()
+    const { resolvedTheme, setTheme } = useTheme()
+    const { currentUser, updateProfile } = useUserContext()
+    const { hasPermission } = useRBAC()
+
+    const [query, setQuery] = React.useState("")
+    const [filterScope, setFilterScope] = React.useState<CommandFilterScope>("all")
+    const [searchSnapshot, setSearchSnapshot] = React.useState<SearchSnapshot>({
+        query: "",
+        results: [],
+        error: false,
+    })
+
+    const trimmedQuery = query.trim()
+    const shouldFetchRecords =
+        trimmedQuery.length >= 2 &&
+        (filterScope === "all" || filterScope === "records")
+
+    React.useEffect(() => {
+        if (!shouldFetchRecords) {
+            return
+        }
+
+        const controller = new AbortController()
+        const timer = window.setTimeout(async () => {
+            try {
+                const res = await api.get<{ results: SearchResult[] }>("/search", {
+                    params: { q: trimmedQuery },
+                    signal: controller.signal,
+                })
+                if (controller.signal.aborted) return
+
+                const normalized = (res.data?.results ?? [])
+                    .filter((result) => result.type !== "task")
+                    .map((result) => ({
+                        ...result,
+                        url: normalizeSearchResultUrl(result.url),
+                    }))
+
+                setSearchSnapshot({
+                    query: trimmedQuery,
+                    results: normalized,
+                    error: false,
+                })
+            } catch (err) {
+                if (axios.isCancel(err) || controller.signal.aborted) return
+                setSearchSnapshot({
+                    query: trimmedQuery,
+                    results: [],
+                    error: true,
+                })
+            }
+        }, 220)
+
+        return () => {
+            window.clearTimeout(timer)
+            controller.abort()
+        }
+    }, [shouldFetchRecords, trimmedQuery])
+
+    const isSearchingRecords =
+        shouldFetchRecords && searchSnapshot.query !== trimmedQuery
+    const activeResults = React.useMemo(
+        () => (shouldFetchRecords ? searchSnapshot.results : []),
+        [shouldFetchRecords, searchSnapshot.results],
+    )
+    const hasSearchError =
+        shouldFetchRecords &&
+        searchSnapshot.query === trimmedQuery &&
+        searchSnapshot.error
+
+    const runCommand = React.useCallback(
+        (command: () => unknown, pageId?: string) => {
+            if (pageId) onTrackRecentPage(pageId)
+            onClose()
+            command()
+        },
+        [onClose, onTrackRecentPage],
+    )
+
+    const toggleFavorite = React.useCallback(
+        async (id: string) => {
+            if (!currentUser || !updateProfile) return
+            const favs = currentUser.favoritePages || []
+            const newFavs = favs.includes(id)
+                ? favs.filter((f) => f !== id)
+                : [...favs, id]
+            await updateProfile(currentUser.id, { favoritePages: newFavs })
+        },
+        [currentUser, updateProfile],
+    )
+
+    const operations = React.useMemo(
+        () => activeResults.filter((r) => r.type === "operation"),
+        [activeResults],
+    )
+    const containers = React.useMemo(
+        () => activeResults.filter((r) => r.type === "container"),
+        [activeResults],
+    )
+    const products = React.useMemo(
+        () => activeResults.filter((r) => r.type === "product"),
+        [activeResults],
+    )
+    const sales = React.useMemo(
+        () => activeResults.filter((r) => r.type === "sale"),
+        [activeResults],
+    )
+
+    const permittedPages = React.useMemo(
+        () =>
+            STATIC_PAGES.filter(
+                (page) => !page.permission || hasPermission(page.permission),
+            ),
+        [hasPermission],
+    )
+
+    const favoriteIds = React.useMemo(
+        () => currentUser?.favoritePages ?? [],
+        [currentUser?.favoritePages],
+    )
+
+    const favoritePagesList = React.useMemo(
+        () => permittedPages.filter((p) => favoriteIds.includes(p.id)),
+        [permittedPages, favoriteIds],
+    )
+
+    const recentPagesList = React.useMemo(
+        () =>
+            recentPages
+                .map((id) => permittedPages.find((p) => p.id === id))
+                .filter(
+                    (p): p is StaticPage =>
+                        Boolean(p && !favoriteIds.includes(p.id)),
+                ),
+        [recentPages, permittedPages, favoriteIds],
+    )
+
+    const fallbackQuickPages = React.useMemo(() => {
+        if (favoritePagesList.length > 0 || recentPagesList.length > 0) return []
+        return permittedPages
+            .filter((p) => CANONICAL_NAVIGATION_PAGES.some((c) => c.id === p.id))
+            .slice(0, 5)
+    }, [favoritePagesList.length, recentPagesList.length, permittedPages])
+
+    const filteredPages = React.useMemo(() => {
+        if (!trimmedQuery) return []
+        return permittedPages.filter((p) =>
+            matchesSearchQuery(
+                trimmedQuery,
+                p.title,
+                p.subtitle,
+                p.synonyms?.join(" "),
+            ),
+        )
+    }, [trimmedQuery, permittedPages])
+
+    const quickActions = React.useMemo<QuickAction[]>(
+        () => [
+            {
+                id: "action_toggle_theme",
+                title:
+                    resolvedTheme === "dark"
+                        ? "Alternar para tema claro"
+                        : "Alternar para tema escuro",
+                subtitle: "Aparência",
+                synonyms: ["tema", "escuro", "claro", "dark", "light", "aparencia"],
+                icon: SunMoon,
+                action: () =>
+                    setTheme(resolvedTheme === "dark" ? "light" : "dark"),
+            },
+            ...(hasPermission(PERMISSIONS.PAGE_SYSTEM_SETTINGS)
+                ? [
+                      {
+                          id: "action_open_settings",
+                          title: "Abrir configurações da organização",
+                          subtitle: "Administração",
+                          synonyms: [
+                              "configurações",
+                              "empresa",
+                              "parâmetros",
+                              "administração",
+                          ],
+                          icon: Settings,
+                          action: () => router.push("/configuracoes?tab=geral"),
+                      },
+                  ]
+                : []),
+        ],
+        [resolvedTheme, setTheme, hasPermission, router],
+    )
+
+    const filteredActions = React.useMemo(() => {
+        if (!trimmedQuery) return quickActions
+        return quickActions.filter((action) =>
+            matchesSearchQuery(
+                trimmedQuery,
+                action.title,
+                action.subtitle,
+                action.synonyms?.join(" "),
+            ),
+        )
+    }, [trimmedQuery, quickActions])
+
+    const showPages = filterScope === "all" || filterScope === "pages"
+    const showRecords = filterScope === "all" || filterScope === "records"
+    const showActions = filterScope === "all" || filterScope === "actions"
+
+    const hasZeroStateItems =
+        !trimmedQuery &&
+        ((showPages &&
+            (favoritePagesList.length > 0 ||
+                recentPagesList.length > 0 ||
+                fallbackQuickPages.length > 0 ||
+                (filterScope === "pages" && permittedPages.length > 0))) ||
+            (showActions && quickActions.length > 0))
+
+    const hasQueryItems =
+        Boolean(trimmedQuery) &&
+        ((showPages && filteredPages.length > 0) ||
+            (showRecords && activeResults.length > 0) ||
+            (showActions && filteredActions.length > 0))
+
+    const hasVisibleItems = hasZeroStateItems || hasQueryItems
+
+    const scopedPlaceholder =
+        filterScope === "pages"
+            ? "Filtrar módulos, telas ou abas..."
+            : filterScope === "records"
+              ? "Buscar operação, contêiner, SKU ou pedido..."
+              : filterScope === "actions"
+                ? "Buscar ação rápida..."
+                : "Buscar módulo, operação, SKU ou pedido..."
+
+    const handleCommandKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
+        if (e.key === "Tab") {
+            e.preventDefault()
+            setFilterScope((prev) => nextCommandScope(prev, e.shiftKey))
+        }
+    }
+
+    return (
+        <Command
+            loop
+            shouldFilter={false}
+            onKeyDown={handleCommandKeyDown}
+            className="flex flex-col bg-transparent"
+        >
+            <CommandInput
+                ref={inputRef}
+                placeholder={scopedPlaceholder}
+                value={query}
+                onValueChange={setQuery}
+                autoFocus
+                rightSlot={
+                    <>
+                        {filterScope !== "all" && (
+                            <BareButton
+                                type="button"
+                                onClick={() => {
+                                    setFilterScope("all")
+                                    inputRef.current?.focus()
+                                }}
+                                title="Limpar filtro (Tab alterna)"
+                                aria-label={`Filtro ativo: ${getCommandScopeLabel(filterScope)}. Clique para limpar`}
+                                className="inline-flex h-6 items-center gap-1 rounded-[6px] border border-indigo-200/80 dark:border-indigo-400/25 bg-indigo-50/90 dark:bg-indigo-500/15 px-2 text-[11px] font-medium text-indigo-700 dark:text-indigo-300 hover:bg-indigo-100/80 dark:hover:bg-indigo-500/25 transition-colors cursor-pointer"
+                            >
+                                <span>{getCommandScopeLabel(filterScope)}</span>
+                                <X className="size-3 opacity-75" />
+                            </BareButton>
+                        )}
+                        <BareButton
+                            type="button"
+                            onClick={onClose}
+                            aria-label="Fechar busca"
+                            className="inline-flex h-6 items-center justify-center rounded-[6px] border border-black/[0.08] dark:border-white/[0.12] bg-zinc-50/90 dark:bg-white/[0.06] px-1.5 text-[11px] font-medium text-zinc-500 dark:text-zinc-400 shadow-[0_1px_0_rgba(0,0,0,0.04)] hover:bg-zinc-100 dark:hover:bg-white/[0.10] hover:text-zinc-900 dark:hover:text-zinc-100 transition-colors cursor-pointer"
+                        >
+                            Esc
+                        </BareButton>
+                    </>
+                }
+            />
+
+            <CommandList className="min-h-[260px] max-h-[min(456px,68vh)] px-2 py-1.5 overflow-y-auto custom-scrollbar">
+                {!hasVisibleItems && (
+                    <CommandEmpty className="py-14 text-center">
+                        {isSearchingRecords ? (
+                            <div className="flex flex-col items-center gap-3">
+                                <Spinner size="md" variant="muted" />
+                                <p className="text-xs text-zinc-500 dark:text-zinc-400">
+                                    Consultando registros…
+                                </p>
+                            </div>
+                        ) : filterScope === "records" && trimmedQuery.length < 2 ? (
+                            <div className="flex flex-col items-center gap-2 px-4">
+                                <div className="flex size-9 items-center justify-center rounded-full bg-zinc-100 dark:bg-white/[0.06]">
+                                    <Search className="size-4 text-zinc-400 dark:text-zinc-500" />
+                                </div>
+                                <p className="text-[13px] font-medium text-zinc-700 dark:text-zinc-200">
+                                    Digite ao menos 2 caracteres
+                                </p>
+                                <p className="text-xs text-zinc-400 dark:text-zinc-500 max-w-xs">
+                                    Busque operações de importação, contêineres, produtos/SKU ou pedidos.
+                                </p>
+                            </div>
+                        ) : hasSearchError ? (
+                            <div className="flex flex-col items-center gap-2 px-4">
+                                <div className="flex size-9 items-center justify-center rounded-full bg-zinc-100 dark:bg-white/[0.06]">
+                                    <Search className="size-4 text-zinc-400 dark:text-zinc-500" />
+                                </div>
+                                <p className="text-[13px] font-medium text-zinc-700 dark:text-zinc-200">
+                                    Não foi possível consultar os registros
+                                </p>
+                                <p className="text-xs text-zinc-400 dark:text-zinc-500">
+                                    Tente novamente em instantes ou alterne o filtro com Tab.
+                                </p>
+                            </div>
+                        ) : (
+                            <div className="flex flex-col items-center gap-2 px-4">
+                                <div className="flex size-9 items-center justify-center rounded-full bg-zinc-100 dark:bg-white/[0.06]">
+                                    <Search className="size-4 text-zinc-400 dark:text-zinc-500" />
+                                </div>
+                                <p className="text-[13px] font-medium text-zinc-700 dark:text-zinc-200">
+                                    Nenhum resultado para &ldquo;{trimmedQuery}&rdquo;
+                                </p>
+                                {filterScope !== "all" && (
+                                    <p className="text-xs text-zinc-400 dark:text-zinc-500">
+                                        Pressione Tab para ampliar a busca em Tudo.
+                                    </p>
+                                )}
+                            </div>
+                        )}
+                    </CommandEmpty>
+                )}
+
+                {/* ZERO STATE */}
+                {!trimmedQuery && (
+                    <>
+                        {showPages && favoritePagesList.length > 0 && (
+                            <CommandGroup heading="Fixados" className="mb-1.5">
+                                {favoritePagesList.map((page) => {
+                                    const Icon = page.icon
+                                    return (
+                                        <CommandPaletteItem
+                                            key={`fav_${page.id}`}
+                                            value={`fav:${page.id}`}
+                                            onSelect={() =>
+                                                runCommand(
+                                                    () => router.push(page.url),
+                                                    page.id,
+                                                )
+                                            }
+                                            rightSlot={
+                                                <FavoriteToggleButton
+                                                    isFavorite
+                                                    onToggle={() =>
+                                                        void toggleFavorite(page.id)
+                                                    }
+                                                />
+                                            }
+                                        >
+                                            <Icon />
+                                            <div className="flex items-baseline gap-2 min-w-0 flex-1">
+                                                <HighlightText
+                                                    text={page.title}
+                                                    query=""
+                                                />
+                                                <span className="text-[12.5px] font-normal text-zinc-400 dark:text-zinc-500 truncate hidden sm:inline">
+                                                    {page.subtitle}
+                                                </span>
+                                            </div>
+                                        </CommandPaletteItem>
+                                    )
+                                })}
+                            </CommandGroup>
+                        )}
+
+                        {showPages &&
+                            filterScope === "all" &&
+                            recentPagesList.length > 0 && (
+                                <CommandGroup heading="Recentes" className="mb-1.5">
+                                    {recentPagesList.map((page) => {
+                                        return (
+                                            <CommandPaletteItem
+                                                key={`rec_${page.id}`}
+                                                value={`rec:${page.id}`}
+                                                onSelect={() =>
+                                                    runCommand(
+                                                        () => router.push(page.url),
+                                                        page.id,
+                                                    )
+                                                }
+                                                rightSlot={
+                                                    <FavoriteToggleButton
+                                                        isFavorite={false}
+                                                        onToggle={() =>
+                                                            void toggleFavorite(page.id)
+                                                        }
+                                                    />
+                                                }
+                                            >
+                                                <History />
+                                                <div className="flex items-baseline gap-2 min-w-0 flex-1">
+                                                    <HighlightText
+                                                        text={page.title}
+                                                        query=""
+                                                    />
+                                                    <span className="text-[12.5px] font-normal text-zinc-400 dark:text-zinc-500 truncate hidden sm:inline">
+                                                        {page.subtitle}
+                                                    </span>
+                                                </div>
+                                            </CommandPaletteItem>
+                                        )
+                                    })}
+                                </CommandGroup>
+                            )}
+
+                        {showPages &&
+                            filterScope === "all" &&
+                            fallbackQuickPages.length > 0 && (
+                                <CommandGroup heading="Módulos" className="mb-1.5">
+                                    {fallbackQuickPages.map((page) => {
+                                        const Icon = page.icon
+                                        return (
+                                            <CommandPaletteItem
+                                                key={`quick_nav_${page.id}`}
+                                                value={`quick_nav:${page.id}`}
+                                                onSelect={() =>
+                                                    runCommand(
+                                                        () => router.push(page.url),
+                                                        page.id,
+                                                    )
+                                                }
+                                                rightSlot={
+                                                    <FavoriteToggleButton
+                                                        isFavorite={false}
+                                                        onToggle={() =>
+                                                            void toggleFavorite(page.id)
+                                                        }
+                                                    />
+                                                }
+                                            >
+                                                <Icon />
+                                                <div className="flex items-baseline gap-2 min-w-0 flex-1">
+                                                    <HighlightText
+                                                        text={page.title}
+                                                        query=""
+                                                    />
+                                                    <span className="text-[12.5px] font-normal text-zinc-400 dark:text-zinc-500 truncate hidden sm:inline">
+                                                        {page.subtitle}
+                                                    </span>
+                                                </div>
+                                            </CommandPaletteItem>
+                                        )
+                                    })}
+                                </CommandGroup>
+                            )}
+
+                        {filterScope === "pages" && permittedPages.length > 0 && (
+                            <CommandGroup heading="Todos os módulos" className="mb-1.5">
+                                {permittedPages
+                                    .filter((page) => !favoriteIds.includes(page.id))
+                                    .map((page) => {
+                                        const Icon = page.icon
+                                        return (
+                                            <CommandPaletteItem
+                                                key={`all_page_${page.id}`}
+                                                value={`all_page:${page.id}`}
+                                                onSelect={() =>
+                                                    runCommand(
+                                                        () => router.push(page.url),
+                                                        page.id,
+                                                    )
+                                                }
+                                                rightSlot={
+                                                    <FavoriteToggleButton
+                                                        isFavorite={false}
+                                                        onToggle={() =>
+                                                            void toggleFavorite(page.id)
+                                                        }
+                                                    />
+                                                }
+                                            >
+                                                <Icon />
+                                                <div className="flex items-baseline gap-2 min-w-0 flex-1">
+                                                    <HighlightText
+                                                        text={page.title}
+                                                        query=""
+                                                    />
+                                                    <span className="text-[12.5px] font-normal text-zinc-400 dark:text-zinc-500 truncate hidden sm:inline">
+                                                        {page.subtitle}
+                                                    </span>
+                                                </div>
+                                            </CommandPaletteItem>
+                                        )
+                                    })}
+                            </CommandGroup>
+                        )}
+
+                        {showActions && quickActions.length > 0 && (
+                            <CommandGroup heading="Ações rápidas" className="mb-1">
+                                {quickActions.map((action) => {
+                                    const Icon = action.icon
+                                    return (
+                                        <CommandPaletteItem
+                                            key={`act_${action.id}`}
+                                            value={action.id}
+                                            onSelect={() => runCommand(action.action)}
+                                        >
+                                            <Icon />
+                                            <div className="flex items-baseline gap-2 min-w-0 flex-1">
+                                                <HighlightText
+                                                    text={action.title}
+                                                    query=""
+                                                />
+                                                <span className="text-[12.5px] font-normal text-zinc-400 dark:text-zinc-500 truncate hidden sm:inline">
+                                                    {action.subtitle}
+                                                </span>
+                                            </div>
+                                        </CommandPaletteItem>
+                                    )
+                                })}
+                            </CommandGroup>
+                        )}
+                    </>
+                )}
+
+                {/* QUERY RESULTS */}
+                {trimmedQuery && (
+                    <>
+                        {showPages && filteredPages.length > 0 && (
+                            <CommandGroup heading="Módulos e telas" className="mb-1.5">
+                                {filteredPages.map((page) => {
+                                    const Icon = page.icon
+                                    const isFav = favoriteIds.includes(page.id)
+                                    return (
+                                        <CommandPaletteItem
+                                            key={`page_${page.id}`}
+                                            value={`page:${page.id}`}
+                                            onSelect={() =>
+                                                runCommand(
+                                                    () => router.push(page.url),
+                                                    page.id,
+                                                )
+                                            }
+                                            rightSlot={
+                                                <FavoriteToggleButton
+                                                    isFavorite={isFav}
+                                                    onToggle={() =>
+                                                        void toggleFavorite(page.id)
+                                                    }
+                                                />
+                                            }
+                                        >
+                                            <Icon />
+                                            <div className="flex items-baseline gap-2 min-w-0 flex-1">
+                                                <HighlightText
+                                                    text={page.title}
+                                                    query={trimmedQuery}
+                                                />
+                                                <span className="text-[12.5px] font-normal text-zinc-400 dark:text-zinc-500 truncate hidden sm:inline">
+                                                    {page.subtitle}
+                                                </span>
+                                            </div>
+                                        </CommandPaletteItem>
+                                    )
+                                })}
+                            </CommandGroup>
+                        )}
+
+                        {showRecords && operations.length > 0 && (
+                            <CommandGroup heading="Operações de importação" className="mb-1.5">
+                                {operations.map((op) => (
+                                    <CommandPaletteItem
+                                        key={`op_${op.id}`}
+                                        value={`op:${op.id}`}
+                                        onSelect={() =>
+                                            runCommand(() => router.push(op.url))
+                                        }
+                                    >
+                                        <Ship />
+                                        <div className="flex items-baseline gap-2 min-w-0 flex-1">
+                                            <HighlightText
+                                                text={op.title}
+                                                query={trimmedQuery}
+                                            />
+                                            <span className="text-[12.5px] font-normal text-zinc-400 dark:text-zinc-500 truncate">
+                                                {op.subtitle}
+                                            </span>
+                                        </div>
+                                    </CommandPaletteItem>
+                                ))}
+                            </CommandGroup>
+                        )}
+
+                        {showRecords && containers.length > 0 && (
+                            <CommandGroup heading="Logística e contêineres" className="mb-1.5">
+                                {containers.map((ct) => (
+                                    <CommandPaletteItem
+                                        key={`ct_${ct.id}`}
+                                        value={`ct:${ct.id}`}
+                                        onSelect={() =>
+                                            runCommand(() => router.push(ct.url))
+                                        }
+                                    >
+                                        <Container />
+                                        <div className="flex items-baseline gap-2 min-w-0 flex-1">
+                                            <HighlightText
+                                                text={ct.title}
+                                                query={trimmedQuery}
+                                                mono
+                                            />
+                                            <span className="text-[12.5px] font-normal text-zinc-400 dark:text-zinc-500 truncate">
+                                                {ct.subtitle}
+                                            </span>
+                                        </div>
+                                    </CommandPaletteItem>
+                                ))}
+                            </CommandGroup>
+                        )}
+
+                        {showRecords && products.length > 0 && (
+                            <CommandGroup heading="Produtos em estoque" className="mb-1.5">
+                                {products.map((p) => (
+                                    <CommandPaletteItem
+                                        key={`p_${p.id}`}
+                                        value={`prod:${p.id}`}
+                                        onSelect={() =>
+                                            runCommand(() => router.push(p.url))
+                                        }
+                                    >
+                                        <Package />
+                                        <div className="flex items-baseline gap-2 min-w-0 flex-1">
+                                            <HighlightText
+                                                text={p.title}
+                                                query={trimmedQuery}
+                                            />
+                                            <span className="text-[12px] font-mono font-normal text-zinc-400 dark:text-zinc-500 truncate">
+                                                {p.subtitle}
+                                            </span>
+                                        </div>
+                                    </CommandPaletteItem>
+                                ))}
+                            </CommandGroup>
+                        )}
+
+                        {showRecords && sales.length > 0 && (
+                            <CommandGroup heading="Vendas e pedidos" className="mb-1.5">
+                                {sales.map((s) => (
+                                    <CommandPaletteItem
+                                        key={`s_${s.id}`}
+                                        value={`sale:${s.id}`}
+                                        onSelect={() =>
+                                            runCommand(() => router.push(s.url))
+                                        }
+                                    >
+                                        <ShoppingCart />
+                                        <div className="flex items-baseline gap-2 min-w-0 flex-1">
+                                            <HighlightText
+                                                text={s.title}
+                                                query={trimmedQuery}
+                                            />
+                                            <span className="text-[12.5px] font-normal text-zinc-400 dark:text-zinc-500 truncate">
+                                                {s.subtitle}
+                                            </span>
+                                        </div>
+                                    </CommandPaletteItem>
+                                ))}
+                            </CommandGroup>
+                        )}
+
+                        {showActions && filteredActions.length > 0 && (
+                            <CommandGroup heading="Ações" className="mb-1">
+                                {filteredActions.map((action) => {
+                                    const Icon = action.icon
+                                    return (
+                                        <CommandPaletteItem
+                                            key={`q_act_${action.id}`}
+                                            value={`q_act:${action.id}`}
+                                            onSelect={() => runCommand(action.action)}
+                                        >
+                                            <Icon />
+                                            <div className="flex items-baseline gap-2 min-w-0 flex-1">
+                                                <HighlightText
+                                                    text={action.title}
+                                                    query={trimmedQuery}
+                                                />
+                                                <span className="text-[12.5px] font-normal text-zinc-400 dark:text-zinc-500 truncate hidden sm:inline">
+                                                    {action.subtitle}
+                                                </span>
+                                            </div>
+                                        </CommandPaletteItem>
+                                    )
+                                })}
+                            </CommandGroup>
+                        )}
+                    </>
+                )}
+            </CommandList>
+
+            <div className="flex items-center justify-between px-3.5 py-2.5 border-t border-black/[0.06] dark:border-white/[0.08] bg-zinc-50/80 dark:bg-white/[0.02] text-[11.5px] text-zinc-500 dark:text-zinc-400">
+                <div className="flex items-center gap-3.5 sm:gap-4">
+                    <span className="inline-flex items-center gap-1">
+                        <Kbd square>
+                            <ArrowUp className="size-2.5 stroke-[1.75]" />
+                        </Kbd>
+                        <Kbd square>
+                            <ArrowDown className="size-2.5 stroke-[1.75]" />
+                        </Kbd>
+                        <span className="ml-0.5">Navegar</span>
+                    </span>
+
+                    <span className="inline-flex items-center gap-1">
+                        <Kbd square>
+                            <CornerDownLeft className="size-2.5 stroke-[1.75]" />
+                        </Kbd>
+                        <span className="ml-0.5">Abrir</span>
+                    </span>
+
+                    <BareButton
+                        type="button"
+                        onClick={() => {
+                            setFilterScope((prev) => nextCommandScope(prev))
+                            inputRef.current?.focus()
+                        }}
+                        className="inline-flex items-center gap-1.5 rounded hover:text-zinc-900 dark:hover:text-zinc-100 transition-colors cursor-pointer"
+                    >
+                        <Kbd>Tab</Kbd>
+                        <span>Filtrar</span>
+                    </BareButton>
+                </div>
+
+                <div className="hidden sm:flex items-center gap-1.5">
+                    {isSearchingRecords ? (
+                        <span className="inline-flex items-center gap-1.5 text-[11px] text-zinc-400 dark:text-zinc-500">
+                            <Spinner size="xs" variant="muted" />
+                            <span>Consultando registros…</span>
+                        </span>
+                    ) : (
+                        <span className="inline-flex items-center gap-1.5 text-zinc-400 dark:text-zinc-500">
+                            <span className="font-medium text-zinc-500 dark:text-zinc-400">
+                                Pareto
+                            </span>
+                            <span className="inline-flex items-center gap-0.5">
+                                <Kbd square>⌘</Kbd>
+                                <Kbd square>K</Kbd>
+                            </span>
+                        </span>
+                    )}
+                </div>
+            </div>
+        </Command>
     )
 }
 
 export function CommandPalette() {
     const { isOpen, setOpen } = useCommandPalette()
-    const { currentUser, updateProfile } = useUserContext()
-    const { hasPermission } = useRBAC()
-    
-    const [mounted, setMounted] = React.useState(false)
-    const [query, setQuery] = React.useState("")
-    const [results, setResults] = React.useState<SearchResult[]>([])
-    const [loading, setLoading] = React.useState(false)
-    const [recentPages, setRecentPages] = React.useState<string[]>([])
-    const [activeItemId, setActiveItemId] = React.useState<string | null>(null)
-    const paletteRef = React.useRef<HTMLDivElement>(null)
-
-    const router = useRouter()
-
-    React.useEffect(() => {
-        setMounted(true)
-        const savedRecent = localStorage.getItem('pareto_recent_pages')
-        if (savedRecent) {
-            try {
-                setRecentPages(JSON.parse(savedRecent))
-            } catch (e) {
-                console.error("Failed to parse recent pages:", e)
-            }
-        }
-    }, [])
-
-    // Clear query when closing
-    React.useEffect(() => {
-        if (!isOpen) {
-            setQuery("")
-            setResults([])
-            setActiveItemId(null)
-        }
-    }, [isOpen])
-
-    React.useEffect(() => {
-        if (!query || query.length < 2) {
-            setResults([])
-            return
-        }
-
-        const timer = setTimeout(async () => {
-            setLoading(true)
-            try {
-                const res = await axios.get<{ results: SearchResult[] }>(`http://localhost:8000/api/v1/search?q=${encodeURIComponent(query)}`)
-                setResults(res.data.results.filter((result) => result.type !== "task"))
-            } catch (err) {
-                console.error("Search failed:", err)
-            } finally {
-                setLoading(false)
-            }
-        }, 300)
-
-        return () => clearTimeout(timer)
-    }, [query])
+    const isMounted = useIsMounted()
+    const inputRef = React.useRef<HTMLInputElement>(null)
+    const [recentPages, setRecentPages] = React.useState<string[]>(
+        readRecentPagesFromStorage,
+    )
 
     const trackRecentPage = React.useCallback((id: string) => {
         setRecentPages((current) => {
-            const updated = [id, ...current.filter((recentId) => recentId !== id)].slice(0, 5)
-            localStorage.setItem('pareto_recent_pages', JSON.stringify(updated))
+            const updated = [
+                id,
+                ...current.filter((recentId) => recentId !== id),
+            ].slice(0, 5)
+            try {
+                window.localStorage.setItem(
+                    RECENT_PAGES_STORAGE_KEY,
+                    JSON.stringify(updated),
+                )
+            } catch {
+                // Ignore storage quota or private mode restrictions
+            }
             return updated
         })
     }, [])
 
-    const runCommand = React.useCallback((command: () => unknown, pageId?: string) => {
-        if (pageId) trackRecentPage(pageId)
-        setOpen(false)
-        command()
-    }, [setOpen, trackRecentPage])
-
-    const toggleFavorite = async (id: string) => {
-        if (!currentUser || !updateProfile) return;
-        const favs = currentUser.favoritePages || []
-        const newFavs = favs.includes(id) ? favs.filter(f => f !== id) : [...favs, id]
-        await updateProfile(currentUser.id, { favoritePages: newFavs })
-    }
-
-    const operations = results.filter(r => r.type === "operation")
-    const containers = results.filter(r => r.type === "container")
-    const products = results.filter(r => r.type === "product")
-    const sales = results.filter(r => r.type === "sale")
-
-    // Keep search, favorites and recent pages aligned with the same access
-    // decisions used by the desktop and mobile navigation shells.
-    const permittedPages = React.useMemo(
-        () => STATIC_PAGES.filter((page) => !page.permission || hasPermission(page.permission)),
-        [hasPermission],
-    )
-
-    // Filter static pages
-    const filteredPages = query 
-        ? permittedPages.filter(p => {
-            const searchLower = query.toLowerCase()
-            return p.title.toLowerCase().includes(searchLower) || 
-                   p.subtitle.toLowerCase().includes(searchLower) ||
-                   p.synonyms?.some(syn => syn.includes(searchLower))
-        })
-        : []
-
-    // Zero State logic
-    const favoritePagesList = permittedPages.filter(p => currentUser?.favoritePages?.includes(p.id))
-    const recentPagesList = permittedPages.filter(p => recentPages.includes(p.id) && !currentUser?.favoritePages?.includes(p.id))
-
-    if (!mounted) {
+    if (!isMounted) {
         return null
     }
 
     return (
         <Dialog open={isOpen} onOpenChange={setOpen}>
-            <DialogContent className="overflow-hidden p-0 max-w-2xl border border-border shadow-2xl rounded-2xl bg-card">
+            <DialogContent
+                showCloseButton={false}
+                onOpenAutoFocus={(e) => {
+                    e.preventDefault()
+                    inputRef.current?.focus()
+                }}
+                overlayClassName="bg-black/25 dark:bg-black/60 backdrop-blur-[1.5px]"
+                className="overflow-hidden p-0 sm:p-0 max-w-[calc(100%-1.5rem)] sm:max-w-[600px] border border-black/[0.08] dark:border-white/[0.10] shadow-[0_24px_64px_-16px_rgba(0,0,0,0.16)] dark:shadow-[0_24px_64px_-12px_rgba(0,0,0,0.65)] rounded-2xl bg-white dark:bg-[#1c1c1e] gap-0"
+            >
                 <DialogHeader className="sr-only">
                     <DialogTitle>Paleta de Comandos</DialogTitle>
-                    <DialogDescription>Navegue rapidamente pelos módulos e ações do Pareto</DialogDescription>
+                    <DialogDescription>
+                        Navegue rapidamente pelos módulos e registros do Pareto
+                    </DialogDescription>
                 </DialogHeader>
 
-                <div ref={paletteRef} className="flex flex-col h-[480px] max-h-[85vh] overflow-hidden">
-                    <Command
-                        shouldFilter={false}
-                        className="h-full flex flex-col [&_[cmdk-group-heading]]:text-[10px] [&_[cmdk-group-heading]]:font-bold [&_[cmdk-group-heading]]:uppercase [&_[cmdk-group-heading]]:tracking-[0.1em] [&_[cmdk-group-heading]]:text-slate-400 [&_[cmdk-group-heading]]:mb-2"
-                    >
-                        <div className="relative border-b border-border/80">
-                            <CommandInput
-                                placeholder="Pesquisar módulo, ação ou SKU..."
-                                value={query}
-                                onValueChange={setQuery}
-                                autoFocus
-                                className="h-12 text-sm placeholder:text-muted-foreground font-medium text-foreground border-none pr-12"
-                            />
-                            <button
-                                type="button"
-                                onClick={() => setOpen(false)}
-                                className="absolute right-3 top-1/2 -translate-y-1/2 flex h-5 items-center justify-center rounded border border-border bg-muted/50 px-1.5 text-[9px] font-mono font-bold text-muted-foreground hover:bg-muted transition-colors cursor-pointer"
-                            >
-                                ESC
-                            </button>
-                        </div>
-
-                        <CommandList className="flex-1 overflow-y-auto p-2">
-                            {query.length > 0 && results.length === 0 && filteredPages.length === 0 && (
-                                <CommandEmpty className="py-10 text-center">
-                                    {loading ? (
-                                        <div className="flex flex-col items-center gap-3">
-                                            <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
-                                            <p className="text-sm text-muted-foreground">Consultando base de dados...</p>
-                                        </div>
-                                    ) : (
-                                        <div className="flex flex-col items-center gap-3">
-                                            <div className="h-12 w-12 bg-muted rounded-full flex items-center justify-center">
-                                                <Search className="h-5 w-5 text-muted-foreground" />
-                                            </div>
-                                            <p className="text-sm font-medium text-muted-foreground">Nenhum resultado para "{query}"</p>
-                                        </div>
-                                    )}
-                                </CommandEmpty>
-                            )}
-
-                            {/* ZERO STATE (Query Empty) */}
-                            {!query && (
-                                <>
-                                    {favoritePagesList.length > 0 && (
-                                        <CommandGroup heading="Páginas Favoritas" className="mb-4">
-                                            {favoritePagesList.map(page => {
-                                                const Icon = page.icon
-                                                const itemId = `fav_${page.id}`
-                                                return (
-                                                    <CommandPaletteItem
-                                                        key={itemId}
-                                                        id={itemId}
-                                                        value={page.id}
-                                                        isActive={activeItemId === itemId}
-                                                        onHover={() => setActiveItemId(itemId)}
-                                                        onSelect={() => runCommand(() => router.push(page.url), page.id)}
-                                                        className="pr-10"
-                                                    >
-                                                        <div className="flex h-8 w-8 items-center justify-center rounded-md border border-border bg-background">
-                                                            <Icon className={`h-4 w-4 ${page.color}`} />
-                                                        </div>
-                                                        <div className="flex flex-col">
-                                                            <span className="text-sm font-semibold text-foreground">{page.title}</span>
-                                                            <span className="text-[11px] text-muted-foreground">{page.subtitle}</span>
-                                                        </div>
-                                                        <div 
-                                                            className="absolute right-3 p-1 rounded hover:bg-muted z-10 text-amber-400 cursor-pointer"
-                                                            onClick={(e) => {
-                                                                e.preventDefault()
-                                                                e.stopPropagation()
-                                                                toggleFavorite(page.id)
-                                                            }}
-                                                            onPointerDown={(e) => {
-                                                                e.preventDefault()
-                                                                e.stopPropagation()
-                                                            }}
-                                                        >
-                                                            <Star className="h-4 w-4 fill-current" />
-                                                        </div>
-                                                    </CommandPaletteItem>
-                                                )
-                                            })}
-                                        </CommandGroup>
-                                    )}
-
-                                    {recentPagesList.length > 0 && (
-                                        <CommandGroup heading="Histórico Recente" className="mb-4">
-                                            {recentPagesList.map(page => {
-                                                const isFav = currentUser?.favoritePages?.includes(page.id)
-                                                const itemId = `rec_${page.id}`
-                                                return (
-                                                    <CommandPaletteItem
-                                                        key={itemId}
-                                                        id={itemId}
-                                                        value={page.id}
-                                                        isActive={activeItemId === itemId}
-                                                        onHover={() => setActiveItemId(itemId)}
-                                                        onSelect={() => runCommand(() => router.push(page.url), page.id)}
-                                                        className="pr-10"
-                                                    >
-                                                        <div className="flex h-8 w-8 items-center justify-center rounded-md bg-muted text-muted-foreground">
-                                                            <History className="h-4 w-4" />
-                                                        </div>
-                                                        <div className="flex flex-col">
-                                                            <span className="text-sm font-semibold text-foreground">{page.title}</span>
-                                                            <span className="text-[11px] text-muted-foreground">{page.url}</span>
-                                                        </div>
-                                                        <div 
-                                                            className={`absolute right-3 p-1 rounded hover:bg-muted z-10 cursor-pointer ${isFav ? 'text-amber-400' : 'text-muted-foreground/40'} opacity-0 group-hover:opacity-100 transition-opacity`}
-                                                            onClick={(e) => {
-                                                                e.preventDefault()
-                                                                e.stopPropagation()
-                                                                toggleFavorite(page.id)
-                                                            }}
-                                                            onPointerDown={(e) => {
-                                                                e.preventDefault()
-                                                                e.stopPropagation()
-                                                            }}
-                                                        >
-                                                            <Star className={`h-4 w-4 ${isFav ? 'fill-current' : ''}`} />
-                                                        </div>
-                                                    </CommandPaletteItem>
-                                                )
-                                            })}
-                                        </CommandGroup>
-                                    )}
-
-                                    <CommandGroup heading="Ações Rápidas" className="mb-4">
-                                        {QUICK_ACTIONS.map(action => {
-                                            const Icon = action.icon
-                                            const itemId = `act_${action.id}`
-                                            return (
-                                                <CommandPaletteItem
-                                                    key={itemId}
-                                                    id={itemId}
-                                                    value={action.id}
-                                                    isActive={activeItemId === itemId}
-                                                    onHover={() => setActiveItemId(itemId)}
-                                                    onSelect={() => runCommand(action.action)}
-                                                >
-                                                    <div className="flex h-8 w-8 items-center justify-center rounded-md border border-border bg-background">
-                                                        <Icon className={`h-4 w-4 ${action.color}`} />
-                                                    </div>
-                                                    <div className="flex flex-col">
-                                                        <span className="text-sm font-semibold text-foreground">{action.title}</span>
-                                                        <span className="text-[11px] text-muted-foreground">{action.subtitle}</span>
-                                                    </div>
-                                                </CommandPaletteItem>
-                                            )
-                                        })}
-                                    </CommandGroup>
-                                </>
-                            )}
-
-                            {/* QUERY RESULTS */}
-                            {query && (
-                                <>
-                                    {filteredPages.length > 0 && (
-                                        <CommandGroup heading="Módulos e Telas" className="mb-4">
-                                            {filteredPages.map(page => {
-                                                const Icon = page.icon
-                                                const isFav = currentUser?.favoritePages?.includes(page.id)
-                                                const itemId = `page_${page.id}`
-                                                return (
-                                                    <CommandPaletteItem
-                                                        key={itemId}
-                                                        id={itemId}
-                                                        value={page.id}
-                                                        isActive={activeItemId === itemId}
-                                                        onHover={() => setActiveItemId(itemId)}
-                                                        onSelect={() => runCommand(() => router.push(page.url), page.id)}
-                                                        className="pr-10"
-                                                    >
-                                                        <div className="flex h-8 w-8 items-center justify-center rounded-md border border-border bg-background">
-                                                            <Icon className={`h-4 w-4 ${page.color}`} />
-                                                        </div>
-                                                        <div className="flex flex-col">
-                                                            <span className="text-sm font-semibold text-foreground">{page.title}</span>
-                                                            <span className="text-[11px] text-muted-foreground">{page.subtitle}</span>
-                                                        </div>
-                                                        <div 
-                                                            className={`absolute right-3 p-1 rounded hover:bg-muted z-10 cursor-pointer ${isFav ? 'text-amber-400 opacity-100' : 'text-muted-foreground/40 opacity-0 group-hover:opacity-100'} transition-opacity`}
-                                                            onClick={(e) => {
-                                                                e.preventDefault()
-                                                                e.stopPropagation()
-                                                                toggleFavorite(page.id)
-                                                            }}
-                                                            onPointerDown={(e) => {
-                                                                e.preventDefault()
-                                                                e.stopPropagation()
-                                                            }}
-                                                        >
-                                                            <Star className={`h-4 w-4 ${isFav ? 'fill-current' : ''}`} />
-                                                        </div>
-                                                    </CommandPaletteItem>
-                                                )
-                                            })}
-                                        </CommandGroup>
-                                    )}
-
-                                    {operations.length > 0 && (
-                                        <CommandGroup heading="Operações Ativas" className="mb-4">
-                                            {operations.map(op => {
-                                                const itemId = `op_${op.id}`
-                                                return (
-                                                    <CommandPaletteItem
-                                                        key={itemId}
-                                                        id={itemId}
-                                                        value={op.id}
-                                                        isActive={activeItemId === itemId}
-                                                        onHover={() => setActiveItemId(itemId)}
-                                                        onSelect={() => runCommand(() => router.push(op.url))}
-                                                    >
-                                                        <div className="flex h-8 w-8 items-center justify-center rounded-md bg-blue-50/50 dark:bg-blue-900/20 text-blue-600">
-                                                            <Search className="h-4 w-4" />
-                                                        </div>
-                                                        <div className="flex flex-col">
-                                                            <span className="text-sm font-semibold text-foreground">{op.title}</span>
-                                                            <span className="text-[11px] text-blue-500/80 font-medium lowercase italic">{op.subtitle}</span>
-                                                        </div>
-                                                    </CommandPaletteItem>
-                                                )
-                                            })}
-                                        </CommandGroup>
-                                    )}
-
-                                    {containers.length > 0 && (
-                                        <CommandGroup heading="Logística e Contêineres" className="mb-4">
-                                            {containers.map(ct => {
-                                                const itemId = `ct_${ct.id}`
-                                                return (
-                                                    <CommandPaletteItem
-                                                        key={itemId}
-                                                        id={itemId}
-                                                        value={ct.id}
-                                                        isActive={activeItemId === itemId}
-                                                        onHover={() => setActiveItemId(itemId)}
-                                                        onSelect={() => runCommand(() => router.push(ct.url))}
-                                                    >
-                                                        <div className="flex h-8 w-8 items-center justify-center rounded-md bg-emerald-50/50 dark:bg-emerald-900/20 text-emerald-600">
-                                                            <Container className="h-4 w-4" />
-                                                        </div>
-                                                        <div className="flex flex-col">
-                                                            <span className="text-sm font-semibold text-foreground">{ct.title}</span>
-                                                            <span className="text-[11px] text-emerald-600/80 font-medium">Equipamento de Carga</span>
-                                                        </div>
-                                                    </CommandPaletteItem>
-                                                )
-                                            })}
-                                        </CommandGroup>
-                                    )}
-
-                                    {products.length > 0 && (
-                                        <CommandGroup heading="Produtos (Estoque)" className="mb-4">
-                                            {products.map(p => {
-                                                const itemId = `p_${p.id}`
-                                                return (
-                                                    <CommandPaletteItem
-                                                        key={itemId}
-                                                        id={itemId}
-                                                        value={p.id}
-                                                        isActive={activeItemId === itemId}
-                                                        onHover={() => setActiveItemId(itemId)}
-                                                        onSelect={() => runCommand(() => router.push(p.url))}
-                                                    >
-                                                        <div className="flex h-8 w-8 items-center justify-center rounded-md bg-purple-50/50 dark:bg-purple-900/20 text-purple-600">
-                                                            <Package className="h-4 w-4" />
-                                                        </div>
-                                                        <div className="flex flex-col">
-                                                            <span className="text-sm font-semibold text-foreground">{p.title}</span>
-                                                            <span className="text-[11px] text-purple-600/80 font-medium">{p.subtitle}</span>
-                                                        </div>
-                                                    </CommandPaletteItem>
-                                                )
-                                            })}
-                                        </CommandGroup>
-                                    )}
-
-                                    {sales.length > 0 && (
-                                        <CommandGroup heading="Vendas / Pedidos" className="mb-4">
-                                            {sales.map(s => {
-                                                const itemId = `s_${s.id}`
-                                                return (
-                                                    <CommandPaletteItem
-                                                        key={itemId}
-                                                        id={itemId}
-                                                        value={s.id}
-                                                        isActive={activeItemId === itemId}
-                                                        onHover={() => setActiveItemId(itemId)}
-                                                        onSelect={() => runCommand(() => router.push(s.url))}
-                                                    >
-                                                        <div className="flex h-8 w-8 items-center justify-center rounded-md bg-indigo-50/50 dark:bg-indigo-900/20 text-indigo-600">
-                                                            <ShoppingCart className="h-4 w-4" />
-                                                        </div>
-                                                        <div className="flex flex-col">
-                                                            <span className="text-sm font-semibold text-foreground">{s.title}</span>
-                                                            <span className="text-[11px] text-indigo-600/80 font-medium">{s.subtitle}</span>
-                                                        </div>
-                                                    </CommandPaletteItem>
-                                                )
-                                            })}
-                                        </CommandGroup>
-                                    )}
-                                </>
-                            )}
-                        </CommandList>
-
-                        <div className="flex items-center justify-between px-3 py-2 border-t border-border/80 bg-muted/20">
-                            <div className="flex items-center gap-3">
-                                <div className="flex items-center gap-1">
-                                    <kbd className="px-1 py-0.5 text-[9px] font-mono font-bold bg-background border border-border rounded text-muted-foreground">↵</kbd>
-                                    <kbd className="px-1 py-0.5 text-[9px] font-mono font-bold bg-background border border-border rounded text-muted-foreground">↑↓</kbd>
-                                    <kbd className="px-1 py-0.5 text-[9px] font-mono font-bold bg-background border border-border rounded text-muted-foreground">ESC</kbd>
-                                </div>
-                            </div>
-                            <span className="text-[8px] font-bold text-muted-foreground uppercase tracking-widest">Pareto</span>
-                        </div>
-                    </Command>
-                </div>
+                <CommandPalettePanel
+                    inputRef={inputRef}
+                    recentPages={recentPages}
+                    onTrackRecentPage={trackRecentPage}
+                    onClose={() => setOpen(false)}
+                />
             </DialogContent>
         </Dialog>
     )

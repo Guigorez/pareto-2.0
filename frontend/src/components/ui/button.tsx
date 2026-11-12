@@ -6,25 +6,26 @@ import { cn } from "@/lib/utils"
 import { Spinner } from "@/components/ui/spinner"
 
 const buttonVariants = cva(
-  "inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-lg text-xs font-medium transition-colors disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg:not([class*='size-'])]:size-3.5 shrink-0 [&_svg]:shrink-0 outline-none focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:ring-[3px] aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 aria-invalid:border-destructive cursor-pointer select-none",
+  "inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-lg text-xs font-medium transition-colors disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg:not([class*='size-'])]:size-3.5 shrink-0 [&_svg]:shrink-0 outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/30 dark:focus-visible:ring-indigo-400/30 aria-invalid:ring-rose-500/20 dark:aria-invalid:ring-rose-400/20 aria-invalid:border-rose-500 cursor-pointer select-none",
   {
     variants: {
       variant: {
         default:
-          "bg-primary text-primary-foreground hover:bg-primary/90",
+          "bg-primary text-primary-foreground hover:bg-primary/90 shadow-xs",
         soft:
-          "bg-primary/10 text-primary border border-primary/20 hover:bg-primary/20",
+          "bg-indigo-500/10 text-indigo-700 dark:text-indigo-300 border border-indigo-500/20 hover:bg-indigo-500/20",
         destructive:
-          "bg-destructive text-white hover:bg-destructive/90 focus-visible:ring-destructive/20 dark:focus-visible:ring-destructive/40 dark:bg-destructive/60",
+          "bg-rose-600 text-white hover:bg-rose-700 focus-visible:ring-rose-500/30 dark:bg-rose-600 dark:hover:bg-rose-700 shadow-xs",
         danger:
-          "bg-destructive text-white hover:bg-destructive/90 focus-visible:ring-destructive/20 dark:focus-visible:ring-destructive/40 dark:bg-destructive/60",
+          "bg-rose-600 text-white hover:bg-rose-700 focus-visible:ring-rose-500/30 dark:bg-rose-600 dark:hover:bg-rose-700 shadow-xs",
         outline:
-          "border border-border bg-card text-foreground hover:bg-muted/60 hover:text-foreground dark:bg-card dark:border-border dark:hover:bg-muted/60",
+          "border border-black/[0.10] dark:border-white/[0.10] bg-white dark:bg-[#18181b] text-zinc-950 dark:text-zinc-50 hover:bg-zinc-50 dark:hover:bg-white/[0.06] data-[state=open]:bg-zinc-100 dark:data-[state=open]:bg-white/[0.08] shadow-2xs",
         secondary:
-          "bg-secondary text-secondary-foreground hover:bg-secondary/80",
+          "bg-zinc-100 dark:bg-zinc-800 text-zinc-900 dark:text-zinc-100 hover:bg-zinc-200/80 dark:hover:bg-zinc-700/80 data-[state=open]:bg-zinc-200/80 dark:data-[state=open]:bg-zinc-700/80",
         ghost:
-          "hover:bg-muted hover:text-foreground",
-        link: "text-primary underline-offset-4 hover:underline",
+          "hover:bg-zinc-100 dark:hover:bg-white/[0.06] text-zinc-600 dark:text-zinc-400 hover:text-zinc-950 dark:hover:text-zinc-50 data-[state=open]:bg-zinc-100 dark:data-[state=open]:bg-white/[0.08] data-[state=open]:text-zinc-950 dark:data-[state=open]:text-zinc-50",
+        link: "text-zinc-950 dark:text-zinc-50 underline-offset-4 hover:underline",
+        unstyled: "bg-transparent p-0 text-inherit shadow-none hover:bg-transparent dark:hover:bg-transparent",
       },
       size: {
         // Standard desktop action height is 36px (h-9 / min-h-9) and 44px touch on mobile.
@@ -37,11 +38,12 @@ const buttonVariants = cva(
         menu: "h-9 min-h-9 w-full justify-between rounded-lg px-3 py-2 text-xs",
         xs: "h-6 gap-1 rounded-md px-2 text-xs has-[>svg]:px-1.5 [&_svg:not([class*='size-'])]:size-3",
         sm: "h-8 min-h-8 rounded-lg gap-1.5 px-2.5 text-xs has-[>svg]:px-2",
-        lg: "h-9 rounded-lg px-4 text-sm has-[>svg]:px-3.5",
+        lg: "h-10 min-h-10 rounded-lg px-4 text-sm has-[>svg]:px-3.5",
         icon: "size-8 rounded-lg",
         "icon-xs": "size-6 rounded-md [&_svg:not([class*='size-'])]:size-3",
         "icon-sm": "size-7 rounded-lg",
         "icon-lg": "size-9 rounded-lg",
+        unstyled: "h-auto min-h-0 min-w-0 rounded-none px-0 py-0",
       },
     },
     defaultVariants: {
@@ -119,4 +121,9 @@ function Button({
   )
 }
 
-export { Button, buttonVariants }
+/** Global button primitive for controls that intentionally keep a local visual treatment. */
+function BareButton(props: ButtonProps) {
+  return <Button variant="unstyled" size="unstyled" {...props} />
+}
+
+export { BareButton, Button, buttonVariants }

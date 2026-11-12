@@ -1,25 +1,30 @@
 'use client'
+import { BareButton } from "@/components/ui/button"
 
 import React, { useState, useMemo, useEffect } from "react"
 import dynamic from "next/dynamic"
-import { AlertCircle, Loader2, X } from "lucide-react"
+import { AlertCircle, Search, X } from "lucide-react"
 import { DateRange } from "react-day-picker"
 import { differenceInCalendarDays } from "date-fns"
 
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
+import { Spinner } from "@/components/ui/spinner"
+import { Input } from "@/components/ui/input"
 import { SalesDashboardSkeleton } from "@/components/skeletons/SalesDashboardSkeleton"
 import { SalesKpiGrid } from "@/components/modules/sales/SalesKpiGrid"
 import { SalesProductsTable } from "@/components/modules/sales/SalesProductsTable"
-import { useThemeCustomizer } from "@/providers/ThemeCustomizerProvider"
 import { useSandbox } from "@/providers/SandboxProvider"
+import { useUserContext } from "@/context/UserContext"
 import { useDebounce } from "@/hooks/use-debounce"
 import { buildSalesChartSeries } from "@/lib/sales-chart-series"
 import { cn } from "@/lib/utils"
+import { buildLocationPipelineData } from "@/features/sales-dashboard/location"
+import { SalesDistributionCard } from "@/features/sales-dashboard/components/SalesDistributionCard"
+import { ChannelFilterMenu } from "@/features/sales-dashboard/components/ChannelFilterMenu"
+import styles from "@/features/sales-dashboard/sales-dashboard.module.css"
 
 import {
     useSalesDashboard,
-    ChannelsCard,
-    LocationCard,
     ChartsVisibilityMenu,
     ExportMenu,
     DateFilterPopover,
@@ -39,6 +44,7 @@ import {
     DatePresetItem,
     PeriodPresetKey,
     VisibleChartsState,
+    DashboardResponse,
 } from "@/features/sales-dashboard"
 
 const SalesTrendChart = dynamic(
@@ -46,16 +52,26 @@ const SalesTrendChart = dynamic(
     {
         ssr: false,
         loading: () => (
-            <div className="h-[240px] sm:h-[320px] w-full border border-border rounded-lg bg-card flex items-center justify-center text-xs text-muted-foreground">
+            <div className={cn(styles.panel, "min-h-80 flex items-center justify-center text-xs text-muted-foreground")}>
                 Carregando evolução diária...
             </div>
         ),
     },
 )
 
+const DEFAULT_CHART_PALETTE = [
+    "var(--sales-accent)",
+    "var(--chart-2)",
+    "var(--chart-3)",
+    "var(--chart-4)",
+    "var(--chart-5)",
+]
+
 export default function SalesPage() {
-    const { chartPalette } = useThemeCustomizer()
+    const chartPalette = DEFAULT_CHART_PALETTE
     const { scenario } = useSandbox()
+    const { activeCompanySlug } = useUserContext()
+    const [channelCatalog, setChannelCatalog] = useState<{ scope: typeof activeCompanySlug; names: string[]; source?: DashboardResponse }>({ scope: activeCompanySlug, names: [] })
 
     // Filters & Navigation State
     const [dateFilter, setDateFilter] = useState<PeriodPresetKey>("hoje")
@@ -186,6 +202,17 @@ export default function SalesPage() {
             channels: selectedChannels,
         })
 
+    // Keep discovered options available when the filtered response contains only
+    // the selected channels. A company's catalogue stays inside its own scope.
+    useEffect(() => {
+        if (data && !isPlaceholderData && (channelCatalog.source !== data || channelCatalog.scope !== activeCompanySlug)) {
+            const incoming = (data.channel_performance || []).map((channel) => channel.channel_name.trim()).filter(Boolean)
+            const known = channelCatalog.scope === activeCompanySlug ? channelCatalog.names : []
+            const names = [...new Map([...known, ...incoming].map((name) => [name.toUpperCase(), name])).values()].sort((a, b) => a.localeCompare(b, "pt-BR"))
+            setChannelCatalog({ scope: activeCompanySlug, names, source: data })
+        }
+    }, [data, isPlaceholderData, activeCompanySlug, channelCatalog.source, channelCatalog.scope, channelCatalog.names])
+
     // Export Handlers
     const handleExportExcel = () => {
         if (data) exportDashboardToExcel(data, currentFilterLabel)
@@ -210,8 +237,8 @@ export default function SalesPage() {
     const prevAvgTicket = prevKpis?.average_ticket || (prevOrders > 0 ? prevRevenue / prevOrders : 0)
     const ticketGrowth = calcGrowth(avgTicket, prevAvgTicket)
 
-    const currentMargin = kpis?.gross_margin_percent || 0
-    const prevMargin = prevKpis?.gross_margin_percent || 0
+    const currentMargin = kpis?.net_margin_percent ?? kpis?.gross_margin_percent ?? 0
+    const prevMargin = prevKpis?.net_margin_percent ?? prevKpis?.gross_margin_percent ?? 0
     const marginGrowth = calcGrowth(currentMargin, prevMargin)
 
     const netProfitCalc = kpis?.net_profit || 0
@@ -251,7 +278,7 @@ export default function SalesPage() {
         const totalChannelRevenue = channelPerformance.reduce((acc, c) => acc + (c.revenue || 0), 0)
         return channelPerformance.map((c, index) => {
             const share = totalChannelRevenue > 0 ? (c.revenue / totalChannelRevenue) * 100 : (c.share_percent || 0)
-            const color = chartPalette[index % chartPalette.length]
+            const color = DEFAULT_CHART_PALETTE[index % DEFAULT_CHART_PALETTE.length]
             return {
                 name: c.channel_name,
                 revenue: c.revenue,
@@ -260,121 +287,68 @@ export default function SalesPage() {
                 color,
             }
         })
-    }, [channelPerformance, chartPalette])
+    }, [channelPerformance])
 
     // Location Pipeline
     const cityPerformance = data?.city_performance
+    const statePerformance = data?.state_performance
+    const totalRealRevenue = data?.kpis?.total_revenue || 0
+
     const locationPipelineData = useMemo(() => {
-        if (!cityPerformance || cityPerformance.length === 0) {
-            return { stateSegments: [], cityItems: [] }
-        }
-
-        const totalCityRev = cityPerformance.reduce((acc, c) => acc + (c.revenue || 0), 0)
-        const stateMap: Record<string, { revenue: number; orders: number; uf: string }> = {}
-
-        cityPerformance.forEach((c) => {
-            let uf = "Outros"
-            if (c.uf) {
-                uf = c.uf.trim().toUpperCase()
-            } else if (c.city_name?.includes(",")) {
-                uf = c.city_name.split(",")[1].trim().toUpperCase()
-            }
-            if (!stateMap[uf]) stateMap[uf] = { revenue: 0, orders: 0, uf }
-            stateMap[uf].revenue += c.revenue || 0
-            stateMap[uf].orders += c.orders_count || 0
-        })
-
-        const sortedStates = Object.values(stateMap).sort((a, b) => b.revenue - a.revenue)
-        const stateSegments = sortedStates.map((st, index) => {
-            const share = totalCityRev > 0 ? (st.revenue / totalCityRev) * 100 : 0
-            const fullName = BRAZIL_STATES_MAP[st.uf] || st.uf
-            const color = chartPalette[index % chartPalette.length]
-            return {
-                name: fullName,
-                uf: st.uf,
-                revenue: st.revenue,
-                orders: st.orders,
-                share,
-                color,
-            }
-        })
-
-        const topCities = [...cityPerformance].sort((a, b) => b.revenue - a.revenue).slice(0, 5)
-        const cityItems = topCities.map((c, index) => {
-            const share = totalCityRev > 0 ? (c.revenue / totalCityRev) * 100 : 0
-            const color = chartPalette[index % chartPalette.length]
-            let rawUf = c.uf || ""
-            if (!rawUf && c.city_name?.includes(",")) {
-                rawUf = c.city_name.split(",")[1].trim().toUpperCase()
-            }
-            return {
-                name: formatLocationCityName(c.city_name),
-                rawName: c.city_name,
-                revenue: c.revenue,
-                orders: c.orders_count || 0,
-                share,
-                color,
-                uf: rawUf,
-            }
-        })
-
-        return { stateSegments, cityItems }
-    }, [cityPerformance, chartPalette])
+        return buildLocationPipelineData(cityPerformance, statePerformance, totalRealRevenue, DEFAULT_CHART_PALETTE)
+    }, [cityPerformance, statePerformance, totalRealRevenue])
 
     if (isLoading || scenario === "skeleton") {
-        return <SalesDashboardSkeleton />
+        return <div className={styles.dashboard}><SalesDashboardSkeleton /></div>
     }
 
     if (error || !data) {
         return (
-            <div className="flex h-[80vh] items-center justify-center bg-background p-4 rounded-xl border border-border">
-                <Alert variant="destructive" className="max-w-md bg-red-50 border-red-200 text-red-700">
-                    <AlertCircle className="h-4 w-4" />
-                    <AlertTitle>Erro ao carregar dados</AlertTitle>
-                    <AlertDescription>
-                        Falha ao conectar com o servidor.
-                    </AlertDescription>
-                </Alert>
+            <div className={styles.dashboard}>
+                <div className={cn(styles.panel, styles.error)}>
+                    <Alert variant="destructive" className="max-w-md mx-auto">
+                        <AlertCircle className="h-4 w-4" />
+                        <AlertTitle>Erro ao carregar dados</AlertTitle>
+                        <AlertDescription>Falha ao conectar com o servidor. Tente atualizar a página.</AlertDescription>
+                    </Alert>
+                </div>
             </div>
         )
     }
 
-    const hasSideCards = visibleCharts.channels || visibleCharts.location
+    const hasDistribution = visibleCharts.channels || visibleCharts.location
     const isUpdating = isFetching || isPlaceholderData
+    const channelOptions = [...new Set([
+        ...(channelCatalog.scope === activeCompanySlug ? channelCatalog.names : []),
+        ...channelPipelineData.map((channel) => channel.name),
+        ...selectedChannels,
+    ])].sort((a, b) => a.localeCompare(b, "pt-BR"))
 
     return (
-        <div className="relative overflow-hidden transition-colors">
-            <div className="hidden dark:block absolute top-[-20%] left-[-10%] w-[800px] h-[800px] bg-background/[0.03] rounded-full blur-[120px] pointer-events-none z-0" />
-
-            <div id="dashboard-content" className="relative z-10 text-foreground animate-page-enter bg-transparent rounded-xl min-w-0 w-full mx-auto">
-                {isUpdating && (
-                    <div
-                        role="status"
-                        aria-label="Atualizando dados"
-                        className="absolute -top-3 left-0 right-0 h-0.5 bg-primary/10 overflow-hidden z-20 rounded-full"
-                    >
-                        <div className="w-full h-full bg-gradient-to-r from-transparent via-primary to-transparent animate-shimmer" />
+        <div id="dashboard-content" className={styles.dashboard}>
+            <div className={styles.content}>
+                <header className={styles.pageHeader}>
+                    <div>
+                        <div className="flex items-center gap-3 flex-wrap">
+                            <h1 className={styles.title}>Vendas</h1>
+                            {isUpdating && <span className={styles.updating} role="status"><Spinner size="xs" />Atualizando dados…</span>}
+                        </div>
                     </div>
-                )}
-                {/* 1. Header Bar: Title, Date Filter, Visibility, Export */}
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4 flex-wrap mb-5 sm:mb-6">
-                    <div className="flex items-center gap-3">
-                        <h1 className="text-2xl font-bold tracking-tight text-foreground font-display">
-                            Dashboard Comercial
-                        </h1>
-                        {isUpdating && (
-                            <span
-                                className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-medium bg-primary/10 text-primary border border-primary/20 shadow-xs animate-in fade-in duration-200"
-                                role="status"
-                                aria-live="polite"
-                            >
-                                <Loader2 className="w-3.5 h-3.5 animate-spin shrink-0 text-primary" />
-                                <span>Atualizando dados...</span>
-                            </span>
-                        )}
-                    </div>
-
-                    <div data-slot="page-actions" className="grid grid-cols-2 sm:flex sm:items-center gap-2 w-full sm:w-auto">
+                    <div className={styles.toolbar}>
+                        <div className={styles.filters}>
+                            <div className={styles.search}>
+                                <Search aria-hidden="true" />
+                                <Input
+                                    aria-label="Filtrar toda a página por produto ou SKU"
+                                    placeholder="Buscar produto ou SKU"
+                                    value={productSearch}
+                                    onChange={(event) => setProductSearch(event.target.value)}
+                                />
+                                {productSearch && <BareButton type="button" aria-label="Limpar busca de produto" onClick={() => setProductSearch("")}><X className="size-3.5" /></BareButton>}
+                            </div>
+                            <ChannelFilterMenu channels={channelOptions} selectedChannels={selectedChannels} onToggleChannel={handleToggleChannel} onClearChannels={handleClearChannels} />
+                        </div>
+                        <div data-slot="page-actions" className={styles.actions}>
                         <DateFilterPopover
                             open={calendarOpen}
                             onOpenChange={setCalendarOpen}
@@ -396,74 +370,31 @@ export default function SalesPage() {
                             onActiveCalendarTabChange={setActiveCalendarTab}
                             onApplyFilter={handleApplyFilter}
                             isMobileViewport={isMobileViewport}
+                            size="sm"
                         />
-
                         <ChartsVisibilityMenu
                             visibleCharts={visibleCharts}
                             onChange={setVisibleCharts}
-                            onSetAll={(val) =>
-                                setVisibleCharts({ trend: val, channels: val, location: val })
-                            }
+                            onSetAll={(value) => setVisibleCharts({ trend: value, channels: value, location: value })}
+                            size="sm"
                         />
-
-                        <ExportMenu
-                            onExportExcel={handleExportExcel}
-                            onExportImage={handleExportImage}
-                        />
+                        <ExportMenu onExportExcel={handleExportExcel} onExportImage={handleExportImage} size="sm" />
+                        </div>
                     </div>
-                </div>
+                </header>
 
-                {/* Active Filters Bar */}
-                {(debouncedProductSearch || selectedChannels.length > 0) && (
-                    <div className="flex items-center gap-2 flex-wrap mb-4 sm:mb-5 text-xs animate-in fade-in duration-200">
-                        <span className="text-muted-foreground font-medium text-[11px] uppercase tracking-wider">
-                            Filtros ativos:
-                        </span>
-                        {debouncedProductSearch && (
-                            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-secondary text-secondary-foreground border border-border text-xs shadow-2xs">
-                                <span>Produto:</span>
-                                <strong className="font-semibold text-foreground truncate max-w-[180px]">{debouncedProductSearch}</strong>
-                                <button
-                                    type="button"
-                                    onClick={() => setProductSearch("")}
-                                    className="ml-0.5 text-muted-foreground hover:text-foreground cursor-pointer rounded-full p-0.5"
-                                    title="Remover filtro de produto"
-                                >
-                                    <X className="w-3 h-3" />
-                                </button>
-                            </span>
-                        )}
+                {selectedChannels.length > 0 && (
+                    <div className={styles.activeFilters} aria-label="Canais selecionados">
                         {selectedChannels.map((channel) => (
-                            <span
-                                key={channel}
-                                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-primary/10 text-primary border border-primary/20 text-xs shadow-2xs"
-                            >
-                                <span>Canal:</span>
-                                <strong className="font-semibold truncate max-w-[180px]">{channel}</strong>
-                                <button
-                                    type="button"
-                                    onClick={() => handleToggleChannel(channel)}
-                                    className="ml-0.5 text-primary/70 hover:text-primary cursor-pointer rounded-full p-0.5"
-                                    title={`Remover filtro do canal ${channel}`}
-                                >
-                                    <X className="w-3 h-3" />
-                                </button>
+                            <span key={channel} className={styles.filterChip}>
+                                {channel}
+                                <BareButton type="button" aria-label={`Remover filtro do canal ${channel}`} onClick={() => handleToggleChannel(channel)}><X className="size-3" /></BareButton>
                             </span>
                         ))}
-                        <button
-                            type="button"
-                            onClick={() => {
-                                setProductSearch("")
-                                setSelectedChannels([])
-                            }}
-                            className="text-xs text-muted-foreground hover:text-foreground underline underline-offset-4 ml-1 cursor-pointer transition-colors"
-                        >
-                            Limpar todos
-                        </button>
+                        <BareButton type="button" className={styles.clearFilters} onClick={handleClearChannels}>Limpar canais</BareButton>
                     </div>
                 )}
 
-                {/* 2. Standardized 4-Card Hero Row */}
                 <SalesKpiGrid
                     avgOrdersPerDay={avgOrdersPerDay}
                     avgTicket={avgTicket}
@@ -485,47 +416,42 @@ export default function SalesPage() {
                     isUpdating={isUpdating}
                 />
 
-                {/* 3. Desempenho de Vendas Line Chart */}
-                {visibleCharts.trend && (
-                    <SalesTrendChart
-                        chartSeries={chartSeries}
-                        chartPalette={chartPalette}
-                        formattedCompareDateRange={formattedCompareRange || ""}
-                        formattedDateRange={formattedDateRange}
-                        isComparing={isComparing}
-                        isUpdating={isUpdating}
-                    />
+                {(visibleCharts.trend || hasDistribution) && (
+                    <div className={cn(styles.analysis, (!visibleCharts.trend || !hasDistribution) && styles.analysisSolo)}>
+                        {visibleCharts.trend && (
+                            <SalesTrendChart
+                                chartSeries={chartSeries}
+                                chartPalette={chartPalette}
+                                formattedCompareDateRange={formattedCompareRange || ""}
+                                formattedDateRange={formattedDateRange}
+                                isComparing={isComparing}
+                                isUpdating={isUpdating}
+                            />
+                        )}
+                        {hasDistribution && (
+                            <SalesDistributionCard
+                                channels={channelPipelineData}
+                                location={locationPipelineData}
+                                showChannels={visibleCharts.channels}
+                                showLocation={visibleCharts.location}
+                                isUpdating={isUpdating}
+                            />
+                        )}
+                    </div>
                 )}
 
-                {/* 4. Products Table + Side Cards (Canais & Localização) */}
-                <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-6 w-full mb-6 sm:mb-8 items-start">
-                    <div className={cn("flex flex-col min-w-0", hasSideCards ? "lg:col-span-8" : "lg:col-span-12")}>
-                        <SalesProductsTable
-                            dataUpdatedAt={dataUpdatedAt}
-                            endDate={endDate}
-                            products={data.top_products || []}
-                            startDate={startDate}
-                            isUpdating={isUpdating}
-                            productSearch={productSearch}
-                            onProductSearchChange={setProductSearch}
-                        />
-                    </div>
-
-                    {hasSideCards && (
-                        <div className="lg:col-span-4 flex flex-col gap-4 sm:gap-6 min-w-0">
-                            {visibleCharts.channels && (
-                                <ChannelsCard
-                                    channels={channelPipelineData}
-                                    selectedChannels={selectedChannels}
-                                    onToggleChannel={handleToggleChannel}
-                                    onClearChannels={handleClearChannels}
-                                    isUpdating={isUpdating}
-                                />
-                            )}
-                            {visibleCharts.location && <LocationCard data={locationPipelineData} isUpdating={isUpdating} />}
-                        </div>
-                    )}
-                </div>
+                <SalesProductsTable
+                    key={JSON.stringify([startDate.getTime(), endDate.getTime(), debouncedProductSearch, selectedChannels])}
+                    dataUpdatedAt={dataUpdatedAt}
+                    endDate={endDate}
+                    products={data.top_products || []}
+                    startDate={startDate}
+                    isUpdating={isUpdating}
+                    productSearch={productSearch}
+                    onProductSearchChange={setProductSearch}
+                    hideSearch
+                    selectedChannels={selectedChannels}
+                />
             </div>
         </div>
     )

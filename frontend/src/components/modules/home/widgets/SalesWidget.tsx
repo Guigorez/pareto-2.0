@@ -1,11 +1,11 @@
 'use client'
 
-import React, { useMemo } from 'react'
+import React, { useId, useMemo } from 'react'
 import { startOfMonth, endOfMonth } from 'date-fns'
 import { AreaChart, Area, ResponsiveContainer, XAxis, YAxis, Tooltip } from 'recharts'
-import { TrendingUp, ShoppingBag, DollarSign, Percent } from 'lucide-react'
+import { TrendingUp, ShoppingBag, DollarSign } from 'lucide-react'
 import { useSalesDashboard } from '@/hooks/use-sales'
-import { useThemeCustomizer } from '@/providers/ThemeCustomizerProvider'
+import { Badge } from '@/components/ui/badge'
 import { formatCurrency } from '@/lib/utils'
 import { WidgetShell } from '../WidgetShell'
 import { WidgetSkeleton } from '../WidgetSkeleton'
@@ -23,8 +23,8 @@ export function SalesWidget({
     isDraggable = true,
     dragHandleProps,
 }: SalesWidgetProps) {
-    const { chartPalette } = useThemeCustomizer()
-    const primaryChartColor = chartPalette?.[0] || '#10b981'
+    const gradientId = useId().replace(/:/g, '')
+    const primaryChartColor = 'var(--chart-1)'
 
     const today = useMemo(() => new Date(), [])
     const startDate = useMemo(() => startOfMonth(today), [today])
@@ -71,7 +71,7 @@ export function SalesWidget({
                     {/* Main KPI Row */}
                     <div className="flex items-baseline justify-between">
                         <div>
-                            <span className="text-[10px] font-mono uppercase tracking-wider text-muted-foreground">
+                            <span className="text-[11px] font-medium text-muted-foreground">
                                 Faturamento MTD
                             </span>
                             <div className="flex items-center gap-2 mt-0.5">
@@ -79,16 +79,16 @@ export function SalesWidget({
                                     {formatCurrency(mtdRevenue)}
                                 </p>
                                 {grossMargin !== undefined && grossMargin > 0 && (
-                                    <span className="inline-flex items-center gap-0.5 text-xs font-mono font-medium px-1.5 py-0.5 rounded bg-emerald-500/10 text-emerald-600 dark:text-emerald-400">
+                                    <Badge variant="success" size="xs" className="gap-0.5 font-mono tabular-nums">
                                         <TrendingUp className="h-3 w-3" />
                                         {(grossMargin * 100).toFixed(1)}% mg
-                                    </span>
+                                    </Badge>
                                 )}
                             </div>
                         </div>
 
                         <div className="text-right">
-                            <span className="text-[10px] font-mono uppercase tracking-wider text-muted-foreground">
+                            <span className="text-[11px] font-medium text-muted-foreground">
                                 Pedidos
                             </span>
                             <p className="text-base font-bold font-mono text-foreground tabular-nums mt-0.5">
@@ -103,7 +103,7 @@ export function SalesWidget({
                             <ResponsiveContainer width="100%" height="100%">
                                 <AreaChart data={chartData} margin={{ top: 5, right: 0, left: 0, bottom: 0 }}>
                                     <defs>
-                                        <linearGradient id="salesGradient" x1="0" y1="0" x2="0" y2="1">
+                                        <linearGradient id={gradientId} x1="0" y1="0" x2="0" y2="1">
                                             <stop offset="5%" stopColor={primaryChartColor} stopOpacity={0.3} />
                                             <stop offset="95%" stopColor={primaryChartColor} stopOpacity={0.0} />
                                         </linearGradient>
@@ -118,7 +118,8 @@ export function SalesWidget({
                                             borderRadius: 'var(--radius)',
                                             fontSize: '11px',
                                         }}
-                                        formatter={(val: any) => [
+                                        itemStyle={{ color: 'var(--card-foreground)' }}
+                                        formatter={(val: unknown) => [
                                             typeof val === 'number' ? formatCurrency(val) : String(val ?? ''),
                                             'Receita',
                                         ]}
@@ -130,30 +131,30 @@ export function SalesWidget({
                                         stroke={primaryChartColor}
                                         strokeWidth={2}
                                         fillOpacity={1}
-                                        fill="url(#salesGradient)"
+                                        fill={`url(#${gradientId})`}
                                     />
                                 </AreaChart>
                             </ResponsiveContainer>
                         </div>
                     ) : (
-                        <div className="h-[80px] w-full flex items-center justify-center border border-dashed border-border rounded-lg text-[11px] text-muted-foreground">
+                        <div className="h-[80px] w-full flex items-center justify-center border border-dashed border-zinc-200/80 dark:border-zinc-800/80 rounded-lg text-[11px] text-muted-foreground">
                             Sem vendas registradas no período atual
                         </div>
                     )}
 
                     {/* Bottom Metrics Bar */}
-                    <div className="grid grid-cols-2 gap-2 pt-2 border-t border-border/60 text-xs">
+                    <div className="grid grid-cols-2 gap-2 pt-2 border-t border-zinc-200/60 dark:border-zinc-800/60 text-xs">
                         <div className="flex items-center gap-1.5">
                             <DollarSign className="h-3.5 w-3.5 text-muted-foreground" />
                             <span className="text-muted-foreground">Ticket Médio:</span>
-                            <span className="font-mono font-medium text-foreground">
+                            <span className="font-mono tabular-nums font-medium text-foreground">
                                 {formatCurrency(averageTicket)}
                             </span>
                         </div>
                         <div className="flex items-center gap-1.5 justify-end">
                             <ShoppingBag className="h-3.5 w-3.5 text-muted-foreground" />
                             <span className="text-muted-foreground">Média Diária:</span>
-                            <span className="font-mono font-medium text-foreground">
+                            <span className="font-mono tabular-nums font-medium text-foreground">
                                 {formatCurrency(today.getDate() > 0 ? mtdRevenue / today.getDate() : 0)}
                             </span>
                         </div>

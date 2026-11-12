@@ -81,7 +81,7 @@ export function ProformaSheet({
     typeOfShipment,
 }: ProformaSheetProps) {
     return (
-                                <div className="w-full max-w-[880px] bg-white text-zinc-900 shadow-xl border border-slate-300 dark:border-zinc-700 rounded-sm p-6 sm:p-8 text-[11px] font-sans transition-all shrink-0">
+                                <div className="w-full max-w-[880px] bg-white text-zinc-900 shadow-xl border border-zinc-300 dark:border-zinc-700 rounded-sm p-6 sm:p-8 text-[11px] font-sans transition-all shrink-0">
                                     
                                     {/* Document Title */}
                                     <div className="text-center font-bold text-[16px] tracking-wider text-zinc-950 mb-3 uppercase">

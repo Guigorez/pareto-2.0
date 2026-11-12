@@ -10,7 +10,7 @@ import {
 } from "lucide-react"
 
 import { DataTableShell } from "@/components/layout/page"
-import { Button } from "@/components/ui/button"
+import { BareButton, Button } from "@/components/ui/button"
 import { TagBadge } from "@/components/ui/tag-badge"
 import {
   DropdownMenu,
@@ -67,7 +67,7 @@ export function TicketTable({
 
   if (tickets.length === 0) {
     return (
-      <div className="flex flex-col items-center justify-center rounded-lg border border-border bg-card p-12 text-center">
+      <div className="card-surface-elevated flex flex-col items-center justify-center rounded-xl border border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-[#131316] shadow-xs p-12 text-center">
         <Package className="size-10 text-muted-foreground/50 mb-3" />
         <h3 className="text-sm font-semibold text-foreground">Nenhum atendimento encontrado</h3>
         <p className="mt-1 text-xs text-muted-foreground max-w-sm leading-relaxed">
@@ -82,29 +82,29 @@ export function TicketTable({
       <div className="overflow-x-auto">
         <Table className="[&_th]:px-4 [&_td]:px-4 [&_th:first-child]:sm:pl-6 [&_td:first-child]:sm:pl-6 [&_th:last-child]:sm:pr-6 [&_td:last-child]:sm:pr-6">
           <TableHeader>
-            <TableRow className="border-b border-border bg-card hover:bg-card">
-              <TableHead className="min-w-[260px] text-xs font-semibold text-foreground">
+            <TableRow className="border-b border-zinc-200/80 dark:border-zinc-800/80 bg-zinc-50/70 dark:bg-zinc-900/40 hover:bg-zinc-50/70 dark:hover:bg-zinc-900/40">
+              <TableHead className="min-w-[260px] text-[11px] font-medium text-zinc-500 dark:text-zinc-400">
                 SKU & Peça / Produto
               </TableHead>
-              <TableHead className="w-[180px] text-xs font-semibold text-foreground">
+              <TableHead className="w-[180px] text-[11px] font-medium text-zinc-500 dark:text-zinc-400">
                 Etapa (Status)
               </TableHead>
-              <TableHead className="w-[80px] text-xs font-semibold text-foreground">
+              <TableHead className="w-[80px] text-[11px] font-medium text-zinc-500 dark:text-zinc-400">
                 Qtd
               </TableHead>
-              <TableHead className="min-w-[160px] text-xs font-semibold text-foreground">
+              <TableHead className="min-w-[160px] text-[11px] font-medium text-zinc-500 dark:text-zinc-400">
                 Cliente / Pedido
               </TableHead>
-              <TableHead className="min-w-[140px] text-xs font-semibold text-foreground">
+              <TableHead className="min-w-[140px] text-[11px] font-medium text-zinc-500 dark:text-zinc-400">
                 Técnico
               </TableHead>
-              <TableHead className="min-w-[130px] text-xs font-semibold text-foreground">
+              <TableHead className="min-w-[130px] text-[11px] font-medium text-zinc-500 dark:text-zinc-400">
                 Prazo / SLA
               </TableHead>
-              <TableHead className="min-w-[160px] text-xs font-semibold text-foreground">
+              <TableHead className="min-w-[160px] text-[11px] font-medium text-zinc-500 dark:text-zinc-400">
                 Etiquetas
               </TableHead>
-              <TableHead className="w-[50px] text-right text-xs font-semibold text-foreground" />
+              <TableHead className="w-[50px] text-right text-[11px] font-medium text-zinc-500 dark:text-zinc-400" />
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -115,24 +115,24 @@ export function TicketTable({
               return (
                 <TableRow
                   key={ticket.id}
-                  className="group border-b border-border/70 hover:bg-muted/30 transition-colors"
+                  className="group border-b border-zinc-200/70 dark:border-zinc-800/70 hover:bg-zinc-50/70 dark:hover:bg-zinc-900/40 transition-colors"
                 >
                   {/* SKU & Produto */}
                   <TableCell className="py-3">
-                    <button
+                    <BareButton
                       type="button"
                       onClick={() => onOpenTicket(ticket)}
                       className="block w-full text-left outline-none cursor-pointer"
                     >
                       <div className="flex items-center gap-2">
-                        <span className="font-mono text-xs font-bold text-foreground group-hover:text-primary transition-colors">
+                        <span className="font-mono text-xs font-semibold text-foreground group-hover:text-primary transition-colors">
                           {ticket.product_sku}
                         </span>
                       </div>
                       <span className="mt-0.5 block max-w-sm truncate text-[11px] text-muted-foreground">
                         {ticket.product_name || "Sem descrição comercial"}
                       </span>
-                    </button>
+                    </BareButton>
                   </TableCell>
 
                   {/* Etapa (Select inline) */}
@@ -141,7 +141,7 @@ export function TicketTable({
                       value={ticket.status}
                       onValueChange={(val) => onMoveTicket(ticket.id, val as AssistenciaTicketStatus)}
                     >
-                      <SelectTrigger className="h-8 w-38 rounded-lg border border-border bg-card px-2.5 text-xs text-foreground outline-none transition-colors focus:border-ring focus:ring-1 focus:ring-ring/30">
+                      <SelectTrigger className="h-8 w-38 rounded-lg border border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-[#131316] px-2.5 text-xs text-foreground outline-none transition-colors focus:border-ring focus:ring-1 focus:ring-ring/30">
                         <SelectValue>
                           <div className="flex items-center gap-1.5 truncate">
                             <span className={cn("size-2 shrink-0 rounded-full", currentColumn.dotClassName)} />
@@ -163,7 +163,7 @@ export function TicketTable({
                   </TableCell>
 
                   {/* Quantidade */}
-                  <TableCell className="py-3 font-mono text-xs text-foreground">
+                  <TableCell className="py-3 font-mono tabular-nums text-xs text-foreground">
                     {ticket.quantity} {ticket.quantity === 1 ? "un" : "uns"}
                   </TableCell>
 
@@ -197,7 +197,7 @@ export function TicketTable({
                   <TableCell className="py-3">
                     <span
                       className={cn(
-                        "inline-flex items-center gap-1 font-mono text-xs",
+                        "inline-flex items-center gap-1 font-mono tabular-nums text-xs",
                         overdue
                           ? "font-semibold text-rose-600 dark:text-rose-400"
                           : "text-muted-foreground",
@@ -217,9 +217,9 @@ export function TicketTable({
                     {ticket.tags && ticket.tags.length > 0 ? (
                       <div className="flex flex-wrap items-center gap-1 max-w-[200px]">
                         {ticket.tags.map((tag) => {
-                          const color = tagColorMap.get(tag.toLowerCase()) || "#64748b"
+                          const color = tagColorMap.get(tag.toLowerCase()) || "#71717a"
                           return (
-                            <TagBadge key={tag} color={color} className="max-w-[90px] text-[9px]">
+                            <TagBadge key={tag} color={color} className="max-w-[90px]">
                               <span className="truncate">{tag}</span>
                             </TagBadge>
                           )
@@ -243,19 +243,16 @@ export function TicketTable({
                           <span className="sr-only">Ações</span>
                         </Button>
                       </DropdownMenuTrigger>
-                      <DropdownMenuContent align="end" className="w-44 text-xs">
-                        <DropdownMenuItem
-                          onClick={() => onOpenTicket(ticket)}
-                          className="cursor-pointer"
-                        >
+                      <DropdownMenuContent align="end" className="w-44">
+                        <DropdownMenuItem onClick={() => onOpenTicket(ticket)}>
                           Abrir atendimento
                         </DropdownMenuItem>
                         {onDeleteTicket && (
                           <>
                             <DropdownMenuSeparator />
                             <DropdownMenuItem
+                              variant="destructive"
                               onClick={() => onDeleteTicket(ticket.id)}
-                              className="text-rose-600 focus:text-rose-600 cursor-pointer gap-2"
                             >
                               <Trash2 className="size-3.5" />
                               <span>Excluir</span>

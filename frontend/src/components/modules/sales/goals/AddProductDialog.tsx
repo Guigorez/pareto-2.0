@@ -2,7 +2,7 @@
 
 import { useState } from "react"
 import { Plus, Check, Package, Search } from "lucide-react"
-import { Button } from "@/components/ui/button"
+import { BareButton, Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import {
@@ -76,10 +76,10 @@ export function AddProductDialog({
 
     return (
         <Dialog open={open} onOpenChange={handleOpenChange}>
-            <DialogContent className="sm:max-w-lg bg-card border border-border rounded-xl shadow-xl">
+            <DialogContent className="sm:max-w-lg bg-white dark:bg-[#131316] border border-zinc-200/80 dark:border-zinc-800/80 rounded-xl shadow-xl">
                 <DialogHeader>
                     <DialogTitle className="flex items-center gap-2 text-base font-semibold text-foreground">
-                        <Package className="h-4 w-4 text-primary" />
+                        <Package className="h-4 w-4 text-indigo-500" />
                         Adicionar Produto à Meta
                     </DialogTitle>
                     <DialogDescription className="text-xs text-muted-foreground">
@@ -90,10 +90,10 @@ export function AddProductDialog({
                 <div className="space-y-4 py-2">
                     <div className="space-y-1.5 w-full">
                         <Label className="text-xs font-medium text-muted-foreground">Produto</Label>
-                        <div className="w-full rounded-lg border border-border bg-card overflow-hidden">
-                            <div className="flex items-center gap-2 px-3 border-b border-border">
+                        <div className="w-full rounded-xl border border-zinc-200/80 dark:border-zinc-800/80 bg-zinc-50/40 dark:bg-[#18181b] overflow-hidden">
+                            <div className="flex items-center gap-2 px-3 border-b border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-[#131316]">
                                 <Search className="h-4 w-4 shrink-0 text-muted-foreground" />
-                                <input
+                                <Input
                                     type="text"
                                     placeholder="Buscar por nome ou SKU..."
                                     value={search}
@@ -110,28 +110,28 @@ export function AddProductDialog({
                                     filteredItems.map((item) => {
                                         const isSelected = selectedItem?.material_id === item.material_id
                                         return (
-                                            <button
+                                            <BareButton
                                                 key={item.material_id}
                                                 type="button"
                                                 onClick={() => setSelectedItem(item)}
                                                 className={cn(
-                                                    "flex items-center gap-2.5 w-full px-2.5 py-1.5 rounded-md text-left text-xs transition-colors cursor-pointer",
-                                                    isSelected ? "bg-muted text-foreground font-semibold" : "hover:bg-muted/50 text-foreground"
+                                                    "flex items-center gap-2.5 w-full px-2.5 py-1.5 rounded-lg text-left text-xs transition-colors cursor-pointer",
+                                                    isSelected ? "bg-indigo-500/10 text-foreground font-medium" : "hover:bg-zinc-100/70 dark:hover:bg-zinc-800/50 text-foreground"
                                                 )}
                                             >
                                                 <div className={cn(
                                                     "w-4 h-4 shrink-0 rounded flex items-center justify-center border transition-colors",
-                                                    isSelected ? "bg-foreground border-foreground text-background" : "border-border bg-background"
+                                                    isSelected ? "bg-indigo-600 border-indigo-600 text-white" : "border-zinc-300 dark:border-zinc-700 bg-white dark:bg-[#131316]"
                                                 )}>
-                                                    {isSelected && <Check className="h-3 w-3 text-background" />}
+                                                    {isSelected && <Check className="h-3 w-3 text-white" />}
                                                 </div>
                                                 <div className="flex flex-col min-w-0 flex-1">
                                                     <span className="font-medium truncate text-foreground">{item.product_name}</span>
-                                                    <span className="text-[10px] text-muted-foreground font-mono mt-0.5">
+                                                    <span className="text-[10px] text-muted-foreground font-mono tabular-nums mt-0.5">
                                                         SKU: {item.sku || "N/A"} • Estoque: {item.quantity} un • Custo: R$ {item.cost_price.toFixed(2)}
                                                     </span>
                                                 </div>
-                                            </button>
+                                            </BareButton>
                                         )
                                     })
                                 )}
@@ -146,12 +146,12 @@ export function AddProductDialog({
                             min={1}
                             value={targetVolume}
                             onChange={(e) => setTargetVolume(Math.max(0, Number(e.target.value)))}
-                            className="bg-background border-border text-foreground font-mono text-sm font-semibold rounded-lg focus-visible:ring-primary h-9"
+                            className="bg-white dark:bg-[#18181b] border-zinc-200/80 dark:border-zinc-800 text-foreground font-mono tabular-nums text-sm font-semibold rounded-lg h-9"
                         />
                     </div>
 
                     {selectedItem && (
-                        <div className="bg-muted/30 border border-border rounded-lg p-3 text-xs text-muted-foreground space-y-1 font-mono">
+                        <div className="card-surface-elevated bg-zinc-50/50 dark:bg-[#18181b] border border-zinc-200/80 dark:border-zinc-800/80 rounded-xl p-3 text-xs text-muted-foreground space-y-1 font-mono tabular-nums">
                             <p><strong className="text-foreground">Custo unitário:</strong> R$ {selectedItem.cost_price.toFixed(2)}</p>
                             <p><strong className="text-foreground">Estoque atual:</strong> {selectedItem.quantity} un</p>
                             <p><strong className="text-foreground">Preço sugerido:</strong> R$ {((selectedItem.cost_price + logisticsVal) / safeDivisor).toFixed(2)} (20% margem líquida)</p>
@@ -159,13 +159,13 @@ export function AddProductDialog({
                     )}
                 </div>
 
-                <DialogFooter className="flex items-center justify-end gap-2 pt-4 border-t border-border mt-4">
+                <DialogFooter className="flex items-center justify-end gap-2 pt-4 border-t border-zinc-200/80 dark:border-zinc-800/80 mt-4">
                     <Button
                         type="button"
                         variant="outline"
                         size="sm"
                         onClick={() => handleOpenChange(false)}
-                        className="h-8 px-3 text-xs font-medium rounded-lg border-border hover:bg-muted/50 cursor-pointer"
+                        className="h-8 px-3 text-xs font-medium rounded-lg cursor-pointer"
                     >
                         Cancelar
                     </Button>
@@ -174,7 +174,7 @@ export function AddProductDialog({
                         size="sm"
                         onClick={handleAdd}
                         disabled={!selectedItem || targetVolume <= 0}
-                        className="h-8 px-3.5 text-xs font-semibold rounded-lg bg-foreground text-background hover:bg-foreground/90 gap-1.5 cursor-pointer disabled:opacity-50"
+                        className="h-8 px-3.5 text-xs font-medium rounded-lg gap-1.5 cursor-pointer"
                     >
                         <Plus className="h-3.5 w-3.5" />
                         Adicionar

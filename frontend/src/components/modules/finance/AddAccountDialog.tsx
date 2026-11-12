@@ -59,10 +59,10 @@ export function AddAccountDialog({ isOpen, onClose, onAdd }: AddAccountDialogPro
 
     return (
         <Dialog open={isOpen} onOpenChange={(open) => !open && handleClose()}>
-            <DialogContent className="bg-card border-border rounded-xl shadow-xl sm:max-w-[425px] text-foreground">
+            <DialogContent className="bg-white dark:bg-[#131316] border border-zinc-200/80 dark:border-zinc-800/80 rounded-xl shadow-xl sm:max-w-md text-foreground">
                 <DialogHeader>
-                    <DialogTitle className="text-base font-bold font-display text-foreground flex items-center gap-2">
-                        <CreditCard className="w-4 h-4 text-primary" />
+                    <DialogTitle className="text-base font-semibold text-foreground flex items-center gap-2">
+                        <CreditCard className="w-4 h-4 text-indigo-500" />
                         <span>Adicionar Nova Conta Bancária</span>
                     </DialogTitle>
                 </DialogHeader>
@@ -82,14 +82,14 @@ export function AddAccountDialog({ isOpen, onClose, onAdd }: AddAccountDialogPro
                                 });
                             }}
                         >
-                            <SelectTrigger id="bankSelect" className="h-8 text-xs bg-background border-border shadow-2xs w-full rounded-lg">
+                            <SelectTrigger id="bankSelect" className="h-8 text-xs bg-zinc-50/70 dark:bg-[#18181b] border-zinc-200/80 dark:border-zinc-800/80 shadow-2xs w-full rounded-lg">
                                 <SelectValue placeholder="Selecione um banco..." />
                             </SelectTrigger>
-                            <SelectContent usePortal={false} className="bg-card border-border shadow-md rounded-lg">
+                            <SelectContent usePortal={false} className="bg-white dark:bg-[#18181b] border-zinc-200/80 dark:border-zinc-800/80 shadow-md rounded-lg">
                                 {AVAILABLE_BANKS.map((bank) => (
                                     <SelectItem key={bank.id} value={bank.id} className="cursor-pointer text-xs">
                                         <div className="flex items-center gap-2">
-                                            <div className="w-4 h-4 rounded-full flex items-center justify-center font-bold text-[8px] bg-white p-[1px] shadow-xs">
+                                            <div className="w-4 h-4 rounded-full flex items-center justify-center font-bold text-[8px] bg-white p-px shadow-xs">
                                                 {bank.logoUrl ? (
                                                     <Image
                                                         src={bank.logoUrl}
@@ -118,7 +118,7 @@ export function AddAccountDialog({ isOpen, onClose, onAdd }: AddAccountDialogPro
                         <Input
                             id="accountNumber"
                             placeholder="•••• •••• •••• 1234"
-                            className="h-8 text-xs bg-background border-border shadow-2xs font-mono rounded-lg"
+                            className="h-8 text-xs bg-zinc-50/70 dark:bg-[#18181b] border-zinc-200/80 dark:border-zinc-800/80 shadow-2xs font-mono tabular-nums rounded-lg"
                             value={formData.accountNumber || ""}
                             onChange={(e) => setFormData({ ...formData, accountNumber: e.target.value })}
                         />
@@ -131,7 +131,7 @@ export function AddAccountDialog({ isOpen, onClose, onAdd }: AddAccountDialogPro
                         <Input
                             id="description"
                             placeholder="Ex: Matriz, Reserva Operacional..."
-                            className="h-8 text-xs bg-background border-border shadow-2xs rounded-lg"
+                            className="h-8 text-xs bg-zinc-50/70 dark:bg-[#18181b] border-zinc-200/80 dark:border-zinc-800/80 shadow-2xs rounded-lg"
                             value={formData.description || ""}
                             onChange={(e) => setFormData({ ...formData, description: e.target.value })}
                         />
@@ -145,7 +145,7 @@ export function AddAccountDialog({ isOpen, onClose, onAdd }: AddAccountDialogPro
                             id="balance"
                             type="number"
                             placeholder="0.00"
-                            className="h-8 text-xs bg-background border-border shadow-2xs font-semibold rounded-lg"
+                            className="h-8 text-xs bg-zinc-50/70 dark:bg-[#18181b] border-zinc-200/80 dark:border-zinc-800/80 shadow-2xs font-mono tabular-nums font-semibold rounded-lg"
                             value={formData.balance ?? ""}
                             onChange={(e) =>
                                 setFormData({
@@ -161,14 +161,12 @@ export function AddAccountDialog({ isOpen, onClose, onAdd }: AddAccountDialogPro
                     <Button
                         variant="outline"
                         size="sm"
-                        className="h-8 text-xs bg-card border-border hover:bg-muted text-foreground rounded-lg"
                         onClick={handleClose}
                     >
                         Cancelar
                     </Button>
                     <Button
                         size="sm"
-                        className="h-8 px-4 text-xs font-semibold bg-zinc-900 text-white hover:bg-zinc-800 dark:bg-white dark:text-zinc-950 shadow-2xs rounded-lg"
                         onClick={handleAdd}
                         disabled={!formData.bankId}
                     >

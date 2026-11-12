@@ -1,23 +1,25 @@
 "use client";
 
+import { BareButton } from "@/components/ui/button"
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-} from "@/components/ui/select";
+import { useMemo } from "react";
+import { Search } from "lucide-react";
+
 import { useUserContext } from "@/context/UserContext";
 import { useRBAC } from "@/hooks/useRBAC";
 import { cn } from "@/lib/utils";
 import { useSidebar } from "@/providers/SidebarProvider";
 import { useCommandPalette } from "@/providers/CommandPaletteProvider";
 import { useTranslation } from "@/hooks/use-translation";
+import { type PermissionResource } from "@/config/permissions";
 import {
   NAVIGATION_GROUPS,
   filterBetaNavigation,
+  flattenNavigationItems,
+  isNavigationHrefActive,
   toMobileNavigation,
+  type NavigationItem,
 } from "@/config/navigation";
 import {
   Sheet,
@@ -25,13 +27,15 @@ import {
   SheetHeader,
   SheetTitle,
 } from "@/components/ui/sheet";
-import { Badge } from "@/components/ui/badge";
-import { ChevronDown, Search } from "lucide-react";
+import { WorkspaceSwitcher } from "./WorkspaceSwitcher";
+import { ParetoBrand } from "./ParetoBrand";
+import { UserAccountMenu } from "./UserAccountMenu";
 
 const IS_BETA = process.env.NEXT_PUBLIC_BETA_MODE === "true";
-const navGroups = toMobileNavigation(
-  IS_BETA ? filterBetaNavigation(NAVIGATION_GROUPS) : NAVIGATION_GROUPS,
-);
+const rawGroups = IS_BETA
+  ? filterBetaNavigation(NAVIGATION_GROUPS)
+  : NAVIGATION_GROUPS;
+const navGroups = toMobileNavigation(rawGroups);
 
 export function MobileSidebar() {
   const { t } = useTranslation();
@@ -40,167 +44,144 @@ export function MobileSidebar() {
   const { isMobileOpen, setMobileOpen } = useSidebar();
   const { hasPermission } = useRBAC();
   const { open: openCommandPalette } = useCommandPalette();
-  const { companies, activeCompany, activeCompanySlug, handleCompanySwitch } = useUserContext();
+  const { currentUser } = useUserContext();
 
   // Filter items based on RBAC permissions
-  const permittedGroups = navGroups.map(group => {
-    // Check permission for each item
-    const allowedItems = group.items.filter(item => item.href && hasPermission(item.permission as any));
-    
-    // If no items in this group are allowed, hide the whole group
-    if (allowedItems.length === 0) return null;
-    
-    // Return the group but only with the allowed items
-    return {
-      ...group,
-      items: allowedItems
-    };
-  }).filter(Boolean) as typeof navGroups;
+  const permittedGroups = useMemo(
+    () =>
+      navGroups
+        .map((group) => {
+          const allowedItems = group.items.filter(
+            (item) =>
+              item.href &&
+              (!item.permission ||
+                hasPermission(item.permission as PermissionResource)),
+          );
+          if (allowedItems.length === 0) return null;
+          return {
+            ...group,
+            items: allowedItems,
+          };
+        })
+        .filter((g): g is NonNullable<typeof g> => Boolean(g)),
+    [hasPermission],
+  );
 
-  const isActive = (href: string) => {
-    if (href.startsWith("/configuracoes?tab=")) {
-      const tab = href.split("?tab=")[1];
-      const activeTab = searchParams.get("tab");
-      return pathname === "/configuracoes" && (activeTab === tab || (tab === "geral" && !activeTab));
-    }
+  const pinnedItems = useMemo(() => {
+    const favoriteIds = currentUser?.favoritePages ?? [];
+    if (!favoriteIds.length) return [];
+    const permittedLeaves = flattenNavigationItems(rawGroups).filter(
+      (item) =>
+        item.href &&
+        (!item.permission ||
+          hasPermission(item.permission as PermissionResource)),
+    );
+    return favoriteIds
+      .map((id) => permittedLeaves.find((item) => item.id === id))
+      .filter((item): item is NavigationItem => Boolean(item && item.href));
+  }, [currentUser?.favoritePages, hasPermission]);
 
-    if (href === "/home") return pathname === "/" || pathname === "/home";
-
-    if (href === "/vendas/planejamento") return pathname === href;
-    if (href === "/vendas") {
-      // Marketplace is a legacy URL whose destination now belongs to the
-      // Comercial dashboard, so keep that dashboard highlighted.
-      const salesSiblings = ["/vendas/luneta", "/vendas/viabilidade-margem", "/vendas/planejamento"];
-      return pathname === "/vendas" || (pathname.startsWith("/vendas") && !salesSiblings.some(s => pathname.startsWith(s)));
-    }
-
-    if (href === "/operacoes") {
-      const operationsSiblings = ["/operacoes/inventario", "/operacoes/lisalog", "/operacoes/assistencia"];
-      return pathname === "/operacoes" || (pathname.startsWith("/operacoes") && !operationsSiblings.some(s => pathname.startsWith(s)));
-    }
-    
-    if (href === "/marketing") {
-      return pathname === "/marketing";
-    }
-    
-    if (href === "/compras") {
-      const purchasesSiblings = ["/compras/pesquisa-importacao", "/compras/fabricas", "/compras/catalogo", "/compras/impostos", "/compras/planejamento"];
-      return pathname === "/compras" || (pathname.startsWith("/compras") && !purchasesSiblings.some(s => pathname.startsWith(s)));
-    }
-
-    if (href === "/compras/catalogo") {
-      return pathname.startsWith("/compras/catalogo") || pathname.startsWith("/compras/impostos");
-    }
-
-    if (href === "/compras/fabricas") {
-      return pathname.startsWith("/compras/fabricas");
-    }
-    
-    if (href === "/financeiro") {
-      const financeSiblings = ["/financeiro/lancamentos", "/financeiro/marketplaces", "/financeiro/dre"];
-      return pathname === "/financeiro" || (pathname.startsWith("/financeiro") && !financeSiblings.some(s => pathname.startsWith(s)));
-    }
-
-    if (href === "/tarefas") {
-      const taskSiblings = ["/tarefas/meu-dia", "/tarefas/calendario", "/tarefas/historico"];
-      return pathname === "/tarefas" || (pathname.startsWith("/tarefas") && !taskSiblings.some(s => pathname.startsWith(s)));
-    }
-
-    return pathname.startsWith(href);
-  };
+  const isActive = (href: string) =>
+    isNavigationHrefActive(href, pathname, searchParams);
 
   return (
     <Sheet open={isMobileOpen} onOpenChange={setMobileOpen}>
       <SheetContent
         side="left"
-        className="flex w-[88vw] flex-col border-r border-border bg-background p-0 shadow-none sm:w-[360px]"
+        className="flex w-[88vw] flex-col border-r border-sidebar-border bg-sidebar p-0 shadow-none sm:w-[340px]"
       >
-        <SheetHeader className="hidden">
-           <SheetTitle>Menu</SheetTitle>
+        <SheetHeader className="sr-only">
+          <SheetTitle>Menu de navegação</SheetTitle>
         </SheetHeader>
 
-        {/* Top Section: Company Switcher & Search */}
-        <div className="px-4 pt-[calc(1rem+env(safe-area-inset-top))] flex flex-col gap-3">
-          
-          {/* Company Switcher */}
-          <Select value={activeCompanySlug} onValueChange={handleCompanySwitch}>
-            <SelectTrigger
-              hideChevron
-              className="h-12 w-full rounded-xl border border-border bg-card px-3 text-left transition-colors hover:bg-muted focus:ring-0"
-            >
-              <div className="flex items-center justify-between w-full">
-                <div className="flex items-center gap-2.5 min-w-0">
-                  <div className="flex items-center gap-2 min-w-0">
-                    <span className="truncate text-sm font-semibold text-foreground tracking-tight">
-                      {activeCompany ? activeCompany.trading_name || activeCompany.name : "Pareto"}
-                    </span>
-                    <Badge variant="secondary" className="h-5 px-1.5 text-[10px] font-bold uppercase tracking-wider bg-muted text-muted-foreground border-none">
-                      {activeCompany?.slug === "pareto" ? "Admin" : activeCompany?.slug || "Pro"}
-                    </Badge>
-                  </div>
-                </div>
-                <ChevronDown className="h-4 w-4 text-muted-foreground" />
-              </div>
-            </SelectTrigger>
+        {/* Top Section: Pareto brand, company selection and search */}
+        <div className="px-3.5 pt-[calc(0.875rem+env(safe-area-inset-top))] pb-3 flex flex-col gap-2.5 border-b border-sidebar-border">
+          <div className="flex h-14 items-center pr-8">
+            <ParetoBrand />
+          </div>
+          <WorkspaceSwitcher
+            variant="mobile"
+            onNavigate={() => setMobileOpen(false)}
+          />
 
-            <SelectContent
-              position="popper"
-              sideOffset={8}
-              className="w-[min(15rem,calc(100vw-2rem))] rounded-xl border-border bg-card p-1.5"
-            >
-              <div className="px-2 py-1.5 text-xs font-bold text-muted-foreground uppercase tracking-widest">
-                Suas Organizações
-              </div>
-              {companies?.map((company) => (
-                <SelectItem
-                  key={company.id}
-                  value={company.slug}
-                  className="min-h-11 rounded-lg py-2 focus:bg-muted cursor-pointer"
-                >
-                  <div className="flex items-center gap-3">
-                    <div className="min-w-0">
-                      <div className="truncate text-sm font-medium text-foreground">
-                        {company.trading_name || company.name}
-                      </div>
-                      <div className="truncate text-xs text-muted-foreground font-mono tracking-tight uppercase">
-                        {company.slug}
-                      </div>
-                    </div>
-                  </div>
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-
-          {/* Search Trigger */}
-          <button
+          <BareButton
             type="button"
             aria-label="Abrir busca"
             onClick={() => {
               setMobileOpen(false);
-              openCommandPalette();
+              window.setTimeout(() => {
+                openCommandPalette();
+              }, 60);
             }}
-            className="group flex h-11 w-full items-center justify-between rounded-lg border border-border bg-card px-3 text-left transition-colors hover:bg-muted"
+            className="group flex h-9 w-full items-center justify-between rounded-lg border border-black/[0.08] dark:border-white/[0.09] bg-white dark:bg-[#252528] px-2.5 text-left shadow-2xs transition-colors hover:border-black/[0.16] dark:hover:border-white/[0.16] cursor-pointer"
           >
             <div className="flex items-center gap-2 min-w-0">
-              <Search className="h-4 w-4 text-muted-foreground group-hover:text-foreground" />
-              <span className="truncate text-sm font-medium text-muted-foreground group-hover:text-foreground">
+              <Search className="size-4 text-zinc-400 group-hover:text-zinc-950 dark:group-hover:text-zinc-50 stroke-[1.6]" />
+              <span className="truncate text-[13px] font-medium text-zinc-600 dark:text-zinc-300 group-hover:text-zinc-950 dark:group-hover:text-zinc-50">
                 {t("sidebar.search") as string}
               </span>
             </div>
-          </button>
+            <kbd className="inline-flex h-5 items-center rounded border border-black/[0.08] dark:border-white/[0.08] bg-zinc-50 dark:bg-zinc-900/70 px-1.5 font-mono text-[10px] font-medium text-zinc-500 dark:text-zinc-400">
+              ⌘K
+            </kbd>
+          </BareButton>
         </div>
 
         {/* Navigation */}
-        <div className="mt-2 flex-1 overflow-y-auto overscroll-contain px-4 pb-[calc(1rem+env(safe-area-inset-bottom))]">
-          <nav className="space-y-6">
+        <div className="flex-1 overflow-y-auto overscroll-contain px-3 py-3 space-y-5">
+          {pinnedItems.length > 0 && (
+            <div className="space-y-1">
+              <h3 className="px-2.5 text-[11px] font-medium text-zinc-400 dark:text-zinc-500">
+                Fixados
+              </h3>
+              <div className="space-y-0.5">
+                {pinnedItems.map((item) => {
+                  if (!item.href) return null;
+                  const active = isActive(item.href);
+                  const Icon = item.icon;
+                  return (
+                    <Link
+                      key={`mob-pin-${item.id}`}
+                      href={item.href}
+                      onClick={() => setMobileOpen(false)}
+                      className={cn(
+                        "group flex min-h-10 items-center justify-between gap-2.5 rounded-lg px-2.5 text-[13px] transition-colors",
+                        active
+                          ? "bg-sidebar-accent text-sidebar-accent-foreground font-medium"
+                          : "text-zinc-600 dark:text-zinc-400 font-normal hover:text-zinc-950 dark:hover:text-zinc-50 hover:bg-black/[0.04] dark:hover:bg-white/[0.05]",
+                      )}
+                    >
+                      <span className="flex items-center gap-2.5 min-w-0">
+                        {Icon && (
+                          <Icon
+                            className={cn(
+                              "size-4 shrink-0 stroke-[1.6]",
+                              active
+                                ? "text-zinc-950 dark:text-zinc-50"
+                                : "text-zinc-500 dark:text-zinc-400",
+                            )}
+                          />
+                        )}
+                        <span className="truncate">{item.label}</span>
+                      </span>
+                      {active && (
+                        <span
+                          className="size-1.5 rounded-full bg-indigo-500 dark:bg-indigo-400 shrink-0"
+                          aria-hidden="true"
+                        />
+                      )}
+                    </Link>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
+          <nav aria-label="Navegação móvel" className="space-y-4">
             {permittedGroups.map((group, index) => (
-              <div key={index} className="space-y-1.5">
-                {index > 0 && (
-                  <div className="mx-2 my-3 h-px bg-border" />
-                )}
+              <div key={index} className="space-y-1">
                 {group.category && (
-                  <h3 className="px-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-2">
+                  <h3 className="px-2.5 text-[11px] font-medium text-zinc-400 dark:text-zinc-500 mb-1">
                     {group.category}
                   </h3>
                 )}
@@ -214,18 +195,20 @@ export function MobileSidebar() {
                         href={item.href}
                         onClick={() => setMobileOpen(false)}
                         className={cn(
-                          "group flex min-h-11 items-center gap-3 rounded-lg px-3 text-sm font-medium transition-colors border",
+                          "group flex min-h-10 items-center gap-2.5 rounded-lg px-2.5 text-[13px] transition-colors",
                           active
-                            ? "bg-primary/12 text-primary border-primary/20 font-semibold"
-                            : "text-muted-foreground hover:text-foreground hover:bg-muted/60 border-transparent"
+                            ? "bg-sidebar-accent text-sidebar-accent-foreground font-medium"
+                            : "text-zinc-600 dark:text-zinc-400 font-medium hover:text-zinc-950 dark:hover:text-zinc-50 hover:bg-black/[0.04] dark:hover:bg-white/[0.05]",
                         )}
                       >
                         {item.icon && (
-                          <item.icon 
+                          <item.icon
                             className={cn(
-                              "h-4 w-4 shrink-0 transition-colors",
-                              active ? "text-primary" : "text-muted-foreground group-hover:text-foreground"
-                            )} 
+                              "size-4 shrink-0 stroke-[1.6] transition-colors",
+                              active
+                                ? "text-zinc-950 dark:text-zinc-50"
+                                : "text-zinc-500 dark:text-zinc-400 group-hover:text-zinc-950 dark:group-hover:text-zinc-50",
+                            )}
                           />
                         )}
                         <span className="truncate">{item.label}</span>
@@ -238,7 +221,14 @@ export function MobileSidebar() {
           </nav>
         </div>
 
-
+        {/* Bottom User Footer */}
+        <div className="border-t border-sidebar-border px-2.5 py-2 pb-[calc(0.5rem+env(safe-area-inset-bottom))] bg-sidebar shrink-0">
+          <UserAccountMenu
+            variant="mobile-footer"
+            insideSheet
+            onNavigate={() => setMobileOpen(false)}
+          />
+        </div>
       </SheetContent>
     </Sheet>
   );

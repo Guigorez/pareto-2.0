@@ -1,8 +1,9 @@
 'use client'
 
 import { useState, useEffect } from 'react'
-import { Save, Loader2 } from 'lucide-react'
+import { Save } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { Spinner } from '@/components/ui/spinner'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
@@ -190,7 +191,7 @@ export function ImportacaoSettings() {
   if (isLoading) {
     return (
       <div className="flex flex-col items-center justify-center p-16 gap-3">
-        <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
+        <Spinner size="md" variant="muted" />
         <p className="text-xs text-muted-foreground">Carregando parâmetros de importação...</p>
       </div>
     )
@@ -199,8 +200,8 @@ export function ImportacaoSettings() {
   return (
     <div className="space-y-6">
       {/* ── Card 1: Capacidades de Contêineres (m³) ── */}
-      <Card className="rounded-xl border border-border bg-card overflow-hidden">
-        <CardHeader className="py-3.5 px-5 border-b border-border/60 bg-muted/10">
+      <Card className="rounded-xl border border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-[#131316] shadow-xs overflow-hidden">
+        <CardHeader className="py-3.5 px-5 border-b border-zinc-200/80 dark:border-zinc-800/80 bg-zinc-50/70 dark:bg-[#18181b]">
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
             <div>
               <CardTitle className="text-sm font-semibold tracking-tight text-foreground">
@@ -216,7 +217,7 @@ export function ImportacaoSettings() {
               disabled={isSavingContainers}
               className="gap-1.5 shrink-0 h-8 text-xs font-medium"
             >
-              {isSavingContainers ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Save className="h-3.5 w-3.5" />}
+              {isSavingContainers ? <Spinner size="sm" variant="current" /> : <Save className="h-3.5 w-3.5" />}
               Salvar Capacidades
             </Button>
           </div>
@@ -262,8 +263,8 @@ export function ImportacaoSettings() {
       </Card>
 
       {/* ── Card 2: Alíquotas Fiscais & Custos de Venda ── */}
-      <Card className="rounded-xl border border-border bg-card overflow-hidden">
-        <CardHeader className="py-3.5 px-5 border-b border-border/60 bg-muted/10">
+      <Card className="rounded-xl border border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-[#131316] shadow-xs overflow-hidden">
+        <CardHeader className="py-3.5 px-5 border-b border-zinc-200/80 dark:border-zinc-800/80 bg-zinc-50/70 dark:bg-[#18181b]">
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
             <div>
               <CardTitle className="text-sm font-semibold tracking-tight text-foreground">
@@ -279,7 +280,7 @@ export function ImportacaoSettings() {
               disabled={isSavingTaxes}
               className="gap-1.5 shrink-0 h-8 text-xs font-medium"
             >
-              {isSavingTaxes ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Save className="h-3.5 w-3.5" />}
+              {isSavingTaxes ? <Spinner size="sm" variant="current" /> : <Save className="h-3.5 w-3.5" />}
               Salvar Alíquotas
             </Button>
           </div>
@@ -288,17 +289,17 @@ export function ImportacaoSettings() {
           <div className="overflow-x-auto">
             <Table>
               <TableHeader>
-                <TableRow className="bg-muted/20 border-b border-border hover:bg-muted/20">
-                  <TableHead className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider py-2.5 px-5 w-48">
+                <TableRow className="bg-zinc-50/70 dark:bg-zinc-900/40 border-b border-zinc-200/80 dark:border-zinc-800/80 hover:bg-zinc-50/70 dark:hover:bg-zinc-900/40">
+                  <TableHead className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400 py-2.5 px-5 w-48">
                     Parâmetro / Tributo
                   </TableHead>
-                  <TableHead className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider py-2.5 px-4">
+                  <TableHead className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400 py-2.5 px-4">
                     Descrição Operacional
                   </TableHead>
-                  <TableHead className="text-right text-[11px] font-semibold text-muted-foreground uppercase tracking-wider py-2.5 px-4 w-40">
+                  <TableHead className="text-right text-[11px] font-medium text-zinc-500 dark:text-zinc-400 py-2.5 px-4 w-40">
                     Alíquota / Valor
                   </TableHead>
-                  <TableHead className="text-right text-[11px] font-semibold text-muted-foreground uppercase tracking-wider py-2.5 px-5 w-44">
+                  <TableHead className="text-right text-[11px] font-medium text-zinc-500 dark:text-zinc-400 py-2.5 px-5 w-44">
                     Efeito no Cálculo
                   </TableHead>
                 </TableRow>

@@ -6,6 +6,245 @@ import pytest
 from app.modules.sales.ads_upload_service import AdsUploadService
 
 
+class _CatalogQuery:
+    def __init__(self, results, model, calls):
+        self.results = results
+        self.model = model
+        self.calls = calls
+        self.criteria = []
+
+    def filter(self, *criteria):
+        self.criteria.extend(criteria)
+        return self
+
+    def all(self):
+        self.calls.append((self.model, tuple(self.criteria)))
+        return self.results(self.model, tuple(self.criteria))
+
+    def first(self):
+        rows = self.all()
+        return rows[0] if rows else None
+
+
+class _CatalogSession:
+    def __init__(self, results):
+        self.results = results
+        self.calls = []
+
+    def query(self, model):
+        return _CatalogQuery(self.results, model, self.calls)
+
+
+def _preview_catalog(csv_content, profiles=(), groups=(), items=()):
+    from app.modules.inventory.models import ProductProfile
+    from app.modules.sales.models import AdSpend, AdsProductGroup, AdsProductGroupItem
+
+    def results(model, criteria):
+        if model is ProductProfile:
+            return list(profiles)
+        if model is AdsProductGroup:
+            company_values = [
+                getattr(clause.right, "value", None)
+                for clause in criteria
+                if getattr(clause.left, "key", "") == "company_id"
+            ]
+            channel_values = [
+                getattr(clause.right, "value", None)
+                for clause in criteria
+                if getattr(clause.left, "key", "") == "channel"
+            ]
+            return [
+                group for group in groups
+                if (not company_values or group.company_id in company_values)
+                and (
+                    not channel_values
+                    or any(
+                        group.channel in (value if isinstance(value, (tuple, list, set)) else (value,))
+                        for value in channel_values
+                    )
+                )
+            ]
+        if model is AdsProductGroupItem:
+            # The fake DB applies the same query partition expected from the ORM.
+            columns = {getattr(clause.left, "key", "") for clause in criteria}
+            if "product_sku" in columns:
+                return [item for item in items if item.product_sku == "PROFILE-SKU"]
+            company_values = [
+                getattr(clause.right, "value", None)
+                for clause in criteria
+                if getattr(clause.left, "key", "") == "company_id"
+            ]
+            group_ids = next((
+                getattr(clause.right, "value", None)
+                for clause in criteria
+                if getattr(clause.left, "key", "") == "group_id"
+            ), None)
+            return [
+                item for item in items
+                if (not company_values or item.company_id in company_values)
+                and (group_ids is None or item.group_id in group_ids)
+            ]
+        if model is AdSpend:
+            return []
+        raise AssertionError(f"Unexpected catalog model: {model}")
+
+    session = _CatalogSession(results)
+    preview = AdsUploadService.preview_shopee_file(
+        session,
+        company_id=17,
+        content=csv_content.encode("utf-8"),
+        filename="synthetic.csv",
+    )
+    return preview, session
+
+
+def _legacy_group(group_id, shopee_id, company_id=17, channel="SHOPEE"):
+    from app.modules.sales.models import AdsProductGroup
+
+    return AdsProductGroup(
+        id=group_id,
+        company_id=company_id,
+        code=f"LEGACY-{group_id}",
+        name="Synthetic legacy group",
+        channel=channel,
+        shopee_product_id=shopee_id,
+    )
+
+
+def _legacy_item(group_id, sku, company_id=17):
+    from app.modules.sales.models import AdsProductGroupItem
+
+    return AdsProductGroupItem(
+        company_id=company_id,
+        group_id=group_id,
+        product_sku=sku,
+        is_primary=True,
+    )
+
+
+def _filter_columns(criteria):
+    return {getattr(clause.left, "key", "") for clause in criteria}
+
+
+_SINGLE_ITEM_CSV = """Período: 01/09/2026 - 01/09/2026
+ID do produto,Nome do Anúncio,Status,Impressões,Cliques,Itens Vendidos Diretos,Despesas,Adições ao carrinho
+12345,Synthetic item,em andamento,10,2,1,1.00,1
+"""
+
+
+def test_preview_prefers_product_profile_over_conflicting_legacy_catalog():
+    from app.modules.inventory.models import ProductProfile
+
+    profile = ProductProfile(company_id=17, product_sku="PROFILE-SKU", shopee_product_id="12345")
+    groups = [_legacy_group(31, "12345")]
+    items = [_legacy_item(31, "CONFLICT-SKU"), _legacy_item(44, "PROFILE-SKU")]
+
+    preview, _ = _preview_catalog(_SINGLE_ITEM_CSV, [profile], groups, items)
+
+    assert [match["product_sku"] for match in preview["matches"]] == ["PROFILE-SKU"]
+    assert not preview["unmapped_products"]
+
+
+def test_preview_maps_unique_legacy_group_and_sku():
+    group = _legacy_group(31, "12345")
+    item = _legacy_item(31, "LEGACY-SKU")
+
+    preview, session = _preview_catalog(_SINGLE_ITEM_CSV, groups=[group], items=[item])
+
+    assert [match["product_sku"] for match in preview["matches"]] == ["LEGACY-SKU"]
+    assert preview["matches"][0]["group_id"] == 31
+    assert not preview["unmapped_products"]
+    from app.modules.sales.models import AdsProductGroup, AdsProductGroupItem
+    legacy_group_filters = [criteria for model, criteria in session.calls if model is AdsProductGroup]
+    legacy_item_filters = [criteria for model, criteria in session.calls if model is AdsProductGroupItem]
+    assert any({"company_id", "channel"} <= _filter_columns(criteria) for criteria in legacy_group_filters)
+    assert any({"company_id", "group_id"} <= _filter_columns(criteria) for criteria in legacy_item_filters)
+
+
+def test_preview_legacy_catalog_is_scoped_to_company_and_supported_channels():
+    preview, session = _preview_catalog(
+        _SINGLE_ITEM_CSV,
+        groups=[
+            _legacy_group(31, "12345"),
+            _legacy_group(32, "12345", company_id=18),
+            _legacy_group(33, "12345", channel="OTHER"),
+        ],
+        items=[
+            _legacy_item(31, "LEGACY-SKU"),
+            _legacy_item(32, "FOREIGN-COMPANY-SKU", company_id=18),
+            _legacy_item(33, "OTHER-CHANNEL-SKU"),
+        ],
+    )
+
+    assert [match["product_sku"] for match in preview["matches"]] == ["LEGACY-SKU"]
+    from app.modules.sales.models import AdsProductGroup, AdsProductGroupItem
+    group_filters = [criteria for model, criteria in session.calls if model is AdsProductGroup]
+    item_filters = [criteria for model, criteria in session.calls if model is AdsProductGroupItem]
+    assert all("company_id" in _filter_columns(criteria) for criteria in group_filters + item_filters)
+    assert any("channel" in _filter_columns(criteria) for criteria in group_filters)
+
+
+def test_preview_maps_global_catalog_group_in_sqlite_memory():
+    from sqlalchemy import create_engine
+    from sqlalchemy.orm import sessionmaker
+    from sqlmodel import SQLModel
+    from app.modules.inventory.models import ProductProfile, Inventory
+    from app.modules.sales.models import AdSpend, AdsProductGroup, AdsProductGroupItem
+
+    engine = create_engine("sqlite:///:memory:")
+    SQLModel.metadata.create_all(engine, tables=[
+        ProductProfile.__table__,
+        Inventory.__table__,
+        AdsProductGroup.__table__,
+        AdsProductGroupItem.__table__,
+        AdSpend.__table__,
+    ])
+    with sessionmaker(bind=engine)() as session:
+        global_group = AdsProductGroup(
+            company_id=17,
+            code="SYNTHETIC-GLOBAL",
+            name="Synthetic global catalog group",
+            channel="GLOBAL",
+            shopee_product_id="12345",
+        )
+        session.add(global_group)
+        session.flush()
+        session.add(AdsProductGroupItem(
+            company_id=17,
+            group_id=global_group.id,
+            product_sku="GLOBAL-SKU",
+            is_primary=True,
+        ))
+        session.commit()
+
+        preview = AdsUploadService.preview_shopee_file(
+            session,
+            company_id=17,
+            content=_SINGLE_ITEM_CSV.encode("utf-8"),
+            filename="synthetic.csv",
+        )
+
+    assert [match["product_sku"] for match in preview["matches"]] == ["GLOBAL-SKU"]
+    assert preview["matches"][0]["group_id"] == global_group.id
+    assert not preview["unmapped_products"]
+
+
+@pytest.mark.parametrize(
+    "groups,items",
+    [
+        ([_legacy_group(31, "12345"), _legacy_group(32, "12345")],
+         [_legacy_item(31, "SKU-A"), _legacy_item(32, "SKU-B")]),
+        ([_legacy_group(31, "12345")],
+         [_legacy_item(31, "SKU-A"), _legacy_item(31, "SKU-B")]),
+    ],
+)
+def test_preview_keeps_ambiguous_legacy_group_or_sku_unmapped(groups, items):
+    preview, _ = _preview_catalog(_SINGLE_ITEM_CSV, groups=groups, items=items)
+
+    assert not preview["matches"]
+    assert len(preview["unmapped_products"]) == 1
+
+
 def test_safe_float_and_int():
     assert AdsUploadService.safe_float("1.234,56") == 1234.56
     assert AdsUploadService.safe_float("R$ 99,90") == 99.90
@@ -73,10 +312,12 @@ ID do produto,Nome do Anúncio,Status,Impressões,Cliques,Itens Vendidos Diretos
     # Primeira query busca ProductProfile
     # Segunda query busca AdsProductGroupItem
     # Terceira query busca AdsProductGroup legado
+    # Quarta query busca AdSpends na data (checagem de colisão manual)
     mock_query.all.side_effect = [
         [p1, p2],  # profiles
         [],        # existing items
         [],        # existing groups
+        [],        # existing spends
     ]
 
     captured_upserts = []
@@ -141,6 +382,7 @@ ID do produto,Nome do Produto,Impressões,Cliques,Itens Vendidos Diretos,Despesa
         [p1, p2],  # profiles
         [],        # existing items
         [],        # existing groups
+        [],        # existing spends
     ]
 
     # existing group for campaign

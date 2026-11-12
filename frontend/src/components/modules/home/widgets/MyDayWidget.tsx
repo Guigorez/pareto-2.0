@@ -3,8 +3,9 @@
 import React from 'react'
 import Link from 'next/link'
 import { useQuery } from '@tanstack/react-query'
-import { CheckCircle2, Clock, Bell, MessageSquare, Plus, ArrowRight } from 'lucide-react'
+import { CheckCircle2, Clock, Bell, MessageSquare, Plus } from 'lucide-react'
 import { fetchHomeHub, HomeHubData } from '@/api/home'
+import { Badge } from '@/components/ui/badge'
 import { useUserContext } from '@/context/UserContext'
 import { WidgetShell } from '../WidgetShell'
 import { WidgetSkeleton } from '../WidgetSkeleton'
@@ -70,7 +71,7 @@ export function MyDayWidget({
                     <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-2">
                         <div>
                             <h2 className="text-base sm:text-lg font-semibold text-foreground tracking-tight">
-                                {greeting}, <span className="text-indigo-600 dark:text-indigo-400">{userName}</span>
+                                {greeting}, {userName}
                             </h2>
                             <p className="text-xs text-muted-foreground">
                                 Você tem {data?.my_day?.pending_tasks ?? 0} {data?.my_day?.pending_tasks === 1 ? 'tarefa pendente' : 'tarefas pendentes'} e {data?.my_day?.unread_notifications ?? 0} {data?.my_day?.unread_notifications === 1 ? 'notificação' : 'notificações'}.
@@ -81,7 +82,7 @@ export function MyDayWidget({
                         <div className="flex items-center gap-2">
                             <Link
                                 href="/configuracoes"
-                                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium bg-indigo-50 text-indigo-700 hover:bg-indigo-100 dark:bg-indigo-950/60 dark:text-indigo-300 dark:hover:bg-indigo-900/50 rounded-lg transition-colors border border-indigo-200/60 dark:border-indigo-800/40"
+                                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium bg-indigo-500/10 text-indigo-600 hover:bg-indigo-500/15 dark:text-indigo-400 rounded-lg transition-colors border border-indigo-500/20"
                             >
                                 <Plus className="h-3.5 w-3.5" />
                                 <span>Nova Tarefa</span>
@@ -92,13 +93,13 @@ export function MyDayWidget({
                     {/* Indicators Grid */}
                     <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                         {/* Box 1: Tarefas Pendentes */}
-                        <div className="p-3.5 rounded-lg border border-border/80 bg-muted/20 hover:bg-muted/30 transition-colors flex items-center justify-between">
+                        <div className="card-surface-elevated p-3.5 rounded-xl border border-zinc-200/80 dark:border-zinc-800/80 bg-zinc-50/70 dark:bg-[#18181b] hover:bg-zinc-100/70 dark:hover:bg-zinc-900/60 transition-colors flex items-center justify-between">
                             <div className="flex items-center gap-3">
                                 <div className="h-8 w-8 rounded-md bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 flex items-center justify-center">
                                     <CheckCircle2 className="h-4 w-4" />
                                 </div>
                                 <div>
-                                    <span className="text-[10px] font-mono uppercase tracking-wider text-muted-foreground">Tarefas Pendentes</span>
+                                    <span className="text-[11px] font-medium text-muted-foreground">Tarefas Pendentes</span>
                                     <p className="text-xl font-bold font-mono text-foreground tabular-nums">
                                         {data?.my_day?.pending_tasks ?? 0}
                                     </p>
@@ -107,13 +108,13 @@ export function MyDayWidget({
                         </div>
 
                         {/* Box 2: Notificações */}
-                        <div className="p-3.5 rounded-lg border border-border/80 bg-muted/20 hover:bg-muted/30 transition-colors flex items-center justify-between">
+                        <div className="card-surface-elevated p-3.5 rounded-xl border border-zinc-200/80 dark:border-zinc-800/80 bg-zinc-50/70 dark:bg-[#18181b] hover:bg-zinc-100/70 dark:hover:bg-zinc-900/60 transition-colors flex items-center justify-between">
                             <div className="flex items-center gap-3">
                                 <div className="h-8 w-8 rounded-md bg-amber-500/10 text-amber-600 dark:text-amber-400 flex items-center justify-center">
                                     <Bell className="h-4 w-4" />
                                 </div>
                                 <div>
-                                    <span className="text-[10px] font-mono uppercase tracking-wider text-muted-foreground">Não Lidas</span>
+                                    <span className="text-[11px] font-medium text-muted-foreground">Não Lidas</span>
                                     <p className="text-xl font-bold font-mono text-foreground tabular-nums">
                                         {data?.my_day?.unread_notifications ?? 0}
                                     </p>
@@ -122,13 +123,13 @@ export function MyDayWidget({
                         </div>
 
                         {/* Box 3: Vendas da Sessão */}
-                        <div className="p-3.5 rounded-lg border border-border/80 bg-muted/20 hover:bg-muted/30 transition-colors flex items-center justify-between">
+                        <div className="card-surface-elevated p-3.5 rounded-xl border border-zinc-200/80 dark:border-zinc-800/80 bg-zinc-50/70 dark:bg-[#18181b] hover:bg-zinc-100/70 dark:hover:bg-zinc-900/60 transition-colors flex items-center justify-between">
                             <div className="flex items-center gap-3">
                                 <div className="h-8 w-8 rounded-md bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 flex items-center justify-center">
                                     <Clock className="h-4 w-4" />
                                 </div>
                                 <div>
-                                    <span className="text-[10px] font-mono uppercase tracking-wider text-muted-foreground">Vendas Hoje</span>
+                                    <span className="text-[11px] font-medium text-muted-foreground">Vendas Hoje</span>
                                     <p className="text-xl font-bold font-mono text-emerald-600 dark:text-emerald-400 tabular-nums">
                                         {data?.team?.sales_today ?? 0}
                                     </p>
@@ -139,17 +140,17 @@ export function MyDayWidget({
 
                     {/* Next Task Highlight or Empty */}
                     {data?.my_day?.next_task ? (
-                        <div className="flex items-center justify-between p-3 rounded-lg border border-indigo-200/60 dark:border-indigo-900/40 bg-indigo-50/30 dark:bg-indigo-950/20">
+                        <div className="flex items-center justify-between p-3 rounded-xl border border-indigo-500/20 bg-indigo-500/5">
                             <div className="flex items-center gap-2.5 min-w-0">
-                                <span className="px-2 py-0.5 text-[10px] font-mono uppercase font-bold bg-rose-100 dark:bg-rose-950/60 text-rose-700 dark:text-rose-400 rounded">
+                                <Badge variant="danger" size="xs" className="font-mono">
                                     {data.my_day.next_task.priority || 'Urgente'}
-                                </span>
+                                </Badge>
                                 <p className="text-xs font-medium text-foreground truncate">
                                     {data.my_day.next_task.title}
                                 </p>
                             </div>
                             {data.my_day.next_task.due_date && (
-                                <span className="text-[11px] font-mono text-muted-foreground shrink-0 ml-2">
+                                <span className="text-[11px] font-mono tabular-nums text-muted-foreground shrink-0 ml-2">
                                     Prazo: {new Date(data.my_day.next_task.due_date).toLocaleDateString('pt-BR')}
                                 </span>
                             )}
@@ -159,11 +160,11 @@ export function MyDayWidget({
                     {/* Recent Mentions */}
                     {data?.my_day?.recent_mentions && data.my_day.recent_mentions.length > 0 && (
                         <div className="space-y-1.5 pt-1">
-                            <span className="text-[10px] font-mono uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
+                            <span className="text-[11px] font-medium text-muted-foreground flex items-center gap-1.5">
                                 <MessageSquare className="h-3 w-3" />
                                 Última menção em notas:
                             </span>
-                            <div className="text-xs p-2.5 rounded bg-muted/40 border border-border/60 text-muted-foreground italic truncate">
+                            <div className="text-xs p-2.5 rounded-lg bg-zinc-50/70 dark:bg-[#18181b] border border-zinc-200/80 dark:border-zinc-800/80 text-muted-foreground italic truncate">
                                 &quot;{data.my_day.recent_mentions[0].content}&quot; — <span className="not-italic font-medium text-foreground">{data.my_day.recent_mentions[0].author}</span>
                             </div>
                         </div>

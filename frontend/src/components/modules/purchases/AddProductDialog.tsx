@@ -1,7 +1,10 @@
+import { NativeSelect } from "@/components/ui/native-select"
 import React, { useState, useEffect } from "react";
 import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { SegmentedControl } from "@/components/ui/segmented-control";
 import {
     Dialog,
     DialogContent,
@@ -629,7 +632,7 @@ export function AddProductDialog({ container, operationId, allContainers = [], o
                             <Box className="w-4 h-4" />
                         </div>
                         <div>
-                            <DialogTitle className="text-base font-bold tracking-tight text-foreground font-display">
+                            <DialogTitle className="text-base font-semibold tracking-tight text-foreground font-display">
                                 {targetContainer?.name ? 'Adicionar Produto ao Contêiner' : 'Adicionar Produto à Operação'}
                             </DialogTitle>
                             <p className="text-xs text-muted-foreground mt-0.5">
@@ -642,7 +645,7 @@ export function AddProductDialog({ container, operationId, allContainers = [], o
                         {(!container || container.id === -1) && allContainers.filter(c => c.id !== -1).length > 0 ? (
                             <div className="flex items-center gap-1.5 text-xs">
                                 <span className="text-[11px] text-muted-foreground font-medium">Destino:</span>
-                                <select
+                                <NativeSelect
                                     value={selectedContainerId}
                                     onChange={(e) => setSelectedContainerId(e.target.value === "operation" ? "operation" : Number(e.target.value))}
                                     className="h-7 text-xs bg-white dark:bg-zinc-800 border border-border rounded-md px-2 py-0.5 font-medium text-foreground cursor-pointer focus:outline-none focus:ring-1 focus:ring-primary"
@@ -651,12 +654,12 @@ export function AddProductDialog({ container, operationId, allContainers = [], o
                                     {allContainers.filter(c => c.id !== -1).map(c => (
                                         <option key={c.id} value={c.id}>{c.name || `Contêiner #${c.id}`}</option>
                                     ))}
-                                </select>
+                                </NativeSelect>
                             </div>
                         ) : targetContainer?.name ? (
-                            <span className="hidden sm:inline-flex items-center gap-1 text-[11px] font-mono px-2.5 py-0.5 rounded-md bg-muted text-muted-foreground border border-border">
+                            <Badge variant="secondary" size="sm" className="hidden sm:inline-flex font-mono">
                                 {targetContainer.name}
-                            </span>
+                            </Badge>
                         ) : null}
                     </div>
                 </div>
@@ -735,10 +738,12 @@ export function AddProductDialog({ container, operationId, allContainers = [], o
                                         </div>
 
                                         {/* Segmented Mode Switch */}
-                                        <div className="flex items-center bg-muted/30 p-0.5 rounded-lg border border-border">
-                                            <button
-                                                type="button"
-                                                onClick={() => {
+                                        <SegmentedControl<"single" | "dual">
+                                            size="xs"
+                                            aria-label="Modo de voltagem"
+                                            value={formData.voltage_mode === "dual" ? "dual" : "single"}
+                                            onChange={(mode) => {
+                                                if (mode === "single") {
                                                     setFormData(prev => ({
                                                         ...prev,
                                                         voltage_mode: "single",
@@ -746,43 +751,28 @@ export function AddProductDialog({ container, operationId, allContainers = [], o
                                                         sale_price: prev.sale_price || variant127.selling_price || variant220.selling_price || 0,
                                                         product_sku: prev.product_sku || variant127.sku || variant220.sku || "",
                                                     }));
-                                                }}
-                                                className={cn(
-                                                    "px-2.5 py-0.5 text-[11px] font-medium rounded-md transition-all cursor-pointer",
-                                                    formData.voltage_mode !== "dual"
-                                                        ? "bg-white text-foreground border border-border/80 font-semibold"
-                                                        : "text-muted-foreground hover:text-foreground"
-                                                )}
-                                            >
-                                                Voltagem Única
-                                            </button>
-                                            <button
-                                                type="button"
-                                                onClick={() => {
-                                                    setFormData(prev => ({ ...prev, voltage_mode: "dual", voltage: undefined }));
-                                                    setVariant127(prev => ({
-                                                        ...prev,
-                                                        fob_unit_price: prev.fob_unit_price || formData.unit_fob || 0,
-                                                        selling_price: prev.selling_price || formData.sale_price || 0,
-                                                        sku: prev.sku || formData.sku_127v || (formData.voltage === "127V" ? formData.product_sku : "") || "",
-                                                    }));
-                                                    setVariant220(prev => ({
-                                                        ...prev,
-                                                        fob_unit_price: prev.fob_unit_price || formData.unit_fob || 0,
-                                                        selling_price: prev.selling_price || formData.sale_price || 0,
-                                                        sku: prev.sku || formData.sku_220v || (formData.voltage === "220V" ? formData.product_sku : "") || "",
-                                                    }));
-                                                }}
-                                                className={cn(
-                                                    "px-2.5 py-0.5 text-[11px] font-medium rounded-md transition-all cursor-pointer",
-                                                    formData.voltage_mode === "dual"
-                                                        ? "bg-white text-foreground border border-border/80 font-semibold"
-                                                        : "text-muted-foreground hover:text-foreground"
-                                                )}
-                                            >
-                                                Voltagem Dupla (127V + 220V)
-                                            </button>
-                                        </div>
+                                                    return;
+                                                }
+
+                                                setFormData(prev => ({ ...prev, voltage_mode: "dual", voltage: undefined }));
+                                                setVariant127(prev => ({
+                                                    ...prev,
+                                                    fob_unit_price: prev.fob_unit_price || formData.unit_fob || 0,
+                                                    selling_price: prev.selling_price || formData.sale_price || 0,
+                                                    sku: prev.sku || formData.sku_127v || (formData.voltage === "127V" ? formData.product_sku : "") || "",
+                                                }));
+                                                setVariant220(prev => ({
+                                                    ...prev,
+                                                    fob_unit_price: prev.fob_unit_price || formData.unit_fob || 0,
+                                                    selling_price: prev.selling_price || formData.sale_price || 0,
+                                                    sku: prev.sku || formData.sku_220v || (formData.voltage === "220V" ? formData.product_sku : "") || "",
+                                                }));
+                                            }}
+                                            items={[
+                                                { id: "single", label: "Voltagem Única" },
+                                                { id: "dual", label: "Voltagem Dupla (127V + 220V)" },
+                                            ]}
+                                        />
                                     </div>
 
                                     {/* Single Mode Form */}
@@ -840,7 +830,7 @@ export function AddProductDialog({ container, operationId, allContainers = [], o
                                             <div className="p-3 rounded-lg bg-muted/20 border border-border space-y-2">
                                                 <div className="flex items-center justify-between">
                                                     <span className="text-xs font-bold text-foreground">Variante 127V</span>
-                                                    <span className="text-[10px] font-mono px-1.5 py-0.2 rounded bg-muted text-muted-foreground">127 Volts</span>
+                                                    <Badge variant="secondary" size="xs" className="font-mono">127 Volts</Badge>
                                                 </div>
                                                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
                                                     <LabeledInput 
@@ -881,7 +871,7 @@ export function AddProductDialog({ container, operationId, allContainers = [], o
                                             <div className="p-3 rounded-lg bg-muted/20 border border-border space-y-2">
                                                 <div className="flex items-center justify-between">
                                                     <span className="text-xs font-bold text-foreground">Variante 220V</span>
-                                                    <span className="text-[10px] font-mono px-1.5 py-0.2 rounded bg-muted text-muted-foreground">220 Volts</span>
+                                                    <Badge variant="secondary" size="xs" className="font-mono">220 Volts</Badge>
                                                 </div>
                                                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
                                                     <LabeledInput 
@@ -1018,16 +1008,16 @@ export function AddProductDialog({ container, operationId, allContainers = [], o
 
                             {/* ── Right 4 Columns (Executive Summary & Live Preview) ── */}
                             <div className="lg:col-span-4 sticky top-0 space-y-4">
-                                <div className="bg-card border border-border rounded-xl p-5 space-y-4">
+                                <div className="card-surface-elevated bg-card border border-border rounded-xl p-5 space-y-4">
                                     
                                     {/* Sidebar Header */}
                                     <div className="flex items-center justify-between pb-3 border-b border-border">
-                                        <h3 className="text-xs font-bold tracking-tight text-foreground font-display">
+                                        <h3 className="text-xs font-semibold tracking-tight text-foreground font-display">
                                             Resumo da Compra
                                         </h3>
-                                        <span className="text-[10px] font-mono px-1.5 py-0.2 rounded bg-muted text-muted-foreground">
+                                        <Badge variant="secondary" size="xs" className="font-mono">
                                             Live Preview
-                                        </span>
+                                        </Badge>
                                     </div>
 
                                     {/* Product Preview Card */}
@@ -1115,9 +1105,9 @@ export function AddProductDialog({ container, operationId, allContainers = [], o
             
             {/* ── Smart Distribution Dialog (Pareto Standard) ── */}
             <AlertDialog open={showOverflow} onOpenChange={setShowOverflow}>
-                <AlertDialogContent className="sm:max-w-[480px] bg-white text-foreground border border-border rounded-xl shadow-2xl p-6">
+                <AlertDialogContent className="sm:max-w-lg bg-card text-foreground border border-border rounded-xl shadow-2xl p-6">
                     <AlertDialogHeader>
-                        <AlertDialogTitle className="flex items-center gap-2 text-base font-bold font-display text-foreground">
+                        <AlertDialogTitle className="flex items-center gap-2 text-base font-semibold tracking-tight font-display text-foreground">
                             <Package className="w-4 h-4 text-primary" />
                             Distribuição Inteligente de Contêiner
                         </AlertDialogTitle>

@@ -1,5 +1,6 @@
 'use client';
 
+import { Input } from "@/components/ui/input"
 import React, { useState } from 'react';
 import {
     Download,
@@ -14,7 +15,7 @@ import {
     REAL_OPERATION_CONTEXT,
 } from '../mock-data';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
-import { Button } from '@/components/ui/button';
+import { BareButton, Button } from "@/components/ui/button";
 import { cn } from '@/lib/utils';
 import { toast } from 'sonner';
 
@@ -155,7 +156,7 @@ export function VariationSlateDark({
                                 {msg.reactions && msg.reactions.length > 0 && (
                                     <div className={cn("flex items-center gap-1 px-1", isMe && "justify-end")}>
                                         {msg.reactions.map((rx, idx) => (
-                                            <button
+                                            <BareButton
                                                 key={idx}
                                                 onClick={() => onReact(msg.id, rx.emoji)}
                                                 className={cn(
@@ -165,7 +166,7 @@ export function VariationSlateDark({
                                             >
                                                 <span>{rx.emoji}</span>
                                                 <span>{rx.count}</span>
-                                            </button>
+                                            </BareButton>
                                         ))}
                                     </div>
                                 )}
@@ -178,15 +179,15 @@ export function VariationSlateDark({
             {/* Dark Input Bar */}
             <div className="p-3 border-t border-zinc-800/80 bg-[#16181d]">
                 <div className="flex items-center gap-2 bg-[#0e0f12] rounded-xl border border-zinc-800 px-3 py-1.5 focus-within:border-emerald-500">
-                    <button
+                    <BareButton
                         type="button"
                         onClick={() => toast.info('Anexar fatura')}
                         className="text-zinc-400 hover:text-white transition-colors cursor-pointer"
                     >
                         <Paperclip className="h-3.5 w-3.5" />
-                    </button>
+                    </BareButton>
 
-                    <input
+                    <Input
                         type="text"
                         value={inputText}
                         onChange={(e) => setInputText(e.target.value)}

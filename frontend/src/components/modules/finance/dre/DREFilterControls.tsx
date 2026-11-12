@@ -2,18 +2,18 @@
 
 import React from "react";
 import {
-  Search,
   Eye,
   EyeOff,
   Download,
   Printer,
   Calendar,
   Layers,
-  Sparkles,
+  Target,
   ShieldAlert,
   Settings2,
 } from "lucide-react";
-import { Input } from "@/components/ui/input";
+import { SearchInput } from "@/components/ui/search-input";
+import { SegmentedControl } from "@/components/ui/segmented-control";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -23,7 +23,6 @@ import {
   DropdownMenuSeparator,
   DropdownMenuLabel,
 } from "@/components/ui/dropdown-menu";
-import { cn } from "@/lib/utils";
 import { DREViewMode, DREDensity, DRETaxesMode } from "@/types/dre";
 
 interface DREFilterControlsProps {
@@ -63,7 +62,7 @@ export function DREFilterControls({
   onOpenClosingModal,
   onOpenSubcategoriesModal,
 }: DREFilterControlsProps) {
-  const months = [
+  const months: Array<{ value: number | "all"; label: string }> = [
     { value: "all", label: "Ano Completo (Consolidado)" },
     { value: 1, label: "Janeiro" },
     { value: 2, label: "Fevereiro" },
@@ -80,27 +79,21 @@ export function DREFilterControls({
   ];
 
   return (
-    <div className="flex flex-wrap items-center justify-between gap-3 p-3 sm:p-4 rounded-lg border border-border bg-card mb-6 shadow-sm">
+    <div className="card-surface-elevated flex flex-wrap items-center justify-between gap-3 p-3 sm:p-4 rounded-xl border border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-[#131316] mb-6 shadow-xs">
       {/* Esquerda: Filtros de Ano, Mês e Busca */}
       <div className="flex items-center gap-2.5 flex-wrap">
         {/* Seletor de Ano */}
-        <div className="flex items-center rounded-lg border border-border bg-muted/40 p-1 text-xs h-9">
-          {[2026, 2025, 2024].map((y) => (
-            <button
-              key={y}
-              type="button"
-              onClick={() => onYearChange(y)}
-              className={cn(
-                "h-full px-2.5 rounded-md font-mono transition-all cursor-pointer",
-                year === y
-                  ? "bg-card text-foreground font-semibold shadow-xs"
-                  : "text-muted-foreground hover:text-foreground"
-              )}
-            >
-              {y}
-            </button>
-          ))}
-        </div>
+        <SegmentedControl
+          size="sm"
+          layoutId="dre-year-seg"
+          value={String(year)}
+          onChange={(val) => onYearChange(Number(val))}
+          items={[
+            { id: "2026", label: "2026" },
+            { id: "2025", label: "2025" },
+            { id: "2024", label: "2024" },
+          ]}
+        />
 
         {/* Seletor de Mês ou Ano Completo */}
         <DropdownMenu>
@@ -108,7 +101,7 @@ export function DREFilterControls({
             <Button
               variant="outline"
               size="sm"
-              className="h-9 text-xs font-medium border-border gap-1.5"
+              className="h-9 text-xs gap-1.5"
             >
               <Calendar className="w-3.5 h-3.5 text-muted-foreground" />
               <span>
@@ -119,18 +112,15 @@ export function DREFilterControls({
             </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="start" className="w-48">
-            <DropdownMenuLabel className="text-[11px] text-muted-foreground">
+            <DropdownMenuLabel>
               Período de Análise
             </DropdownMenuLabel>
             <DropdownMenuSeparator />
             {months.map((m) => (
               <DropdownMenuItem
                 key={m.value}
-                onClick={() => onMonthChange(m.value as any)}
-                className={cn(
-                  "text-xs cursor-pointer",
-                  selectedMonth === m.value && "font-semibold bg-accent"
-                )}
+                selected={selectedMonth === m.value}
+                onClick={() => onMonthChange(m.value)}
               >
                 {m.label}
               </DropdownMenuItem>
@@ -139,92 +129,39 @@ export function DREFilterControls({
         </DropdownMenu>
 
         {/* Seletor de Fonte: Realizado vs Planejado vs Comparativo */}
-        <div className="flex items-center rounded-lg border border-border bg-muted/40 p-1 text-xs h-9">
-          <button
-            type="button"
-            onClick={() => onViewModeChange("realized")}
-            className={cn(
-              "h-full px-2.5 rounded-md transition-all cursor-pointer flex items-center gap-1.5",
-              viewMode === "realized"
-                ? "bg-card text-foreground font-medium shadow-xs"
-                : "text-muted-foreground hover:text-foreground"
-            )}
-            title="Exibir dados realizados do ERP/Financeiro"
-          >
-            <Layers className="w-3 h-3 text-emerald-500" />
-            <span>Realizado</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => onViewModeChange("planned")}
-            className={cn(
-              "h-full px-2.5 rounded-md transition-all cursor-pointer flex items-center gap-1.5",
-              viewMode === "planned"
-                ? "bg-card text-foreground font-medium shadow-xs"
-                : "text-muted-foreground hover:text-foreground"
-            )}
-            title="Exibir metas e planejamento S&OP"
-          >
-            <Sparkles className="w-3 h-3 text-blue-500" />
-            <span>Planejado</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => onViewModeChange("variance")}
-            className={cn(
-              "h-full px-2.5 rounded-md transition-all cursor-pointer flex items-center gap-1.5",
-              viewMode === "variance"
-                ? "bg-card text-foreground font-medium shadow-xs"
-                : "text-muted-foreground hover:text-foreground"
-            )}
-            title="Comparativo Real vs Planejado com desvios"
-          >
-            <span>Real vs Orçado</span>
-          </button>
-        </div>
+        <SegmentedControl<DREViewMode>
+          size="sm"
+          layoutId="dre-view-seg"
+          value={viewMode}
+          onChange={onViewModeChange}
+          items={[
+            { id: "realized", label: "Realizado", icon: Layers },
+            { id: "planned", label: "Planejado", icon: Target },
+            { id: "variance", label: "Real vs Orçado" },
+          ]}
+        />
 
         {/* Alternador Sintética vs Analítica */}
-        <div className="flex items-center rounded-lg border border-border bg-muted/40 p-1 text-xs h-9">
-          <button
-            type="button"
-            onClick={() => onDensityChange("synthetic")}
-            className={cn(
-              "h-full px-2.5 rounded-md transition-all cursor-pointer flex items-center gap-1.5",
-              density === "synthetic"
-                ? "bg-card text-foreground font-medium shadow-xs"
-                : "text-muted-foreground hover:text-foreground"
-            )}
-            title="Visão resumida com totais consolidados"
-          >
-            <EyeOff className="w-3 h-3 text-zinc-400" />
-            <span>Sintética</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => onDensityChange("analytical")}
-            className={cn(
-              "h-full px-2.5 rounded-md transition-all cursor-pointer flex items-center gap-1.5",
-              density === "analytical"
-                ? "bg-card text-foreground font-medium shadow-xs"
-                : "text-muted-foreground hover:text-foreground"
-            )}
-            title="Visão analítica detalhada com deduções, comissões, fretes e semanas abertas"
-          >
-            <Eye className="w-3 h-3 text-zinc-400" />
-            <span>Analítica</span>
-          </button>
-        </div>
+        <SegmentedControl<DREDensity>
+          size="sm"
+          layoutId="dre-density-seg"
+          value={density}
+          onChange={onDensityChange}
+          items={[
+            { id: "synthetic", label: "Sintética", icon: EyeOff },
+            { id: "analytical", label: "Analítica", icon: Eye },
+          ]}
+        />
 
         {/* Busca textual */}
-        <div className="relative w-56">
-          <Search className="w-3.5 h-3.5 absolute left-2.5 top-1/2 -translate-y-1/2 text-muted-foreground" />
-          <Input
-            value={searchTerm}
-            onChange={(e) => onSearchTermChange(e.target.value)}
-            placeholder="Buscar conta ou despesa..."
-            className="h-9 pl-8 text-xs bg-card border-border rounded-md placeholder:text-muted-foreground"
-          />
-        </div>
+        <SearchInput
+          size="sm"
+          value={searchTerm}
+          onChange={(e) => onSearchTermChange(e.target.value)}
+          onClear={() => onSearchTermChange("")}
+          placeholder="Buscar conta ou despesa..."
+          wrapperClassName="w-56"
+        />
       </div>
 
       {/* Direita: Ações, Configurações de Impostos, Governança e Exportação */}
@@ -235,7 +172,7 @@ export function DREFilterControls({
             <Button
               variant="outline"
               size="sm"
-              className="h-9 text-xs border-border gap-1.5"
+              className="h-9 text-xs gap-1.5"
               title="Regime de apuração de impostos"
             >
               <ShieldAlert className="w-3.5 h-3.5 text-amber-500" />
@@ -251,24 +188,24 @@ export function DREFilterControls({
               </span>
             </Button>
           </DropdownMenuTrigger>
-          <DropdownMenuContent align="end" className="w-48 text-xs">
+          <DropdownMenuContent align="end" className="w-56">
             <DropdownMenuLabel>Regime Tributário</DropdownMenuLabel>
             <DropdownMenuSeparator />
             <DropdownMenuItem
+              selected={taxesMode === "auto"}
               onClick={() => onTaxesModeChange("auto")}
-              className={cn(taxesMode === "auto" && "font-semibold bg-accent")}
             >
               Automático (Efetivo se pago / Alíquota)
             </DropdownMenuItem>
             <DropdownMenuItem
+              selected={taxesMode === "estimated"}
               onClick={() => onTaxesModeChange("estimated")}
-              className={cn(taxesMode === "estimated" && "font-semibold bg-accent")}
             >
               Estimado (Alíquota fiscal configurada)
             </DropdownMenuItem>
             <DropdownMenuItem
+              selected={taxesMode === "actual"}
               onClick={() => onTaxesModeChange("actual")}
-              className={cn(taxesMode === "actual" && "font-semibold bg-accent")}
             >
               Real (Apenas DAS/impostos pagos)
             </DropdownMenuItem>
@@ -280,7 +217,7 @@ export function DREFilterControls({
           variant="outline"
           size="sm"
           onClick={onOpenSubcategoriesModal}
-          className="h-9 text-xs border-border gap-1.5"
+          className="h-9 text-xs gap-1.5"
           title="Parametrizar plano de contas e subcategorias do DRE"
         >
           <Settings2 className="w-3.5 h-3.5 text-muted-foreground" />
@@ -292,7 +229,7 @@ export function DREFilterControls({
           variant="outline"
           size="sm"
           onClick={onOpenClosingModal}
-          className="h-9 text-xs border-border gap-1.5 bg-muted/20"
+          className="h-9 text-xs gap-1.5"
         >
           <span>Fechamento Mensal</span>
         </Button>
@@ -303,7 +240,7 @@ export function DREFilterControls({
             <Button
               variant="default"
               size="sm"
-              className="h-9 text-xs gap-1.5 bg-emerald-600 hover:bg-emerald-700 text-white"
+              className="h-9 text-xs gap-1.5"
             >
               <Download className="w-3.5 h-3.5" />
               <span>Exportar</span>

@@ -1,22 +1,23 @@
 "use client";
 
-import { useCallback, useMemo, useRef, useState } from "react";
+import { PromptComposer, PromptComposerInput, PromptComposerToolbar } from "@/components/ui/prompt-composer"
+import { Command, CommandGroup, CommandItem, CommandList } from "@/components/ui/command"
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
+import { useCallback, useMemo, useState } from "react";
 import {
+  Bot,
   ChevronDown,
   ChevronRight,
-  Download,
   FileText,
-  Loader2,
   Plus,
-  Reply,
   Send,
-  Sparkles,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Badge } from "@/components/ui/badge";
+import { Spinner } from "@/components/ui/spinner";
+import { StatusDot, type StatusDotVariant } from "@/components/ui/status-dot";
 import api from "@/services/api";
 import { toast } from "sonner";
 import { exportGuilherminaNativePdf } from "@/lib/guilhermina-pdf";
@@ -155,13 +156,6 @@ function parseDatesFromCommand(input: string): string[] {
 
 // ── Status config ─────────────────────────────────────────
 
-const STATUS_STYLES: Record<string, { bg: string; text: string; border: string; dot: string }> = {
-  Critico: { bg: "bg-rose-50", text: "text-rose-700", border: "border-rose-200", dot: "bg-rose-500" },
-  Atencao: { bg: "bg-amber-50", text: "text-amber-700", border: "border-amber-200", dot: "bg-amber-500" },
-  Positivo: { bg: "bg-emerald-50", text: "text-emerald-700", border: "border-emerald-200", dot: "bg-emerald-500" },
-  Neutro: { bg: "bg-slate-50", text: "text-slate-600", border: "border-slate-200", dot: "bg-slate-400" },
-};
-
 const statusLabels: Record<string, string> = {
   Critico: "Crítico",
   Atencao: "Atenção",
@@ -169,23 +163,30 @@ const statusLabels: Record<string, string> = {
   Neutro: "Neutro",
 };
 
-const statusColors: Record<string, "rose" | "amber" | "emerald" | "slate"> = {
-  Critico: "rose",
-  Atencao: "amber",
-  Positivo: "emerald",
-  Neutro: "slate",
+const STATUS_TEXT_CLASSES: Record<string, string> = {
+  Critico: "text-rose-600 dark:text-rose-400",
+  Atencao: "text-amber-600 dark:text-amber-400",
+  Positivo: "text-emerald-600 dark:text-emerald-400",
+  Neutro: "text-muted-foreground",
+};
+
+const STATUS_DOT_VARIANT: Record<string, StatusDotVariant> = {
+  Critico: "critical",
+  Atencao: "warning",
+  Positivo: "online",
+  Neutro: "neutral",
 };
 
 // ── Report card (Document Layout) ─────────────────────────
 
-function ReportCard({ report, date }: { report: GuilherminaReport; date?: string }) {
+function ReportCard({ report }: { report: GuilherminaReport; date?: string }) {
   return (
     <div className="flex flex-col gap-8 max-w-2xl mx-auto py-2">
       <div className="flex flex-col gap-3">
         <h3 className="text-xl font-semibold tracking-tight">Resumo Geral</h3>
         <p className="text-sm">
           O status da conta no período avaliado é classificado como{" "}
-          <span className={`font-semibold text-${statusColors[report.status_conta] ?? "slate"}-700`}>
+          <span className={`font-semibold ${STATUS_TEXT_CLASSES[report.status_conta] ?? STATUS_TEXT_CLASSES.Neutro}`}>
             {statusLabels[report.status_conta] ?? "Neutro"}
           </span>
           .
@@ -206,38 +207,38 @@ function ReportCard({ report, date }: { report: GuilherminaReport; date?: string
               <div className="grid grid-cols-2 md:grid-cols-4 gap-4 my-2">
                 {item.metricas.investimento != null && (
                   <div className="flex flex-col gap-1">
-                    <span className="text-xs font-semibold text-muted-foreground uppercase">INVESTIMENTO</span>
-                    <span className="text-sm">{item.metricas.investimento}</span>
+                    <span className="text-[11px] font-medium text-muted-foreground">Investimento</span>
+                    <span className="text-sm font-mono tabular-nums">{item.metricas.investimento}</span>
                   </div>
                 )}
                 {item.metricas.total_pedidos != null && (
                   <div className="flex flex-col gap-1">
-                    <span className="text-xs font-semibold text-muted-foreground uppercase">PEDIDOS</span>
-                    <span className="text-sm">{item.metricas.total_pedidos}</span>
+                    <span className="text-[11px] font-medium text-muted-foreground">Pedidos</span>
+                    <span className="text-sm font-mono tabular-nums">{item.metricas.total_pedidos}</span>
                   </div>
                 )}
                 {item.metricas.acos != null && (
                   <div className="flex flex-col gap-1">
-                    <span className="text-xs font-semibold text-muted-foreground uppercase">ACOS</span>
-                    <span className="text-sm">{item.metricas.acos}%</span>
+                    <span className="text-[11px] font-medium text-muted-foreground">ACOS</span>
+                    <span className="text-sm font-mono tabular-nums">{item.metricas.acos}%</span>
                   </div>
                 )}
                 {item.metricas.tacos != null && (
                   <div className="flex flex-col gap-1">
-                    <span className="text-xs font-semibold text-muted-foreground uppercase">TACOS</span>
-                    <span className="text-sm">{item.metricas.tacos}%</span>
+                    <span className="text-[11px] font-medium text-muted-foreground">TACOS</span>
+                    <span className="text-sm font-mono tabular-nums">{item.metricas.tacos}%</span>
                   </div>
                 )}
                 {item.metricas.margem != null && (
                   <div className="flex flex-col gap-1">
-                    <span className="text-xs font-semibold text-muted-foreground uppercase">MARGEM</span>
-                    <span className="text-sm">{item.metricas.margem}%</span>
+                    <span className="text-[11px] font-medium text-muted-foreground">Margem</span>
+                    <span className="text-sm font-mono tabular-nums">{item.metricas.margem}%</span>
                   </div>
                 )}
                 {item.metricas.ctr != null && (
                   <div className="flex flex-col gap-1">
-                    <span className="text-xs font-semibold text-muted-foreground uppercase">CTR</span>
-                    <span className="text-sm">{item.metricas.ctr}%</span>
+                    <span className="text-[11px] font-medium text-muted-foreground">CTR</span>
+                    <span className="text-sm font-mono tabular-nums">{item.metricas.ctr}%</span>
                   </div>
                 )}
               </div>
@@ -275,23 +276,25 @@ function CommandSuggestions({
   onSelect: (command: string) => void;
 }) {
   return (
-    <div className="absolute bottom-full left-0 z-20 mb-1 w-64 rounded-lg border bg-background p-1 shadow-lg">
-      <button
-        type="button"
-        className="flex w-full items-center gap-3 rounded-md px-3 py-2 text-left text-sm hover:bg-muted"
-        onClick={() => onSelect("/ads ")}
-      >
-        <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-indigo-50">
-          <Sparkles className="h-3.5 w-3.5 text-indigo-600" />
-        </div>
-        <div>
-          <div className="text-xs font-semibold">/ads</div>
-          <div className="text-[10px] text-muted-foreground">
-            Relatório de Ads por data
-          </div>
-        </div>
-      </button>
-    </div>
+    <Command className="h-auto w-64 rounded-xl border border-border bg-popover p-1 shadow-lg">
+      <CommandList className="max-h-none overflow-visible">
+        <CommandGroup className="p-0">
+          <CommandItem
+            value="/ads relatório de ads por data"
+            onSelect={() => onSelect("/ads ")}
+            className="gap-3 py-2"
+          >
+            <span className="flex size-7 shrink-0 items-center justify-center rounded-md border border-indigo-500/20 bg-indigo-500/10">
+              <Bot className="size-3.5 text-indigo-600 dark:text-indigo-400" />
+            </span>
+            <span className="min-w-0">
+              <span className="block text-xs font-semibold text-foreground">/ads</span>
+              <span className="block text-[11px] text-muted-foreground">Relatório de Ads por data</span>
+            </span>
+          </CommandItem>
+        </CommandGroup>
+      </CommandList>
+    </Command>
   );
 }
 
@@ -508,47 +511,49 @@ export function GuilherminaChat() {
   }, []);
 
   return (
-    <div className="flex flex-col h-full w-full overflow-hidden border border-border rounded-lg bg-card">
+    <div className="flex flex-col h-full w-full overflow-hidden rounded-xl border border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-[#131316] shadow-xs">
       {/* Header */}
-      <div className="px-6 py-3.5 border-b border-border bg-muted/20 flex items-center justify-between shrink-0">
+      <div className="px-6 py-3.5 border-b border-zinc-200/80 dark:border-zinc-800/80 bg-zinc-50/70 dark:bg-[#18181b] flex items-center justify-between shrink-0">
         <div className="flex items-center gap-2.5">
-          <Avatar className="h-7 w-7 border border-border">
+          <Avatar className="h-7 w-7 border border-zinc-200/80 dark:border-zinc-800/80">
             <AvatarImage src="/guilhermina-avatar.png" alt="Guilhermina" />
-            <AvatarFallback className="text-xs font-bold bg-muted text-foreground">G</AvatarFallback>
+            <AvatarFallback className="text-xs font-semibold bg-zinc-100 dark:bg-zinc-800 text-foreground">G</AvatarFallback>
           </Avatar>
           <div>
             <div className="flex items-center gap-1.5">
               <span className="text-xs font-semibold text-foreground">Guilhermina AI</span>
-              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
+              <StatusDot variant="online" size="sm" ping={false} pulse={false} />
             </div>
-            <p className="text-[10px] text-muted-foreground">Assistente de Ads e Otimizações</p>
+            <p className="text-[11px] text-muted-foreground">Assistente de Ads e Otimizações</p>
           </div>
         </div>
       </div>
 
-      <div className="flex flex-col flex-1 min-h-0 bg-background relative [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none]">
+      <div className="flex flex-col flex-1 min-h-0 bg-white dark:bg-[#131316] relative [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none]">
         
         {/* Chat Messages */}
         <div className="flex-1 overflow-y-auto p-4 space-y-6">
           {messages.map((msg) => (
             <div key={msg.id} className={`flex gap-3 ${msg.role === "user" ? "justify-end" : ""}`}>
               {msg.role === "assistant" && (
-                <Avatar className="h-8 w-8 mt-0.5 shrink-0 border border-border">
+                <Avatar className="h-8 w-8 mt-0.5 shrink-0 border border-zinc-200/80 dark:border-zinc-800/80">
                   <AvatarImage src="/guilhermina-avatar.png" alt="Guilhermina" />
-                  <AvatarFallback className="text-xs font-bold bg-muted text-foreground">G</AvatarFallback>
+                  <AvatarFallback className="text-xs font-semibold bg-zinc-100 dark:bg-zinc-800 text-foreground">G</AvatarFallback>
                 </Avatar>
               )}
               
               <div className={`flex flex-col gap-2 max-w-[80%] ${msg.role === "user" ? "items-end" : ""}`}>
                 {msg.isLoading ? (
-                  <div className="bg-muted/50 rounded-lg p-3 text-sm flex items-center gap-2">
-                    <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />
+                  <div className="bg-zinc-50/70 dark:bg-[#18181b] border border-zinc-200/80 dark:border-zinc-800/80 rounded-lg p-3 text-sm flex items-center gap-2">
+                    <Spinner size="default" variant="muted" />
                     <span>{msg.content}</span>
                   </div>
                 ) : msg.content ? (
                   <div
                     className={`rounded-lg p-3 text-sm ${
-                      msg.role === "assistant" ? "bg-muted/50 text-foreground" : "bg-primary text-primary-foreground"
+                      msg.role === "assistant"
+                        ? "bg-zinc-50/70 dark:bg-[#18181b] border border-zinc-200/80 dark:border-zinc-800/80 text-foreground"
+                        : "bg-primary text-primary-foreground"
                     }`}
                   >
                     {msg.content}
@@ -559,35 +564,42 @@ export function GuilherminaChat() {
                   <div className="flex flex-col gap-4 mt-2 mb-3">
                     <p className="text-sm text-muted-foreground leading-relaxed">
                       O status da conta no período avaliado é classificado como{" "}
-                      <span className={`font-semibold text-${statusColors[msg.report.status_conta] ?? "slate"}-700`}>
+                      <span className={`font-semibold ${STATUS_TEXT_CLASSES[msg.report.status_conta] ?? STATUS_TEXT_CLASSES.Neutro}`}>
                         {statusLabels[msg.report.status_conta] ?? "Neutro"}
                       </span>
                       . {msg.report.analise_global}
                     </p>
 
-                    <div className="w-full max-w-sm rounded-md border overflow-hidden">
-                      <table className="w-full text-xs text-left">
-                        <thead className="bg-muted border-b">
-                          <tr>
-                            <th className="px-3 py-2 font-medium text-muted-foreground">Produto</th>
-                            <th className="px-3 py-2 font-medium text-muted-foreground w-16 text-center">Status</th>
-                          </tr>
-                        </thead>
-                        <tbody className="divide-y bg-card">
+                    <div className="w-full max-w-md rounded-xl border border-zinc-200/80 dark:border-zinc-800/80 overflow-hidden bg-white dark:bg-[#131316]">
+                      <Table className="w-full text-xs text-left">
+                        <TableHeader className="bg-zinc-50/70 dark:bg-zinc-900/40 border-b border-zinc-200/80 dark:border-zinc-800/80 text-[11px] font-medium text-zinc-500 dark:text-zinc-400">
+                          <TableRow>
+                            <TableHead className="px-3 py-2 font-medium">Produto</TableHead>
+                            <TableHead className="px-3 py-2 font-medium w-28">Status</TableHead>
+                          </TableRow>
+                        </TableHeader>
+                        <TableBody className="divide-y divide-zinc-200/60 dark:divide-zinc-800/60 bg-white dark:bg-[#131316]">
                           {msg.report.analise_individual.map((item, idx) => {
-                            const icon =
-                              item.status === "Positivo" ? "✅" : item.status === "Atencao" ? "⚠️" : item.status === "Critico" ? "🔴" : "⚪";
+                            const statusKey = item.status ?? "Neutro";
+                            const dotVariant = STATUS_DOT_VARIANT[statusKey] ?? "neutral";
+                            const labelText = statusLabels[statusKey] ?? "Neutro";
                             return (
-                              <tr key={idx}>
-                                <td className="px-3 py-2">{item.produto}</td>
-                                <td className="px-3 py-2 text-center" title={item.status}>
-                                  {icon}
-                                </td>
-                              </tr>
+                              <TableRow key={idx}>
+                                <TableCell className="px-3 py-2 text-foreground">{item.produto}</TableCell>
+                                <TableCell className="px-3 py-2">
+                                  <StatusDot
+                                    variant={dotVariant}
+                                    size="sm"
+                                    ping={false}
+                                    pulse={false}
+                                    label={labelText}
+                                  />
+                                </TableCell>
+                              </TableRow>
                             );
                           })}
-                        </tbody>
-                      </table>
+                        </TableBody>
+                      </Table>
                     </div>
                   </div>
                 )}
@@ -595,7 +607,7 @@ export function GuilherminaChat() {
                 {msg.report && (
                   <div
                     onClick={() => setActiveReportId(msg.id)}
-                    className="flex items-center gap-3 w-full max-w-sm p-3 rounded-md border bg-muted/30 hover:bg-muted/50 cursor-pointer transition-colors mt-2"
+                    className="card-surface-elevated flex items-center gap-3 w-full max-w-sm p-3 rounded-xl border border-zinc-200/80 dark:border-zinc-800/80 bg-zinc-50/70 dark:bg-[#18181b] hover:bg-zinc-100/70 dark:hover:bg-zinc-800/60 cursor-pointer transition-colors mt-2"
                   >
                     <FileText className="h-5 w-5 text-muted-foreground shrink-0" />
                     <div className="flex-1 flex flex-col min-w-0">
@@ -610,16 +622,16 @@ export function GuilherminaChat() {
 
                 {msg.report && !msg.isLoading && (
                   <div className="flex flex-wrap gap-2 mt-2">
-                    <Button variant="secondary" size="sm" onClick={() => void downloadPdf(msg.id)}>
+                    <Button variant="outline" size="sm" onClick={() => void downloadPdf(msg.id)}>
                       Baixar PDF
                     </Button>
                     <Button
-                      variant="secondary"
+                      variant="outline"
                       size="sm"
                       disabled={dispatching}
                       onClick={() => void dispatchToWhatsApp(msg.id)}
                     >
-                      {dispatching && <Loader2 className="mr-2 h-3.5 w-3.5 animate-spin" />}
+                      {dispatching && <Spinner size="xs" variant="current" className="mr-2" />}
                       Mandar para o WhatsApp
                     </Button>
                   </div>
@@ -639,7 +651,7 @@ export function GuilherminaChat() {
         </div>
 
         {/* Composer Area */}
-        <div className="relative p-4 border-t bg-background">
+        <div className="relative p-4 border-t border-zinc-200/80 dark:border-zinc-800/80 bg-zinc-50/70 dark:bg-[#18181b]">
           {showCommands && (
             <div className="absolute bottom-full left-4 mb-2">
               <CommandSuggestions onSelect={handleCommandSelect} />
@@ -649,15 +661,15 @@ export function GuilherminaChat() {
           {contextDates.length > 0 && (
             <div className="flex flex-wrap gap-1 mb-2">
               {contextDates.map((date) => (
-                <Badge key={date} variant="secondary" className="text-xs font-normal px-2 py-0.5">
+                <Badge key={date} variant="secondary" className="text-xs font-mono font-normal px-2 py-0.5">
                   Ads {formatContextDate(date)}
                 </Badge>
               ))}
             </div>
           )}
 
-          <div className="flex flex-col border rounded-md focus-within:ring-1 focus-within:ring-ring bg-background overflow-hidden">
-            <textarea
+          <PromptComposer>
+            <PromptComposerInput
               value={message}
               onChange={(e) => handleInputChange(e.target.value)}
               onKeyDown={(e) => {
@@ -668,10 +680,9 @@ export function GuilherminaChat() {
               }}
               placeholder="/ads 05, 06, 07"
               disabled={loading}
-              className="w-full min-h-[44px] max-h-[120px] resize-none p-3 bg-transparent outline-none text-sm placeholder:text-muted-foreground"
               rows={1}
             />
-            <div className="flex items-center justify-between p-2 bg-muted/20">
+            <PromptComposerToolbar>
               <div className="flex items-center gap-1">
                 <Button
                   variant="ghost"
@@ -685,7 +696,7 @@ export function GuilherminaChat() {
                   <Plus className="h-4 w-4" />
                 </Button>
                 <Button variant="ghost" size="sm" className="h-8 gap-1 text-muted-foreground hover:text-foreground">
-                  <Sparkles className="h-3.5 w-3.5" />
+                  <Bot className="h-3.5 w-3.5 text-indigo-600 dark:text-indigo-400" />
                   Guilhermina 1.5
                   <ChevronDown className="h-3.5 w-3.5 opacity-50" />
                 </Button>
@@ -698,8 +709,8 @@ export function GuilherminaChat() {
               >
                 <Send className="h-4 w-4" />
               </Button>
-            </div>
-          </div>
+            </PromptComposerToolbar>
+          </PromptComposer>
         </div>
       </div>
 
@@ -708,8 +719,8 @@ export function GuilherminaChat() {
         open={activeReportId !== null}
         onOpenChange={(open) => !open && setActiveReportId(null)}
       >
-        <DialogContent className="max-w-[800px] max-h-[85vh] overflow-y-auto p-0">
-          <DialogHeader className="p-6 border-b sticky top-0 bg-background z-10">
+        <DialogContent className="sm:max-w-3xl max-h-[85vh] overflow-y-auto p-0 bg-white dark:bg-[#131316] border-zinc-200/80 dark:border-zinc-800/80">
+          <DialogHeader className="p-6 border-b border-zinc-200/80 dark:border-zinc-800/80 sticky top-0 bg-white dark:bg-[#131316] z-10">
             <DialogTitle>
               Relatório de Ads: {activeReportId ? formatContextDate(messages.find((m) => m.id === activeReportId)?.date || "") : ""}
             </DialogTitle>

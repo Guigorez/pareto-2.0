@@ -1,7 +1,9 @@
 'use client';
 
+import { Checkbox } from "@/components/ui/checkbox"
+import { Textarea } from "@/components/ui/textarea"
 import React from 'react';
-import { Button } from '@/components/ui/button';
+import { BareButton, Button } from "@/components/ui/button";
 import { Label } from '@/components/ui/label';
 import { Input } from '@/components/ui/input';
 import { Plus, Trash2, Package, RotateCcw } from 'lucide-react';
@@ -104,14 +106,14 @@ export function ItemsTab({
                                             </div>
                                         </div>
                                         {moldItems.length > 1 && (
-                                            <button
+                                            <BareButton
                                                 type="button"
                                                 onClick={() => handleRemoveMoldItem(idx)}
                                                 className="p-1 text-muted-foreground hover:text-red-500 rounded transition-colors"
                                                 title="Remover este molde"
                                             >
                                                 <Trash2 className="w-3.5 h-3.5" />
-                                            </button>
+                                            </BareButton>
                                         )}
                                     </div>
                                 </div>
@@ -286,7 +288,7 @@ export function ItemsTab({
                                                 <Label className="text-[10px] font-semibold text-muted-foreground uppercase">
                                                     Ficha TÃ©cnica / Goods Description (Folha PI)
                                                 </Label>
-                                                <button
+                                                <BareButton
                                                     type="button"
                                                     onClick={() => {
                                                         const pName = item.product_name || '';
@@ -313,9 +315,9 @@ export function ItemsTab({
                                                 >
                                                     <RotateCcw className="w-2.5 h-2.5" />
                                                     Restaurar ficha padrÃ£o
-                                                </button>
+                                                </BareButton>
                                             </div>
-                                            <textarea
+                                            <Textarea
                                                 value={edit.description}
                                                 onChange={e => {
                                                     const val = e.target.value;
@@ -335,11 +337,10 @@ export function ItemsTab({
 
                                         {/* Sync to Catalog Checkbox */}
                                         <label className="flex items-center gap-2.5 text-[11px] cursor-pointer select-none bg-emerald-50/70 dark:bg-emerald-950/20 border border-emerald-200 dark:border-emerald-800/40 p-2.5 rounded-md hover:bg-emerald-50 dark:hover:bg-emerald-950/30 transition-colors">
-                                            <input
-                                                type="checkbox"
+                                            <Checkbox
                                                 checked={edit.sync_to_catalog}
-                                                onChange={e => {
-                                                    const val = e.target.checked;
+                                                onCheckedChange={checked => {
+                                                    const val = checked === true;
                                                     setEditableItems(prev => ({
                                                         ...prev,
                                                         [item.id]: {

@@ -144,7 +144,7 @@ export function EditOperationDialog({ open, onOpenChange, operation, onSuccess, 
 
     return (
         <Dialog open={open} onOpenChange={onOpenChange}>
-            <DialogContent className="sm:max-w-[540px] p-0 rounded-xl border-border bg-card shadow-2xl overflow-hidden text-foreground">
+            <DialogContent className="sm:max-w-xl p-0 rounded-xl border-border bg-card shadow-2xl overflow-hidden text-foreground">
                 
                 {/* ── Dialog Header ── */}
                 <div className="px-6 pt-5 pb-4 border-b border-border/60 bg-card">
@@ -329,7 +329,7 @@ export function EditOperationDialog({ open, onOpenChange, operation, onSuccess, 
                                     <span>Excluir</span>
                                 </Button>
                             </AlertDialogTrigger>
-                            <AlertDialogContent className="sm:max-w-[420px] rounded-xl border border-border bg-card text-foreground shadow-2xl p-5">
+                            <AlertDialogContent className="sm:max-w-md rounded-xl border border-border bg-card text-foreground shadow-2xl p-5">
                                 <AlertDialogHeader className="text-left space-y-2">
                                     <AlertDialogTitle className="text-sm font-semibold font-display">
                                         Excluir Operação de Importação

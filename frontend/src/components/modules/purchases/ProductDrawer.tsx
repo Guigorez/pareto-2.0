@@ -1,5 +1,6 @@
 'use client';
 
+import { BareButton } from "@/components/ui/button"
 import { useState } from 'react';
 import { PurchaseOrder, PurchaseItem, deleteItem, deleteOperationItem } from '@/api/purchase';
 import { cn } from '@/lib/utils';
@@ -208,21 +209,21 @@ export function ProductDrawer({ container, allContainers = [], open, onClose, on
     return (
         <>
             <Sheet open={open} onOpenChange={(v) => !v && handleClose()}>
-                <SheetContent className="w-full sm:w-[440px] sm:max-w-[440px] p-0 overflow-hidden flex flex-col">
-                    <SheetHeader className="p-6 pb-4 border-b border-slate-100 bg-slate-50/50">
+                <SheetContent className="w-full sm:max-w-md p-0 overflow-hidden flex flex-col">
+                    <SheetHeader className="p-6 pb-4 border-b border-border bg-muted/40">
                         {viewingItem ? (
                             <div className="flex items-center gap-3">
-                                <button
+                                <BareButton
                                     onClick={() => setViewingItem(null)}
-                                    className="w-8 h-8 rounded-full bg-white border border-slate-200 flex items-center justify-center text-slate-400 hover:text-slate-700 hover:border-slate-300 transition-colors"
+                                    className="w-8 h-8 rounded-full bg-background border border-border flex items-center justify-center text-muted-foreground hover:text-foreground hover:border-zinc-300 dark:hover:border-zinc-700 transition-colors"
                                 >
                                     <ChevronLeft className="w-4 h-4" />
-                                </button>
+                                </BareButton>
                                 <div>
-                                    <SheetTitle className="text-lg font-bold text-slate-800 tracking-tight">
+                                    <SheetTitle className="text-lg font-semibold text-foreground tracking-tight">
                                         Detalhes do Produto
                                     </SheetTitle>
-                                    <SheetDescription className="text-xs text-slate-500">
+                                    <SheetDescription className="text-xs text-muted-foreground">
                                         Container: {container?.name}
                                     </SheetDescription>
                                 </div>
@@ -230,10 +231,10 @@ export function ProductDrawer({ container, allContainers = [], open, onClose, on
                         ) : (
                             <div className="flex items-center justify-between">
                                 <div>
-                                    <SheetTitle className="text-lg font-bold text-slate-800 tracking-tight">
+                                    <SheetTitle className="text-lg font-semibold text-foreground tracking-tight">
                                         {container?.name || 'Produtos'}
                                     </SheetTitle>
-                                    <SheetDescription className="text-xs text-slate-500">
+                                    <SheetDescription className="text-xs text-muted-foreground">
                                         {container
                                             ? container.id === -1 
                                                 ? `${groupedItems.length} produto${groupedItems.length !== 1 ? 's' : ''} agrupado${groupedItems.length !== 1 ? 's' : ''} • ${items.length} ite${items.length !== 1 ? 'ns' : 'm'} no total`
@@ -263,12 +264,12 @@ export function ProductDrawer({ container, allContainers = [], open, onClose, on
 
                     {/* No container selected */}
                     {!container ? (
-                        <div className="flex-1 flex flex-col items-center justify-center p-8 text-center text-slate-400">
+                        <div className="flex-1 flex flex-col items-center justify-center p-8 text-center text-muted-foreground">
                             <Container className="w-12 h-12 mb-4 opacity-30" />
-                            <p className="text-sm font-semibold text-slate-500 mb-2">
+                            <p className="text-sm font-semibold text-foreground/80 mb-2">
                                 Nenhum contêiner selecionado
                             </p>
-                            <p className="text-xs text-slate-400 max-w-[260px]">
+                            <p className="text-xs text-muted-foreground max-w-[260px]">
                                 Use o botão &quot;+ Adicionar Contêiner&quot; abaixo para criar um contêiner e depois adicione produtos.
                             </p>
                         </div>
@@ -280,32 +281,32 @@ export function ProductDrawer({ container, allContainers = [], open, onClose, on
                             {/* Actions Header */}
                             <div className="flex items-center justify-between">
                                 <div>
-                                    <h3 className="text-base font-extrabold text-slate-800 leading-tight">
+                                    <h3 className="text-base font-semibold tracking-tight text-foreground leading-tight">
                                         {viewingItem.product_name}
                                     </h3>
-                                    <p className="text-xs font-mono text-slate-400 mt-0.5">NCM {viewingItem.ncm_code}</p>
+                                    <p className="text-xs font-mono text-muted-foreground mt-0.5">NCM {viewingItem.ncm_code}</p>
                                 </div>
                                 {container?.id === -1 && (
                                     <div className="flex items-center gap-1.5 shrink-0 ml-4">
-                                        <button
+                                        <BareButton
                                             onClick={() => handleEdit(viewingItem)}
-                                            className="h-8 px-3 rounded-lg bg-white border border-slate-200 flex items-center gap-1.5 text-xs font-semibold text-slate-600 hover:text-blue-600 hover:border-blue-300 hover:bg-blue-50 transition-colors"
+                                            className="h-8 px-3 rounded-lg bg-background border border-border flex items-center gap-1.5 text-xs font-semibold text-muted-foreground hover:text-blue-600 hover:border-blue-300 hover:bg-blue-50 dark:hover:bg-blue-950/30 transition-colors"
                                         >
                                             <Edit2 className="w-3.5 h-3.5" />
                                             Editar
-                                        </button>
+                                        </BareButton>
                                     </div>
                                 )}
                             </div>
 
                             {/* Multichannel Performance Card */}
                             {viewingItem.channel_metrics && Object.keys(viewingItem.channel_metrics).length > 0 && (
-                                <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3 mb-3">
+                                <div className="card-surface-elevated rounded-xl border border-border bg-muted/40 p-3 mb-3">
                                     <div className="flex items-center justify-between mb-2">
-                                        <span className="text-[11px] font-bold text-slate-700 uppercase tracking-wider">
+                                        <span className="text-[11px] font-bold text-foreground/80 uppercase tracking-wider">
                                             Performance por Marketplace
                                         </span>
-                                        <span className="text-[10px] text-slate-400">5 canais + ponderado</span>
+                                        <span className="text-[10px] text-muted-foreground">5 canais + ponderado</span>
                                     </div>
                                     <div className="grid grid-cols-1 gap-1.5">
                                         {['ponderado', 'shopee', 'mercado_livre', 'amazon', 'magalu', 'site'].map(ckey => {
@@ -318,8 +319,8 @@ export function ProductDrawer({ container, allContainers = [], open, onClose, on
                                                     className={cn(
                                                         "flex items-center justify-between px-2.5 py-1.5 rounded-lg text-xs",
                                                         isPonderado
-                                                            ? "bg-indigo-50/80 border border-indigo-200/80 font-bold text-indigo-950"
-                                                            : "bg-white border border-slate-100 text-slate-700"
+                                                            ? "bg-indigo-50/80 dark:bg-indigo-950/40 border border-indigo-200/80 dark:border-indigo-800/60 font-bold text-indigo-950 dark:text-indigo-200"
+                                                            : "bg-card border border-border text-foreground/80"
                                                     )}
                                                 >
                                                     <div className="flex items-center gap-1.5">
@@ -332,16 +333,16 @@ export function ProductDrawer({ container, allContainers = [], open, onClose, on
                                                             ckey === 'magalu' ? "bg-blue-600" : "bg-emerald-600"
                                                         )} />
                                                         <span className="font-semibold">{m.channel_name}</span>
-                                                        <span className="text-[10px] text-slate-400">
+                                                        <span className="text-[10px] text-muted-foreground">
                                                             ({isPonderado ? 'Geral' : `${(m.share * 100).toFixed(0)}%`})
                                                         </span>
                                                     </div>
                                                     <div className="flex items-center gap-3 font-mono">
-                                                        <span className="text-slate-500">Custo: R$ {m.unit_final_cost.toFixed(2)}</span>
+                                                        <span className="text-muted-foreground">Custo: R$ {m.unit_final_cost.toFixed(2)}</span>
                                                         <span className={cn(
                                                             "font-bold",
-                                                            m.margin_net_percent >= 0.20 ? "text-emerald-700" :
-                                                            m.margin_net_percent >= 0.10 ? "text-amber-700" : "text-red-700"
+                                                            m.margin_net_percent >= 0.20 ? "text-emerald-700 dark:text-emerald-400" :
+                                                            m.margin_net_percent >= 0.10 ? "text-amber-700 dark:text-amber-400" : "text-red-700 dark:text-red-400"
                                                         )}>
                                                             MC Neto: {(m.margin_net_percent * 100).toFixed(2)}%
                                                         </span>
@@ -472,18 +473,18 @@ export function ProductDrawer({ container, allContainers = [], open, onClose, on
                                         if ('_section' in row) {
                                             return (
                                                 <div key={`section-${idx}`} className="flex items-center gap-2 pt-4 pb-1">
-                                                    <span className="text-[10px] font-bold tracking-widest uppercase text-slate-400 whitespace-nowrap">
+                                                    <span className="text-[10px] font-bold tracking-widest uppercase text-muted-foreground whitespace-nowrap">
                                                         {row._section}
                                                     </span>
-                                                    <div className="flex-1 h-px bg-slate-200" />
+                                                    <div className="flex-1 h-px bg-border" />
                                                 </div>
                                             );
                                         }
                                         const field = row as FieldRow;
                                         return (
-                                            <div key={idx} className="flex justify-between items-center py-1 border-b border-slate-100 text-sm">
-                                                <span className="text-slate-500 font-medium">{field.label}</span>
-                                                <span className="text-slate-800 font-mono">
+                                            <div key={idx} className="flex justify-between items-center py-1 border-b border-border/60 text-sm">
+                                                <span className="text-muted-foreground font-medium">{field.label}</span>
+                                                <span className="text-foreground font-mono">
                                                     {field.label === '30% TTL FOB' || field.label === '70% TTL FOB'
                                                         ? new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(Number(field.value || 0))
                                                         : typeof field.value === 'number'
@@ -502,31 +503,31 @@ export function ProductDrawer({ container, allContainers = [], open, onClose, on
                         // ----------------------------------------------------------------
                         <>
                             {/* Mini Stats */}
-                            <div className="grid grid-cols-3 gap-3 p-4 border-b border-slate-100 shrink-0">
+                            <div className="grid grid-cols-3 gap-3 p-4 border-b border-border shrink-0">
                                 <div className="text-center">
-                                    <div className="flex items-center justify-center gap-1 text-slate-400 mb-1">
+                                    <div className="flex items-center justify-center gap-1 text-muted-foreground mb-1">
                                         <Package className="w-3 h-3" />
                                         <span className="text-[10px] font-bold uppercase">FOB</span>
                                     </div>
-                                    <span className="text-sm font-bold text-slate-700">
+                                    <span className="text-sm font-bold text-foreground">
                                         ${totalFob.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}
                                     </span>
                                 </div>
-                                <div className="text-center border-x border-slate-100">
-                                    <div className="flex items-center justify-center gap-1 text-slate-400 mb-1">
+                                <div className="text-center border-x border-border">
+                                    <div className="flex items-center justify-center gap-1 text-muted-foreground mb-1">
                                         <Weight className="w-3 h-3" />
                                         <span className="text-[10px] font-bold uppercase">Peso</span>
                                     </div>
-                                    <span className="text-sm font-bold text-slate-700">
+                                    <span className="text-sm font-bold text-foreground">
                                         {totalWeight > 0 ? `${totalWeight.toLocaleString('pt-BR')} kg` : '—'}
                                     </span>
                                 </div>
                                 <div className="text-center">
-                                    <div className="flex items-center justify-center gap-1 text-slate-400 mb-1">
+                                    <div className="flex items-center justify-center gap-1 text-muted-foreground mb-1">
                                         <Box className="w-3 h-3" />
                                         <span className="text-[10px] font-bold uppercase">CBM</span>
                                     </div>
-                                    <span className="text-sm font-bold text-slate-700">
+                                    <span className="text-sm font-bold text-foreground">
                                         {totalCbm > 0 ? totalCbm.toFixed(2) : '—'}
                                     </span>
                                 </div>
@@ -535,7 +536,7 @@ export function ProductDrawer({ container, allContainers = [], open, onClose, on
                             {/* List */}
                             <div className="flex-1 overflow-y-auto p-4 space-y-3">
                                 {groupedItems.length === 0 ? (
-                                    <div className="text-center py-12 text-slate-400">
+                                    <div className="text-center py-12 text-muted-foreground">
                                         <Package className="w-10 h-10 mx-auto mb-3 opacity-30" />
                                         <p className="text-sm font-medium mb-4">Nenhum produto neste contêiner</p>
                                         {container?.id === -1 && (
@@ -555,40 +556,40 @@ export function ProductDrawer({ container, allContainers = [], open, onClose, on
                                         return (
                                             <div key={item.id || idx} className="space-y-1">
                                                 {/* Product Row */}
-                                                <button
+                                                <BareButton
                                                     onClick={() => !hasVariants ? setViewingItem(item) : null}
                                                     className={cn(
-                                                        "w-full text-left group/row flex items-center gap-3 p-3 rounded-xl border border-slate-100 transition-all",
-                                                        hasVariants ? "bg-slate-50/50 cursor-default" : "hover:border-blue-200 hover:bg-blue-50/30 cursor-pointer"
+                                                        "w-full text-left group/row flex items-center gap-3 p-3 rounded-xl border border-border transition-all",
+                                                        hasVariants ? "bg-muted/40 cursor-default" : "hover:border-blue-200 dark:hover:border-blue-800 hover:bg-blue-50/30 dark:hover:bg-blue-950/20 cursor-pointer"
                                                     )}
                                                 >
-                                                    <div className={cn("w-2 h-2 rounded-full shrink-0 transition-transform", hasVariants ? "bg-slate-300" : "bg-blue-400 group-hover/row:scale-125")} />
+                                                    <div className={cn("w-2 h-2 rounded-full shrink-0 transition-transform", hasVariants ? "bg-muted-foreground/40" : "bg-blue-400 group-hover/row:scale-125")} />
                                                     <div className="flex-1 min-w-0">
-                                                        <p className={cn("text-sm font-semibold truncate transition-colors", hasVariants ? "text-slate-800" : "text-slate-700 group-hover/row:text-blue-700")}>
-                                                            {getItemDisplayName(item)} {hasVariants && <span className="text-slate-400 font-normal ml-1 text-xs">({item.variants.length} voltagens)</span>}
+                                                        <p className={cn("text-sm font-semibold truncate transition-colors", hasVariants ? "text-foreground" : "text-foreground/90 group-hover/row:text-blue-700 dark:group-hover/row:text-blue-400")}>
+                                                            {getItemDisplayName(item)} {hasVariants && <span className="text-muted-foreground font-normal ml-1 text-xs">({item.variants.length} voltagens)</span>}
                                                         </p>
                                                         {!hasVariants && (
-                                                            <p className="text-[11px] text-slate-400 font-mono">
+                                                            <p className="text-[11px] text-muted-foreground font-mono">
                                                                 NCM {item.ncm_code}
                                                             </p>
                                                         )}
                                                     </div>
 
-                                                    <div className="text-right shrink-0 px-3 border-x border-slate-100 flex flex-col justify-center">
-                                                        <p className="text-[10px] font-bold text-slate-400 uppercase leading-none mb-1">{hasVariants ? 'MC % s/ Difal Media' : 'MC % s/ Difal'}</p>
+                                                    <div className="text-right shrink-0 px-3 border-x border-border flex flex-col justify-center">
+                                                        <p className="text-[10px] font-bold text-muted-foreground uppercase leading-none mb-1">{hasVariants ? 'MC % s/ Difal Media' : 'MC % s/ Difal'}</p>
                                                         <p className={cn(
-                                                            "text-xs font-extrabold leading-none",
-                                                            margin > 0 ? "text-emerald-600" : "text-rose-600"
+                                                            "text-xs font-bold leading-none",
+                                                            margin > 0 ? "text-emerald-600 dark:text-emerald-400" : "text-rose-600 dark:text-rose-400"
                                                         )}>
                                                             {(margin * 100).toFixed(1)}%
                                                         </p>
                                                     </div>
 
                                                     <div className="text-right shrink-0 min-w-[70px]">
-                                                        <p className="text-xs font-bold text-slate-600">
+                                                        <p className="text-xs font-bold text-foreground/80">
                                                             {item.quantity} un
                                                         </p>
-                                                        <p className="text-[10px] text-slate-400">
+                                                        <p className="text-[10px] text-muted-foreground">
                                                             ${unitFob.toFixed(2)}/un
                                                         </p>
                                                     </div>
@@ -604,36 +605,36 @@ export function ProductDrawer({ container, allContainers = [], open, onClose, on
                                                             />
                                                             <div
                                                                 onClick={(e) => { e.stopPropagation(); handleEdit(item); }}
-                                                                className="h-7 px-2 rounded bg-white border border-slate-200 flex items-center justify-center text-slate-400 hover:text-blue-600 hover:border-blue-300 transition-colors cursor-pointer"
+                                                                className="h-7 px-2 rounded bg-background border border-border flex items-center justify-center text-muted-foreground hover:text-blue-600 hover:border-blue-300 transition-colors cursor-pointer"
                                                             >
                                                                 <Edit2 className="w-3 h-3" />
                                                             </div>
                                                             <div
                                                                 onClick={(e) => { e.stopPropagation(); handleDeleteClick(item); }}
-                                                                className="h-7 px-2 rounded bg-white border border-slate-200 flex items-center justify-center text-slate-400 hover:text-red-500 hover:border-red-300 transition-colors cursor-pointer"
+                                                                className="h-7 px-2 rounded bg-background border border-border flex items-center justify-center text-muted-foreground hover:text-red-500 hover:border-red-300 transition-colors cursor-pointer"
                                                             >
                                                                 <Trash2 className="w-3 h-3" />
                                                             </div>
                                                         </div>
                                                     )}
-                                                </button>
+                                                </BareButton>
 
                                                 {/* Voltage Variants Sub-rows */}
                                                 {hasVariants && (
-                                                    <div className="pl-6 space-y-1 relative before:absolute before:left-[11px] before:top-2 before:bottom-2 before:w-px before:bg-slate-100">
+                                                    <div className="pl-6 space-y-1 relative before:absolute before:left-[11px] before:top-2 before:bottom-2 before:w-px before:bg-border">
                                                         {item.variants.map((variant) => (
-                                                            <button
+                                                            <BareButton
                                                                 key={variant.id}
                                                                 onClick={() => setViewingItem(item)}
-                                                                className="w-full text-left group/var flex items-center gap-3 p-2 rounded-lg border border-transparent hover:border-slate-200 hover:bg-white transition-all cursor-pointer relative"
+                                                                className="w-full text-left group/var flex items-center gap-3 p-2 rounded-lg border border-transparent hover:border-border hover:bg-card transition-all cursor-pointer relative"
                                                             >
-                                                                <div className="absolute left-[-15px] top-1/2 w-3 h-px bg-slate-200" />
+                                                                <div className="absolute left-[-15px] top-1/2 w-3 h-px bg-border" />
                                                                 <div className="flex-1 min-w-0">
-                                                                    <p className="text-xs font-semibold text-slate-600 group-hover/var:text-blue-600 truncate transition-colors">
+                                                                    <p className="text-xs font-semibold text-foreground/80 group-hover/var:text-blue-600 dark:group-hover/var:text-blue-400 truncate transition-colors">
                                                                         {variant.voltage}
                                                                     </p>
                                                                     {variant.sku && (
-                                                                        <p className="text-[10px] text-slate-400 font-mono truncate">
+                                                                        <p className="text-[10px] text-muted-foreground font-mono truncate">
                                                                             {variant.sku}
                                                                         </p>
                                                                     )}
@@ -641,22 +642,22 @@ export function ProductDrawer({ container, allContainers = [], open, onClose, on
                                                                 <div className="text-right shrink-0 px-2 flex flex-col justify-center">
                                                                     <p className={cn(
                                                                         "text-[11px] font-bold leading-none",
-                                                                        (variant.margin_no_difal_percent || 0) > 0 ? "text-emerald-600" : "text-rose-600"
+                                                                        (variant.margin_no_difal_percent || 0) > 0 ? "text-emerald-600 dark:text-emerald-400" : "text-rose-600 dark:text-rose-400"
                                                                     )}>
                                                                         {((variant.margin_no_difal_percent || 0) * 100).toFixed(1)}%
                                                                     </p>
                                                                 </div>
                                                                 <div className="text-right shrink-0 min-w-[50px]">
-                                                                    <p className="text-[11px] font-bold text-slate-500">
+                                                                    <p className="text-[11px] font-bold text-muted-foreground">
                                                                         {variant.quantity} un
                                                                     </p>
                                                                 </div>
                                                                 <div className="text-right shrink-0 min-w-[55px]">
-                                                                    <p className="text-[10px] text-slate-400">
+                                                                    <p className="text-[10px] text-muted-foreground">
                                                                         ${variant.fob_unit_price.toFixed(2)}/un
                                                                     </p>
                                                                 </div>
-                                                            </button>
+                                                            </BareButton>
                                                         ))}
                                                         {container?.id === -1 && (
                                                             <div className="flex gap-1 pt-1 pl-1">
@@ -668,14 +669,14 @@ export function ProductDrawer({ container, allContainers = [], open, onClose, on
                                                                 />
                                                                 <div
                                                                     onClick={() => handleEdit(item)}
-                                                                    className="h-6 px-2 rounded bg-white border border-slate-200 flex items-center gap-1 text-[10px] font-semibold text-slate-400 hover:text-blue-600 hover:border-blue-300 transition-colors cursor-pointer"
+                                                                    className="h-6 px-2 rounded bg-background border border-border flex items-center gap-1 text-[10px] font-semibold text-muted-foreground hover:text-blue-600 hover:border-blue-300 transition-colors cursor-pointer"
                                                                 >
                                                                     <Edit2 className="w-3 h-3" />
                                                                     Editar
                                                                 </div>
                                                                 <div
                                                                     onClick={() => handleDeleteClick(item)}
-                                                                    className="h-6 px-2 rounded bg-white border border-slate-200 flex items-center gap-1 text-[10px] font-semibold text-slate-400 hover:text-red-500 hover:border-red-300 transition-colors cursor-pointer"
+                                                                    className="h-6 px-2 rounded bg-background border border-border flex items-center gap-1 text-[10px] font-semibold text-muted-foreground hover:text-red-500 hover:border-red-300 transition-colors cursor-pointer"
                                                                 >
                                                                     <Trash2 className="w-3 h-3" />
                                                                     Remover
@@ -704,16 +705,16 @@ export function ProductDrawer({ container, allContainers = [], open, onClose, on
             />
 
             <AlertDialog open={isDeleteDialogOpen} onOpenChange={setIsDeleteDialogOpen}>
-                <AlertDialogContent className="sm:max-w-[420px] border-slate-200 shadow-2xl">
+                <AlertDialogContent className="sm:max-w-md border-border shadow-2xl">
                     <AlertDialogHeader>
-                        <AlertDialogTitle className="flex items-center gap-2.5 text-slate-900">
-                            <div className="w-8 h-8 rounded-full bg-red-50 flex items-center justify-center shrink-0">
-                                <Trash2 className="w-4 h-4 text-red-600" />
+                        <AlertDialogTitle className="flex items-center gap-2.5 text-foreground">
+                            <div className="w-8 h-8 rounded-full bg-red-50 dark:bg-red-950/40 flex items-center justify-center shrink-0">
+                                <Trash2 className="w-4 h-4 text-red-600 dark:text-red-400" />
                             </div>
                             <span className="text-lg font-bold tracking-tight">Remover Produto?</span>
                         </AlertDialogTitle>
-                        <AlertDialogDescription className="text-sm text-slate-500 pt-2 leading-relaxed">
-                            Você está prestes a remover <strong className="text-slate-900 font-bold">{itemToDelete?.product_name}</strong> deste contêiner. Esta ação não poderá ser desfeita e afetará o cálculo de custos da operação.
+                        <AlertDialogDescription className="text-sm text-muted-foreground pt-2 leading-relaxed">
+                            Você está prestes a remover <strong className="text-foreground font-bold">{itemToDelete?.product_name}</strong> deste contêiner. Esta ação não poderá ser desfeita e afetará o cálculo de custos da operação.
                         </AlertDialogDescription>
                         <div className="flex items-center space-x-2 pt-4">
                             <Checkbox 
@@ -727,7 +728,7 @@ export function ProductDrawer({ container, allContainers = [], open, onClose, on
                         </div>
                     </AlertDialogHeader>
                     <AlertDialogFooter className="gap-2 mt-4">
-                        <AlertDialogCancel className="rounded-lg border-slate-200 text-slate-600 hover:bg-slate-50 font-semibold h-10 px-4">
+                        <AlertDialogCancel className="rounded-lg border-border text-foreground/80 hover:bg-muted font-semibold h-10 px-4">
                             Cancelar
                         </AlertDialogCancel>
                         <AlertDialogAction

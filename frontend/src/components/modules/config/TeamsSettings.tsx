@@ -3,14 +3,16 @@ import { useTranslation } from '@/hooks/use-translation';
 
 import { useState } from 'react'
 import { Card, CardContent } from '@/components/ui/card'
-import { Button } from '@/components/ui/button'
+import { BareButton, Button } from "@/components/ui/button"
 import { Input } from '@/components/ui/input'
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog'
 import { Label } from '@/components/ui/label'
-import { Search, MoreVertical, Plus, Download, Edit2, Archive, Trash2, Loader2, Users } from 'lucide-react'
-import { cn } from '@/lib/utils'
-import { useTeams, useCreateTeam, useDeleteTeam, Team } from '@/hooks/use-teams'
+import { SearchInput } from '@/components/ui/search-input'
+import { Spinner } from '@/components/ui/spinner'
+import { StatusBadge } from '@/components/ui/status-badge'
+import { MoreVertical, Plus, Download, Edit2, Archive, Trash2, Users } from 'lucide-react'
+import { useTeams, useCreateTeam, useDeleteTeam } from '@/hooks/use-teams'
 import { toast } from 'sonner'
 
 export function TeamsSettings() {
@@ -56,35 +58,28 @@ export function TeamsSettings() {
   )
 
   if (isLoading) {
-    return <div className="flex justify-center p-12"><Loader2 className="h-8 w-8 animate-spin text-slate-400" /></div>
+    return <div className="flex justify-center p-12"><Spinner size="lg" variant="muted" /></div>
   }
 
   return (
     <div className="space-y-6">
       {/* Header Actions */}
-      <div className="flex items-center justify-between">
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
-          <h2 className="text-xl font-semibold text-slate-900 tracking-tight">{t('settingsModules.teams.teamManagement')}</h2>
-          <p className="text-sm text-slate-500 mt-1">{t('settingsModules.teams.teamManagementDesc')}</p>
+          <h2 className="text-lg font-semibold text-foreground tracking-tight">{t('settingsModules.teams.teamManagement')}</h2>
+          <p className="text-xs text-muted-foreground mt-1">{t('settingsModules.teams.teamManagementDesc')}</p>
         </div>
         
-        <div className="flex items-center gap-3">
-          <div className="relative">
-            <Search className="absolute left-3 top-2 h-4 w-4 text-slate-400" />
-            <Input
-              placeholder={t('settingsModules.teams.searchTeams') as string}
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              className="pl-9 w-[260px] h-8 text-xs bg-white border-slate-200"
-            />
-            {/* Shortcut hint symbol if we want: */}
-            <div className="absolute right-3 top-2 flex items-center gap-1">
-              <kbd className="hidden sm:inline-flex h-4 items-center gap-1 rounded border border-slate-200 bg-slate-50 px-1.5 font-mono text-[10px] font-medium text-slate-500">
-                <span className="text-xs">⌘</span>K
-              </kbd>
-            </div>
-          </div>
-          <Button variant="outline" size="sm" className="h-8 gap-2 w-full sm:w-auto text-slate-700 font-medium border-slate-200 bg-white">
+        <div className="flex flex-wrap items-center gap-2.5">
+          <SearchInput
+            placeholder={t('settingsModules.teams.searchTeams') as string}
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            onClear={() => setSearchQuery('')}
+            size="sm"
+            wrapperClassName="w-full sm:w-[260px]"
+          />
+          <Button variant="outline" size="sm" className="h-8 gap-2">
             <Download className="h-4 w-4" />
             Exportar
           </Button>
@@ -124,8 +119,8 @@ export function TeamsSettings() {
                 </div>
                 <DialogFooter>
                     <Button variant="outline" size="sm" className="h-8" onClick={() => setIsCreateModalOpen(false)}>{t('settingsModules.teams.cancel')}</Button>
-                    <Button size="sm" className="h-8" onClick={handleCreateTeam} disabled={createTeam.isPending}>
-                        {createTeam.isPending && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
+                    <Button size="sm" className="h-8 gap-2" onClick={handleCreateTeam} disabled={createTeam.isPending}>
+                        {createTeam.isPending && <Spinner size="sm" variant="current" />}
                         Salvar
                     </Button>
                 </DialogFooter>
@@ -137,65 +132,67 @@ export function TeamsSettings() {
       {/* Teams Grid */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-5 mt-6">
         {filteredTeams.map((team) => (
-          <Card key={team.id} className="border-slate-200 transition-shadow bg-white rounded-xl overflow-hidden group">
-            <CardContent className="p-6">
-              <div className="flex items-start justify-between mb-3">
-                <h3 className="font-semibold text-slate-900 text-[15px]">{team.name}</h3>
+          <Card key={team.id} className="rounded-xl border border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-[#131316] shadow-xs overflow-hidden group">
+            <CardContent className="p-5">
+              <div className="flex items-start justify-between mb-2.5">
+                <h3 className="font-semibold text-foreground text-sm tracking-tight">{team.name}</h3>
                 <DropdownMenu>
                   <DropdownMenuTrigger asChild>
-                    <button className="h-8 w-8 rounded-md flex items-center justify-center text-slate-400 hover:text-slate-600 hover:bg-slate-100 transition-colors focus:outline-none">
+                    <BareButton type="button" className="h-8 w-8 rounded-lg flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-zinc-100 dark:hover:bg-white/[0.06] data-[state=open]:bg-zinc-100 dark:data-[state=open]:bg-white/[0.08] data-[state=open]:text-foreground transition-colors focus:outline-none cursor-pointer">
                       <MoreVertical className="h-4 w-4" />
-                    </button>
+                    </BareButton>
                   </DropdownMenuTrigger>
                   <DropdownMenuContent align="end" className="w-[180px]">
-                    <DropdownMenuItem className="cursor-pointer">
-                      <Edit2 className="h-4 w-4 mr-2 text-slate-500" /> Editar Equipe
+                    <DropdownMenuItem>
+                      <Edit2 className="size-4" />
+                      <span>Editar Equipe</span>
                     </DropdownMenuItem>
-                    <DropdownMenuItem className="cursor-pointer">
-                      <Archive className="h-4 w-4 mr-2 text-slate-500" /> Arquivar Equipe
+                    <DropdownMenuItem>
+                      <Archive className="size-4" />
+                      <span>Arquivar Equipe</span>
                     </DropdownMenuItem>
-                    <DropdownMenuItem className="cursor-pointer text-red-600 focus:text-red-700 focus:bg-red-50" onClick={() => handleDeleteTeam(team.id)}>
-                      <Trash2 className="h-4 w-4 mr-2" /> Excluir Equipe
+                    <DropdownMenuSeparator />
+                    <DropdownMenuItem variant="destructive" onClick={() => handleDeleteTeam(team.id)}>
+                      <Trash2 className="size-4" />
+                      <span>Excluir Equipe</span>
                     </DropdownMenuItem>
                   </DropdownMenuContent>
                 </DropdownMenu>
               </div>
               
-              <p className="text-[13px] text-slate-500 leading-relaxed mb-6 min-h-[40px]">
-                {team.description || "{t('settingsModules.teams.noDesc')}"}
+              <p className="text-xs text-muted-foreground leading-relaxed mb-5 min-h-[36px]">
+                {team.description || (t('settingsModules.teams.noDesc') as string)}
               </p>
 
-              <div className="grid grid-cols-2 gap-6 mb-6">
+              <div className="grid grid-cols-2 gap-6 mb-5">
                 <div>
-                  <span className="text-[11px] font-semibold tracking-wider text-slate-400 uppercase block mb-2">{t('settingsModules.teams.managedBy')}</span>
+                  <span className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400 block mb-1.5">{t('settingsModules.teams.managedBy')}</span>
                   <div className="flex items-center gap-2">
-                    <div className="h-6 w-6 rounded-full flex items-center justify-center text-[10px] font-bold ring-2 ring-white bg-slate-100 text-slate-700">
+                    <div className="h-6 w-6 rounded-full flex items-center justify-center text-[10px] font-mono font-bold border border-zinc-200/80 dark:border-zinc-800/80 bg-zinc-100 dark:bg-[#18181b] text-foreground">
                       --
                     </div>
-                    <span className="text-sm text-slate-700 font-medium truncate">{t('settingsModules.teams.toBeDefined')}</span>
+                    <span className="text-xs text-foreground font-medium truncate">{t('settingsModules.teams.toBeDefined')}</span>
                   </div>
                 </div>
                 <div>
-                  <span className="text-[11px] font-semibold tracking-wider text-slate-400 uppercase block mb-2">{t('settingsModules.teams.status')}</span>
-                  <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200/50">
-                    Ativo
-                  </span>
+                  <span className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400 block mb-1.5">{t('settingsModules.teams.status')}</span>
+                  <StatusBadge status="active">Ativo</StatusBadge>
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 gap-6 border-t border-slate-100 pt-4">
+              <div className="grid grid-cols-2 gap-6 border-t border-zinc-200/80 dark:border-zinc-800/80 pt-4">
                 <div>
-                  <span className="text-[11px] font-semibold tracking-wider text-slate-400 uppercase block mb-2">{t('settingsModules.teams.members')}</span>
+                  <span className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400 block mb-1.5">{t('settingsModules.teams.members')}</span>
                   <div className="flex items-center">
-                      <div className="flex items-center gap-1.5 text-sm font-medium text-slate-600 h-7">
-                        <Users className="h-4 w-4 text-slate-400" />
+                      <div className="flex items-center gap-1.5 text-xs font-medium text-foreground h-6 font-mono tabular-nums">
+                        <Users className="h-3.5 w-3.5 text-muted-foreground" />
                         {(team as any).member_count} membros
                       </div>
                   </div>
                 </div>
                 <div>
-                  <span className="text-[11px] font-semibold tracking-wider text-slate-400 uppercase block mb-2">{t('settingsModules.teams.creationDate')}</span>
-                  <div className="flex items-center gap-1.5 text-sm font-medium text-slate-600 h-7">
+                  <span className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400 block mb-1.5">{t('settingsModules.teams.creationDate')}</span>
+                  <div className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground h-6">
                     Recente
                   </div>
                 </div>
@@ -206,8 +203,8 @@ export function TeamsSettings() {
       </div>
 
       {filteredTeams.length === 0 && (
-        <div className="py-20 text-center border-2 border-dashed border-slate-200 rounded-xl bg-slate-50">
-          <p className="text-slate-500 font-medium">{t('settingsModules.teams.noTeamsFound')}</p>
+        <div className="card-surface-elevated py-16 text-center border border-dashed border-zinc-200/80 dark:border-zinc-800/80 rounded-xl bg-zinc-50/70 dark:bg-[#18181b]">
+          <p className="text-xs text-muted-foreground font-medium">{t('settingsModules.teams.noTeamsFound')}</p>
         </div>
       )}
     </div>

@@ -1,8 +1,9 @@
 'use client'
+import { Input } from "@/components/ui/input"
 
 import { useState } from 'react'
 import { AlertTriangle, Trash2, Loader2 } from 'lucide-react'
-import { Button } from '@/components/ui/button'
+import { BareButton, Button } from "@/components/ui/button"
 import {
     AlertDialog,
     AlertDialogContent,
@@ -75,27 +76,27 @@ export function ParetoDelete({
                 {trigger && <PopoverTrigger asChild>{trigger}</PopoverTrigger>}
                 <PopoverContent 
                     align="end" 
-                    className="w-56 p-1 bg-white dark:bg-[#000000] border-slate-200 dark:border-white/[0.12] rounded-xl shadow-xl z-[100]"
+                    className="w-56 p-1 bg-popover text-popover-foreground border-border rounded-xl shadow-xl z-[100]"
                 >
-                    <div className="px-3 py-2 border-b border-slate-100 dark:border-white/5 mb-1">
-                        <p className="text-xs font-medium text-slate-900 dark:text-[#ededed]">{title}</p>
+                    <div className="px-3 py-2 border-b border-border/60 mb-1">
+                        <p className="text-xs font-medium text-foreground">{title}</p>
                     </div>
                     <div className="flex flex-col gap-0.5">
-                        <button 
+                        <BareButton 
                             onClick={handleConfirm}
                             disabled={isLoading}
-                            className="text-left px-3 py-1.5 text-xs text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-500/10 rounded-md transition-colors font-medium flex items-center"
+                            className="text-left px-3 py-1.5 text-xs text-rose-600 dark:text-rose-400 hover:bg-rose-500/10 rounded-md transition-colors font-medium flex items-center cursor-pointer"
                         >
                             {isLoading ? <Loader2 className="w-3 h-3 mr-2 animate-spin" /> : null}
                             Excluir {itemName}
-                        </button>
-                        <button 
+                        </BareButton>
+                        <BareButton 
                             onClick={handleCancel}
                             disabled={isLoading}
-                            className="text-left px-3 py-1.5 text-xs text-slate-500 dark:text-white/50 hover:bg-slate-100 dark:hover:bg-white/5 hover:text-slate-900 dark:hover:text-white rounded-md transition-colors"
+                            className="text-left px-3 py-1.5 text-xs text-muted-foreground hover:bg-muted hover:text-foreground rounded-md transition-colors cursor-pointer"
                         >
                             Cancelar
-                        </button>
+                        </BareButton>
                     </div>
                 </PopoverContent>
             </Popover>
@@ -107,41 +108,41 @@ export function ParetoDelete({
             <AlertDialog open={open} onOpenChange={handleOpenChange}>
                 {trigger && <AlertDialogTrigger asChild>{trigger}</AlertDialogTrigger>}
                 <AlertDialogContent className="bg-transparent border-none shadow-none max-w-sm p-0">
-                    <div className="bg-[#000000] border border-red-500/20 rounded-xl p-6 w-full relative overflow-hidden">
-                        <div className="absolute top-0 right-0 w-32 h-32 bg-red-500/5 rounded-full blur-[40px] pointer-events-none" />
+                    <div className="bg-card text-card-foreground border border-destructive/30 rounded-xl p-6 w-full relative overflow-hidden shadow-2xl">
+                        <div className="absolute top-0 right-0 w-32 h-32 bg-destructive/5 rounded-full blur-[40px] pointer-events-none" />
                         
-                        <AlertDialogTitle className="text-base font-semibold text-red-400 mb-2 flex items-center gap-2">
+                        <AlertDialogTitle className="text-base font-semibold text-destructive mb-2 flex items-center gap-2">
                             <AlertTriangle className="w-4 h-4" /> 
                             {title}
                         </AlertDialogTitle>
                         
-                        <AlertDialogDescription className="text-sm text-white/60 leading-relaxed mb-4">
+                        <AlertDialogDescription className="text-sm text-muted-foreground leading-relaxed mb-4">
                             {description || `Você está prestes a excluir permanentemente ${itemName}. Esta ação é irreversível.`}
                         </AlertDialogDescription>
 
                         {requireInput && (
                             <div className="mb-4">
-                                <p className="text-xs text-white/50 mb-2">
-                                    Digite <span className="text-white font-mono select-all bg-white/10 px-1 rounded">{verificationText}</span> para apagar.
+                                <p className="text-xs text-muted-foreground mb-2">
+                                    Digite <span className="text-foreground font-mono select-all bg-muted px-1 rounded">{verificationText}</span> para apagar.
                                 </p>
-                                <input 
+                                <Input 
                                     type="text" 
                                     value={inputValue}
                                     onChange={(e) => setInputValue(e.target.value)}
                                     placeholder={verificationText} 
-                                    className="w-full bg-[#050505] border border-white/10 rounded-lg px-3 py-2 text-sm font-mono text-white focus:outline-none focus:border-red-500/50 transition-colors placeholder:text-white/20" 
+                                    className="w-full bg-background border border-input rounded-lg px-3 py-2 text-sm font-mono text-foreground focus:outline-none focus:border-destructive/50 transition-colors placeholder:text-muted-foreground/50" 
                                 />
                             </div>
                         )}
 
                         <div className="flex justify-end gap-2 mt-2">
-                            <Button variant="ghost" onClick={handleCancel} className="text-white/60 hover:text-white hover:bg-white/5 h-9" disabled={isLoading}>
+                            <Button variant="ghost" onClick={handleCancel} className="h-9" disabled={isLoading}>
                                 Cancelar
                             </Button>
                             <Button 
                                 onClick={handleConfirm} 
                                 disabled={!canConfirm || isLoading}
-                                className="h-9 bg-red-500/10 text-red-400 hover:bg-red-500/20 border border-red-500/20 disabled:opacity-50"
+                                className="h-9 bg-destructive/10 text-destructive hover:bg-destructive/20 border border-destructive/25 disabled:opacity-50"
                             >
                                 {isLoading ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : null}
                                 Excluir
@@ -153,29 +154,29 @@ export function ParetoDelete({
         )
     }
 
-    // MEDIUM SEVERITY (Default Vercel-like Modal)
+    // MEDIUM SEVERITY (MoleUI Modal)
     return (
         <AlertDialog open={open} onOpenChange={handleOpenChange}>
             {trigger && <AlertDialogTrigger asChild>{trigger}</AlertDialogTrigger>}
-            <AlertDialogContent className="bg-white dark:bg-[#0a0a0a] border border-slate-200 dark:border-white/[0.08] shadow-2xl p-0 overflow-hidden sm:max-w-[425px]">
+            <AlertDialogContent className="bg-card text-card-foreground border border-border shadow-2xl p-0 overflow-hidden sm:max-w-md">
                 <div className="p-6">
-                    <AlertDialogTitle className="text-lg font-semibold text-slate-900 dark:text-[#ededed] mb-2">{title}</AlertDialogTitle>
-                    <AlertDialogDescription className="text-sm text-slate-500 dark:text-white/60 leading-relaxed">
+                    <AlertDialogTitle className="text-lg font-semibold text-foreground mb-2">{title}</AlertDialogTitle>
+                    <AlertDialogDescription className="text-sm text-muted-foreground leading-relaxed">
                         {description || (
                             <>
-                                Tem certeza que deseja excluir <span className="font-mono text-slate-700 dark:text-white/80 bg-slate-100 dark:bg-white/5 px-1 rounded">{itemName}</span>? Esta ação não pode ser desfeita.
+                                Tem certeza que deseja excluir <span className="font-mono text-foreground bg-muted px-1 rounded">{itemName}</span>? Esta ação não pode ser desfeita.
                             </>
                         )}
                     </AlertDialogDescription>
                 </div>
-                <div className="bg-slate-50 dark:bg-[#050505] border-t border-slate-200 dark:border-white/[0.08] p-4 flex justify-end gap-3">
-                    <Button variant="ghost" onClick={handleCancel} disabled={isLoading} className="text-slate-500 dark:text-white/60 hover:text-slate-900 dark:hover:text-white hover:bg-slate-200 dark:hover:bg-white/5">
+                <div className="bg-muted/40 border-t border-border p-4 flex justify-end gap-3">
+                    <Button variant="ghost" onClick={handleCancel} disabled={isLoading}>
                         Cancelar
                     </Button>
                     <Button 
                         onClick={handleConfirm} 
                         disabled={isLoading}
-                        className="bg-red-500/10 text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-500/20 border border-red-500/20"
+                        className="bg-rose-500/10 text-rose-600 dark:text-rose-400 hover:bg-rose-500/20 border border-rose-500/25"
                     >
                         {isLoading ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : null}
                         Excluir

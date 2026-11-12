@@ -12,10 +12,10 @@ interface StatusDotProps {
 const statusColors: Record<NonNullable<StatusDotProps['status']>, string> = {
   success: 'bg-emerald-500',
   warning: 'bg-amber-500',
-  error: 'bg-red-500',
-  info: 'bg-blue-500',
-  neutral: 'bg-gray-400',
-  accent: 'bg-purple-500',
+  error: 'bg-rose-500',
+  info: 'bg-indigo-500',
+  neutral: 'bg-zinc-400 dark:bg-zinc-600',
+  accent: 'bg-indigo-500',
 }
 
 const sizeClasses: Record<NonNullable<StatusDotProps['size']>, string> = {

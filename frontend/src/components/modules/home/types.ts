@@ -34,7 +34,7 @@ export interface WidgetCatalogItem {
     description: string;
     sector: SectorType;
     sectorLabel: string;
-    badgeClass: string;
+    badgeVariant: "indigo" | "success" | "info" | "warning" | "danger" | "secondary";
     defaultSize: WidgetSize;
     href: string;
 }
@@ -61,7 +61,7 @@ export const WIDGET_CATALOG: Record<WidgetId, WidgetCatalogItem> = {
         description: "Tarefas prioritárias do dia, notificações críticas, menções e atalhos operacionais rápidos.",
         sector: "produtividade",
         sectorLabel: "Meu Dia",
-        badgeClass: "bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 border-indigo-500/20",
+        badgeVariant: "indigo",
         defaultSize: "full",
         href: "/home",
     },
@@ -71,7 +71,7 @@ export const WIDGET_CATALOG: Record<WidgetId, WidgetCatalogItem> = {
         description: "Ritmo diário de vendas, faturamento acumulado, pedidos e curva de tendência.",
         sector: "vendas",
         sectorLabel: "Vendas",
-        badgeClass: "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20",
+        badgeVariant: "success",
         defaultSize: "half",
         href: "/vendas",
     },
@@ -81,7 +81,7 @@ export const WIDGET_CATALOG: Record<WidgetId, WidgetCatalogItem> = {
         description: "Receita líquida, margem de contribuição e vencimento de contas a pagar e receber.",
         sector: "financeiro",
         sectorLabel: "Financeiro",
-        badgeClass: "bg-blue-500/10 text-blue-600 dark:text-blue-400 border-blue-500/20",
+        badgeVariant: "info",
         defaultSize: "half",
         href: "/financeiro",
     },
@@ -91,7 +91,7 @@ export const WIDGET_CATALOG: Record<WidgetId, WidgetCatalogItem> = {
         description: "Alertas de produtos com estoque zerado/baixo DOI e tracking de contêineres em trânsito.",
         sector: "compras",
         sectorLabel: "Compras / COMEX",
-        badgeClass: "bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/20",
+        badgeVariant: "warning",
         defaultSize: "half",
         href: "/compras",
     },
@@ -101,7 +101,7 @@ export const WIDGET_CATALOG: Record<WidgetId, WidgetCatalogItem> = {
         description: "Chamados de assistência técnica (RMA) em bancada e pedidos pendentes de despacho.",
         sector: "operacoes",
         sectorLabel: "Operações",
-        badgeClass: "bg-rose-500/10 text-rose-600 dark:text-rose-400 border-rose-500/20",
+        badgeVariant: "danger",
         defaultSize: "half",
         href: "/operacoes",
     },
@@ -111,7 +111,7 @@ export const WIDGET_CATALOG: Record<WidgetId, WidgetCatalogItem> = {
         description: "Cockpit estratégico de diretoria com EBITDA, índice de saúde do estoque e SLA global.",
         sector: "executivo",
         sectorLabel: "Executivo",
-        badgeClass: "bg-purple-500/10 text-purple-600 dark:text-purple-400 border-purple-500/20",
+        badgeVariant: "secondary",
         defaultSize: "full",
         href: "/vendas",
     },

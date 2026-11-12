@@ -1,10 +1,12 @@
 "use client";
 
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import React, { useState } from "react";
 import { useDREPeriods } from "@/hooks/use-dre";
 import { formatCurrency } from "@/lib/utils";
 import { TagBadge } from "@/components/ui/tag-badge";
 import { Button } from "@/components/ui/button";
+import { Spinner } from "@/components/ui/spinner";
 import { DREClosingGovernanceModal } from "./DREClosingGovernanceModal";
 import { DREClosingStatus } from "@/types/dre";
 import {
@@ -83,7 +85,7 @@ export function DREClosingTab({ year }: DREClosingTabProps) {
 
   return (
     <div className="space-y-6">
-      <div className="rounded-lg border border-border bg-card p-5 shadow-sm">
+      <div className="card-surface-elevated rounded-xl border border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-[#131316] p-5 shadow-xs">
         <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
           <div>
             <h3 className="text-sm font-semibold text-foreground flex items-center gap-2">
@@ -97,24 +99,25 @@ export function DREClosingTab({ year }: DREClosingTabProps) {
         </div>
 
         {isLoading ? (
-          <div className="py-12 text-center text-xs text-muted-foreground">
-            Carregando status dos períodos do ano {year}...
+          <div className="py-12 flex items-center justify-center gap-2 text-xs text-muted-foreground">
+            <Spinner size="sm" variant="primary" />
+            <span>Carregando status dos períodos do ano {year}...</span>
           </div>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full text-xs text-left border-collapse">
-              <thead>
-                <tr className="border-b border-border text-muted-foreground">
-                  <th className="py-2.5 px-3 font-medium">Mês</th>
-                  <th className="py-2.5 px-3 font-medium">Status Oficial</th>
-                  <th className="py-2.5 px-3 font-medium text-right font-mono">Receita Líquida</th>
-                  <th className="py-2.5 px-3 font-medium text-right font-mono">Lucro Líquido</th>
-                  <th className="py-2.5 px-3 font-medium text-right font-mono">Margem</th>
-                  <th className="py-2.5 px-3 font-medium">Responsável / Supervisor</th>
-                  <th className="py-2.5 px-3 font-medium text-right">Ação</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-border/60">
+            <Table className="w-full text-xs text-left border-collapse">
+              <TableHeader>
+                <TableRow className="bg-zinc-50/70 dark:bg-zinc-900/40 border-b border-zinc-200/80 dark:border-zinc-800/80 text-[11px] font-medium text-zinc-500 dark:text-zinc-400">
+                  <TableHead className="py-2.5 px-3 font-medium">Mês</TableHead>
+                  <TableHead className="py-2.5 px-3 font-medium">Status Oficial</TableHead>
+                  <TableHead className="py-2.5 px-3 font-medium text-right font-mono">Receita Líquida</TableHead>
+                  <TableHead className="py-2.5 px-3 font-medium text-right font-mono">Lucro Líquido</TableHead>
+                  <TableHead className="py-2.5 px-3 font-medium text-right font-mono">Margem</TableHead>
+                  <TableHead className="py-2.5 px-3 font-medium">Responsável / Supervisor</TableHead>
+                  <TableHead className="py-2.5 px-3 font-medium text-right">Ação</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody className="divide-y divide-zinc-200/60 dark:divide-zinc-800/60">
                 {(periods && periods.length > 0
                   ? periods
                   : monthNames.map((name, idx) => ({
@@ -128,49 +131,49 @@ export function DREClosingTab({ year }: DREClosingTabProps) {
                       closing: null,
                     }))
                 ).map((period) => (
-                  <tr
+                  <TableRow
                     key={period.month}
-                    className="hover:bg-muted/40 transition-colors"
+                    className="hover:bg-zinc-50/70 dark:hover:bg-zinc-900/40 transition-colors"
                   >
-                    <td className="py-2.5 px-3 font-medium text-foreground">
+                    <TableCell className="py-2.5 px-3 font-medium text-foreground">
                       {period.month_name || monthNames[period.month - 1]} / {year}
-                    </td>
-                    <td className="py-2.5 px-3">{getStatusBadge(period.status)}</td>
-                    <td className="py-2.5 px-3 text-right font-mono font-medium">
+                    </TableCell>
+                    <TableCell className="py-2.5 px-3">{getStatusBadge(period.status)}</TableCell>
+                    <TableCell className="py-2.5 px-3 text-right font-mono tabular-nums font-medium">
                       {period.net_revenue != null
                         ? formatCurrency(period.net_revenue)
                         : "—"}
-                    </td>
-                    <td className="py-2.5 px-3 text-right font-mono font-medium text-emerald-600 dark:text-emerald-400">
+                    </TableCell>
+                    <TableCell className="py-2.5 px-3 text-right font-mono tabular-nums font-medium text-emerald-600 dark:text-emerald-400">
                       {period.net_income != null
                         ? formatCurrency(period.net_income)
                         : "—"}
-                    </td>
-                    <td className="py-2.5 px-3 text-right font-mono text-muted-foreground">
+                    </TableCell>
+                    <TableCell className="py-2.5 px-3 text-right font-mono tabular-nums text-muted-foreground">
                       {period.profit_margin != null
                         ? `${period.profit_margin.toFixed(1)}%`
                         : "—"}
-                    </td>
-                    <td className="py-2.5 px-3 text-muted-foreground text-[11px]">
+                    </TableCell>
+                    <TableCell className="py-2.5 px-3 text-muted-foreground text-[11px]">
                       {period.closing?.reviewed_by_name ||
                         period.closing?.submitted_by_name ||
                         "Aguardando submissão"}
-                    </td>
-                    <td className="py-2.5 px-3 text-right">
+                    </TableCell>
+                    <TableCell className="py-2.5 px-3 text-right">
                       <Button
                         size="sm"
                         variant="outline"
                         onClick={() => handleOpenMonth(period.month)}
-                        className="h-7 text-xs gap-1 border-border"
+                        className="h-7 text-xs gap-1"
                       >
                         <span>Gerenciar</span>
                         <ExternalLink className="w-3 h-3 text-muted-foreground" />
                       </Button>
-                    </td>
-                  </tr>
+                    </TableCell>
+                  </TableRow>
                 ))}
-              </tbody>
-            </table>
+              </TableBody>
+            </Table>
           </div>
         )}
       </div>

@@ -42,8 +42,8 @@ function AdjustBalanceForm({
     return (
         <>
             <DialogHeader>
-                <DialogTitle className="text-base font-bold font-display text-foreground flex items-center gap-2">
-                    <DollarSign className="w-4 h-4 text-emerald-600" />
+                <DialogTitle className="text-base font-semibold text-foreground flex items-center gap-2">
+                    <DollarSign className="w-4 h-4 text-emerald-500" />
                     <span>Ajustar Saldo em Conta</span>
                 </DialogTitle>
                 <DialogDescription className="text-xs text-muted-foreground">
@@ -60,7 +60,7 @@ function AdjustBalanceForm({
                         type="number"
                         step="0.01"
                         placeholder="0.00"
-                        className="h-10 text-lg font-bold font-display bg-background border-border shadow-2xs rounded-lg"
+                        className="h-10 text-lg font-bold font-mono tabular-nums bg-zinc-50/70 dark:bg-[#18181b] border-zinc-200/80 dark:border-zinc-800/80 shadow-2xs rounded-lg"
                         value={balance ?? ""}
                         onChange={(e) => setBalance(e.target.value === "" ? undefined : Number(e.target.value))}
                     />
@@ -70,14 +70,12 @@ function AdjustBalanceForm({
                 <Button
                     variant="outline"
                     size="sm"
-                    className="h-8 text-xs bg-card border-border hover:bg-muted text-foreground rounded-lg"
                     onClick={onClose}
                 >
                     Cancelar
                 </Button>
                 <Button
                     size="sm"
-                    className="h-8 px-4 text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white shadow-2xs rounded-lg"
                     onClick={handleSave}
                 >
                     Atualizar Saldo
@@ -97,7 +95,7 @@ export function AdjustBalanceDialog({
 
     return (
         <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
-            <DialogContent className="bg-card border-border rounded-xl shadow-xl sm:max-w-[425px] text-foreground">
+            <DialogContent className="bg-white dark:bg-[#131316] border border-zinc-200/80 dark:border-zinc-800/80 rounded-xl shadow-xl sm:max-w-md text-foreground">
                 <AdjustBalanceForm
                     key={account.id}
                     account={account}

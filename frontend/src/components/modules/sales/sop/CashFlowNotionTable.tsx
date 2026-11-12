@@ -1,5 +1,6 @@
 "use client";
 
+import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import React, { useState, useMemo } from "react";
 import {
   Ship,
@@ -7,7 +8,7 @@ import {
   DollarSign,
   Search,
   RotateCcw,
-  Sparkles,
+  SlidersHorizontal,
   ArrowLeft,
   ArrowRight,
   ChevronDown,
@@ -18,15 +19,15 @@ import {
   EyeOff,
   Layers,
   Landmark,
-  TrendingUp,
-  Plus,
-  Trash2,
   Pin,
   PinOff,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { BareButton, Button } from "@/components/ui/button";
+import { EmptyState } from "@/components/ui/empty-state";
 import { Input } from "@/components/ui/input";
+import { Checkbox } from "@/components/ui/checkbox";
+import { SegmentedControl } from "@/components/ui/segmented-control";
 import {
   Popover,
   PopoverContent,
@@ -64,10 +65,10 @@ const SQUIRCLE_PALETTES = [
   "bg-fuchsia-500",
   "bg-blue-600",
   "bg-green-600",
-  "bg-purple-600",
+  "bg-indigo-600",
   "bg-red-600",
   "bg-teal-500",
-  "bg-slate-800",
+  "bg-zinc-800",
   "bg-orange-500",
   "bg-pink-500",
 ];
@@ -97,7 +98,7 @@ function SpecialInflowPopover({
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
-        <button
+        <BareButton
           type="button"
           className="w-full h-full min-h-[35px] px-2 py-1 flex items-center justify-center gap-1.5 transition-all cursor-pointer select-none"
           title="Clique para lançar ou alterar Aporte / Empréstimo nesta semana"
@@ -105,7 +106,7 @@ function SpecialInflowPopover({
           {amount > 0 ? (
             <>
               {/* Dinheiro Evidente / Protagonista */}
-              <span className="whitespace-nowrap text-blue-950 dark:text-blue-100 font-mono text-[11.5px] font-bold tracking-tight">
+              <span className="whitespace-nowrap text-blue-950 dark:text-blue-100 font-mono text-xs font-semibold tracking-tight">
                 +{formatBrl(amount)}
               </span>
               {/* Etapa Secundário */}
@@ -116,16 +117,16 @@ function SpecialInflowPopover({
           ) : (
             <span className="text-zinc-300 hover:text-blue-600 font-normal">—</span>
           )}
-        </button>
+        </BareButton>
       </PopoverTrigger>
-      <PopoverContent align="center" className="w-64 p-3 text-xs shadow-xl rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900">
+      <PopoverContent align="center" className="w-64 p-3 text-xs shadow-xl rounded-xl border border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-[#131316]">
         <div className="space-y-2">
-          <div className="flex items-center justify-between border-b border-zinc-100 dark:border-zinc-800 pb-1.5">
+          <div className="flex items-center justify-between border-b border-zinc-200/70 dark:border-zinc-800/70 pb-1.5">
             <span className="font-semibold text-foreground text-xs flex items-center gap-1.5">
-              <Landmark className="w-3.5 h-3.5 text-blue-600" />
+              <Landmark className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
               Aporte ou Empréstimo
             </span>
-            <Badge variant="outline" className="text-[9px] font-mono">
+            <Badge variant="outline" size="xs" className="font-mono">
               {weekId}
             </Badge>
           </div>
@@ -135,7 +136,7 @@ function SpecialInflowPopover({
           </div>
 
           <div className="space-y-1 pt-1">
-            <label className="text-[10px] uppercase font-bold text-zinc-400">Valor em R$</label>
+            <label className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400">Valor (R$)</label>
             <Input
               type="number"
               value={val}
@@ -147,36 +148,36 @@ function SpecialInflowPopover({
 
           {/* Botões de preset rápido */}
           <div className="grid grid-cols-3 gap-1 pt-1">
-            <button
+            <BareButton
               type="button"
               onClick={() => { setVal("50000"); handleApply(50000); }}
-              className="px-1.5 py-1 text-[10px] bg-zinc-100 dark:bg-zinc-800 hover:bg-blue-50 dark:hover:bg-blue-950/40 rounded text-center cursor-pointer transition-colors"
+              className="px-1.5 py-1 text-[10px] font-mono bg-zinc-100 dark:bg-zinc-800 hover:bg-indigo-50 dark:hover:bg-indigo-950/40 rounded text-center cursor-pointer transition-colors"
             >
               +50k
-            </button>
-            <button
+            </BareButton>
+            <BareButton
               type="button"
               onClick={() => { setVal("150000"); handleApply(150000); }}
-              className="px-1.5 py-1 text-[10px] bg-zinc-100 dark:bg-zinc-800 hover:bg-blue-50 dark:hover:bg-blue-950/40 rounded text-center cursor-pointer transition-colors"
+              className="px-1.5 py-1 text-[10px] font-mono bg-zinc-100 dark:bg-zinc-800 hover:bg-indigo-50 dark:hover:bg-indigo-950/40 rounded text-center cursor-pointer transition-colors"
             >
               +150k
-            </button>
-            <button
+            </BareButton>
+            <BareButton
               type="button"
               onClick={() => { setVal("300000"); handleApply(300000); }}
-              className="px-1.5 py-1 text-[10px] bg-zinc-100 dark:bg-zinc-800 hover:bg-blue-50 dark:hover:bg-blue-950/40 rounded text-center cursor-pointer transition-colors"
+              className="px-1.5 py-1 text-[10px] font-mono bg-zinc-100 dark:bg-zinc-800 hover:bg-indigo-50 dark:hover:bg-indigo-950/40 rounded text-center cursor-pointer transition-colors"
             >
               +300k
-            </button>
+            </BareButton>
           </div>
 
-          <div className="pt-2 border-t border-zinc-100 dark:border-zinc-800 flex items-center justify-between gap-1.5">
+          <div className="pt-2 border-t border-zinc-200/70 dark:border-zinc-800/70 flex items-center justify-between gap-1.5">
             {amount > 0 && (
               <Button
                 variant="ghost"
                 size="sm"
                 onClick={() => { setVal(""); handleApply(0); }}
-                className="h-7 text-[10px] text-rose-600 hover:bg-rose-50 px-2 cursor-pointer"
+                className="h-7 text-[11px] text-rose-600 dark:text-rose-400 hover:bg-rose-500/10 px-2 cursor-pointer"
               >
                 Remover
               </Button>
@@ -184,7 +185,7 @@ function SpecialInflowPopover({
             <Button
               size="sm"
               onClick={() => handleApply(Number(val) || 0)}
-              className="h-7 text-[10px] bg-blue-600 hover:bg-blue-700 text-white ml-auto px-3 cursor-pointer"
+              className="ml-auto"
             >
               Salvar Aporte
             </Button>
@@ -192,70 +193,6 @@ function SpecialInflowPopover({
         </div>
       </PopoverContent>
     </Popover>
-  );
-}
-
-// Marcador/Checkbox minimalista idêntico à referência do Notion / Airtable
-interface NotionCheckboxProps {
-  checked: boolean;
-  indeterminate?: boolean;
-  onCheckedChange: (checked: boolean) => void;
-  "aria-label"?: string;
-  className?: string;
-}
-
-function NotionCheckbox({
-  checked,
-  indeterminate = false,
-  onCheckedChange,
-  "aria-label": ariaLabel,
-  className,
-}: NotionCheckboxProps) {
-  const isChecked = checked || indeterminate;
-
-  return (
-    <button
-      type="button"
-      role="checkbox"
-      aria-checked={indeterminate ? "mixed" : checked}
-      aria-label={ariaLabel}
-      onClick={(e) => {
-        e.stopPropagation();
-        onCheckedChange(!checked);
-      }}
-      className={cn(
-        "w-3.5 h-3.5 rounded-[3.5px] inline-flex items-center justify-center transition-all cursor-pointer select-none",
-        isChecked
-          ? "bg-blue-600 dark:bg-blue-500 border border-blue-600 dark:border-blue-500 text-white hover:bg-blue-700 dark:hover:bg-blue-600"
-          : "bg-white dark:bg-zinc-900 border border-zinc-300 dark:border-zinc-600 hover:border-zinc-400 dark:hover:border-zinc-500",
-        className
-      )}
-    >
-      {indeterminate ? (
-        <svg
-          viewBox="0 0 12 12"
-          fill="none"
-          className="w-2.5 h-2.5 text-white"
-          stroke="currentColor"
-          strokeWidth="2.5"
-          strokeLinecap="round"
-        >
-          <line x1="2.5" y1="6" x2="9.5" y2="6" />
-        </svg>
-      ) : checked ? (
-        <svg
-          viewBox="0 0 12 12"
-          fill="none"
-          className="w-2.5 h-2.5 text-white"
-          stroke="currentColor"
-          strokeWidth="2.5"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        >
-          <polyline points="2.5 6 4.8 8.5 9.5 3.5" />
-        </svg>
-      ) : null}
-    </button>
   );
 }
 
@@ -381,16 +318,16 @@ export function CashFlowNotionTable({
       return (
         <div className="flex items-center justify-between gap-2 w-full">
           <div className="flex items-center gap-2 min-w-0">
-            <div className="w-4 h-4 rounded-[4px] bg-zinc-800 text-white dark:bg-zinc-200 dark:text-zinc-900 flex items-center justify-center shrink-0 font-bold text-[10px]">
+            <div className="w-4 h-4 rounded-sm bg-zinc-800 text-white dark:bg-zinc-200 dark:text-zinc-900 flex items-center justify-center shrink-0 font-bold text-[10px]">
               =
             </div>
-            <span className="text-[12px] font-semibold text-zinc-900 dark:text-zinc-100 whitespace-nowrap">
+            <span className="text-xs font-semibold text-zinc-900 dark:text-zinc-100 whitespace-nowrap">
               Saldo Final de Caixa
             </span>
           </div>
-          <span className="text-[9px] px-1.5 py-0.5 rounded bg-zinc-200/80 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-300 font-normal shrink-0">
+          <Badge variant="secondary" size="xs" className="shrink-0">
             {granularity === "week_and_month" ? "Semanal" : "Mensal"}
-          </span>
+          </Badge>
         </div>
       );
     } else if (columnKey === "totalCost") {
@@ -453,191 +390,191 @@ export function CashFlowNotionTable({
   };
 
   // Renderizador unificado das linhas financeiras (Entradas, Saídas, Aportes, Saldo)
-  // Pode ser renderizado dentro de <thead> (fixado no topo) ou dentro de <tbody> (rolável)
+  // Pode ser renderizado dentro de <TableHeader> (fixado no topo) ou dentro de <TableBody> (rolável)
   const renderFinancialRows = (isPinned: boolean) => {
     const leftZIndex = isPinned ? "z-50" : "z-20";
     return (
       <React.Fragment key="financial-summary-rows">
         {/* 1.1 ENTRADAS DE DINHEIRO */}
-        <tr className="bg-white hover:bg-zinc-50/60 dark:bg-zinc-900 dark:hover:bg-zinc-800/40 transition-colors h-9">
-          <td className={cn("sticky left-0 bg-white dark:bg-zinc-900 px-2.5 py-1.5 text-center border-b border-r border-zinc-200 dark:border-zinc-800", leftZIndex)} />
-          <td className={cn("sticky left-9 bg-white dark:bg-zinc-900 px-3.5 py-1.5 border-b border-r border-zinc-200 dark:border-zinc-800 min-w-[260px]", leftZIndex)}>
+        <TableRow className="bg-white hover:bg-zinc-50/60 dark:bg-zinc-900 dark:hover:bg-zinc-800/40 transition-colors h-9">
+          <TableCell className={cn("sticky left-0 bg-white dark:bg-zinc-900 px-2.5 py-1.5 text-center border-b border-r border-zinc-200 dark:border-zinc-800", leftZIndex)} />
+          <TableCell className={cn("sticky left-9 bg-white dark:bg-zinc-900 px-3.5 py-1.5 border-b border-r border-zinc-200 dark:border-zinc-800 min-w-[260px]", leftZIndex)}>
             <div className="flex items-center gap-2">
-              <div className="w-4 h-4 rounded-[4px] bg-emerald-500 text-white flex items-center justify-center shrink-0">
+              <div className="w-4 h-4 rounded-sm bg-emerald-500 text-white flex items-center justify-center shrink-0">
                 <ArrowUpRight className="w-3 h-3" />
               </div>
               <span className="text-[13px] font-medium text-emerald-700 dark:text-emerald-400">
                 Entradas de dinheiro
               </span>
             </div>
-          </td>
+          </TableCell>
           {granularity === "week_and_month"
             ? monthsHierarchy.map((m) =>
                 m.weeks.map((w) => (
-                  <td
+                  <TableCell
                     key={`draw-${w.id}`}
                     className="px-2 py-1 text-right font-mono text-emerald-600 dark:text-emerald-400 border-b border-r border-zinc-200 dark:border-zinc-800 text-[11px] font-normal bg-white dark:bg-zinc-900"
                   >
                     +{formatBrl(w.marketplaceWithdrawals)}
-                  </td>
+                  </TableCell>
                 ))
               )
             : monthsHierarchy.map((m) => {
                 const monthSum = m.weeks.reduce((acc, w) => acc + w.marketplaceWithdrawals, 0);
                 return (
-                  <td
+                  <TableCell
                     key={`draw-m-${m.key}`}
                     className="px-3 py-1 text-right font-mono text-emerald-600 dark:text-emerald-400 border-b border-r border-zinc-200 dark:border-zinc-800 text-[11px] font-normal bg-white dark:bg-zinc-900"
                   >
                     +{formatBrl(monthSum)}
-                  </td>
+                  </TableCell>
                 );
               })}
-          <td className="px-3 py-1.5 text-right font-mono font-medium text-emerald-600 dark:text-emerald-400 border-b border-l border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 text-xs">
+          <TableCell className="px-3 py-1.5 text-right font-mono font-medium text-emerald-600 dark:text-emerald-400 border-b border-l border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 text-xs">
             +{formatBrl(displayedWeeks.reduce((acc, w) => acc + w.marketplaceWithdrawals, 0))}
-          </td>
-        </tr>
+          </TableCell>
+        </TableRow>
 
         {/* 1.2 SAÍDAS DE DINHEIRO */}
-        <tr className="bg-white hover:bg-zinc-50/60 dark:bg-zinc-900 dark:hover:bg-zinc-800/40 transition-colors h-9">
-          <td className={cn("sticky left-0 bg-white dark:bg-zinc-900 px-2.5 py-1.5 text-center border-b border-r border-zinc-200 dark:border-zinc-800", leftZIndex)} />
-          <td className={cn("sticky left-9 bg-white dark:bg-zinc-900 px-3.5 py-1.5 border-b border-r border-zinc-200 dark:border-zinc-800 min-w-[260px]", leftZIndex)}>
+        <TableRow className="bg-white hover:bg-zinc-50/60 dark:bg-zinc-900 dark:hover:bg-zinc-800/40 transition-colors h-9">
+          <TableCell className={cn("sticky left-0 bg-white dark:bg-zinc-900 px-2.5 py-1.5 text-center border-b border-r border-zinc-200 dark:border-zinc-800", leftZIndex)} />
+          <TableCell className={cn("sticky left-9 bg-white dark:bg-zinc-900 px-3.5 py-1.5 border-b border-r border-zinc-200 dark:border-zinc-800 min-w-[260px]", leftZIndex)}>
             <div className="flex items-center justify-between gap-2 w-full">
               <div className="flex items-center gap-2 min-w-0">
-                <div className="w-4 h-4 rounded-[4px] bg-rose-500 text-white flex items-center justify-center shrink-0">
+                <div className="w-4 h-4 rounded-sm bg-rose-500 text-white flex items-center justify-center shrink-0">
                   <ArrowDownRight className="w-3 h-3" />
                 </div>
                 <span className="text-[13px] font-medium text-rose-700 dark:text-rose-400 truncate">
                   Saídas de dinheiro
                 </span>
               </div>
-              <button
+              <BareButton
                 type="button"
                 onClick={() => setExpandOutflowDetails(!expandOutflowDetails)}
-                className="text-[9px] text-zinc-400 hover:text-zinc-600 dark:hover:text-zinc-300 flex items-center gap-0.5 cursor-pointer"
+                className="text-[10px] text-zinc-400 hover:text-zinc-600 dark:hover:text-zinc-300 flex items-center gap-0.5 cursor-pointer"
                 title="Ver detalhamento de Contêineres e Despesas Operacionais"
               >
                 <span>{expandOutflowDetails ? "Ocultar" : "Detalhes"}</span>
                 <ChevronDown className={cn("w-2.5 h-2.5 transition-transform", expandOutflowDetails && "rotate-180")} />
-              </button>
+              </BareButton>
             </div>
-          </td>
+          </TableCell>
           {granularity === "week_and_month"
             ? monthsHierarchy.map((m) =>
                 m.weeks.map((w) => {
                   const totalOutflows = w.containerOutflows + w.operatingExpenses;
                   return (
-                    <td
+                    <TableCell
                       key={`exp-${w.id}`}
                       className="px-2 py-1 text-right font-mono text-rose-600 dark:text-rose-400 border-b border-r border-zinc-200 dark:border-zinc-800 text-[11px] font-normal bg-white dark:bg-zinc-900"
                     >
                       -{formatBrl(totalOutflows)}
-                    </td>
+                    </TableCell>
                   );
                 })
               )
             : monthsHierarchy.map((m) => {
                 const monthOutflows = m.weeks.reduce((acc, w) => acc + w.containerOutflows + w.operatingExpenses, 0);
                 return (
-                  <td
+                  <TableCell
                     key={`exp-m-${m.key}`}
                     className="px-3 py-1 text-right font-mono text-rose-600 dark:text-rose-400 border-b border-r border-zinc-200 dark:border-zinc-800 text-[11px] font-normal bg-white dark:bg-zinc-900"
                   >
                     -{formatBrl(monthOutflows)}
-                  </td>
+                  </TableCell>
                 );
               })}
-          <td className="px-3 py-1.5 text-right font-mono font-medium text-rose-600 dark:text-rose-400 border-b border-l border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 text-xs">
+          <TableCell className="px-3 py-1.5 text-right font-mono font-medium text-rose-600 dark:text-rose-400 border-b border-l border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 text-xs">
             -{formatBrl(displayedWeeks.reduce((acc, w) => acc + w.containerOutflows + w.operatingExpenses, 0))}
-          </td>
-        </tr>
+          </TableCell>
+        </TableRow>
 
         {/* 1.2.1 SUB-LINHAS QUANDO DETALHES ESTIVER EXPANDIDO */}
         {expandOutflowDetails && (
           <>
-            <tr className="bg-zinc-50 dark:bg-zinc-900 text-[11px]">
-              <td className={cn("sticky left-0 bg-zinc-50 dark:bg-zinc-900 border-b border-r border-zinc-200 dark:border-zinc-800", leftZIndex)} />
-              <td className={cn("sticky left-9 bg-zinc-50 dark:bg-zinc-900 pl-8 pr-3.5 py-1 text-zinc-500 dark:text-zinc-400 border-b border-r border-zinc-200 dark:border-zinc-800 text-[11px]", leftZIndex)}>
+            <TableRow className="bg-zinc-50 dark:bg-zinc-900 text-[11px]">
+              <TableCell className={cn("sticky left-0 bg-zinc-50 dark:bg-zinc-900 border-b border-r border-zinc-200 dark:border-zinc-800", leftZIndex)} />
+              <TableCell className={cn("sticky left-9 bg-zinc-50 dark:bg-zinc-900 pl-8 pr-3.5 py-1 text-zinc-500 dark:text-zinc-400 border-b border-r border-zinc-200 dark:border-zinc-800 text-[11px]", leftZIndex)}>
                 <span>↳ Desembolsos Contêineres</span>
-              </td>
+              </TableCell>
               {granularity === "week_and_month"
                 ? monthsHierarchy.map((m) =>
                     m.weeks.map((w) => (
-                      <td
+                      <TableCell
                         key={`sub-cont-${w.id}`}
-                        className="px-2 py-0.5 text-right font-mono text-purple-600 dark:text-purple-400 border-b border-r border-zinc-200 dark:border-zinc-800 text-[10px] bg-zinc-50 dark:bg-zinc-900"
+                        className="px-2 py-0.5 text-right font-mono text-indigo-600 dark:text-indigo-400 border-b border-r border-zinc-200 dark:border-zinc-800 text-[10px] bg-zinc-50 dark:bg-zinc-900"
                       >
                         {w.containerOutflows > 0 ? `-${formatBrl(w.containerOutflows)}` : "—"}
-                      </td>
+                      </TableCell>
                     ))
                   )
                 : monthsHierarchy.map((m) => {
                     const sumCont = m.weeks.reduce((acc, w) => acc + w.containerOutflows, 0);
                     return (
-                      <td
+                      <TableCell
                         key={`sub-cont-m-${m.key}`}
-                        className="px-3 py-0.5 text-right font-mono text-purple-600 dark:text-purple-400 border-b border-r border-zinc-200 dark:border-zinc-800 text-[10px] bg-zinc-50 dark:bg-zinc-900"
+                        className="px-3 py-0.5 text-right font-mono text-indigo-600 dark:text-indigo-400 border-b border-r border-zinc-200 dark:border-zinc-800 text-[10px] bg-zinc-50 dark:bg-zinc-900"
                       >
                         {sumCont > 0 ? `-${formatBrl(sumCont)}` : "—"}
-                      </td>
+                      </TableCell>
                     );
                   })}
-              <td className="px-3 py-0.5 text-right font-mono text-purple-600 dark:text-purple-400 border-b border-l border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-900 text-[10px]">
+              <TableCell className="px-3 py-0.5 text-right font-mono text-indigo-600 dark:text-indigo-400 border-b border-l border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-900 text-[10px]">
                 -{formatBrl(displayedWeeks.reduce((acc, w) => acc + w.containerOutflows, 0))}
-              </td>
-            </tr>
+              </TableCell>
+            </TableRow>
 
-            <tr className="bg-zinc-50 dark:bg-zinc-900 text-[11px]">
-              <td className={cn("sticky left-0 bg-zinc-50 dark:bg-zinc-900 border-b border-r border-zinc-200 dark:border-zinc-800", leftZIndex)} />
-              <td className={cn("sticky left-9 bg-zinc-50 dark:bg-zinc-900 pl-8 pr-3.5 py-1 text-zinc-500 dark:text-zinc-400 border-b border-r border-zinc-200 dark:border-zinc-800 text-[11px]", leftZIndex)}>
+            <TableRow className="bg-zinc-50 dark:bg-zinc-900 text-[11px]">
+              <TableCell className={cn("sticky left-0 bg-zinc-50 dark:bg-zinc-900 border-b border-r border-zinc-200 dark:border-zinc-800", leftZIndex)} />
+              <TableCell className={cn("sticky left-9 bg-zinc-50 dark:bg-zinc-900 pl-8 pr-3.5 py-1 text-zinc-500 dark:text-zinc-400 border-b border-r border-zinc-200 dark:border-zinc-800 text-[11px]", leftZIndex)}>
                 <span>↳ Despesas Operacionais</span>
-              </td>
+              </TableCell>
               {granularity === "week_and_month"
                 ? monthsHierarchy.map((m) =>
                     m.weeks.map((w) => (
-                      <td
+                      <TableCell
                         key={`sub-op-${w.id}`}
                         className="px-2 py-0.5 text-right font-mono text-zinc-500 dark:text-zinc-400 border-b border-r border-zinc-200 dark:border-zinc-800 text-[10px] bg-zinc-50 dark:bg-zinc-900"
                       >
                         -{formatBrl(w.operatingExpenses)}
-                      </td>
+                      </TableCell>
                     ))
                   )
                 : monthsHierarchy.map((m) => {
                     const sumOp = m.weeks.reduce((acc, w) => acc + w.operatingExpenses, 0);
                     return (
-                      <td
+                      <TableCell
                         key={`sub-op-m-${m.key}`}
                         className="px-3 py-0.5 text-right font-mono text-zinc-500 dark:text-zinc-400 border-b border-r border-zinc-200 dark:border-zinc-800 text-[10px] bg-zinc-50 dark:bg-zinc-900"
                       >
                         -{formatBrl(sumOp)}
-                      </td>
+                      </TableCell>
                     );
                   })}
-              <td className="px-3 py-0.5 text-right font-mono text-zinc-500 dark:text-zinc-400 border-b border-l border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-900 text-[10px]">
+              <TableCell className="px-3 py-0.5 text-right font-mono text-zinc-500 dark:text-zinc-400 border-b border-l border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-900 text-[10px]">
                 -{formatBrl(displayedWeeks.reduce((acc, w) => acc + w.operatingExpenses, 0))}
-              </td>
-            </tr>
+              </TableCell>
+            </TableRow>
           </>
         )}
 
         {/* 1.3 APORTES E EMPRÉSTIMOS */}
-        <tr className="bg-white hover:bg-zinc-50/60 dark:bg-zinc-900 dark:hover:bg-zinc-800/40 transition-colors h-9">
-          <td className={cn("sticky left-0 bg-white dark:bg-zinc-900 px-2.5 py-1.5 text-center border-b border-r border-zinc-200 dark:border-zinc-800", leftZIndex)} />
-          <td className={cn("sticky left-9 bg-white dark:bg-zinc-900 px-3.5 py-1.5 border-b border-r border-zinc-200 dark:border-zinc-800 min-w-[260px]", leftZIndex)}>
+        <TableRow className="bg-white hover:bg-zinc-50/60 dark:bg-zinc-900 dark:hover:bg-zinc-800/40 transition-colors h-9">
+          <TableCell className={cn("sticky left-0 bg-white dark:bg-zinc-900 px-2.5 py-1.5 text-center border-b border-r border-zinc-200 dark:border-zinc-800", leftZIndex)} />
+          <TableCell className={cn("sticky left-9 bg-white dark:bg-zinc-900 px-3.5 py-1.5 border-b border-r border-zinc-200 dark:border-zinc-800 min-w-[260px]", leftZIndex)}>
             <div className="flex items-center gap-2">
-              <div className="w-4 h-4 rounded-[4px] bg-blue-500 text-white flex items-center justify-center shrink-0">
+              <div className="w-4 h-4 rounded-sm bg-blue-500 text-white flex items-center justify-center shrink-0">
                 <Landmark className="w-3 h-3" />
               </div>
               <span className="text-[13px] font-medium text-blue-700 dark:text-blue-400">
                 Aportes e empréstimos
               </span>
             </div>
-          </td>
+          </TableCell>
           {granularity === "week_and_month"
             ? monthsHierarchy.map((m) =>
                 m.weeks.map((w) => (
-                  <td
+                  <TableCell
                     key={`aport-${w.id}`}
                     className={cn(
                       "p-0 text-center transition-colors relative",
@@ -652,13 +589,13 @@ export function CashFlowNotionTable({
                       onSave={onUpdateSpecialInflow}
                       formatBrl={formatBrl}
                     />
-                  </td>
+                  </TableCell>
                 ))
               )
             : monthsHierarchy.map((m) => {
                 const monthAporte = m.weeks.reduce((acc, w) => acc + w.specialInflows, 0);
                 return (
-                  <td
+                  <TableCell
                     key={`aport-m-${m.key}`}
                     className={cn(
                       "p-0 text-center transition-colors relative",
@@ -669,7 +606,7 @@ export function CashFlowNotionTable({
                   >
                     {monthAporte > 0 ? (
                       <div className="w-full h-full min-h-[35px] px-2 py-1 flex items-center justify-center gap-1.5">
-                        <span className="whitespace-nowrap text-blue-950 dark:text-blue-100 font-mono text-[11.5px] font-bold tracking-tight">
+                        <span className="whitespace-nowrap text-blue-950 dark:text-blue-100 font-mono text-xs font-semibold tracking-tight">
                           +{formatBrl(monthAporte)}
                         </span>
                         <span className="whitespace-nowrap text-blue-800/75 dark:text-blue-300/75 text-[10px] font-normal">
@@ -679,42 +616,42 @@ export function CashFlowNotionTable({
                     ) : (
                       "—"
                     )}
-                  </td>
+                  </TableCell>
                 );
               })}
-          <td className="px-3 py-1.5 text-right font-mono font-medium text-blue-600 dark:text-blue-400 border-b border-l border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 text-xs">
+          <TableCell className="px-3 py-1.5 text-right font-mono font-medium text-blue-600 dark:text-blue-400 border-b border-l border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 text-xs">
             +{formatBrl(displayedWeeks.reduce((acc, w) => acc + w.specialInflows, 0))}
-          </td>
-        </tr>
+          </TableCell>
+        </TableRow>
 
         {/* 1.4 SALDO DE CAIXA */}
-        <tr className="bg-zinc-50 dark:bg-zinc-900 transition-colors h-9">
-          <td className={cn("sticky left-0 bg-zinc-50 dark:bg-zinc-900 px-2.5 py-1.5 text-center border-b-2 border-zinc-300 dark:border-zinc-700 border-r border-zinc-200 dark:border-zinc-800", leftZIndex)} />
-          <td className={cn("sticky left-9 bg-zinc-50 dark:bg-zinc-900 px-3.5 py-1.5 border-b-2 border-zinc-300 dark:border-zinc-700 border-r border-zinc-200 dark:border-zinc-800 min-w-[260px]", leftZIndex)}>
+        <TableRow className="bg-zinc-50 dark:bg-zinc-900 transition-colors h-9">
+          <TableCell className={cn("sticky left-0 bg-zinc-50 dark:bg-zinc-900 px-2.5 py-1.5 text-center border-b border-r border-zinc-200/80 dark:border-zinc-800/80", leftZIndex)} />
+          <TableCell className={cn("sticky left-9 bg-zinc-50 dark:bg-zinc-900 px-3.5 py-1.5 border-b border-r border-zinc-200/80 dark:border-zinc-800/80 min-w-[260px]", leftZIndex)}>
             <div className="flex items-center justify-between gap-2 w-full">
               <div className="flex items-center gap-2">
-                <div className="w-4 h-4 rounded-[4px] bg-zinc-800 text-white dark:bg-zinc-200 dark:text-zinc-900 flex items-center justify-center shrink-0 font-bold text-[10px]">
+                <div className="w-4 h-4 rounded-sm bg-zinc-800 text-white dark:bg-zinc-200 dark:text-zinc-900 flex items-center justify-center shrink-0 font-bold text-[10px]">
                   =
                 </div>
                 <span className="text-[13px] font-medium text-zinc-900 dark:text-zinc-100">
                   Saldo de Caixa
                 </span>
               </div>
-              <span className="text-[9px] px-1 py-0.2 rounded bg-zinc-200 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-300 font-normal">
+              <Badge variant="secondary" size="xs">
                 {granularity === "week_and_month" ? "Semanal" : "Mensal"}
-              </span>
+              </Badge>
             </div>
-          </td>
+          </TableCell>
           {granularity === "week_and_month"
             ? monthsHierarchy.map((m) =>
                 m.weeks.map((w) => {
                   const isNeg = w.finalBalance < 0;
                   const isLow = w.finalBalance >= 0 && w.finalBalance < 150000;
                   return (
-                    <td
+                    <TableCell
                       key={`bal-${w.id}`}
                       className={cn(
-                        "px-2 py-1.5 text-right font-mono border-b-2 border-zinc-300 dark:border-zinc-700 border-r border-zinc-200 dark:border-zinc-800 text-[11px] bg-zinc-50 dark:bg-zinc-900",
+                        "px-2 py-1.5 text-right font-mono border-b border-r border-zinc-200/80 dark:border-zinc-800/80 text-[11px] bg-zinc-50 dark:bg-zinc-900",
                         isNeg
                           ? "text-rose-600 font-medium"
                           : isLow
@@ -726,7 +663,7 @@ export function CashFlowNotionTable({
                         {isNeg && <AlertTriangle className="w-2.5 h-2.5 text-rose-600 shrink-0" />}
                         <span>{formatBrl(w.finalBalance)}</span>
                       </div>
-                    </td>
+                    </TableCell>
                   );
                 })
               )
@@ -736,10 +673,10 @@ export function CashFlowNotionTable({
                 const isNeg = bal < 0;
                 const isLow = bal >= 0 && bal < 150000;
                 return (
-                  <td
+                  <TableCell
                     key={`bal-m-${m.key}`}
                     className={cn(
-                      "px-3 py-1.5 text-right font-mono border-b-2 border-zinc-300 dark:border-zinc-700 border-r border-zinc-200 dark:border-zinc-800 text-[11px] bg-zinc-50 dark:bg-zinc-900",
+                      "px-3 py-1.5 text-right font-mono border-b border-r border-zinc-200/80 dark:border-zinc-800/80 text-[11px] bg-zinc-50 dark:bg-zinc-900",
                       isNeg
                         ? "text-rose-600 font-medium"
                         : isLow
@@ -748,15 +685,15 @@ export function CashFlowNotionTable({
                     )}
                   >
                     {formatBrl(bal)}
-                  </td>
+                  </TableCell>
                 );
               })}
-          <td className="px-3 py-1.5 text-right font-mono font-medium text-zinc-900 dark:text-zinc-100 border-b-2 border-zinc-300 dark:border-zinc-700 border-l border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-900 text-xs">
+          <TableCell className="px-3 py-1.5 text-right font-mono font-medium text-zinc-900 dark:text-zinc-100 border-b border-l border-zinc-200/80 dark:border-zinc-800/80 bg-zinc-50 dark:bg-zinc-900 text-xs">
             {displayedWeeks.length > 0
               ? formatBrl(displayedWeeks[displayedWeeks.length - 1].finalBalance)
               : "—"}
-          </td>
-        </tr>
+          </TableCell>
+        </TableRow>
       </React.Fragment>
     );
   };
@@ -765,24 +702,24 @@ export function CashFlowNotionTable({
     <section aria-label="Fluxo de caixa e contêineres" className="w-full font-sans">
       <div
         data-slot="sop-cashflow-table"
-        className="overflow-hidden rounded-lg border border-border bg-card"
+        className="overflow-hidden rounded-xl border border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-[#131316] shadow-xs"
       >
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border bg-muted/20 px-4 py-3 sm:px-6 sm:py-4">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-zinc-200/80 dark:border-zinc-800/80 bg-zinc-50/50 dark:bg-zinc-900/30 px-4 py-3 sm:px-6 sm:py-4">
           <div className="min-w-0">
-            <h2 className="text-sm font-semibold tracking-tight text-foreground">Cronograma de Caixa</h2>
-            <p className="mt-0.5 text-[11px] text-muted-foreground">Fluxo semanal de caixa e pagamentos de contêineres.</p>
+            <h2 className="text-sm font-semibold tracking-tight text-zinc-950 dark:text-zinc-50">Cronograma de Caixa</h2>
+            <p className="mt-0.5 text-[11px] text-zinc-500 dark:text-zinc-400">Fluxo semanal de caixa e pagamentos de contêineres.</p>
           </div>
 
           <div className="flex shrink-0 items-center gap-2">
             {selectedIds.size > 0 && (
-              <div className="flex items-center gap-2 rounded-md border border-border bg-card px-2.5 py-1 text-xs text-foreground animate-in fade-in">
+              <div className="flex items-center gap-2 rounded-lg border border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-[#18181b] px-2.5 py-1 text-xs text-foreground animate-in fade-in">
                 <span>{selectedIds.size} selecionado(s)</span>
-                <button
+                <BareButton
                   onClick={() => setSelectedIds(new Set())}
                   className="ml-1 text-[11px] underline opacity-70 hover:opacity-100 cursor-pointer"
                 >
                   Desmarcar
-                </button>
+                </BareButton>
               </div>
             )}
 
@@ -790,7 +727,6 @@ export function CashFlowNotionTable({
               variant="outline"
               size="sm"
               onClick={onResetSchedule}
-              className="h-8 gap-1.5 rounded-md border-border bg-card text-xs font-normal text-muted-foreground shadow-none cursor-pointer hover:text-foreground"
               title="Restaurar o cronograma original da planilha"
             >
               <RotateCcw className="w-3.5 h-3.5" />
@@ -799,9 +735,9 @@ export function CashFlowNotionTable({
           </div>
         </div>
 
-        {/* ── 1. BARRA DE CONTROLE SUPERIOR (NOTION DATABASE VIEW STYLE) ── */}
-        <div className="flex flex-wrap items-center gap-2.5 border-b border-border bg-card px-4 py-3 sm:px-6 sm:py-4">
-        <div className="flex items-center gap-2 flex-wrap">
+        {/* ── 1. BARRA DE CONTROLE SUPERIOR ── */}
+        <div className="flex flex-wrap items-center gap-2.5 border-b border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-[#131316] px-4 py-3 sm:px-6 sm:py-4">
+        <div className="flex items-center gap-2.5 flex-wrap">
           {/* Busca textual */}
           <div className="relative w-64">
             <Search className="w-3.5 h-3.5 absolute left-2.5 top-1/2 -translate-y-1/2 text-zinc-400" />
@@ -809,81 +745,34 @@ export function CashFlowNotionTable({
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
               placeholder="Buscar contêiner, código, SKU..."
-              className="h-8 pl-8 text-xs bg-card border-border rounded-md shadow-none placeholder:text-muted-foreground"
+              className="h-8 pl-8 text-xs bg-white dark:bg-[#131316] border-zinc-200/80 dark:border-zinc-800/80 rounded-lg shadow-none placeholder:text-zinc-400 dark:placeholder:text-zinc-500"
             />
           </div>
 
           {/* Granularidade: Semana & Mês vs Mês Consolidado */}
-          <div className="flex h-8 items-center rounded-lg border border-border bg-muted/40 p-1 text-xs">
-            <button
-              type="button"
-              onClick={() => setGranularity("week_and_month")}
-              className={cn(
-                "h-full px-2.5 rounded-md text-xs font-normal transition-all cursor-pointer flex items-center gap-1.5",
-                granularity === "week_and_month"
-                  ? "bg-card text-foreground font-medium"
-                  : "text-muted-foreground hover:text-foreground"
-              )}
-              title="Cabeçalho duplo com Meses no topo e Semanas embaixo"
-            >
-              <Calendar className="w-3.5 h-3.5 text-zinc-400" />
-              <span>Por Semana e Mês</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => setGranularity("month_only")}
-              className={cn(
-                "h-full px-2.5 rounded-md text-xs font-normal transition-all cursor-pointer flex items-center gap-1.5",
-                granularity === "month_only"
-                  ? "bg-card text-foreground font-medium"
-                  : "text-muted-foreground hover:text-foreground"
-              )}
-              title="Consolidado apenas por Mês"
-            >
-              <Layers className="w-3.5 h-3.5 text-zinc-400" />
-              <span>Consolidado por Mês</span>
-            </button>
-          </div>
+          <SegmentedControl
+            size="sm"
+            layoutId="cashflow-granularity"
+            value={granularity}
+            onChange={(val) => setGranularity(val as "week_and_month" | "month_only")}
+            items={[
+              { id: "week_and_month", label: "Por Semana e Mês", icon: Calendar },
+              { id: "month_only", label: "Consolidado por Mês", icon: Layers },
+            ]}
+          />
 
           {/* Filtro de Período / Ano */}
-          <div className="flex h-8 items-center rounded-lg border border-border bg-muted/40 p-1 text-xs">
-            <button
-              type="button"
-              onClick={() => setYearFilter("2026")}
-              className={cn(
-                "h-full px-2.5 rounded-md text-xs font-normal transition-all cursor-pointer flex items-center justify-center",
-                yearFilter === "2026"
-                  ? "bg-card text-foreground font-medium"
-                  : "text-muted-foreground hover:text-foreground"
-              )}
-            >
-              2026 (7m)
-            </button>
-            <button
-              type="button"
-              onClick={() => setYearFilter("2027")}
-              className={cn(
-                "h-full px-2.5 rounded-md text-xs font-normal transition-all cursor-pointer flex items-center justify-center",
-                yearFilter === "2027"
-                  ? "bg-card text-foreground font-medium"
-                  : "text-muted-foreground hover:text-foreground"
-              )}
-            >
-              2027 (12m)
-            </button>
-            <button
-              type="button"
-              onClick={() => setYearFilter("all")}
-              className={cn(
-                "h-full px-2.5 rounded-md text-xs font-normal transition-all cursor-pointer flex items-center justify-center",
-                yearFilter === "all"
-                  ? "bg-card text-foreground font-medium"
-                  : "text-muted-foreground hover:text-foreground"
-              )}
-            >
-              Todos (19m)
-            </button>
-          </div>
+          <SegmentedControl
+            size="sm"
+            layoutId="cashflow-year-filter"
+            value={yearFilter}
+            onChange={(val) => setYearFilter(val as "all" | "2026" | "2027")}
+            items={[
+              { id: "2026", label: "2026 (7m)" },
+              { id: "2027", label: "2027 (12m)" },
+              { id: "all", label: "Todos (19m)" },
+            ]}
+          />
 
           {/* Toggle de Linhas Financeiras */}
           <Button
@@ -891,14 +780,13 @@ export function CashFlowNotionTable({
             size="sm"
             onClick={() => setShowFinancialRows(!showFinancialRows)}
             className={cn(
-              "h-8 text-xs gap-1.5 border-border cursor-pointer transition-colors rounded-md shadow-none font-normal",
               showFinancialRows
-                ? "bg-muted/60 text-foreground"
-                : "bg-card text-muted-foreground"
+                ? "bg-zinc-100/80 dark:bg-zinc-800/80 text-foreground"
+                : "text-muted-foreground"
             )}
             title="Alternar exibição de Entradas, Saídas, Aportes e Saldo de Caixa"
           >
-            {showFinancialRows ? <Eye className="w-3.5 h-3.5 text-zinc-500" /> : <EyeOff className="w-3.5 h-3.5 text-zinc-400" />}
+            {showFinancialRows ? <Eye className="w-3.5 h-3.5" /> : <EyeOff className="w-3.5 h-3.5" />}
             <span>{showFinancialRows ? "Linhas Financeiras" : "Ocultar Financeiro"}</span>
           </Button>
 
@@ -909,17 +797,16 @@ export function CashFlowNotionTable({
               size="sm"
               onClick={() => setPinFinancialRows(!pinFinancialRows)}
               className={cn(
-              "h-8 text-xs gap-1.5 border-border cursor-pointer transition-colors rounded-md shadow-none font-normal",
                 pinFinancialRows
-                  ? "bg-muted text-foreground font-medium"
-                  : "bg-card text-muted-foreground"
+                  ? "bg-zinc-100/80 dark:bg-zinc-800/80 text-foreground font-medium"
+                  : "text-muted-foreground"
               )}
               title={pinFinancialRows ? "Desafixar linhas financeiras do topo" : "Fixar linhas financeiras no topo da tabela"}
             >
               {pinFinancialRows ? (
-                <Pin className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400 fill-blue-600/20" />
+                <Pin className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400 fill-indigo-600/20" />
               ) : (
-                <PinOff className="w-3.5 h-3.5 text-zinc-400" />
+                <PinOff className="w-3.5 h-3.5" />
               )}
               <span>{pinFinancialRows ? "Financeiro Fixo" : "Fixar Financeiro"}</span>
             </Button>
@@ -928,122 +815,125 @@ export function CashFlowNotionTable({
 
       </div>
 
-      {/* ── 2. A TABELA NOTION DATABASE: LIMPA, BRANCA, BORDAS SUTIS ── */}
+      {/* ── 2. TABELA DE CAIXA MOLEUI ── */}
         <div className="overflow-auto select-none max-h-[calc(100dvh-304px)]">
-          <table className="w-full text-left border-separate border-spacing-0 text-xs">
-            {/* CABEÇALHO PURAMENTE NOTION: BRANCO, BORDAS SUTIS, SEM FAIXAS COLORIDAS */}
-            <thead className="sticky top-0 z-40 bg-white dark:bg-zinc-900 text-zinc-500 dark:text-zinc-400 font-normal text-xs">
+          <Table className="w-full text-left border-separate border-spacing-0 text-xs">
+            {/* CABEÇALHO MOLEUI */}
+            <TableHeader className="sticky top-0 z-40 bg-zinc-50 dark:bg-zinc-900 text-zinc-500 dark:text-zinc-400 font-medium text-[11px]">
               {/* LINHA 1 DO CABEÇALHO: MÊS (COLSPAN) */}
-              <tr className="bg-white dark:bg-zinc-900">
+              <TableRow className="bg-zinc-50 dark:bg-zinc-900">
                 {/* 1. SELETOR (ROWSPAN) */}
-                <th
+                <TableHead
                   rowSpan={granularity === "week_and_month" ? 2 : 1}
-                  className="sticky left-0 z-50 bg-white dark:bg-zinc-900 w-9 px-2.5 py-2 text-center border-b border-r border-zinc-200 dark:border-zinc-800 align-middle"
+                  className="sticky left-0 z-50 bg-zinc-50 dark:bg-zinc-900 w-9 px-2.5 py-2 text-center border-b border-r border-zinc-200/80 dark:border-zinc-800/80 align-middle"
                 >
                   <div className="flex items-center justify-center">
-                    <NotionCheckbox
-                      checked={isAllSelected}
-                      indeterminate={isIndeterminate}
-                      onCheckedChange={toggleSelectAll}
+                    <Checkbox
+                      size="sm"
+                      checked={isIndeterminate ? "indeterminate" : isAllSelected}
+                      onClick={(event) => event.stopPropagation()}
+                      onCheckedChange={() => toggleSelectAll()}
                       aria-label="Selecionar todos os contêineres"
                     />
                   </div>
-                </th>
+                </TableHead>
 
                 {/* 2. CONTÊINER (ROWSPAN) */}
-                <th
+                <TableHead
                   rowSpan={granularity === "week_and_month" ? 2 : 1}
-                  className="sticky left-9 z-50 bg-white dark:bg-zinc-900 px-3.5 py-2 border-b border-r border-zinc-200 dark:border-zinc-800 min-w-[260px] align-middle font-normal text-zinc-500 dark:text-zinc-400 text-xs"
+                  className="sticky left-9 z-50 bg-zinc-50 dark:bg-zinc-900 px-3.5 py-2 border-b border-r border-zinc-200/80 dark:border-zinc-800/80 min-w-[260px] align-middle font-medium text-zinc-500 dark:text-zinc-400 text-[11px]"
                 >
                   <div className="flex items-center gap-1.5">
                     <Ship className="w-3.5 h-3.5 text-zinc-400 shrink-0" />
                     <span>Contêiner</span>
                   </div>
-                </th>
+                </TableHead>
 
                 {/* 4. MESES NO TOPO (COLSPAN COM AS SEMANAS) */}
                 {monthsHierarchy.map((m) => {
                   const colSpan = granularity === "week_and_month" ? m.weeks.length : 1;
                   return (
-                    <th
+                    <TableHead
                       key={`header-month-${m.key}`}
                       colSpan={colSpan}
-                      className="px-3 py-1.5 text-center border-b border-r border-zinc-200 dark:border-zinc-800 font-normal text-xs text-zinc-600 dark:text-zinc-300 bg-white dark:bg-zinc-900"
+                      className="px-3 py-1.5 text-center border-b border-r border-zinc-200/80 dark:border-zinc-800/80 font-medium text-[11px] text-zinc-600 dark:text-zinc-300 bg-zinc-50 dark:bg-zinc-900"
                     >
                       <div className="flex items-center justify-center gap-1.5">
                         <Calendar className="w-3.5 h-3.5 text-zinc-400 shrink-0" />
                         <span>{m.label}</span>
                         {m.isRealized && (
-                          <span className="text-[9px] px-1 py-0.2 rounded bg-zinc-100 dark:bg-zinc-800 text-zinc-400 font-normal">
+                          <Badge variant="secondary" size="xs">
                             Realizado
-                          </span>
+                          </Badge>
                         )}
                       </div>
-                    </th>
+                    </TableHead>
                   );
                 })}
 
                 {/* 5. TOTAL CONTÊINER (ROWSPAN) */}
-                <th
+                <TableHead
                   rowSpan={granularity === "week_and_month" ? 2 : 1}
-                  className="px-3.5 py-2 text-right min-w-[130px] border-b border-l border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 align-middle font-normal text-zinc-500 dark:text-zinc-400 text-xs"
+                  className="px-3.5 py-2 text-right min-w-[130px] border-b border-l border-zinc-200/80 dark:border-zinc-800/80 bg-zinc-50 dark:bg-zinc-900 align-middle font-medium text-zinc-500 dark:text-zinc-400 text-[11px]"
                 >
                   <div className="flex items-center justify-end gap-1.5">
                     <DollarSign className="w-3.5 h-3.5 text-zinc-400 shrink-0" />
                     <span>Total</span>
                   </div>
-                </th>
-              </tr>
+                </TableHead>
+              </TableRow>
 
               {/* LINHA 2 DO CABEÇALHO: AS SEMANAS SOB CADA MÊS */}
               {granularity === "week_and_month" && (
-                <tr className="bg-white dark:bg-zinc-900 text-[11px]">
+                <TableRow className="bg-zinc-50 dark:bg-zinc-900 text-[11px]">
                   {monthsHierarchy.map((m) =>
                     m.weeks.map((w) => (
-                      <th
+                      <TableHead
                         key={`header-week-${w.id}`}
-                        className="px-2 py-1.5 text-center font-normal border-b border-r border-zinc-200 dark:border-zinc-800 min-w-[135px] text-zinc-500 dark:text-zinc-400 bg-white dark:bg-zinc-900"
+                        className="px-2 py-1.5 text-center font-normal border-b border-r border-zinc-200/80 dark:border-zinc-800/80 min-w-[135px] text-zinc-500 dark:text-zinc-400 bg-zinc-50 dark:bg-zinc-900"
                       >
                         <div className="flex items-center justify-center gap-1">
                           <span className="font-normal text-zinc-600 dark:text-zinc-300">{w.weekLabel.split("(")[0].trim()}</span>
                           <span className="text-[10px] text-zinc-400 font-normal">({w.displayDate})</span>
                         </div>
-                      </th>
+                      </TableHead>
                     ))
                   )}
-                </tr>
+                </TableRow>
               )}
 
-              {/* ── LINHAS FINANCEIRAS FIXADAS (PINNED) DENTRO DO <thead> ── */}
+              {/* ── LINHAS FINANCEIRAS FIXADAS (PINNED) DENTRO DO <TableHeader> ── */}
               {showFinancialRows && pinFinancialRows && renderFinancialRows(true)}
-            </thead>
+            </TableHeader>
 
             {/* CORPO DA TABELA: CONTÊINERES (+ LINHAS FINANCEIRAS QUANDO NÃO FIXADAS) */}
-            <tbody className="font-sans">
+            <TableBody className="font-sans">
               {/* ── 1. LINHAS FINANCEIRAS NÃO-FIXADAS (ROLÁVEIS) ── */}
               {showFinancialRows && !pinFinancialRows && renderFinancialRows(false)}
 
-              {/* ── 2. OS CONTÊINERES COM TRANCHES EM PÍLULAS HORIZONTAIS ESTILO NOTION ── */}
+              {/* ── 2. OS CONTÊINERES COM TRANCHES EM PÍLULAS HORIZONTAIS ── */}
               {filteredContainers.length === 0 ? (
-                <tr>
-                  <td
+                <TableRow>
+                  <TableCell
                     colSpan={displayedWeeks.length + 3}
-                    className="px-4 py-12 text-center text-zinc-400 border-b border-zinc-200 dark:border-zinc-800"
+                    className="p-0 border-b border-zinc-200/80 dark:border-zinc-800/80"
                   >
-                    <div className="flex flex-col items-center justify-center gap-2">
-                      <Ship className="w-6 h-6 text-zinc-300" />
-                      <p className="font-normal">Nenhum contêiner encontrado com os filtros.</p>
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        onClick={() => setSearchTerm("")}
-                        className="text-xs text-zinc-600 underline"
-                      >
-                        Limpar busca
-                      </Button>
-                    </div>
-                  </td>
-                </tr>
+                    <EmptyState
+                      size="sm"
+                      icon={<Ship className="h-5 w-5" />}
+                      title="Nenhum contêiner encontrado com os filtros."
+                      action={
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={() => setSearchTerm("")}
+                        >
+                          Limpar busca
+                        </Button>
+                      }
+                    />
+                  </TableCell>
+                </TableRow>
               ) : (
                 filteredContainers.map((container, index) => {
                   const isSelected = selectedIds.has(container.id);
@@ -1051,7 +941,7 @@ export function CashFlowNotionTable({
                     SQUIRCLE_PALETTES[container.id % SQUIRCLE_PALETTES.length];
 
                   return (
-                    <tr
+                    <TableRow
                       key={container.id}
                       className={cn(
                         "group bg-white hover:bg-zinc-50/80 dark:bg-zinc-900 dark:hover:bg-zinc-800/40 border-b border-zinc-100 dark:border-zinc-800/60 transition-colors h-9",
@@ -1059,23 +949,25 @@ export function CashFlowNotionTable({
                       )}
                     >
                       {/* 1. SELETOR (CHECKBOX STICKY) */}
-                      <td className="sticky left-0 z-20 bg-white group-hover:bg-zinc-50/80 dark:bg-zinc-900 dark:group-hover:bg-zinc-800/40 px-2.5 py-1.5 text-center border-b border-r border-zinc-200 dark:border-zinc-800">
+                      <TableCell className="sticky left-0 z-20 bg-white group-hover:bg-zinc-50/80 dark:bg-zinc-900 dark:group-hover:bg-zinc-800/40 px-2.5 py-1.5 text-center border-b border-r border-zinc-200 dark:border-zinc-800">
                         <div className="flex items-center justify-center">
-                          <NotionCheckbox
+                          <Checkbox
+                            size="sm"
                             checked={isSelected}
+                            onClick={(event) => event.stopPropagation()}
                             onCheckedChange={() => toggleSelectRow(container.id)}
                             aria-label={`Selecionar contêiner ${container.code}`}
                           />
                         </div>
-                      </td>
+                      </TableCell>
 
                       {/* 2. CONTÊINER / OPERAÇÃO (SQUIRCLE COLORIDO SÓLIDO COMO NA REFERÊNCIA) */}
-                      <td className="sticky left-9 z-20 bg-white group-hover:bg-zinc-50/80 dark:bg-zinc-900 dark:group-hover:bg-zinc-800/40 px-3.5 py-1.5 border-b border-r border-zinc-200 dark:border-zinc-800 min-w-[260px]">
+                      <TableCell className="sticky left-9 z-20 bg-white group-hover:bg-zinc-50/80 dark:bg-zinc-900 dark:group-hover:bg-zinc-800/40 px-3.5 py-1.5 border-b border-r border-zinc-200 dark:border-zinc-800 min-w-[260px]">
                         <div className="flex items-center gap-2">
                           {/* Squircle sólido geométrico sem ícone no miolo, idêntico à referência */}
                           <div
                             className={cn(
-                              "w-4 h-4 rounded-[4px] shrink-0",
+                              "w-4 h-4 rounded-sm shrink-0",
                               squircleColor
                             )}
                           />
@@ -1091,7 +983,7 @@ export function CashFlowNotionTable({
                             #{container.code} · {container.totalCbm}m³
                           </span>
                         </div>
-                      </td>
+                      </TableCell>
 
                       {/* 4. COLUNAS DINÂMICAS: SEMANAS OU MESES */}
                       {granularity === "week_and_month"
@@ -1102,7 +994,7 @@ export function CashFlowNotionTable({
                               // Célula vazia: espaço em branco limpo, sem traços poluídos
                               if (!payment) {
                                 return (
-                                  <td
+                                  <TableCell
                                     key={`cell-${container.id}-${w.id}`}
                                     className="px-2 py-1 text-center border-b border-r border-zinc-200 dark:border-zinc-800"
                                   />
@@ -1117,28 +1009,28 @@ export function CashFlowNotionTable({
                                 ? {
                                     td: "bg-amber-50 hover:bg-amber-100/90 dark:bg-amber-950/40 dark:hover:bg-amber-900/60 border-b border-r border-amber-200/80 dark:border-amber-800/60",
                                     dot: "bg-amber-500",
-                                    money: "text-amber-950 dark:text-amber-100 font-mono text-[11.5px] font-bold tracking-tight",
+                                    money: "text-amber-950 dark:text-amber-100 font-mono text-xs font-semibold tracking-tight",
                                     tag: "text-amber-800/75 dark:text-amber-300/75 text-[10px] font-normal",
                                     label: "30% Sinal",
                                   }
                                 : isShip
                                 ? {
-                                    td: "bg-purple-50 hover:bg-purple-100/90 dark:bg-purple-950/40 dark:hover:bg-purple-900/60 border-b border-r border-purple-200/80 dark:border-purple-800/60",
-                                    dot: "bg-purple-500",
-                                    money: "text-purple-950 dark:text-purple-100 font-mono text-[11.5px] font-bold tracking-tight",
-                                    tag: "text-purple-800/75 dark:text-purple-300/75 text-[10px] font-normal",
+                                    td: "bg-indigo-50 hover:bg-indigo-100/90 dark:bg-indigo-950/40 dark:hover:bg-indigo-900/60 border-b border-r border-indigo-200/80 dark:border-indigo-800/60",
+                                    dot: "bg-indigo-500",
+                                    money: "text-indigo-950 dark:text-indigo-100 font-mono text-xs font-semibold tracking-tight",
+                                    tag: "text-indigo-800/75 dark:text-indigo-300/75 text-[10px] font-normal",
                                     label: "70% Emb.",
                                   }
                                 : {
                                     td: "bg-emerald-50 hover:bg-emerald-100/90 dark:bg-emerald-950/40 dark:hover:bg-emerald-900/60 border-b border-r border-emerald-200/80 dark:border-emerald-800/60",
                                     dot: "bg-emerald-500",
-                                    money: "text-emerald-950 dark:text-emerald-100 font-mono text-[11.5px] font-bold tracking-tight",
+                                    money: "text-emerald-950 dark:text-emerald-100 font-mono text-xs font-semibold tracking-tight",
                                     tag: "text-emerald-800/75 dark:text-emerald-300/75 text-[10px] font-normal",
                                     label: "Nacionaliz.",
                                   };
 
                               return (
-                                <td
+                                <TableCell
                                   key={`cell-${container.id}-${w.id}`}
                                   className={cn(
                                     "p-0 text-center transition-colors relative",
@@ -1148,7 +1040,7 @@ export function CashFlowNotionTable({
                                 >
                                   <Popover>
                                     <PopoverTrigger asChild>
-                                      <button
+                                      <BareButton
                                         type="button"
                                         className="w-full h-full min-h-[35px] px-2 py-1 flex items-center justify-center gap-1.5 transition-all cursor-pointer select-none"
                                         title={`Simulação: ${payment.label} (${formatBrl(payment.amountBrl)}) - Clique para adiantar/postergar`}
@@ -1162,27 +1054,27 @@ export function CashFlowNotionTable({
                                           {cardTheme.label}
                                         </span>
                                         {payment.status === "simulated" && (
-                                          <Sparkles className="w-2.5 h-2.5 text-blue-600 dark:text-blue-400 shrink-0 ml-0.5" />
+                                          <SlidersHorizontal className="w-2.5 h-2.5 text-indigo-600 dark:text-indigo-400 shrink-0 ml-0.5" />
                                         )}
-                                      </button>
+                                      </BareButton>
                                     </PopoverTrigger>
-                                    <PopoverContent align="center" className="w-72 p-3.5 text-xs shadow-xl rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900">
+                                    <PopoverContent align="center" className="w-72 p-3.5 text-xs shadow-xl rounded-xl border border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-[#131316]">
                                       <div className="space-y-2">
-                                        <div className="flex items-center justify-between border-b border-zinc-100 dark:border-zinc-800 pb-1.5">
+                                        <div className="flex items-center justify-between border-b border-zinc-200/70 dark:border-zinc-800/70 pb-1.5">
                                           <span className="font-semibold text-foreground">
                                             {container.code} · {payment.label}
                                           </span>
-                                          <Badge variant="outline" className="text-[9px]">
+                                          <Badge variant="outline" size="xs">
                                             {payment.status === "paid" ? "Pago" : payment.status === "simulated" ? "Simulado" : "Programado"}
                                           </Badge>
                                         </div>
                                         <div className="space-y-1 text-muted-foreground text-[11px]">
-                                          <p>🚢 <strong>Contêiner:</strong> {container.title}</p>
-                                          <p>💵 <strong>Valor:</strong> {formatBrl(payment.amountBrl)} (US$ {payment.amountUsd.toLocaleString()})</p>
-                                          <p>📅 <strong>Semana:</strong> {w.monthName} • {w.weekLabel}</p>
+                                          <p className="flex items-center gap-1.5"><Ship className="w-3 h-3 shrink-0" /> <strong>Contêiner:</strong> {container.title}</p>
+                                          <p className="flex items-center gap-1.5"><DollarSign className="w-3 h-3 shrink-0" /> <strong>Valor:</strong> {formatBrl(payment.amountBrl)} (US$ {payment.amountUsd.toLocaleString()})</p>
+                                          <p className="flex items-center gap-1.5"><Calendar className="w-3 h-3 shrink-0" /> <strong>Semana:</strong> {w.monthName} · {w.weekLabel}</p>
                                         </div>
-                                        <div className="pt-2 border-t border-zinc-100 dark:border-zinc-800 space-y-1.5">
-                                          <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
+                                        <div className="pt-2 border-t border-zinc-200/70 dark:border-zinc-800/70 space-y-1.5">
+                                          <span className="text-[11px] font-medium text-muted-foreground block">
                                             Simulador What-If:
                                           </span>
                                           <div className="grid grid-cols-2 gap-1.5">
@@ -1207,7 +1099,7 @@ export function CashFlowNotionTable({
                                       </div>
                                     </PopoverContent>
                                   </Popover>
-                                </td>
+                                </TableCell>
                               );
                             })
                           )
@@ -1216,7 +1108,7 @@ export function CashFlowNotionTable({
 
                             if (paymentsInMonth.length === 0) {
                               return (
-                                <td
+                                <TableCell
                                   key={`cell-m-${container.id}-${m.key}`}
                                   className="px-2 py-1.5 text-center border-b border-r border-zinc-200 dark:border-zinc-800"
                                 />
@@ -1232,28 +1124,28 @@ export function CashFlowNotionTable({
                                 ? {
                                     td: "bg-amber-50 hover:bg-amber-100/90 dark:bg-amber-950/40 dark:hover:bg-amber-900/60 border-b border-r border-amber-200/80 dark:border-amber-800/60",
                                     dot: "bg-amber-500",
-                                    money: "text-amber-950 dark:text-amber-100 font-mono text-[11.5px] font-bold tracking-tight",
+                                    money: "text-amber-950 dark:text-amber-100 font-mono text-xs font-semibold tracking-tight",
                                     tag: "text-amber-800/75 dark:text-amber-300/75 text-[10px] font-normal",
                                     label: "30% Sinal",
                                   }
                                 : isShip
                                 ? {
-                                    td: "bg-purple-50 hover:bg-purple-100/90 dark:bg-purple-950/40 dark:hover:bg-purple-900/60 border-b border-r border-purple-200/80 dark:border-purple-800/60",
-                                    dot: "bg-purple-500",
-                                    money: "text-purple-950 dark:text-purple-100 font-mono text-[11.5px] font-bold tracking-tight",
-                                    tag: "text-purple-800/75 dark:text-purple-300/75 text-[10px] font-normal",
+                                    td: "bg-indigo-50 hover:bg-indigo-100/90 dark:bg-indigo-950/40 dark:hover:bg-indigo-900/60 border-b border-r border-indigo-200/80 dark:border-indigo-800/60",
+                                    dot: "bg-indigo-500",
+                                    money: "text-indigo-950 dark:text-indigo-100 font-mono text-xs font-semibold tracking-tight",
+                                    tag: "text-indigo-800/75 dark:text-indigo-300/75 text-[10px] font-normal",
                                     label: "70% Emb.",
                                   }
                                 : {
                                     td: "bg-emerald-50 hover:bg-emerald-100/90 dark:bg-emerald-950/40 dark:hover:bg-emerald-900/60 border-b border-r border-emerald-200/80 dark:border-emerald-800/60",
                                     dot: "bg-emerald-500",
-                                    money: "text-emerald-950 dark:text-emerald-100 font-mono text-[11.5px] font-bold tracking-tight",
+                                    money: "text-emerald-950 dark:text-emerald-100 font-mono text-xs font-semibold tracking-tight",
                                     tag: "text-emerald-800/75 dark:text-emerald-300/75 text-[10px] font-normal",
                                     label: "Nacionaliz.",
                                   };
 
                               return (
-                                <td
+                                <TableCell
                                   key={`cell-m-${container.id}-${m.key}`}
                                   className={cn(
                                     "p-0 text-center transition-colors relative",
@@ -1270,12 +1162,12 @@ export function CashFlowNotionTable({
                                       {cardTheme.label}
                                     </span>
                                   </div>
-                                </td>
+                                </TableCell>
                               );
                             }
 
                             return (
-                              <td
+                              <TableCell
                                 key={`cell-m-${container.id}-${m.key}`}
                                 className="p-1 text-center border-b border-r border-zinc-200 dark:border-zinc-800"
                               >
@@ -1287,23 +1179,23 @@ export function CashFlowNotionTable({
                                       ? {
                                           bg: "bg-amber-100/80 dark:bg-amber-950/60 border-amber-200 dark:border-amber-800",
                                           dot: "bg-amber-500",
-                                          money: "text-amber-950 dark:text-amber-100 font-mono font-bold text-[10px]",
-                                          tag: "text-amber-800/75 dark:text-amber-300/75 text-[9px] font-normal",
+                                          money: "text-amber-950 dark:text-amber-100 font-mono font-semibold text-[10px]",
+                                          tag: "text-amber-800/75 dark:text-amber-300/75 text-[10px] font-normal",
                                           label: "Sinal",
                                         }
                                       : isShip
                                       ? {
-                                          bg: "bg-purple-100/80 dark:bg-purple-950/60 border-purple-200 dark:border-purple-800",
-                                          dot: "bg-purple-500",
-                                          money: "text-purple-950 dark:text-purple-100 font-mono font-bold text-[10px]",
-                                          tag: "text-purple-800/75 dark:text-purple-300/75 text-[9px] font-normal",
+                                          bg: "bg-indigo-100/80 dark:bg-indigo-950/60 border-indigo-200 dark:border-indigo-800",
+                                          dot: "bg-indigo-500",
+                                          money: "text-indigo-950 dark:text-indigo-100 font-mono font-semibold text-[10px]",
+                                          tag: "text-indigo-800/75 dark:text-indigo-300/75 text-[10px] font-normal",
                                           label: "Emb.",
                                         }
                                       : {
                                           bg: "bg-emerald-100/80 dark:bg-emerald-950/60 border-emerald-200 dark:border-emerald-800",
                                           dot: "bg-emerald-500",
-                                          money: "text-emerald-950 dark:text-emerald-100 font-mono font-bold text-[10px]",
-                                          tag: "text-emerald-800/75 dark:text-emerald-300/75 text-[9px] font-normal",
+                                          money: "text-emerald-950 dark:text-emerald-100 font-mono font-semibold text-[10px]",
+                                          tag: "text-emerald-800/75 dark:text-emerald-300/75 text-[10px] font-normal",
                                           label: "Nac.",
                                         };
 
@@ -1311,7 +1203,7 @@ export function CashFlowNotionTable({
                                       <div
                                         key={`${container.id}-${p.type}-${p.weekId}`}
                                         className={cn(
-                                          "flex-1 flex items-center justify-center gap-1 px-1.5 py-1 rounded-[4px] border",
+                                          "flex-1 flex items-center justify-center gap-1 px-1.5 py-1 rounded-sm border",
                                           cardTheme.bg
                                         )}
                                       >
@@ -1325,63 +1217,63 @@ export function CashFlowNotionTable({
                                     );
                                   })}
                                 </div>
-                              </td>
+                              </TableCell>
                             );
                           })}
 
                       {/* 5. TOTAL CONTÊINER */}
-                      <td className="px-3.5 py-1.5 text-right font-mono border-b border-l border-zinc-200 dark:border-zinc-800 bg-white group-hover:bg-zinc-50/80 dark:bg-zinc-900">
+                      <TableCell className="px-3.5 py-1.5 text-right font-mono border-b border-l border-zinc-200 dark:border-zinc-800 bg-white group-hover:bg-zinc-50/80 dark:bg-zinc-900">
                         <span className="text-xs font-medium text-zinc-800 dark:text-zinc-200">
                           {formatBrl(container.totalCostBrl)}
                         </span>
-                      </td>
-                    </tr>
+                      </TableCell>
+                    </TableRow>
                   );
                 })
               )}
-            </tbody>
+            </TableBody>
 
             {/* ── 3. O RODAPÉ FIXO COM SALDO FINAL DE CAIXA DA SEMANA ── */}
-            <tfoot className="sticky bottom-0 z-30 bg-zinc-50 dark:bg-zinc-900 text-xs">
-              <tr className="bg-zinc-50 dark:bg-zinc-900 text-xs h-9">
+            <TableFooter className="sticky bottom-0 z-30 bg-zinc-50 dark:bg-zinc-900 text-xs">
+              <TableRow className="bg-zinc-50 dark:bg-zinc-900 text-xs h-9">
                 {/* 1. Seletor vazio */}
-                <td className="sticky left-0 z-30 bg-zinc-50 dark:bg-zinc-900 px-2.5 py-1.5 border-t-2 border-zinc-300 dark:border-zinc-700 border-r border-zinc-200 dark:border-zinc-800" />
+                <TableCell className="sticky left-0 z-30 bg-zinc-50 dark:bg-zinc-900 px-2.5 py-1.5 border-t border-zinc-200/80 dark:border-zinc-800/80 border-r" />
 
                 {/* 2. Contêiner */}
-                <td className="sticky left-9 z-30 bg-zinc-50 dark:bg-zinc-900 px-3.5 py-1.5 border-t-2 border-zinc-300 dark:border-zinc-700 border-r border-zinc-200 dark:border-zinc-800 min-w-[260px]">
+                <TableCell className="sticky left-9 z-30 bg-zinc-50 dark:bg-zinc-900 px-3.5 py-1.5 border-t border-zinc-200/80 dark:border-zinc-800/80 border-r min-w-[260px]">
                   {renderColumnCalculation("container")}
-                </td>
+                </TableCell>
 
                 {/* 4. Colunas de Semanas ou Meses */}
                 {granularity === "week_and_month"
                   ? monthsHierarchy.map((m) =>
                       m.weeks.map((w) => (
-                        <td
+                        <TableCell
                           key={`foot-w-${w.id}`}
-                          className="px-1 py-1.5 border-t-2 border-zinc-300 dark:border-zinc-700 border-r border-zinc-200 dark:border-zinc-800 text-center bg-zinc-50 dark:bg-zinc-900"
+                          className="px-1 py-1.5 border-t border-zinc-200/80 dark:border-zinc-800/80 border-r text-center bg-zinc-50 dark:bg-zinc-900"
                         >
                           {renderColumnCalculation(w.id, w)}
-                        </td>
+                        </TableCell>
                       ))
                     )
                   : monthsHierarchy.map((m) => (
-                      <td
+                      <TableCell
                         key={`foot-m-${m.key}`}
-                        className="px-2 py-1.5 border-t-2 border-zinc-300 dark:border-zinc-700 border-r border-zinc-200 dark:border-zinc-800 text-center bg-zinc-50 dark:bg-zinc-900"
+                        className="px-2 py-1.5 border-t border-zinc-200/80 dark:border-zinc-800/80 border-r text-center bg-zinc-50 dark:bg-zinc-900"
                       >
                         {renderColumnCalculation(m.key, undefined, m.key)}
-                      </td>
+                      </TableCell>
                     ))}
 
                 {/* 5. Total Contêiner */}
-                <td className="px-3.5 py-1.5 text-right border-t-2 border-zinc-300 dark:border-zinc-700 border-l border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-900">
+                <TableCell className="px-3.5 py-1.5 text-right border-t border-zinc-200/80 dark:border-zinc-800/80 border-l bg-zinc-50 dark:bg-zinc-900">
                   <div className="flex justify-end">
                     {renderColumnCalculation("totalCost")}
                   </div>
-                </td>
-              </tr>
-            </tfoot>
-          </table>
+                </TableCell>
+              </TableRow>
+            </TableFooter>
+          </Table>
         </div>
       </div>
     </section>

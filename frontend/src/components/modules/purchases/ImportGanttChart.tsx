@@ -1,5 +1,7 @@
 'use client';
 
+import { Input } from "@/components/ui/input"
+import { BareButton } from "@/components/ui/button"
 import { ImportOperation, PurchaseOrder } from '@/api/purchase';
 import { cn } from '@/lib/utils';
 import { CalendarIcon, Loader2 } from 'lucide-react';
@@ -170,63 +172,63 @@ export function ImportGanttChart({ containers, operation, onDataChanged }: Props
             <div className="absolute top-0 right-0 -mt-6 z-20">
                 <Popover open={isBulkEditing} onOpenChange={setIsBulkEditing}>
                     <PopoverTrigger asChild>
-                        <button
+                        <BareButton
                             onClick={handleOpenEdit}
-                            className="p-1.5 text-slate-400 hover:text-blue-600 hover:bg-blue-50 rounded bg-white transition-colors"
+                            className="p-1.5 text-muted-foreground hover:text-blue-600 hover:bg-blue-50 dark:hover:bg-blue-950/40 rounded bg-card transition-colors"
                             title="Editar datas do calendário"
                         >
                             <CalendarIcon className="w-4 h-4" />
-                        </button>
+                        </BareButton>
                     </PopoverTrigger>
                     <PopoverContent className="w-72 p-4" align="end">
                         <div className="space-y-4">
-                            <h4 className="text-sm font-semibold text-slate-800 border-b border-slate-100 pb-2">
+                            <h4 className="text-sm font-semibold text-foreground border-b border-border pb-2">
                                 Datas do Calendário
                             </h4>
                             <div className="space-y-3 max-h-72 overflow-y-auto pr-1">
-                                <div className="space-y-1 pb-2 border-b border-slate-100">
-                                    <h5 className="text-[10px] font-bold text-slate-400 uppercase">Fases Logísticas</h5>
+                                <div className="space-y-1 pb-2 border-b border-border">
+                                    <h5 className="text-[10px] font-semibold text-muted-foreground uppercase">Fases Logísticas</h5>
                                     {PHASES.map((p) => (
                                         <div key={p.id} className="flex flex-col gap-1 mt-1">
-                                            <label className="text-xs font-semibold text-slate-500">{p.label}</label>
-                                            <input
+                                            <label className="text-xs font-semibold text-muted-foreground">{p.label}</label>
+                                            <Input
                                                 type="date"
                                                 value={bulkDates[p.id] || ''}
                                                 onChange={e => setBulkDates({ ...bulkDates, [p.id]: e.target.value })}
-                                                className="text-sm px-2 py-1.5 border border-slate-200 rounded outline-none focus:border-blue-400"
+                                                className="text-sm bg-background text-foreground px-2 py-1.5 border border-border rounded outline-none focus:border-ring"
                                             />
                                         </div>
                                     ))}
                                 </div>
                                 <div className="space-y-1">
-                                    <h5 className="text-[10px] font-bold text-slate-400 uppercase mt-2">Fases Financeiras</h5>
+                                    <h5 className="text-[10px] font-semibold text-muted-foreground uppercase mt-2">Fases Financeiras</h5>
                                     {FINANCIAL_MILESTONES.map((p) => (
                                         <div key={p.id} className="flex flex-col gap-1 mt-1">
-                                            <label className="text-xs font-semibold text-slate-500">{p.label}</label>
-                                            <input
+                                            <label className="text-xs font-semibold text-muted-foreground">{p.label}</label>
+                                            <Input
                                                 type="date"
                                                 value={bulkDates[p.id] || ''}
                                                 onChange={e => setBulkDates({ ...bulkDates, [p.id]: e.target.value })}
-                                                className="text-sm px-2 py-1.5 border border-slate-200 rounded outline-none focus:border-blue-400"
+                                                className="text-sm bg-background text-foreground px-2 py-1.5 border border-border rounded outline-none focus:border-ring"
                                             />
                                         </div>
                                     ))}
                                 </div>
                             </div>
-                            <div className="flex justify-end gap-2 pt-2 border-t border-slate-100">
-                                <button
+                            <div className="flex justify-end gap-2 pt-2 border-t border-border">
+                                <BareButton
                                     onClick={() => setIsBulkEditing(false)}
-                                    className="px-3 py-1.5 text-xs text-slate-500 hover:text-slate-700 font-medium"
+                                    className="px-3 py-1.5 text-xs text-muted-foreground hover:text-foreground font-medium"
                                 >
                                     Cancelar
-                                </button>
-                                <button
+                                </BareButton>
+                                <BareButton
                                     onClick={handleSaveBulk}
                                     disabled={isSaving}
                                     className="px-4 py-1.5 text-xs bg-blue-600 hover:bg-blue-700 text-white rounded font-medium flex items-center gap-1.5 disabled:opacity-50"
                                 >
                                     {isSaving ? <Loader2 className="w-3 h-3 animate-spin" /> : 'Salvar Datas'}
-                                </button>
+                                </BareButton>
                             </div>
                         </div>
                     </PopoverContent>
@@ -234,11 +236,11 @@ export function ImportGanttChart({ containers, operation, onDataChanged }: Props
             </div>
 
             {/* Date headers */}
-            <div className="flex items-end h-8 border-b border-slate-100 relative mb-1">
+            <div className="flex items-end h-8 border-b border-border relative mb-1">
                 {dateHeaders.map((h, i) => (
                     <div
                         key={i}
-                        className="absolute text-[9px] text-slate-400 font-medium whitespace-nowrap"
+                        className="absolute text-[10px] text-muted-foreground font-medium whitespace-nowrap"
                         style={{ left: `${(h.dayOffset / TOTAL_DAYS) * 100}%` }}
                     >
                         {h.label}
@@ -270,7 +272,7 @@ export function ImportGanttChart({ containers, operation, onDataChanged }: Props
                                     'absolute h-7 rounded transition-all duration-300 group cursor-default flex items-center justify-center',
                                     isCurrent && phase.color,
                                     isCompleted && phase.color,
-                                    isFuture && 'bg-slate-100 border border-slate-200/60',
+                                    isFuture && 'bg-muted border border-border/60',
                                     (isCompleted || isCurrent) && 'opacity-90',
                                     isFuture && 'opacity-60'
                                 )}
@@ -284,7 +286,7 @@ export function ImportGanttChart({ containers, operation, onDataChanged }: Props
                                 {widthPercent > 4 && (
                                     <span className={cn(
                                         'text-[10px] font-bold truncate px-1',
-                                        (isCompleted || isCurrent) ? 'text-white' : 'text-slate-500'
+                                        (isCompleted || isCurrent) ? 'text-white' : 'text-muted-foreground'
                                     )}>
                                         {phase.label}
                                     </span>
@@ -311,7 +313,7 @@ export function ImportGanttChart({ containers, operation, onDataChanged }: Props
                             >
                                 <div className={cn("w-3.5 h-3.5 rounded-full border-2 bg-white ring-2 ring-white", milestoneDef.color)} />
                                 {/* Tooltip on hover */}
-                                <div className="absolute top-full mt-1.5 left-1/2 -translate-x-1/2 px-2 py-1 bg-slate-800 text-white text-[9px] rounded shadow-lg opacity-0 group-hover/fin:opacity-100 transition-opacity whitespace-nowrap pointer-events-none">
+                                <div className="absolute top-full mt-1.5 left-1/2 -translate-x-1/2 px-2 py-1 bg-popover text-popover-foreground border border-border text-[10px] rounded shadow-lg opacity-0 group-hover/fin:opacity-100 transition-opacity whitespace-nowrap pointer-events-none">
                                     {milestoneDef.label}
                                 </div>
                             </div>
@@ -327,7 +329,7 @@ export function ImportGanttChart({ containers, operation, onDataChanged }: Props
                     style={{ left: `${todayPercent}%` }}
                 >
                     <div className="absolute -top-1 -left-[3px] w-[7px] h-[7px] rounded-full bg-red-400" />
-                    <span className="absolute -top-4 -left-3 text-[8px] font-bold text-red-500">Hoje</span>
+                    <span className="absolute -top-4 -left-3 text-[10px] font-semibold text-red-500">Hoje</span>
                 </div>
             )}
         </div>

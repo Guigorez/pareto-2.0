@@ -5,13 +5,15 @@
 import { memo } from "react"
 import { useSortable } from "@dnd-kit/sortable"
 import { CSS } from "@dnd-kit/utilities"
-import { BriefcaseBusiness, CalendarDays, CheckCircle2, CircleAlert, Clock, FileCheck, LockKeyhole } from "lucide-react"
+import { BriefcaseBusiness, CalendarDays, CheckCircle2, FileCheck, LockKeyhole } from "lucide-react"
 
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
+import { Badge } from "@/components/ui/badge"
+import { StatusBadge } from "@/components/ui/status-badge"
 import { cn } from "@/lib/utils"
 
 import type { TaskResponsibility, WorkItem, WorkTag } from "./types"
-import { boardStatus, formatDueDate, isOverdue, PRIORITY_META, responsibilityName, SCOPE_META } from "./work-config"
+import { boardStatus, formatDueDate, isOverdue, PRIORITY_BADGE_VARIANT, PRIORITY_META, responsibilityName, SCOPE_META } from "./work-config"
 import { WorkTags } from "./work-tags"
 
 interface WorkItemCardProps {
@@ -58,12 +60,12 @@ export const WorkItemCardView = memo(function WorkItemCardView({
   return (
     <div
       className={cn(
-        "relative select-none rounded-lg border bg-card p-3 transition-all duration-150",
+        "relative select-none rounded-xl border bg-white dark:bg-[#131316] p-3 shadow-xs transition-all duration-150",
         isOverlay
-          ? "cursor-grabbing border-primary/40 shadow-2xl bg-card ring-2 ring-primary/20 rotate-[1.5deg] scale-[1.02]"
+          ? "cursor-grabbing border-primary/40 shadow-2xl bg-white dark:bg-[#131316] ring-2 ring-primary/20 rotate-[1.5deg] scale-[1.02]"
           : canMove
-            ? "border-border hover:border-primary/40 cursor-grab active:cursor-grabbing"
-            : "border-border",
+            ? "border-zinc-200/80 dark:border-zinc-800/80 hover:border-zinc-300 dark:hover:border-zinc-700 cursor-grab active:cursor-grabbing"
+            : "border-zinc-200/80 dark:border-zinc-800/80",
         item.status === "blocked" && "border-rose-300/80 bg-rose-50/40 dark:border-rose-900/80 dark:bg-rose-950/20",
       )}
     >
@@ -74,13 +76,9 @@ export const WorkItemCardView = memo(function WorkItemCardView({
             {item.title}
           </span>
           {item.status === "blocked" ? (
-            <span className="inline-flex items-center gap-1 shrink-0 rounded-md border border-rose-300 bg-rose-50 px-1.5 py-0.5 text-[10px] font-semibold text-rose-700 dark:border-rose-900/60 dark:bg-rose-950/30 dark:text-rose-300">
-              <CircleAlert className="size-3" /> Bloqueada
-            </span>
+            <StatusBadge status="blocked" className="shrink-0">Bloqueada</StatusBadge>
           ) : item.status === "waiting_third_party" ? (
-            <span className="inline-flex items-center gap-1 shrink-0 rounded-md border border-amber-300 bg-amber-50 px-1.5 py-0.5 text-[10px] font-semibold text-amber-700 dark:border-amber-900/60 dark:bg-amber-950/30 dark:text-amber-300">
-              <Clock className="size-3" /> {item.waiting_third_party_entity || "Terceiro"}
-            </span>
+            <StatusBadge status="waiting" className="shrink-0">{item.waiting_third_party_entity || "Terceiro"}</StatusBadge>
           ) : null}
         </div>
         {item.description ? (
@@ -103,19 +101,16 @@ export const WorkItemCardView = memo(function WorkItemCardView({
       </div>
 
       {/* ── 2. Divisória Elegante ── */}
-      <div className="my-2.5 border-t border-border" />
+      <div className="my-2.5 border-t border-zinc-200/70 dark:border-zinc-800/70" />
 
       {/* ── 3. Rodapé: Prioridade & Data & Metadados ── */}
       <div className="flex items-center justify-between gap-2 text-[10px] text-muted-foreground">
         <div className="flex flex-wrap items-center gap-2 min-w-0">
           {/* Prioridade */}
-          <span className="inline-flex items-center gap-1.5 rounded-md border border-border bg-card px-2 py-0.5 text-[10px] font-medium text-foreground">
-            <span className={cn("size-1.5 shrink-0 rounded-full", priority.dotClassName)} />
-            <span>{priority.label}</span>
-          </span>
+          <Badge variant={PRIORITY_BADGE_VARIANT[item.priority]} size="xs" dot>{priority.label}</Badge>
 
           {/* Data */}
-          <span className={cn("inline-flex items-center gap-1 font-mono", overdue && "font-semibold text-rose-600 dark:text-rose-400")}>
+          <span className={cn("inline-flex items-center gap-1 font-mono tabular-nums", overdue && "font-semibold text-rose-600 dark:text-rose-400")}>
             <CalendarDays className="size-3" />
             <span>{overdue ? "Atrasada" : formatDueDate(item.due_date)}</span>
           </span>
@@ -137,7 +132,7 @@ export const WorkItemCardView = memo(function WorkItemCardView({
 
           {/* Subtarefas */}
           {item.subtasks.length > 0 ? (
-            <span className="inline-flex items-center gap-1">
+            <span className="inline-flex items-center gap-1 font-mono tabular-nums">
               <CheckCircle2 className="size-3 text-emerald-600 dark:text-emerald-400" /> {completedSubtasks}/{item.subtasks.length}
             </span>
           ) : null}
@@ -149,7 +144,7 @@ export const WorkItemCardView = memo(function WorkItemCardView({
             {item.assignees.slice(0, 3).map((assignee) => (
               <Avatar key={assignee.id} className="size-5 border border-card">
                 <AvatarImage src={assignee.avatar} alt={assignee.name} />
-                <AvatarFallback className="text-[8px] font-semibold">{getInitials(assignee.name)}</AvatarFallback>
+                <AvatarFallback className="text-[9px] font-semibold">{getInitials(assignee.name)}</AvatarFallback>
               </Avatar>
             ))}
           </div>

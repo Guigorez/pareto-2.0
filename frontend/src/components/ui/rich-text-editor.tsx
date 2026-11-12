@@ -48,7 +48,7 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover";
-import { Button } from "@/components/ui/button";
+import { BareButton, Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 
@@ -208,54 +208,44 @@ export function RichTextEditor({
           {/* Headings Dropdown */}
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <button
+              <BareButton
                 type="button"
-                className="flex h-7 items-center gap-1 rounded px-2 text-xs font-semibold text-muted-foreground hover:bg-muted/80 hover:text-foreground transition-colors cursor-pointer"
+                className="flex h-7 items-center gap-1 rounded px-2 text-xs font-semibold text-muted-foreground hover:bg-muted/80 hover:text-foreground data-[state=open]:bg-muted/80 data-[state=open]:text-foreground transition-colors cursor-pointer"
                 title="Estilo do parágrafo"
               >
                 <span>{currentHeading}</span>
                 <ChevronDown className="h-3 w-3 opacity-60" />
-              </button>
+              </BareButton>
             </DropdownMenuTrigger>
-            <DropdownMenuContent align="start" className="w-36 p-1 text-xs">
+            <DropdownMenuContent align="start" className="w-36">
               <DropdownMenuItem
+                selected={editor.isActive("paragraph") && !editor.isActive("heading")}
                 onClick={() => editor.chain().focus().setParagraph().run()}
-                className={cn(
-                  "cursor-pointer flex items-center gap-2 px-2 py-1.5 rounded text-xs",
-                  editor.isActive("paragraph") && !editor.isActive("heading") && "bg-muted font-semibold"
-                )}
               >
-                <Pilcrow className="h-3.5 w-3.5" />
+                <Pilcrow className="size-3.5" />
                 <span>Normal</span>
               </DropdownMenuItem>
               <DropdownMenuItem
+                selected={editor.isActive("heading", { level: 1 })}
                 onClick={() => editor.chain().focus().toggleHeading({ level: 1 }).run()}
-                className={cn(
-                  "cursor-pointer flex items-center gap-2 px-2 py-1.5 rounded text-xs font-bold",
-                  editor.isActive("heading", { level: 1 }) && "bg-muted text-primary"
-                )}
+                className="font-semibold"
               >
-                <Heading1 className="h-3.5 w-3.5" />
+                <Heading1 className="size-3.5" />
                 <span>Título 1</span>
               </DropdownMenuItem>
               <DropdownMenuItem
+                selected={editor.isActive("heading", { level: 2 })}
                 onClick={() => editor.chain().focus().toggleHeading({ level: 2 }).run()}
-                className={cn(
-                  "cursor-pointer flex items-center gap-2 px-2 py-1.5 rounded text-xs font-semibold",
-                  editor.isActive("heading", { level: 2 }) && "bg-muted text-primary"
-                )}
+                className="font-medium"
               >
-                <Heading2 className="h-3.5 w-3.5" />
+                <Heading2 className="size-3.5" />
                 <span>Título 2</span>
               </DropdownMenuItem>
               <DropdownMenuItem
+                selected={editor.isActive("heading", { level: 3 })}
                 onClick={() => editor.chain().focus().toggleHeading({ level: 3 }).run()}
-                className={cn(
-                  "cursor-pointer flex items-center gap-2 px-2 py-1.5 rounded text-xs font-medium",
-                  editor.isActive("heading", { level: 3 }) && "bg-muted text-primary"
-                )}
               >
-                <Heading3 className="h-3.5 w-3.5" />
+                <Heading3 className="size-3.5" />
                 <span>Título 3</span>
               </DropdownMenuItem>
             </DropdownMenuContent>
@@ -264,20 +254,20 @@ export function RichTextEditor({
           <div className="h-4 w-px bg-border/80 mx-1 shrink-0" />
 
           {/* Bold */}
-          <button
+          <BareButton
             type="button"
             onClick={() => editor.chain().focus().toggleBold().run()}
             className={cn(
-              "flex h-7 w-7 items-center justify-center rounded text-xs font-bold text-muted-foreground hover:bg-muted hover:text-foreground transition-colors cursor-pointer",
-              editor.isActive("bold") && "bg-muted text-foreground font-extrabold border border-border/50"
+              "flex h-7 w-7 items-center justify-center rounded text-xs font-semibold text-muted-foreground hover:bg-muted hover:text-foreground transition-colors cursor-pointer",
+              editor.isActive("bold") && "bg-muted text-foreground font-bold border border-border/50"
             )}
             title="Negrito (Ctrl+B)"
           >
             <BoldIcon className="h-3.5 w-3.5" />
-          </button>
+          </BareButton>
 
           {/* Italic */}
-          <button
+          <BareButton
             type="button"
             onClick={() => editor.chain().focus().toggleItalic().run()}
             className={cn(
@@ -287,10 +277,10 @@ export function RichTextEditor({
             title="Itálico (Ctrl+I)"
           >
             <ItalicIcon className="h-3.5 w-3.5" />
-          </button>
+          </BareButton>
 
           {/* Underline */}
-          <button
+          <BareButton
             type="button"
             onClick={() => editor.chain().focus().toggleUnderline().run()}
             className={cn(
@@ -300,10 +290,10 @@ export function RichTextEditor({
             title="Sublinhado (Ctrl+U)"
           >
             <UnderlineIcon className="h-3.5 w-3.5" />
-          </button>
+          </BareButton>
 
           {/* Strikethrough */}
-          <button
+          <BareButton
             type="button"
             onClick={() => editor.chain().focus().toggleStrike().run()}
             className={cn(
@@ -313,10 +303,10 @@ export function RichTextEditor({
             title="Tachado (Ctrl+Shift+S)"
           >
             <StrikeIcon className="h-3.5 w-3.5" />
-          </button>
+          </BareButton>
 
           {/* Superscript / Code */}
-          <button
+          <BareButton
             type="button"
             onClick={() => editor.chain().focus().toggleSuperscript().run()}
             className={cn(
@@ -326,10 +316,10 @@ export function RichTextEditor({
             title="Sobrescrito (x²)"
           >
             <SuperIcon className="h-3.5 w-3.5" />
-          </button>
+          </BareButton>
 
           {/* Inline Code */}
-          <button
+          <BareButton
             type="button"
             onClick={() => editor.chain().focus().toggleCode().run()}
             className={cn(
@@ -339,10 +329,10 @@ export function RichTextEditor({
             title="Código Inline"
           >
             <CodeIcon className="h-3.5 w-3.5" />
-          </button>
+          </BareButton>
 
           {/* Highlight */}
-          <button
+          <BareButton
             type="button"
             onClick={() => editor.chain().focus().toggleHighlight({ color: "#fef08a" }).run()}
             className={cn(
@@ -352,12 +342,12 @@ export function RichTextEditor({
             title="Marca-texto"
           >
             <Highlighter className="h-3.5 w-3.5" />
-          </button>
+          </BareButton>
 
           <div className="h-4 w-px bg-border/80 mx-1 shrink-0" />
 
           {/* Bullet List */}
-          <button
+          <BareButton
             type="button"
             onClick={() => editor.chain().focus().toggleBulletList().run()}
             className={cn(
@@ -367,10 +357,10 @@ export function RichTextEditor({
             title="Lista com marcadores"
           >
             <BulletListIcon className="h-3.5 w-3.5" />
-          </button>
+          </BareButton>
 
           {/* Numbered List */}
-          <button
+          <BareButton
             type="button"
             onClick={() => editor.chain().focus().toggleOrderedList().run()}
             className={cn(
@@ -380,10 +370,10 @@ export function RichTextEditor({
             title="Lista numerada"
           >
             <OrderedListIcon className="h-3.5 w-3.5" />
-          </button>
+          </BareButton>
 
           {/* Task / Checklist */}
-          <button
+          <BareButton
             type="button"
             onClick={() => editor.chain().focus().toggleTaskList().run()}
             className={cn(
@@ -393,10 +383,10 @@ export function RichTextEditor({
             title="Lista de tarefas (Checklist)"
           >
             <TaskListIcon className="h-3.5 w-3.5" />
-          </button>
+          </BareButton>
 
           {/* Blockquote */}
-          <button
+          <BareButton
             type="button"
             onClick={() => editor.chain().focus().toggleBlockquote().run()}
             className={cn(
@@ -406,14 +396,14 @@ export function RichTextEditor({
             title="Citação em bloco"
           >
             <QuoteIcon className="h-3.5 w-3.5" />
-          </button>
+          </BareButton>
 
           <div className="h-4 w-px bg-border/80 mx-1 shrink-0" />
 
           {/* Link Popover */}
           <Popover open={isLinkOpen} onOpenChange={setIsLinkOpen}>
             <PopoverTrigger asChild>
-              <button
+              <BareButton
                 type="button"
                 onClick={handleOpenLinkPopover}
                 className={cn(
@@ -423,7 +413,7 @@ export function RichTextEditor({
                 title="Inserir/Editar Link (Ctrl+K)"
               >
                 <LinkIcon className="h-3.5 w-3.5" />
-              </button>
+              </BareButton>
             </PopoverTrigger>
             <PopoverContent align="start" sideOffset={6} className="w-72 p-2.5 space-y-2 bg-card border border-border shadow-lg rounded-lg">
               <div className="text-[11px] font-semibold text-foreground">Inserir Link</div>
@@ -470,16 +460,16 @@ export function RichTextEditor({
 
           {/* Right Align Tools: Clear formatting, Undo, Redo */}
           <div className="ml-auto flex items-center gap-0.5">
-            <button
+            <BareButton
               type="button"
               onClick={() => editor.chain().focus().unsetAllMarks().clearNodes().run()}
               className="flex h-7 w-7 items-center justify-center rounded text-xs text-muted-foreground hover:bg-muted hover:text-foreground transition-colors cursor-pointer"
               title="Limpar Formatação"
             >
               <RemoveFormatting className="h-3.5 w-3.5" />
-            </button>
+            </BareButton>
 
-            <button
+            <BareButton
               type="button"
               onClick={() => editor.chain().focus().undo().run()}
               disabled={!editor.can().undo()}
@@ -487,9 +477,9 @@ export function RichTextEditor({
               title="Desfazer (Ctrl+Z)"
             >
               <Undo2 className="h-3.5 w-3.5" />
-            </button>
+            </BareButton>
 
-            <button
+            <BareButton
               type="button"
               onClick={() => editor.chain().focus().redo().run()}
               disabled={!editor.can().redo()}
@@ -497,7 +487,7 @@ export function RichTextEditor({
               title="Refazer (Ctrl+Y)"
             >
               <Redo2 className="h-3.5 w-3.5" />
-            </button>
+            </BareButton>
           </div>
         </div>
       )}
@@ -516,22 +506,28 @@ export function RichTextEditor({
           height: 0;
         }
         .ProseMirror h1 {
+          font-family: var(--font-display);
           font-size: 1.35rem;
-          font-weight: 700;
+          font-weight: 600;
+          letter-spacing: -0.025em;
           margin-top: 0.5rem;
           margin-bottom: 0.25rem;
           line-height: 1.25;
         }
         .ProseMirror h2 {
+          font-family: var(--font-display);
           font-size: 1.15rem;
           font-weight: 600;
+          letter-spacing: -0.025em;
           margin-top: 0.4rem;
           margin-bottom: 0.2rem;
           line-height: 1.3;
         }
         .ProseMirror h3 {
+          font-family: var(--font-display);
           font-size: 1.05rem;
           font-weight: 600;
+          letter-spacing: -0.025em;
           margin-top: 0.35rem;
           margin-bottom: 0.2rem;
           line-height: 1.35;
@@ -560,7 +556,7 @@ export function RichTextEditor({
           background-color: var(--muted);
           padding: 0.15rem 0.35rem;
           border-radius: 0.25rem;
-          font-family: var(--font-mono, monospace);
+          font-family: var(--font-mono);
           font-size: 0.85em;
           border: 1px solid var(--border);
         }
@@ -568,7 +564,7 @@ export function RichTextEditor({
           background-color: var(--muted);
           padding: 0.6rem 0.8rem;
           border-radius: 0.375rem;
-          font-family: var(--font-mono, monospace);
+          font-family: var(--font-mono);
           font-size: 0.85em;
           border: 1px solid var(--border);
           overflow-x: auto;

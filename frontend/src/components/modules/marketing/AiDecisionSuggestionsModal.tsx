@@ -7,7 +7,8 @@ import {
   SheetHeader,
   SheetTitle,
 } from "@/components/ui/sheet";
-import { Button } from "@/components/ui/button";
+import { BareButton, Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
 import {
   DropdownMenu,
   DropdownMenuTrigger,
@@ -22,7 +23,8 @@ import {
 import { Calendar } from "@/components/ui/calendar";
 import { ptBR } from "date-fns/locale";
 import {
-  Sparkles,
+  Activity,
+  Bot,
   ArrowRight,
   Filter,
   TrendingUp,
@@ -39,12 +41,13 @@ import {
   ChevronRight,
   ChevronDown,
   ShieldCheck,
-  Search,
-  Clock,
-  Layers,
   Package,
-  ArrowUpRight,
 } from "lucide-react";
+import { SearchInput } from "@/components/ui/search-input";
+import { SegmentedControl } from "@/components/ui/segmented-control";
+import { Spinner } from "@/components/ui/spinner";
+import { StatusDot } from "@/components/ui/status-dot";
+import { UnderlineTabs } from "@/components/ui/tabs";
 import { cn } from "@/lib/utils";
 import { formatCurrency, formatPct } from "@/components/modules/sales/ads-utils";
 import { useProductDecisions } from "@/hooks/use-product-decisions";
@@ -177,11 +180,11 @@ const AGENTS = [
     step: "02",
     role: "Auditoria ACOS/TACOS",
     icon: TrendingUp,
-    color: "purple",
-    activeBg: "bg-purple-500/10 text-purple-600 dark:text-purple-400 border-purple-500/30",
-    glowColor: "bg-purple-500/20",
-    checkBadge: "bg-purple-600",
-    thumbColor: "bg-purple-500",
+    color: "indigo",
+    activeBg: "bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 border-indigo-500/30",
+    glowColor: "bg-indigo-500/20",
+    checkBadge: "bg-indigo-600",
+    thumbColor: "bg-indigo-500",
   },
   {
     id: "estrategista",
@@ -683,25 +686,34 @@ export function AiDecisionSuggestionsModal({
 
   // ── UI Helpers ──
 
-  const getDecisionBadge = (decision: string) => {
+  const getDecisionBadgeVariant = (decision: string): "success" | "info" | "secondary" | "warning" | "danger" => {
     switch (decision) {
       case "Escalar":
-        return "bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border-emerald-500/30";
+        return "success";
       case "Aumentar":
-        return "bg-blue-500/10 text-blue-700 dark:text-blue-400 border-blue-500/30";
+        return "info";
       case "Manter":
-        return "bg-muted text-muted-foreground border-border";
+        return "secondary";
       case "Reduzir":
-        return "bg-amber-500/10 text-amber-700 dark:text-amber-400 border-amber-500/30";
+        return "warning";
       case "Pausar":
-        return "bg-rose-500/10 text-rose-700 dark:text-rose-400 border-rose-500/30";
+        return "danger";
       default:
-        return "bg-muted text-muted-foreground border-border";
+        return "secondary";
     }
   };
 
-  const getStatusDot = (status?: string) => {
-    return STATUS_STYLES[status || "Neutro"]?.dot || "bg-zinc-400";
+  const getStatusDotVariant = (status?: string): "online" | "warning" | "critical" | "neutral" => {
+    switch (status) {
+      case "Positivo":
+        return "online";
+      case "Atencao":
+        return "warning";
+      case "Critico":
+        return "critical";
+      default:
+        return "neutral";
+    }
   };
 
   const filteredRecommendations = useMemo(() => {
@@ -718,7 +730,7 @@ export function AiDecisionSuggestionsModal({
     <Sheet open={isOpen} onOpenChange={(open) => !open && onClose()}>
       <SheetContent
         side="right"
-        className="w-full sm:max-w-2xl md:max-w-3xl lg:max-w-4xl xl:max-w-5xl p-0 bg-card text-foreground border-l border-border flex flex-col h-full shadow-2xl overflow-hidden font-sans"
+        className="w-full sm:max-w-2xl md:max-w-3xl lg:max-w-4xl xl:max-w-5xl p-0 bg-white dark:bg-[#131316] text-foreground border-l border-zinc-200/80 dark:border-zinc-800/80 flex flex-col h-full shadow-2xl overflow-hidden font-sans"
         showCloseButton={false}
       >
         <SheetHeader className="sr-only">
@@ -726,7 +738,7 @@ export function AiDecisionSuggestionsModal({
         </SheetHeader>
 
         {/* ── 1. HEADER PADRÃO PARETO ── */}
-        <div className="px-6 pt-5 pb-4 border-b border-border bg-card shrink-0">
+        <div className="px-6 pt-5 pb-4 border-b border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-[#131316] shrink-0">
           <div className="flex items-center justify-between gap-3">
             {/* Breadcrumb Contextual */}
             <div className="flex items-center gap-1.5 text-xs text-muted-foreground font-medium">
@@ -734,32 +746,32 @@ export function AiDecisionSuggestionsModal({
               <span className="font-normal opacity-60">↳</span>
               <span>Central de ADS</span>
               <span className="font-normal opacity-60">↳</span>
-              <span className="text-foreground font-semibold flex items-center gap-1">
-                <Sparkles className="w-3.5 h-3.5 text-primary" />
+              <span className="text-foreground font-semibold flex items-center gap-1.5">
+                <Bot className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400" />
                 Guilhermina IA
               </span>
             </div>
 
             {/* Badges & Close Button */}
             <div className="flex items-center gap-2">
-              <span className="px-2 py-0.5 rounded-full text-[10px] font-bold border border-primary/20 bg-primary/10 text-primary">
+              <Badge variant="info" size="xs">
                 Agente Autônomo
-              </span>
-              <button
+              </Badge>
+              <BareButton
                 type="button"
                 onClick={onClose}
-                className="p-1 rounded-md text-muted-foreground hover:text-foreground hover:bg-muted/60 transition-colors cursor-pointer"
+                className="p-1 rounded-md text-muted-foreground hover:text-foreground hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors cursor-pointer"
                 title="Fechar"
               >
                 <X className="w-4 h-4" />
-              </button>
+              </BareButton>
             </div>
           </div>
 
           {/* Hero Title & Subtitle */}
           <div className="mt-2.5 flex items-baseline justify-between gap-4">
             <div>
-              <h2 className="text-xl font-bold tracking-tight text-foreground font-display flex items-center gap-2">
+              <h2 className="text-xl font-semibold tracking-tight text-foreground flex items-center gap-2">
                 Auditoria & Otimização de Lances
               </h2>
               <p className="text-xs text-muted-foreground mt-0.5 font-normal">
@@ -767,10 +779,10 @@ export function AiDecisionSuggestionsModal({
               </p>
             </div>
             <div className="text-right shrink-0">
-              <span className="text-[11px] font-mono text-muted-foreground block">
+              <span className="text-[11px] font-mono tabular-nums text-muted-foreground block">
                 {activeCount} {activeCount === 1 ? "SKU ativo" : "SKUs ativos"}
               </span>
-              <span className="text-xs font-semibold text-foreground font-mono">
+              <span className="text-xs font-semibold text-foreground font-mono tabular-nums">
                 {formatDisplayDate(selectedDate)}
               </span>
             </div>
@@ -778,7 +790,7 @@ export function AiDecisionSuggestionsModal({
         </div>
 
         {/* ── 2. STEPPER DO PIPELINE DE AGENTES (PADRONIZADO) ── */}
-        <div className="px-6 py-4 border-b border-border bg-muted/15 shrink-0">
+        <div className="px-6 py-4 border-b border-zinc-200/80 dark:border-zinc-800/80 bg-zinc-50/70 dark:bg-[#18181b] shrink-0">
           <div className="flex items-center justify-between gap-2 max-w-3xl mx-auto">
             {AGENTS.map((agent, index) => {
               const Icon = agent.icon;
@@ -791,23 +803,14 @@ export function AiDecisionSuggestionsModal({
                   {/* Agent Node */}
                   <div className="flex items-center gap-2.5">
                     <div className="relative">
-                      {isCurrent && (
-                        <div
-                          className={cn(
-                            "absolute inset-0 rounded-xl blur-sm -z-10 animate-pulse",
-                            agent.glowColor
-                          )}
-                        />
-                      )}
-
                       <div
                         className={cn(
                           "w-9 h-9 rounded-xl flex items-center justify-center transition-all duration-200 border",
                           isCurrent
-                            ? cn(agent.activeBg, "scale-105 ring-2 ring-primary/20")
+                            ? cn(agent.activeBg, "scale-105 ring-2 ring-indigo-500/20")
                             : isPast
                             ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/30"
-                            : "bg-card text-muted-foreground border-border"
+                            : "bg-white dark:bg-[#131316] text-muted-foreground border-zinc-200/80 dark:border-zinc-800/80"
                         )}
                       >
                         {isPast ? (
@@ -819,7 +822,7 @@ export function AiDecisionSuggestionsModal({
                     </div>
 
                     <div className="flex flex-col text-left">
-                      <span className="text-[10px] font-mono font-medium text-muted-foreground uppercase leading-none">
+                      <span className="text-[11px] font-mono font-medium text-muted-foreground leading-none">
                         {agent.step}. {agent.name}
                       </span>
                       <span className="text-xs font-semibold text-foreground mt-0.5 tracking-tight leading-tight">
@@ -830,14 +833,14 @@ export function AiDecisionSuggestionsModal({
 
                   {/* Connector Line */}
                   {index < AGENTS.length - 1 && (
-                    <div className="flex-1 h-[2px] mx-1 bg-border/60 relative overflow-hidden rounded-full min-w-[20px]">
+                    <div className="flex-1 h-[2px] mx-1 bg-zinc-200/80 dark:bg-zinc-800 relative overflow-hidden rounded-full min-w-[20px]">
                       <div
                         className={cn(
                           "h-full transition-all duration-300",
                           index < currentAgentIndex || stage === "completed"
                             ? "w-full bg-emerald-500"
                             : index === currentAgentIndex && stage === "running"
-                            ? "w-1/2 bg-primary animate-pulse"
+                            ? "w-1/2 bg-indigo-500"
                             : "w-0"
                         )}
                       />
@@ -856,33 +859,35 @@ export function AiDecisionSuggestionsModal({
             <div className="flex flex-col gap-5 max-w-4xl mx-auto w-full pb-8">
               {/* Alerta de Investimento Zerado com Atalho para Última Data com Dados */}
               {dailySpend === 0 && (
-                <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 dark:bg-amber-950/25 p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
+                <div className="rounded-xl border border-amber-500/25 bg-amber-500/10 p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
                   <div className="flex items-start sm:items-center gap-2.5 text-amber-800 dark:text-amber-200">
                     <AlertTriangle className="w-4 h-4 shrink-0 text-amber-600 dark:text-amber-400 mt-0.5 sm:mt-0" />
                     <span>
                       Nenhum investimento registrado em <strong>{formatDisplayDate(selectedDate)}</strong>.
                       {availableDatesWithSpend.length > 0 && availableDatesWithSpend[0] && (
-                        <> Último dia com movimentação: <strong className="font-mono">{formatDisplayDate(availableDatesWithSpend[0].date)}</strong> ({formatCurrency(availableDatesWithSpend[0].spend)}).</>
+                        <> Último dia com movimentação: <strong className="font-mono tabular-nums">{formatDisplayDate(availableDatesWithSpend[0].date)}</strong> ({formatCurrency(availableDatesWithSpend[0].spend)}).</>
                       )}
                     </span>
                   </div>
                   {availableDatesWithSpend.length > 0 && availableDatesWithSpend[0] && (
-                    <button
+                    <Button
                       type="button"
+                      size="sm"
+                      variant="outline"
                       onClick={() => setSelectedDate(availableDatesWithSpend[0].date)}
-                      className="self-start sm:self-auto shrink-0 px-3 py-1.5 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 text-amber-900 dark:text-amber-100 font-semibold text-xs border border-amber-500/30 transition-colors cursor-pointer"
+                      className="self-start sm:self-auto shrink-0 border-amber-500/30 bg-amber-500/15 hover:bg-amber-500/25 text-amber-900 dark:text-amber-100"
                     >
                       Ir para {formatDisplayDate(availableDatesWithSpend[0].date)}
-                    </button>
+                    </Button>
                   )}
                 </div>
               )}
 
               {/* Card Principal: Configuração de Escopo e Parâmetros */}
-              <div className="rounded-2xl border border-border bg-card p-5 space-y-5">
+              <div className="card-surface-elevated rounded-xl border border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-[#131316] shadow-xs p-5 space-y-5">
                 <div className="flex items-start justify-between gap-4">
                   <div className="flex items-center gap-3">
-                    <div className="w-9 h-9 rounded-xl bg-primary/10 text-primary flex items-center justify-center shrink-0">
+                    <div className="w-9 h-9 rounded-xl bg-indigo-500/10 border border-indigo-500/20 text-indigo-600 dark:text-indigo-400 flex items-center justify-center shrink-0">
                       <CalendarIcon className="w-4 h-4" />
                     </div>
                     <div>
@@ -895,11 +900,11 @@ export function AiDecisionSuggestionsModal({
                     </div>
                   </div>
                   <div className="flex items-center gap-2 shrink-0">
-                    <span className="text-xs font-mono font-medium text-foreground bg-muted/60 px-2.5 py-1 rounded-lg border border-border">
+                    <span className="text-xs font-mono tabular-nums font-medium text-foreground bg-zinc-50/70 dark:bg-[#18181b] px-2.5 py-1 rounded-lg border border-zinc-200/80 dark:border-zinc-800/80">
                       {validProducts.length} {validProducts.length === 1 ? "SKU no catálogo" : "SKUs no catálogo"}
                     </span>
                     {activeCount > 0 && (
-                      <span className="text-xs font-mono font-medium text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 px-2.5 py-1 rounded-lg border border-emerald-500/20">
+                      <span className="text-xs font-mono tabular-nums font-medium text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 px-2.5 py-1 rounded-lg border border-emerald-500/20">
                         {activeCount} com atividade
                       </span>
                     )}
@@ -908,34 +913,34 @@ export function AiDecisionSuggestionsModal({
 
                 {/* Seleção de Data & Atalhos */}
                 <div className="space-y-1.5">
-                  <label className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider">
+                  <label className="text-[11px] font-medium text-muted-foreground">
                     Data de Referência
                   </label>
                   <div className="flex flex-col sm:flex-row items-center justify-between gap-3">
                     {/* Date Navigator */}
                     <div className="flex items-center gap-1.5 w-full sm:w-auto">
-                      <button
+                      <BareButton
                         type="button"
                         onClick={() => navigateDate(-1)}
-                        className="h-8 w-8 rounded-lg flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-muted/60 border border-border bg-card transition-colors cursor-pointer"
+                        className="h-8 w-8 rounded-lg flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-zinc-100 dark:hover:bg-zinc-800 border border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-[#131316] transition-colors cursor-pointer"
                         title="Dia anterior"
                       >
                         <ChevronLeft className="w-4 h-4" />
-                      </button>
+                      </BareButton>
 
                       <Popover open={isCalendarOpen} onOpenChange={setIsCalendarOpen}>
                         <PopoverTrigger asChild>
-                          <button
+                          <BareButton
                             type="button"
-                            className="flex-1 sm:flex-none flex items-center justify-center gap-2 px-3 h-8 rounded-lg bg-muted/40 hover:bg-muted/70 border border-border transition-colors cursor-pointer"
+                            className="flex-1 sm:flex-none flex items-center justify-center gap-2 px-3 h-8 rounded-lg bg-zinc-50/70 dark:bg-[#18181b] hover:bg-zinc-100 dark:hover:bg-zinc-800 border border-zinc-200/80 dark:border-zinc-800/80 transition-colors cursor-pointer"
                           >
                             <CalendarIcon className="w-3.5 h-3.5 text-muted-foreground" />
                             <span className="text-xs font-mono font-semibold text-foreground tabular-nums">
                               {formatDisplayDate(selectedDate)}
                             </span>
-                          </button>
+                          </BareButton>
                         </PopoverTrigger>
-                        <PopoverContent className="w-auto p-0 rounded-xl shadow-2xl border-border bg-card" align="start">
+                        <PopoverContent className="w-auto p-0 rounded-xl shadow-2xl border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-[#131316]" align="start">
                           <Calendar
                             mode="single"
                             selected={selectedDateObj}
@@ -952,156 +957,131 @@ export function AiDecisionSuggestionsModal({
                         </PopoverContent>
                       </Popover>
 
-                      <button
+                      <BareButton
                         type="button"
                         onClick={() => navigateDate(1)}
                         disabled={selectedDate >= toApiDate(new Date())}
-                        className="h-8 w-8 rounded-lg flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-muted/60 border border-border bg-card disabled:opacity-30 transition-colors cursor-pointer"
+                        className="h-8 w-8 rounded-lg flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-zinc-100 dark:hover:bg-zinc-800 border border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-[#131316] disabled:opacity-30 transition-colors cursor-pointer"
                         title="Próximo dia"
                       >
                         <ChevronRight className="w-4 h-4" />
-                      </button>
+                      </BareButton>
                     </div>
 
                     {/* Chips de Atalhos Rápidos */}
                     <div className="flex items-center gap-1.5 w-full sm:w-auto overflow-x-auto">
-                      <button
+                      <Button
                         type="button"
+                        size="sm"
+                        variant={selectedDate === getYesterdayStr() ? "default" : "outline"}
                         onClick={() => setPresetDate("ontem")}
-                        className={cn(
-                          "flex-1 sm:flex-none h-8 px-3 text-xs font-semibold rounded-lg transition-all cursor-pointer whitespace-nowrap",
-                          selectedDate === getYesterdayStr()
-                            ? "bg-foreground text-background font-semibold"
-                            : "bg-card border border-border text-muted-foreground hover:text-foreground hover:bg-muted/40"
-                        )}
+                        className="flex-1 sm:flex-none whitespace-nowrap"
                       >
                         Ontem
-                      </button>
-                      <button
+                      </Button>
+                      <Button
                         type="button"
+                        size="sm"
+                        variant={selectedDate === getAnteontemStr() ? "default" : "outline"}
                         onClick={() => setPresetDate("anteontem")}
-                        className={cn(
-                          "flex-1 sm:flex-none h-8 px-3 text-xs font-semibold rounded-lg transition-all cursor-pointer whitespace-nowrap",
-                          selectedDate === getAnteontemStr()
-                            ? "bg-foreground text-background font-semibold"
-                            : "bg-card border border-border text-muted-foreground hover:text-foreground hover:bg-muted/40"
-                        )}
+                        className="flex-1 sm:flex-none whitespace-nowrap"
                       >
                         Anteontem
-                      </button>
+                      </Button>
                       {availableDatesWithSpend.length > 0 && availableDatesWithSpend[0] && (
-                        <button
+                        <Button
                           type="button"
+                          size="sm"
+                          variant={selectedDate === availableDatesWithSpend[0].date ? "default" : "outline"}
                           onClick={() => setSelectedDate(availableDatesWithSpend[0].date)}
-                          className={cn(
-                            "flex-1 sm:flex-none h-8 px-3 text-xs font-semibold rounded-lg transition-all cursor-pointer whitespace-nowrap",
-                            selectedDate === availableDatesWithSpend[0].date
-                              ? "bg-foreground text-background font-semibold"
-                              : "bg-card border border-border text-muted-foreground hover:text-foreground hover:bg-muted/40"
-                          )}
+                          className="flex-1 sm:flex-none whitespace-nowrap"
                         >
                           Último com dados ({formatDisplayDate(availableDatesWithSpend[0].date)})
-                        </button>
+                        </Button>
                       )}
                     </div>
                   </div>
                 </div>
 
                 {/* Parâmetros de Auditoria: ACOS e Diretriz */}
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-1 border-t border-border/60">
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-3 border-t border-zinc-200/60 dark:border-zinc-800/60">
                   {/* Meta de ACOS */}
                   <div className="space-y-1.5">
                     <div className="flex items-center justify-between">
-                      <label className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider flex items-center gap-1.5">
-                        <Target className="w-3 h-3 text-primary" />
+                      <label className="text-[11px] font-medium text-muted-foreground flex items-center gap-1.5">
+                        <Target className="w-3 h-3 text-indigo-600 dark:text-indigo-400" />
                         Meta de ACOS Alvo
                       </label>
-                      <span className="text-xs font-mono font-bold text-foreground">
+                      <span className="text-xs font-mono tabular-nums font-semibold text-foreground">
                         ≤ {targetAcos}.0%
                       </span>
                     </div>
-                    <div className="grid grid-cols-4 gap-1.5">
-                      {[8, 10, 12, 15].map((val) => (
-                        <button
-                          key={val}
-                          type="button"
-                          onClick={() => setTargetAcos(val)}
-                          className={cn(
-                            "h-8 text-xs rounded-lg font-mono font-semibold transition-all cursor-pointer",
-                            targetAcos === val
-                              ? "bg-foreground text-background"
-                              : "bg-card border border-border text-muted-foreground hover:text-foreground hover:bg-muted/40"
-                          )}
-                        >
-                          ≤ {val}%
-                        </button>
-                      ))}
-                    </div>
+                    <SegmentedControl
+                      layoutId="ai-decision-target-acos"
+                      size="sm"
+                      fullWidth
+                      value={String(targetAcos)}
+                      onChange={(value) => setTargetAcos(Number(value))}
+                      items={[8, 10, 12, 15].map((val) => ({
+                        id: String(val),
+                        label: <span className="font-mono tabular-nums">≤ {val}%</span>,
+                      }))}
+                    />
                   </div>
 
                   {/* Diretriz Estratégica */}
                   <div className="space-y-1.5">
-                    <label className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider flex items-center gap-1.5">
-                      <TrendingUp className="w-3 h-3 text-primary" />
+                    <label className="text-[11px] font-medium text-muted-foreground flex items-center gap-1.5">
+                      <TrendingUp className="w-3 h-3 text-indigo-600 dark:text-indigo-400" />
                       Diretriz da Otimização
                     </label>
-                    <div className="grid grid-cols-3 gap-1.5">
-                      {[
-                        { id: "margin" as const, label: "Margem", desc: "Priorizar lucro" },
-                        { id: "balanced" as const, label: "Equilibrado", desc: "ACOS balanceado" },
-                        { id: "growth" as const, label: "Escala", desc: "Acelerar volume" },
-                      ].map((mode) => (
-                        <button
-                          key={mode.id}
-                          type="button"
-                          onClick={() => setStrategyMode(mode.id)}
-                          className={cn(
-                            "h-8 px-2 text-xs rounded-lg font-semibold transition-all cursor-pointer truncate",
-                            strategyMode === mode.id
-                              ? "bg-foreground text-background"
-                              : "bg-card border border-border text-muted-foreground hover:text-foreground hover:bg-muted/40"
-                          )}
-                          title={mode.desc}
-                        >
-                          {mode.label}
-                        </button>
-                      ))}
-                    </div>
+                    <SegmentedControl
+                      layoutId="ai-decision-strategy-mode"
+                      size="sm"
+                      fullWidth
+                      value={strategyMode}
+                      onChange={(value) => setStrategyMode(value as "balanced" | "growth" | "margin")}
+                      items={[
+                        { id: "margin", label: "Margem" },
+                        { id: "balanced", label: "Equilibrado" },
+                        { id: "growth", label: "Escala" },
+                      ]}
+                    />
                   </div>
                 </div>
               </div>
 
               {/* 4 Mini KPIs do Escopo */}
               <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-                <div className="p-3.5 rounded-xl border border-border bg-card">
-                  <span className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider block">
+                <div className="card-surface-elevated p-3.5 rounded-xl border border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-[#131316] shadow-xs">
+                  <span className="text-[11px] font-medium text-muted-foreground block">
                     Catálogo Analisado
                   </span>
-                  <span className="text-xl font-bold text-foreground font-display tabular-nums mt-0.5 block">
-                    {validProducts.length} <span className="text-xs font-normal text-muted-foreground">SKUs</span>
+                  <span className="text-xl font-bold text-foreground font-mono tabular-nums mt-0.5 block">
+                    {validProducts.length} <span className="text-xs font-sans font-normal text-muted-foreground">SKUs</span>
                   </span>
-                  <span className="text-[11px] text-muted-foreground mt-0.5 block font-mono">
+                  <span className="text-[11px] text-muted-foreground mt-0.5 block font-mono tabular-nums">
                     {activeCount} com gasto no dia
                   </span>
                 </div>
 
-                <div className="p-3.5 rounded-xl border border-border bg-card">
-                  <span className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider block">
+                <div className="card-surface-elevated p-3.5 rounded-xl border border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-[#131316] shadow-xs">
+                  <span className="text-[11px] font-medium text-muted-foreground block">
                     Investimento no Dia
                   </span>
-                  <span className="text-xl font-bold text-foreground font-display tabular-nums mt-0.5 block">
+                  <span className="text-xl font-bold text-foreground font-mono tabular-nums mt-0.5 block">
                     {formatCurrency(dailySpend)}
                   </span>
-                  <span className="text-[11px] text-muted-foreground mt-0.5 block font-mono">
+                  <span className="text-[11px] text-muted-foreground mt-0.5 block font-mono tabular-nums">
                     {formatDisplayDate(selectedDate)}
                   </span>
                 </div>
 
-                <div className="p-3.5 rounded-xl border border-border bg-card">
-                  <span className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider block">
+                <div className="card-surface-elevated p-3.5 rounded-xl border border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-[#131316] shadow-xs">
+                  <span className="text-[11px] font-medium text-muted-foreground block">
                     Meta de ACOS
                   </span>
-                  <span className="text-xl font-bold text-foreground font-display tabular-nums mt-0.5 block">
+                  <span className="text-xl font-bold text-foreground font-mono tabular-nums mt-0.5 block">
                     ≤ {targetAcos}.0%
                   </span>
                   <span className="text-[11px] text-muted-foreground mt-0.5 block">
@@ -1109,11 +1089,11 @@ export function AiDecisionSuggestionsModal({
                   </span>
                 </div>
 
-                <div className="p-3.5 rounded-xl border border-border bg-card">
-                  <span className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider block">
+                <div className="card-surface-elevated p-3.5 rounded-xl border border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-[#131316] shadow-xs">
+                  <span className="text-[11px] font-medium text-muted-foreground block">
                     Diretriz Ativa
                   </span>
-                  <span className="text-xl font-bold text-foreground font-display tabular-nums mt-0.5 block">
+                  <span className="text-xl font-bold text-foreground tabular-nums mt-0.5 block">
                     {strategyMode === "balanced" ? "Equilibrado" : strategyMode === "growth" ? "Escala" : "Margem"}
                   </span>
                   <span className="text-[11px] text-muted-foreground mt-0.5 block">
@@ -1123,8 +1103,8 @@ export function AiDecisionSuggestionsModal({
               </div>
 
               {/* Lista Prévia dos Produtos no Escopo */}
-              <div className="rounded-2xl border border-border bg-card overflow-hidden flex flex-col">
-                <div className="px-5 py-3.5 border-b border-border bg-muted/20 flex items-center justify-between">
+              <div className="rounded-xl border border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-[#131316] shadow-xs overflow-hidden flex flex-col">
+                <div className="px-5 py-3.5 border-b border-zinc-200/80 dark:border-zinc-800/80 bg-zinc-50/70 dark:bg-[#18181b] flex items-center justify-between">
                   <div>
                     <h4 className="text-xs font-semibold text-foreground flex items-center gap-2">
                       <Package className="w-3.5 h-3.5 text-muted-foreground" />
@@ -1134,12 +1114,12 @@ export function AiDecisionSuggestionsModal({
                       Análise individual de ACOS, conversão e lances para o dia selecionado.
                     </p>
                   </div>
-                  <span className="text-[11px] font-mono text-muted-foreground">
+                  <span className="text-[11px] font-mono tabular-nums text-muted-foreground">
                     Data: {formatDisplayDate(selectedDate)}
                   </span>
                 </div>
 
-                <div className="divide-y divide-border/60 max-h-[280px] overflow-y-auto">
+                <div className="divide-y divide-zinc-200/60 dark:divide-zinc-800/60 max-h-[280px] overflow-y-auto">
                   {validProducts.length === 0 ? (
                     <div className="p-8 text-center text-xs text-muted-foreground">
                       Nenhum produto cadastrado na tabela de Ads.
@@ -1158,7 +1138,7 @@ export function AiDecisionSuggestionsModal({
                       return (
                         <div
                           key={id}
-                          className="px-5 py-2.5 flex items-center justify-between gap-4 hover:bg-muted/30 transition-colors text-xs"
+                          className="px-5 py-2.5 flex items-center justify-between gap-4 hover:bg-zinc-50/70 dark:hover:bg-zinc-900/40 transition-colors text-xs"
                         >
                           <div className="min-w-0 flex-1">
                             <span className="font-semibold text-foreground truncate block">
@@ -1171,17 +1151,17 @@ export function AiDecisionSuggestionsModal({
 
                           <div className="flex items-center gap-4 shrink-0 text-right">
                             <div className="text-right">
-                              <span className="font-mono font-semibold text-foreground block">
+                              <span className="font-mono tabular-nums font-semibold text-foreground block">
                                 {formatCurrency(itemSpend)}
                               </span>
-                              <span className="text-[10px] font-mono text-muted-foreground">
+                              <span className="text-[10px] font-mono tabular-nums text-muted-foreground">
                                 {itemOrders} {itemOrders === 1 ? "pedido" : "pedidos"}
                               </span>
                             </div>
 
-                            <span className={cn("px-2 py-0.5 rounded-md text-[10px] font-semibold border", getDecisionBadge(currentDecision))}>
+                            <Badge variant={getDecisionBadgeVariant(currentDecision)} size="xs">
                               {currentDecision}
-                            </span>
+                            </Badge>
                           </div>
                         </div>
                       );
@@ -1191,13 +1171,13 @@ export function AiDecisionSuggestionsModal({
               </div>
 
               {/* Launch CTA Banner */}
-              <div className="p-4 rounded-2xl border border-primary/20 bg-primary/5 flex flex-col sm:flex-row items-center justify-between gap-4">
+              <div className="p-4 rounded-xl border border-indigo-500/20 bg-indigo-500/5 dark:bg-indigo-500/10 flex flex-col sm:flex-row items-center justify-between gap-4">
                 <div className="flex items-center gap-3">
-                  <div className="w-10 h-10 rounded-xl bg-primary/10 text-primary flex items-center justify-center shrink-0">
-                    <Sparkles className="w-5 h-5" />
+                  <div className="w-10 h-10 rounded-xl bg-indigo-500/10 border border-indigo-500/20 text-indigo-600 dark:text-indigo-400 flex items-center justify-center shrink-0">
+                    <Bot className="w-5 h-5" />
                   </div>
                   <div>
-                    <h4 className="text-xs font-bold text-foreground">
+                    <h4 className="text-xs font-semibold text-foreground">
                       Pronto para iniciar auditoria completa
                     </h4>
                     <p className="text-[11px] text-muted-foreground mt-0.5">
@@ -1207,10 +1187,12 @@ export function AiDecisionSuggestionsModal({
                 </div>
 
                 <Button
+                  size="sm"
+                  variant="default"
                   onClick={runAnalysis}
-                  className="w-full sm:w-auto h-9 px-5 text-xs font-semibold bg-foreground hover:bg-foreground/90 text-background rounded-xl cursor-pointer gap-2 shrink-0"
+                  className="w-full sm:w-auto gap-2 shrink-0"
                 >
-                  <Sparkles className="w-3.5 h-3.5" />
+                  <Activity className="w-3.5 h-3.5" />
                   Iniciar Auditoria Guilhermina IA
                 </Button>
               </div>
@@ -1220,9 +1202,9 @@ export function AiDecisionSuggestionsModal({
           {/* ESTADO RUNNING: MONITOR DE EXECUÇÃO E LOGS */}
           {stage === "running" && (
             <div className="flex flex-col gap-4 flex-1">
-              <div className="flex items-center justify-between pb-2 border-b border-border">
+              <div className="flex items-center justify-between pb-2 border-b border-zinc-200/80 dark:border-zinc-800/80">
                 <div className="flex items-center gap-2">
-                  <span className="w-2 h-2 rounded-full bg-amber-500 animate-ping" />
+                  <Spinner size="xs" variant="warning" />
                   <span className="text-xs font-semibold text-foreground">
                     {activeAgent.name} em processamento ({activeAgent.role})
                   </span>
@@ -1235,7 +1217,7 @@ export function AiDecisionSuggestionsModal({
               {/* Console de Logs */}
               <div
                 ref={logContainerRef}
-                className="flex-1 min-h-[280px] p-4 rounded-xl border border-border bg-muted/20 font-mono text-xs flex flex-col gap-2.5 overflow-y-auto"
+                className="card-surface-elevated flex-1 min-h-[280px] p-4 rounded-xl border border-zinc-200/80 dark:border-zinc-800/80 bg-zinc-50/70 dark:bg-[#18181b] font-mono text-xs flex flex-col gap-2.5 overflow-y-auto"
               >
                 {visibleLogs.map((log, index) => (
                   <div key={index} className="flex items-start gap-3 animate-in fade-in duration-200">
@@ -1246,7 +1228,7 @@ export function AiDecisionSuggestionsModal({
                       className={cn(
                         "w-1.5 h-1.5 rounded-full mt-1.5 shrink-0",
                         log.color === "blue" && "bg-blue-500",
-                        log.color === "purple" && "bg-purple-500",
+                        log.color === "purple" && "bg-indigo-500",
                         log.color === "amber" && "bg-amber-500",
                         log.color === "emerald" && "bg-emerald-500"
                       )}
@@ -1258,8 +1240,8 @@ export function AiDecisionSuggestionsModal({
                   </div>
                 ))}
 
-                <div className="flex items-center gap-2 text-muted-foreground text-[11px] animate-pulse mt-1">
-                  <span className="w-1.5 h-1.5 rounded-full bg-amber-500 shrink-0" />
+                <div className="flex items-center gap-2 text-muted-foreground text-[11px] mt-1">
+                  <Spinner size="xs" variant="warning" />
                   <span>{activeAgent.name} processando etapa de {activeAgent.role.toLowerCase()}...</span>
                 </div>
               </div>
@@ -1269,7 +1251,7 @@ export function AiDecisionSuggestionsModal({
           {/* ESTADO ERROR: ALERTA E RETRY */}
           {stage === "error" && (
             <div className="p-6 my-auto max-w-md mx-auto text-center flex flex-col items-center gap-3">
-              <div className="w-12 h-12 rounded-2xl bg-rose-50 dark:bg-rose-950/50 text-rose-600 flex items-center justify-center">
+              <div className="w-12 h-12 rounded-2xl bg-rose-500/10 border border-rose-500/20 text-rose-600 dark:text-rose-400 flex items-center justify-center">
                 <AlertTriangle className="w-6 h-6" />
               </div>
               <h3 className="text-sm font-semibold text-foreground">Falha na execução da análise</h3>
@@ -1278,8 +1260,9 @@ export function AiDecisionSuggestionsModal({
               </p>
               <Button
                 size="sm"
+                variant="default"
                 onClick={runAnalysis}
-                className="mt-2 h-8 gap-1.5 px-3.5 text-xs font-semibold bg-foreground hover:bg-foreground/90 text-background rounded-lg cursor-pointer"
+                className="mt-2 gap-1.5"
               >
                 <RotateCcw className="w-3.5 h-3.5" />
                 Tentar Novamente
@@ -1292,39 +1275,39 @@ export function AiDecisionSuggestionsModal({
             <div className="flex flex-col gap-4 flex-1">
               {/* Top KPIs Executivos */}
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
-                <div className="p-3 rounded-xl border border-border bg-card">
-                  <span className="text-[10px] font-medium text-muted-foreground uppercase">
+                <div className="card-surface-elevated p-3 rounded-xl border border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-[#131316] shadow-xs">
+                  <span className="text-[11px] font-medium text-muted-foreground">
                     Investimento Auditado
                   </span>
-                  <p className="text-base font-bold text-foreground font-display tabular-nums mt-0.5">
+                  <p className="text-base font-bold text-foreground font-mono tabular-nums mt-0.5">
                     {formatCurrency(dailySpend)}
                   </p>
-                  <span className="text-[10px] text-muted-foreground font-mono">
+                  <span className="text-[10px] text-muted-foreground font-mono tabular-nums">
                     {activeCount} SKUs auditados
                   </span>
                 </div>
 
-                <div className="p-3 rounded-xl border border-border bg-card">
-                  <span className="text-[10px] font-medium text-muted-foreground uppercase">
+                <div className="card-surface-elevated p-3 rounded-xl border border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-[#131316] shadow-xs">
+                  <span className="text-[11px] font-medium text-muted-foreground">
                     Status Geral
                   </span>
                   <p className={cn(
-                    "text-base font-bold font-display mt-0.5",
+                    "text-base font-bold mt-0.5",
                     report?.status_conta === "Positivo" ? "text-emerald-600 dark:text-emerald-400" :
                     report?.status_conta === "Critico" ? "text-rose-600 dark:text-rose-400" : "text-amber-600 dark:text-amber-400"
                   )}>
                     {STATUS_LABELS[report?.status_conta || "Neutro"]}
                   </p>
-                  <span className="text-[10px] text-muted-foreground font-mono">
+                  <span className="text-[10px] text-muted-foreground font-mono tabular-nums">
                     {recommendations.length} recomendações
                   </span>
                 </div>
 
-                <div className="p-3 rounded-xl border border-emerald-500/30 bg-emerald-500/5">
-                  <span className="text-[10px] font-bold text-emerald-700 dark:text-emerald-400 uppercase">
+                <div className="p-3 rounded-xl border border-emerald-500/20 bg-emerald-500/5 dark:bg-emerald-500/10">
+                  <span className="text-[11px] font-semibold text-emerald-700 dark:text-emerald-400">
                     Oportunidades de Escala
                   </span>
-                  <p className="text-base font-bold text-emerald-600 dark:text-emerald-400 font-display tabular-nums mt-0.5">
+                  <p className="text-base font-bold text-emerald-600 dark:text-emerald-400 font-mono tabular-nums mt-0.5">
                     {recommendations.filter((r) => r.suggestedDecision === "Escalar" || r.suggestedDecision === "Aumentar").length} produtos
                   </p>
                   <span className="text-[10px] text-emerald-600/80 dark:text-emerald-400/80 font-mono">
@@ -1332,11 +1315,11 @@ export function AiDecisionSuggestionsModal({
                   </span>
                 </div>
 
-                <div className="p-3 rounded-xl border border-amber-500/30 bg-amber-500/5">
-                  <span className="text-[10px] font-bold text-amber-700 dark:text-amber-400 uppercase">
+                <div className="p-3 rounded-xl border border-amber-500/20 bg-amber-500/5 dark:bg-amber-500/10">
+                  <span className="text-[11px] font-semibold text-amber-700 dark:text-amber-400">
                     Cortes & Pausas
                   </span>
-                  <p className="text-base font-bold text-amber-600 dark:text-amber-400 font-display tabular-nums mt-0.5">
+                  <p className="text-base font-bold text-amber-600 dark:text-amber-400 font-mono tabular-nums mt-0.5">
                     {recommendations.filter((r) => r.suggestedDecision === "Reduzir" || r.suggestedDecision === "Pausar").length} produtos
                   </p>
                   <span className="text-[10px] text-amber-600/80 dark:text-amber-400/80 font-mono">
@@ -1346,50 +1329,22 @@ export function AiDecisionSuggestionsModal({
               </div>
 
               {/* Segmented Tabs */}
-              <div className="flex items-center justify-between border-b border-border pt-1">
-                <div className="flex items-center gap-4 text-xs">
-                  <button
-                    type="button"
-                    onClick={() => setActiveTab("suggestions")}
-                    className={cn(
-                      "pb-2 font-semibold border-b-2 transition-colors cursor-pointer",
-                      activeTab === "suggestions"
-                        ? "border-primary text-foreground"
-                        : "border-transparent text-muted-foreground hover:text-foreground"
-                    )}
-                  >
-                    Sugestões de Ação ({filteredRecommendations.length})
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setActiveTab("summary")}
-                    className={cn(
-                      "pb-2 font-semibold border-b-2 transition-colors cursor-pointer",
-                      activeTab === "summary"
-                        ? "border-primary text-foreground"
-                        : "border-transparent text-muted-foreground hover:text-foreground"
-                    )}
-                  >
-                    Diagnóstico Executivo
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setActiveTab("logs")}
-                    className={cn(
-                      "pb-2 font-semibold border-b-2 transition-colors cursor-pointer",
-                      activeTab === "logs"
-                        ? "border-primary text-foreground"
-                        : "border-transparent text-muted-foreground hover:text-foreground"
-                    )}
-                  >
-                    Logs de Auditoria ({visibleLogs.length})
-                  </button>
-                </div>
-
-                <span className="text-[11px] font-mono text-muted-foreground pb-2">
-                  em {elapsedSeconds.toFixed(1)}s ({formatDisplayDate(selectedDate)})
-                </span>
-              </div>
+              <UnderlineTabs
+                layoutId="ai-decision-suggestions-tabs"
+                activeTab={activeTab}
+                onTabChange={(id) => setActiveTab(id as "suggestions" | "summary" | "logs")}
+                className="mb-1"
+                tabs={[
+                  { id: "suggestions", label: `Sugestões de Ação (${filteredRecommendations.length})` },
+                  { id: "summary", label: "Diagnóstico Executivo" },
+                  { id: "logs", label: `Logs de Auditoria (${visibleLogs.length})` },
+                ]}
+                actions={
+                  <span className="text-[11px] font-mono tabular-nums text-muted-foreground pb-2">
+                    em {elapsedSeconds.toFixed(1)}s ({formatDisplayDate(selectedDate)})
+                  </span>
+                }
+              />
 
               {/* Tab 1: Sugestões */}
               {activeTab === "suggestions" && (
@@ -1397,37 +1352,31 @@ export function AiDecisionSuggestionsModal({
                   {/* Search & Filter bar */}
                   <div className="flex items-center justify-between gap-2">
                     <div className="flex items-center gap-2 flex-1 max-w-sm">
-                      <div className="relative flex-1">
-                        <Search className="w-3.5 h-3.5 absolute left-2.5 top-2.5 text-muted-foreground" />
-                        <input
-                          type="text"
-                          placeholder="Buscar por produto ou SKU..."
-                          value={searchFilter}
-                          onChange={(e) => setSearchFilter(e.target.value)}
-                          className="h-8 pl-8 pr-3 text-xs w-full rounded-lg border border-border bg-card text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-primary"
-                        />
-                      </div>
+                      <SearchInput
+                        size="sm"
+                        placeholder="Buscar por produto ou SKU..."
+                        value={searchFilter}
+                        onChange={(e) => setSearchFilter(e.target.value)}
+                        onClear={() => setSearchFilter("")}
+                      />
 
                       <DropdownMenu>
                         <DropdownMenuTrigger asChild>
                           <Button
                             variant="outline"
                             size="sm"
-                            className="h-8 gap-1.5 px-3 text-xs font-medium bg-card border-border hover:bg-muted/50 rounded-lg cursor-pointer"
+                            className="gap-1.5"
                           >
                             <span>{decisionFilter === "all" ? "Todas Ações" : decisionFilter}</span>
                             <ChevronDown className="w-3.5 h-3.5 opacity-60" />
                           </Button>
                         </DropdownMenuTrigger>
-                        <DropdownMenuContent align="start" className="w-36 p-1 bg-card border-border rounded-lg shadow-xl">
+                        <DropdownMenuContent align="start" className="w-40 shadow-xl">
                           {["all", "Escalar", "Aumentar", "Manter", "Reduzir", "Pausar"].map((opt) => (
                             <DropdownMenuItem
                               key={opt}
+                              selected={decisionFilter === opt}
                               onClick={() => setDecisionFilter(opt)}
-                              className={cn(
-                                "text-xs cursor-pointer rounded-md",
-                                decisionFilter === opt && "bg-muted font-semibold text-primary"
-                              )}
                             >
                               {opt === "all" ? "Todas Ações" : opt}
                             </DropdownMenuItem>
@@ -1436,7 +1385,7 @@ export function AiDecisionSuggestionsModal({
                       </DropdownMenu>
                     </div>
 
-                    <span className="text-[11px] font-mono text-muted-foreground">
+                    <span className="text-[11px] font-mono tabular-nums text-muted-foreground">
                       {filteredRecommendations.length} {filteredRecommendations.length === 1 ? "produto" : "produtos"}
                     </span>
                   </div>
@@ -1446,14 +1395,14 @@ export function AiDecisionSuggestionsModal({
                     {filteredRecommendations.map((rec) => (
                       <div
                         key={rec.id}
-                        className="p-3.5 rounded-xl border border-border bg-card hover:border-primary/40 transition-colors flex flex-col gap-2"
+                        className="card-surface-elevated p-3.5 rounded-xl border border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-[#131316] hover:border-indigo-500/30 transition-colors flex flex-col gap-2 shadow-xs"
                       >
                         {/* Top Row: Produto, SKU, Decisão Atual -> Sugerida */}
                         <div className="flex items-start justify-between gap-3">
                           <div className="flex items-center gap-2 min-w-0">
-                            <span className={cn("w-2 h-2 rounded-full shrink-0", getStatusDot(rec.status))} />
+                            <StatusDot variant={getStatusDotVariant(rec.status)} size="sm" ping={false} pulse={false} />
                             <div className="truncate">
-                              <span className="text-xs font-bold text-foreground truncate block">
+                              <span className="text-xs font-semibold text-foreground truncate block">
                                 {rec.name}
                               </span>
                               {rec.sku && (
@@ -1465,13 +1414,13 @@ export function AiDecisionSuggestionsModal({
                           </div>
 
                           <div className="flex items-center gap-2 shrink-0">
-                            <span className={cn("px-2 py-0.5 rounded-md text-[10px] font-semibold border opacity-70", getDecisionBadge(rec.currentDecision))}>
+                            <Badge variant={getDecisionBadgeVariant(rec.currentDecision)} size="xs" className="opacity-70">
                               {rec.currentDecision}
-                            </span>
+                            </Badge>
                             <ArrowRight className="w-3 h-3 text-muted-foreground" />
-                            <span className={cn("px-2 py-0.5 rounded-md text-[10px] font-bold border", getDecisionBadge(rec.suggestedDecision))}>
+                            <Badge variant={getDecisionBadgeVariant(rec.suggestedDecision)} size="xs">
                               {rec.suggestedDecision}
-                            </span>
+                            </Badge>
                           </div>
                         </div>
 
@@ -1481,16 +1430,16 @@ export function AiDecisionSuggestionsModal({
                             {rec.leitura}
                           </p>
                         )}
-                        <div className="p-2 rounded-lg bg-muted/30 border border-border/60 text-xs text-foreground/90 flex items-start gap-1.5">
-                          <span className="font-bold text-foreground shrink-0">Ação Recomendada:</span>
+                        <div className="p-2.5 rounded-lg bg-zinc-50/70 dark:bg-[#18181b] border border-zinc-200/80 dark:border-zinc-800/80 text-xs text-foreground/90 flex items-start gap-1.5">
+                          <span className="font-semibold text-foreground shrink-0">Ação Recomendada:</span>
                           <span>{rec.reason}</span>
                         </div>
 
                         {/* Métricas Tabulares */}
-                        <div className="flex items-center gap-4 pt-1 text-[11px] font-mono text-muted-foreground border-t border-border/40">
+                        <div className="flex items-center gap-4 pt-1.5 text-[11px] font-mono tabular-nums text-muted-foreground border-t border-zinc-200/60 dark:border-zinc-800/60">
                           <span>Gasto: <strong className="text-foreground">{formatCurrency(rec.spend)}</strong></span>
                           <span>Pedidos: <strong className="text-foreground">{rec.orders}</strong></span>
-                          <span>ACOS: <strong className="text-primary">{formatPct(rec.acos)}</strong></span>
+                          <span>ACOS: <strong className="text-indigo-600 dark:text-indigo-400">{formatPct(rec.acos)}</strong></span>
                           <span>TACOS: <strong className="text-emerald-600 dark:text-emerald-400">{formatPct(rec.tacos)}</strong></span>
                         </div>
                       </div>
@@ -1501,14 +1450,14 @@ export function AiDecisionSuggestionsModal({
 
               {/* Tab 2: Diagnóstico Executivo */}
               {activeTab === "summary" && (
-                <div className="flex flex-col gap-4 p-4 rounded-xl border border-border bg-card">
+                <div className="card-surface-elevated flex flex-col gap-4 p-4 rounded-xl border border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-[#131316] shadow-xs">
                   {report && (
                     <div className={cn(
                       "p-4 rounded-xl border flex items-start gap-3",
-                      report.status_conta === "Critico" && "border-rose-300 bg-rose-500/10",
-                      report.status_conta === "Atencao" && "border-amber-300 bg-amber-500/10",
-                      report.status_conta === "Positivo" && "border-emerald-300 bg-emerald-500/10",
-                      report.status_conta === "Neutro" && "border-border bg-muted/20",
+                      report.status_conta === "Critico" && "border-rose-500/25 bg-rose-500/10",
+                      report.status_conta === "Atencao" && "border-amber-500/25 bg-amber-500/10",
+                      report.status_conta === "Positivo" && "border-emerald-500/25 bg-emerald-500/10",
+                      report.status_conta === "Neutro" && "border-zinc-200/80 dark:border-zinc-800/80 bg-zinc-50/70 dark:bg-[#18181b]",
                     )}>
                       {report.status_conta === "Positivo" ? (
                         <CheckCircle2 className="w-5 h-5 text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5" />
@@ -1518,7 +1467,7 @@ export function AiDecisionSuggestionsModal({
                         <Zap className="w-5 h-5 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
                       )}
                       <div>
-                        <h4 className="text-xs font-bold uppercase tracking-wider text-foreground">
+                        <h4 className="text-xs font-semibold text-foreground">
                           Status da Conta: {STATUS_LABELS[report.status_conta] || "Neutro"}
                         </h4>
                         <p className="text-xs text-foreground/90 mt-1 leading-relaxed">
@@ -1529,19 +1478,19 @@ export function AiDecisionSuggestionsModal({
                   )}
 
                   <div className="grid grid-cols-3 gap-3 text-center">
-                    <div className="p-3 rounded-lg border border-border bg-muted/20">
-                      <span className="text-[10px] font-semibold text-muted-foreground uppercase">Total Analisado</span>
-                      <p className="text-lg font-bold text-foreground font-display mt-0.5">{recommendations.length}</p>
+                    <div className="p-3 rounded-lg border border-zinc-200/80 dark:border-zinc-800/80 bg-zinc-50/70 dark:bg-[#18181b]">
+                      <span className="text-[11px] font-medium text-muted-foreground">Total Analisado</span>
+                      <p className="text-lg font-bold text-foreground font-mono tabular-nums mt-0.5">{recommendations.length}</p>
                     </div>
-                    <div className="p-3 rounded-lg border border-border bg-muted/20">
-                      <span className="text-[10px] font-semibold text-emerald-600 dark:text-emerald-400 uppercase">Oportunidades de Escala</span>
-                      <p className="text-lg font-bold text-emerald-600 dark:text-emerald-400 font-display mt-0.5">
+                    <div className="p-3 rounded-lg border border-zinc-200/80 dark:border-zinc-800/80 bg-zinc-50/70 dark:bg-[#18181b]">
+                      <span className="text-[11px] font-medium text-emerald-600 dark:text-emerald-400">Oportunidades de Escala</span>
+                      <p className="text-lg font-bold text-emerald-600 dark:text-emerald-400 font-mono tabular-nums mt-0.5">
                         {recommendations.filter((r) => r.suggestedDecision === "Escalar" || r.suggestedDecision === "Aumentar").length}
                       </p>
                     </div>
-                    <div className="p-3 rounded-lg border border-border bg-muted/20">
-                      <span className="text-[10px] font-semibold text-amber-600 dark:text-amber-400 uppercase">Ajustes & Cortes</span>
-                      <p className="text-lg font-bold text-amber-600 dark:text-amber-400 font-display mt-0.5">
+                    <div className="p-3 rounded-lg border border-zinc-200/80 dark:border-zinc-800/80 bg-zinc-50/70 dark:bg-[#18181b]">
+                      <span className="text-[11px] font-medium text-amber-600 dark:text-amber-400">Ajustes & Cortes</span>
+                      <p className="text-lg font-bold text-amber-600 dark:text-amber-400 font-mono tabular-nums mt-0.5">
                         {recommendations.filter((r) => r.suggestedDecision === "Reduzir" || r.suggestedDecision === "Pausar").length}
                       </p>
                     </div>
@@ -1551,7 +1500,7 @@ export function AiDecisionSuggestionsModal({
 
               {/* Tab 3: Logs */}
               {activeTab === "logs" && (
-                <div className="p-4 rounded-xl border border-border bg-muted/20 font-mono text-xs flex flex-col gap-2.5 max-h-[350px] overflow-y-auto">
+                <div className="card-surface-elevated p-4 rounded-xl border border-zinc-200/80 dark:border-zinc-800/80 bg-zinc-50/70 dark:bg-[#18181b] font-mono text-xs flex flex-col gap-2.5 max-h-[350px] overflow-y-auto">
                   {visibleLogs.map((log, index) => (
                     <div key={index} className="flex items-start gap-3">
                       <span className="text-muted-foreground text-[11px] shrink-0 tabular-nums">
@@ -1561,7 +1510,7 @@ export function AiDecisionSuggestionsModal({
                         className={cn(
                           "w-1.5 h-1.5 rounded-full mt-1.5 shrink-0",
                           log.color === "blue" && "bg-blue-500",
-                          log.color === "purple" && "bg-purple-500",
+                          log.color === "purple" && "bg-indigo-500",
                           log.color === "amber" && "bg-amber-500",
                           log.color === "emerald" && "bg-emerald-500"
                         )}
@@ -1578,16 +1527,16 @@ export function AiDecisionSuggestionsModal({
         </div>
 
         {/* ── 4. RODAPÉ FIXO DE AÇÕES PADRONIZADO ── */}
-        <div className="px-6 py-3.5 border-t border-border bg-muted/20 flex items-center justify-between shrink-0">
+        <div className="px-6 py-3.5 border-t border-zinc-200/80 dark:border-zinc-800/80 bg-zinc-50/70 dark:bg-[#18181b] flex items-center justify-between shrink-0">
           {/* Status Text à Esquerda */}
           <div className="flex items-center gap-2 text-xs">
             {stage === "idle" ? (
               <span className="text-muted-foreground">
-                Data selecionada: <strong className="text-foreground font-semibold">{formatDisplayDate(selectedDate)}</strong>
+                Data selecionada: <strong className="text-foreground font-mono tabular-nums font-semibold">{formatDisplayDate(selectedDate)}</strong>
               </span>
             ) : stage === "running" ? (
               <div className="flex items-center gap-1.5 text-amber-600 dark:text-amber-400 font-medium">
-                <span className="w-1.5 h-1.5 rounded-full bg-amber-500 animate-ping" />
+                <Spinner size="xs" variant="warning" />
                 <span>Etapa {activeAgent.step}: {activeAgent.name} em execução...</span>
               </div>
             ) : stage === "completed" ? (
@@ -1605,10 +1554,11 @@ export function AiDecisionSuggestionsModal({
             {stage === "idle" && (
               <Button
                 size="sm"
+                variant="default"
                 onClick={runAnalysis}
-                className="h-8 gap-1.5 px-3.5 text-xs font-semibold bg-foreground hover:bg-foreground/90 text-background rounded-lg cursor-pointer"
+                className="gap-1.5"
               >
-                <Sparkles className="w-3.5 h-3.5" />
+                <Activity className="w-3.5 h-3.5" />
                 Iniciar Análise
               </Button>
             )}
@@ -1618,9 +1568,9 @@ export function AiDecisionSuggestionsModal({
                 size="sm"
                 variant="outline"
                 disabled
-                className="h-8 gap-1.5 px-3 text-xs font-medium text-muted-foreground rounded-lg"
+                className="gap-1.5"
               >
-                <span className="w-1.5 h-1.5 rounded-full bg-amber-500 animate-ping" />
+                <Spinner size="xs" variant="warning" />
                 Processando...
               </Button>
             )}
@@ -1631,7 +1581,7 @@ export function AiDecisionSuggestionsModal({
                   size="sm"
                   variant="outline"
                   onClick={() => setStage("idle")}
-                  className="h-8 gap-1.5 px-3 text-xs font-medium bg-card border-border hover:bg-muted/50 rounded-lg cursor-pointer"
+                  className="gap-1.5"
                 >
                   <RotateCcw className="w-3.5 h-3.5" />
                   Nova Análise
@@ -1644,7 +1594,7 @@ export function AiDecisionSuggestionsModal({
                       variant="outline"
                       disabled={isExportingPdf}
                       onClick={handleDownloadPdf}
-                      className="h-8 gap-1.5 px-3 text-xs font-medium bg-card border-border hover:bg-muted/50 rounded-lg cursor-pointer"
+                      className="gap-1.5"
                     >
                       <FileText className="w-3.5 h-3.5" />
                       Baixar PDF
@@ -1652,8 +1602,9 @@ export function AiDecisionSuggestionsModal({
 
                     <Button
                       size="sm"
+                      variant="default"
                       onClick={onClose}
-                      className="h-8 gap-1.5 px-3.5 text-xs font-semibold bg-foreground hover:bg-foreground/90 text-background rounded-lg cursor-pointer"
+                      className="gap-1.5"
                     >
                       <Check className="w-3.5 h-3.5" />
                       Confirmar

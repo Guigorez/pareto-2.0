@@ -1,5 +1,6 @@
 "use client";
 
+import { BareButton } from "@/components/ui/button"
 import { FinancialPosting } from "@/types/finance";
 import { TableRow, TableCell } from "@/components/ui/table";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -26,11 +27,11 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { cn } from "@/lib/utils";
 import { TagBadge } from "@/components/ui/tag-badge";
+import { Badge } from "@/components/ui/badge";
 
 interface PostingRowProps {
     posting: FinancialPosting;
     isSelected: boolean;
-    visibleColumns?: { [key: string]: boolean };
     onToggleSelect: (id: number) => void;
     onSelect: (posting: FinancialPosting) => void;
     onEdit?: (posting: FinancialPosting) => void;
@@ -42,7 +43,6 @@ interface PostingRowProps {
 export function PostingRow({
     posting,
     isSelected,
-    visibleColumns = { date: true, description: true, beneficiary: true, status: true, amount: true },
     onToggleSelect,
     onSelect,
     onEdit,
@@ -77,21 +77,21 @@ export function PostingRow({
     }
 
     const categoryDisplayName = posting.category_name || (posting as { category?: { name?: string } }).category?.name;
-    const statusColor = status.label === "Pago"
-        ? "#059669"
+    const statusVariant = status.label === "Pago"
+        ? "success"
         : status.label === "Vencido"
-            ? "#f43f5e"
+            ? "danger"
             : status.label === "Pagar hoje"
-                ? "#d97706"
+                ? "warning"
                 : status.label === "Próximo"
-                    ? "#2563eb"
-                    : "#64748b";
+                    ? "info"
+                    : "secondary";
 
     return (
         <TableRow
             className={cn(
-                "group border-b border-border/70 transition-colors cursor-pointer text-xs",
-                isSelected ? "bg-muted/60" : "hover:bg-muted/30"
+                "group border-b border-zinc-200/60 dark:border-zinc-800/60 transition-colors cursor-pointer text-xs",
+                isSelected ? "bg-zinc-100/70 dark:bg-zinc-900/60" : "hover:bg-zinc-50/70 dark:hover:bg-zinc-900/40"
             )}
             onClick={() => onSelect(posting)}
         >
@@ -102,100 +102,88 @@ export function PostingRow({
                         checked={isSelected}
                         onCheckedChange={() => onToggleSelect(posting.id)}
                         onClick={(e) => e.stopPropagation()}
-                        className="size-4 rounded-md border-border data-[state=checked]:bg-primary data-[state=checked]:text-primary-foreground"
                     />
                 </div>
             </TableCell>
             
             {/* Vencimento */}
-            {visibleColumns.date && (
-                <TableCell className="px-4 py-3.5 whitespace-nowrap">
-                    <div className="flex flex-col">
-                        <span className="text-foreground font-mono font-semibold text-xs tabular-nums">
-                            {formattedDate}
+            <TableCell className="px-4 py-3.5 whitespace-nowrap">
+                <div className="flex flex-col">
+                    <span className="text-foreground font-mono font-semibold text-xs tabular-nums">
+                        {formattedDate}
+                    </span>
+                    {formattedDayOfWeek && (
+                        <span className="text-[10px] text-muted-foreground capitalize font-medium">
+                            {formattedDayOfWeek}
                         </span>
-                        {formattedDayOfWeek && (
-                            <span className="text-[10px] text-muted-foreground capitalize font-medium">
-                                {formattedDayOfWeek}
-                            </span>
-                        )}
-                    </div>
-                </TableCell>
-            )}
+                    )}
+                </div>
+            </TableCell>
 
             {/* Descrição & Categoria */}
-            {visibleColumns.description && (
-                <TableCell className="px-4 py-3.5">
-                    <div className="flex items-center gap-2.5 max-w-[340px]">
-                        <div className={cn(
-                            "w-7 h-7 rounded-lg flex items-center justify-center shrink-0 border",
-                            isReceivable 
-                                ? "bg-emerald-500/10 border-emerald-500/20 text-emerald-600 dark:text-emerald-400" 
-                                : "bg-zinc-100 dark:bg-zinc-800 border-border text-muted-foreground"
-                        )}>
-                            {isReceivable ? (
-                                <ArrowDownRight className="w-3.5 h-3.5 text-emerald-600" />
-                            ) : (
-                                <ArrowUpRight className="w-3.5 h-3.5 text-muted-foreground" />
-                            )}
-                        </div>
-                        <div className="min-w-0">
-                            <span className="text-foreground font-semibold text-xs truncate block" title={posting.title}>
-                                {posting.title.replace(/\s\(\d+\/\d+\)$/, "")}
-                            </span>
-                            {categoryDisplayName && (
-                                <TagBadge color="#64748b" className="mt-0.5 max-w-full font-medium">
-                                    <Tag className="size-2.5" />
-                                    <span className="truncate">{categoryDisplayName}</span>
-                                </TagBadge>
-                            )}
-                        </div>
+            <TableCell className="px-4 py-3.5">
+                <div className="flex items-center gap-2.5 max-w-[340px]">
+                    <div className={cn(
+                        "w-7 h-7 rounded-lg flex items-center justify-center shrink-0 border",
+                        isReceivable
+                            ? "bg-emerald-500/10 border-emerald-500/20 text-emerald-600 dark:text-emerald-400"
+                            : "bg-zinc-100 dark:bg-[#18181b] border-zinc-200/80 dark:border-zinc-800/80 text-muted-foreground"
+                    )}>
+                        {isReceivable ? (
+                            <ArrowDownRight className="w-3.5 h-3.5 text-emerald-600" />
+                        ) : (
+                            <ArrowUpRight className="w-3.5 h-3.5 text-muted-foreground" />
+                        )}
                     </div>
-                </TableCell>
-            )}
+                    <div className="min-w-0">
+                        <span className="text-foreground font-semibold text-xs truncate block" title={posting.title}>
+                            {posting.title.replace(/\s\(\d+\/\d+\)$/, "")}
+                        </span>
+                        {categoryDisplayName && (
+                            <TagBadge color="#64748b" className="mt-0.5 max-w-full font-medium">
+                                <Tag className="size-2.5" />
+                                <span className="truncate">{categoryDisplayName}</span>
+                            </TagBadge>
+                        )}
+                    </div>
+                </div>
+            </TableCell>
 
             {/* Favorecido / Fornecedor */}
-            {visibleColumns.beneficiary && (
-                <TableCell className="px-4 py-3.5">
-                    <span className="text-muted-foreground font-medium text-xs truncate block max-w-[200px]" title={posting.beneficiary}>
-                        {posting.beneficiary || "—"}
-                    </span>
-                </TableCell>
-            )}
+            <TableCell className="px-4 py-3.5">
+                <span className="text-muted-foreground font-medium text-xs truncate block max-w-[200px]" title={posting.beneficiary}>
+                    {posting.beneficiary || "—"}
+                </span>
+            </TableCell>
 
             {/* Status Badge */}
-            {visibleColumns.status && (
-                <TableCell className="px-4 py-3.5 whitespace-nowrap">
-                    <TagBadge color={statusColor} className="gap-1.5 text-[11px] font-semibold">
-                        <span className={cn("w-1.5 h-1.5 rounded-full shrink-0", status.indicator)} />
-                        {status.label}
-                    </TagBadge>
-                </TableCell>
-            )}
+            <TableCell className="px-4 py-3.5 whitespace-nowrap">
+                <Badge variant={statusVariant} size="sm" dot>
+                    {status.label}
+                </Badge>
+            </TableCell>
 
             {/* Valor */}
-            {visibleColumns.amount && (
-                <TableCell className="px-4 py-3.5 text-right whitespace-nowrap">
-                    <span className={cn(
-                        "font-mono tabular-nums text-xs font-bold",
-                        isReceivable ? "text-emerald-600 dark:text-emerald-400" : "text-foreground"
-                    )}>
-                        {isReceivable ? '+' : '-'}{formatCurrency(posting.amount)}
-                    </span>
-                </TableCell>
-            )}
+            <TableCell className="px-4 py-3.5 text-right whitespace-nowrap">
+                <span className={cn(
+                    "font-mono tabular-nums text-xs font-bold",
+                    isReceivable ? "text-emerald-600 dark:text-emerald-400" : "text-foreground"
+                )}>
+                    {isReceivable ? '+' : '-'}{formatCurrency(posting.amount)}
+                </span>
+            </TableCell>
 
             {/* Ações (··· Dropdown Menu) */}
             <TableCell className="px-4 py-3.5 text-center w-[48px]" onClick={(e) => e.stopPropagation()}>
                 <DropdownMenu>
                     <DropdownMenuTrigger asChild>
-                        <button
+                        <BareButton
                             type="button"
-                            className="w-8 h-8 flex items-center justify-center rounded-lg text-muted-foreground hover:text-foreground hover:bg-muted transition-colors cursor-pointer"
+                            className="w-8 h-8 flex items-center justify-center rounded-lg text-muted-foreground hover:text-foreground hover:bg-muted data-[state=open]:bg-muted data-[state=open]:text-foreground transition-colors cursor-pointer"
                             title="Ações do lançamento"
                         >
                             <MoreHorizontal className="w-4 h-4" />
-                        </button>
+                        </BareButton>
                     </DropdownMenuTrigger>
                     <DropdownMenuContent align="end" className="w-52">
                         <DropdownMenuItem 

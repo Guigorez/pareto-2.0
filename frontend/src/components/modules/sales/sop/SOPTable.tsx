@@ -1,22 +1,21 @@
 "use client";
 
+import { Input } from "@/components/ui/input"
+import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import React, { useState, useRef, useCallback, useEffect, useMemo, memo } from "react";
-import Image from "next/image";
 import {
   Trash2,
   ArrowRightLeft,
   GripVertical,
   Plus,
-  AlertCircle,
   Package,
   Target,
   Boxes,
   Columns2,
-  TrendingUp,
   CheckCircle2,
   AlertTriangle,
   Calendar,
-  Sparkles,
+  Bot,
   Ship,
   Calculator,
   MoreVertical,
@@ -36,8 +35,11 @@ import {
   calculatePurchaseCbm, 
   CONTAINER_40HC_CAPACITY_CBM 
 } from "./cbm-constants";
-import { Button } from "@/components/ui/button";
+import { BareButton, Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import { EmptyState } from "@/components/ui/empty-state";
+import { SegmentedControl } from "@/components/ui/segmented-control";
+import { StatusDot } from "@/components/ui/status-dot";
 import { TagBadge } from "@/components/ui/tag-badge";
 import {
   DropdownMenu,
@@ -84,11 +86,11 @@ export const HIGHLIGHT_PALETTE: Record<HighlightColor, { name: string; bg: strin
     dot: "bg-amber-400",
   },
   purple: {
-    name: "Roxo",
-    bg: "bg-purple-100/90 dark:bg-purple-950/70 border-purple-300 dark:border-purple-700",
-    border: "border-purple-400 dark:border-purple-600",
-    swatch: "bg-purple-500",
-    dot: "bg-purple-500",
+    name: "Índigo",
+    bg: "bg-indigo-100/90 dark:bg-indigo-950/70 border-indigo-300 dark:border-indigo-700",
+    border: "border-indigo-400 dark:border-indigo-600",
+    swatch: "bg-indigo-500",
+    dot: "bg-indigo-500",
   },
   blue: {
     name: "Azul",
@@ -132,7 +134,7 @@ function getStockHealth(projectedStock: number, targetSales: number) {
       status: "rupture-negative",
       label: `Ruptura (${projectedStock.toLocaleString("pt-BR")} un)`,
       bgClass: "bg-rose-100/70 dark:bg-rose-950/60 hover:bg-rose-100",
-      colorText: "text-rose-800 dark:text-rose-100 font-black",
+      colorText: "text-rose-800 dark:text-rose-100 font-bold",
       badgeClass: "bg-rose-200 text-rose-900 border-rose-400",
       coverageDays: 0,
       coverageMonths: 0,
@@ -145,7 +147,7 @@ function getStockHealth(projectedStock: number, targetSales: number) {
       status: "zero",
       label: "Estoque Zerado (0 un)",
       bgClass: "bg-rose-100/60 dark:bg-rose-950/60 hover:bg-rose-100",
-      colorText: "text-[#7f1d1d] dark:text-rose-100 font-black",
+      colorText: "text-[#7f1d1d] dark:text-rose-100 font-bold",
       badgeClass: "bg-rose-100 text-rose-900 border-rose-300",
       coverageDays: 0,
       coverageMonths: 0,
@@ -158,7 +160,7 @@ function getStockHealth(projectedStock: number, targetSales: number) {
       status: "orange-low",
       label: `Estoque Baixo (${projectedStock} un)`,
       bgClass: "bg-orange-100/60 dark:bg-orange-950/60 hover:bg-orange-100",
-      colorText: "text-[#7c2d12] dark:text-orange-100 font-extrabold",
+      colorText: "text-[#7c2d12] dark:text-orange-100 font-semibold",
       badgeClass: "bg-orange-100 text-orange-900 border-orange-300",
       coverageDays: days,
       coverageMonths: coverage,
@@ -171,7 +173,7 @@ function getStockHealth(projectedStock: number, targetSales: number) {
       status: "yellow-amber",
       label: `Estoque Mínimo (${projectedStock} un)`,
       bgClass: "bg-amber-100/60 dark:bg-amber-950/60 hover:bg-amber-100",
-      colorText: "text-[#713f12] dark:text-yellow-100 font-extrabold",
+      colorText: "text-[#713f12] dark:text-yellow-100 font-semibold",
       badgeClass: "bg-yellow-100 text-yellow-900 border-yellow-300",
       coverageDays: days,
       coverageMonths: coverage,
@@ -184,7 +186,7 @@ function getStockHealth(projectedStock: number, targetSales: number) {
       status: "lime-moderate",
       label: `Estoque Moderado (${projectedStock} un)`,
       bgClass: "bg-lime-100/60 dark:bg-lime-950/50 hover:bg-lime-100",
-      colorText: "text-[#365314] dark:text-lime-100 font-bold",
+      colorText: "text-[#365314] dark:text-lime-100 font-semibold",
       badgeClass: "bg-lime-100 text-lime-800 border-lime-300",
       coverageDays: days,
       coverageMonths: coverage,
@@ -197,7 +199,7 @@ function getStockHealth(projectedStock: number, targetSales: number) {
       status: "mint-light",
       label: `Estoque Ideal (${projectedStock} un)`,
       bgClass: "bg-emerald-50/70 dark:bg-emerald-950/50 hover:bg-emerald-50",
-      colorText: "text-[#14532d] dark:text-emerald-100 font-bold",
+      colorText: "text-[#14532d] dark:text-emerald-100 font-semibold",
       badgeClass: "bg-emerald-50 text-emerald-800 border-emerald-200",
       coverageDays: days,
       coverageMonths: coverage,
@@ -210,7 +212,7 @@ function getStockHealth(projectedStock: number, targetSales: number) {
       status: "mint-medium",
       label: `Estoque Robusto (${projectedStock} un)`,
       bgClass: "bg-emerald-100/55 dark:bg-emerald-950/60 hover:bg-emerald-100",
-      colorText: "text-[#064e3b] dark:text-emerald-100 font-extrabold",
+      colorText: "text-[#064e3b] dark:text-emerald-100 font-semibold",
       badgeClass: "bg-emerald-100 text-emerald-800 border-emerald-300",
       coverageDays: days,
       coverageMonths: coverage,
@@ -223,7 +225,7 @@ function getStockHealth(projectedStock: number, targetSales: number) {
       status: "mint-vibrant",
       label: `Estoque Alto (${projectedStock} un)`,
       bgClass: "bg-emerald-100/70 dark:bg-emerald-900/50 hover:bg-emerald-100",
-      colorText: "text-[#064e3b] dark:text-emerald-50 font-black",
+      colorText: "text-[#064e3b] dark:text-emerald-50 font-bold",
       badgeClass: "bg-emerald-200 text-emerald-900 border-emerald-400",
       coverageDays: days,
       coverageMonths: coverage,
@@ -235,7 +237,7 @@ function getStockHealth(projectedStock: number, targetSales: number) {
     status: "emerald-max",
     label: `Estoque Máximo (${projectedStock} un)`,
     bgClass: "bg-emerald-200/65 dark:bg-emerald-900/70 hover:bg-emerald-200",
-    colorText: "text-[#022c22] dark:text-white font-black",
+    colorText: "text-[#022c22] dark:text-white font-bold",
     badgeClass: "bg-emerald-300 text-emerald-950 border-emerald-500",
     coverageDays: days,
     coverageMonths: coverage,
@@ -366,7 +368,7 @@ const CommercialRow = memo(function CommercialRow({
   };
 
   return (
-    <tr
+    <TableRow
       onDragOver={(e) => onDragOver(e, index)}
       onDrop={(e) => onDrop(e, index)}
       onDragEnd={onDragEnd}
@@ -378,7 +380,7 @@ const CommercialRow = memo(function CommercialRow({
       )}
     >
       {/* Sticky SKU Cell */}
-      <td
+      <TableCell
         onClick={() => isHighlightToolActive && onToggleRowHighlight(row.material_id)}
         className={cn(
           "sticky left-0 bg-white dark:bg-zinc-900 group-hover:bg-zinc-50 dark:group-hover:bg-zinc-850 z-20 border-b border-r border-zinc-200 dark:border-zinc-800 px-3 py-1.5 min-w-[280px] max-w-[280px] transition-colors",
@@ -419,60 +421,59 @@ const CommercialRow = memo(function CommercialRow({
 
           {/* Smart Alert Pill when in Commercial-Only */}
           {isCommercialOnly ? (
-            <button
+            <BareButton
               type="button"
               onClick={onExpandSplit}
               className="shrink-0 cursor-pointer"
               title="Clique para abrir o painel de estoque lado a lado"
             >
               {rupturesCount > 0 ? (
-                <Badge className="bg-rose-50 hover:bg-rose-100 dark:bg-rose-950/50 text-rose-700 dark:text-rose-300 border-rose-200 dark:border-rose-800 text-[9px] px-1.5 py-0.5 font-mono gap-1">
+                <Badge variant="danger" size="xs">
                   <AlertTriangle className="w-2.5 h-2.5 text-rose-600" />
                   <span>{rupturesCount} rupturas</span>
                 </Badge>
               ) : (
-                <Badge className="bg-emerald-50 hover:bg-emerald-100 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800 text-[9px] px-1.5 py-0.5 font-mono gap-1">
+                <Badge variant="success" size="xs">
                   <CheckCircle2 className="w-2.5 h-2.5 text-emerald-600" />
                   <span>100% coberto</span>
                 </Badge>
               )}
-            </button>
+            </BareButton>
           ) : (
             /* Product Action Menu */
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <button className="opacity-0 group-hover:opacity-100 p-1 text-zinc-400 hover:text-zinc-700 dark:hover:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-800 rounded transition-opacity cursor-pointer">
+                <BareButton className="opacity-0 group-hover:opacity-100 data-[state=open]:opacity-100 data-[state=open]:bg-zinc-100 dark:data-[state=open]:bg-zinc-800 p-1 text-zinc-400 hover:text-zinc-700 dark:hover:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-800 rounded-md transition-opacity cursor-pointer">
                   <MoreVertical className="w-3.5 h-3.5" />
-                </button>
+                </BareButton>
               </DropdownMenuTrigger>
-              <DropdownMenuContent align="start" className="w-48 text-xs bg-white dark:bg-zinc-900 border-zinc-200 dark:border-zinc-800 shadow-lg rounded-md">
+              <DropdownMenuContent align="start" className="w-48">
                 <DropdownMenuSub>
-                  <DropdownMenuSubTrigger className="gap-2 text-xs">
-                    <Highlighter className="w-3.5 h-3.5" />
+                  <DropdownMenuSubTrigger>
+                    <Highlighter className="size-3.5" />
                     <span>Destacar linha</span>
                   </DropdownMenuSubTrigger>
-                  <DropdownMenuSubContent className="w-40 text-xs bg-white dark:bg-zinc-900 border-zinc-200 dark:border-zinc-800 shadow-lg rounded-md">
+                  <DropdownMenuSubContent className="w-40">
                     {(Object.keys(HIGHLIGHT_PALETTE) as HighlightColor[]).map((colorKey) => {
                       const pal = HIGHLIGHT_PALETTE[colorKey];
                       return (
                         <DropdownMenuItem
                           key={colorKey}
                           onClick={() => onToggleRowHighlight(row.material_id, colorKey)}
-                          className="text-xs cursor-pointer gap-2"
                         >
-                          <span className={cn("w-3 h-3 rounded-full", pal.swatch)} />
+                          <span className={cn("w-3 h-3 rounded-full shrink-0", pal.swatch)} />
                           <span>{pal.name}</span>
                         </DropdownMenuItem>
                       );
                     })}
                     {rowHighlight && (
                       <>
-                        <DropdownMenuSeparator className="bg-zinc-200 dark:bg-zinc-800" />
+                        <DropdownMenuSeparator />
                         <DropdownMenuItem
                           onClick={() => onToggleRowHighlight(row.material_id)}
-                          className="text-xs cursor-pointer text-zinc-500 gap-2"
+                          className="text-zinc-500"
                         >
-                          <Eraser className="w-3 h-3" />
+                          <Eraser className="size-3.5" />
                           <span>Remover destaque</span>
                         </DropdownMenuItem>
                       </>
@@ -482,18 +483,17 @@ const CommercialRow = memo(function CommercialRow({
 
                 {sheets && sheets.length > 1 && onMoveProductToSheet && (
                   <DropdownMenuSub>
-                    <DropdownMenuSubTrigger className="gap-2 text-xs">
-                      <ArrowRightLeft className="w-3.5 h-3.5" />
+                    <DropdownMenuSubTrigger>
+                      <ArrowRightLeft className="size-3.5" />
                       <span>Mover para aba</span>
                     </DropdownMenuSubTrigger>
-                    <DropdownMenuSubContent className="w-48 text-xs bg-white dark:bg-zinc-900 border-zinc-200 dark:border-zinc-800 shadow-lg rounded-md">
+                    <DropdownMenuSubContent className="w-48">
                       {sheets
                         .filter((s) => s.id !== activeSheetId)
                         .map((s) => (
                           <DropdownMenuItem
                             key={s.id}
                             onClick={() => onMoveProductToSheet(row.material_id, s.id)}
-                            className="text-xs cursor-pointer"
                           >
                             {s.name}
                           </DropdownMenuItem>
@@ -501,19 +501,19 @@ const CommercialRow = memo(function CommercialRow({
                     </DropdownMenuSubContent>
                   </DropdownMenuSub>
                 )}
-                <DropdownMenuSeparator className="bg-zinc-200 dark:bg-zinc-800" />
+                <DropdownMenuSeparator />
                 <DropdownMenuItem
+                  variant="destructive"
                   onClick={() => onRemoveProduct(row.material_id)}
-                  className="text-destructive focus:text-destructive gap-2 text-xs cursor-pointer"
                 >
-                  <Trash2 className="w-3.5 h-3.5" />
+                  <Trash2 className="size-3.5" />
                   <span>Remover da família</span>
                 </DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
           )}
         </div>
-      </td>
+      </TableCell>
 
       {/* Month Cells on Commercial Side (Meta + Preço Editável) */}
       {row.months.map((m, mIdx) => {
@@ -539,7 +539,7 @@ const CommercialRow = memo(function CommercialRow({
         const effectiveHighlight = cellHighlight || colHighlight || rowHighlight;
 
         return (
-          <td
+          <TableCell
             key={mIdx}
             className={cn(
               "border-b border-r border-zinc-200 dark:border-zinc-800 p-0 text-center align-middle transition-colors",
@@ -563,11 +563,11 @@ const CommercialRow = memo(function CommercialRow({
                 >
                   {/* Top Input: Meta de Vendas */}
                   {isPast ? (
-                    <span className="text-[12px] font-mono font-bold text-zinc-900 dark:text-zinc-100 leading-none">
+                    <span className="text-xs font-mono font-bold text-zinc-900 dark:text-zinc-100 leading-none">
                       {m.consolidated_qty.toLocaleString("pt-BR")}
                     </span>
                   ) : (
-                    <input
+                    <Input
                       type="number"
                       value={m.target_qty !== undefined && m.target_qty !== null ? m.target_qty : ""}
                       onChange={(e) =>
@@ -582,7 +582,7 @@ const CommercialRow = memo(function CommercialRow({
                           onToggleCellHighlight(cellKey);
                         }
                       }}
-                      className="w-full text-center text-[12px] font-mono font-bold text-zinc-900 dark:text-zinc-100 bg-transparent border-0 outline-none tabular-nums p-0 leading-none cursor-text focus:text-blue-600 dark:focus:text-blue-400"
+                      className="w-full text-center text-xs font-mono font-bold text-zinc-900 dark:text-zinc-100 bg-transparent border-0 outline-none tabular-nums p-0 leading-none cursor-text focus:text-blue-600 dark:focus:text-blue-400"
                       placeholder="0"
                       title="Meta de Vendas (unidades)"
                     />
@@ -595,8 +595,8 @@ const CommercialRow = memo(function CommercialRow({
                     </span>
                   ) : (
                     <div className="flex items-center justify-center text-[10px] font-mono text-zinc-400 mt-1 hover:text-zinc-700 dark:hover:text-zinc-300">
-                      <span className="text-[8.5px] text-zinc-400/70 mr-0.5">R$</span>
-                      <input
+                      <span className="text-[10px] text-zinc-400/70 mr-0.5">R$</span>
+                      <Input
                         type="number"
                         step="0.01"
                         value={m.target_price !== undefined && m.target_price !== null && m.target_price > 0 ? m.target_price : ""}
@@ -635,18 +635,9 @@ const CommercialRow = memo(function CommercialRow({
                       {monthShortNames[m.month - 1]} / {m.year}
                     </span>
                   </div>
-                  <span
-                    className={cn(
-                      "text-[10px] font-mono font-medium px-2 py-0.5 rounded-full border",
-                      isRupture
-                        ? "bg-rose-50 dark:bg-rose-950/60 text-rose-600 dark:text-rose-400 border-rose-200 dark:border-rose-800"
-                        : h.status === "low"
-                        ? "bg-amber-50 dark:bg-amber-950/60 text-amber-600 dark:text-amber-400 border-amber-200 dark:border-amber-800"
-                        : "bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400 border-emerald-200 dark:border-emerald-800"
-                    )}
-                  >
+                  <Badge variant={isRupture ? "danger" : h.status === "low" ? "warning" : "success"} size="xs" className="font-mono">
                     {h.label}
-                  </span>
+                  </Badge>
                 </div>
 
                 <div className="space-y-1.5 text-[11px] font-mono">
@@ -694,10 +685,10 @@ const CommercialRow = memo(function CommercialRow({
                 )}
               </PopoverContent>
             </Popover>
-          </td>
+          </TableCell>
         );
       })}
-    </tr>
+    </TableRow>
   );
 });
 
@@ -912,14 +903,14 @@ const SupplyRow = memo(function SupplyRow({
   onUpdateMonth: (materialId: number, year: number, month: number, updates: Partial<SOPMonthData>) => void;
 }) {
   return (
-    <tr
+    <TableRow
       className={cn(
         "h-[56px] hover:bg-zinc-50/80 dark:hover:bg-zinc-850/50 transition-colors",
         rowHighlight && HIGHLIGHT_PALETTE[rowHighlight].bg
       )}
     >
       {isSupplyOnly && (
-        <td
+        <TableCell
           onClick={() => isHighlightToolActive && onToggleRowHighlight(row.material_id)}
           className={cn(
             "sticky left-0 bg-white dark:bg-zinc-900 z-20 border-b border-r border-zinc-200 dark:border-zinc-800 px-3.5 py-1.5 min-w-[280px] max-w-[280px]",
@@ -928,7 +919,7 @@ const SupplyRow = memo(function SupplyRow({
           )}
         >
           <span className="text-xs font-semibold text-zinc-900 dark:text-zinc-100 truncate block">{row.product_name}</span>
-        </td>
+        </TableCell>
       )}
 
       {row.months.map((m, mIdx) => {
@@ -978,7 +969,7 @@ const SupplyRow = memo(function SupplyRow({
         const storageCost = stockUnitsSafe * storageRateUnit;
 
         return (
-          <td
+          <TableCell
             key={mIdx}
             className={cn(
               "border-b border-r border-zinc-200 dark:border-zinc-800 p-0 text-center align-middle transition-colors",
@@ -1004,7 +995,7 @@ const SupplyRow = memo(function SupplyRow({
                   <div className="flex items-center justify-center gap-1 w-full">
                     <span
                       className={cn(
-                        "text-[12px] font-mono tabular-nums leading-none tracking-tight font-bold",
+                        "text-xs font-mono tabular-nums leading-none tracking-tight font-bold",
                         health.colorText
                       )}
                     >
@@ -1015,10 +1006,10 @@ const SupplyRow = memo(function SupplyRow({
                   {/* Bottom: Chegada Planejada (Identificação Solo vs Compartilhado) */}
                   <div className="mt-1 flex items-center justify-center w-full min-h-[18px]">
                     {isModifiedByNala ? (
-                      <TagBadge color="#7c3aed" className="font-mono font-semibold animate-pulse">
-                        <Sparkles className="w-2.5 h-2.5 shrink-0" />
+                      <Badge variant="indigo" size="xs" dot className="font-mono font-semibold gap-1">
+                        <Bot className="w-2.5 h-2.5 shrink-0" />
                         <span>+{effectivePurchase}</span>
-                      </TagBadge>
+                      </Badge>
                     ) : hasPurchase ? (
                       <div className="flex items-center justify-center gap-1">
                         <TagBadge
@@ -1026,19 +1017,19 @@ const SupplyRow = memo(function SupplyRow({
                           className="font-mono font-semibold"
                           title={
                             shipmentInfo?.isSolo
-                              ? `🚢 1x 40HC Solo (100% Monoproduto) · Volume: ${cbmCalc.totalCbm.toFixed(1)} m³ (${cbmCalc.container40hcPct.toFixed(0)}% 40HC)`
-                              : `📦 Contêiner Compartilhado (Multi-SKU · ${shipmentInfo?.cbmPct || 50}% do 40HC) · Volume: ${cbmCalc.totalCbm.toFixed(1)} m³`
+                              ? `1x 40HC Solo (100% Monoproduto) · Volume: ${cbmCalc.totalCbm.toFixed(1)} m³ (${cbmCalc.container40hcPct.toFixed(0)}% 40HC)`
+                              : `Contêiner Compartilhado (Multi-SKU · ${shipmentInfo?.cbmPct || 50}% do 40HC) · Volume: ${cbmCalc.totalCbm.toFixed(1)} m³`
                           }
                         >
                           {shipmentInfo?.isSolo ? <Ship className="w-2.5 h-2.5 shrink-0" /> : <Boxes className="w-2.5 h-2.5 shrink-0" />}
                           <span>+{effectivePurchase.toLocaleString("pt-BR")}</span>
                         </TagBadge>
-                        <TagBadge color={shipmentInfo?.isSolo ? "#2563eb" : "#4f46e5"} className="text-[8px] leading-3 uppercase tracking-tight">
+                        <TagBadge color={shipmentInfo?.isSolo ? "#2563eb" : "#4f46e5"} className="font-medium">
                           {shipmentInfo?.isSolo ? "Solo" : "Misto"}
                         </TagBadge>
                       </div>
                     ) : (
-                      <span className="text-[9.5px] font-mono text-zinc-500/70 hover:text-zinc-900 dark:hover:text-zinc-100 transition-colors cursor-pointer py-0.5 px-1 rounded hover:bg-black/5 dark:hover:bg-white/10">
+                      <span className="text-[10px] font-mono text-zinc-500/70 hover:text-zinc-900 dark:hover:text-zinc-100 transition-colors cursor-pointer py-0.5 px-1 rounded hover:bg-black/5 dark:hover:bg-white/10">
                         + Compra
                       </span>
                     )}
@@ -1059,18 +1050,9 @@ const SupplyRow = memo(function SupplyRow({
                       {monthShortNames[m.month - 1]} / {m.year}
                     </span>
                   </div>
-                  <span
-                    className={cn(
-                      "text-[10px] font-mono font-medium px-2 py-0.5 rounded-full border",
-                      isRupture
-                        ? "bg-rose-50 dark:bg-rose-950/60 text-rose-600 dark:text-rose-400 border-rose-200 dark:border-rose-800"
-                        : health.status === "zero"
-                        ? "bg-rose-50 dark:bg-rose-950/60 text-rose-600 dark:text-rose-400 border-rose-200 dark:border-rose-800"
-                        : "bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400 border-emerald-200 dark:border-emerald-800"
-                    )}
-                  >
+                  <Badge variant={isRupture || health.status === "zero" ? "danger" : "success"} size="xs" className="font-mono">
                     {health.label}
-                  </span>
+                  </Badge>
                 </div>
 
                 {/* ── CAMPO DE ENTRADA / EDIÇÃO DIRETA DE COMPRA PLANEJADA ── */}
@@ -1098,7 +1080,7 @@ const SupplyRow = memo(function SupplyRow({
                   </div>
 
                   <div className="flex items-center gap-1.5">
-                    <input
+                    <Input
                       type="number"
                       min={0}
                       value={m.planned_purchase_qty !== undefined && m.planned_purchase_qty !== null ? m.planned_purchase_qty : ""}
@@ -1108,7 +1090,7 @@ const SupplyRow = memo(function SupplyRow({
                         })
                       }
                       placeholder="0 unidades"
-                      className="flex-1 h-7.5 px-2.5 rounded-md border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 font-mono font-bold text-xs text-zinc-900 dark:text-zinc-100 focus:ring-1 focus:ring-zinc-400 focus:outline-none"
+                      className="flex-1 h-8 px-2.5 rounded-md border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 font-mono font-bold text-xs text-zinc-900 dark:text-zinc-100 focus:ring-1 focus:ring-zinc-400 focus:outline-none"
                     />
                     {cbmMetrics.unitsPerPallet > 0 && (
                       <Button
@@ -1120,7 +1102,7 @@ const SupplyRow = memo(function SupplyRow({
                             planned_purchase_qty: (m.planned_purchase_qty || 0) + cbmMetrics.unitsPerPallet,
                           })
                         }
-                        className="h-7.5 px-2 text-[10px] font-mono whitespace-nowrap gap-1 cursor-pointer bg-white dark:bg-zinc-900 shrink-0 border-zinc-200 dark:border-zinc-800 rounded-md"
+                        className="h-8 px-2 text-[10px] font-mono whitespace-nowrap gap-1 cursor-pointer bg-white dark:bg-zinc-900 shrink-0 border-zinc-200 dark:border-zinc-800 rounded-md"
                         title={`Adicionar 1 palete (+${cbmMetrics.unitsPerPallet} un)`}
                       >
                         <Plus className="w-3 h-3" />
@@ -1181,23 +1163,16 @@ const SupplyRow = memo(function SupplyRow({
                           </>
                         )}
                       </div>
-                      <span
-                        className={cn(
-                          "text-[9.5px] font-mono font-semibold px-1.5 py-0.5 rounded border",
-                          shipmentInfo?.isSolo
-                            ? "text-blue-700 dark:text-blue-400 bg-blue-100/80 dark:bg-blue-900/50 border-blue-200 dark:border-blue-800"
-                            : "text-indigo-700 dark:text-indigo-400 bg-indigo-100/80 dark:bg-indigo-900/50 border-indigo-200 dark:border-indigo-800"
-                        )}
-                      >
+                      <Badge variant={shipmentInfo?.isSolo ? "info" : "indigo"} size="xs" className="font-mono">
                         {shipmentInfo?.cbmPct || cbmCalc.container40hcPct.toFixed(0)}% do 40HC
-                      </span>
+                      </Badge>
                     </div>
 
                     {/* Detalhamento de parceiros compartilhando o contêiner no mesmo mês */}
                     {!shipmentInfo?.isSolo && shipmentInfo?.partnerFamilies && shipmentInfo.partnerFamilies.length > 0 && (
-                      <div className="p-2 bg-white/90 dark:bg-zinc-900/90 border border-zinc-200 dark:border-zinc-800 rounded-md space-y-1 text-[11px] font-sans">
-                        <span className="text-[10px] font-bold uppercase tracking-wider text-zinc-500 dark:text-zinc-400 block">
-                          📦 Dividindo espaço com em {monthShortNames[m.month - 1]}:
+                      <div className="p-2 bg-white/90 dark:bg-[#131316]/90 border border-zinc-200/80 dark:border-zinc-800/80 rounded-md space-y-1 text-[11px] font-sans">
+                        <span className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400 block">
+                          Dividindo espaço em {monthShortNames[m.month - 1]}:
                         </span>
                         {shipmentInfo.partnerFamilies.map((pf, pIdx) => (
                           <div key={pIdx} className="flex justify-between items-center text-zinc-900 dark:text-zinc-100 font-mono text-[10.5px]">
@@ -1253,7 +1228,7 @@ const SupplyRow = memo(function SupplyRow({
                           </span>
                         </div>
 
-                        <div className="text-[9px] text-zinc-400 text-right pt-1 border-t border-zinc-200 dark:border-zinc-800 font-mono">
+                        <div className="text-[10px] text-zinc-400 text-right pt-1 border-t border-zinc-200 dark:border-zinc-800 font-mono">
                           Cubagem unitária: {cbmMetrics.unitCbm.toFixed(4)} m³/un
                         </div>
                       </div>
@@ -1266,10 +1241,10 @@ const SupplyRow = memo(function SupplyRow({
                 </div>
               </PopoverContent>
             </Popover>
-          </td>
+          </TableCell>
         );
       })}
-    </tr>
+    </TableRow>
   );
 });
 
@@ -1603,26 +1578,25 @@ export function SOPTable({
 
   if (rows.length === 0) {
     return (
-      <div className="flex-1 flex flex-col items-center justify-center p-16 text-center bg-card">
-        <div className="w-12 h-12 rounded-full bg-muted/60 border border-border flex items-center justify-center mx-auto mb-3 text-muted-foreground">
-          <Package className="w-6 h-6" />
-        </div>
-        <h4 className="text-sm font-semibold text-foreground mb-1 font-display">
-          Nenhum produto adicionado a esta família
-        </h4>
-        <p className="text-xs text-muted-foreground max-w-sm">
-          Clique no botão &quot;Adicionar Produto&quot; acima para incluir SKUs ao ciclo de planejamento.
-        </p>
+      <div className="flex-1 flex items-center justify-center p-10 bg-white dark:bg-[#131316]">
+        <EmptyState
+          size="sm"
+          icon={<Package className="h-5 w-5" />}
+          title="Nenhum produto adicionado a esta família"
+          description='Clique no botão "Adicionar Produto" acima para incluir SKUs ao ciclo de planejamento.'
+        />
       </div>
     );
   }
 
   if (filteredRows.length === 0) {
     return (
-      <div className="flex-1 flex flex-col items-center justify-center p-16 text-center bg-card">
-        <div className="text-xs font-mono text-muted-foreground uppercase tracking-wider">
-          Nenhum produto encontrado para a busca &quot;{searchTerm}&quot;.
-        </div>
+      <div className="flex-1 flex items-center justify-center p-10 bg-white dark:bg-[#131316]">
+        <EmptyState
+          size="sm"
+          icon={<Package className="h-5 w-5" />}
+          title={`Nenhum produto encontrado para "${searchTerm}"`}
+        />
       </div>
     );
   }
@@ -1630,82 +1604,27 @@ export function SOPTable({
   const months = rows[0].months;
   const isCommercialOnly = splitPercent >= 95;
   const isSupplyOnly = splitPercent <= 5;
+  const splitModeValue = isCommercialOnly ? "100" : splitPercent === 70 ? "70" : splitPercent === 50 ? "50" : splitPercent === 30 ? "30" : isSupplyOnly ? "0" : "50";
 
   return (
-    <div className="flex flex-col flex-1 bg-white dark:bg-zinc-950 select-none font-sans">
+    <div className="flex flex-col flex-1 bg-white dark:bg-[#131316] select-none font-sans">
       {/* ── Table Top Toolbar / Split View Mode Switcher ── */}
-      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2.5 border-b border-border bg-card px-4 py-3 sm:px-6">
+      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2.5 border-b border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-[#131316] px-4 py-3 sm:px-6">
         <div className="flex flex-wrap items-center gap-2">
-          {/* Ratio Selector (Notion Segmented Pills) */}
-          <div className="flex h-8 items-center gap-0.5 rounded-lg border border-border bg-muted/40 p-1 text-xs">
-            <button
-              type="button"
-              onClick={() => setSplitPercent(100)}
-              className={cn(
-                "flex items-center gap-1.5 h-full px-2.5 rounded-md text-xs font-normal transition-all cursor-pointer",
-                isCommercialOnly
-                  ? "bg-card text-foreground font-medium"
-                  : "text-muted-foreground hover:text-foreground"
-              )}
-            >
-              <Target className="w-3.5 h-3.5 text-zinc-400" />
-              <span>100% Vendas</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setSplitPercent(70)}
-              className={cn(
-                "h-full px-2.5 rounded-md text-xs font-normal transition-all cursor-pointer flex items-center justify-center",
-                splitPercent === 70
-                  ? "bg-card text-foreground font-medium"
-                  : "text-muted-foreground hover:text-foreground"
-              )}
-            >
-              70 / 30
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setSplitPercent(50)}
-              className={cn(
-                "flex items-center gap-1.5 h-full px-2.5 rounded-md text-xs font-normal transition-all cursor-pointer",
-                splitPercent === 50
-                  ? "bg-card text-foreground font-medium"
-                  : "text-muted-foreground hover:text-foreground"
-              )}
-            >
-              <Columns2 className="w-3.5 h-3.5 text-zinc-400" />
-              <span>50 / 50</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setSplitPercent(30)}
-              className={cn(
-                "h-full px-2.5 rounded-md text-xs font-normal transition-all cursor-pointer flex items-center justify-center",
-                splitPercent === 30
-                  ? "bg-card text-foreground font-medium"
-                  : "text-muted-foreground hover:text-foreground"
-              )}
-            >
-              30 / 70
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setSplitPercent(0)}
-              className={cn(
-                "flex items-center gap-1.5 h-full px-2.5 rounded-md text-xs font-normal transition-all cursor-pointer",
-                isSupplyOnly
-                  ? "bg-card text-foreground font-medium"
-                  : "text-muted-foreground hover:text-foreground"
-              )}
-            >
-              <Boxes className="w-3.5 h-3.5 text-zinc-400" />
-              <span>100% Estoque</span>
-            </button>
-          </div>
+          {/* Ratio Selector (MoleUI SegmentedControl) */}
+          <SegmentedControl
+            size="sm"
+            layoutId="sop-split-view"
+            value={splitModeValue}
+            onChange={(val) => setSplitPercent(Number(val))}
+            items={[
+              { id: "100", label: "100% Vendas", icon: Target },
+              { id: "70", label: "70 / 30" },
+              { id: "50", label: "50 / 50", icon: Columns2 },
+              { id: "30", label: "30 / 70" },
+              { id: "0", label: "100% Estoque", icon: Boxes },
+            ]}
+          />
 
           {/* Scenario Simulator */}
           <SOPScenarioSimulator
@@ -1714,22 +1633,22 @@ export function SOPTable({
             onResetSimulation={() => setSimulationPercent(0)}
           />
 
-          {/* Highlighting Toolbar (Notion Pill) */}
-          <div className="flex h-8 items-center gap-1 rounded-lg border border-border bg-muted/40 p-1 text-xs">
-            <button
+          {/* Highlighting Toolbar */}
+          <div className="flex h-8 items-center gap-1 rounded-lg border border-zinc-200/80 dark:border-zinc-800/80 bg-zinc-100/70 dark:bg-zinc-900/70 p-0.5 text-xs">
+            <BareButton
               type="button"
               onClick={() => setIsHighlightToolActive(!isHighlightToolActive)}
               className={cn(
                 "flex items-center gap-1.5 h-full px-2.5 rounded-md text-xs font-normal transition-all cursor-pointer",
                 isHighlightToolActive
-                  ? "bg-amber-100 text-amber-900 dark:bg-amber-950/60 dark:text-amber-200 font-medium"
+                  ? "bg-amber-100 text-amber-900 dark:bg-amber-950/60 dark:text-amber-200 font-medium shadow-xs"
                   : "text-muted-foreground hover:text-foreground"
               )}
               title="Ativar ferramenta de marca-texto"
             >
               <Highlighter className="w-3.5 h-3.5 text-zinc-400" />
               <span>Destacar</span>
-            </button>
+            </BareButton>
 
             {isHighlightToolActive && (
               <div className="flex items-center gap-1 pl-1 border-l border-zinc-200 dark:border-zinc-800 animate-in fade-in-0 duration-150">
@@ -1738,7 +1657,7 @@ export function SOPTable({
                   const isSelected = selectedHighlightColor === colorKey;
 
                   return (
-                    <button
+                    <BareButton
                       key={colorKey}
                       type="button"
                       onClick={() => setSelectedHighlightColor(colorKey)}
@@ -1753,7 +1672,7 @@ export function SOPTable({
                 })}
 
                 {hasAnyHighlights && (
-                  <button
+                  <BareButton
                     type="button"
                     onClick={clearAllHighlights}
                     className="flex items-center gap-1 ml-1 px-1.5 py-0.5 rounded text-[10px] text-zinc-400 hover:text-destructive transition-colors cursor-pointer"
@@ -1761,7 +1680,7 @@ export function SOPTable({
                   >
                     <Eraser className="w-2.5 h-2.5" />
                     <span>Limpar</span>
-                  </button>
+                  </BareButton>
                 )}
               </div>
             )}
@@ -1775,17 +1694,16 @@ export function SOPTable({
               variant="outline"
               size="sm"
               onClick={onAddMonth}
-              className="h-8 gap-1 px-2.5 rounded-md border-border bg-card text-[11px] font-normal text-foreground shadow-none cursor-pointer hover:bg-muted/40"
               title="Adicionar próximo mês ao planejamento"
             >
-              <Plus className="w-3 h-3 text-zinc-400" />
+              <Plus className="w-3 h-3" />
               <span>Adicionar Mês</span>
             </Button>
           )}
 
           {isNalaPreviewActive && (
-            <div className="flex items-center gap-1.5 border-l border-zinc-200 dark:border-zinc-800 pl-3 text-xs text-purple-600 font-medium">
-              <span className="w-2 h-2 rounded-full bg-purple-600 animate-pulse" />
+            <div className="flex items-center gap-1.5 border-l border-zinc-200/80 dark:border-zinc-800/80 pl-3 text-xs text-indigo-600 dark:text-indigo-400 font-medium">
+              <StatusDot variant="ai" size="sm" />
               <span>Sugestão Nala</span>
             </div>
           )}
@@ -1796,7 +1714,7 @@ export function SOPTable({
       {simulationPercent !== 0 && (
         <div className="bg-amber-500/10 border-b border-amber-500/20 px-4 py-2 flex items-center justify-between text-xs animate-in slide-in-from-top-1 duration-200">
           <div className="flex items-center gap-2">
-            <span className="w-2 h-2 rounded-full bg-amber-500 animate-ping" />
+            <StatusDot variant="warning" size="sm" />
             <span className="font-semibold text-amber-900 dark:text-amber-200">
               Modo Simulação Ativo: {simulationPercent > 0 ? `+${simulationPercent}%` : `${simulationPercent}%`} nas metas futuras
             </span>
@@ -1809,7 +1727,6 @@ export function SOPTable({
               variant="ghost"
               size="sm"
               onClick={() => setSimulationPercent(0)}
-              className="h-7 px-2.5 text-xs text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-100 cursor-pointer"
             >
               Descartar Simulação
             </Button>
@@ -1817,7 +1734,7 @@ export function SOPTable({
               size="sm"
               disabled={isSavingSimulation}
               onClick={handleApplySimulationToDB}
-              className="h-7 px-3 text-xs bg-amber-600 hover:bg-amber-700 text-white font-medium rounded-md gap-1.5 cursor-pointer"
+              className="bg-amber-600 hover:bg-amber-700 text-white"
             >
               <Save className="w-3.5 h-3.5" />
               <span>{isSavingSimulation ? "Salvando..." : "Salvar como Metas Oficiais"}</span>
@@ -1827,26 +1744,26 @@ export function SOPTable({
       )}
 
       {/* ── Main Split Container with Draggable Separator ── */}
-      <div ref={containerRef} className="flex flex-1 overflow-hidden relative min-h-[460px] bg-white dark:bg-zinc-950">
+      <div ref={containerRef} className="flex flex-1 overflow-hidden relative min-h-[460px] bg-white dark:bg-[#131316]">
         {/* ══════════ LEFT PANEL: COMERCIAL ══════════ */}
         {!isSupplyOnly && (
           <div
             ref={leftPanelRef}
             style={{ width: isCommercialOnly ? "100%" : `${splitPercent}%` }}
             className={cn(
-              "flex flex-col border-r border-zinc-200 dark:border-zinc-800 overflow-hidden bg-white dark:bg-zinc-950",
+              "flex flex-col border-r border-zinc-200/80 dark:border-zinc-800/80 overflow-hidden bg-white dark:bg-[#131316]",
               !isDragging ? "transition-[width] duration-200 ease-out" : "transition-none"
             )}
           >
-            <div className="px-3.5 py-2 bg-zinc-50/80 dark:bg-zinc-900/80 border-b border-zinc-200 dark:border-zinc-800 flex items-center justify-between shrink-0">
-              <div className="flex items-center gap-2 text-xs font-semibold text-zinc-800 dark:text-zinc-200 font-sans tracking-wide">
-                <div className="w-4 h-4 rounded-[4px] bg-blue-100 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 flex items-center justify-center font-bold text-[10px]">
+            <div className="px-3.5 py-2 bg-zinc-50/70 dark:bg-zinc-900/60 border-b border-zinc-200/80 dark:border-zinc-800/80 flex items-center justify-between shrink-0">
+              <div className="flex items-center gap-2 text-xs font-semibold text-zinc-800 dark:text-zinc-200 font-sans">
+                <div className="w-4 h-4 rounded-sm bg-blue-500/10 text-blue-600 dark:text-blue-400 flex items-center justify-center">
                   <Target className="w-2.5 h-2.5" />
                 </div>
-                <span>PAINEL COMERCIAL (DEMANDA & DRE)</span>
+                <span>Painel Comercial (Demanda & DRE)</span>
               </div>
               {!isCommercialOnly && (
-                <button
+                <BareButton
                   type="button"
                   onClick={() => setSplitPercent(0)}
                   className="text-[11px] text-zinc-400 hover:text-zinc-700 dark:hover:text-zinc-200 cursor-pointer flex items-center gap-0.5"
@@ -1854,35 +1771,35 @@ export function SOPTable({
                 >
                   <span>Ocultar</span>
                   <ChevronLeft className="w-3 h-3 ml-0.5" />
-                </button>
+                </BareButton>
               )}
             </div>
 
             {/* Scrollable Table Area with Direct Instant Linked Scroll */}
             <div ref={leftScrollRef} onScroll={handleScrollLeft} className="overflow-x-auto overflow-y-auto flex-1 overscroll-contain">
-              <table className="w-full text-left border-separate border-spacing-0 text-xs font-sans">
-                <thead className="sticky top-0 z-30 bg-white dark:bg-zinc-900 text-zinc-500 dark:text-zinc-400 font-normal text-xs">
-                  <tr className="bg-white dark:bg-zinc-900">
-                    <th className="sticky left-0 z-40 bg-white dark:bg-zinc-900 px-3.5 py-2 font-medium text-zinc-700 dark:text-zinc-200 border-b border-r border-zinc-200 dark:border-zinc-800 min-w-[280px] max-w-[280px]">
+              <Table className="w-full text-left border-separate border-spacing-0 text-xs font-sans">
+                <TableHeader className="sticky top-0 z-30 bg-zinc-50 dark:bg-zinc-900 text-zinc-500 dark:text-zinc-400 font-medium text-[11px]">
+                  <TableRow className="bg-zinc-50 dark:bg-zinc-900">
+                    <TableHead className="sticky left-0 z-40 bg-zinc-50 dark:bg-zinc-900 px-3.5 py-2 font-medium text-zinc-700 dark:text-zinc-200 border-b border-r border-zinc-200/80 dark:border-zinc-800/80 min-w-[280px] max-w-[280px]">
                       <div className="flex items-center justify-between">
                         <span>Produto / SKU</span>
-                        <span className="text-[10px] font-mono text-zinc-400 font-normal">{filteredRows.length} itens</span>
+                        <span className="text-[10px] font-mono tabular-nums text-zinc-400 font-normal">{filteredRows.length} itens</span>
                       </div>
-                    </th>
+                    </TableHead>
                     {months.map((m, idx) => {
                       const periodKey = `${m.year}-${m.month}`;
                       const isNalaPeriod = Boolean(isNalaPreviewActive && nalaModifiedPeriodsSet?.has(periodKey));
                       const colHighlight = colHighlights.get(periodKey);
 
                       return (
-                        <th
+                        <TableHead
                           key={idx}
                           onClick={() => isHighlightToolActive && toggleColHighlight(periodKey)}
                           className={cn(
-                            "px-3 py-2 text-center min-w-[125px] font-mono border-b border-r border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 transition-colors",
+                            "px-3 py-2 text-center min-w-[125px] font-mono border-b border-r border-zinc-200/80 dark:border-zinc-800/80 bg-zinc-50 dark:bg-zinc-900 transition-colors",
                             isHighlightToolActive && "cursor-pointer hover:ring-2 hover:ring-zinc-400",
                             colHighlight && HIGHLIGHT_PALETTE[colHighlight].bg,
-                            isNalaPeriod && "bg-purple-50/70 dark:bg-purple-950/30 text-purple-700"
+                            isNalaPeriod && "bg-indigo-50/70 dark:bg-indigo-950/30 text-indigo-700 dark:text-indigo-300"
                           )}
                           title={isHighlightToolActive ? "Clique para destacar esta coluna" : undefined}
                         >
@@ -1893,17 +1810,17 @@ export function SOPTable({
                               </span>
                               {colHighlight && <span className={cn("w-2 h-2 rounded-full", HIGHLIGHT_PALETTE[colHighlight].dot)} />}
                             </div>
-                            <span className="text-[9px] px-1.5 py-0.2 rounded bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-400 font-normal inline-block mt-0.5">
+                            <Badge variant="secondary" size="xs" className="mt-0.5">
                               Meta • Preço (R$)
-                            </span>
+                            </Badge>
                           </div>
-                        </th>
+                        </TableHead>
                       );
                     })}
-                  </tr>
-                </thead>
+                  </TableRow>
+                </TableHeader>
 
-                <tbody className="font-mono">
+                <TableBody className="font-mono">
                   {filteredRows.map((row, index) => (
                     <CommercialRow
                       key={row.material_id}
@@ -1934,17 +1851,17 @@ export function SOPTable({
                       canReorder={Boolean(onReorderProducts && !searchTerm.trim())}
                     />
                   ))}
-                </tbody>
+                </TableBody>
 
                 {/* Sticky Footer with Totals */}
-                <tfoot className="sticky bottom-0 z-20 bg-zinc-50 dark:bg-zinc-900 font-mono">
-                  <tr className="bg-zinc-50 dark:bg-zinc-900 h-[44px]">
-                    <td className="sticky left-0 z-30 bg-zinc-50 dark:bg-zinc-900 border-b border-r border-zinc-200 dark:border-zinc-800 px-3.5 py-1.5 text-xs text-zinc-900 dark:text-zinc-100">
+                <TableFooter className="sticky bottom-0 z-20 bg-zinc-50 dark:bg-zinc-900 font-mono">
+                  <TableRow className="bg-zinc-50 dark:bg-zinc-900 h-[44px]">
+                    <TableCell className="sticky left-0 z-30 bg-zinc-50 dark:bg-zinc-900 border-b border-r border-zinc-200 dark:border-zinc-800 px-3.5 py-1.5 text-xs text-zinc-900 dark:text-zinc-100">
                       <div className="flex items-center gap-2">
                         <Calculator className="w-3.5 h-3.5 text-zinc-400" />
                         <span className="font-semibold">Totais Comerciais</span>
                       </div>
-                    </td>
+                    </TableCell>
                     {months.map((m, mIdx) => {
                       const monthTotalUnits = filteredRows.reduce((acc, p) => {
                         const cell = p.months[mIdx];
@@ -1959,17 +1876,17 @@ export function SOPTable({
                       }, 0);
 
                       return (
-                        <td key={mIdx} className="border-b border-r border-zinc-200 dark:border-zinc-800 px-2 py-1 text-center bg-zinc-50 dark:bg-zinc-900">
+                        <TableCell key={mIdx} className="border-b border-r border-zinc-200 dark:border-zinc-800 px-2 py-1 text-center bg-zinc-50 dark:bg-zinc-900">
                           <div className="flex flex-col text-[10px]">
                             <span className="text-zinc-900 dark:text-zinc-100 font-bold">{monthTotalUnits.toLocaleString("pt-BR")} un</span>
-                            <span className="text-[9.5px] text-zinc-500 dark:text-zinc-400 font-normal">{fmtBrl(monthTotalRev)}</span>
+                            <span className="text-[10px] text-zinc-500 dark:text-zinc-400 font-normal">{fmtBrl(monthTotalRev)}</span>
                           </div>
-                        </td>
+                        </TableCell>
                       );
                     })}
-                  </tr>
-                </tfoot>
-              </table>
+                  </TableRow>
+                </TableFooter>
+              </Table>
             </div>
           </div>
         )}
@@ -2016,19 +1933,19 @@ export function SOPTable({
             ref={rightPanelRef}
             style={{ width: isSupplyOnly ? "100%" : `${100 - splitPercent}%` }}
             className={cn(
-              "flex flex-col overflow-hidden bg-white dark:bg-zinc-950",
+              "flex flex-col overflow-hidden bg-white dark:bg-[#131316]",
               !isDragging ? "transition-[width] duration-200 ease-out" : "transition-none"
             )}
           >
-            <div className="px-3.5 py-2 bg-zinc-50/80 dark:bg-zinc-900/80 border-b border-zinc-200 dark:border-zinc-800 flex items-center justify-between shrink-0">
-              <div className="flex items-center gap-2 text-xs font-semibold text-zinc-800 dark:text-zinc-200 font-sans tracking-wide">
-                <div className="w-4 h-4 rounded-[4px] bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 flex items-center justify-center font-bold text-[10px]">
+            <div className="px-3.5 py-2 bg-zinc-50/70 dark:bg-zinc-900/60 border-b border-zinc-200/80 dark:border-zinc-800/80 flex items-center justify-between shrink-0">
+              <div className="flex items-center gap-2 text-xs font-semibold text-zinc-800 dark:text-zinc-200 font-sans">
+                <div className="w-4 h-4 rounded-sm bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 flex items-center justify-center">
                   <Boxes className="w-2.5 h-2.5" />
                 </div>
-                <span>PAINEL SUPRIMENTOS (OFERTA & HEATMAP)</span>
+                <span>Painel Suprimentos (Oferta & Heatmap)</span>
               </div>
               {!isSupplyOnly && (
-                <button
+                <BareButton
                   type="button"
                   onClick={() => setSplitPercent(100)}
                   className="text-[11px] text-zinc-400 hover:text-zinc-700 dark:hover:text-zinc-200 cursor-pointer flex items-center gap-0.5"
@@ -2036,19 +1953,19 @@ export function SOPTable({
                 >
                   <span>Ocultar</span>
                   <ChevronRight className="w-3 h-3 ml-0.5" />
-                </button>
+                </BareButton>
               )}
             </div>
 
             {/* Scrollable Table Area with Direct Instant Linked Scroll */}
             <div ref={rightScrollRef} onScroll={handleScrollRight} className="overflow-x-auto overflow-y-auto flex-1 overscroll-contain">
-              <table className="w-full text-left border-separate border-spacing-0 text-xs font-sans">
-                <thead className="sticky top-0 z-30 bg-white dark:bg-zinc-900 text-zinc-500 dark:text-zinc-400 font-normal text-xs">
-                  <tr className="bg-white dark:bg-zinc-900">
+              <Table className="w-full text-left border-separate border-spacing-0 text-xs font-sans">
+                <TableHeader className="sticky top-0 z-30 bg-zinc-50 dark:bg-zinc-900 text-zinc-500 dark:text-zinc-400 font-medium text-[11px]">
+                  <TableRow className="bg-zinc-50 dark:bg-zinc-900">
                     {isSupplyOnly && (
-                      <th className="sticky left-0 z-40 bg-white dark:bg-zinc-900 px-3.5 py-2 font-medium text-zinc-700 dark:text-zinc-200 border-b border-r border-zinc-200 dark:border-zinc-800 min-w-[280px] max-w-[280px]">
+                      <TableHead className="sticky left-0 z-40 bg-zinc-50 dark:bg-zinc-900 px-3.5 py-2 font-medium text-zinc-700 dark:text-zinc-200 border-b border-r border-zinc-200/80 dark:border-zinc-800/80 min-w-[280px] max-w-[280px]">
                         Produto / SKU
-                      </th>
+                      </TableHead>
                     )}
                     {months.map((m, idx) => {
                       const periodKey = `${m.year}-${m.month}`;
@@ -2056,14 +1973,14 @@ export function SOPTable({
                       const colHighlight = colHighlights.get(periodKey);
 
                       return (
-                        <th
+                        <TableHead
                           key={idx}
                           onClick={() => isHighlightToolActive && toggleColHighlight(periodKey)}
                           className={cn(
-                            "px-3 py-2 text-center min-w-[125px] font-mono border-b border-r border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 transition-colors",
+                            "px-3 py-2 text-center min-w-[125px] font-mono border-b border-r border-zinc-200/80 dark:border-zinc-800/80 bg-zinc-50 dark:bg-zinc-900 transition-colors",
                             isHighlightToolActive && "cursor-pointer hover:ring-2 hover:ring-zinc-400",
                             colHighlight && HIGHLIGHT_PALETTE[colHighlight].bg,
-                            isNalaPeriod && "bg-purple-50/70 dark:bg-purple-950/30 text-purple-700"
+                            isNalaPeriod && "bg-indigo-50/70 dark:bg-indigo-950/30 text-indigo-700 dark:text-indigo-300"
                           )}
                           title={isHighlightToolActive ? "Clique para destacar esta coluna" : undefined}
                         >
@@ -2074,17 +1991,17 @@ export function SOPTable({
                               </span>
                               {colHighlight && <span className={cn("w-2 h-2 rounded-full", HIGHLIGHT_PALETTE[colHighlight].dot)} />}
                             </div>
-                            <span className="text-[9px] px-1.5 py-0.2 rounded bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-400 font-normal inline-block mt-0.5">
+                            <Badge variant="secondary" size="xs" className="mt-0.5">
                               Estoque • Compra
-                            </span>
+                            </Badge>
                           </div>
-                        </th>
+                        </TableHead>
                       );
                     })}
-                  </tr>
-                </thead>
+                  </TableRow>
+                </TableHeader>
 
-                <tbody className="font-mono">
+                <TableBody className="font-mono">
                   {filteredRows.map((row) => (
                     <SupplyRow
                       key={row.material_id}
@@ -2105,21 +2022,21 @@ export function SOPTable({
                       onUpdateMonth={onUpdateMonth}
                     />
                   ))}
-                </tbody>
+                </TableBody>
 
                 {/* Sticky Footer with Supply Totals (Aba Atual & Consolidado Geral) */}
-                <tfoot className="sticky bottom-0 z-20 bg-zinc-50 dark:bg-zinc-900 font-mono">
+                <TableFooter className="sticky bottom-0 z-20 bg-zinc-50 dark:bg-zinc-900 font-mono">
                   {/* Linha 1: Total da Aba */}
-                  <tr className="bg-zinc-50 dark:bg-zinc-900 h-[44px]">
+                  <TableRow className="bg-zinc-50 dark:bg-zinc-900 h-[44px]">
                     {isSupplyOnly && (
-                      <td className="sticky left-0 z-30 bg-zinc-50 dark:bg-zinc-900 border-b border-r border-zinc-200 dark:border-zinc-800 px-3.5 py-1.5 text-xs text-zinc-900 dark:text-zinc-100">
+                      <TableCell className="sticky left-0 z-30 bg-zinc-50 dark:bg-zinc-900 border-b border-r border-zinc-200 dark:border-zinc-800 px-3.5 py-1.5 text-xs text-zinc-900 dark:text-zinc-100">
                         <div className="flex flex-col">
                           <span className="font-semibold text-zinc-900 dark:text-zinc-100">Total da Aba</span>
                           <span className="text-[10px] text-zinc-400 font-sans font-normal truncate">
                             {activeSheetName || "Categoria Atual"}
                           </span>
                         </div>
-                      </td>
+                      </TableCell>
                     )}
                     {months.map((m, mIdx) => {
                       const monthPurchases = filteredRows.reduce((acc, p) => acc + (p.months[mIdx]?.planned_purchase_qty || 0), 0);
@@ -2138,39 +2055,39 @@ export function SOPTable({
                         : `${containersCount.toFixed(1)}x 40HC`;
 
                       return (
-                        <td key={mIdx} className="border-b border-r border-zinc-200 dark:border-zinc-800 px-2 py-1 text-center bg-zinc-50 dark:bg-zinc-900">
+                        <TableCell key={mIdx} className="border-b border-r border-zinc-200 dark:border-zinc-800 px-2 py-1 text-center bg-zinc-50 dark:bg-zinc-900">
                           <div className="flex flex-col text-[10px] items-center justify-center">
                             <span className="text-emerald-700 dark:text-emerald-300 font-bold">
                               {monthPurchases > 0 ? `+${monthPurchases.toLocaleString("pt-BR")}` : "0"} un
                             </span>
                             {monthCbm > 0 ? (
                               <span 
-                                className="text-[9px] font-mono text-emerald-800 dark:text-emerald-300 font-medium cursor-help tracking-tight"
+                                className="text-[10px] font-mono text-emerald-800 dark:text-emerald-300 font-medium cursor-help tracking-tight"
                                 title={`Volume da Aba: ${monthCbm.toFixed(2)} m³ | Equivalente a ${containersCount.toFixed(2)} contêineres 40HC (${monthContainerPct.toFixed(0)}% de 65 m³)`}
                               >
                                 {containerBadge} <span className="opacity-75 font-normal">({monthCbm.toFixed(1)} m³)</span>
                               </span>
                             ) : (
-                              <span className={cn("text-[9px] font-normal", monthRuptures > 0 ? "text-rose-600 font-semibold" : "text-zinc-400")}>
+                              <span className={cn("text-[10px] font-normal", monthRuptures > 0 ? "text-rose-600 font-semibold" : "text-zinc-400")}>
                                 {monthRuptures > 0 ? `${monthRuptures} rupturas` : "0 rupturas"}
                               </span>
                             )}
                           </div>
-                        </td>
+                        </TableCell>
                       );
                     })}
-                  </tr>
+                  </TableRow>
 
                   {/* Linha 2: Total Geral Consolidado da Empresa (se disponível) */}
                   {consolidatedTotals && consolidatedTotals.length > 0 && (
-                    <tr className="bg-zinc-100/70 dark:bg-zinc-850/70 h-[40px]">
+                    <TableRow className="bg-zinc-100/70 dark:bg-zinc-850/70 h-[40px]">
                       {isSupplyOnly && (
-                        <td className="sticky left-0 z-30 bg-zinc-100 dark:bg-zinc-850 border-b border-r border-zinc-200 dark:border-zinc-800 px-3.5 py-1 text-xs text-zinc-900 dark:text-zinc-100">
+                        <TableCell className="sticky left-0 z-30 bg-zinc-100 dark:bg-zinc-850 border-b border-r border-zinc-200 dark:border-zinc-800 px-3.5 py-1 text-xs text-zinc-900 dark:text-zinc-100">
                           <div className="flex flex-col">
                             <span className="font-semibold text-zinc-900 dark:text-zinc-100 text-[11px]">Total Geral</span>
-                            <span className="text-[9px] text-zinc-400 font-sans font-normal">Todas as Abas</span>
+                            <span className="text-[10px] text-zinc-400 font-sans font-normal">Todas as Abas</span>
                           </div>
-                        </td>
+                        </TableCell>
                       )}
                       {months.map((m, mIdx) => {
                         const cons = consolidatedTotals.find((ct) => ct.year === m.year && ct.month === m.month);
@@ -2183,29 +2100,30 @@ export function SOPTable({
                           : `${totalC40.toFixed(1)}x 40HC`;
 
                         return (
-                          <td key={mIdx} className="border-b border-r border-zinc-200 dark:border-zinc-800 px-2 py-1 text-center bg-zinc-100/60 dark:bg-zinc-850/60">
+                          <TableCell key={mIdx} className="border-b border-r border-zinc-200 dark:border-zinc-800 px-2 py-1 text-center bg-zinc-100/60 dark:bg-zinc-850/60">
                             <div className="flex flex-col text-[10px] items-center justify-center">
                               <span className="text-zinc-900 dark:text-zinc-100 font-bold">
                                 {totalQty > 0 ? `+${totalQty.toLocaleString("pt-BR")}` : "0"} un
                               </span>
                               {totalCbm > 0 ? (
                                 <span 
-                                  className="text-[9px] font-mono text-zinc-700 dark:text-zinc-300 font-medium cursor-help tracking-tight"
+                                  className="inline-flex items-center gap-1 text-[10px] font-mono text-zinc-700 dark:text-zinc-300 font-medium cursor-help tracking-tight"
                                   title={`Volume Consolidado da Empresa: ${totalCbm.toFixed(2)} m³ | Equivalente a ${totalC40.toFixed(2)} contêineres 40HC (${((totalCbm/65)*100).toFixed(0)}% de 65 m³)`}
                                 >
-                                  🚢 {badge} <span className="opacity-75 font-normal">({totalCbm.toFixed(1)} m³)</span>
+                                  <Ship className="w-2.5 h-2.5 shrink-0" />
+                                  {badge} <span className="opacity-75 font-normal">({totalCbm.toFixed(1)} m³)</span>
                                 </span>
                               ) : (
-                                <span className="text-[9px] font-normal text-zinc-400">-</span>
+                                <span className="text-[10px] font-normal text-zinc-400">-</span>
                               )}
                             </div>
-                          </td>
+                          </TableCell>
                         );
                       })}
-                    </tr>
+                    </TableRow>
                   )}
-                </tfoot>
-              </table>
+                </TableFooter>
+              </Table>
             </div>
           </div>
         )}

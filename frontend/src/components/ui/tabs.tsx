@@ -1,4 +1,5 @@
 "use client"
+import { BareButton } from "@/components/ui/button"
 
 import * as React from "react"
 import Link from "next/link"
@@ -149,7 +150,7 @@ export function UnderlineTabs({
               {tab.count !== undefined && tab.count !== null && tab.count > 0 && (
                 <span
                   className={cn(
-                    "px-1.5 py-0.2 text-[10px] font-mono font-bold rounded-full transition-colors",
+                    "px-1.5 py-0.5 text-[10px] font-mono font-bold rounded-full transition-colors",
                     isActive
                       ? "bg-primary/10 text-primary"
                       : "bg-muted text-muted-foreground"
@@ -193,14 +194,14 @@ export function UnderlineTabs({
           }
 
           return (
-            <button
+            <BareButton
               key={tab.id}
               type="button"
               onClick={() => onTabChange?.(tab.id)}
               className={tabClasses}
             >
               {content}
-            </button>
+            </BareButton>
           )
         })}
       </div>

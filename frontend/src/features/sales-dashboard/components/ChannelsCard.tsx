@@ -1,5 +1,10 @@
+import { BareButton } from "@/components/ui/button"
 import React from "react"
-import { Loader2, X } from "lucide-react"
+import { PieChart, X } from "lucide-react"
+import { Badge } from "@/components/ui/badge"
+import { TagBadgeButton } from "@/components/ui/tag-badge"
+import { EmptyState } from "@/components/ui/empty-state"
+import { Spinner } from "@/components/ui/spinner"
 import { formatCurrency, cn } from "@/lib/utils"
 import { ChannelPipelineItem } from "../types"
 
@@ -62,46 +67,46 @@ export function ChannelsCard({
     }
 
     return (
-        <div className={cn("flex flex-col border border-border rounded-lg bg-card overflow-hidden min-w-0 relative transition-colors duration-200", isUpdating && "border-primary/30 shadow-xs")}>
+        <div className={cn("flex flex-col border border-zinc-200/80 dark:border-zinc-800/80 rounded-xl bg-white dark:bg-[#131316] shadow-xs overflow-hidden min-w-0 relative transition-colors duration-200", isUpdating && "border-indigo-500/30")}>
             {isUpdating && (
-                <div className="absolute top-0 inset-x-0 h-0.5 bg-primary/10 overflow-hidden pointer-events-none z-10">
-                    <div className="w-full h-full bg-gradient-to-r from-transparent via-primary to-transparent animate-shimmer" />
+                <div className="absolute top-0 inset-x-0 h-0.5 bg-indigo-500/15 overflow-hidden pointer-events-none z-10">
+                    <div className="w-full h-full bg-gradient-to-r from-transparent via-indigo-500 to-transparent animate-shimmer" />
                 </div>
             )}
             {/* Header Bar */}
-            <div className="px-4 py-3 sm:px-6 sm:py-4 flex items-center justify-between border-b border-border bg-muted/20 gap-2">
+            <div className="px-4 py-3 sm:px-6 sm:py-4 flex items-center justify-between border-b border-zinc-200/80 dark:border-zinc-800/80 bg-zinc-50/50 dark:bg-zinc-900/30 gap-2">
                 <div className="flex items-center gap-2 min-w-0">
                     <h3 className="text-sm font-semibold text-foreground tracking-tight">Canais</h3>
                     {isUpdating && (
-                        <Loader2 className="w-3.5 h-3.5 animate-spin text-primary shrink-0 opacity-80" />
+                        <Spinner size="xs" variant="primary" />
                     )}
                 </div>
                 {isAnySelected ? (
                     <div className="flex items-center gap-1.5 flex-wrap justify-end">
                         {activeChannels.map((chan) => (
-                            <button
-                                type="button"
+                            <TagBadgeButton
                                 key={chan}
+                                color="#6366f1"
                                 onClick={(e) => {
                                     e.stopPropagation()
                                     handleChannelClick(chan)
                                 }}
-                                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium bg-primary/10 text-primary border border-primary/20 hover:bg-primary/20 transition-colors cursor-pointer shrink-0"
+                                className="shrink-0 hover:opacity-80"
                                 title={`Remover filtro de ${chan}`}
                             >
                                 <span className="truncate max-w-[100px]">{chan}</span>
-                                <X className="w-3 h-3 text-primary/70 hover:text-primary shrink-0" />
-                            </button>
+                                <X className="w-3 h-3 text-indigo-600/70 dark:text-indigo-400/70 hover:text-indigo-600 dark:hover:text-indigo-300 shrink-0" />
+                            </TagBadgeButton>
                         ))}
                         {activeChannels.length > 1 && (
-                            <button
+                            <BareButton
                                 type="button"
                                 onClick={handleClearAll}
                                 className="text-[10px] text-muted-foreground hover:text-foreground font-medium underline underline-offset-2 ml-1 cursor-pointer"
                                 title="Limpar todos os filtros de canal"
                             >
                                 Limpar todos
-                            </button>
+                            </BareButton>
                         )}
                     </div>
                 ) : (
@@ -116,24 +121,27 @@ export function ChannelsCard({
             {/* Content */}
             <div className={cn("p-4 sm:p-6 flex-1 flex flex-col justify-center min-w-0 transition-opacity duration-200", isUpdating && "opacity-60")}>
                 {channels.length === 0 ? (
-                    <div className="text-center py-10 text-xs text-muted-foreground">
-                        Sem vendas por canal no período.
-                    </div>
+                    <EmptyState
+                        size="sm"
+                        icon={<PieChart />}
+                        title="Sem vendas por canal"
+                        description="Nenhuma movimentação registrada por canal no período."
+                    />
                 ) : (
                     <div className="flex flex-col w-full">
                         {/* Top Multi-Segment Stacked Progress Bar */}
-                        <div className="w-full h-2.5 bg-muted/40 rounded-full overflow-hidden flex mb-6">
+                        <div className="w-full h-2.5 bg-zinc-100 dark:bg-zinc-900 rounded-full overflow-hidden flex mb-6">
                             {channels.map((c) => {
                                 const selected = isMatch(c.name)
                                 return (
-                                    <button
+                                    <BareButton
                                         type="button"
                                         key={c.name}
                                         onClick={() => handleChannelClick(c.name)}
                                         className={cn(
                                             "h-full transition-all duration-300 first:rounded-l-full last:rounded-r-full cursor-pointer focus:outline-hidden",
                                             isAnySelected && !selected && "opacity-30 hover:opacity-60",
-                                            selected && "opacity-100 ring-2 ring-primary ring-offset-1 z-10 scale-y-110"
+                                            selected && "opacity-100 ring-2 ring-indigo-500/70 ring-offset-1 z-10 scale-y-110"
                                         )}
                                         style={{
                                             width: `${c.share}%`,
@@ -163,12 +171,12 @@ export function ChannelsCard({
                                         }}
                                         aria-pressed={selected}
                                         className={cn(
-                                            "flex items-center justify-between gap-4 px-2.5 py-2 -mx-2.5 rounded-lg transition-all duration-150 cursor-pointer select-none",
+                                            "flex items-center justify-between gap-4 px-2.5 py-2 -mx-2.5 rounded-lg transition-all duration-150 cursor-pointer select-none border border-transparent",
                                             selected
-                                                ? "bg-primary/10 ring-1 ring-primary/30 border border-primary/20 shadow-2xs"
+                                                ? "bg-indigo-500/10 ring-1 ring-indigo-500/25 border-indigo-500/20 shadow-2xs"
                                                 : isAnySelected
-                                                ? "opacity-55 hover:opacity-100 hover:bg-muted/40"
-                                                : "hover:bg-muted/40"
+                                                ? "opacity-55 hover:opacity-100 hover:bg-zinc-100/70 dark:hover:bg-zinc-900/50"
+                                                : "hover:bg-zinc-100/70 dark:hover:bg-zinc-900/50"
                                         )}
                                         title={selected ? "Clique para desmarcar canal" : `Adicionar canal ${item.name} ao filtro`}
                                     >
@@ -177,22 +185,22 @@ export function ChannelsCard({
                                             <span
                                                 className={cn(
                                                     "w-2.5 h-2.5 rounded-full shrink-0 transition-transform",
-                                                    selected && "ring-2 ring-primary ring-offset-2 scale-110"
+                                                    selected && "ring-2 ring-indigo-500 ring-offset-2 scale-110"
                                                 )}
                                                 style={{ backgroundColor: item.color }}
                                             />
                                             <div className="min-w-0">
                                                 <div className="flex items-center gap-1.5">
-                                                    <p className={cn("text-xs font-semibold truncate", selected ? "text-primary font-bold" : "text-foreground")}>
+                                                    <p className={cn("text-xs font-semibold truncate", selected ? "text-indigo-600 dark:text-indigo-400" : "text-foreground")}>
                                                         {item.name}
                                                     </p>
                                                     {selected && (
-                                                        <span className="inline-flex items-center text-[10px] font-medium bg-primary text-primary-foreground px-1.5 py-0.2 rounded-xs">
+                                                        <Badge variant="indigo" size="xs">
                                                             Ativo
-                                                        </span>
+                                                        </Badge>
                                                     )}
                                                 </div>
-                                                <p className="text-[11px] text-muted-foreground font-normal mt-0.5">
+                                                <p className="text-[11px] text-muted-foreground font-normal tabular-nums mt-0.5">
                                                     {item.orders} {item.orders === 1 ? "pedido" : "pedidos"} · {formatCurrency(item.revenue)}
                                                 </p>
                                             </div>
@@ -200,7 +208,7 @@ export function ChannelsCard({
 
                                         {/* Right: Mini progress bar, Percentage, and optional clear icon */}
                                         <div className="flex items-center gap-3 shrink-0">
-                                            <div className="w-14 sm:w-16 h-1.5 bg-muted/60 rounded-full overflow-hidden">
+                                            <div className="w-14 sm:w-16 h-1.5 bg-zinc-100 dark:bg-zinc-800 rounded-full overflow-hidden">
                                                 <div
                                                     className="h-full rounded-full transition-all duration-500"
                                                     style={{
@@ -209,11 +217,11 @@ export function ChannelsCard({
                                                     }}
                                                 />
                                             </div>
-                                            <span className={cn("text-xs font-mono tabular-nums w-8 text-right", selected ? "font-bold text-primary" : "font-medium text-muted-foreground")}>
+                                            <span className={cn("text-xs font-mono tabular-nums w-8 text-right", selected ? "font-bold text-indigo-600 dark:text-indigo-400" : "font-medium text-muted-foreground")}>
                                                 {item.share.toFixed(0)}%
                                             </span>
                                             {selected && (
-                                                <X className="w-3.5 h-3.5 text-primary/70 hover:text-primary shrink-0 -mr-0.5" />
+                                                <X className="w-3.5 h-3.5 text-indigo-600/70 dark:text-indigo-400/70 hover:text-indigo-600 dark:hover:text-indigo-300 shrink-0 -mr-0.5" />
                                             )}
                                         </div>
                                     </div>

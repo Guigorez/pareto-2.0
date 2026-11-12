@@ -10,23 +10,21 @@ import {
   FilterX,
   Kanban,
   LayoutList,
-  Loader2,
   Plus,
-  Search,
   Tag,
   Table2,
   UserRound,
 } from "lucide-react"
 import { toast } from "sonner"
 
-import { Button } from "@/components/ui/button"
+import { BareButton, Button } from "@/components/ui/button"
 import { useSearchParams } from "next/navigation"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
-import { Input } from "@/components/ui/input"
 import { SearchInput } from "@/components/ui/search-input"
 import { SegmentedControl } from "@/components/ui/segmented-control"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Sheet, SheetClose, SheetContent, SheetFooter, SheetHeader, SheetTitle } from "@/components/ui/sheet"
+import { Spinner } from "@/components/ui/spinner"
 import { useUserContext } from "@/context/UserContext"
 import { useMyEffectiveAccess, type AccessGrant } from "@/hooks/use-organization"
 import { cn } from "@/lib/utils"
@@ -289,15 +287,15 @@ export default function WorkManagementWorkspace() {
                 </DropdownMenuTrigger>
                 <DropdownMenuContent
                   align="end"
-                  className="w-[var(--radix-dropdown-menu-trigger-width)] min-w-[var(--radix-dropdown-menu-trigger-width)] max-w-[var(--radix-dropdown-menu-trigger-width)] bg-card border-border shadow-lg p-1"
+                  className="w-[var(--radix-dropdown-menu-trigger-width)] min-w-[140px]"
                 >
                   {canCreateTask ? (
-                    <DropdownMenuItem onClick={() => openCreate()} className="cursor-pointer py-1.5 px-2 text-xs font-medium text-foreground">
+                    <DropdownMenuItem onClick={() => openCreate()}>
                       Tarefa
                     </DropdownMenuItem>
                   ) : null}
                   {canManageBoards ? (
-                    <DropdownMenuItem onClick={() => setBoardDialogOpen(true)} className="cursor-pointer py-1.5 px-2 text-xs font-medium text-foreground">
+                    <DropdownMenuItem onClick={() => setBoardDialogOpen(true)}>
                       Quadro
                     </DropdownMenuItem>
                   ) : null}
@@ -309,7 +307,7 @@ export default function WorkManagementWorkspace() {
       />
 
       {/* ── 2. Toolbar de Filtros e Busca (Padrão Pareto 2.0) ── */}
-      <div data-slot="table-toolbar" className="flex flex-col gap-3 rounded-lg border border-border bg-card p-4 md:flex-row md:flex-wrap md:items-center md:justify-between md:p-4">
+      <div data-slot="table-toolbar" className="card-surface-elevated flex flex-col gap-3 rounded-xl border border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-[#131316] shadow-xs p-4 md:flex-row md:flex-wrap md:items-center md:justify-between md:p-4">
         <div className="flex min-w-0 flex-1 flex-col gap-2.5 md:flex-row md:flex-wrap md:items-center">
           {/* Busca textual */}
           <div className="w-full md:w-72">
@@ -453,33 +451,33 @@ export default function WorkManagementWorkspace() {
       </div>
 
       <Sheet open={filtersOpen} onOpenChange={setFiltersOpen}>
-        <SheetContent side="bottom" className="max-h-[88dvh] rounded-t-2xl p-0 md:hidden">
-          <SheetHeader className="border-b border-border px-4 pb-3 pt-5">
+        <SheetContent side="bottom" className="max-h-[88dvh] rounded-t-2xl p-0 bg-white dark:bg-[#131316] md:hidden">
+          <SheetHeader className="border-b border-zinc-200/80 dark:border-zinc-800/80 bg-zinc-50 dark:bg-[#18181b] px-4 pb-3 pt-5">
             <SheetTitle>Filtrar tarefas</SheetTitle>
           </SheetHeader>
           <div className="flex-1 space-y-5 overflow-y-auto px-4 py-5">
             <div className="space-y-2">
-              <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Escopo</p>
-              <div className="grid grid-cols-3 rounded-lg border border-border bg-muted/40 p-1" aria-label="Escopo do trabalho">
+              <p className="text-xs font-medium text-muted-foreground">Escopo</p>
+              <div className="grid grid-cols-3 rounded-lg border border-zinc-200/80 dark:border-zinc-800/80 bg-zinc-100 dark:bg-[#18181b] p-1" aria-label="Escopo do trabalho">
                 {(["all", "team", "personal"] as const).map((scope) => (
-                  <button
+                  <BareButton
                     key={scope}
                     type="button"
                     onClick={() => updateFilter("scope", scope)}
                     className={cn(
                       "h-8 rounded-md px-2 text-xs font-medium transition-colors cursor-pointer",
-                      filters.scope === scope ? "bg-card text-foreground font-semibold" : "text-muted-foreground hover:text-foreground",
+                      filters.scope === scope ? "bg-white dark:bg-[#131316] text-foreground font-semibold shadow-xs" : "text-muted-foreground hover:text-foreground",
                     )}
                   >
                     {scope === "all" ? "Todos" : SCOPE_META[scope].shortLabel}
-                  </button>
+                  </BareButton>
                 ))}
               </div>
             </div>
             <div className="space-y-2">
-              <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Prioridade</p>
+              <p className="text-xs font-medium text-muted-foreground">Prioridade</p>
               <Select value={filters.priority} onValueChange={(value) => updateFilter("priority", value as WorkFilters["priority"])}>
-                <SelectTrigger size="sm" className="h-8 w-full rounded-lg border-border bg-card px-3 text-xs">
+                <SelectTrigger size="sm" className="h-8 w-full rounded-lg border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-[#131316] px-3 text-xs">
                   <SelectValue placeholder="Prioridades" />
                 </SelectTrigger>
                 <SelectContent>
@@ -491,9 +489,9 @@ export default function WorkManagementWorkspace() {
               </Select>
             </div>
             <div className="space-y-2">
-              <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Etiqueta</p>
+              <p className="text-xs font-medium text-muted-foreground">Etiqueta</p>
               <Select value={filters.tag} onValueChange={(value) => updateFilter("tag", value)}>
-                <SelectTrigger size="sm" className="h-8 w-full rounded-lg border-border bg-card px-3 text-xs">
+                <SelectTrigger size="sm" className="h-8 w-full rounded-lg border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-[#131316] px-3 text-xs">
                   <SelectValue placeholder="Etiquetas" />
                 </SelectTrigger>
                 <SelectContent>
@@ -522,7 +520,7 @@ export default function WorkManagementWorkspace() {
               </Button>
             </div>
           </div>
-          <SheetFooter className="border-t border-border bg-card px-4 py-3">
+          <SheetFooter className="border-t border-zinc-200/80 dark:border-zinc-800/80 bg-zinc-50 dark:bg-[#18181b] px-4 py-3">
             <SheetClose asChild>
               <Button size="sm" className="w-full h-8 text-xs">Aplicar filtros</Button>
             </SheetClose>
@@ -540,7 +538,7 @@ export default function WorkManagementWorkspace() {
 
       {/* ── 3. Tratamento de Erro e Loading ── */}
       {workItemsQuery.isError ? (
-        <div className="flex items-center justify-between rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs text-rose-800 dark:border-rose-900 dark:bg-rose-950/20 dark:text-rose-200">
+        <div className="flex items-center justify-between rounded-xl border border-rose-500/20 bg-rose-500/10 px-4 py-3 text-xs text-rose-700 dark:text-rose-300">
           <span className="inline-flex items-center gap-2">
             <AlertCircle className="size-4" /> Não foi possível carregar as tarefas do servidor.
           </span>
@@ -552,7 +550,7 @@ export default function WorkManagementWorkspace() {
 
       {workItemsQuery.isLoading ? (
         <div className="flex min-h-[420px] items-center justify-center text-xs text-muted-foreground">
-          <Loader2 className="mr-2 size-4 animate-spin" /> Carregando fluxo de trabalho...
+          <Spinner size="sm" variant="muted" className="mr-2" /> Carregando fluxo de trabalho...
         </div>
       ) : (
         <>
@@ -561,7 +559,7 @@ export default function WorkManagementWorkspace() {
           {view === "list" ? <WorkList items={filteredItems} tagDefinitions={tagDefinitions} responsibilityDefinitions={responsibilityDefinitions} onOpen={openItem} /> : null}
 
           {filteredItems.length === 0 && items.length > 0 ? (
-            <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-border bg-card py-16 text-center">
+            <div className="card-surface-elevated flex flex-col items-center justify-center rounded-xl border border-dashed border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-[#131316] shadow-xs py-16 text-center">
               <Archive className="mb-3 size-6 text-muted-foreground" />
               <p className="text-sm font-medium">Nenhum trabalho corresponde aos filtros.</p>
               <Button variant="ghost" size="sm" className="mt-2 h-8 text-xs" onClick={() => setFilters(DEFAULT_FILTERS)}>

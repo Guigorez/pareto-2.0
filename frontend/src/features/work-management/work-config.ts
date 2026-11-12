@@ -15,7 +15,7 @@ export const WORKFLOW_COLUMNS: WorkflowColumn[] = [
     id: "backlog",
     label: "Entrada",
     description: "Capturado, ainda não priorizado",
-    dotClassName: "bg-slate-500",
+    dotClassName: "bg-zinc-500",
   },
   {
     id: "todo",
@@ -40,7 +40,7 @@ export const WORKFLOW_COLUMNS: WorkflowColumn[] = [
     id: "review",
     label: "Em revisão",
     description: "Aguardando validação ou aprovação",
-    dotClassName: "bg-violet-500",
+    dotClassName: "bg-indigo-500",
     wipLimit: 4,
   },
   {
@@ -57,24 +57,31 @@ export const PRIORITY_META: Record<
 > = {
   urgent: {
     label: "Urgente",
-    className: "border-border bg-card text-foreground",
+    className: "border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-[#131316] text-foreground",
     dotClassName: "bg-rose-500",
   },
   high: {
     label: "Alta",
-    className: "border-border bg-card text-foreground",
+    className: "border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-[#131316] text-foreground",
     dotClassName: "bg-rose-500",
   },
   medium: {
     label: "Média",
-    className: "border-border bg-card text-foreground",
+    className: "border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-[#131316] text-foreground",
     dotClassName: "bg-amber-500",
   },
   low: {
     label: "Baixa",
-    className: "border-border bg-card text-foreground",
-    dotClassName: "bg-slate-500",
+    className: "border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-[#131316] text-foreground",
+    dotClassName: "bg-zinc-500",
   },
+}
+
+export const PRIORITY_BADGE_VARIANT: Record<WorkItemPriority, "danger" | "warning" | "secondary"> = {
+  urgent: "danger",
+  high: "danger",
+  medium: "warning",
+  low: "secondary",
 }
 
 export const SCOPE_META: Record<WorkItemScope, { label: string; shortLabel: string }> = {

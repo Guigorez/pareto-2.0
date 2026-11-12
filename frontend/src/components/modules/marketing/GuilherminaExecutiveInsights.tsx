@@ -2,7 +2,7 @@
 
 import React, { useState, useMemo } from "react";
 import {
-  Sparkles,
+  Activity,
   TrendingUp,
   AlertTriangle,
   Package,
@@ -10,6 +10,7 @@ import {
   ChevronUp,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { StatusDot } from "@/components/ui/status-dot";
 import { cn } from "@/lib/utils";
 import { formatCurrency, formatPct } from "@/components/modules/sales/ads-utils";
 import type { AdSpendWeeklyGrid } from "@/hooks/use-ads";
@@ -49,17 +50,17 @@ export function GuilherminaExecutiveInsights({
 
     // Account status determination
     let status: "Saudável" | "Atenção" | "Oportunidade" = "Saudável";
-    let statusColor = "bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-400 border-emerald-300 dark:border-emerald-800/50";
-    let statusDot = "bg-emerald-500";
+    let statusColor = "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20";
+    let statusVariant: "online" | "warning" | "syncing" = "online";
 
     if (tacos > 7.0 || acos > 12.0) {
       status = "Atenção";
-      statusColor = "bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-400 border-amber-300 dark:border-amber-800/50";
-      statusDot = "bg-amber-500";
+      statusColor = "bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/20";
+      statusVariant = "warning";
     } else if (tacos <= 4.0 && acos <= 6.0 && kpis.spend > 0) {
       status = "Oportunidade";
-      statusColor = "bg-blue-50 dark:bg-blue-950/40 text-blue-700 dark:text-blue-400 border-blue-300 dark:border-blue-800/50";
-      statusDot = "bg-blue-500";
+      statusColor = "bg-blue-500/10 text-blue-600 dark:text-blue-400 border-blue-500/20";
+      statusVariant = "syncing";
     }
 
     // Identify product opportunities & alerts from grid
@@ -101,7 +102,7 @@ export function GuilherminaExecutiveInsights({
     return {
       status,
       statusColor,
-      statusDot,
+      statusVariant,
       scaleCandidate,
       alertCandidate,
       topDriver,
@@ -109,12 +110,12 @@ export function GuilherminaExecutiveInsights({
   }, [kpis, grid, range]);
 
   return (
-    <div className="flex flex-col bg-card border border-border rounded-lg overflow-hidden transition-all">
+    <div className="flex flex-col rounded-xl border border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-[#131316] shadow-xs overflow-hidden transition-colors">
       {/* Micro-Header Bar */}
-      <div className="px-4 py-2.5 bg-muted/20 border-b border-border flex items-center justify-between shrink-0">
+      <div className="px-4 py-2.5 bg-zinc-50/70 dark:bg-[#18181b] border-b border-zinc-200/80 dark:border-zinc-800/80 flex items-center justify-between shrink-0">
         <div className="flex items-center gap-2.5">
-          <div className="w-6 h-6 rounded-md bg-primary/10 flex items-center justify-center text-primary">
-            <Sparkles className="w-3.5 h-3.5" />
+          <div className="w-6 h-6 rounded-md bg-indigo-500/10 border border-indigo-500/20 flex items-center justify-center text-indigo-600 dark:text-indigo-400">
+            <Activity className="w-3.5 h-3.5" />
           </div>
           <div className="flex items-center gap-2">
             <span className="text-xs font-semibold text-foreground">
@@ -130,11 +131,11 @@ export function GuilherminaExecutiveInsights({
               analysis.statusColor
             )}
           >
-            <span
-              className={cn(
-                "w-1.5 h-1.5 rounded-full animate-pulse",
-                analysis.statusDot
-              )}
+            <StatusDot
+              variant={analysis.statusVariant}
+              size="sm"
+              ping={false}
+              pulse={false}
             />
             {analysis.status}
           </span>
@@ -159,7 +160,7 @@ export function GuilherminaExecutiveInsights({
 
       {/* Body Content */}
       {!isCollapsed && (
-        <div className="p-4 flex flex-col gap-3.5 bg-card">
+        <div className="p-4 flex flex-col gap-3.5 bg-white dark:bg-[#131316]">
           {/* Executive Summary */}
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
             <p className="text-foreground/90 leading-relaxed max-w-3xl">
@@ -169,19 +170,19 @@ export function GuilherminaExecutiveInsights({
               {kpis.spend > 0 ? (
                 <>
                   O investimento de{" "}
-                  <strong className="font-semibold text-foreground">
+                  <strong className="font-semibold font-mono tabular-nums text-foreground">
                     {formatCurrency(kpis.spend)}
                   </strong>{" "}
                   gerou{" "}
-                  <strong className="font-semibold text-foreground">
+                  <strong className="font-semibold font-mono tabular-nums text-foreground">
                     {kpis.orders} pedidos
                   </strong>{" "}
                   com TACOS médio de{" "}
-                  <strong className="font-semibold text-emerald-600 dark:text-emerald-400">
+                  <strong className="font-semibold font-mono tabular-nums text-emerald-600 dark:text-emerald-400">
                     {formatPct(kpis.tacos)}
                   </strong>{" "}
                   e ACOS de{" "}
-                  <strong className="font-semibold text-primary">
+                  <strong className="font-semibold font-mono tabular-nums text-indigo-600 dark:text-indigo-400">
                     {formatPct(kpis.acos)}
                   </strong>
                   . A operação mantém retorno dentro da faixa de lucratividade.
@@ -194,10 +195,11 @@ export function GuilherminaExecutiveInsights({
             {onOpenAiModal && (
               <Button
                 size="sm"
+                variant="default"
                 onClick={onOpenAiModal}
-                className="h-8 px-3 text-xs font-semibold bg-foreground hover:bg-foreground/90 text-background rounded-lg gap-1.5 shrink-0 cursor-pointer"
+                className="gap-1.5 shrink-0"
               >
-                <Sparkles className="w-3.5 h-3.5" />
+                <Activity className="w-3.5 h-3.5" />
                 Análise
               </Button>
             )}
@@ -207,27 +209,27 @@ export function GuilherminaExecutiveInsights({
           {kpis.spend > 0 && (
             <div className="grid grid-cols-1 md:grid-cols-3 gap-2.5 pt-1">
               {/* 1. Oportunidade de Escalar */}
-              <div className="p-2.5 rounded-lg border border-emerald-200/80 dark:border-emerald-800/40 bg-emerald-50/40 dark:bg-emerald-950/20 flex items-start gap-2.5">
-                <div className="p-1 rounded-md bg-emerald-100 dark:bg-emerald-900/50 text-emerald-700 dark:text-emerald-400 shrink-0 mt-0.5">
+              <div className="p-3 rounded-lg border border-emerald-500/20 bg-emerald-500/5 dark:bg-emerald-500/10 flex items-start gap-2.5">
+                <div className="p-1.5 rounded-md bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5">
                   <TrendingUp className="w-3.5 h-3.5" />
                 </div>
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center justify-between gap-1">
-                    <span className="text-[11px] font-bold text-emerald-800 dark:text-emerald-300 uppercase tracking-wider">
-                      Oportunidade de Escala
+                    <span className="text-[11px] font-semibold text-emerald-700 dark:text-emerald-300">
+                      Oportunidade de escala
                     </span>
-                    <span className="text-[10px] font-mono text-emerald-700 dark:text-emerald-400 font-semibold">
+                    <span className="text-[10px] font-mono tabular-nums text-emerald-700 dark:text-emerald-400 font-semibold">
                       +15% lance
                     </span>
                   </div>
-                  <p className="text-xs text-foreground/80 font-medium truncate mt-0.5">
+                  <p className="text-xs text-foreground font-medium truncate mt-0.5">
                     {analysis.scaleCandidate
                       ? analysis.scaleCandidate.name
                       : "Nenhum produto elegível no período"}
                   </p>
                   <p className="text-[11px] text-muted-foreground mt-0.5">
                     ACOS controlado em{" "}
-                    <span className="font-semibold text-emerald-700 dark:text-emerald-400">
+                    <span className="font-semibold font-mono tabular-nums text-emerald-700 dark:text-emerald-400">
                       {analysis.scaleCandidate
                         ? formatPct(analysis.scaleCandidate.acos)
                         : "—"}
@@ -238,27 +240,27 @@ export function GuilherminaExecutiveInsights({
               </div>
 
               {/* 2. Otimização de Desperdício */}
-              <div className="p-2.5 rounded-lg border border-amber-200/80 dark:border-amber-800/40 bg-amber-50/40 dark:bg-amber-950/20 flex items-start gap-2.5">
-                <div className="p-1 rounded-md bg-amber-100 dark:bg-amber-900/50 text-amber-700 dark:text-amber-400 shrink-0 mt-0.5">
+              <div className="p-3 rounded-lg border border-amber-500/20 bg-amber-500/5 dark:bg-amber-500/10 flex items-start gap-2.5">
+                <div className="p-1.5 rounded-md bg-amber-500/15 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5">
                   <AlertTriangle className="w-3.5 h-3.5" />
                 </div>
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center justify-between gap-1">
-                    <span className="text-[11px] font-bold text-amber-800 dark:text-amber-300 uppercase tracking-wider">
-                      Otimizar Lance
+                    <span className="text-[11px] font-semibold text-amber-700 dark:text-amber-300">
+                      Otimizar lance
                     </span>
-                    <span className="text-[10px] font-mono text-amber-700 dark:text-amber-400 font-semibold">
+                    <span className="text-[10px] font-mono tabular-nums text-amber-700 dark:text-amber-400 font-semibold">
                       -10% ajuste
                     </span>
                   </div>
-                  <p className="text-xs text-foreground/80 font-medium truncate mt-0.5">
+                  <p className="text-xs text-foreground font-medium truncate mt-0.5">
                     {analysis.alertCandidate
                       ? analysis.alertCandidate.name
                       : "Nenhum alerta identificado no período"}
                   </p>
                   <p className="text-[11px] text-muted-foreground mt-0.5">
                     ACOS em{" "}
-                    <span className="font-semibold text-amber-700 dark:text-amber-400">
+                    <span className="font-semibold font-mono tabular-nums text-amber-700 dark:text-amber-400">
                       {analysis.alertCandidate
                         ? formatPct(analysis.alertCandidate.acos)
                         : "—"}
@@ -269,20 +271,20 @@ export function GuilherminaExecutiveInsights({
               </div>
 
               {/* 3. Sinergia com Catálogo / Receita */}
-              <div className="p-2.5 rounded-lg border border-blue-200/80 dark:border-blue-800/40 bg-blue-50/40 dark:bg-blue-950/20 flex items-start gap-2.5">
-                <div className="p-1 rounded-md bg-blue-100 dark:bg-blue-900/50 text-blue-700 dark:text-blue-400 shrink-0 mt-0.5">
+              <div className="p-3 rounded-lg border border-indigo-500/20 bg-indigo-500/5 dark:bg-indigo-500/10 flex items-start gap-2.5">
+                <div className="p-1.5 rounded-md bg-indigo-500/15 text-indigo-600 dark:text-indigo-400 shrink-0 mt-0.5">
                   <Package className="w-3.5 h-3.5" />
                 </div>
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center justify-between gap-1">
-                    <span className="text-[11px] font-bold text-blue-800 dark:text-blue-300 uppercase tracking-wider">
-                      Líder de Faturamento
+                    <span className="text-[11px] font-semibold text-indigo-700 dark:text-indigo-300">
+                      Líder de faturamento
                     </span>
-                    <span className="text-[10px] font-mono text-blue-700 dark:text-blue-400 font-semibold">
+                    <span className="text-[10px] font-mono tabular-nums text-indigo-700 dark:text-indigo-400 font-semibold">
                       Manter
                     </span>
                   </div>
-                  <p className="text-xs text-foreground/80 font-medium truncate mt-0.5">
+                  <p className="text-xs text-foreground font-medium truncate mt-0.5">
                     {analysis.topDriver
                       ? analysis.topDriver.name
                       : "Nenhum produto com receita no período"}

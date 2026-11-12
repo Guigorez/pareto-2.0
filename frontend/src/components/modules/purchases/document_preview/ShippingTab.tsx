@@ -1,5 +1,7 @@
 'use client';
 
+import { Textarea } from "@/components/ui/textarea"
+import { BareButton } from "@/components/ui/button"
 import React from 'react';
 import { Label } from '@/components/ui/label';
 import { Input } from '@/components/ui/input';
@@ -146,14 +148,14 @@ export function ShippingTab({
                     <div className="pt-2 border-t space-y-3">
                         <div className="flex items-center justify-between">
                             <div className="font-semibold text-foreground text-xs">Condições de Pagamento / Parcelamento</div>
-                            <button
+                            <BareButton
                                 type="button"
                                 onClick={() => setCustomPaymentText('')}
                                 className="text-[10px] text-blue-600 hover:text-blue-700 hover:underline flex items-center gap-1 cursor-pointer font-medium"
                             >
                                 <RotateCcw className="w-2.5 h-2.5" />
                                 Restaurar texto padrão
-                            </button>
+                            </BareButton>
                         </div>
 
                         <div className="grid grid-cols-2 gap-2">
@@ -183,7 +185,7 @@ export function ShippingTab({
 
                         <div className="space-y-1">
                             <Label htmlFor="pay_custom" className="text-[11px]">Terms / Method of Payment (Texto na Folha)</Label>
-                            <textarea
+                            <Textarea
                                 id="pay_custom"
                                 rows={4}
                                 placeholder={defaultMoldPaymentText}
@@ -197,19 +199,19 @@ export function ShippingTab({
                     <div className="pt-2 border-t space-y-3">
                         <div className="flex items-center justify-between">
                             <div className="font-semibold text-foreground text-xs">Informações Adicionais (Additional Info)</div>
-                            <button
+                            <BareButton
                                 type="button"
                                 onClick={() => setAdditionalInfoText('')}
                                 className="text-[10px] text-blue-600 hover:text-blue-700 hover:underline flex items-center gap-1 cursor-pointer font-medium"
                             >
                                 <RotateCcw className="w-2.5 h-2.5" />
                                 Restaurar texto padrão
-                            </button>
+                            </BareButton>
                         </div>
 
                         <div className="space-y-1">
                             <Label htmlFor="add_info_custom" className="text-[11px]">Additional Info / Amendment (Texto na Folha)</Label>
-                            <textarea
+                            <Textarea
                                 id="add_info_custom"
                                 rows={3}
                                 placeholder={defaultMoldAdditionalInfo}
@@ -394,7 +396,7 @@ export function ShippingTab({
 
                         <div className="space-y-1">
                             <Label htmlFor="pay_custom" className="text-[11px]">Texto do Pagamento (Override Manual)</Label>
-                            <textarea
+                            <Textarea
                                 id="pay_custom"
                                 rows={2}
                                 placeholder={formattedPaymentText}

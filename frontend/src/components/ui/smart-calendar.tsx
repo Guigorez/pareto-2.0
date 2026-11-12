@@ -6,29 +6,18 @@ import { DayPicker, useNavigation, DateRange } from "react-day-picker";
 import { Calendar as CalendarIcon, ChevronDown, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight } from "lucide-react";
 import { ptBR } from "date-fns/locale";
 import { subDays, format, isSameDay, addYears, subYears, addMonths, subMonths, startOfMonth, endOfMonth, startOfYear, endOfYear } from "date-fns";
-import { Button } from "@/components/ui/button";
+import { BareButton, Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
 const calendarStyles = `
-  /* Tema Claro (padrão) */
+  /* Intervalo selecionado no calendário */
   .pareto-cal .pareto-range-middle {
-    background-color: #f1f5f9;
+    background-color: var(--muted);
   }
   .pareto-cal .pareto-week-row > .pareto-range-middle:first-child {
     border-radius: 4px 0 0 4px;
   }
   .pareto-cal .pareto-week-row > .pareto-range-middle:last-child {
-    border-radius: 0 4px 4px 0;
-  }
-
-  /* Tema Escuro */
-  .dark .pareto-cal .pareto-range-middle {
-    background-color: #1c1c1c;
-  }
-  .dark .pareto-cal .pareto-week-row > .pareto-range-middle:first-child {
-    border-radius: 4px 0 0 4px;
-  }
-  .dark .pareto-cal .pareto-week-row > .pareto-range-middle:last-child {
     border-radius: 0 4px 4px 0;
   }
 `;
@@ -49,25 +38,25 @@ function MonthCaption(props: any) {
   const displayMonth = calendarMonth?.date || new Date();
 
   return (
-    <div className="flex items-center justify-between w-full h-[28px] px-1">
+    <div className="flex items-center justify-between w-full h-7 px-1">
       <div className="flex items-center gap-0.5">
-        <button onClick={() => goToMonth(subYears(displayMonth, 1))} className="p-1 text-slate-400 hover:text-slate-900 dark:text-white/30 dark:hover:text-white transition-colors cursor-pointer" type="button">
+        <BareButton onClick={() => goToMonth(subYears(displayMonth, 1))} className="p-1 text-muted-foreground hover:text-foreground transition-colors cursor-pointer" type="button">
           <ChevronsLeft className="w-3.5 h-3.5" />
-        </button>
-        <button onClick={() => goToMonth(subMonths(displayMonth, 1))} className="p-1 text-slate-400 hover:text-slate-900 dark:text-white/30 dark:hover:text-white transition-colors cursor-pointer" type="button">
+        </BareButton>
+        <BareButton onClick={() => goToMonth(subMonths(displayMonth, 1))} className="p-1 text-muted-foreground hover:text-foreground transition-colors cursor-pointer" type="button">
           <ChevronLeft className="w-3.5 h-3.5" />
-        </button>
+        </BareButton>
       </div>
-      <span className="text-[12px] font-semibold text-slate-900 dark:text-[#ededed] lowercase tracking-wide">
+      <span className="text-xs font-semibold text-foreground lowercase tracking-wide">
         {format(displayMonth, "LLLL yyyy", { locale: ptBR })}
       </span>
       <div className="flex items-center gap-0.5">
-        <button onClick={() => goToMonth(addMonths(displayMonth, 1))} className="p-1 text-slate-400 hover:text-slate-900 dark:text-white/30 dark:hover:text-white transition-colors cursor-pointer" type="button">
+        <BareButton onClick={() => goToMonth(addMonths(displayMonth, 1))} className="p-1 text-muted-foreground hover:text-foreground transition-colors cursor-pointer" type="button">
           <ChevronRight className="w-3.5 h-3.5" />
-        </button>
-        <button onClick={() => goToMonth(addYears(displayMonth, 1))} className="p-1 text-slate-400 hover:text-slate-900 dark:text-white/30 dark:hover:text-white transition-colors cursor-pointer" type="button">
+        </BareButton>
+        <BareButton onClick={() => goToMonth(addYears(displayMonth, 1))} className="p-1 text-muted-foreground hover:text-foreground transition-colors cursor-pointer" type="button">
           <ChevronsRight className="w-3.5 h-3.5" />
-        </button>
+        </BareButton>
       </div>
     </div>
   );
@@ -125,38 +114,38 @@ export function SmartDatePicker({ value, onChange, defaultPreset = "Mês atual",
       <style>{calendarStyles}</style>
       <Popover>
         <PopoverTrigger asChild>
-          <div className="flex flex-row bg-slate-100 dark:bg-white/[0.04] border border-slate-200 dark:border-white/[0.08] rounded-md p-0.5 items-center cursor-pointer w-fit">
-            <button className="px-4 py-1.5 rounded text-[10px] font-mono uppercase tracking-wider transition-all flex items-center justify-center gap-1.5 whitespace-nowrap bg-white dark:bg-[#0a0a0a] text-slate-900 dark:text-[#ededed] font-semibold">
-              <CalendarIcon className="w-3 h-3 text-slate-500 dark:opacity-60" />
+          <div className="flex flex-row bg-muted border border-border rounded-md p-0.5 items-center cursor-pointer w-fit">
+            <BareButton className="px-4 py-1.5 rounded text-[10px] font-mono uppercase tracking-wider transition-all flex items-center justify-center gap-1.5 whitespace-nowrap bg-background text-foreground font-semibold">
+              <CalendarIcon className="w-3 h-3 text-muted-foreground" />
               <span>{displayString}</span>
-            </button>
+            </BareButton>
           </div>
         </PopoverTrigger>
 
         <PopoverContent
-          className="w-auto p-0 rounded-2xl border border-slate-200 dark:border-white/[0.08] bg-white dark:bg-[#050505] shadow-2xl overflow-hidden"
+          className="w-auto p-0 rounded-2xl border border-border bg-popover text-popover-foreground shadow-2xl overflow-hidden"
           align="end"
         >
           <div className="flex items-stretch">
             {/* Sidebar */}
             {!hideSidebar && (
-              <div className="w-[130px] border-r border-slate-200 dark:border-white/[0.08] bg-slate-50 dark:bg-[#000] flex flex-col pt-3 px-2 pb-3 gap-0.5">
+              <div className="w-[130px] border-r border-border bg-muted/40 flex flex-col pt-3 px-2 pb-3 gap-0.5">
                 {PRESETS.map((p) => {
                   const isSelected = preset === p.label;
                   return (
-                    <button
+                    <BareButton
                       key={p.label}
                       onClick={() => handlePresetClick(p)}
                       className={cn(
-                        "w-full text-left px-2 h-[28px] flex items-center rounded-md text-[12px] font-medium transition-colors justify-between",
+                        "w-full text-left px-2 h-7 flex items-center rounded-md text-xs font-medium transition-colors justify-between cursor-pointer",
                         isSelected 
-                          ? "bg-slate-200 text-slate-900 dark:bg-white/10 dark:text-white" 
-                          : "text-slate-500 hover:text-slate-900 hover:bg-slate-100 dark:text-white/50 dark:hover:text-[#ededed] dark:hover:bg-white/5"
+                          ? "bg-accent text-accent-foreground font-semibold" 
+                          : "text-muted-foreground hover:text-foreground hover:bg-muted"
                       )}
                     >
                       {p.label}
-                      {isSelected && <ChevronRight className="w-3 h-3 text-slate-500 dark:text-white/60" />}
-                    </button>
+                      {isSelected && <ChevronRight className="w-3 h-3 text-muted-foreground" />}
+                    </BareButton>
                   );
                 })}
               </div>
@@ -180,16 +169,16 @@ export function SmartDatePicker({ value, onChange, defaultPreset = "Mês atual",
                   month: "flex flex-col gap-0",
                   month_caption: "w-full",
                   weekdays: "flex mt-2",
-                  weekday: "text-[10px] font-medium text-slate-400 dark:font-normal dark:text-white/35 lowercase w-8 text-center select-none",
+                  weekday: "text-[10px] font-medium text-muted-foreground/75 lowercase w-8 text-center select-none",
                   weeks: "flex flex-col mt-0.5",
                   week: "pareto-week-row flex",
                   day: "w-8 h-8 p-0 relative",
-                  day_button: "w-8 h-8 text-[12px] font-medium text-slate-700 dark:font-normal dark:text-white/80 rounded-md hover:bg-slate-100 hover:text-slate-900 dark:hover:bg-white/10 dark:hover:text-white transition-colors cursor-pointer",
-                  range_start: "[&>button]:bg-slate-900 [&>button]:text-white dark:[&>button]:bg-white dark:[&>button]:text-black [&>button]:font-semibold [&>button]:rounded-md hover:[&>button]:bg-slate-900 dark:hover:[&>button]:bg-white",
-                  range_end: "[&>button]:bg-slate-900 [&>button]:text-white dark:[&>button]:bg-white dark:[&>button]:text-black [&>button]:font-semibold [&>button]:rounded-md hover:[&>button]:bg-slate-900 dark:hover:[&>button]:bg-white",
-                  range_middle: "pareto-range-middle [&>button]:bg-transparent [&>button]:text-slate-700 dark:[&>button]:text-white/85 [&>button]:rounded-none",
-                  today: "[&>button]:font-bold [&>button]:text-slate-900 dark:[&>button]:text-white",
-                  outside: "[&>button]:text-slate-300 dark:[&>button]:text-white/20",
+                  day_button: "w-8 h-8 text-xs font-medium text-foreground rounded-md hover:bg-muted hover:text-foreground transition-colors cursor-pointer",
+                  range_start: "[&>button]:bg-primary [&>button]:text-primary-foreground [&>button]:font-semibold [&>button]:rounded-md hover:[&>button]:bg-primary",
+                  range_end: "[&>button]:bg-primary [&>button]:text-primary-foreground [&>button]:font-semibold [&>button]:rounded-md hover:[&>button]:bg-primary",
+                  range_middle: "pareto-range-middle [&>button]:bg-transparent [&>button]:text-foreground [&>button]:rounded-none",
+                  today: "[&>button]:font-bold [&>button]:text-foreground",
+                  outside: "[&>button]:text-muted-foreground/40",
                   selected: "",
                 }}
               />
@@ -241,17 +230,17 @@ export function SmartSingleDatePicker({ value, onChange, appearance = "default" 
               <span>{displayString}</span>
             </Button>
           ) : (
-            <div className="flex flex-row bg-slate-100 dark:bg-white/[0.04] border border-slate-200 dark:border-white/[0.08] rounded-md p-0.5 items-center cursor-pointer w-fit">
-            <button className="px-4 py-1.5 rounded text-[10px] font-mono uppercase tracking-wider transition-all flex items-center justify-center gap-1.5 whitespace-nowrap bg-white dark:bg-[#0a0a0a] text-slate-900 dark:text-[#ededed] font-semibold">
-              <CalendarIcon className="w-3 h-3 text-slate-500 dark:opacity-60" />
+            <div className="flex flex-row bg-muted border border-border rounded-md p-0.5 items-center cursor-pointer w-fit">
+            <BareButton className="px-4 py-1.5 rounded text-[10px] font-mono uppercase tracking-wider transition-all flex items-center justify-center gap-1.5 whitespace-nowrap bg-background text-foreground font-semibold">
+              <CalendarIcon className="w-3 h-3 text-muted-foreground" />
               <span>{displayString}</span>
-            </button>
+            </BareButton>
           </div>
           )}
         </PopoverTrigger>
 
         <PopoverContent
-          className="w-auto p-0 rounded-2xl border border-slate-200 dark:border-white/[0.08] bg-white dark:bg-[#050505] shadow-2xl overflow-hidden"
+          className="w-auto p-0 rounded-2xl border border-border bg-popover text-popover-foreground shadow-2xl overflow-hidden"
           align="end"
         >
           <div className="pt-3 px-4 pb-4">
@@ -271,14 +260,14 @@ export function SmartSingleDatePicker({ value, onChange, appearance = "default" 
                 month: "flex flex-col gap-0",
                 month_caption: "w-full",
                 weekdays: "flex mt-2",
-                weekday: "text-[10px] font-medium text-slate-400 dark:font-normal dark:text-white/35 lowercase w-8 text-center select-none",
+                weekday: "text-[10px] font-medium text-muted-foreground/75 lowercase w-8 text-center select-none",
                 weeks: "flex flex-col mt-0.5",
                 week: "pareto-week-row flex",
                 day: "w-8 h-8 p-0 relative",
-                day_button: "w-8 h-8 text-[12px] font-medium text-slate-700 dark:font-normal dark:text-white/80 rounded-md hover:bg-slate-100 hover:text-slate-900 dark:hover:bg-white/10 dark:hover:text-white transition-colors cursor-pointer",
-                today: "[&>button]:font-bold [&>button]:text-slate-900 dark:[&>button]:text-white",
-                outside: "[&>button]:text-slate-300 dark:[&>button]:text-white/20",
-                selected: "[&>button]:bg-slate-900 [&>button]:text-white dark:[&>button]:bg-white dark:[&>button]:text-black [&>button]:font-semibold [&>button]:rounded-md hover:[&>button]:bg-slate-900 dark:hover:[&>button]:bg-white",
+                day_button: "w-8 h-8 text-xs font-medium text-foreground rounded-md hover:bg-muted hover:text-foreground transition-colors cursor-pointer",
+                today: "[&>button]:font-bold [&>button]:text-foreground",
+                outside: "[&>button]:text-muted-foreground/40",
+                selected: "[&>button]:bg-primary [&>button]:text-primary-foreground [&>button]:font-semibold [&>button]:rounded-md hover:[&>button]:bg-primary",
               }}
             />
           </div>
@@ -325,7 +314,7 @@ export function SmartMonthPicker({ value, onChange, appearance = "default", clas
       <Popover>
         <PopoverTrigger asChild>
           {appearance === "segmented" ? (
-            <button
+            <BareButton
               type="button"
               className={cn(
                 "h-7 px-2.5 rounded-md bg-card border border-border/60 text-xs font-semibold text-foreground shadow-2xs hover:bg-muted/40 transition-colors flex items-center justify-center gap-1.5 whitespace-nowrap cursor-pointer select-none",
@@ -334,38 +323,38 @@ export function SmartMonthPicker({ value, onChange, appearance = "default", clas
             >
               <CalendarIcon className="size-3.5 text-muted-foreground" />
               <span>{displayString}</span>
-            </button>
+            </BareButton>
           ) : appearance === "action" ? (
             <Button type="button" variant="outline" size="sm" className={className}>
               <CalendarIcon className="size-3.5" />
               <span>{displayString}</span>
             </Button>
           ) : (
-            <div className="flex flex-row bg-slate-100 dark:bg-white/[0.04] border border-slate-200 dark:border-white/[0.08] rounded-md p-0.5 items-center cursor-pointer w-fit">
-            <button className="px-4 py-1.5 rounded text-[10px] font-mono uppercase tracking-wider transition-all flex items-center justify-center gap-1.5 whitespace-nowrap bg-white dark:bg-[#0a0a0a] text-slate-900 dark:text-[#ededed] font-semibold">
-              <CalendarIcon className="w-3 h-3 text-slate-500 dark:opacity-60" />
+            <div className="flex flex-row bg-muted border border-border rounded-md p-0.5 items-center cursor-pointer w-fit">
+            <BareButton className="px-4 py-1.5 rounded text-[10px] font-mono uppercase tracking-wider transition-all flex items-center justify-center gap-1.5 whitespace-nowrap bg-background text-foreground font-semibold">
+              <CalendarIcon className="w-3 h-3 text-muted-foreground" />
               <span>{displayString}</span>
-            </button>
+            </BareButton>
           </div>
           )}
         </PopoverTrigger>
 
         <PopoverContent
-          className="w-auto p-4 rounded-2xl border border-slate-200 dark:border-white/[0.08] bg-white dark:bg-[#050505] shadow-2xl overflow-hidden"
+          className="w-auto p-4 rounded-2xl border border-border bg-popover text-popover-foreground shadow-2xl overflow-hidden"
           align="end"
         >
           <div className="flex flex-col gap-3 w-[220px]">
             {/* Header / Year Selector */}
             <div className="flex items-center justify-between px-1">
-              <button onClick={() => setDisplayYear(y => y - 1)} className="p-1 text-slate-400 hover:text-slate-900 dark:text-white/30 dark:hover:text-white transition-colors cursor-pointer" type="button">
+              <BareButton onClick={() => setDisplayYear(y => y - 1)} className="p-1 text-muted-foreground hover:text-foreground transition-colors cursor-pointer" type="button">
                 <ChevronLeft className="w-3.5 h-3.5" />
-              </button>
-              <span className="text-[12px] font-semibold text-slate-900 dark:text-[#ededed] tracking-wide">
+              </BareButton>
+              <span className="text-xs font-semibold text-foreground tracking-wide">
                 {displayYear}
               </span>
-              <button onClick={() => setDisplayYear(y => y + 1)} className="p-1 text-slate-400 hover:text-slate-900 dark:text-white/30 dark:hover:text-white transition-colors cursor-pointer" type="button">
+              <BareButton onClick={() => setDisplayYear(y => y + 1)} className="p-1 text-muted-foreground hover:text-foreground transition-colors cursor-pointer" type="button">
                 <ChevronRight className="w-3.5 h-3.5" />
-              </button>
+              </BareButton>
             </div>
 
             {/* Months Grid */}
@@ -373,18 +362,18 @@ export function SmartMonthPicker({ value, onChange, appearance = "default", clas
               {months.map((m, idx) => {
                 const isSelected = date.getFullYear() === displayYear && date.getMonth() === idx;
                 return (
-                  <button
+                  <BareButton
                     key={m}
                     onClick={() => handleSelect(idx)}
                     className={cn(
-                      "h-9 rounded-md text-[12px] lowercase font-medium transition-colors cursor-pointer flex items-center justify-center",
+                      "h-9 rounded-md text-xs lowercase font-medium transition-colors cursor-pointer flex items-center justify-center",
                       isSelected
-                        ? "bg-slate-900 text-white font-semibold dark:bg-white dark:text-black"
-                        : "text-slate-700 dark:text-white/80 hover:bg-slate-100 hover:text-slate-900 dark:hover:bg-white/10 dark:hover:text-white"
+                        ? "bg-primary text-primary-foreground font-semibold"
+                        : "text-foreground hover:bg-muted"
                     )}
                   >
                     {m}
-                  </button>
+                  </BareButton>
                 );
               })}
             </div>

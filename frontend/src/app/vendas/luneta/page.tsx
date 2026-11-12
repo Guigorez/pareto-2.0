@@ -3,12 +3,12 @@
 import { useState, useMemo, useEffect, useRef } from "react"
 import {
     Calendar, Plus, Target, TrendingUp,
-    Save, CheckCircle, ChevronDown, History, Tag, Download, Sparkles, Layers,
-    ArrowUpRight, ArrowDownRight
+    Save, ChevronDown, History, Tag, Download
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
+import { EmptyState } from "@/components/ui/empty-state"
+import { KpiCard, KpiGrid } from "@/components/layout/page"
 import { Spinner } from "@/components/ui/spinner"
-import { MarginBadge } from "@/components/ui/margin-badge"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import {
     Table, TableBody, TableCell, TableHead,
@@ -28,8 +28,7 @@ import { useFinancialConfigs, useMarketplaceConfigs } from "@/hooks/use-app-conf
 import { cn } from "@/lib/utils"
 import { LunetaTable, CreateTagDialog, calcMarketplaceMargins, type LunetaProduct, type LunetaPeriod, suggestSpendMargin, getProductStrategy } from "@/components/modules/sales/goals/LunetaTable"
 import { LunetaPerformanceChart } from "@/components/modules/sales/goals/LunetaPerformanceChart"
-import { LunetaSidePanel } from "@/components/modules/sales/goals/LunetaSidePanel"
-import { calcMarketplacePrices } from "@/components/modules/sales/goals/goal-utils"
+import { calcMarketplacePrices, distributeVolume } from "@/components/modules/sales/goals/goal-utils"
 import { AddProductDialog } from "@/components/modules/sales/goals/AddProductDialog"
 import { ImportSOPDialog } from "@/components/modules/sales/goals/ImportSOPDialog"
 import { useProductProfileCatalog, useUpsertProductProfile, type ProductProfileCatalogItem } from "@/hooks/use-product-profile"
@@ -53,14 +52,7 @@ interface PeriodResponse {
 
 const fmt = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' })
 
-function distributeVolume(total: number, count: number): number[] {
-    if (count <= 0) return []
-    const base = Math.floor(total / count)
-    const remainder = total % count
-    return Array.from({ length: count }, (_, i) =>
-        i === count - 1 ? base + remainder : base
-    )
-}
+// distributeVolume imported from goal-utils
 
 /* ═══════════════════════════════════════════════════════
    MONTH PICKER (Modernized Popover)
@@ -95,9 +87,9 @@ function MonthPicker({ value, options, onChange }: {
                     <ChevronDown className={cn("w-3.5 h-3.5 opacity-60 transition-transform shrink-0 ml-0.5", open && "rotate-180")} />
                 </Button>
             </PopoverTrigger>
-            <PopoverContent align="start" className="w-[var(--radix-popover-trigger-width)] p-1.5 bg-card border border-border rounded-lg shadow-xl">
-                <div className="px-2 py-1 text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
-                    Selecione o Mês
+            <PopoverContent align="start" className="w-[var(--radix-popover-trigger-width)] p-1.5 bg-white dark:bg-[#131316] border border-zinc-200/80 dark:border-zinc-800/80 rounded-xl shadow-lg">
+                <div className="px-2 py-1 text-[11px] font-medium text-zinc-500 dark:text-zinc-400">
+                    Selecione o mês
                 </div>
                 <div className="max-h-56 overflow-y-auto space-y-0.5 mt-1">
                     {options.map(m => {
@@ -144,8 +136,28 @@ export default function GoalsPage() {
     })
 
     const [products, setProducts] = useState<LunetaProduct[]>([])
-    const [selectedSku, setSelectedSku] = useState<string | null>(null)
     const [hasChanges, setHasChanges] = useState(false)
+
+    useEffect(() => {
+        const handleBeforeUnload = (e: BeforeUnloadEvent) => {
+            if (hasChanges) {
+                e.preventDefault()
+                e.returnValue = ""
+            }
+        }
+        window.addEventListener("beforeunload", handleBeforeUnload)
+        return () => window.removeEventListener("beforeunload", handleBeforeUnload)
+    }, [hasChanges])
+
+    const handlePeriodChange = (newPeriod: string) => {
+        if (newPeriod === selectedPeriod) return
+        if (hasChanges) {
+            const confirmed = window.confirm("Há alterações não salvas na meta deste período. Deseja trocar de mês e descartar as alterações?")
+            if (!confirmed) return
+        }
+        setHasChanges(false)
+        setSelectedPeriod(newPeriod)
+    }
     const [isSaving, setIsSaving] = useState(false)
     const [addDialogOpen, setAddDialogOpen] = useState(false)
     const [deleteDialogOpen, setDeleteDialogOpen] = useState(false)
@@ -405,7 +417,8 @@ export default function GoalsPage() {
             const targetVolume = monthData?.target_qty || 0
             if (targetVolume <= 0) return // Skip products with 0 target
 
-            const existingIndex = newProducts.findIndex(p => p.sku === row.product_sku)
+            const targetSku = (row.product_sku || row.sku || "").trim().toUpperCase()
+            const existingIndex = newProducts.findIndex(p => (p.sku || "").trim().toUpperCase() === targetSku)
             if (existingIndex >= 0) {
                 // Update existing
                 newProducts[existingIndex] = {
@@ -560,12 +573,22 @@ export default function GoalsPage() {
         let totalProjectedRevenue = 0
         let totalActualRevenue = 0
         let totalWeightedMargin = 0
+        let totalActualMarginAmount = 0
+        let totalActualMarginRevenue = 0
 
         products.forEach(p => {
             totalTargetVolume += p.targetVolume || 0
             const perf = (performanceData as any)?.products?.find((pr: any) => pr.product_code?.trim() === p.sku?.trim())
             const realVol = perf?.periods?.reduce((sum: number, period: any) => sum + (period.real_vol || 0), 0) || 0
             totalRealVolume += realVol
+
+            perf?.periods?.forEach((period: any) => {
+                const revenue = (period.real_vol || 0) * (period.real_price || 0)
+                if (period.margin_percent !== null && period.margin_percent !== undefined && revenue > 0) {
+                    totalActualMarginAmount += period.margin_percent * revenue
+                    totalActualMarginRevenue += revenue
+                }
+            })
 
             const avgMargin = p.weeklyTargetMargins?.length 
                 ? p.weeklyTargetMargins.reduce((sum, m) => sum + m, 0) / p.weeklyTargetMargins.length 
@@ -585,6 +608,7 @@ export default function GoalsPage() {
         }
 
         const avgMarginPct = totalTargetVolume > 0 ? totalWeightedMargin / totalTargetVolume : 0
+        const actualMarginPct = totalActualMarginRevenue > 0 ? totalActualMarginAmount / totalActualMarginRevenue : null
         const volumeProgressPct = totalTargetVolume > 0 ? (totalRealVolume / totalTargetVolume) * 100 : 0
 
         return {
@@ -595,6 +619,7 @@ export default function GoalsPage() {
             totalProjectedRevenue,
             totalActualRevenue,
             avgMarginPct,
+            actualMarginPct,
         }
     }, [products, performanceData, cycles, selectedPeriod])
 
@@ -607,7 +632,7 @@ export default function GoalsPage() {
                 {/* 1. Header & Actions Bar */}
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4 flex-wrap mb-5 sm:mb-6">
                     <div>
-                        <h1 className="text-2xl font-bold tracking-tight text-foreground font-display">
+                        <h1 className="text-xl sm:text-2xl font-semibold tracking-tight text-zinc-950 dark:text-zinc-50">
                             Metas de Venda
                         </h1>
                     </div>
@@ -619,7 +644,7 @@ export default function GoalsPage() {
                         <MonthPicker
                             value={selectedPeriod}
                             options={monthOptions}
-                            onChange={setSelectedPeriod}
+                            onChange={handlePeriodChange}
                         />
 
                         {/* History Dialog */}
@@ -635,7 +660,7 @@ export default function GoalsPage() {
                                         Histórico
                                     </Button>
                                 </DialogTrigger>
-                                <DialogContent className="w-full max-w-xl max-h-[85vh] overflow-y-auto bg-card border border-border rounded-xl shadow-xl">
+                                <DialogContent className="w-full max-w-xl max-h-[85vh] overflow-y-auto bg-white dark:bg-[#131316] border border-zinc-200/80 dark:border-zinc-800/80 rounded-xl shadow-xl">
                                     <DialogHeader>
                                         <DialogTitle className="flex items-center gap-2 text-base font-semibold text-foreground">
                                             <TrendingUp className="h-4 w-4 text-primary" />
@@ -646,14 +671,14 @@ export default function GoalsPage() {
                                         </DialogDescription>
                                     </DialogHeader>
 
-                                    <div className="rounded-lg border border-border overflow-hidden">
+                                    <div className="rounded-xl border border-zinc-200/80 dark:border-zinc-800/80 overflow-hidden">
                                         <Table>
-                                            <TableHeader className="bg-muted/40">
-                                                <TableRow className="border-b border-border hover:bg-transparent">
-                                                    <TableHead className="text-xs font-semibold text-muted-foreground">Período</TableHead>
-                                                    <TableHead className="text-right text-xs font-semibold text-muted-foreground">Vol</TableHead>
-                                                    <TableHead className="text-right text-xs font-semibold text-muted-foreground">Meta R$</TableHead>
-                                                    <TableHead className="text-right text-xs font-semibold text-muted-foreground">Real R$</TableHead>
+                                            <TableHeader className="bg-zinc-50/50 dark:bg-zinc-900/30">
+                                                <TableRow className="border-b border-zinc-200/80 dark:border-zinc-800/80 hover:bg-transparent">
+                                                    <TableHead className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400">Período</TableHead>
+                                                    <TableHead className="text-right text-[11px] font-medium text-zinc-500 dark:text-zinc-400">Vol</TableHead>
+                                                    <TableHead className="text-right text-[11px] font-medium text-zinc-500 dark:text-zinc-400">Meta R$</TableHead>
+                                                    <TableHead className="text-right text-[11px] font-medium text-zinc-500 dark:text-zinc-400">Real R$</TableHead>
                                                 </TableRow>
                                             </TableHeader>
                                             <TableBody>
@@ -664,7 +689,7 @@ export default function GoalsPage() {
                                                             "cursor-pointer transition-colors hover:bg-muted/40 border-b border-border/50 last:border-0",
                                                             cycle.period === selectedPeriod ? "bg-muted/60" : ""
                                                         )}
-                                                        onClick={() => setSelectedPeriod(cycle.period)}
+                                                        onClick={() => handlePeriodChange(cycle.period)}
                                                     >
                                                         <TableCell className="font-semibold text-xs whitespace-nowrap text-foreground">
                                                             {cycle.month_name} {cycle.year}
@@ -748,112 +773,68 @@ export default function GoalsPage() {
 
                 {/* 2. Standardized 4-Card Hero Row */}
                 {hasGoal && (
-                    <div className="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-4 gap-2 sm:gap-3.5 w-full items-stretch mb-5 sm:mb-6">
-                        {/* Card 1: Faturamento Projetado */}
-                        <div className="flex flex-col justify-between bg-card border border-border rounded-lg overflow-hidden">
-                            <div className="px-3 py-2 sm:px-4 sm:py-2.5 bg-muted/20 border-b border-border flex items-center justify-between gap-1 shrink-0">
-                                <span className="text-[11px] sm:text-xs leading-tight font-medium text-muted-foreground">Faturamento Projetado</span>
-                                {summaryKpis.totalProjectedRevenue > 0 && summaryKpis.totalActualRevenue > 0 && (
-                                    <span className={cn(
-                                        "inline-flex items-center gap-0.5 text-[10px] font-bold px-1.5 py-0.5 rounded-md border",
-                                        (summaryKpis.totalActualRevenue / summaryKpis.totalProjectedRevenue) >= 1
-                                            ? "text-emerald-700 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/40 border-emerald-200/60 dark:border-emerald-800/40"
-                                            : (summaryKpis.totalActualRevenue / summaryKpis.totalProjectedRevenue) >= 0.5
-                                            ? "text-amber-700 dark:text-amber-400 bg-amber-50 dark:bg-amber-950/40 border-amber-200/60 dark:border-amber-800/40"
-                                            : "text-rose-700 dark:text-rose-400 bg-rose-50 dark:bg-rose-950/40 border-rose-200/60 dark:border-rose-800/40"
-                                    )}>
-                                        {(summaryKpis.totalActualRevenue / summaryKpis.totalProjectedRevenue) >= 0.5 ? (
-                                            <ArrowUpRight className="w-3 h-3" />
-                                        ) : (
-                                            <ArrowDownRight className="w-3 h-3" />
-                                        )}
-                                        {((summaryKpis.totalActualRevenue / summaryKpis.totalProjectedRevenue) * 100).toFixed(0)}%
+                    <KpiGrid cols={3}>
+                        <KpiCard
+                            title="Faturamento de Vendas"
+                            value={
+                                <>
+                                    {fmt.format(summaryKpis.totalActualRevenue)}{" "}
+                                    <span className="text-xs font-normal text-zinc-500 dark:text-zinc-400 font-sans">
+                                        de {fmt.format(summaryKpis.totalProjectedRevenue)} previsto
                                     </span>
-                                )}
-                            </div>
-                            <div className="p-3 sm:p-4 flex-1 flex flex-col justify-between">
-                                <div className="text-lg sm:text-2xl font-bold tracking-tight text-foreground font-display tabular-nums break-words">
-                                    {fmt.format(summaryKpis.totalProjectedRevenue)}
-                                </div>
-                                <p className="text-[11px] text-muted-foreground mt-1.5 font-mono">
-                                    Real: {fmt.format(summaryKpis.totalActualRevenue)}
-                                </p>
-                            </div>
-                        </div>
+                                </>
+                            }
+                            animateValue={false}
+                            subtitle={
+                                <span className="block w-full bg-zinc-100 dark:bg-zinc-800 h-1.5 rounded-full overflow-hidden mt-1">
+                                    <span
+                                        className="block bg-emerald-500 h-full rounded-full transition-all duration-500"
+                                        style={{ width: `${summaryKpis.totalProjectedRevenue > 0 ? Math.max(0, Math.min((summaryKpis.totalActualRevenue / summaryKpis.totalProjectedRevenue) * 100, 100)) : 0}%` }}
+                                    />
+                                </span>
+                            }
+                        />
 
-                        {/* Card 2: Volume de Vendas */}
-                        <div className="flex flex-col justify-between bg-card border border-border rounded-lg overflow-hidden">
-                            <div className="px-3 py-2 sm:px-4 sm:py-2.5 bg-muted/20 border-b border-border flex items-center justify-between gap-1 shrink-0">
-                                <span className="text-[11px] sm:text-xs leading-tight font-medium text-muted-foreground">Volume de Vendas</span>
-                                {summaryKpis.volumeProgressPct >= 100 ? (
-                                    <span className="inline-flex items-center gap-0.5 text-[10px] font-bold text-emerald-700 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/40 px-1.5 py-0.5 rounded-md border border-emerald-200/60 dark:border-emerald-800/40">
-                                        <ArrowUpRight className="w-3 h-3" />
-                                        {summaryKpis.volumeProgressPct.toFixed(0)}%
-                                    </span>
-                                ) : summaryKpis.volumeProgressPct >= 50 ? (
-                                    <span className="inline-flex items-center gap-0.5 text-[10px] font-bold text-amber-700 dark:text-amber-400 bg-amber-50 dark:bg-amber-950/40 px-1.5 py-0.5 rounded-md border border-amber-200/60 dark:border-amber-800/40">
-                                        <ArrowUpRight className="w-3 h-3" />
-                                        {summaryKpis.volumeProgressPct.toFixed(0)}%
-                                    </span>
-                                ) : (
-                                    <span className="inline-flex items-center gap-0.5 text-[10px] font-bold text-rose-700 dark:text-rose-400 bg-rose-50 dark:bg-rose-950/40 px-1.5 py-0.5 rounded-md border border-rose-200/60 dark:border-rose-800/40">
-                                        <ArrowDownRight className="w-3 h-3" />
-                                        {summaryKpis.volumeProgressPct.toFixed(0)}%
-                                    </span>
-                                )}
-                            </div>
-                            <div className="p-3 sm:p-4 flex-1 flex flex-col justify-between">
-                                <div className="text-lg sm:text-2xl font-bold tracking-tight text-foreground font-display tabular-nums break-words">
+                        <KpiCard
+                            title="Volume de Vendas"
+                            value={
+                                <>
                                     {summaryKpis.totalRealVolume.toLocaleString("pt-BR")}{" "}
-                                    <span className="text-xs font-normal text-muted-foreground font-sans">
-                                        / {summaryKpis.totalTargetVolume.toLocaleString("pt-BR")} un
+                                    <span className="text-xs font-normal text-zinc-500 dark:text-zinc-400 font-sans">
+                                        de {summaryKpis.totalTargetVolume.toLocaleString("pt-BR")} un previstas
                                     </span>
-                                </div>
-                                <div className="w-full bg-muted/40 h-1.5 rounded-full overflow-hidden mt-3">
-                                    <div
-                                        className="bg-emerald-500 h-full rounded-full transition-all duration-500"
+                                </>
+                            }
+                            animateValue={false}
+                            subtitle={
+                                <span className="block w-full bg-zinc-100 dark:bg-zinc-800 h-1.5 rounded-full overflow-hidden mt-1">
+                                    <span
+                                        className="block bg-emerald-500 h-full rounded-full transition-all duration-500"
                                         style={{ width: `${Math.min(summaryKpis.volumeProgressPct, 100)}%` }}
                                     />
-                                </div>
-                            </div>
-                        </div>
+                                </span>
+                            }
+                        />
 
-                        {/* Card 3: Margem Média Alvo */}
-                        <div className="flex flex-col justify-between bg-card border border-border rounded-lg overflow-hidden">
-                            <div className="px-3 py-2 sm:px-4 sm:py-2.5 bg-muted/20 border-b border-border flex items-center justify-between gap-1 shrink-0">
-                                <span className="text-[11px] sm:text-xs leading-tight font-medium text-muted-foreground">Margem Média Alvo</span>
-                                <MarginBadge value={summaryKpis.avgMarginPct} />
-                            </div>
-                            <div className="p-3 sm:p-4 flex-1 flex flex-col justify-between">
-                                <div className="text-lg sm:text-2xl font-bold tracking-tight text-foreground font-display tabular-nums break-words">
-                                    {summaryKpis.avgMarginPct.toFixed(1).replace(".", ",")}%
-                                </div>
-                                <p className="text-[11px] text-muted-foreground mt-1.5 font-mono">
-                                    Modo: {calculationMode === "price" ? "Preço Fixo (R$)" : "Margem Alvo (%)"}
-                                </p>
-                            </div>
-                        </div>
+                        <KpiCard
+                            title="Margem Média Real"
+                            value={
+                                <>
+                                    {summaryKpis.actualMarginPct === null ? "—" : `${summaryKpis.actualMarginPct.toFixed(1).replace(".", ",")}%`}{" "}
+                                    <span className="text-xs font-normal text-zinc-500 dark:text-zinc-400 font-sans">
+                                        de {summaryKpis.avgMarginPct.toFixed(1).replace(".", ",")}% previsto
+                                    </span>
+                                </>
+                            }
+                            animateValue={false}
+                        />
 
-                        {/* Card 4: SKUs na Meta */}
-                        <div className="flex flex-col justify-between bg-card border border-border rounded-lg overflow-hidden">
-                            <div className="px-3 py-2 sm:px-4 sm:py-2.5 bg-muted/20 border-b border-border flex items-center justify-between gap-1 shrink-0">
-                                <span className="text-[11px] sm:text-xs leading-tight font-medium text-muted-foreground">Produtos na Meta</span>
-                            </div>
-                            <div className="p-3 sm:p-4 flex-1 flex flex-col justify-between">
-                                <div className="text-lg sm:text-2xl font-bold tracking-tight text-foreground font-display tabular-nums break-words">
-                                    {summaryKpis.totalProducts} <span className="text-xs font-normal text-muted-foreground font-sans">SKUs</span>
-                                </div>
-                                <p className="text-[11px] text-muted-foreground mt-1.5 font-mono">
-                                    {periods.length} períodos semanais
-                                </p>
-                            </div>
-                        </div>
-                    </div>
+                    </KpiGrid>
                 )}
 
                 {/* ── Loading ── */}
                 {isLoading && (
-                    <div className="flex items-center justify-center h-48 border border-border rounded-lg bg-card border-dashed mb-6">
+                    <div className="flex items-center justify-center h-48 border border-zinc-200/80 dark:border-zinc-800/80 rounded-xl bg-white dark:bg-[#131316] shadow-xs mb-6">
                         <div className="text-center space-y-3 text-muted-foreground">
                             <Spinner size="lg" className="mx-auto" />
                             <p className="text-xs font-medium">Carregando metas de vendas...</p>
@@ -865,41 +846,39 @@ export default function GoalsPage() {
                 {!isLoading && (
                     <>
                         {!hasGoal && (
-                            <div className="text-center py-20 border-2 border-border border-dashed rounded-lg bg-card mb-6">
-                                <div className="w-12 h-12 rounded-full bg-muted/50 border border-border flex items-center justify-center mx-auto mb-4 text-muted-foreground">
-                                    <Target className="w-6 h-6" />
-                                </div>
-                                <h3 className="text-base font-semibold text-foreground mb-1 font-display">
-                                    Nenhuma meta definida para este mês
-                                </h3>
-                                <p className="text-xs text-muted-foreground mb-6 max-w-sm mx-auto">
-                                    Comece puxando os volumes previstos do S&OP ou adicione produtos manualmente para projetar preços e margens semanais.
-                                </p>
-                                <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-center gap-3">
-                                    <ImportSOPDialog 
-                                        selectedPeriod={selectedPeriod} 
-                                        onImport={handleImportSOP}
-                                        trigger={
+                            <div className="rounded-xl border border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-[#131316] shadow-xs mb-6">
+                                <EmptyState
+                                    icon={<Target />}
+                                    title="Nenhuma meta definida para este mês"
+                                    description="Comece puxando os volumes previstos do S&OP ou adicione produtos manualmente para projetar preços e margens semanais."
+                                    action={
+                                        <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-center gap-2.5">
+                                            <ImportSOPDialog
+                                                selectedPeriod={selectedPeriod}
+                                                onImport={handleImportSOP}
+                                                trigger={
+                                                    <Button
+                                                        disabled={periods.length === 0}
+                                                        variant="outline"
+                                                        size="sm"
+                                                        className="cursor-pointer"
+                                                    >
+                                                        <Download className="w-3.5 h-3.5 text-primary" /> Puxar do S&OP
+                                                    </Button>
+                                                }
+                                            />
                                             <Button
+                                                onClick={() => setAddDialogOpen(true)}
                                                 disabled={periods.length === 0}
-                                                variant="outline"
+                                                variant="default"
                                                 size="sm"
                                                 className="cursor-pointer"
                                             >
-                                                <Download className="w-3.5 h-3.5 text-primary" /> Puxar do S&OP
+                                                <Plus className="w-3.5 h-3.5" /> Adicionar Produto
                                             </Button>
-                                        }
-                                    />
-                                    <Button
-                                        onClick={() => setAddDialogOpen(true)}
-                                        disabled={periods.length === 0}
-                                        variant="outline"
-                                        size="sm"
-                                        className="cursor-pointer"
-                                    >
-                                        <Plus className="w-3.5 h-3.5 text-primary" /> Adicionar Produto
-                                    </Button>
-                                </div>
+                                        </div>
+                                    }
+                                />
                             </div>
                         )}
 
@@ -913,41 +892,22 @@ export default function GoalsPage() {
                                     currentPeriodNumber={currentPeriodNumber}
                                 />
 
-                                {/* 4. Products Table + Side Panel Grid (8 cols / 4 cols) */}
-                                <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-6 w-full mb-6 sm:mb-8 items-start">
-                                    {/* Left Column: Tabela de Metas & Canais (8 cols) */}
-                                    <div className="lg:col-span-8 min-w-0">
-                                        <LunetaTable 
-                                            products={products}
-                                            periods={periods}
-                                            currentPeriodNumber={currentPeriodNumber}
-                                            onVolumeChange={handleVolumeChange}
-                                            onMarginChange={handleMarginChange}
-                                            onSpendMarginChange={handleSpendMarginChange}
-                                            onTargetPriceChange={handleTargetPriceChange}
-                                            onRemoveProduct={handleRemoveProduct}
-                                            performanceData={performanceData as any}
-                                            calculationMode={calculationMode}
-                                            onCalculationModeChange={setCalculationMode}
-                                            onTagUpdate={handleTagUpdate}
-                                            marketplaces={marketplaceConfigs || {}}
-                                            selectedSku={selectedSku}
-                                            onSelectSku={setSelectedSku}
-                                        />
-                                    </div>
-
-                                    {/* Right Column: Painel de IA Executiva / Diagnóstico do SKU / Log de Atividades (4 cols) */}
-                                    <div className="lg:col-span-4 min-w-0 lg:sticky lg:top-20">
-                                        <LunetaSidePanel
-                                            selectedPeriod={selectedPeriod}
-                                            selectedSku={selectedSku}
-                                            onSelectSku={setSelectedSku}
-                                            products={products}
-                                            periods={periods}
-                                            currentPeriodNumber={currentPeriodNumber}
-                                            performanceData={performanceData as any}
-                                        />
-                                    </div>
+                                <div className="w-full mb-6 sm:mb-8">
+                                    <LunetaTable
+                                        products={products}
+                                        periods={periods}
+                                        currentPeriodNumber={currentPeriodNumber}
+                                        onVolumeChange={handleVolumeChange}
+                                        onMarginChange={handleMarginChange}
+                                        onSpendMarginChange={handleSpendMarginChange}
+                                        onTargetPriceChange={handleTargetPriceChange}
+                                        onRemoveProduct={handleRemoveProduct}
+                                        performanceData={performanceData as any}
+                                        calculationMode={calculationMode}
+                                        onCalculationModeChange={setCalculationMode}
+                                        onTagUpdate={handleTagUpdate}
+                                        marketplaces={marketplaceConfigs || {}}
+                                    />
                                 </div>
                             </div>
                         )}

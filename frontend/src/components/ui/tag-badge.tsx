@@ -1,9 +1,10 @@
+import { BareButton } from "@/components/ui/button"
 import type React from "react"
 
 import { cn } from "@/lib/utils"
 
 const TAG_BADGE_BASE_CLASS =
-  "inline-flex items-center justify-center gap-1 rounded-md border bg-card px-1.5 py-0.5 text-[10px] font-medium leading-4 whitespace-nowrap shrink-0 transition-colors"
+  "inline-flex h-5 items-center justify-center gap-1.5 rounded-full border bg-card px-2 font-sans text-[10px] font-medium leading-none text-foreground whitespace-nowrap shrink-0 transition-colors"
 
 function getTagStyle(color: string | null | undefined, style?: React.CSSProperties): React.CSSProperties | undefined {
   if (!color && !style) return undefined
@@ -33,7 +34,7 @@ export function TagBadge({ color, className, style, ...props }: TagBadgeProps) {
   return (
     <span
       data-slot="tag-badge"
-      className={cn(TAG_BADGE_BASE_CLASS, className)}
+      className={cn(className, TAG_BADGE_BASE_CLASS)}
       style={getTagStyle(color, style)}
       {...props}
     />
@@ -43,13 +44,13 @@ export function TagBadge({ color, className, style, ...props }: TagBadgeProps) {
 /** Interactive counterpart that keeps the exact same tag treatment. */
 export function TagBadgeButton({ color, className, style, type = "button", ...props }: TagBadgeButtonProps) {
   return (
-    <button
+    <BareButton
       data-slot="tag-badge-button"
       type={type}
       className={cn(
-        TAG_BADGE_BASE_CLASS,
         "cursor-pointer text-left disabled:cursor-not-allowed disabled:opacity-60",
         className,
+        TAG_BADGE_BASE_CLASS,
       )}
       style={getTagStyle(color, style)}
       {...props}

@@ -25,7 +25,7 @@ import {
     TableEmpty,
 } from "@/components/ui/table";
 import { Input } from "@/components/ui/input";
-import { Button } from "@/components/ui/button";
+import { BareButton, Button } from "@/components/ui/button";
 import {
     Select,
     SelectContent,
@@ -87,7 +87,7 @@ export function FinanceRecentTransactionsTable({
             className={className}
             title={
                 <span className="flex items-center gap-2">
-                    <ReceiptText className="size-4 text-primary" />
+                    <ReceiptText className="size-4 text-indigo-500" />
                     Log Financeiro & Movimentações
                 </span>
             }
@@ -103,25 +103,25 @@ export function FinanceRecentTransactionsTable({
                                 placeholder="Filtrar extrato..."
                                 value={search}
                                 onChange={(e) => setSearch(e.target.value)}
-                                className="w-44 sm:w-52 h-9 min-h-9 max-sm:h-11 max-sm:min-h-11 pl-8 pr-7 text-xs bg-card border-border shadow-2xs font-medium rounded-lg"
+                                className="w-44 sm:w-52 h-8 min-h-8 max-sm:h-10 max-sm:min-h-10 pl-8 pr-7 text-xs bg-zinc-50/70 dark:bg-[#18181b] border-zinc-200/80 dark:border-zinc-800/80 shadow-2xs font-medium rounded-lg"
                             />
                             {search && (
-                                <button
+                                <BareButton
                                     type="button"
                                     onClick={() => setSearch("")}
                                     className="absolute right-2 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground cursor-pointer"
                                 >
                                     <X className="w-3.5 h-3.5" />
-                                </button>
+                                </BareButton>
                             )}
                         </div>
 
                         <Select value={statusFilter} onValueChange={setStatusFilter}>
-                            <SelectTrigger className="px-2.5 text-xs bg-card border-border shadow-2xs rounded-lg font-medium gap-1.5">
+                            <SelectTrigger size="sm" className="h-8 px-2.5 text-xs bg-zinc-50/70 dark:bg-[#18181b] border-zinc-200/80 dark:border-zinc-800/80 shadow-2xs rounded-lg font-medium gap-1.5">
                                 <Filter className="w-3 h-3 text-muted-foreground" />
                                 <SelectValue />
                             </SelectTrigger>
-                            <SelectContent className="bg-card border-border shadow-md rounded-lg text-xs">
+                            <SelectContent className="bg-white dark:bg-[#18181b] border-zinc-200/80 dark:border-zinc-800/80 shadow-md rounded-lg text-xs">
                                 <SelectItem value="all">Todos os Status</SelectItem>
                                 <SelectItem value="in">Apenas Entradas</SelectItem>
                                 <SelectItem value="out">Apenas Saídas</SelectItem>
@@ -135,7 +135,7 @@ export function FinanceRecentTransactionsTable({
                             <Button
                                 variant="outline"
                                 size="action"
-                                className="bg-card border-border hover:bg-muted text-foreground rounded-lg gap-1.5 cursor-pointer shadow-2xs"
+                                className="gap-1.5 shadow-2xs"
                             >
                                 <span>Ver Todos</span>
                                 <ArrowRight className="w-3.5 h-3.5" />
@@ -146,17 +146,17 @@ export function FinanceRecentTransactionsTable({
             }
         >
             <Table className="min-w-[760px] w-full whitespace-nowrap text-left text-xs">
-                <TableHeader className="bg-muted/40 text-muted-foreground font-bold uppercase tracking-wider text-[10px]">
+                <TableHeader className="bg-zinc-50/70 dark:bg-zinc-900/40 text-zinc-500 dark:text-zinc-400 font-medium text-[11px]">
                     <TableRow>
-                        <TableHead className="px-5 py-3 font-semibold">Tipo</TableHead>
-                        <TableHead className="px-5 py-3 font-semibold">Descrição & Favorecido</TableHead>
-                        <TableHead className="px-5 py-3 font-semibold">Vencimento</TableHead>
-                        <TableHead className="px-5 py-3 font-semibold">Categoria</TableHead>
-                        <TableHead className="px-5 py-3 font-semibold">Status</TableHead>
-                        <TableHead className="px-5 py-3 font-semibold text-right">Valor</TableHead>
+                        <TableHead className="px-5 py-3 font-medium">Tipo</TableHead>
+                        <TableHead className="px-5 py-3 font-medium">Descrição & Favorecido</TableHead>
+                        <TableHead className="px-5 py-3 font-medium">Vencimento</TableHead>
+                        <TableHead className="px-5 py-3 font-medium">Categoria</TableHead>
+                        <TableHead className="px-5 py-3 font-medium">Status</TableHead>
+                        <TableHead className="px-5 py-3 font-medium text-right">Valor</TableHead>
                     </TableRow>
                 </TableHeader>
-                <TableBody className="divide-y divide-border">
+                <TableBody className="divide-y divide-zinc-200/60 dark:divide-zinc-800/60">
                     {filtered.slice(0, 10).map((tx) => {
                         const isReceivable = tx.type === "receivable";
                         const isPaid = tx.status === "paid";

@@ -1,7 +1,7 @@
 "use client";
 
 import React from "react";
-import { KpiCard, KpiGrid } from "@/components/layout/page/KpiCard";
+import { KpiCard } from "@/components/layout/page/KpiCard";
 import { TagBadge } from "@/components/ui/tag-badge";
 import { formatCurrency } from "@/lib/utils";
 import { DREClosingStatus } from "@/types/dre";
@@ -133,7 +133,7 @@ export function DREKpiHeader({
             {netProfit >= 0 ? "Positivo" : "Déficit"}
           </TagBadge>
         }
-        icon={<Wallet className="w-4 h-4 text-violet-500" />}
+        icon={<Wallet className="w-4 h-4 text-indigo-500" />}
         isLoading={isLoading}
       />
 

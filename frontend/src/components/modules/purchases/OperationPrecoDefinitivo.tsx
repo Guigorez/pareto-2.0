@@ -5,7 +5,8 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Button } from '@/components/ui/button';
-import { Loader2, Save, Trash2, Plus } from 'lucide-react';
+import { Badge } from '@/components/ui/badge';
+import { Trash2, Plus } from 'lucide-react';
 import { Skeleton } from '@/components/ui/skeleton';
 import { toast } from 'sonner';
 import { getDefinitiveCosts, upsertDefinitiveCosts, DefinitiveCost, ImportOperation } from '@/api/purchase';
@@ -58,9 +59,9 @@ function CostInput({ label, value, onChange }: { label: string; value: number; o
 
     return (
         <div className="flex items-center justify-between gap-4 py-1.5">
-            <Label className="text-[11px] font-semibold text-slate-500 whitespace-nowrap">{label}</Label>
+            <Label className="text-xs font-medium text-zinc-600 dark:text-zinc-400 whitespace-nowrap">{label}</Label>
             <div className="flex items-center gap-1.5">
-                <span className="text-[10px] text-slate-400 font-bold">R$</span>
+                <span className="text-[11px] text-zinc-400 dark:text-zinc-500 font-mono">R$</span>
                 <Input
                     type="text"
                     value={local}
@@ -68,7 +69,7 @@ function CostInput({ label, value, onChange }: { label: string; value: number; o
                     onChange={handleChange}
                     onFocus={() => setIsFocused(true)}
                     onBlur={handleBlur}
-                    className="w-32 h-8 text-right font-mono tabular-nums text-xs border-slate-200 dark:border-border focus-visible:ring-1 focus-visible:ring-slate-300 focus-visible:border-slate-300 transition-all"
+                    className="w-32 h-8 text-right font-mono tabular-nums text-xs"
                 />
             </div>
         </div>
@@ -189,15 +190,18 @@ export function OperationPrecoDefinitivo({ operationId, operation }: Props) {
     return (
         <div className="space-y-6 pt-4 animate-in fade-in slide-in-from-bottom-2 duration-300">
             {/* Grand Total */}
-            <Card className="border-emerald-200 bg-emerald-50/30 rounded-2xl overflow-hidden">
-                <CardContent className="p-6 flex items-center justify-between">
-                    <div>
-                        <p className="text-[10px] font-bold text-emerald-600 uppercase tracking-widest">Total Container</p>
-                        <p className="text-[11px] text-emerald-600/70 mt-0.5">Soma de todos os custos definitivos</p>
+            <Card className="rounded-xl border border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-[#131316] shadow-xs overflow-hidden">
+                <CardContent className="p-5 flex flex-wrap items-center justify-between gap-4">
+                    <div className="space-y-1">
+                        <div className="flex items-center gap-2">
+                            <p className="text-xs font-semibold text-zinc-900 dark:text-zinc-100">Total do Container</p>
+                            <Badge variant="emerald" size="xs" dot>Consolidado</Badge>
+                        </div>
+                        <p className="text-[11px] text-zinc-500 dark:text-zinc-400">Soma de todos os custos definitivos</p>
                     </div>
                     <div className="flex items-center gap-4">
                         <PdfUploader onExtractionSuccess={handleExtractionSuccess} />
-                        <p className="text-2xl font-bold text-emerald-700 font-mono tracking-tight tabular-nums">
+                        <p className="text-2xl font-semibold text-emerald-700 dark:text-emerald-400 font-mono tracking-tight tabular-nums">
                             R$ {fmt(grandTotal)}
                         </p>
                     </div>
@@ -205,16 +209,16 @@ export function OperationPrecoDefinitivo({ operationId, operation }: Props) {
             </Card>
 
             <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
-                                {/* Custos Dinâmicos */}
+                {/* Custos Dinâmicos */}
                 <div className="md:col-span-2 space-y-4">
-                    <Card className="border-slate-200 rounded-2xl overflow-hidden h-full">
-                        <CardHeader className="px-5 py-4 border-b border-slate-100">
+                    <Card className="rounded-xl border border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-[#131316] shadow-xs overflow-hidden h-full">
+                        <CardHeader className="px-5 py-3.5 border-b border-zinc-200/70 dark:border-zinc-800/70">
                             <div className="flex items-center justify-between">
-                                <CardTitle className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Custos do Fechamento</CardTitle>
-                                <span className="text-[11px] font-bold text-slate-600 font-mono">R$ {fmt(dynamicTotal)}</span>
+                                <CardTitle className="text-xs font-semibold text-zinc-900 dark:text-zinc-100">Custos do Fechamento</CardTitle>
+                                <span className="text-xs font-medium text-zinc-600 dark:text-zinc-400 font-mono tabular-nums">R$ {fmt(dynamicTotal)}</span>
                             </div>
                         </CardHeader>
-                        <CardContent className="p-5 pt-5 space-y-4">
+                        <CardContent className="p-5 space-y-3.5">
                             {Object.entries(data.dynamic_costs || {}).map(([key, value], idx) => (
                                 <div key={idx} className="flex flex-col sm:flex-row items-center gap-3">
                                     <Input
@@ -227,10 +231,10 @@ export function OperationPrecoDefinitivo({ operationId, operation }: Props) {
                                             setData({ ...data, dynamic_costs: newDict });
                                         }}
                                         placeholder="Nome do Custo"
-                                        className="w-full sm:w-1/2 h-8 text-xs border-slate-200 dark:border-border"
+                                        className="w-full sm:w-1/2 h-8 text-xs"
                                     />
                                     <div className="relative w-full sm:w-1/3">
-                                        <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400 text-xs font-semibold">R$</span>
+                                        <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-zinc-400 dark:text-zinc-500 text-[11px] font-mono">R$</span>
                                         <Input
                                             type="number"
                                             value={value === 0 ? '' : value}
@@ -239,7 +243,7 @@ export function OperationPrecoDefinitivo({ operationId, operation }: Props) {
                                                 setData({ ...data, dynamic_costs: newDict });
                                             }}
                                             onFocus={(e) => e.target.select()}
-                                            className="w-full h-8 pl-8 pr-3 text-xs text-right font-mono border-slate-200 dark:border-border"
+                                            className="w-full h-8 pl-8 pr-3 text-xs text-right font-mono tabular-nums"
                                             step="0.01"
                                             placeholder="0.00"
                                         />
@@ -247,7 +251,7 @@ export function OperationPrecoDefinitivo({ operationId, operation }: Props) {
                                     <Button 
                                         variant="ghost" 
                                         size="icon"
-                                        className="h-8 w-8 text-slate-400 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-950/30"
+                                        className="h-8 w-8 text-zinc-400 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-500/10"
                                         onClick={() => {
                                             const newDict = { ...data.dynamic_costs };
                                             delete newDict[key];
@@ -261,7 +265,7 @@ export function OperationPrecoDefinitivo({ operationId, operation }: Props) {
                             <Button 
                                 variant="outline" 
                                 size="sm"
-                                className="w-full h-8 border-dashed text-xs text-slate-500 hover:text-slate-800 dark:hover:text-foreground cursor-pointer"
+                                className="w-full h-8 border-dashed text-xs text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-100 cursor-pointer"
                                 onClick={() => {
                                     const newDict = { ...data.dynamic_costs, [`Novo Custo ${Object.keys(data.dynamic_costs || {}).length + 1}`]: 0 };
                                     setData({ ...data, dynamic_costs: newDict });
@@ -276,49 +280,49 @@ export function OperationPrecoDefinitivo({ operationId, operation }: Props) {
 
                 {/* Right Column: INMETRO + Taxas + Produtos */}
                 <div className="space-y-6">
-                    <Card className="border-slate-200 rounded-2xl overflow-hidden">
-                        <CardHeader className="px-5 py-4 border-b border-slate-100">
+                    <Card className="rounded-xl border border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-[#131316] shadow-xs overflow-hidden">
+                        <CardHeader className="px-5 py-3.5 border-b border-zinc-200/70 dark:border-zinc-800/70">
                             <div className="flex items-center justify-between">
-                                <CardTitle className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">INMETRO</CardTitle>
-                                <span className="text-[11px] font-bold text-slate-600 font-mono">R$ {fmt(inmetroTotal)}</span>
+                                <CardTitle className="text-xs font-semibold text-zinc-900 dark:text-zinc-100">INMETRO</CardTitle>
+                                <span className="text-xs font-medium text-zinc-600 dark:text-zinc-400 font-mono tabular-nums">R$ {fmt(inmetroTotal)}</span>
                             </div>
                         </CardHeader>
-                        <CardContent className="p-5 pt-5 space-y-2">
+                        <CardContent className="p-5 space-y-2">
                             <div className="flex items-center justify-between gap-4 py-1.5">
-                                <Label className="text-[11px] font-semibold text-slate-500">Entidade</Label>
+                                <Label className="text-xs font-medium text-zinc-600 dark:text-zinc-400">Entidade</Label>
                                 <Input
                                     type="text"
                                     value={data.inmetro_name || ''}
                                     onChange={(e) => update('inmetro_name', e.target.value)}
                                     placeholder="Nome..."
-                                    className="w-32 h-8 text-xs border-slate-200 dark:border-border focus-visible:ring-1 focus-visible:ring-slate-300 transition-all"
+                                    className="w-32 h-8 text-xs"
                                 />
                             </div>
                             <CostInput label="Valor" value={data.inmetro_value || 0} onChange={(v) => update('inmetro_value', v)} />
                         </CardContent>
                     </Card>
 
-                    <Card className="border-slate-200 rounded-2xl overflow-hidden">
-                        <CardHeader className="px-5 py-4 border-b border-slate-100">
+                    <Card className="rounded-xl border border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-[#131316] shadow-xs overflow-hidden">
+                        <CardHeader className="px-5 py-3.5 border-b border-zinc-200/70 dark:border-zinc-800/70">
                             <div className="flex items-center justify-between">
-                                <CardTitle className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Taxas</CardTitle>
-                                <span className="text-[11px] font-bold text-slate-600 font-mono">R$ {fmt(taxasTotal)}</span>
+                                <CardTitle className="text-xs font-semibold text-zinc-900 dark:text-zinc-100">Taxas</CardTitle>
+                                <span className="text-xs font-medium text-zinc-600 dark:text-zinc-400 font-mono tabular-nums">R$ {fmt(taxasTotal)}</span>
                             </div>
                         </CardHeader>
-                        <CardContent className="p-5 pt-5 space-y-0.5">
+                        <CardContent className="p-5 space-y-0.5">
                             <CostInput label="Recebimento Lisa" value={data.recebimento_lisa || 0} onChange={(v) => update('recebimento_lisa', v)} />
                             <CostInput label="Inspeção QIMA" value={data.inspecao_qima || 0} onChange={(v) => update('inspecao_qima', v)} />
                         </CardContent>
                     </Card>
 
-                    <Card className="border-slate-200 rounded-2xl overflow-hidden">
-                        <CardHeader className="px-5 py-4 border-b border-slate-100">
+                    <Card className="rounded-xl border border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-[#131316] shadow-xs overflow-hidden">
+                        <CardHeader className="px-5 py-3.5 border-b border-zinc-200/70 dark:border-zinc-800/70">
                             <div className="flex items-center justify-between">
-                                <CardTitle className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Produtos</CardTitle>
-                                <span className="text-[11px] font-bold text-slate-600 font-mono">R$ {fmt(produtosTotal)}</span>
+                                <CardTitle className="text-xs font-semibold text-zinc-900 dark:text-zinc-100">Produtos</CardTitle>
+                                <span className="text-xs font-medium text-zinc-600 dark:text-zinc-400 font-mono tabular-nums">R$ {fmt(produtosTotal)}</span>
                             </div>
                         </CardHeader>
-                        <CardContent className="p-5 pt-5 space-y-0.5">
+                        <CardContent className="p-5 space-y-0.5">
                             <CostInput label="PI" value={data.produtos_pi || 0} onChange={(v) => update('produtos_pi', v)} />
                             <CostInput label="Mold" value={data.produtos_mold || 0} onChange={(v) => update('produtos_mold', v)} />
                         </CardContent>

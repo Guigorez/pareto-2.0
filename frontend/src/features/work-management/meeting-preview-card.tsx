@@ -6,8 +6,8 @@ import {
   Clock,
   Link2,
   Bell,
+  Bot,
   Video,
-  Sparkles,
   Layers,
   ChevronDown,
   ChevronUp,
@@ -27,8 +27,11 @@ import { ptBR } from "date-fns/locale"
 import { toast } from "sonner"
 
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog"
-import { Button } from "@/components/ui/button"
+import { BareButton, Button } from "@/components/ui/button"
+import { Badge } from "@/components/ui/badge"
+import { StatusBadge } from "@/components/ui/status-badge"
 import { Switch } from "@/components/ui/switch"
+import { SegmentedControl } from "@/components/ui/segmented-control"
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -155,34 +158,34 @@ export function MeetingPreviewCard({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent showCloseButton={false} className="w-full max-w-[420px] p-0 overflow-hidden border-border bg-card text-foreground rounded-2xl shadow-2xl gap-0">
+      <DialogContent showCloseButton={false} className="w-full sm:max-w-md p-0 overflow-hidden border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-[#131316] text-foreground rounded-2xl shadow-2xl gap-0">
         <DialogHeader className="sr-only">
           <DialogTitle>{entryData.title}</DialogTitle>
           <DialogDescription>Detalhes da reunião e controle de presença</DialogDescription>
         </DialogHeader>
 
         {/* 1. TOP HEADER */}
-        <div className="p-4 border-b border-border/50 bg-card">
+        <div className="p-4 border-b border-zinc-200/70 dark:border-zinc-800/70 bg-white dark:bg-[#131316]">
           <div className="flex items-center justify-between gap-3">
             <div className="flex items-center gap-3 min-w-0">
               <div
                 className={cn(
-                  "size-10 rounded-xl flex items-center justify-center shrink-0 border border-border/80 bg-muted/40 transition-colors",
+                  "size-10 rounded-xl flex items-center justify-center shrink-0 border border-zinc-200/80 dark:border-zinc-800/80 bg-zinc-50/70 dark:bg-[#18181b] transition-colors",
                   isTeams && "border-indigo-500/30 bg-indigo-500/10",
                   isMeet && "border-blue-500/30 bg-blue-500/10",
                 )}
               >
                 {isTeams ? (
-                  <img src="/logos/microsoft-teams.svg" alt="Teams" className="size-5.5 object-contain" />
+                  <img src="/logos/microsoft-teams.svg" alt="Teams" className="size-5 object-contain" />
                 ) : isMeet ? (
-                  <img src="/logos/google-meet.svg" alt="Meet" className="size-5.5 object-contain" />
+                  <img src="/logos/google-meet.svg" alt="Meet" className="size-5 object-contain" />
                 ) : (
                   <CalendarIcon className="size-5 text-muted-foreground" />
                 )}
               </div>
 
               <div className="min-w-0">
-                <h3 className="text-sm font-bold text-foreground truncate leading-tight tracking-tight">
+                <h3 className="text-sm font-semibold text-foreground truncate leading-tight tracking-tight">
                   {entryData.title}
                 </h3>
                 <p className="text-xs text-muted-foreground mt-0.5 capitalize">
@@ -196,14 +199,14 @@ export function MeetingPreviewCard({
                 {participants.slice(0, 3).map((p, idx) => (
                   <div
                     key={p.id || idx}
-                    className="inline-flex size-6 items-center justify-center rounded-full border-2 border-card bg-muted text-[10px] font-bold text-foreground ring-1 ring-border/40 uppercase"
+                    className="inline-flex size-6 items-center justify-center rounded-full ring-2 ring-white dark:ring-[#131316] bg-zinc-100 dark:bg-zinc-800 text-[10px] font-semibold text-foreground"
                     title={p.name}
                   >
-                    {p.name.charAt(0)}
+                    {p.name.charAt(0).toUpperCase()}
                   </div>
                 ))}
                 {participants.length > 3 && (
-                  <div className="inline-flex size-6 items-center justify-center rounded-full border-2 border-card bg-muted text-[9px] font-bold text-muted-foreground">
+                  <div className="inline-flex size-6 items-center justify-center rounded-full ring-2 ring-white dark:ring-[#131316] bg-zinc-100 dark:bg-zinc-800 text-[10px] font-semibold font-mono tabular-nums text-muted-foreground">
                     +{participants.length - 3}
                   </div>
                 )}
@@ -230,9 +233,9 @@ export function MeetingPreviewCard({
               <CalendarIcon className="size-3.5" />
               <span>Data</span>
             </div>
-            <div className="rounded-lg border border-border/80 bg-muted/30 px-2.5 py-1 text-xs font-medium text-foreground capitalize font-sans">
+            <Badge variant="outline" size="default" className="capitalize">
               {dateFormatted}
-            </div>
+            </Badge>
           </div>
 
           {/* Row 2: Time */}
@@ -242,13 +245,13 @@ export function MeetingPreviewCard({
               <span>Horário</span>
             </div>
             <div className="flex items-center gap-1.5 font-mono text-xs">
-              <span className="rounded-lg border border-border/80 bg-muted/30 px-2 py-1 font-semibold text-foreground">
+              <Badge variant="outline" size="default" className="font-mono">
                 {timeRangeText.split(" às ")[0]}
-              </span>
+              </Badge>
               <span className="text-muted-foreground text-[10px]">às</span>
-              <span className="rounded-lg border border-border/80 bg-muted/30 px-2 py-1 font-semibold text-foreground">
+              <Badge variant="outline" size="default" className="font-mono">
                 {timeRangeText.split(" às ")[1] || "14:00"}
-              </span>
+              </Badge>
               <span className="text-muted-foreground text-[11px] font-sans">
                 ({durationText})
               </span>
@@ -279,9 +282,9 @@ export function MeetingPreviewCard({
                 <ExternalLink className="size-3 text-muted-foreground group-hover:text-foreground transition-colors" />
               </a>
             ) : (
-              <span className="rounded-lg border border-border/80 bg-muted/20 px-2.5 py-1 text-xs text-muted-foreground">
+              <Badge variant="secondary" size="default">
                 Presencial / Sem link
-              </span>
+              </Badge>
             )}
           </div>
 
@@ -291,9 +294,9 @@ export function MeetingPreviewCard({
               <Bell className="size-3.5" />
               <span>Notificação</span>
             </div>
-            <div className="rounded-lg border border-border/80 bg-muted/30 px-2.5 py-1 text-xs font-medium text-foreground">
+            <Badge variant="outline" size="default">
               30 minutos antes
-            </div>
+            </Badge>
           </div>
 
           {/* Row 5: Recording */}
@@ -303,13 +306,13 @@ export function MeetingPreviewCard({
               <span>Gravação</span>
             </div>
             <div className="flex items-center gap-2">
-              <span className={cn("text-[11px] font-semibold", recording ? "text-emerald-600 dark:text-emerald-400" : "text-muted-foreground")}>
+              <StatusBadge status={recording ? "active" : "inactive"} size="xs">
                 {recording ? "On" : "Off"}
-              </span>
+              </StatusBadge>
               <Switch
+                size="sm"
                 checked={recording}
                 onCheckedChange={setRecording}
-                className="scale-85 data-[state=checked]:bg-emerald-500 cursor-pointer"
               />
             </div>
           </div>
@@ -317,17 +320,17 @@ export function MeetingPreviewCard({
           {/* Row 6: AI Notetaking */}
           <div className="flex items-center justify-between gap-3">
             <div className="flex items-center gap-2 text-muted-foreground font-medium">
-              <Sparkles className="size-3.5 text-amber-500" />
+              <Bot className="size-3.5 text-indigo-600 dark:text-indigo-400" />
               <span>AI Notetaking</span>
             </div>
             <div className="flex items-center gap-2">
-              <span className={cn("text-[11px] font-semibold", aiNotetaking ? "text-emerald-600 dark:text-emerald-400" : "text-muted-foreground")}>
+              <StatusBadge status={aiNotetaking ? "active" : "inactive"} size="xs">
                 {aiNotetaking ? "On" : "Off"}
-              </span>
+              </StatusBadge>
               <Switch
+                size="sm"
                 checked={aiNotetaking}
                 onCheckedChange={setAiNotetaking}
-                className="scale-85 data-[state=checked]:bg-emerald-500 cursor-pointer"
               />
             </div>
           </div>
@@ -339,22 +342,22 @@ export function MeetingPreviewCard({
               <span>Integração</span>
             </div>
             <div className="flex items-center gap-1.5">
-              <span className="inline-flex items-center gap-1 rounded-lg border border-border/80 bg-muted/40 px-2 py-0.5 text-[11px] font-semibold text-foreground font-mono">
+              <Badge variant="secondary" size="sm" className="font-mono">
                 {isTeams ? "Microsoft 365" : isMeet ? "Google Workspace" : "Pareto Flow"}
-              </span>
-              <button
+              </Badge>
+              <BareButton
                 type="button"
                 className="size-5 rounded-md border border-border bg-card hover:bg-muted text-muted-foreground hover:text-foreground flex items-center justify-center text-xs font-bold cursor-pointer transition-colors"
                 title="Adicionar integração"
               >
                 +
-              </button>
+              </BareButton>
             </div>
           </div>
         </div>
 
         {/* 3. PARTICIPANTS */}
-        <div className="px-4 py-3 border-t border-border/50 bg-card space-y-2">
+        <div className="px-4 py-3 border-t border-zinc-200/70 dark:border-zinc-800/70 bg-white dark:bg-[#131316] space-y-2">
           <p className="text-xs font-semibold text-foreground tracking-tight">
             Participantes ({participants.length})
           </p>
@@ -364,10 +367,10 @@ export function MeetingPreviewCard({
               return (
                 <div
                   key={p.id || idx}
-                  className="inline-flex items-center gap-1.5 rounded-full border border-border bg-muted/30 pl-1 pr-2 py-0.5 text-xs font-medium text-foreground"
+                  className="inline-flex items-center gap-1.5 rounded-full border border-zinc-200/80 dark:border-zinc-800/80 bg-zinc-50/70 dark:bg-[#18181b] pl-1 pr-2 py-0.5 text-xs font-medium text-foreground"
                 >
-                  <div className="size-4.5 rounded-full bg-primary/15 text-primary flex items-center justify-center text-[9px] font-bold uppercase">
-                    {p.name.charAt(0)}
+                  <div className="size-4.5 rounded-full bg-indigo-500/15 text-indigo-600 dark:text-indigo-400 flex items-center justify-center text-[9px] font-semibold">
+                    {p.name.charAt(0).toUpperCase()}
                   </div>
                   <span className="text-[11px] truncate max-w-[100px]">{p.name}</span>
                   {isConfirmed ? (
@@ -378,19 +381,19 @@ export function MeetingPreviewCard({
                 </div>
               )
             })}
-            <button
+            <BareButton
               type="button"
-              className="size-6 rounded-full border border-dashed border-border hover:border-primary/50 text-muted-foreground hover:text-primary flex items-center justify-center text-xs cursor-pointer transition-colors"
+              className="size-6 rounded-full border border-dashed border-zinc-200/80 dark:border-zinc-800/80 hover:border-primary/50 text-muted-foreground hover:text-primary flex items-center justify-center text-xs cursor-pointer transition-colors"
               title="Convidar participante"
             >
               <UserPlus className="size-3" />
-            </button>
+            </BareButton>
           </div>
         </div>
 
         {/* 4. DESCRIPTION ACCORDION */}
-        <div className="px-4 py-2.5 border-t border-border/50 bg-card">
-          <button
+        <div className="px-4 py-2.5 border-t border-zinc-200/70 dark:border-zinc-800/70 bg-white dark:bg-[#131316]">
+          <BareButton
             type="button"
             onClick={() => setIsDescriptionExpanded(!isDescriptionExpanded)}
             className="flex items-center justify-between w-full text-xs font-semibold text-foreground hover:text-primary cursor-pointer select-none"
@@ -401,7 +404,7 @@ export function MeetingPreviewCard({
             ) : (
               <ChevronDown className="size-3.5 text-muted-foreground" />
             )}
-          </button>
+          </BareButton>
           {isDescriptionExpanded && (
             <p className="mt-2 text-xs text-muted-foreground leading-relaxed">
               {entryData.description || "Alinhamento operacional de prioridades, validação de metas e acompanhamento de métricas do Pareto."}
@@ -410,47 +413,35 @@ export function MeetingPreviewCard({
         </div>
 
         {/* 5. RSVP FOOTER ("Going?") */}
-        <div className="p-3 border-t border-border bg-slate-50/50 dark:bg-muted/20 flex items-center justify-between gap-3">
+        <div className="p-3 border-t border-zinc-200/80 dark:border-zinc-800/80 bg-zinc-50 dark:bg-[#18181b] flex items-center justify-between gap-3">
           <div className="flex items-center gap-2">
-            <span className="text-xs font-bold text-foreground">Vai participar?</span>
-            <div className="flex items-center gap-1 rounded-xl border border-border bg-card p-0.5">
-              <button
-                type="button"
-                onClick={() => handleRsvpChange("yes")}
-                className={cn(
-                  "px-3 py-1 text-xs font-semibold rounded-lg transition-all cursor-pointer",
-                  rsvpStatus === "yes"
-                    ? "bg-primary text-primary-foreground"
-                    : "text-muted-foreground hover:text-foreground"
-                )}
-              >
-                Sim
-              </button>
-              <button
-                type="button"
-                onClick={() => handleRsvpChange("no")}
-                className={cn(
-                  "px-3 py-1 text-xs font-semibold rounded-lg transition-all cursor-pointer",
-                  rsvpStatus === "no"
-                    ? "bg-destructive text-destructive-foreground"
-                    : "text-muted-foreground hover:text-foreground"
-                )}
-              >
-                Não
-              </button>
-              <button
-                type="button"
-                onClick={() => handleRsvpChange("maybe")}
-                className={cn(
-                  "px-3 py-1 text-xs font-semibold rounded-lg transition-all cursor-pointer",
-                  rsvpStatus === "maybe"
-                    ? "bg-amber-500 text-white"
-                    : "text-muted-foreground hover:text-foreground"
-                )}
-              >
-                Talvez
-              </button>
-            </div>
+            <span className="text-xs font-semibold text-foreground">Vai participar?</span>
+            <SegmentedControl<"yes" | "no" | "maybe">
+              size="xs"
+              aria-label="Confirmação de participação"
+              value={rsvpStatus}
+              onChange={handleRsvpChange}
+              items={[
+                {
+                  id: "yes",
+                  label: "Sim",
+                  selectedClassName: "text-emerald-700 dark:text-emerald-300",
+                  indicatorClassName: "bg-emerald-500/10 dark:bg-emerald-500/15 ring-emerald-500/25 dark:ring-emerald-500/30 shadow-none",
+                },
+                {
+                  id: "no",
+                  label: "Não",
+                  selectedClassName: "text-rose-700 dark:text-rose-300",
+                  indicatorClassName: "bg-rose-500/10 dark:bg-rose-500/15 ring-rose-500/25 dark:ring-rose-500/30 shadow-none",
+                },
+                {
+                  id: "maybe",
+                  label: "Talvez",
+                  selectedClassName: "text-amber-700 dark:text-amber-300",
+                  indicatorClassName: "bg-amber-500/10 dark:bg-amber-500/15 ring-amber-500/25 dark:ring-amber-500/30 shadow-none",
+                },
+              ]}
+            />
           </div>
 
           <div className="flex items-center gap-1">
@@ -458,12 +449,7 @@ export function MeetingPreviewCard({
               <Button
                 size="sm"
                 onClick={() => window.open(entryData.meet_url, "_blank")}
-                className={cn(
-                  "h-8 px-3 text-xs font-semibold gap-1.5 cursor-pointer",
-                  isTeams
-                    ? "bg-indigo-600 hover:bg-indigo-700 text-white"
-                    : "bg-primary text-primary-foreground"
-                )}
+                className="h-8 px-3 text-xs font-semibold gap-1.5 cursor-pointer"
               >
                 <Video className="size-3.5" />
                 <span>Entrar</span>
@@ -480,28 +466,30 @@ export function MeetingPreviewCard({
                   <MoreVertical className="size-4" />
                 </Button>
               </DropdownMenuTrigger>
-              <DropdownMenuContent align="end" className="w-44 text-xs">
+              <DropdownMenuContent align="end" className="w-44">
                 {entryData.meet_url && (
-                  <DropdownMenuItem onClick={handleCopyLink} className="gap-2 cursor-pointer">
-                    <Copy className="size-3.5 text-muted-foreground" />
+                  <DropdownMenuItem onClick={handleCopyLink}>
+                    <Copy className="size-3.5" />
                     <span>Copiar link</span>
                   </DropdownMenuItem>
                 )}
                 {onEdit && (
-                  <DropdownMenuItem onClick={() => { onOpenChange(false); onEdit(entry); }} className="gap-2 cursor-pointer">
-                    <Edit2 className="size-3.5 text-muted-foreground" />
+                  <DropdownMenuItem onClick={() => { onOpenChange(false); onEdit(entry); }}>
+                    <Edit2 className="size-3.5" />
                     <span>Editar evento</span>
                   </DropdownMenuItem>
                 )}
-                <DropdownMenuSeparator />
                 {onDelete && (
-                  <DropdownMenuItem
-                    onClick={() => { onOpenChange(false); onDelete(entryData.id); }}
-                    className="gap-2 text-destructive focus:text-destructive cursor-pointer"
-                  >
-                    <Trash2 className="size-3.5" />
-                    <span>Excluir evento</span>
-                  </DropdownMenuItem>
+                  <>
+                    {(entryData.meet_url || onEdit) && <DropdownMenuSeparator />}
+                    <DropdownMenuItem
+                      variant="destructive"
+                      onClick={() => { onOpenChange(false); onDelete(entryData.id); }}
+                    >
+                      <Trash2 className="size-3.5" />
+                      <span>Excluir evento</span>
+                    </DropdownMenuItem>
+                  </>
                 )}
               </DropdownMenuContent>
             </DropdownMenu>

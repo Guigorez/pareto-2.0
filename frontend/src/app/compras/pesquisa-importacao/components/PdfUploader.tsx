@@ -1,4 +1,5 @@
 'use client'
+import { Input } from "@/components/ui/input"
 
 import { useState } from "react"
 import { Button } from "@/components/ui/button"
@@ -48,7 +49,7 @@ export function PdfUploader({ onExtractionSuccess }: PdfUploaderProps) {
 
     return (
         <div className="relative">
-            <input 
+            <Input 
                 type="file" 
                 accept="application/pdf"
                 className="absolute inset-0 w-full h-full opacity-0 cursor-pointer z-10"
@@ -61,12 +62,12 @@ export function PdfUploader({ onExtractionSuccess }: PdfUploaderProps) {
                 variant="outline"
                 size="sm"
                 disabled={isUploading}
-                className="h-8 px-3 text-xs font-medium bg-card border-border hover:bg-muted text-foreground gap-1.5 rounded-lg cursor-pointer"
+                className="h-8 gap-1.5 cursor-pointer"
             >
                 {isUploading ? (
                     <Loader2 className="w-3.5 h-3.5 animate-spin" />
                 ) : (
-                    <FileUp className="w-3.5 h-3.5 text-muted-foreground" />
+                    <FileUp className="w-3.5 h-3.5 text-zinc-500 dark:text-zinc-400" />
                 )}
                 <span>{isUploading ? 'Lendo PDF...' : 'Importar PDF'}</span>
             </Button>

@@ -12,7 +12,6 @@ import {
   CircleAlert,
   Clock3,
   Focus,
-  Loader2,
   Pause,
   Play,
   Plus,
@@ -22,8 +21,10 @@ import {
 } from "lucide-react"
 import { toast } from "sonner"
 
-import { Button } from "@/components/ui/button"
+import { BareButton, Button } from "@/components/ui/button"
+import { Badge } from "@/components/ui/badge"
 import { Input } from "@/components/ui/input"
+import { Spinner } from "@/components/ui/spinner"
 import { cn } from "@/lib/utils"
 
 import { localDateKey } from "./my-day-api"
@@ -119,16 +120,16 @@ export default function WidgetWorkspace() {
 
   if (stateQuery.isLoading) {
     return (
-      <main className="flex min-h-dvh items-center justify-center bg-[#0b0d11] p-3 text-white">
-        <div className="flex items-center gap-2 text-sm text-white/60"><Loader2 className="size-4 animate-spin" /> Carregando seu dia…</div>
+      <main className="flex min-h-dvh items-center justify-center bg-[#09090b] p-3 text-white">
+        <div className="flex items-center gap-2 text-sm text-white/60"><Spinner size="sm" variant="current" /> Carregando seu dia…</div>
       </main>
     )
   }
 
   if (stateQuery.isError) {
     return (
-      <main className="flex min-h-dvh items-center justify-center bg-[#0b0d11] p-3 text-white">
-        <section className="w-full max-w-sm rounded-2xl border border-white/10 bg-[#14171d] p-5 text-center shadow-2xl">
+      <main className="flex min-h-dvh items-center justify-center bg-[#09090b] p-3 text-white">
+        <section className="w-full max-w-sm rounded-2xl border border-zinc-800/80 bg-[#131316] p-5 text-center shadow-2xl">
           <CircleAlert className="mx-auto size-5 text-amber-400" />
           <h1 className="mt-3 text-sm font-semibold">Não foi possível carregar o widget</h1>
           <p className="mt-1 text-xs text-white/55">Confira sua conexão e tente novamente.</p>
@@ -139,13 +140,13 @@ export default function WidgetWorkspace() {
   }
 
   return (
-    <main className="min-h-dvh bg-[#0b0d11] p-3 pb-[calc(1rem+env(safe-area-inset-bottom))] text-white sm:p-5">
-      <section className="mx-auto w-full max-w-[420px] overflow-hidden rounded-[22px] border border-white/10 bg-[#14171d] shadow-[0_24px_70px_rgba(0,0,0,0.38)]">
+    <main className="min-h-dvh bg-[#09090b] p-3 pb-[calc(1rem+env(safe-area-inset-bottom))] text-white sm:p-5">
+      <section className="mx-auto w-full max-w-md overflow-hidden rounded-2xl border border-zinc-800/80 bg-[#131316] shadow-[0_24px_70px_rgba(0,0,0,0.38)]">
         <header className="flex items-center justify-between border-b border-white/8 px-4 py-3.5">
           <div className="flex min-w-0 items-center gap-2.5">
-            <div className="flex size-8 shrink-0 items-center justify-center rounded-xl bg-blue-500/15 text-blue-300"><Target className="size-4" /></div>
+            <div className="flex size-8 shrink-0 items-center justify-center rounded-xl bg-indigo-500/15 text-indigo-300"><Target className="size-4" /></div>
             <div className="min-w-0">
-              <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-white/45">Meu dia</p>
+              <p className="text-[11px] font-medium text-white/50">Meu dia</p>
               <h1 className="truncate text-sm font-semibold">{formatWidgetDate(date)}</h1>
             </div>
           </div>
@@ -155,43 +156,43 @@ export default function WidgetWorkspace() {
         </header>
 
         {activeSession ? (
-          <div className="border-b border-white/8 bg-gradient-to-br from-blue-500/18 via-blue-500/5 to-transparent px-4 py-4">
+          <div className="border-b border-white/8 bg-indigo-500/[0.06] px-4 py-4">
             <div className="flex items-center justify-between gap-3">
               <div className="min-w-0">
-                <p className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-[0.16em] text-blue-200/70"><Focus className="size-3" /> Em foco agora</p>
+                <p className="flex items-center gap-1.5 text-[11px] font-medium text-indigo-300"><Focus className="size-3" /> Em foco agora</p>
                 <p className="mt-1 truncate text-sm font-semibold text-white">{activeSession.task.title}</p>
               </div>
-              <span className="shrink-0 font-mono text-lg font-semibold tabular-nums text-blue-200">{formatElapsed(activeElapsed)}</span>
+              <span className="shrink-0 font-mono text-lg font-semibold tabular-nums text-indigo-200">{formatElapsed(activeElapsed)}</span>
             </div>
             <div className="mt-3 flex items-center gap-2">
               <Button type="button" size="sm" variant="secondary" className="h-8 text-xs bg-white/10 text-white hover:bg-white/15" onClick={() => pauseMutation.mutate(undefined, { onError: () => toast.error("Não foi possível pausar o foco.") })} disabled={busy}>
-                {pauseMutation.isPending ? <Loader2 className="size-3.5 animate-spin" /> : <Pause className="size-3.5" />} Pausar
+                {pauseMutation.isPending ? <Spinner size="xs" variant="current" /> : <Pause className="size-3.5" />} Pausar
               </Button>
-              <Button type="button" size="sm" className="h-8 text-xs bg-blue-500 text-white hover:bg-blue-400" onClick={() => handleComplete(activeTaskId!)} disabled={busy}>
-                {completeMutation.isPending ? <Loader2 className="size-3.5 animate-spin" /> : <Check className="size-3.5" />} Concluir
+              <Button type="button" size="sm" variant="secondary" className="h-8 text-xs bg-white text-zinc-950 hover:bg-zinc-200" onClick={() => handleComplete(activeTaskId!)} disabled={busy}>
+                {completeMutation.isPending ? <Spinner size="xs" variant="current" /> : <Check className="size-3.5" />} Concluir
               </Button>
             </div>
 
             {activeContext?.next_action && (
-              <div className="mt-3 rounded-xl border border-white/10 bg-white/[0.04] p-3 text-xs">
+              <div className="card-surface-elevated mt-3 rounded-xl border border-white/10 bg-white/[0.04] p-3 text-xs">
                 <div className="flex items-center justify-between gap-1">
-                  <span className="text-[10px] font-bold uppercase tracking-wider text-blue-300 flex items-center gap-1">
-                    <Target className="size-3" /> Próximo Passo
+                  <span className="text-[11px] font-semibold text-indigo-300 flex items-center gap-1">
+                    <Target className="size-3" /> Próximo passo
                   </span>
                   {activeContext.is_stale ? (
-                    <span className="inline-flex items-center gap-0.5 text-[9px] font-semibold text-amber-300">
+                    <span className="inline-flex items-center gap-0.5 text-[10px] font-semibold text-amber-300">
                       <AlertTriangle className="size-2.5" /> Defasado
                     </span>
                   ) : (
-                    <button
+                    <BareButton
                       type="button"
                       onClick={() => runActiveChecks()}
                       disabled={isRunningActiveChecks}
                       title="Reavaliar verificações operacionais"
                       className="text-white/40 hover:text-white transition-colors p-0.5"
                     >
-                      <RefreshCw className={cn("size-3", isRunningActiveChecks && "animate-spin text-blue-400")} />
-                    </button>
+                      <RefreshCw className={cn("size-3", isRunningActiveChecks && "animate-spin text-indigo-400")} />
+                    </BareButton>
                   )}
                 </div>
                 <p className="mt-1 font-medium text-white/90 text-[11px] leading-snug">
@@ -200,7 +201,7 @@ export default function WidgetWorkspace() {
                 {activeContext.next_action.navigation_url && (
                   <Link
                     href={activeContext.next_action.navigation_url}
-                    className="mt-1.5 inline-flex items-center gap-1 text-[10px] text-blue-300 hover:text-blue-200"
+                    className="mt-1.5 inline-flex items-center gap-1 text-[10px] text-indigo-300 hover:text-indigo-200"
                   >
                     <span>Tratar no módulo</span>
                     <ArrowRight className="size-2.5" />
@@ -211,15 +212,15 @@ export default function WidgetWorkspace() {
           </div>
         ) : (
           <div className="border-b border-white/8 px-4 py-4">
-            <p className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-[0.16em] text-white/45"><Clock3 className="size-3" /> Sem foco ativo</p>
+            <p className="flex items-center gap-1.5 text-[11px] font-medium text-white/50"><Clock3 className="size-3" /> Sem foco ativo</p>
             <p className="mt-1 text-sm font-medium text-white/75">Escolha uma demanda para começar.</p>
           </div>
         )}
 
         <div className="px-4 py-4">
           <div className="mb-2.5 flex items-center justify-between">
-            <span className="text-[10px] font-semibold uppercase tracking-[0.16em] text-white/45">Compromissos do dia ({commitments.length}/3)</span>
-            <Link href="/tarefas/meu-dia" className="text-[10px] font-semibold text-blue-300 hover:text-blue-200">Ver plano</Link>
+            <span className="text-[11px] font-medium text-white/50 font-mono tabular-nums">Compromissos do dia ({commitments.length}/3)</span>
+            <Link href="/tarefas/meu-dia" className="text-[10px] font-semibold text-indigo-300 hover:text-indigo-200">Ver plano</Link>
           </div>
 
           <div className="space-y-2">
@@ -232,22 +233,24 @@ export default function WidgetWorkspace() {
               const isActive = task.id === activeTaskId
 
               return (
-                <div key={commitment.id} className={cn("flex items-center gap-2.5 rounded-xl border px-2.5 py-2.5 transition-colors", isActive ? "border-blue-400/40 bg-blue-500/10" : "border-white/8 bg-white/[0.025] hover:border-white/15")}>
-                  <button type="button" onClick={() => handleComplete(task.id)} disabled={busy} aria-label={`Concluir ${task.title}`} className={cn("flex shrink-0 items-center justify-center rounded-full border transition-colors size-5", isActive ? "border-blue-300/80" : "border-white/25 hover:border-blue-300")}>
-                    {isActive ? <span className="size-1.5 rounded-full bg-blue-300" /> : null}
-                  </button>
+                <div key={commitment.id} className={cn("flex items-center gap-2.5 rounded-xl border px-2.5 py-2.5 transition-colors", isActive ? "border-indigo-400/40 bg-indigo-500/10" : "border-white/8 bg-[#18181b] hover:border-white/15")}>
+                  <BareButton type="button" onClick={() => handleComplete(task.id)} disabled={busy} aria-label={`Concluir ${task.title}`} className={cn("flex shrink-0 items-center justify-center rounded-full border transition-colors size-5", isActive ? "border-indigo-300/80" : "border-white/25 hover:border-indigo-300")}>
+                    {isActive ? <span className="size-1.5 rounded-full bg-indigo-300" /> : null}
+                  </BareButton>
                   <div className="min-w-0 flex-1">
                     <p className="truncate text-xs font-medium text-white/90">{task.title}</p>
                     <div className="mt-1 flex items-center gap-2 text-[10px] text-white/45">
-                      <span className={cn("rounded px-1.5 py-0.5 font-semibold", priority.className)}>{priority.label}</span>
-                      <span className="inline-flex items-center gap-1"><CalendarDays className="size-3" />{overdue ? "Atrasada" : formatDueDate(task.due_date)}</span>
+                      <Badge variant={priority.label === "Urgente" || priority.label === "Alta" ? "danger" : priority.label === "Média" ? "warning" : "secondary"} size="xs" className="gap-1">
+                        {priority.label}
+                      </Badge>
+                      <span className="inline-flex items-center gap-1 font-mono tabular-nums"><CalendarDays className="size-3" />{overdue ? "Atrasada" : formatDueDate(task.due_date)}</span>
                       {formatWidgetTime(commitment.scheduled_start_at) ? (
-                        <span className="inline-flex items-center gap-1 text-violet-200/80"><CalendarClock className="size-3" />{formatWidgetTime(commitment.scheduled_start_at)}{formatWidgetTime(commitment.scheduled_end_at) ? `–${formatWidgetTime(commitment.scheduled_end_at)}` : ""}</span>
+                        <span className="inline-flex items-center gap-1 font-mono tabular-nums text-indigo-300"><CalendarClock className="size-3" />{formatWidgetTime(commitment.scheduled_start_at)}{formatWidgetTime(commitment.scheduled_end_at) ? `–${formatWidgetTime(commitment.scheduled_end_at)}` : ""}</span>
                       ) : null}
                     </div>
                   </div>
                   <Button type="button" size="icon-xs" variant="ghost" className="size-6 text-white/45 hover:bg-white/8 hover:text-white" onClick={() => handleStart(task.id)} disabled={busy || isActive} aria-label={isActive ? "Foco ativo" : `Iniciar ${task.title}`}>
-                    {startMutation.isPending && startMutation.variables === task.id ? <Loader2 className="size-3 animate-spin" /> : isActive ? <Clock3 className="size-3" /> : <Play className="size-3" />}
+                    {startMutation.isPending && startMutation.variables === task.id ? <Spinner size="xs" variant="current" /> : isActive ? <Clock3 className="size-3" /> : <Play className="size-3" />}
                   </Button>
                 </div>
               )
@@ -255,9 +258,9 @@ export default function WidgetWorkspace() {
           </div>
 
           <form onSubmit={handleQuickCapture} className="mt-3 flex items-center gap-2">
-            <Input value={captureTitle} onChange={(event) => setCaptureTitle(event.target.value)} placeholder="Capturar uma demanda…" className="h-8 border-white/10 bg-white/[0.04] text-xs text-white placeholder:text-white/35 focus-visible:border-blue-400/50 focus-visible:ring-blue-400/20" disabled={quickCaptureMutation.isPending} />
-            <Button type="submit" size="icon" className="size-8 shrink-0 bg-blue-500 text-white hover:bg-blue-400" disabled={!captureTitle.trim() || quickCaptureMutation.isPending} aria-label="Adicionar demanda">
-              {quickCaptureMutation.isPending ? <Loader2 className="size-3.5 animate-spin" /> : <Plus className="size-3.5" />}
+            <Input value={captureTitle} onChange={(event) => setCaptureTitle(event.target.value)} placeholder="Capturar uma demanda…" className="h-8 border-white/10 bg-white/[0.04] text-xs text-white placeholder:text-white/35 focus-visible:border-indigo-400/50 focus-visible:ring-indigo-400/20" disabled={quickCaptureMutation.isPending} />
+            <Button type="submit" size="icon" variant="secondary" className="size-8 shrink-0 bg-white text-zinc-950 hover:bg-zinc-200" disabled={!captureTitle.trim() || quickCaptureMutation.isPending} aria-label="Adicionar demanda">
+              {quickCaptureMutation.isPending ? <Spinner size="xs" variant="current" /> : <Plus className="size-3.5" />}
             </Button>
           </form>
         </div>

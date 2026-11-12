@@ -15,7 +15,7 @@ interface Props {
 const VARIANT_OPTIONS = [
   { value: 'green', label: 'Verde' },
   { value: 'blue', label: 'Azul' },
-  { value: 'purple', label: 'Roxo' },
+  { value: 'purple', label: 'Índigo' },
   { value: 'red', label: 'Vermelho' },
   { value: 'neutral', label: 'Neutro' },
 ];
@@ -23,7 +23,7 @@ const VARIANT_OPTIONS = [
 const DECISION_TAG_COLORS: Record<DecisionTag['variant'], string | null> = {
   green: '#10b981',
   blue: '#3b82f6',
-  purple: '#8b5cf6',
+  purple: '#6366f1',
   red: '#f43f5e',
   neutral: null,
 };
@@ -59,9 +59,9 @@ export function ManageDecisionsModal({ open, onOpenChange }: Props) {
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="p-6 w-full max-w-md">
+      <DialogContent className="p-6 w-full max-w-md bg-white dark:bg-[#131316] border-zinc-200/80 dark:border-zinc-800/80">
         <DialogHeader>
-          <DialogTitle className="text-[18px] font-semibold text-slate-900">
+          <DialogTitle className="text-base font-semibold text-foreground">
             Gerenciar Tags de Ação
           </DialogTitle>
           <DialogDescription className="hidden" />
@@ -69,7 +69,7 @@ export function ManageDecisionsModal({ open, onOpenChange }: Props) {
 
         <div className="flex flex-col gap-2 max-h-[300px] overflow-y-auto">
           {tags.map((tag) => (
-            <div key={tag.id} className="flex flex-row items-center gap-2 p-2 border border-slate-200 rounded-md">
+            <div key={tag.id} className="flex flex-row items-center gap-2 p-2 bg-zinc-50/50 dark:bg-[#18181b] border border-zinc-200/80 dark:border-zinc-800/80 rounded-lg">
               {editingId === tag.id ? (
                 <>
                   <Input
@@ -102,7 +102,7 @@ export function ManageDecisionsModal({ open, onOpenChange }: Props) {
                   <Button onClick={() => startEdit(tag)} variant="ghost" size="icon" className="h-8 w-8">
                     <Edit2 className="w-3.5 h-3.5" />
                   </Button>
-                  <Button onClick={() => removeTag(tag.id)} variant="ghost" size="icon" className="h-8 w-8 text-red-500 hover:text-red-600 hover:bg-red-50">
+                  <Button onClick={() => removeTag(tag.id)} variant="ghost" size="icon" className="h-8 w-8 text-rose-600 dark:text-rose-400 hover:text-rose-700 dark:hover:text-rose-300 hover:bg-rose-500/10">
                     <Trash2 className="w-3.5 h-3.5" />
                   </Button>
                 </>
@@ -111,8 +111,8 @@ export function ManageDecisionsModal({ open, onOpenChange }: Props) {
           ))}
         </div>
 
-        <div className="border-t border-slate-200 pt-4 mt-2">
-          <h3 className="text-sm font-semibold text-slate-700 mb-2">Nova Tag</h3>
+        <div className="border-t border-zinc-200/80 dark:border-zinc-800/80 pt-4 mt-2">
+          <h3 className="text-sm font-semibold text-foreground mb-2">Nova Tag</h3>
           <div className="flex flex-col gap-2">
             <Input
               placeholder="Nome da tag"
@@ -129,7 +129,7 @@ export function ManageDecisionsModal({ open, onOpenChange }: Props) {
                   {VARIANT_OPTIONS.map(opt => <SelectItem key={opt.value} value={opt.value}>{opt.label}</SelectItem>)}
                 </SelectContent>
               </Select>
-              <Button onClick={handleAdd} disabled={!newLabel.trim()}>
+              <Button size="sm" onClick={handleAdd} disabled={!newLabel.trim()}>
                 Adicionar
               </Button>
             </div>

@@ -1,5 +1,6 @@
 "use client";
 
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import React, { useState, useRef, useCallback, useMemo } from "react";
 import { 
   UploadCloud, 
@@ -25,8 +26,10 @@ import {
 import type { MarketplaceKey, MarketplaceUploadResponse } from "@/types/marketplace";
 import { MARKETPLACE_LABELS } from "@/types/marketplace";
 import { SmartMonthPicker } from "@/components/ui/smart-calendar";
-import { Button } from "@/components/ui/button";
+import { BareButton, Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
+import { StatusDot } from "@/components/ui/status-dot";
+import { EmptyState } from "@/components/ui/empty-state";
 import { Input } from "@/components/ui/input";
 import { useMyCapability } from "@/hooks/use-organization";
 import { TagBadge } from "@/components/ui/tag-badge";
@@ -55,6 +58,7 @@ const MARKETPLACE_STYLES: Record<string, { color: string; border: string; bg: st
   olist: { color: "text-indigo-600 dark:text-indigo-400", border: "border-indigo-500/20", bg: "bg-indigo-500/10", dot: "bg-indigo-500" },
   madeira_madeira: { color: "text-emerald-600 dark:text-emerald-400", border: "border-emerald-500/20", bg: "bg-emerald-500/10", dot: "bg-emerald-500" },
   site: { color: "text-teal-600 dark:text-teal-400", border: "border-teal-500/20", bg: "bg-teal-500/10", dot: "bg-teal-500" },
+  tiktok: { color: "text-zinc-900 dark:text-zinc-100", border: "border-zinc-500/20", bg: "bg-zinc-500/10", dot: "bg-zinc-900 dark:bg-zinc-100" },
 };
 
 export default function MarketplacePage() {
@@ -233,8 +237,8 @@ export default function MarketplacePage() {
 
           {/* Grid de Cards por Canal / Marketplace */}
           <div className="space-y-3">
-            <h3 className="text-sm font-bold text-foreground font-display flex items-center gap-2">
-              <Store className="w-4 h-4 text-primary" />
+            <h3 className="text-sm font-semibold text-foreground flex items-center gap-2">
+              <Store className="w-4 h-4 text-indigo-500" />
               <span>Desempenho Individual por Canal ({format(selectedDate, "MMMM 'de' yyyy", { locale: ptBR })})</span>
             </h3>
 
@@ -242,8 +246,8 @@ export default function MarketplacePage() {
               {summaryData && summaryData.map((mk) => {
                 const style = MARKETPLACE_STYLES[mk.marketplace] || { 
                   color: "text-foreground", 
-                  border: "border-border", 
-                  bg: "bg-muted/40", 
+                  border: "border-zinc-200/80 dark:border-zinc-800/80", 
+                  bg: "bg-zinc-50/70 dark:bg-[#18181b]", 
                   dot: "bg-zinc-500" 
                 };
                 const margin = mk.total_faturamento > 0 ? (mk.total_lucro_liquido / mk.total_faturamento) * 100 : 0;
@@ -251,7 +255,7 @@ export default function MarketplacePage() {
                 return (
                   <div 
                     key={mk.marketplace} 
-                    className="space-y-4 rounded-lg border border-border bg-card p-5 transition-all hover:border-border/80"
+                    className="card-surface-elevated space-y-4 rounded-xl border border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-[#131316] p-5 shadow-xs transition-colors hover:border-zinc-300 dark:hover:border-zinc-700"
                   >
                     <div className="flex justify-between items-start">
                       <div className="flex items-center gap-2.5">
@@ -259,7 +263,7 @@ export default function MarketplacePage() {
                           <Store className="w-4 h-4" />
                         </div>
                         <div>
-                          <h4 className="font-bold text-sm text-foreground font-display">
+                          <h4 className="font-semibold text-sm text-foreground">
                             {MARKETPLACE_LABELS[mk.marketplace as MarketplaceKey] || mk.marketplace}
                           </h4>
                           <TagBadge color="#64748b" className="font-mono">
@@ -271,7 +275,7 @@ export default function MarketplacePage() {
                       <MarginBadge value={margin} suffix="% margem" />
                     </div>
 
-                    <div className="space-y-2 pt-2 border-t border-border/70 text-xs">
+                    <div className="space-y-2 pt-2 border-t border-zinc-200/60 dark:border-zinc-800/60 text-xs">
                       <div className="flex justify-between items-center">
                         <span className="text-muted-foreground">Faturamento Bruto</span>
                         <span className="font-mono font-semibold text-foreground tabular-nums">{fmt(mk.total_faturamento)}</span>
@@ -284,7 +288,7 @@ export default function MarketplacePage() {
                         <span className="text-muted-foreground">Comissões & Taxas</span>
                         <span className="font-mono text-rose-600 dark:text-rose-400 tabular-nums">-{fmt(mk.total_comissoes)}</span>
                       </div>
-                      <div className="pt-2 border-t border-border flex justify-between items-center font-bold">
+                      <div className="pt-2 border-t border-zinc-200/80 dark:border-zinc-800/80 flex justify-between items-center font-semibold">
                         <span className="text-foreground">Lucro Líquido</span>
                         <span className="font-mono text-emerald-600 dark:text-emerald-400 tabular-nums text-sm">{fmt(mk.total_lucro_liquido)}</span>
                       </div>
@@ -294,10 +298,12 @@ export default function MarketplacePage() {
               })}
 
               {(!summaryData || summaryData.length === 0) && (
-                <div className="col-span-full rounded-lg border border-border bg-card p-12 text-center text-muted-foreground">
-                  <Store className="w-8 h-8 mx-auto text-muted-foreground/50 mb-2" />
-                  <p className="text-xs font-semibold">Nenhum dado consolidado encontrado para o período de {format(selectedDate, "MMMM 'de' yyyy", { locale: ptBR })}.</p>
-                  <p className="text-[11px] text-muted-foreground mt-1">Faça o upload do extrato na aba &quot;Auditoria &amp; Consolidação&quot;.</p>
+                <div className="col-span-full rounded-xl border border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-[#131316] shadow-xs">
+                  <EmptyState
+                    icon={<Store className="h-5 w-5" />}
+                    title={`Nenhum dado consolidado encontrado para ${format(selectedDate, "MMMM 'de' yyyy", { locale: ptBR })}`}
+                    description='Faça o upload do extrato na aba "Auditoria & Consolidação de Extratos".'
+                  />
                 </div>
               )}
             </div>
@@ -310,7 +316,7 @@ export default function MarketplacePage() {
         <div className="space-y-6 animate-page-enter">
           
           {/* Upload Dropzone & Extrato Processado Hero */}
-          <div className="flex flex-col overflow-hidden rounded-lg border border-border bg-card md:flex-row">
+          <div className="card-surface-elevated flex flex-col overflow-hidden rounded-xl border border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-[#131316] shadow-xs md:flex-row">
             
             {/* Upload Drag & Drop Area */}
             <div 
@@ -319,12 +325,12 @@ export default function MarketplacePage() {
               onDrop={handleDrop}
               onClick={() => !isUploading && canManageMarketplace && inputRef.current?.click()}
               className={cn(
-                "md:w-1/3 p-8 flex flex-col items-center justify-center border-b md:border-b-0 md:border-r border-border border-dashed transition-all cursor-pointer",
-                isDragOver ? "bg-muted/70" : "bg-muted/20 hover:bg-muted/40",
+                "md:w-1/3 p-8 flex flex-col items-center justify-center border-b md:border-b-0 md:border-r border-zinc-200/80 dark:border-zinc-800/80 border-dashed transition-colors cursor-pointer",
+                isDragOver ? "bg-indigo-500/10" : "bg-zinc-50/50 dark:bg-[#18181b] hover:bg-zinc-100/70 dark:hover:bg-zinc-900/60",
                 (isUploading || !canManageMarketplace) && "opacity-50 cursor-not-allowed"
               )}
             >
-              <input 
+              <Input 
                 ref={inputRef} 
                 type="file" 
                 accept=".xlsx,.xls,.csv" 
@@ -332,15 +338,15 @@ export default function MarketplacePage() {
                 onChange={(e) => e.target.files?.[0] && handleFile(e.target.files[0])} 
               />
               
-              <div className="mb-3 flex size-12 items-center justify-center rounded-lg border border-border bg-muted/40 text-foreground">
+              <div className="mb-3 flex size-12 items-center justify-center rounded-xl border border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-[#131316] text-foreground shadow-2xs">
                 {isUploading ? (
                   <Spinner size="md" variant="primary" />
                 ) : (
-                  <UploadCloud className="w-6 h-6" />
+                  <UploadCloud className="w-5 h-5 text-indigo-500" />
                 )}
               </div>
               
-              <p className="font-bold text-xs text-foreground text-center">
+              <p className="font-semibold text-xs text-foreground text-center">
                 {!canManageMarketplace ? "Importação sem permissão" : isUploading ? "Processando Extrato..." : (isDragOver ? "Solte o arquivo da planilha" : "Importar Extrato de Vendas")}
               </p>
               <p className="text-muted-foreground text-[11px] text-center mt-1">
@@ -349,14 +355,11 @@ export default function MarketplacePage() {
             </div>
 
             {/* Resultado do Upload Processado */}
-            <div className="md:w-2/3 flex flex-col justify-between bg-card">
-              <div className="px-6 py-4 border-b border-border flex justify-between items-center bg-muted/20">
+            <div className="md:w-2/3 flex flex-col justify-between bg-white dark:bg-[#131316]">
+              <div className="px-6 py-4 border-b border-zinc-200/80 dark:border-zinc-800/80 flex justify-between items-center bg-zinc-50/50 dark:bg-[#18181b]">
                 <div className="flex items-center gap-2">
-                  <div className={cn(
-                    "w-2 h-2 rounded-full",
-                    lastResult ? "bg-emerald-500 animate-pulse" : "bg-zinc-300 dark:bg-zinc-700"
-                  )} />
-                  <h3 className="font-bold text-xs text-foreground font-display">
+                  <StatusDot variant={lastResult ? "online" : "neutral"} size="sm" />
+                  <h3 className="font-semibold text-xs text-foreground">
                     {lastResult ? `Extrato Validado: ${lastResult.marketplace_label || lastResult.marketplace}` : "Aguardando Envio de Extrato..."}
                   </h3>
                 </div>
@@ -369,25 +372,25 @@ export default function MarketplacePage() {
 
               <div className="p-6 grid grid-cols-2 lg:grid-cols-4 gap-4 items-center">
                 <div className="space-y-1">
-                  <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">Faturamento</p>
-                  <p className="text-base font-bold font-display text-foreground tabular-nums">{fmt(lastResult?.total_faturamento ?? 0)}</p>
+                  <p className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400">Faturamento</p>
+                  <p className="text-base font-bold font-mono text-foreground tabular-nums">{fmt(lastResult?.total_faturamento ?? 0)}</p>
                 </div>
                 <div className="space-y-1">
-                  <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">Frete</p>
-                  <p className="text-base font-bold font-display text-amber-600 dark:text-amber-400 tabular-nums">{fmt(lastResult?.total_frete ?? 0)}</p>
+                  <p className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400">Frete</p>
+                  <p className="text-base font-bold font-mono text-amber-600 dark:text-amber-400 tabular-nums">{fmt(lastResult?.total_frete ?? 0)}</p>
                 </div>
                 <div className="space-y-1">
-                  <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">Comissões</p>
-                  <p className="text-base font-bold font-display text-rose-600 dark:text-rose-400 tabular-nums">-{fmt(lastResult?.total_comissoes ?? 0)}</p>
+                  <p className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400">Comissões</p>
+                  <p className="text-base font-bold font-mono text-rose-600 dark:text-rose-400 tabular-nums">-{fmt(lastResult?.total_comissoes ?? 0)}</p>
                 </div>
                 <div className="space-y-1">
-                  <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">Lucro Líquido</p>
-                  <p className="text-base font-bold font-display text-emerald-600 dark:text-emerald-400 tabular-nums">{fmt(lastResult?.total_lucro_liquido ?? 0)}</p>
+                  <p className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400">Lucro Líquido</p>
+                  <p className="text-base font-bold font-mono text-emerald-600 dark:text-emerald-400 tabular-nums">{fmt(lastResult?.total_lucro_liquido ?? 0)}</p>
                 </div>
               </div>
 
               {lastResult && (
-                <div className="px-6 py-3 border-t border-border bg-muted/10 flex items-center justify-between text-xs">
+                <div className="px-6 py-3 border-t border-zinc-200/80 dark:border-zinc-800/80 bg-zinc-50/50 dark:bg-[#18181b] flex items-center justify-between text-xs">
                   <span className="text-muted-foreground text-[11px] truncate max-w-xs" title={lastResult.original_filename}>
                     Arquivo: {lastResult.original_filename}
                   </span>
@@ -395,7 +398,7 @@ export default function MarketplacePage() {
                     size="sm"
                     disabled={isConfirming || !canConfirmMarketplace}
                     onClick={handleConsolidate}
-                    className="px-3 text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg gap-1.5 cursor-pointer"
+                    className="gap-1.5"
                   >
                     {isConfirming ? <Spinner size="xs" variant="inverted" /> : <ShieldCheck className="w-3.5 h-3.5" />}
                     <span>Confirmar Consolidação</span>
@@ -416,132 +419,83 @@ export default function MarketplacePage() {
                 count={<TagBadge color="#64748b" className="font-mono">{pillTab === "upload" ? `${filteredUploadRecords.length} registros` : pillTab === "divergence" ? `${divergenceRecords.length} divergências` : `${totalGaps} lacunas`}</TagBadge>}
               >
                 
-                {/* Sub-tabs Toolbar (Padrão Planejamento) */}
-                <div className="px-4 border-b border-border bg-card flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                  <div className="flex items-center gap-6 overflow-x-auto -mb-px">
-                    <button 
-                      type="button"
-                      onClick={() => setPillTab("upload")}
-                      className={cn(
-                        "flex items-center gap-2 py-3 text-xs font-medium transition-all cursor-pointer whitespace-nowrap border-b-2",
-                        pillTab === "upload"
-                          ? "border-primary text-primary font-semibold"
-                          : "border-transparent text-muted-foreground hover:text-foreground hover:border-border/60"
-                      )}
-                    >
-                      <FileSpreadsheet className="w-4 h-4" />
-                      <span>Auditoria da Planilha</span>
-                    </button>
-
-                    <button 
-                      type="button"
-                      onClick={() => setPillTab("divergence")}
-                      className={cn(
-                        "flex items-center gap-2 py-3 text-xs font-medium transition-all cursor-pointer whitespace-nowrap border-b-2",
-                        pillTab === "divergence"
-                          ? "border-primary text-primary font-semibold"
-                          : "border-transparent text-muted-foreground hover:text-foreground hover:border-border/60"
-                      )}
-                    >
-                      <CheckCircle2 className="w-4 h-4" />
-                      <span>Divergências de ERP</span>
-                      {divergenceRecords.length > 0 && (
-                        <span className={cn(
-                          "px-1.5 py-0.2 text-[10px] font-mono font-bold rounded-full transition-colors",
-                          pillTab === "divergence" ? "bg-primary/10 text-primary" : "bg-muted text-muted-foreground"
-                        )}>
-                          {divergenceRecords.length}
-                        </span>
-                      )}
-                    </button>
-
-                    <button 
-                      type="button"
-                      onClick={() => setPillTab("gap")}
-                      className={cn(
-                        "flex items-center gap-2 py-3 text-xs font-medium transition-all cursor-pointer whitespace-nowrap border-b-2",
-                        pillTab === "gap"
-                          ? "border-primary text-primary font-semibold"
-                          : "border-transparent text-muted-foreground hover:text-foreground hover:border-border/60"
-                      )}
-                    >
-                      <AlertTriangle className="w-4 h-4" />
-                      <span>Lacunas</span>
-                      {totalGaps > 0 && (
-                        <span className={cn(
-                          "px-1.5 py-0.2 text-[10px] font-mono font-bold rounded-full transition-colors",
-                          pillTab === "gap" ? "bg-rose-500/15 text-rose-600 dark:text-rose-400" : "bg-muted text-muted-foreground"
-                        )}>
-                          {totalGaps}
-                        </span>
-                      )}
-                    </button>
-                  </div>
-
-                  {pillTab === "upload" && (
-                    <div className="relative py-2 sm:py-0">
-                      <Search className="w-3.5 h-3.5 absolute left-2.5 top-1/2 -translate-y-1/2 text-muted-foreground" />
-                      <Input
-                        placeholder="Filtrar produtos..."
-                        value={searchTableQuery}
-                        onChange={(e) => setSearchTableQuery(e.target.value)}
-                        className="h-8 min-h-8 max-sm:h-10 max-sm:min-h-10 w-full sm:w-48 pl-8 pr-7 text-xs bg-card border-border"
-                      />
-                      {searchTableQuery && (
-                        <button onClick={() => setSearchTableQuery("")} className="absolute right-2 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground cursor-pointer">
-                          <X className="w-3 h-3" />
-                        </button>
-                      )}
-                    </div>
-                  )}
-                </div>
+                {/* Sub-tabs Toolbar */}
+                <UnderlineTabs
+                  layoutId="marketplace-audit-subtabs"
+                  className="px-4 mb-0 border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-[#131316]"
+                  activeTab={pillTab}
+                  onTabChange={(id) => setPillTab(id as "upload" | "divergence" | "gap")}
+                  tabs={[
+                    { id: "upload", label: "Auditoria da Planilha", icon: FileSpreadsheet },
+                    { id: "divergence", label: "Divergências de ERP", icon: CheckCircle2, count: divergenceRecords.length },
+                    { id: "gap", label: "Lacunas", icon: AlertTriangle, count: totalGaps },
+                  ]}
+                  actions={
+                    pillTab === "upload" ? (
+                      <div className="relative py-2 sm:py-0">
+                        <Search className="w-3.5 h-3.5 absolute left-2.5 top-1/2 -translate-y-1/2 text-muted-foreground" />
+                        <Input
+                          placeholder="Filtrar produtos..."
+                          value={searchTableQuery}
+                          onChange={(e) => setSearchTableQuery(e.target.value)}
+                          className="h-8 min-h-8 max-sm:h-10 max-sm:min-h-10 w-full sm:w-48 pl-8 pr-7 text-xs bg-zinc-50/70 dark:bg-[#18181b] border-zinc-200/80 dark:border-zinc-800/80"
+                        />
+                        {searchTableQuery && (
+                          <BareButton type="button" onClick={() => setSearchTableQuery("")} className="absolute right-2 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground cursor-pointer">
+                            <X className="w-3 h-3" />
+                          </BareButton>
+                        )}
+                      </div>
+                    ) : undefined
+                  }
+                />
 
                 {/* Tables Content */}
                 <div className="overflow-x-auto max-h-[520px]">
                   
                   {/* 1. Upload Items Table */}
                   {pillTab === "upload" && (
-                    <table className="w-full text-left text-xs whitespace-nowrap">
-                      <thead className="bg-muted/40 text-muted-foreground font-bold uppercase tracking-wider text-[10px] border-b border-border sticky top-0 bg-card z-10">
-                        <tr>
-                          <th className="px-4 py-3 font-semibold">Produto / SKU</th>
-                          <th className="px-4 py-3 font-semibold">Faturamento</th>
-                          <th className="px-4 py-3 font-semibold text-right">Frete Retido</th>
-                          <th className="px-4 py-3 font-semibold text-right">Comissões</th>
-                          <th className="px-4 py-3 font-semibold text-right">Lucro Líquido</th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-border">
+                    <Table className="w-full text-left text-xs whitespace-nowrap">
+                      <TableHeader className="bg-zinc-50 dark:bg-[#18181b] text-zinc-500 dark:text-zinc-400 font-medium text-[11px] border-b border-zinc-200/80 dark:border-zinc-800/80 sticky top-0 z-10">
+                        <TableRow>
+                          <TableHead className="px-4 py-3 font-medium">Produto / SKU</TableHead>
+                          <TableHead className="px-4 py-3 font-medium">Faturamento</TableHead>
+                          <TableHead className="px-4 py-3 font-medium text-right">Frete retido</TableHead>
+                          <TableHead className="px-4 py-3 font-medium text-right">Comissões</TableHead>
+                          <TableHead className="px-4 py-3 font-medium text-right">Lucro líquido</TableHead>
+                        </TableRow>
+                      </TableHeader>
+                      <TableBody className="divide-y divide-zinc-200/60 dark:divide-zinc-800/60">
                         {filteredUploadRecords.map((row, idx) => (
-                          <tr key={idx} className="hover:bg-muted/30 transition-colors">
-                            <td className="px-4 py-3 max-w-[260px] truncate" title={row.product_name ?? row.sku ?? "—"}>
-                              <span className="font-semibold text-foreground block truncate">{row.product_name || "Sem Nome"}</span>
+                          <TableRow key={idx} className="hover:bg-zinc-50/70 dark:hover:bg-zinc-900/40 transition-colors">
+                            <TableCell className="px-4 py-3 max-w-[260px] truncate" title={row.product_name ?? row.sku ?? "—"}>
+                              <span className="font-medium text-foreground block truncate">{row.product_name || "Sem Nome"}</span>
                               <span className="text-[10px] text-muted-foreground font-mono">{row.sku || row.order_id || "—"}</span>
-                            </td>
-                            <td className="px-4 py-3 font-mono font-medium text-foreground tabular-nums">{fmt(row.faturamento)}</td>
-                            <td className="px-4 py-3 text-right font-mono text-amber-600 dark:text-amber-400 tabular-nums">{fmt(row.frete)}</td>
-                            <td className="px-4 py-3 text-right font-mono text-rose-600 dark:text-rose-400 tabular-nums">-{fmt(row.comissoes)}</td>
-                            <td className="px-4 py-3 text-right font-mono font-bold text-emerald-600 dark:text-emerald-400 tabular-nums">{fmt(row.lucro_liquido)}</td>
-                          </tr>
+                            </TableCell>
+                            <TableCell className="px-4 py-3 font-mono font-medium text-foreground tabular-nums">{fmt(row.faturamento)}</TableCell>
+                            <TableCell className="px-4 py-3 text-right font-mono text-amber-600 dark:text-amber-400 tabular-nums">{fmt(row.frete)}</TableCell>
+                            <TableCell className="px-4 py-3 text-right font-mono text-rose-600 dark:text-rose-400 tabular-nums">-{fmt(row.comissoes)}</TableCell>
+                            <TableCell className="px-4 py-3 text-right font-mono font-semibold text-emerald-600 dark:text-emerald-400 tabular-nums">{fmt(row.lucro_liquido)}</TableCell>
+                          </TableRow>
                         ))}
-                      </tbody>
-                    </table>
+                      </TableBody>
+                    </Table>
                   )}
 
                   {/* 2. Divergence Table */}
                   {pillTab === "divergence" && (
-                    <table className="w-full text-left text-xs whitespace-nowrap">
-                      <thead className="bg-muted/40 text-muted-foreground font-bold uppercase tracking-wider text-[10px] border-b border-border sticky top-0 bg-card z-10">
-                        <tr>
-                          <th className="px-4 py-3 font-semibold">Tipo de Divergência</th>
-                          <th className="px-4 py-3 font-semibold">Pedido ERP</th>
-                          <th className="px-4 py-3 font-semibold text-right">Deltas de Valor</th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-border">
+                    <Table className="w-full text-left text-xs whitespace-nowrap">
+                      <TableHeader className="bg-zinc-50 dark:bg-[#18181b] text-zinc-500 dark:text-zinc-400 font-medium text-[11px] border-b border-zinc-200/80 dark:border-zinc-800/80 sticky top-0 z-10">
+                        <TableRow>
+                          <TableHead className="px-4 py-3 font-medium">Tipo de divergência</TableHead>
+                          <TableHead className="px-4 py-3 font-medium">Pedido ERP</TableHead>
+                          <TableHead className="px-4 py-3 font-medium text-right">Deltas de valor</TableHead>
+                        </TableRow>
+                      </TableHeader>
+                      <TableBody className="divide-y divide-zinc-200/60 dark:divide-zinc-800/60">
                         {divergenceRecords.map((row, idx) => (
-                          <tr key={`div-${idx}`} className="hover:bg-muted/30 transition-colors">
-                            <td className="px-4 py-3 align-top">
+                          <TableRow key={`div-${idx}`} className="hover:bg-zinc-50/70 dark:hover:bg-zinc-900/40 transition-colors">
+                            <TableCell className="px-4 py-3 align-top">
                               <div className="flex flex-col gap-1">
                                 {Math.abs(row.freight_delta) > 0.05 && (
                                   <TagBadge color="#d97706" className="w-fit font-semibold">
@@ -554,14 +508,14 @@ export default function MarketplacePage() {
                                   </TagBadge>
                                 )}
                               </div>
-                            </td>
-                            <td className="px-4 py-3 align-top">
-                              <span className="font-mono font-bold text-foreground block">Pedido #{row.erp_order_id}</span>
+                            </TableCell>
+                            <TableCell className="px-4 py-3 align-top">
+                              <span className="font-mono font-semibold text-foreground block">Pedido #{row.erp_order_id}</span>
                               <span className="text-[10px] text-muted-foreground truncate block max-w-xs">
                                 {row.items?.map(i => i.product_name || i.sku).join(", ") || "Itens mapeados"}
                               </span>
-                            </td>
-                            <td className="px-4 py-3 text-right align-top font-mono">
+                            </TableCell>
+                            <TableCell className="px-4 py-3 text-right align-top font-mono tabular-nums">
                               {Math.abs(row.freight_delta) > 0.05 && (
                                 <div className="text-amber-600 dark:text-amber-400 font-semibold text-xs">
                                   Frete: {fmt(row.freight_delta)}
@@ -572,72 +526,82 @@ export default function MarketplacePage() {
                                   Comissão: {fmt(item.commission_delta)}
                                 </div>
                               ))}
-                            </td>
-                          </tr>
+                            </TableCell>
+                          </TableRow>
                         ))}
                         {divergenceRecords.length === 0 && (
-                          <tr>
-                            <td colSpan={3} className="px-4 py-12 text-center text-muted-foreground">
-                              Nenhuma divergência de frete ou comissão encontrada nos pedidos mapeados.
-                            </td>
-                          </tr>
+                          <TableRow>
+                            <TableCell colSpan={3} className="p-0">
+                              <EmptyState
+                                size="sm"
+                                icon={<CheckCircle2 className="h-5 w-5 text-emerald-500" />}
+                                title="Nenhuma divergência encontrada"
+                                description="Sem divergências de frete ou comissão nos pedidos mapeados."
+                              />
+                            </TableCell>
+                          </TableRow>
                         )}
-                      </tbody>
-                    </table>
+                      </TableBody>
+                    </Table>
                   )}
 
                   {/* 3. Gap Table */}
                   {pillTab === "gap" && (
-                    <table className="w-full text-left text-xs whitespace-nowrap">
-                      <thead className="bg-rose-500/10 text-rose-700 dark:text-rose-300 font-bold uppercase tracking-wider text-[10px] border-b border-rose-500/20 sticky top-0 bg-card z-10">
-                        <tr>
-                          <th className="px-4 py-3 font-semibold">Tipo de Lacuna</th>
-                          <th className="px-4 py-3 font-semibold">Identificador / Produto</th>
-                          <th className="px-4 py-3 font-semibold text-right">Valor R$</th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-border">
+                    <Table className="w-full text-left text-xs whitespace-nowrap">
+                      <TableHeader className="bg-zinc-50 dark:bg-[#18181b] text-rose-600 dark:text-rose-400 font-medium text-[11px] border-b border-rose-500/20 sticky top-0 z-10">
+                        <TableRow>
+                          <TableHead className="px-4 py-3 font-medium">Tipo de lacuna</TableHead>
+                          <TableHead className="px-4 py-3 font-medium">Identificador / Produto</TableHead>
+                          <TableHead className="px-4 py-3 font-medium text-right">Valor R$</TableHead>
+                        </TableRow>
+                      </TableHeader>
+                      <TableBody className="divide-y divide-zinc-200/60 dark:divide-zinc-800/60">
                         {gapUnmatchedRecords.map((row, idx) => (
-                          <tr key={`unm-${idx}`} className="hover:bg-rose-500/5 transition-colors">
-                            <td className="px-4 py-3">
+                          <TableRow key={`unm-${idx}`} className="hover:bg-rose-500/5 transition-colors">
+                            <TableCell className="px-4 py-3">
                               <TagBadge color="#f43f5e" className="font-semibold">
                                 Faltou no ERP
                               </TagBadge>
-                            </td>
-                            <td className="px-4 py-3">
-                              <span className="font-mono font-bold text-foreground block">Order: {row.order_id}</span>
+                            </TableCell>
+                            <TableCell className="px-4 py-3">
+                              <span className="font-mono font-semibold text-foreground block">Order: {row.order_id}</span>
                               <span className="text-[10px] text-muted-foreground truncate block max-w-xs">{row.product_name || row.sku || "—"}</span>
-                            </td>
-                            <td className="px-4 py-3 text-right font-mono font-bold text-rose-600 dark:text-rose-400">
+                            </TableCell>
+                            <TableCell className="px-4 py-3 text-right font-mono font-semibold text-rose-600 dark:text-rose-400 tabular-nums">
                               {fmt(row.faturamento)}
-                            </td>
-                          </tr>
+                            </TableCell>
+                          </TableRow>
                         ))}
                         {gapUnmatchedSales.map((row, idx) => (
-                          <tr key={`gap-${idx}`} className="hover:bg-amber-500/5 transition-colors">
-                            <td className="px-4 py-3">
+                          <TableRow key={`gap-${idx}`} className="hover:bg-amber-500/5 transition-colors">
+                            <TableCell className="px-4 py-3">
                               <TagBadge color="#d97706" className="font-semibold">
                                 Fantasma ERP
                               </TagBadge>
-                            </td>
-                            <td className="px-4 py-3">
-                              <span className="font-mono font-bold text-foreground block">ERP Order: #{row.erp_order_id}</span>
+                            </TableCell>
+                            <TableCell className="px-4 py-3">
+                              <span className="font-mono font-semibold text-foreground block">ERP Order: #{row.erp_order_id}</span>
                               <span className="text-[10px] text-muted-foreground block">Emissão: {new Date(row.issue_date).toLocaleDateString("pt-BR")}</span>
-                            </td>
-                            <td className="px-4 py-3 text-right font-mono font-bold text-amber-600 dark:text-amber-400">
+                            </TableCell>
+                            <TableCell className="px-4 py-3 text-right font-mono font-semibold text-amber-600 dark:text-amber-400 tabular-nums">
                               {fmt(row.total_value)}
-                            </td>
-                          </tr>
+                            </TableCell>
+                          </TableRow>
                         ))}
                         {totalGaps === 0 && (
-                          <tr>
-                            <td colSpan={3} className="px-4 py-12 text-center text-muted-foreground">
-                              Sem lacunas identificadas entre a planilha e o ERP.
-                            </td>
-                          </tr>
+                          <TableRow>
+                            <TableCell colSpan={3} className="p-0">
+                              <EmptyState
+                                size="sm"
+                                icon={<CheckCircle2 className="h-5 w-5 text-emerald-500" />}
+                                title="Sem lacunas identificadas"
+                                description="Todos os registros entre a planilha e o ERP estão alinhados."
+                              />
+                            </TableCell>
+                          </TableRow>
                         )}
-                      </tbody>
-                    </table>
+                      </TableBody>
+                    </Table>
                   )}
 
                 </div>
@@ -645,10 +609,10 @@ export default function MarketplacePage() {
 
               {/* Right Column (4 cols): Health Panel */}
               <div className="lg:col-span-4 space-y-4">
-                <div className="space-y-5 rounded-lg border border-border bg-card p-5">
-                  <div className="flex items-center justify-between pb-3 border-b border-border">
-                    <h3 className="font-bold text-xs uppercase tracking-wider text-foreground flex items-center gap-2">
-                      <ShieldCheck className="w-4 h-4 text-emerald-600" />
+                <div className="card-surface-elevated space-y-5 rounded-xl border border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-[#131316] p-5 shadow-xs">
+                  <div className="flex items-center justify-between pb-3 border-b border-zinc-200/80 dark:border-zinc-800/80">
+                    <h3 className="font-semibold text-xs text-foreground flex items-center gap-2">
+                      <ShieldCheck className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
                       <span>Saúde da Conciliação</span>
                     </h3>
                   </div>
@@ -658,11 +622,11 @@ export default function MarketplacePage() {
                     <div>
                       <div className="flex justify-between text-xs mb-1.5 font-medium">
                         <span className="text-muted-foreground">Match de Pedidos</span>
-                        <span className="font-mono text-foreground font-bold">
+                        <span className="font-mono text-foreground font-semibold tabular-nums">
                           {previewData ? Math.round(((previewData.matched?.length || 0) / Math.max(1, (previewData.matched?.length || 0) + (previewData.unmatched_records?.length || 0))) * 100) : 0}%
                         </span>
                       </div>
-                      <div className="h-2 w-full bg-muted rounded-full overflow-hidden">
+                      <div className="h-2 w-full bg-zinc-100 dark:bg-zinc-800 rounded-full overflow-hidden">
                         <div 
                           className="h-full bg-emerald-500 rounded-full transition-all" 
                           style={{ width: `${previewData ? Math.round(((previewData.matched?.length || 0) / Math.max(1, (previewData.matched?.length || 0) + (previewData.unmatched_records?.length || 0))) * 100) : 0}%` }} 
@@ -673,11 +637,11 @@ export default function MarketplacePage() {
                     <div>
                       <div className="flex justify-between text-xs mb-1.5 font-medium">
                         <span className="text-muted-foreground">Taxa de Divergências</span>
-                        <span className="font-mono text-rose-600 dark:text-rose-400 font-bold">
+                        <span className="font-mono text-rose-600 dark:text-rose-400 font-semibold tabular-nums">
                           {previewData ? Math.round(( (previewData.matched?.filter(m => Math.abs(m.freight_delta) > 0.05 || m.items?.some(i => Math.abs(i.commission_delta) > 0.05))?.length || 0) / Math.max(1, previewData.matched?.length || 1) ) * 100) : 0}%
                         </span>
                       </div>
-                      <div className="h-2 w-full bg-muted rounded-full overflow-hidden">
+                      <div className="h-2 w-full bg-zinc-100 dark:bg-zinc-800 rounded-full overflow-hidden">
                         <div 
                           className="h-full bg-rose-500 rounded-full transition-all" 
                           style={{ width: `${previewData ? Math.round(( (previewData.matched?.filter(m => Math.abs(m.freight_delta) > 0.05 || m.items?.some(i => Math.abs(i.commission_delta) > 0.05))?.length || 0) / Math.max(1, previewData.matched?.length || 1) ) * 100) : 0}%` }} 
@@ -688,19 +652,19 @@ export default function MarketplacePage() {
 
                   {/* Real rates summary */}
                   {lastResult && lastResult.total_faturamento > 0 && (
-                    <div className="p-3 rounded-lg bg-muted/30 border border-border space-y-2 text-xs">
-                      <span className="font-bold text-[10px] uppercase tracking-wider text-muted-foreground block">
-                        Taxas Praticadas na Planilha
+                    <div className="p-3 rounded-lg bg-zinc-50/70 dark:bg-[#18181b] border border-zinc-200/80 dark:border-zinc-800/80 space-y-2 text-xs">
+                      <span className="font-medium text-[11px] text-zinc-500 dark:text-zinc-400 block">
+                        Taxas praticadas na planilha
                       </span>
                       <div className="flex justify-between items-center">
                         <span className="text-muted-foreground">Comissão Real:</span>
-                        <span className="font-mono font-bold text-rose-600 dark:text-rose-400">
+                        <span className="font-mono font-semibold text-rose-600 dark:text-rose-400 tabular-nums">
                           {((lastResult.total_comissoes / lastResult.total_faturamento) * 100).toFixed(1)}%
                         </span>
                       </div>
                       <div className="flex justify-between items-center">
                         <span className="text-muted-foreground">Frete Real:</span>
-                        <span className="font-mono font-bold text-amber-600 dark:text-amber-400">
+                        <span className="font-mono font-semibold text-amber-600 dark:text-amber-400 tabular-nums">
                           {((lastResult.total_frete / lastResult.total_faturamento) * 100).toFixed(1)}%
                         </span>
                       </div>
@@ -710,14 +674,14 @@ export default function MarketplacePage() {
                   {/* Top Products by fee burden */}
                   {productStats.length > 0 && (
                     <div className="space-y-2">
-                      <span className="font-bold text-[10px] uppercase tracking-wider text-muted-foreground block">
-                        Top Produtos por Taxa
+                      <span className="font-medium text-[11px] text-zinc-500 dark:text-zinc-400 block">
+                        Top produtos por taxa
                       </span>
                       <div className="space-y-1.5 max-h-48 overflow-y-auto pr-1">
                         {productStats.slice(0, 5).map((p, idx) => (
-                          <div key={idx} className="p-2 bg-muted/20 border border-border rounded-lg text-xs space-y-1">
-                            <span className="font-semibold text-foreground truncate block" title={p.name}>{p.name}</span>
-                            <div className="flex justify-between items-center text-[10px] text-muted-foreground font-mono">
+                          <div key={idx} className="p-2.5 bg-zinc-50/70 dark:bg-[#18181b] border border-zinc-200/80 dark:border-zinc-800/80 rounded-lg text-xs space-y-1">
+                            <span className="font-medium text-foreground truncate block" title={p.name}>{p.name}</span>
+                            <div className="flex justify-between items-center text-[10px] text-muted-foreground font-mono tabular-nums">
                               <span>Comissão: <strong className="text-rose-600 dark:text-rose-400">{p.pctComissao.toFixed(1)}%</strong></span>
                               <span>Frete: <strong className="text-amber-600 dark:text-amber-400">{p.pctFrete.toFixed(1)}%</strong></span>
                             </div>

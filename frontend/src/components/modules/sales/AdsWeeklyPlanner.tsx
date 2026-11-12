@@ -1,34 +1,30 @@
 'use client'
+import { Checkbox } from "@/components/ui/checkbox"
 import { useEffect, useMemo, useState, useRef, useCallback } from 'react'
-import { Calendar, Check, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, ChevronsUpDown, Loader2, Pencil, Search, Trash2, Store, Plus, X } from 'lucide-react'
 import type * as ExcelJSType from 'exceljs'
 import { toast } from 'sonner'
-import { Button } from '@/components/ui/button'
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
+import { Button } from "@/components/ui/button"
+import { Spinner } from '@/components/ui/spinner'
 import { Input } from '@/components/ui/input'
 import { cn } from '@/lib/utils'
 import { useAdsWeeklyGrid, useDeleteAdsWeekly, useUpsertAdsSpend, useUpsertAdsWeekly, useAdsGroups, useAdsGroupItems, useCreateAdsGroup, useAddAdsGroupItem, useDeleteAdsGroup, type AdSpendDailyGrid, type AdSpendWeeklyCreate, type AdSpendWeeklyGrid, type AdSpendEntry } from '@/hooks/use-ads'
-import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
-import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command'
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter } from '@/components/ui/dialog'
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog'
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog'
 import { useProductProfileCatalog } from '@/hooks/use-product-profile'
 import { DailyInputCell } from '@/components/modules/sales/DailyInputCell'
-import { ProductRow } from '@/components/modules/sales/ProductRow'
-import { DAYS_SHORT, MARKETPLACE_OPTIONS, type GroupedProductRow, formatCurrency, formatPct, formatOptionalPct, getAcosDisplay, getMonday, formatDate, getRowId, getProductGroupKey, getDailyKey, formatDateLabel, formatMarketplaceLabel } from './ads-utils'
+import { DAYS_SHORT, type GroupedProductRow, getAcosDisplay, getMonday, formatDate, getRowId, groupAdsProducts, formatDateLabel, formatMarketplaceLabel } from './ads-utils'
 import api from '@/services/api'
 import AdsTableAstryx from './AdsTableAstryx';
+import { ShopeeAdsImportDialog } from '@/components/modules/marketing/ShopeeAdsImportDialog';
 import { ProductRowExpanded } from './ProductRow';
 import type { AdsItem } from './AdsTableAstryx';
 
 import { useQueryClient } from '@tanstack/react-query'
 
-const escapeHtml = (value: string) => value.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;')
-
 export function AdsWeeklyPlanner() {
   const queryClient = useQueryClient()
-  const [mounted, setMounted] = useState(false)
+  const [shopeeImportOpen, setShopeeImportOpen] = useState(false)
+  const mounted = true // This planner is loaded with ssr: false.
   const [currentMonday, setCurrentMonday] = useState(() => getMonday(new Date()))
   const [selectedProduct, setSelectedProduct] = useState('')
   const [isAdding, setIsAdding] = useState(false)
@@ -62,7 +58,6 @@ export function AdsWeeklyPlanner() {
   const [isEditingMode, setIsEditingMode] = useState(false)
         const [localWeeklyBudgets, setLocalWeeklyBudgets] = useState<Record<string, number>>({})
   const [newPlan, setNewPlan] = useState<AdSpendWeeklyCreate>({ product_sku: '', ads_group_id: null, channel: 'GLOBAL', marketplace: 'SHOPEE', week_start_date: formatDate(getMonday(new Date())), ads_category: 'DIARIO', orders_with_ads: 0, total_orders: 0 })
-  useEffect(() => setMounted(true), [])
 
   const weekStartStr = formatDate(currentMonday)
   const weekEnd = useMemo(() => { const end = new Date(currentMonday); end.setDate(end.getDate() + 6); return end }, [currentMonday])
@@ -96,42 +91,9 @@ export function AdsWeeklyPlanner() {
     return grid.filter((row) => [row.product_name, row.product_sku, formatMarketplaceLabel(row.marketplace ?? row.channel), ...(row.member_skus ?? [])].some((value) => value?.toLowerCase().includes(search)))
   }, [grid, selectedProduct])
 
-  const groupedProducts = useMemo<GroupedProductRow[]>(() => {
-    const map = new Map<string, GroupedProductRow>()
-    filteredGrid.forEach((row) => {
-      const key = getProductGroupKey(row)
-      const adsRevenue = (row.weekly_acos && row.weekly_acos > 0) ? (row.weekly_spent / (row.weekly_acos / 100)) : 0
-      const totalRevenue = (row.weekly_tacos && row.weekly_tacos > 0) ? (row.weekly_spent / (row.weekly_tacos / 100)) : 0
-
-      const current = map.get(key)
-      if (current) {
-        current.weekly_budget += row.weekly_budget
-        current.weekly_spent += row.weekly_spent
-        current.total_orders_with_ads += row.total_orders_with_ads
-        current.total_orders += row.total_orders
-        current._adsRevenue += adsRevenue
-        current._totalRevenue += totalRevenue
-        current.marketplaces.push(row)
-        current.member_skus = Array.from(new Set([...current.member_skus, ...(row.member_skus ?? [])]))
-        return
-      }
-      const catalogItem = catalogMap.get(row.product_sku)
-      const productName = row.product_name || (catalogItem ? catalogItem.erp_name : row.product_sku)
-      map.set(key, { id: key, product_name: productName, product_sku: row.product_sku, member_skus: [...(row.member_skus ?? [])], weekly_budget: row.weekly_budget, weekly_spent: row.weekly_spent, total_orders_with_ads: row.total_orders_with_ads, total_orders: row.total_orders, marketplaces: [row], _adsRevenue: adsRevenue, _totalRevenue: totalRevenue })
-    })
-    
-    return Array.from(map.values())
-      .map((group) => ({
-      ...group,
-      marketplaces: [...group.marketplaces].sort((a, b) => formatMarketplaceLabel(a.marketplace ?? a.channel).localeCompare(formatMarketplaceLabel(b.marketplace ?? b.channel), 'pt-BR')),
-      weekly_acos: group.marketplaces.length === 1
-        ? (group.marketplaces[0].weekly_acos ?? undefined)
-        : (group._adsRevenue > 0 ? (group.weekly_spent / group._adsRevenue) * 100 : undefined),
-      weekly_tacos: group.marketplaces.length === 1
-        ? (group.marketplaces[0].weekly_tacos ?? undefined)
-        : (group._totalRevenue > 0 ? (group.weekly_spent / group._totalRevenue) * 100 : undefined)
-    }))
-  }, [filteredGrid, catalogMap])
+  const groupedProducts = useMemo(() => groupAdsProducts(filteredGrid, row =>
+    row.product_name || catalogMap.get(row.product_sku)?.erp_name || row.product_sku,
+  ), [filteredGrid, catalogMap])
 
   const astryxData = useMemo<AdsItem[]>(() => {
     return groupedProducts.flatMap(gp => {
@@ -248,23 +210,6 @@ export function AdsWeeklyPlanner() {
     })
     return Array.from(map.entries()).map(([id, name]) => ({ id, name })).sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'))
   }, [grid, adsGroups])
-
-  const weeklyTotals = useMemo(() => {
-    let budget = 0, spent = 0, ordersWithAds = 0, totalOrders = 0, adsRevenue = 0, totalRevenue = 0
-    groupedProducts.forEach((row) => {
-      budget += row.weekly_budget
-      spent += row.weekly_spent
-      ordersWithAds += row.total_orders_with_ads
-      totalOrders += row.total_orders
-      if (row.weekly_acos && row.weekly_acos > 0) adsRevenue += row.weekly_spent / (row.weekly_acos / 100)
-      if (row.weekly_tacos && row.weekly_tacos > 0) totalRevenue += row.weekly_spent / (row.weekly_tacos / 100)
-    })
-    return {
-      budget, spent, ordersWithAds, totalOrders,
-      acos: adsRevenue > 0 ? (spent / adsRevenue) * 100 : undefined,
-      tacos: totalRevenue > 0 ? (spent / totalRevenue) * 100 : undefined
-    }
-  }, [groupedProducts])
 
   const resetPlanForm = () => { setNewPlan({ product_sku: '', ads_group_id: null, channel: 'GLOBAL', marketplace: 'SHOPEE', week_start_date: weekStartStr, ads_category: 'DIARIO', orders_with_ads: 0, total_orders: 0 }); setNewGroupSkus([]); setNewGroupIds([]); setIsAdding(false); setIsEditing(false) }
   const toggleProduct = useCallback((id: string) => {
@@ -553,11 +498,11 @@ export function AdsWeeklyPlanner() {
           dr.getCell(startCol + 1).value = day.orders_with_ads;
           dr.getCell(startCol + 2).value = day.total_orders || 0;
           
-          dr.getCell(startCol + 3).value = day.acos != null ? day.acos / 100 : ((day.spent > 0 && day.orders_with_ads === 0) ? 0 : '--');
-          dr.getCell(startCol + 4).value = day.tacos != null ? day.tacos / 100 : ((day.spent > 0 && day.total_orders === 0) ? 0 : '--');
+          dr.getCell(startCol + 3).value = day.acos != null ? day.acos / 100 : '--';
+          dr.getCell(startCol + 4).value = day.tacos != null ? day.tacos / 100 : '--';
           
-          const adsRev = (day.acos && day.acos > 0) ? (day.spent / (day.acos / 100)) : 0;
-          const totRev = (day.tacos && day.tacos > 0) ? (day.spent / (day.tacos / 100)) : 0;
+          const adsRev = day.revenue;
+          const totRev = day.total_sales_revenue ?? 0;
           dr.getCell(startCol + 5).value = adsRev;
           dr.getCell(startCol + 6).value = totRev;
         } else {
@@ -672,8 +617,8 @@ export function AdsWeeklyPlanner() {
         const wAvgAcos = row.weekly_acos;
         const wAvgTacos = row.weekly_tacos;
 
-        const rowAdsRevenue = (wAvgAcos && wAvgAcos > 0) ? (totalSpent / (wAvgAcos / 100)) : 0;
-        const rowTotalRevenue = (wAvgTacos && wAvgTacos > 0) ? (totalSpent / (wAvgTacos / 100)) : 0;
+        const rowAdsRevenue = row.weekly_revenue;
+        const rowTotalRevenue = row.weekly_total_sales_revenue ?? 0;
 
         wTotalSpent += totalSpent;
         wTotalSalesAds += totalSales;
@@ -824,7 +769,7 @@ export function AdsWeeklyPlanner() {
               dataRow.getCell(dc).numFmt = '"R$" #,##0.00';
               dataRow.getCell(dc + 1).value = wDay.orders_with_ads;
               dataRow.getCell(dc + 2).value = wDay.total_orders;
-              dataRow.getCell(dc + 3).value = getAcosDisplay(wDay.acos, wDay.spent, wDay.orders_with_ads);
+              dataRow.getCell(dc + 3).value = getAcosDisplay(wDay.acos);
               if (wDay.acos != null) {
                 if (wDay.acos < 5) dataRow.getCell(dc + 3).fill = greenBg;
                 else if (wDay.acos < 7) dataRow.getCell(dc + 3).fill = yellowBg;
@@ -832,7 +777,7 @@ export function AdsWeeklyPlanner() {
               }
               if (wDay.spent > 0 && wDay.orders_with_ads === 0) dataRow.getCell(dc + 3).fill = redBg;
               
-              dataRow.getCell(dc + 4).value = getAcosDisplay(wDay.tacos, wDay.spent, wDay.total_orders);
+              dataRow.getCell(dc + 4).value = getAcosDisplay(wDay.tacos);
               if (wDay.tacos != null) {
                 if (wDay.tacos < 3) dataRow.getCell(dc + 4).fill = greenBg;
                 else if (wDay.tacos < 5) dataRow.getCell(dc + 4).fill = yellowBg;
@@ -890,19 +835,19 @@ export function AdsWeeklyPlanner() {
 
   const renderExpandedDay = (row: AdSpendWeeklyGrid, day: AdSpendDailyGrid, idx: number) => {
     const isOverBudget = day.spent > (day.budget ?? 0)
-    const displayAcos = getAcosDisplay(day.acos, day.spent, day.orders_with_ads)
-    const displayTacos = getAcosDisplay(day.tacos, day.spent, day.total_orders)
+    const displayAcos = getAcosDisplay(day.acos)
+    const displayTacos = getAcosDisplay(day.tacos)
     return (
       <div
         key={day.date}
         className={cn(
           'grid grid-cols-[110px_140px_140px_140px_140px_120px_120px] items-center gap-4 border-b px-4 py-3 last:border-b-0 transition-colors',
-          isOverBudget ? 'border-destructive/20 bg-destructive/5' : 'border-border/60'
+          isOverBudget ? 'border-rose-500/20 bg-rose-500/5' : 'border-zinc-200/80 dark:border-zinc-800/80'
         )}
       >
         <div>
-          <div className="text-xs font-bold uppercase tracking-wide text-foreground">{DAYS_SHORT[idx]}</div>
-          <div className="text-xs text-muted-foreground">{mounted ? new Date(`${day.date}T00:00:00`).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' }) : '--/--'}</div>
+          <div className="text-xs font-semibold text-foreground">{DAYS_SHORT[idx]}</div>
+          <div className="text-xs font-mono tabular-nums text-muted-foreground">{mounted ? new Date(`${day.date}T00:00:00`).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' }) : '--/--'}</div>
         </div>
         <DailyInputCell
           serverValue={day.budget}
@@ -925,20 +870,20 @@ export function AdsWeeklyPlanner() {
           onCommit={(v) => saveDailyField(row, day.date, 'orders_with_ads', v)}
         />
         <div>
-          <div className="mb-1 text-[10px] font-bold uppercase tracking-wider text-muted-foreground">Total</div>
-          <div className="flex h-8 items-center justify-end rounded-lg border border-border bg-muted/30 px-2.5 text-xs font-mono font-bold text-foreground">
+          <div className="mb-1 text-[11px] font-medium text-zinc-500 dark:text-zinc-400">Total</div>
+          <div className="flex h-8 items-center justify-end rounded-lg border border-zinc-200/80 dark:border-zinc-800/80 bg-zinc-50/70 dark:bg-[#18181b] px-2.5 text-xs font-mono tabular-nums font-bold text-foreground">
             {day.total_orders}
           </div>
         </div>
         <div>
-          <div className="mb-1 text-[10px] font-bold uppercase tracking-wider text-muted-foreground">ACOS</div>
-          <div className="flex h-8 items-center justify-end rounded-lg border border-border bg-muted/30 px-2.5 text-xs font-mono font-bold text-primary">
+          <div className="mb-1 text-[11px] font-medium text-zinc-500 dark:text-zinc-400">ACOS</div>
+          <div className="flex h-8 items-center justify-end rounded-lg border border-zinc-200/80 dark:border-zinc-800/80 bg-zinc-50/70 dark:bg-[#18181b] px-2.5 text-xs font-mono tabular-nums font-bold text-indigo-600 dark:text-indigo-400">
             {displayAcos}
           </div>
         </div>
         <div>
-          <div className="mb-1 text-[10px] font-bold uppercase tracking-wider text-muted-foreground">TACOS</div>
-          <div className="flex h-8 items-center justify-end rounded-lg border border-border bg-muted/30 px-2.5 text-xs font-mono font-bold text-emerald-600 dark:text-emerald-400">
+          <div className="mb-1 text-[11px] font-medium text-zinc-500 dark:text-zinc-400">TACOS</div>
+          <div className="flex h-8 items-center justify-end rounded-lg border border-zinc-200/80 dark:border-zinc-800/80 bg-zinc-50/70 dark:bg-[#18181b] px-2.5 text-xs font-mono tabular-nums font-bold text-emerald-600 dark:text-emerald-400">
             {displayTacos}
           </div>
         </div>
@@ -946,28 +891,28 @@ export function AdsWeeklyPlanner() {
     )
   }
 
-  if (isLoading) return <div className="flex h-48 items-center justify-center"><Loader2 className="h-8 w-8 animate-spin text-primary" /></div>
+  if (isLoading) return <div className="flex h-48 items-center justify-center"><Spinner size="lg" variant="primary" /></div>
   return <div className="w-full space-y-4 text-foreground">
 
     <Dialog open={nameCampaignOpen} onOpenChange={setNameCampaignOpen}>
-      <DialogContent className="max-w-sm">
+      <DialogContent className="max-w-sm bg-white dark:bg-[#131316] border-zinc-200/80 dark:border-zinc-800/80">
         <DialogHeader>
           <DialogTitle>Nome da Campanha</DialogTitle>
         </DialogHeader>
         <div className="space-y-4 py-4">
           <div className="space-y-2">
-            <label className="text-xs font-bold uppercase text-slate-500">Nome para {newGroupSkus.length} SKU(s) selecionado(s)</label>
-            <Input placeholder="Ex: Campanha Dia das Maes" value={newGroupName} onChange={(e) => setNewGroupName(e.target.value)} />
+            <label className="text-xs font-medium text-muted-foreground">Nome para {newGroupSkus.length} SKU(s) selecionado(s)</label>
+            <Input placeholder="Ex: Campanha Dia das Mães" value={newGroupName} onChange={(e) => setNewGroupName(e.target.value)} />
           </div>
           <div className="space-y-2">
-            <label className="text-xs font-bold uppercase text-slate-500">ID Produto Shopee (Opcional)</label>
+            <label className="text-xs font-medium text-muted-foreground">ID Produto Shopee (Opcional)</label>
             <Input placeholder="Ex: 22598098387" value={newGroupShopeeId} onChange={(e) => setNewGroupShopeeId(e.target.value)} />
           </div>
         </div>
         <DialogFooter>
-          <Button variant="outline" onClick={() => setNameCampaignOpen(false)}>Cancelar</Button>
-          <Button onClick={handleCreateGroupAndAdd} disabled={createGroupMutation.isPending || addGroupItemMutation.isPending || !newGroupName.trim()} className="bg-[#0070f3] hover:bg-[#0070f3]/90 text-white">
-            {(createGroupMutation.isPending || addGroupItemMutation.isPending) ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
+          <Button variant="outline" size="sm" onClick={() => setNameCampaignOpen(false)}>Cancelar</Button>
+          <Button variant="default" size="sm" onClick={handleCreateGroupAndAdd} disabled={createGroupMutation.isPending || addGroupItemMutation.isPending || !newGroupName.trim()}>
+            {(createGroupMutation.isPending || addGroupItemMutation.isPending) ? <Spinner size="xs" variant="inverted" className="mr-1.5" /> : null}
             Criar e Adicionar
           </Button>
         </DialogFooter>
@@ -975,30 +920,30 @@ export function AdsWeeklyPlanner() {
     </Dialog>
 
     <Dialog open={createGroupOpen} onOpenChange={setCreateGroupOpen}>
-      <DialogContent className="max-w-md">
+      <DialogContent className="max-w-md bg-white dark:bg-[#131316] border-zinc-200/80 dark:border-zinc-800/80">
         <DialogHeader>
           <DialogTitle>Criar Nova Campanha (Grupo ADS)</DialogTitle>
         </DialogHeader>
         <div className="space-y-4 py-4">
           <div className="space-y-2">
-            <label className="text-xs font-bold uppercase text-slate-500">Nome da Campanha</label>
-            <Input placeholder="Ex: Campanha Dia das Maes" value={newGroupName} onChange={(e) => setNewGroupName(e.target.value)} />
+            <label className="text-xs font-medium text-muted-foreground">Nome da Campanha</label>
+            <Input placeholder="Ex: Campanha Dia das Mães" value={newGroupName} onChange={(e) => setNewGroupName(e.target.value)} />
           </div>
           <div className="space-y-2">
-            <label className="text-xs font-bold uppercase text-slate-500">ID Produto Shopee (Opcional)</label>
+            <label className="text-xs font-medium text-muted-foreground">ID Produto Shopee (Opcional)</label>
             <Input placeholder="Ex: 22598098387" value={newGroupShopeeId} onChange={(e) => setNewGroupShopeeId(e.target.value)} />
           </div>
           <div className="space-y-2">
-            <label className="text-xs font-bold uppercase text-slate-500">SKUs da Campanha</label>
-            <div className="max-h-[200px] overflow-y-auto rounded-md border border-slate-200">
+            <label className="text-xs font-medium text-muted-foreground">SKUs da Campanha</label>
+            <div className="max-h-[200px] overflow-y-auto rounded-xl border border-zinc-200/80 dark:border-zinc-800/80 bg-zinc-50/50 dark:bg-[#18181b] divide-y divide-zinc-200/60 dark:divide-zinc-800/60">
               {catalog.filter((c) => !c.is_hidden).map((item) => (
-                <div key={item.product_sku} className="flex items-center space-x-2 p-2 hover:bg-slate-50">
-                  <input type="checkbox" id={`sku-${item.product_sku}`} checked={newGroupSkus.includes(item.product_sku)} onChange={(e) => {
-                    if (e.target.checked) setNewGroupSkus([...newGroupSkus, item.product_sku])
+                <div key={item.product_sku} className="flex items-center space-x-2.5 px-3 py-2 hover:bg-zinc-100/70 dark:hover:bg-zinc-800/60 transition-colors">
+                  <Checkbox id={`sku-${item.product_sku}`} size="sm" checked={newGroupSkus.includes(item.product_sku)} onCheckedChange={(checked) => {
+                    if (checked === true) setNewGroupSkus([...newGroupSkus, item.product_sku])
                     else setNewGroupSkus(newGroupSkus.filter(s => s !== item.product_sku))
                   }} />
-                  <label htmlFor={`sku-${item.product_sku}`} className="text-sm cursor-pointer select-none">
-                    <span className="font-medium text-slate-700">{item.erp_name}</span> <span className="text-slate-400 text-xs">({item.product_sku})</span>
+                  <label htmlFor={`sku-${item.product_sku}`} className="text-xs cursor-pointer select-none flex-1 min-w-0">
+                    <span className="font-medium text-foreground">{item.erp_name}</span> <span className="text-muted-foreground font-mono text-[11px]">({item.product_sku})</span>
                   </label>
                 </div>
               ))}
@@ -1006,9 +951,9 @@ export function AdsWeeklyPlanner() {
           </div>
         </div>
         <DialogFooter>
-          <Button variant="outline" onClick={() => setCreateGroupOpen(false)}>Cancelar</Button>
-          <Button onClick={handleCreateGroup} disabled={createGroupMutation.isPending || addGroupItemMutation.isPending || newGroupSkus.length === 0 || !newGroupName.trim()} className="bg-[#0070f3] hover:bg-[#0070f3]/90 text-white">
-            {(createGroupMutation.isPending || addGroupItemMutation.isPending) ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
+          <Button variant="outline" size="sm" onClick={() => setCreateGroupOpen(false)}>Cancelar</Button>
+          <Button variant="default" size="sm" onClick={handleCreateGroup} disabled={createGroupMutation.isPending || addGroupItemMutation.isPending || newGroupSkus.length === 0 || !newGroupName.trim()}>
+            {(createGroupMutation.isPending || addGroupItemMutation.isPending) ? <Spinner size="xs" variant="inverted" className="mr-1.5" /> : null}
             Criar Campanha
           </Button>
         </DialogFooter>
@@ -1022,7 +967,7 @@ export function AdsWeeklyPlanner() {
       onNextWeek={() => setCurrentMonday((prev) => { const next = new Date(prev); next.setDate(next.getDate() + 7); return next })}
       onPreviousWeek={() => setCurrentMonday((prev) => { const next = new Date(prev); next.setDate(next.getDate() - 7); return next })}
       onExportExcel={() => handleExportExcel(false)}
-      onImportCsv={() => document.getElementById('shopee-csv-upload')?.click()}
+      onImportCsv={() => setShopeeImportOpen(true)}
       onNewPlan={() => { if (isAdding) resetPlanForm(); else setIsAdding(true) }}
       onBatchDelete={handleBatchDelete}
       isDeleting={isDeleting}
@@ -1053,50 +998,9 @@ export function AdsWeeklyPlanner() {
       )}
     />
 
-    <input 
-      type="file" 
-      id="shopee-csv-upload" 
-      style={{ display: 'none' }} 
-      accept=".csv,.xlsx,.xls"
-      multiple
-      onChange={async (e) => {
-          const files = e.target.files
-          if (!files || files.length === 0) return
-          const toastId = toast.loading(`Processando ${files.length} arquivo(s)...`)
-          
-          let totalProcessed = 0;
-          let totalUnmapped = 0;
-          let errors = 0;
-
-          for (let i = 0; i < files.length; i++) {
-              const formData = new FormData()
-              formData.append('file', files[i])
-              try {
-                  const { data } = await api.post('/ads/upload/shopee', formData)
-                  totalProcessed += data.inserted_count || 0;
-                  totalUnmapped += data.unmapped_products?.length || 0;
-               } catch (err) {
-                   errors++;
-                   const axiosError = err as { response?: { data?: { detail?: string } } }
-                   console.error(axiosError.response?.data?.detail || 'Erro ao processar CSV')
-               }
-          }
-          
-          if (errors === 0) {
-              toast.success(`${totalProcessed} registros processados com sucesso!`, { id: toastId })
-          } else {
-              toast.error(`${totalProcessed} registros processados. Falha em ${errors} arquivo(s).`, { id: toastId, duration: 5000 })
-          }
-
-          if (totalUnmapped > 0) {
-              toast.warning(`${totalUnmapped} produtos não mapeados no total.`, { duration: 5000 })
-          }
-          
-          queryClient.invalidateQueries({ queryKey: ['ads-weekly-grid'] })
-          queryClient.invalidateQueries({ queryKey: ['ads-daily-snapshots'] })
-          
-          e.target.value = ''
-      }}
+    <ShopeeAdsImportDialog
+      open={shopeeImportOpen}
+      onOpenChange={setShopeeImportOpen}
     />
 
       <AlertDialog open={alertState.open} onOpenChange={(open) => setAlertState(prev => ({ ...prev, open }))}>

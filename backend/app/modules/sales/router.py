@@ -26,10 +26,12 @@ from app.modules.sales.schemas import (
     ElasticityResponse,
     GenderProductRow,
     GoalContextResponse,
+    PeriodComparisonResponse,
     ProductChannelStats,
     ProductPerformance,
     ProductTrendItem,
     SaleBase,
+    SOPPreviewResponse,
     StateDifalItem,
 )
 from app.modules.sales.services import SalesAnalyticsService
@@ -237,6 +239,8 @@ def get_sales_dashboard(
     include_month: bool = Query(False, description="Incluir dados comparativos do mês calendário atual"),
     previous_start: Optional[date] = Query(None, description="Data inicial customizada para o período comparativo"),
     previous_end: Optional[date] = Query(None, description="Data final customizada para o período comparativo"),
+    comparison_type: Optional[str] = Query(None, description="Tipo de comparação (previous_period | same_period_last_year | custom)"),
+    include_goal: bool = Query(False, description="Incluir dados comparativos com a meta mensal estabelecida"),
     session: Session = Depends(get_tenant_db_sync),
 ):
     """
@@ -256,6 +260,8 @@ def get_sales_dashboard(
             include_month=include_month,
             previous_start=previous_start,
             previous_end=previous_end,
+            comparison_type=comparison_type,
+            include_goal=include_goal,
             product_search=product_search,
             channel=channel,
             channels=channels,
@@ -423,11 +429,13 @@ def get_product_channels_breakdown(
     sku: str,
     start_date: Optional[date] = Query(None),
     end_date: Optional[date] = Query(None),
+    channel: Optional[str] = Query(None, description="Filtro por canal de venda (ex: TIKTOK, SHOPEE, MERCADO LIVRE)"),
+    channels: Optional[str] = Query(None, description="Filtro por múltiplos canais de venda separados por vírgula (ex: TIKTOK,SHOPEE)"),
     session: Session = Depends(get_tenant_db_sync),
 ):
 
     """
-    Retorna performance detalhada e margem por canal (Marketplace) para um produto.
+    Retorna performance detalhada e margem por canal (Marketplace) para um produto com suporte a filtro por canal.
     """
     if not start_date or not end_date:
         start, end = get_default_date_range()
@@ -435,7 +443,15 @@ def get_product_channels_breakdown(
         end_date = end_date or end
 
     company_id = request.state.company["id"]
-    return AnalyticsService.get_product_channel_breakdown(session, sku, start_date, end_date, company_id)
+    return AnalyticsService.get_product_channel_breakdown(
+        session,
+        sku,
+        start_date,
+        end_date,
+        company_id,
+        channel=channel,
+        channels=channels,
+    )
 
 
 
@@ -861,3 +877,75 @@ async def get_luneta_ai_insights_endpoint(
         force_refresh=force_refresh,
         generated_by="manual_user" if force_refresh else "cache"
     )
+
+@router.get("/analytics/period-comparison", response_model=PeriodComparisonResponse)
+def get_period_comparison(
+    request: Request,
+    start_date: Optional[date] = Query(None),
+    end_date: Optional[date] = Query(None),
+    previous_start: Optional[date] = Query(None),
+    previous_end: Optional[date] = Query(None),
+    comparison_type: Optional[str] = Query("previous_period", description="previous_period | same_period_last_year | custom"),
+    product_search: Optional[str] = Query(None),
+    channel: Optional[str] = Query(None),
+    channels: Optional[str] = Query(None),
+    session: Session = Depends(get_tenant_db_sync),
+):
+    """
+    Retorna comparativo detalhado e reconciliado entre períodos para canais e produtos,
+    tratando explicitamente base zero (entradas), saídas e garantindo integridade matemática.
+    """
+    company_id = request.state.company["id"]
+    from app.modules.sales.dashboard_service import DashboardService
+
+    dash = DashboardService.get_dashboard(
+        session=session,
+        company_id=company_id,
+        start_date=start_date,
+        end_date=end_date,
+        include_products=True,
+        include_previous=True,
+        previous_start=previous_start,
+        previous_end=previous_end,
+        comparison_type=comparison_type,
+        product_search=product_search,
+        channel=channel,
+        channels=channels,
+    )
+    if dash.period_comparison:
+        return dash.period_comparison
+
+    # Fallback vazio seguro
+    return PeriodComparisonResponse(
+        current_period={"revenue": dash.kpis.total_revenue, "orders": dash.kpis.total_orders},
+        previous_period={"revenue": dash.previous.kpis.total_revenue if dash.previous else 0.0, "orders": dash.previous.kpis.total_orders if dash.previous else 0},
+        total_revenue_delta=round(dash.kpis.total_revenue - (dash.previous.kpis.total_revenue if dash.previous else 0.0), 2),
+        products_comparison=[],
+        channels_comparison=[],
+        reconciliation={},
+        entries_count=0,
+        exits_count=0,
+    )
+
+
+@router.get("/goals/sop-preview/{year}/{month}", response_model=SOPPreviewResponse)
+def get_sop_preview(
+    request: Request,
+    year: int,
+    month: int,
+    sheet_id: Optional[int] = Query(None),
+    session: Session = Depends(get_tenant_db_sync),
+):
+    """
+    Retorna a prévia analítica de importação do S&OP para a meta mensal (Luneta),
+    comparando os volumes planejados com os atuais sem sobrescrever dados.
+    """
+    company_id = request.state.company["id"]
+    return GoalsService.get_sop_preview(
+        session=session,
+        year=year,
+        month=month,
+        company_id=company_id,
+        sheet_id=sheet_id,
+    )
+

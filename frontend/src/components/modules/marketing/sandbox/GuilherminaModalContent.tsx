@@ -2,7 +2,7 @@
 
 import React, { useState, useMemo, useEffect, useRef, useCallback } from "react";
 import {
-  Sparkles,
+  Activity,
   ArrowRight,
   Filter,
   TrendingUp,
@@ -10,7 +10,6 @@ import {
   CheckCircle2,
   RotateCcw,
   Check,
-  Zap,
   FileText,
   X,
   AlertTriangle,
@@ -19,14 +18,13 @@ import {
   ChevronRight,
   ChevronDown,
   ShieldCheck,
-  Search,
-  Clock,
-  Play,
-  Layers,
-  ArrowUpRight,
-  Percent,
+  Bot,
 } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { BareButton, Button } from "@/components/ui/button";
+import { SearchInput } from "@/components/ui/search-input";
+import { Spinner } from "@/components/ui/spinner";
+import { StatusDot } from "@/components/ui/status-dot";
+import { UnderlineTabs } from "@/components/ui/tabs";
 import {
   DropdownMenu,
   DropdownMenuTrigger,
@@ -45,7 +43,6 @@ import {
   MOCK_RECOMMENDATIONS,
   MOCK_REPORT_SUMMARY,
   MOCK_AGENT_LOGS,
-  type MockProductRecommendation,
   type MockAgentLog,
 } from "./mock-guilhermina-data";
 import { toast } from "sonner";
@@ -68,7 +65,6 @@ const AGENTS = [
     icon: Filter,
     color: "blue",
     activeBg: "bg-blue-500/10 text-blue-600 dark:text-blue-400 border-blue-500/30",
-    glowColor: "bg-blue-500/20",
     checkBadge: "bg-blue-600",
   },
   {
@@ -77,10 +73,9 @@ const AGENTS = [
     step: "02",
     role: "Auditoria ACOS/TACOS",
     icon: TrendingUp,
-    color: "purple",
-    activeBg: "bg-purple-500/10 text-purple-600 dark:text-purple-400 border-purple-500/30",
-    glowColor: "bg-purple-500/20",
-    checkBadge: "bg-purple-600",
+    color: "indigo",
+    activeBg: "bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 border-indigo-500/30",
+    checkBadge: "bg-indigo-600",
   },
   {
     id: "estrategista",
@@ -90,7 +85,6 @@ const AGENTS = [
     icon: Target,
     color: "amber",
     activeBg: "bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/30",
-    glowColor: "bg-amber-500/20",
     checkBadge: "bg-amber-600",
   },
   {
@@ -101,7 +95,6 @@ const AGENTS = [
     icon: ShieldCheck,
     color: "emerald",
     activeBg: "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/30",
-    glowColor: "bg-emerald-500/20",
     checkBadge: "bg-emerald-600",
   },
 ];
@@ -221,23 +214,23 @@ export function GuilherminaModalContent({
     }
   };
 
-  const getStatusDot = (status: string) => {
+  const getStatusDotVariant = (status: string): "online" | "warning" | "critical" | "neutral" => {
     switch (status) {
       case "Positivo":
-        return "bg-emerald-500";
+        return "online";
       case "Atencao":
-        return "bg-amber-500";
+        return "warning";
       case "Critico":
-        return "bg-rose-500";
+        return "critical";
       default:
-        return "bg-zinc-400";
+        return "neutral";
     }
   };
 
   return (
-    <div className="flex flex-col h-full bg-card text-foreground font-sans overflow-hidden select-none">
+    <div className="flex flex-col h-full bg-white dark:bg-[#131316] text-foreground font-sans overflow-hidden select-none">
       {/* ── 1. HEADER PADRÃO PARETO ── */}
-      <div className="px-6 pt-5 pb-4 border-b border-border bg-card shrink-0">
+      <div className="px-6 pt-5 pb-4 border-b border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-[#131316] shrink-0">
         <div className="flex items-center justify-between gap-3">
           {/* Breadcrumb Contextual */}
           <div className="flex items-center gap-1.5 text-xs text-muted-foreground font-medium">
@@ -245,35 +238,35 @@ export function GuilherminaModalContent({
             <span className="font-normal opacity-60">↳</span>
             <span>Central de ADS</span>
             <span className="font-normal opacity-60">↳</span>
-            <span className="text-foreground font-semibold flex items-center gap-1">
-              <Sparkles className="w-3.5 h-3.5 text-primary" />
+            <span className="text-foreground font-semibold flex items-center gap-1.5">
+              <Bot className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400" />
               Guilhermina IA
             </span>
           </div>
 
           {/* Badges & Close Button */}
           <div className="flex items-center gap-2">
-            <span className="px-2 py-0.5 rounded-full text-[10px] font-bold border border-primary/20 bg-primary/10 text-primary">
+            <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold border border-indigo-500/20 bg-indigo-500/10 text-indigo-600 dark:text-indigo-400">
               Agente Autônomo
             </span>
-            <span className="px-2 py-0.5 rounded-full text-[10px] font-medium border border-border bg-muted/50 text-muted-foreground">
+            <span className="px-2 py-0.5 rounded-full text-[10px] font-medium border border-zinc-200/80 dark:border-zinc-800/80 bg-zinc-50/70 dark:bg-[#18181b] text-muted-foreground">
               {variant === "sheet" ? "Gaveta Lateral (Sheet)" : "Modal Central (Dialog)"}
             </span>
-            <button
+            <BareButton
               type="button"
               onClick={onClose}
-              className="p-1 rounded-md text-muted-foreground hover:text-foreground hover:bg-muted/60 transition-colors cursor-pointer"
+              className="p-1 rounded-md text-muted-foreground hover:text-foreground hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors cursor-pointer"
               title="Fechar"
             >
               <X className="w-4 h-4" />
-            </button>
+            </BareButton>
           </div>
         </div>
 
         {/* Hero Title & Subtitle */}
         <div className="mt-2.5 flex items-baseline justify-between gap-4">
           <div>
-            <h2 className="text-xl font-bold tracking-tight text-foreground font-display flex items-center gap-2">
+            <h2 className="text-xl font-semibold tracking-tight text-foreground flex items-center gap-2">
               Auditoria & Otimização de Lances
             </h2>
             <p className="text-xs text-muted-foreground mt-0.5 font-normal">
@@ -281,10 +274,10 @@ export function GuilherminaModalContent({
             </p>
           </div>
           <div className="text-right shrink-0">
-            <span className="text-[11px] font-mono text-muted-foreground block">
+            <span className="text-[11px] font-mono tabular-nums text-muted-foreground block">
               6 SKUs na conta
             </span>
-            <span className="text-xs font-semibold text-foreground font-mono">
+            <span className="text-xs font-semibold text-foreground font-mono tabular-nums">
               {selectedDate.split("-").reverse().join("/")}
             </span>
           </div>
@@ -292,7 +285,7 @@ export function GuilherminaModalContent({
       </div>
 
       {/* ── 2. STEPPER DO PIPELINE DE AGENTES (PADRONIZADO) ── */}
-      <div className="px-6 py-4 border-b border-border bg-muted/15 shrink-0">
+      <div className="px-6 py-4 border-b border-zinc-200/80 dark:border-zinc-800/80 bg-zinc-50/70 dark:bg-[#18181b] shrink-0">
         <div className="flex items-center justify-between gap-2 max-w-3xl mx-auto">
           {AGENTS.map((agent, index) => {
             const Icon = agent.icon;
@@ -305,24 +298,14 @@ export function GuilherminaModalContent({
                 {/* Agent Node */}
                 <div className="flex items-center gap-2.5">
                   <div className="relative">
-                    {/* Active glow */}
-                    {isCurrent && (
-                      <div
-                        className={cn(
-                          "absolute inset-0 rounded-xl blur-sm -z-10 animate-pulse",
-                          agent.glowColor
-                        )}
-                      />
-                    )}
-
                     <div
                       className={cn(
                         "w-9 h-9 rounded-xl flex items-center justify-center transition-all duration-200 border",
                         isCurrent
-                          ? cn(agent.activeBg, "scale-105 ring-2 ring-primary/20")
+                          ? cn(agent.activeBg, "scale-105 ring-2 ring-indigo-500/20")
                           : isPast
                           ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/30"
-                          : "bg-card text-muted-foreground border-border"
+                          : "bg-white dark:bg-[#131316] text-muted-foreground border-zinc-200/80 dark:border-zinc-800/80"
                       )}
                     >
                       {isPast ? (
@@ -334,7 +317,7 @@ export function GuilherminaModalContent({
                   </div>
 
                   <div className="flex flex-col text-left">
-                    <span className="text-[10px] font-mono font-medium text-muted-foreground uppercase leading-none">
+                    <span className="text-[11px] font-mono font-medium text-muted-foreground leading-none">
                       {agent.step}. {agent.name}
                     </span>
                     <span className="text-xs font-semibold text-foreground mt-0.5 tracking-tight leading-tight">
@@ -345,14 +328,14 @@ export function GuilherminaModalContent({
 
                 {/* Connector Line */}
                 {index < AGENTS.length - 1 && (
-                  <div className="flex-1 h-[2px] mx-1 bg-border/60 relative overflow-hidden rounded-full min-w-[20px]">
+                  <div className="flex-1 h-[2px] mx-1 bg-zinc-200/80 dark:bg-zinc-800 relative overflow-hidden rounded-full min-w-[20px]">
                     <div
                       className={cn(
                         "h-full transition-all duration-300",
                         index < currentAgentIndex || stage === "completed"
                           ? "w-full bg-emerald-500"
                           : index === currentAgentIndex && stage === "running"
-                          ? "w-1/2 bg-primary animate-pulse"
+                          ? "w-1/2 bg-indigo-500"
                           : "w-0"
                       )}
                     />
@@ -370,10 +353,10 @@ export function GuilherminaModalContent({
         {stage === "idle" && (
           <div className="flex flex-col gap-5 max-w-3xl mx-auto w-full pb-8">
             {/* Card Principal de Seleção de Data */}
-            <div className="rounded-xl border border-border bg-card p-5 space-y-4">
+            <div className="card-surface-elevated rounded-xl border border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-[#131316] shadow-xs p-5 space-y-4">
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2">
-                  <div className="w-8 h-8 rounded-lg bg-primary/10 text-primary flex items-center justify-center">
+                  <div className="w-8 h-8 rounded-lg bg-indigo-500/10 border border-indigo-500/20 text-indigo-600 dark:text-indigo-400 flex items-center justify-center">
                     <CalendarIcon className="w-4 h-4" />
                   </div>
                   <div>
@@ -385,7 +368,7 @@ export function GuilherminaModalContent({
                     </p>
                   </div>
                 </div>
-                <span className="text-xs font-mono font-medium text-muted-foreground bg-muted/60 px-2 py-0.5 rounded-md border border-border">
+                <span className="text-xs font-mono font-medium text-muted-foreground bg-zinc-50/70 dark:bg-[#18181b] px-2 py-0.5 rounded-md border border-zinc-200/80 dark:border-zinc-800/80">
                   Mercado Livre Ads
                 </span>
               </div>
@@ -394,28 +377,28 @@ export function GuilherminaModalContent({
               <div className="flex flex-col sm:flex-row items-center justify-between gap-3 pt-2">
                 {/* Date Navigator */}
                 <div className="flex items-center gap-1.5 w-full sm:w-auto">
-                  <button
+                  <BareButton
                     type="button"
                     onClick={() => setSelectedDate("2026-09-04")}
-                    className="h-8 w-8 rounded-lg flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-muted/60 border border-border bg-card transition-colors cursor-pointer"
+                    className="h-8 w-8 rounded-lg flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-zinc-100 dark:hover:bg-zinc-800 border border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-[#131316] transition-colors cursor-pointer"
                     title="Dia anterior"
                   >
                     <ChevronLeft className="w-4 h-4" />
-                  </button>
+                  </BareButton>
 
                   <Popover open={isCalendarOpen} onOpenChange={setIsCalendarOpen}>
                     <PopoverTrigger asChild>
-                      <button
+                      <BareButton
                         type="button"
-                        className="flex-1 sm:flex-none flex items-center justify-center gap-2 px-3 h-8 rounded-lg bg-muted/40 hover:bg-muted/70 border border-border transition-colors cursor-pointer"
+                        className="flex-1 sm:flex-none flex items-center justify-center gap-2 px-3 h-8 rounded-lg bg-zinc-50/70 dark:bg-[#18181b] hover:bg-zinc-100 dark:hover:bg-zinc-800 border border-zinc-200/80 dark:border-zinc-800/80 transition-colors cursor-pointer"
                       >
                         <CalendarIcon className="w-3.5 h-3.5 text-muted-foreground" />
                         <span className="text-xs font-mono font-semibold text-foreground tabular-nums">
                           {selectedDate.split("-").reverse().join("/")}
                         </span>
-                      </button>
+                      </BareButton>
                     </PopoverTrigger>
-                    <PopoverContent className="w-auto p-0 rounded-xl shadow-2xl border-border bg-card" align="start">
+                    <PopoverContent className="w-auto p-0 rounded-xl shadow-2xl border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-[#131316]" align="start">
                       <Calendar
                         mode="single"
                         selected={new Date(selectedDate + "T00:00:00")}
@@ -434,73 +417,67 @@ export function GuilherminaModalContent({
                     </PopoverContent>
                   </Popover>
 
-                  <button
+                  <BareButton
                     type="button"
                     onClick={() => setSelectedDate("2026-09-06")}
-                    className="h-8 w-8 rounded-lg flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-muted/60 border border-border bg-card transition-colors cursor-pointer"
+                    className="h-8 w-8 rounded-lg flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-zinc-100 dark:hover:bg-zinc-800 border border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-[#131316] transition-colors cursor-pointer"
                     title="Próximo dia"
                   >
                     <ChevronRight className="w-4 h-4" />
-                  </button>
+                  </BareButton>
                 </div>
 
                 {/* Chips de Atalhos Rápidos */}
                 <div className="flex items-center gap-1.5 w-full sm:w-auto">
-                  <button
+                  <Button
                     type="button"
+                    size="sm"
+                    variant={selectedDate === "2026-09-05" ? "default" : "outline"}
                     onClick={() => setSelectedDate("2026-09-05")}
-                    className={cn(
-                      "flex-1 sm:flex-none h-8 px-3 text-xs font-semibold rounded-lg transition-all cursor-pointer",
-                      selectedDate === "2026-09-05"
-                        ? "bg-foreground text-background font-semibold"
-                        : "bg-card border border-border text-muted-foreground hover:text-foreground hover:bg-muted/40"
-                    )}
+                    className="flex-1 sm:flex-none"
                   >
                     Ontem
-                  </button>
-                  <button
+                  </Button>
+                  <Button
                     type="button"
+                    size="sm"
+                    variant={selectedDate === "2026-09-04" ? "default" : "outline"}
                     onClick={() => setSelectedDate("2026-09-04")}
-                    className={cn(
-                      "flex-1 sm:flex-none h-8 px-3 text-xs font-semibold rounded-lg transition-all cursor-pointer",
-                      selectedDate === "2026-09-04"
-                        ? "bg-foreground text-background font-semibold"
-                        : "bg-card border border-border text-muted-foreground hover:text-foreground hover:bg-muted/40"
-                    )}
+                    className="flex-1 sm:flex-none"
                   >
                     Anteontem
-                  </button>
+                  </Button>
                 </div>
               </div>
 
-              <div className="p-3 bg-muted/30 rounded-lg border border-border/60 text-xs text-muted-foreground leading-relaxed">
+              <div className="p-3 bg-zinc-50/70 dark:bg-[#18181b] rounded-lg border border-zinc-200/80 dark:border-zinc-800/80 text-xs text-muted-foreground leading-relaxed">
                 A IA auditará dados de <strong className="text-foreground">ACOS, TACOS, margem líquida e carrinhos</strong> para 6 SKUs ativos, gerando lances calibrados e ações preventivas de corte de desperdício.
               </div>
             </div>
 
             {/* Prévia de Escopo em 3 Mini KPIs */}
             <div className="grid grid-cols-3 gap-3">
-              <div className="p-3 rounded-xl border border-border bg-card">
-                <span className="text-[10px] font-medium text-muted-foreground uppercase block">
+              <div className="card-surface-elevated p-3.5 rounded-xl border border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-[#131316] shadow-xs">
+                <span className="text-[11px] font-medium text-muted-foreground block">
                   SKUs Elegíveis
                 </span>
-                <span className="text-lg font-bold text-foreground font-display tabular-nums mt-0.5 block">
+                <span className="text-lg font-bold text-foreground font-mono tabular-nums mt-0.5 block">
                   6 produtos
                 </span>
               </div>
-              <div className="p-3 rounded-xl border border-border bg-card">
-                <span className="text-[10px] font-medium text-muted-foreground uppercase block">
+              <div className="card-surface-elevated p-3.5 rounded-xl border border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-[#131316] shadow-xs">
+                <span className="text-[11px] font-medium text-muted-foreground block">
                   Investimento Médio
                 </span>
-                <span className="text-lg font-bold text-foreground font-display tabular-nums mt-0.5 block">
+                <span className="text-lg font-bold text-foreground font-mono tabular-nums mt-0.5 block">
                   R$ 1.010,00
                 </span>
               </div>
-              <div className="p-3 rounded-xl border border-border bg-card">
-                <span className="text-[10px] font-medium text-muted-foreground uppercase block">
+              <div className="card-surface-elevated p-3.5 rounded-xl border border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-[#131316] shadow-xs">
+                <span className="text-[11px] font-medium text-muted-foreground block">
                   Meta de ACOS
                 </span>
-                <span className="text-lg font-bold text-emerald-600 dark:text-emerald-400 font-display tabular-nums mt-0.5 block">
+                <span className="text-lg font-bold text-emerald-600 dark:text-emerald-400 font-mono tabular-nums mt-0.5 block">
                   ≤ 10.0%
                 </span>
               </div>
@@ -511,9 +488,9 @@ export function GuilherminaModalContent({
         {/* ESTADO RUNNING: MONITOR DE EXECUÇÃO E LOGS */}
         {stage === "running" && (
           <div className="flex flex-col gap-4 flex-1">
-            <div className="flex items-center justify-between pb-2 border-b border-border">
+            <div className="flex items-center justify-between pb-2 border-b border-zinc-200/80 dark:border-zinc-800/80">
               <div className="flex items-center gap-2">
-                <span className="w-2 h-2 rounded-full bg-amber-500 animate-ping" />
+                <Spinner size="xs" variant="warning" />
                 <span className="text-xs font-semibold text-foreground">
                   {activeAgent.name} em processamento ({activeAgent.role})
                 </span>
@@ -526,7 +503,7 @@ export function GuilherminaModalContent({
             {/* Console de Logs */}
             <div
               ref={logContainerRef}
-              className="flex-1 min-h-[260px] p-4 rounded-xl border border-border bg-muted/20 font-mono text-xs flex flex-col gap-2.5 overflow-y-auto"
+              className="card-surface-elevated flex-1 min-h-[260px] p-4 rounded-xl border border-zinc-200/80 dark:border-zinc-800/80 bg-zinc-50/70 dark:bg-[#18181b] font-mono text-xs flex flex-col gap-2.5 overflow-y-auto"
             >
               {visibleLogs.map((log, index) => (
                 <div key={index} className="flex items-start gap-3 animate-in fade-in duration-200">
@@ -537,7 +514,7 @@ export function GuilherminaModalContent({
                     className={cn(
                       "w-1.5 h-1.5 rounded-full mt-1.5 shrink-0",
                       log.color === "blue" && "bg-blue-500",
-                      log.color === "purple" && "bg-purple-500",
+                      log.color === "purple" && "bg-indigo-500",
                       log.color === "amber" && "bg-amber-500",
                       log.color === "emerald" && "bg-emerald-500"
                     )}
@@ -549,8 +526,8 @@ export function GuilherminaModalContent({
                 </div>
               ))}
 
-              <div className="flex items-center gap-2 text-muted-foreground text-[11px] animate-pulse mt-1">
-                <span className="w-1.5 h-1.5 rounded-full bg-amber-500 shrink-0" />
+              <div className="flex items-center gap-2 text-muted-foreground text-[11px] mt-1">
+                <Spinner size="xs" variant="warning" />
                 <span>Processando etapa de {activeAgent.role.toLowerCase()}...</span>
               </div>
             </div>
@@ -562,35 +539,35 @@ export function GuilherminaModalContent({
           <div className="flex flex-col gap-4 flex-1">
             {/* Top KPIs executivos */}
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
-              <div className="p-3 rounded-xl border border-border bg-card">
-                <span className="text-[10px] font-medium text-muted-foreground uppercase">
+              <div className="card-surface-elevated p-3 rounded-xl border border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-[#131316] shadow-xs">
+                <span className="text-[11px] font-medium text-muted-foreground">
                   Investimento Auditado
                 </span>
-                <p className="text-base font-bold text-foreground font-display tabular-nums mt-0.5">
+                <p className="text-base font-bold text-foreground font-mono tabular-nums mt-0.5">
                   {formatCurrency(MOCK_REPORT_SUMMARY.totalSpend)}
                 </p>
-                <span className="text-[10px] text-muted-foreground font-mono">
+                <span className="text-[10px] text-muted-foreground font-mono tabular-nums">
                   {MOCK_REPORT_SUMMARY.totalOrders} pedidos gerados
                 </span>
               </div>
 
-              <div className="p-3 rounded-xl border border-border bg-card">
-                <span className="text-[10px] font-medium text-muted-foreground uppercase">
+              <div className="card-surface-elevated p-3 rounded-xl border border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-[#131316] shadow-xs">
+                <span className="text-[11px] font-medium text-muted-foreground">
                   ACOS Médio
                 </span>
-                <p className="text-base font-bold text-primary font-display tabular-nums mt-0.5">
+                <p className="text-base font-bold text-indigo-600 dark:text-indigo-400 font-mono tabular-nums mt-0.5">
                   {formatPct(MOCK_REPORT_SUMMARY.avgAcos)}
                 </p>
-                <span className="text-[10px] text-muted-foreground font-mono">
+                <span className="text-[10px] text-muted-foreground font-mono tabular-nums">
                   TACOS: {formatPct(MOCK_REPORT_SUMMARY.avgTacos)}
                 </span>
               </div>
 
-              <div className="p-3 rounded-xl border border-emerald-500/30 bg-emerald-500/5">
-                <span className="text-[10px] font-bold text-emerald-700 dark:text-emerald-400 uppercase">
+              <div className="p-3 rounded-xl border border-emerald-500/20 bg-emerald-500/5 dark:bg-emerald-500/10">
+                <span className="text-[11px] font-semibold text-emerald-700 dark:text-emerald-400">
                   Oportunidades de Escala
                 </span>
-                <p className="text-base font-bold text-emerald-600 dark:text-emerald-400 font-display tabular-nums mt-0.5">
+                <p className="text-base font-bold text-emerald-600 dark:text-emerald-400 font-mono tabular-nums mt-0.5">
                   2 produtos
                 </p>
                 <span className="text-[10px] text-emerald-600/80 dark:text-emerald-400/80 font-mono">
@@ -598,11 +575,11 @@ export function GuilherminaModalContent({
                 </span>
               </div>
 
-              <div className="p-3 rounded-xl border border-amber-500/30 bg-amber-500/5">
-                <span className="text-[10px] font-bold text-amber-700 dark:text-amber-400 uppercase">
+              <div className="p-3 rounded-xl border border-amber-500/20 bg-amber-500/5 dark:bg-amber-500/10">
+                <span className="text-[11px] font-semibold text-amber-700 dark:text-amber-400">
                   Cortes & Pausas
                 </span>
-                <p className="text-base font-bold text-amber-600 dark:text-amber-400 font-display tabular-nums mt-0.5">
+                <p className="text-base font-bold text-amber-600 dark:text-amber-400 font-mono tabular-nums mt-0.5">
                   2 produtos
                 </p>
                 <span className="text-[10px] text-amber-600/80 dark:text-amber-400/80 font-mono">
@@ -612,50 +589,22 @@ export function GuilherminaModalContent({
             </div>
 
             {/* Segmented Tabs */}
-            <div className="flex items-center justify-between border-b border-border pt-1">
-              <div className="flex items-center gap-4 text-xs">
-                <button
-                  type="button"
-                  onClick={() => setActiveTab("suggestions")}
-                  className={cn(
-                    "pb-2 font-semibold border-b-2 transition-colors cursor-pointer",
-                    activeTab === "suggestions"
-                      ? "border-primary text-foreground"
-                      : "border-transparent text-muted-foreground hover:text-foreground"
-                  )}
-                >
-                  Sugestões de Ação ({filteredRecommendations.length})
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setActiveTab("summary")}
-                  className={cn(
-                    "pb-2 font-semibold border-b-2 transition-colors cursor-pointer",
-                    activeTab === "summary"
-                      ? "border-primary text-foreground"
-                      : "border-transparent text-muted-foreground hover:text-foreground"
-                  )}
-                >
-                  Diagnóstico Executivo
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setActiveTab("logs")}
-                  className={cn(
-                    "pb-2 font-semibold border-b-2 transition-colors cursor-pointer",
-                    activeTab === "logs"
-                      ? "border-primary text-foreground"
-                      : "border-transparent text-muted-foreground hover:text-foreground"
-                  )}
-                >
-                  Logs de Auditoria ({MOCK_AGENT_LOGS.length})
-                </button>
-              </div>
-
-              <span className="text-[11px] font-mono text-muted-foreground pb-2">
-                Concluído em 6.8s
-              </span>
-            </div>
+            <UnderlineTabs
+              layoutId="guilhermina-sandbox-tabs"
+              activeTab={activeTab}
+              onTabChange={(id) => setActiveTab(id as "suggestions" | "summary" | "logs")}
+              className="mb-1"
+              tabs={[
+                { id: "suggestions", label: `Sugestões de Ação (${filteredRecommendations.length})` },
+                { id: "summary", label: "Diagnóstico Executivo" },
+                { id: "logs", label: `Logs de Auditoria (${MOCK_AGENT_LOGS.length})` },
+              ]}
+              actions={
+                <span className="text-[11px] font-mono tabular-nums text-muted-foreground pb-2">
+                  Concluído em 6.8s
+                </span>
+              }
+            />
 
             {/* Tab 1: Sugestões */}
             {activeTab === "suggestions" && (
@@ -663,37 +612,31 @@ export function GuilherminaModalContent({
                 {/* Search & Filter bar */}
                 <div className="flex items-center justify-between gap-2">
                   <div className="flex items-center gap-2 flex-1 max-w-sm">
-                    <div className="relative flex-1">
-                      <Search className="w-3.5 h-3.5 absolute left-2.5 top-2.5 text-muted-foreground" />
-                      <input
-                        type="text"
-                        placeholder="Buscar por produto ou SKU..."
-                        value={searchFilter}
-                        onChange={(e) => setSearchFilter(e.target.value)}
-                        className="h-8 pl-8 pr-3 text-xs w-full rounded-lg border border-border bg-card text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-primary"
-                      />
-                    </div>
+                    <SearchInput
+                      size="sm"
+                      placeholder="Buscar por produto ou SKU..."
+                      value={searchFilter}
+                      onChange={(e) => setSearchFilter(e.target.value)}
+                      onClear={() => setSearchFilter("")}
+                    />
 
                     <DropdownMenu>
                       <DropdownMenuTrigger asChild>
                         <Button
                           variant="outline"
                           size="sm"
-                          className="h-8 gap-1.5 px-3 text-xs font-medium bg-card border-border hover:bg-muted/50 rounded-lg cursor-pointer"
+                          className="gap-1.5"
                         >
                           <span>{decisionFilter === "all" ? "Todas Ações" : decisionFilter}</span>
                           <ChevronDown className="w-3.5 h-3.5 opacity-60" />
                         </Button>
                       </DropdownMenuTrigger>
-                      <DropdownMenuContent align="start" className="w-36 p-1 bg-card border-border rounded-lg shadow-xl">
+                      <DropdownMenuContent align="start" className="w-40 shadow-xl">
                         {["all", "Escalar", "Aumentar", "Manter", "Reduzir", "Pausar"].map((opt) => (
                           <DropdownMenuItem
                             key={opt}
+                            selected={decisionFilter === opt}
                             onClick={() => setDecisionFilter(opt)}
-                            className={cn(
-                              "text-xs cursor-pointer rounded-md",
-                              decisionFilter === opt && "bg-muted font-semibold text-primary"
-                            )}
                           >
                             {opt === "all" ? "Todas Ações" : opt}
                           </DropdownMenuItem>
@@ -708,14 +651,14 @@ export function GuilherminaModalContent({
                   {filteredRecommendations.map((rec) => (
                     <div
                       key={rec.id}
-                      className="p-3.5 rounded-xl border border-border bg-card hover:border-primary/40 transition-colors flex flex-col gap-2"
+                      className="card-surface-elevated p-3.5 rounded-xl border border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-[#131316] hover:border-indigo-500/30 transition-colors flex flex-col gap-2 shadow-xs"
                     >
                       {/* Top Row: Produto, SKU, Decisão Atual -> Sugerida */}
                       <div className="flex items-start justify-between gap-3">
                         <div className="flex items-center gap-2 min-w-0">
-                          <span className={cn("w-2 h-2 rounded-full shrink-0", getStatusDot(rec.status))} />
+                          <StatusDot variant={getStatusDotVariant(rec.status)} size="sm" ping={false} pulse={false} />
                           <div className="truncate">
-                            <span className="text-xs font-bold text-foreground truncate block">
+                            <span className="text-xs font-semibold text-foreground truncate block">
                               {rec.name}
                             </span>
                             <span className="text-[10px] font-mono text-muted-foreground">
@@ -739,16 +682,16 @@ export function GuilherminaModalContent({
                       <p className="text-xs text-muted-foreground leading-relaxed">
                         {rec.leitura}
                       </p>
-                      <div className="p-2 rounded-lg bg-muted/30 border border-border/60 text-xs text-foreground/90 flex items-start gap-1.5">
-                        <span className="font-bold text-foreground shrink-0">Ação Recomendada:</span>
+                      <div className="p-2.5 rounded-lg bg-zinc-50/70 dark:bg-[#18181b] border border-zinc-200/80 dark:border-zinc-800/80 text-xs text-foreground/90 flex items-start gap-1.5">
+                        <span className="font-semibold text-foreground shrink-0">Ação Recomendada:</span>
                         <span>{rec.reason}</span>
                       </div>
 
                       {/* Métricas Tabulares */}
-                      <div className="flex items-center gap-4 pt-1 text-[11px] font-mono text-muted-foreground border-t border-border/40">
+                      <div className="flex items-center gap-4 pt-1.5 text-[11px] font-mono tabular-nums text-muted-foreground border-t border-zinc-200/60 dark:border-zinc-800/60">
                         <span>Gasto: <strong className="text-foreground">{formatCurrency(rec.spend)}</strong></span>
                         <span>Pedidos: <strong className="text-foreground">{rec.orders}</strong></span>
-                        <span>ACOS: <strong className="text-primary">{formatPct(rec.acos)}</strong></span>
+                        <span>ACOS: <strong className="text-indigo-600 dark:text-indigo-400">{formatPct(rec.acos)}</strong></span>
                         <span>TACOS: <strong className="text-emerald-600 dark:text-emerald-400">{formatPct(rec.tacos)}</strong></span>
                         <span>Receita: <strong className="text-foreground">{formatCurrency(rec.revenue)}</strong></span>
                       </div>
@@ -760,11 +703,11 @@ export function GuilherminaModalContent({
 
             {/* Tab 2: Diagnóstico Executivo */}
             {activeTab === "summary" && (
-              <div className="flex flex-col gap-4 p-4 rounded-xl border border-border bg-card">
-                <div className="p-4 rounded-xl border border-amber-500/30 bg-amber-500/10 flex items-start gap-3">
+              <div className="card-surface-elevated flex flex-col gap-4 p-4 rounded-xl border border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-[#131316] shadow-xs">
+                <div className="p-4 rounded-xl border border-amber-500/25 bg-amber-500/10 flex items-start gap-3">
                   <AlertTriangle className="w-5 h-5 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
                   <div>
-                    <h4 className="text-xs font-bold text-amber-800 dark:text-amber-300 uppercase tracking-wider">
+                    <h4 className="text-xs font-semibold text-amber-800 dark:text-amber-300">
                       Status da Conta: Atenção a Desperdícios
                     </h4>
                     <p className="text-xs text-foreground/90 mt-1 leading-relaxed">
@@ -774,17 +717,17 @@ export function GuilherminaModalContent({
                 </div>
 
                 <div className="grid grid-cols-3 gap-3 text-center">
-                  <div className="p-3 rounded-lg border border-border bg-muted/20">
-                    <span className="text-[10px] font-semibold text-muted-foreground uppercase">Produtos Auditados</span>
-                    <p className="text-lg font-bold text-foreground font-display mt-0.5">6</p>
+                  <div className="p-3 rounded-lg border border-zinc-200/80 dark:border-zinc-800/80 bg-zinc-50/70 dark:bg-[#18181b]">
+                    <span className="text-[11px] font-medium text-muted-foreground">Produtos Auditados</span>
+                    <p className="text-lg font-bold text-foreground font-mono tabular-nums mt-0.5">6</p>
                   </div>
-                  <div className="p-3 rounded-lg border border-border bg-muted/20">
-                    <span className="text-[10px] font-semibold text-emerald-600 dark:text-emerald-400 uppercase">Aceleração de Lances</span>
-                    <p className="text-lg font-bold text-emerald-600 dark:text-emerald-400 font-display mt-0.5">2</p>
+                  <div className="p-3 rounded-lg border border-zinc-200/80 dark:border-zinc-800/80 bg-zinc-50/70 dark:bg-[#18181b]">
+                    <span className="text-[11px] font-medium text-emerald-600 dark:text-emerald-400">Aceleração de Lances</span>
+                    <p className="text-lg font-bold text-emerald-600 dark:text-emerald-400 font-mono tabular-nums mt-0.5">2</p>
                   </div>
-                  <div className="p-3 rounded-lg border border-border bg-muted/20">
-                    <span className="text-[10px] font-semibold text-rose-600 dark:text-rose-400 uppercase">Cortes Preventivos</span>
-                    <p className="text-lg font-bold text-rose-600 dark:text-rose-400 font-display mt-0.5">2</p>
+                  <div className="p-3 rounded-lg border border-zinc-200/80 dark:border-zinc-800/80 bg-zinc-50/70 dark:bg-[#18181b]">
+                    <span className="text-[11px] font-medium text-rose-600 dark:text-rose-400">Cortes Preventivos</span>
+                    <p className="text-lg font-bold text-rose-600 dark:text-rose-400 font-mono tabular-nums mt-0.5">2</p>
                   </div>
                 </div>
               </div>
@@ -792,7 +735,7 @@ export function GuilherminaModalContent({
 
             {/* Tab 3: Logs */}
             {activeTab === "logs" && (
-              <div className="p-4 rounded-xl border border-border bg-muted/20 font-mono text-xs flex flex-col gap-2.5 max-h-[350px] overflow-y-auto">
+              <div className="card-surface-elevated p-4 rounded-xl border border-zinc-200/80 dark:border-zinc-800/80 bg-zinc-50/70 dark:bg-[#18181b] font-mono text-xs flex flex-col gap-2.5 max-h-[350px] overflow-y-auto">
                 {MOCK_AGENT_LOGS.map((log, index) => (
                   <div key={index} className="flex items-start gap-3">
                     <span className="text-muted-foreground text-[11px] shrink-0 tabular-nums">
@@ -802,7 +745,7 @@ export function GuilherminaModalContent({
                       className={cn(
                         "w-1.5 h-1.5 rounded-full mt-1.5 shrink-0",
                         log.color === "blue" && "bg-blue-500",
-                        log.color === "purple" && "bg-purple-500",
+                        log.color === "purple" && "bg-indigo-500",
                         log.color === "amber" && "bg-amber-500",
                         log.color === "emerald" && "bg-emerald-500"
                       )}
@@ -819,16 +762,16 @@ export function GuilherminaModalContent({
       </div>
 
       {/* ── 4. RODAPÉ FIXO DE AÇÕES PADRONIZADO ── */}
-      <div className="px-6 py-3.5 border-t border-border bg-muted/20 flex items-center justify-between shrink-0">
+      <div className="px-6 py-3.5 border-t border-zinc-200/80 dark:border-zinc-800/80 bg-zinc-50/70 dark:bg-[#18181b] flex items-center justify-between shrink-0">
         {/* Status Text à Esquerda */}
         <div className="flex items-center gap-2 text-xs">
           {stage === "idle" ? (
             <span className="text-muted-foreground">
-              Data selecionada: <strong className="text-foreground font-semibold">{selectedDate.split("-").reverse().join("/")}</strong>
+              Data selecionada: <strong className="text-foreground font-mono tabular-nums font-semibold">{selectedDate.split("-").reverse().join("/")}</strong>
             </span>
           ) : stage === "running" ? (
             <div className="flex items-center gap-1.5 text-amber-600 dark:text-amber-400 font-medium">
-              <span className="w-1.5 h-1.5 rounded-full bg-amber-500 animate-ping" />
+              <Spinner size="xs" variant="warning" />
               <span>Etapa {activeAgent.step}: {activeAgent.name} em execução...</span>
             </div>
           ) : stage === "completed" ? (
@@ -844,10 +787,11 @@ export function GuilherminaModalContent({
           {stage === "idle" && (
             <Button
               size="sm"
+              variant="default"
               onClick={runSimulatedAnalysis}
-              className="h-8 gap-1.5 px-3.5 text-xs font-semibold bg-foreground hover:bg-foreground/90 text-background rounded-lg cursor-pointer"
+              className="gap-1.5"
             >
-              <Sparkles className="w-3.5 h-3.5" />
+              <Activity className="w-3.5 h-3.5" />
               Iniciar Análise
             </Button>
           )}
@@ -857,9 +801,9 @@ export function GuilherminaModalContent({
               size="sm"
               variant="outline"
               disabled
-              className="h-8 gap-1.5 px-3 text-xs font-medium text-muted-foreground rounded-lg"
+              className="gap-1.5"
             >
-              <span className="w-1.5 h-1.5 rounded-full bg-amber-500 animate-ping" />
+              <Spinner size="xs" variant="warning" />
               Processando...
             </Button>
           )}
@@ -870,7 +814,7 @@ export function GuilherminaModalContent({
                 size="sm"
                 variant="outline"
                 onClick={() => setStage("idle")}
-                className="h-8 gap-1.5 px-3 text-xs font-medium bg-card border-border hover:bg-muted/50 rounded-lg cursor-pointer"
+                className="gap-1.5"
               >
                 <RotateCcw className="w-3.5 h-3.5" />
                 Nova Análise
@@ -914,7 +858,7 @@ export function GuilherminaModalContent({
                     toast.error("Erro ao gerar PDF.", { id: toastId });
                   }
                 }}
-                className="h-8 gap-1.5 px-3 text-xs font-medium bg-card border-border hover:bg-muted/50 rounded-lg cursor-pointer"
+                className="gap-1.5"
               >
                 <FileText className="w-3.5 h-3.5" />
                 Baixar PDF
@@ -922,8 +866,9 @@ export function GuilherminaModalContent({
 
               <Button
                 size="sm"
+                variant="default"
                 onClick={onClose}
-                className="h-8 gap-1.5 px-3.5 text-xs font-semibold bg-foreground hover:bg-foreground/90 text-background rounded-lg cursor-pointer"
+                className="gap-1.5"
               >
                 <Check className="w-3.5 h-3.5" />
                 Aplicar Decisões

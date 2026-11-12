@@ -29,9 +29,10 @@ import { VariationCollaborative } from './components/VariationCollaborative';
 import { VariationAppleMessenger } from './components/VariationAppleMessenger';
 import { VariationSlateDark } from './components/VariationSlateDark';
 import { VariationWarmPaper } from './components/VariationWarmPaper';
-import { Button } from '@/components/ui/button';
+import { BareButton, Button } from "@/components/ui/button";
 import { Badge } from '@/components/ui/badge';
 import { cn } from '@/lib/utils';
+import { SegmentedControl } from '@/components/ui/segmented-control';
 import { toast } from 'sonner';
 
 type ActiveViewMode = 'v1' | 'v2' | 'v3' | 'v4' | 'v5' | 'v6' | 'split';
@@ -182,7 +183,7 @@ export default function ChatSandboxPage() {
                         </div>
                         <div>
                             <div className="flex items-center gap-2">
-                                <h1 className="text-sm font-bold tracking-tight text-foreground">
+                                <h1 className="text-sm font-semibold tracking-tight text-foreground">
                                     6 Variações de Design · Chat & Diário da Operação
                                 </h1>
                                 <Badge variant="secondary" className="text-[10px] font-mono">
@@ -197,134 +198,39 @@ export default function ChatSandboxPage() {
 
                     {/* View Switcher & Actions */}
                     <div className="flex flex-wrap items-center gap-2">
-                        {/* Variation Switcher Tabs */}
-                        <div className="inline-flex rounded-lg border border-border bg-muted/60 p-0.5 text-xs font-medium overflow-x-auto max-w-full">
-                            <button
-                                onClick={() => setViewMode('v1')}
-                                className={cn(
-                                    "px-2.5 py-1.5 rounded-md transition-all cursor-pointer whitespace-nowrap",
-                                    viewMode === 'v1'
-                                        ? "bg-background text-foreground shadow-xs font-semibold"
-                                        : "text-muted-foreground hover:text-foreground"
-                                )}
-                            >
-                                V1 · Balões
-                            </button>
-
-                            <button
-                                onClick={() => setViewMode('v2')}
-                                className={cn(
-                                    "px-2.5 py-1.5 rounded-md transition-all cursor-pointer whitespace-nowrap",
-                                    viewMode === 'v2'
-                                        ? "bg-background text-foreground shadow-xs font-semibold"
-                                        : "text-muted-foreground hover:text-foreground"
-                                )}
-                            >
-                                V2 · Linear (Sem Balão)
-                            </button>
-
-                            <button
-                                onClick={() => setViewMode('v3')}
-                                className={cn(
-                                    "px-2.5 py-1.5 rounded-md transition-all cursor-pointer whitespace-nowrap",
-                                    viewMode === 'v3'
-                                        ? "bg-background text-foreground shadow-xs font-semibold"
-                                        : "text-muted-foreground hover:text-foreground"
-                                )}
-                            >
-                                V3 · Bento Cards
-                            </button>
-
-                            <button
-                                onClick={() => setViewMode('v4')}
-                                className={cn(
-                                    "px-2.5 py-1.5 rounded-md transition-all cursor-pointer whitespace-nowrap font-medium text-blue-600 dark:text-blue-400",
-                                    viewMode === 'v4'
-                                        ? "bg-background text-foreground shadow-xs font-semibold"
-                                        : "hover:text-foreground"
-                                )}
-                            >
-                                V4 · Apple Pro
-                            </button>
-
-                            <button
-                                onClick={() => setViewMode('v5')}
-                                className={cn(
-                                    "px-2.5 py-1.5 rounded-md transition-all cursor-pointer whitespace-nowrap font-medium text-emerald-600 dark:text-emerald-400",
-                                    viewMode === 'v5'
-                                        ? "bg-background text-foreground shadow-xs font-semibold"
-                                        : "hover:text-foreground"
-                                )}
-                            >
-                                V5 · FinTech Dark
-                            </button>
-
-                            <button
-                                onClick={() => setViewMode('v6')}
-                                className={cn(
-                                    "px-2.5 py-1.5 rounded-md transition-all cursor-pointer whitespace-nowrap font-medium text-amber-700 dark:text-amber-400",
-                                    viewMode === 'v6'
-                                        ? "bg-background text-foreground shadow-xs font-semibold"
-                                        : "hover:text-foreground"
-                                )}
-                            >
-                                V6 · Warm Paper
-                            </button>
-
-                            <button
-                                onClick={() => setViewMode('split')}
-                                className={cn(
-                                    "px-2.5 py-1.5 rounded-md transition-all cursor-pointer whitespace-nowrap flex items-center gap-1",
-                                    viewMode === 'split'
-                                        ? "bg-background text-foreground shadow-xs font-semibold"
-                                        : "text-muted-foreground hover:text-foreground"
-                                )}
-                            >
-                                <Columns3 className="h-3 w-3" />
-                                <span>Comparar Lado a Lado</span>
-                            </button>
+                        {/* Variation Switcher */}
+                        <div className="min-w-0 max-w-full overflow-x-auto">
+                            <SegmentedControl<ActiveViewMode>
+                                size="sm"
+                                aria-label="Variações de interface"
+                                value={viewMode}
+                                onChange={setViewMode}
+                                items={[
+                                    { id: 'v1', label: 'V1 · Balões' },
+                                    { id: 'v2', label: 'V2 · Linear (Sem Balão)' },
+                                    { id: 'v3', label: 'V3 · Bento Cards' },
+                                    { id: 'v4', label: 'V4 · Apple Pro', inactiveClassName: 'text-blue-600 dark:text-blue-400' },
+                                    { id: 'v5', label: 'V5 · FinTech Dark', inactiveClassName: 'text-emerald-600 dark:text-emerald-400' },
+                                    { id: 'v6', label: 'V6 · Warm Paper', inactiveClassName: 'text-amber-700 dark:text-amber-400' },
+                                    { id: 'split', label: 'Comparar Lado a Lado', icon: Columns3 },
+                                ]}
+                            />
                         </div>
 
                         {/* Width Size Switcher */}
                         {viewMode !== 'split' && (
-                            <div className="hidden sm:inline-flex rounded-lg border border-border bg-muted/60 p-0.5 text-xs font-medium">
-                                <button
-                                    onClick={() => setWidthMode('sidebar')}
-                                    className={cn(
-                                        "px-2.5 py-1.5 rounded-md transition-colors cursor-pointer",
-                                        widthMode === 'sidebar'
-                                            ? "bg-background text-foreground shadow-xs font-semibold"
-                                            : "text-muted-foreground hover:text-foreground"
-                                    )}
-                                    title="Exata largura do painel lateral atual (380px)"
-                                >
-                                    Sidebar (380px)
-                                </button>
-                                <button
-                                    onClick={() => setWidthMode('medium')}
-                                    className={cn(
-                                        "px-2.5 py-1.5 rounded-md transition-colors cursor-pointer",
-                                        widthMode === 'medium'
-                                            ? "bg-background text-foreground shadow-xs font-semibold"
-                                            : "text-muted-foreground hover:text-foreground"
-                                    )}
-                                    title="Largura média (600px)"
-                                >
-                                    Médio (600px)
-                                </button>
-                                <button
-                                    onClick={() => setWidthMode('full')}
-                                    className={cn(
-                                        "px-2.5 py-1.5 rounded-md transition-colors cursor-pointer",
-                                        widthMode === 'full'
-                                            ? "bg-background text-foreground shadow-xs font-semibold"
-                                            : "text-muted-foreground hover:text-foreground"
-                                    )}
-                                    title="Largura total (100%)"
-                                >
-                                    100%
-                                </button>
-                            </div>
+                            <SegmentedControl<ContainerWidthMode>
+                                size="sm"
+                                aria-label="Largura do painel de conversa"
+                                value={widthMode}
+                                onChange={setWidthMode}
+                                className="hidden sm:inline-flex"
+                                items={[
+                                    { id: 'sidebar', label: 'Sidebar (380px)', title: 'Exata largura do painel lateral atual (380px)' },
+                                    { id: 'medium', label: 'Médio (600px)', title: 'Largura média (600px)' },
+                                    { id: 'full', label: '100%', title: 'Largura total (100%)' },
+                                ]}
+                            />
                         )}
 
                         <Button
@@ -345,34 +251,34 @@ export default function ChatSandboxPage() {
                         <span className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground mr-1">
                             Injetar Eventos:
                         </span>
-                        <button
+                        <BareButton
                             onClick={() => handleSimulateRealEvent('phase')}
                             className="inline-flex items-center gap-1 rounded-lg border border-border bg-card px-2.5 py-1 font-medium hover:bg-muted transition-colors cursor-pointer text-xs"
                         >
                             <TrendingUp className="h-3.5 w-3.5 text-blue-500" />
                             <span>Avanço de Fase</span>
-                        </button>
-                        <button
+                        </BareButton>
+                        <BareButton
                             onClick={() => handleSimulateRealEvent('approval')}
                             className="inline-flex items-center gap-1 rounded-lg border border-border bg-card px-2.5 py-1 font-medium hover:bg-muted transition-colors cursor-pointer text-xs"
                         >
                             <CheckCircle2 className="h-3.5 w-3.5 text-emerald-500" />
                             <span>Aprovação da Diretoria</span>
-                        </button>
-                        <button
+                        </BareButton>
+                        <BareButton
                             onClick={() => handleSimulateRealEvent('document')}
                             className="inline-flex items-center gap-1 rounded-lg border border-border bg-card px-2.5 py-1 font-medium hover:bg-muted transition-colors cursor-pointer text-xs"
                         >
                             <FileText className="h-3.5 w-3.5 text-purple-500" />
                             <span>Anexo de Fatura (CI)</span>
-                        </button>
-                        <button
+                        </BareButton>
+                        <BareButton
                             onClick={() => handleSimulateRealEvent('mention')}
                             className="inline-flex items-center gap-1 rounded-lg border border-border bg-card px-2.5 py-1 font-medium hover:bg-muted transition-colors cursor-pointer text-xs"
                         >
                             <MessageSquare className="h-3.5 w-3.5 text-amber-500" />
                             <span>Mensagem da Camila</span>
-                        </button>
+                        </BareButton>
                     </div>
 
                     <div className="text-[11px] text-muted-foreground shrink-0 pl-2">
@@ -387,7 +293,7 @@ export default function ChatSandboxPage() {
                 {viewMode !== 'split' && (
                     <div className="flex-1 flex flex-col items-center justify-start">
                         {/* Variation Description Card */}
-                        <div className="w-full max-w-3xl mb-4 p-3.5 rounded-xl border border-border bg-card shadow-2xs flex items-center justify-between gap-4">
+                        <div className="card-surface-elevated w-full max-w-3xl mb-4 p-3.5 rounded-xl border border-border bg-card shadow-2xs flex items-center justify-between gap-4">
                             <div className="flex items-center gap-3 min-w-0">
                                 <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-muted text-foreground">
                                     {viewMode === 'v1' && <MessageSquare className="h-5 w-5 text-blue-500" />}
@@ -398,7 +304,7 @@ export default function ChatSandboxPage() {
                                     {viewMode === 'v6' && <Sun className="h-5 w-5 text-amber-500" />}
                                 </div>
                                 <div>
-                                    <h2 className="text-xs font-bold text-foreground">
+                                    <h2 className="text-xs font-semibold tracking-tight text-foreground">
                                         {viewMode === 'v1' && 'Variação 1: Balões Modernos (Fundo Cinza #f0f2f5 vs Balões Brancos e Azuis)'}
                                         {viewMode === 'v2' && 'Variação 2: Linear Editorial (Totalmente sem Balões, Trilha Contínua)'}
                                         {viewMode === 'v3' && 'Variação 3: Bento Cards (Cards Operacionais Estruturados com Bordas)'}

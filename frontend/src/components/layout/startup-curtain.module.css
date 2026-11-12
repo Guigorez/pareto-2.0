@@ -1,0 +1,135 @@
+.frame {
+  --curtain-dock-width: var(--curtain-sidebar-width);
+  min-height: 100dvh;
+}
+
+.curtain {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  overflow: hidden;
+  background: var(--sidebar);
+  color: var(--foreground);
+  clip-path: inset(0);
+}
+
+.brand {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: max-content;
+  transform: translate(-50%, -50%);
+  transform-origin: top left;
+}
+
+.mark {
+  flex-shrink: 0;
+}
+
+:global(.dark) .mark {
+  filter: brightness(0) invert(1);
+}
+
+.wordmark {
+  font-size: 36px;
+  font-weight: 650;
+  line-height: 44px;
+  letter-spacing: -0.035em;
+}
+
+.status {
+  position: absolute;
+  top: calc(50% + 40px);
+  left: 0;
+  width: 100%;
+  margin: 0;
+  color: var(--muted-foreground);
+  font-size: 12px;
+  line-height: 20px;
+  text-align: center;
+}
+
+.curtain[data-ready="true"] {
+  animation: curtain-open 760ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.curtain[data-ready="true"] .brand {
+  animation: brand-dock 760ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.curtain[data-ready="true"] .wordmark {
+  animation: wordmark-out 260ms ease-out both;
+}
+
+.curtain[data-ready="true"] .status {
+  animation: status-out 120ms ease-out both;
+}
+
+@keyframes curtain-open {
+  0% {
+    clip-path: inset(0);
+    opacity: 1;
+  }
+  86% {
+    clip-path: inset(0 calc(100% - var(--curtain-dock-width)) 0 0);
+    opacity: 1;
+  }
+  100% {
+    clip-path: inset(0 calc(100% - var(--curtain-dock-width)) 0 0);
+    opacity: 0;
+  }
+}
+
+@keyframes brand-dock {
+  0% {
+    transform: translate(-50%, -50%);
+    opacity: 1;
+  }
+  70% {
+    transform: translate(calc(-50vw + 16px), calc(-50dvh + var(--curtain-brand-top))) scale(var(--curtain-brand-scale));
+    opacity: 1;
+  }
+  100% {
+    transform: translate(calc(-50vw + 16px), calc(-50dvh + var(--curtain-brand-top))) scale(var(--curtain-brand-scale));
+    opacity: 0;
+  }
+}
+
+@keyframes wordmark-out {
+  to { opacity: 0; }
+}
+
+@keyframes status-out {
+  to { opacity: 0; }
+}
+
+@keyframes curtain-fade {
+  to { opacity: 0; }
+}
+
+@media (width < 48rem) {
+  .frame {
+    /* Mobile navigation is a drawer; leave no rail over the page. */
+    --curtain-dock-width: 0px;
+  }
+
+  .curtain[data-ready="true"] .brand {
+    animation-name: curtain-fade;
+    animation-duration: 180ms;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .curtain[data-ready="true"] {
+    animation: curtain-fade 140ms ease-out both;
+  }
+
+  .curtain[data-ready="true"] .brand,
+  .curtain[data-ready="true"] .wordmark,
+  .curtain[data-ready="true"] .status {
+    animation: none;
+  }
+}

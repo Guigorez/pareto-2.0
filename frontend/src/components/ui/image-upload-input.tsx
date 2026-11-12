@@ -2,7 +2,8 @@
 
 import React, { useState, useRef } from "react";
 import { Upload, Link as LinkIcon, X, Loader2, Image as ImageIcon, Check } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { BareButton, Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { resolveImageUrl, cn } from "@/lib/utils";
@@ -150,18 +151,18 @@ export function ImageUploadInput({
     <div className={cn("space-y-1.5", className)} onPaste={handlePaste}>
       <div className="flex items-center justify-between">
         {label && <Label className="text-xs font-semibold text-foreground">{label}</Label>}
-        <button
+        <BareButton
           type="button"
           onClick={() => setShowUrlInput(!showUrlInput)}
           className="text-[11px] text-primary hover:underline flex items-center gap-1 cursor-pointer font-medium"
         >
           <LinkIcon className="w-3 h-3" />
           {showUrlInput ? "Ocultar campo de link" : "Colar link URL"}
-        </button>
+        </BareButton>
       </div>
 
       {/* Hidden file input */}
-      <input
+      <Input
         ref={fileInputRef}
         type="file"
         accept="image/png,image/jpeg,image/webp,image/svg+xml,image/gif,image/avif"
@@ -217,9 +218,9 @@ export function ImageUploadInput({
                 <span className="text-xs font-semibold text-foreground truncate">
                   {value.startsWith("data:") ? "Imagem incorporada (Base64)" : value.split("/").pop()}
                 </span>
-                <span className="text-[10px] text-emerald-600 dark:text-emerald-400 font-bold bg-emerald-500/10 px-1.5 py-0.2 rounded">
+                <Badge variant="success" size="xs">
                   Carregada
-                </span>
+                </Badge>
               </div>
               <p className="text-[10px] text-muted-foreground truncate font-mono">
                 {value.length > 50 ? `${value.slice(0, 50)}...` : value}
@@ -274,7 +275,7 @@ export function ImageUploadInput({
                   {isUploading ? "Enviando imagem..." : "Arraste uma foto ou clique para escolher"}
                 </p>
                 <p className="text-[10px] text-muted-foreground">
-                  PNG, JPG, WEBP até 10MB • Aceita colar com <kbd className="px-1 py-0.2 bg-muted rounded font-mono text-[9px]">Ctrl+V</kbd>
+                  PNG, JPG, WEBP até 10MB • Aceita colar com <kbd className="px-1 py-0.5 bg-muted rounded font-mono text-[10px]">Ctrl+V</kbd>
                 </p>
               </div>
             </div>

@@ -18,7 +18,7 @@ export function GuilherminaDialogModal({
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
-        className="max-w-4xl sm:max-w-4xl w-full p-0 bg-card border border-border rounded-2xl shadow-2xl overflow-hidden flex flex-col h-[85vh] max-h-[85vh]"
+        className="max-w-4xl sm:max-w-4xl w-full p-0 bg-white dark:bg-[#131316] border border-zinc-200/80 dark:border-zinc-800/80 rounded-2xl shadow-2xl overflow-hidden flex flex-col h-[85vh] max-h-[85vh]"
         showCloseButton={false}
       >
         <DialogTitle className="sr-only">Guilhermina IA - Auditoria de Ads (Modal Centralizado)</DialogTitle>

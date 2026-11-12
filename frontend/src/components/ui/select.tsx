@@ -41,8 +41,8 @@ function SelectTrigger({
       data-size={size}
       asChild={asChild}
       className={cn(
-        "border-border data-[placeholder]:text-muted-foreground [&_svg:not([class*='text-'])]:text-muted-foreground/60 focus-visible:border-ring focus-visible:ring-1 focus-visible:ring-ring/30 aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 aria-invalid:border-destructive flex w-fit min-w-0 items-center justify-between gap-1.5 rounded-lg border bg-card px-3 py-2 text-xs text-foreground transition-colors outline-none disabled:cursor-not-allowed disabled:opacity-50 *:data-[slot=select-value]:line-clamp-1 *:data-[slot=select-value]:flex *:data-[slot=select-value]:min-w-0 *:data-[slot=select-value]:items-center *:data-[slot=select-value]:gap-1.5 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-3.5",
-        size === "sm" ? "h-8 min-h-8" : "h-9 min-h-9 max-sm:h-11 max-sm:min-h-11",
+        "border-border bg-card text-foreground shadow-none data-[placeholder]:text-muted-foreground [&_svg:not([class*='text-'])]:text-muted-foreground data-[state=open]:bg-muted/40 focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/20 aria-invalid:ring-destructive/20 aria-invalid:border-destructive flex w-fit min-w-0 items-center justify-between gap-1.5 rounded-lg border px-3 py-2 text-xs transition-colors outline-none disabled:cursor-not-allowed disabled:opacity-50 *:data-[slot=select-value]:line-clamp-1 *:data-[slot=select-value]:flex *:data-[slot=select-value]:min-w-0 *:data-[slot=select-value]:items-center *:data-[slot=select-value]:gap-1.5 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-3.5",
+        size === "sm" ? "h-8 min-h-8" : "h-10 min-h-10 max-sm:h-11 max-sm:min-h-11",
         className
       )}
       {...props}
@@ -77,7 +77,7 @@ function SelectContent({
     <SelectPrimitive.Content
       data-slot="select-content"
       className={cn(
-        "bg-card text-foreground relative z-[9999] max-h-(--radix-select-content-available-height) w-[var(--radix-select-trigger-width)] min-w-[var(--radix-select-trigger-width)] origin-(--radix-select-content-transform-origin) overflow-x-hidden overflow-y-auto rounded-lg border border-border/90 shadow-lg p-1",
+        "bg-popover text-popover-foreground relative z-[9999] max-h-(--radix-select-content-available-height) w-[var(--radix-select-trigger-width)] min-w-[var(--radix-select-trigger-width)] origin-(--radix-select-content-transform-origin) overflow-x-hidden overflow-y-auto rounded-xl border border-border shadow-lg shadow-black/[0.06] dark:shadow-black/30 p-1",
         "data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95",
         className
       )}
@@ -132,7 +132,7 @@ function SelectItem({
     <SelectPrimitive.Item
       data-slot="select-item"
       className={cn(
-        "relative flex min-h-10 w-full cursor-pointer items-center justify-between gap-2 rounded-sm py-2 px-2.5 text-sm outline-none select-none transition-colors data-[disabled]:pointer-events-none data-[disabled]:opacity-50 focus:bg-accent focus:text-accent-foreground data-[state=checked]:font-medium",
+        "relative flex min-h-8 w-full cursor-pointer items-center justify-between gap-2 rounded-lg py-1.5 px-2.5 text-xs outline-none select-none transition-colors data-[disabled]:pointer-events-none data-[disabled]:opacity-40 hover:bg-zinc-100/90 dark:hover:bg-white/[0.07] focus:bg-zinc-100/90 dark:focus:bg-white/[0.07] focus:text-zinc-950 dark:focus:text-zinc-50 data-[state=checked]:font-medium",
         className
       )}
       {...props}
@@ -157,7 +157,7 @@ function SelectSeparator({
   return (
     <SelectPrimitive.Separator
       data-slot="select-separator"
-      className={cn("bg-border pointer-events-none -mx-1 my-1 h-px", className)}
+      className={cn("bg-black/[0.06] dark:bg-white/[0.08] pointer-events-none -mx-1 my-1 h-px", className)}
       {...props}
     />
   )

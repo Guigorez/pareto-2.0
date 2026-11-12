@@ -1,120 +1,119 @@
-import React from "react"
-import { Loader2 } from "lucide-react"
-import { formatCurrency, cn } from "@/lib/utils"
-import { LocationPipelineData } from "../types"
+"use client"
+
+import { useState } from "react"
+import { MapPin } from "lucide-react"
+import { EmptyState } from "@/components/ui/empty-state"
+import { Spinner } from "@/components/ui/spinner"
+import { SegmentedControl } from "@/components/ui/segmented-control"
+import { formatCurrency, formatNumber } from "@/lib/utils"
+import type { LocationPipelineData } from "../types"
 
 interface LocationCardProps {
     data: LocationPipelineData
     isUpdating?: boolean
 }
 
+function formatShare(share: number) {
+    return `${share.toLocaleString("pt-BR", { maximumFractionDigits: 1 })}%`
+}
+
 export function LocationCard({ data, isUpdating = false }: LocationCardProps) {
-    const { stateSegments, cityItems } = data
+    const { stateSegments, cityItems, hasStateData = stateSegments.length > 0, stateUnavailableMessage } = data
+    const [view, setView] = useState<"cities" | "states">("cities")
+    const hasLocations = cityItems.length > 0 || hasStateData
+    const effectiveView = !hasStateData ? "cities" : view
+    const isShowingStates = effectiveView === "states"
+
+    const ranking = (isShowingStates
+        ? stateSegments.map((state) => ({ ...state, key: state.uf }))
+        : cityItems.map((city) => ({ ...city, key: city.rawName })))
+        .sort((a, b) => b.revenue - a.revenue)
+        .slice(0, 5)
 
     return (
-        <div className={cn("flex flex-col border border-border rounded-lg bg-card overflow-hidden min-w-0 relative transition-colors duration-200", isUpdating && "border-primary/30 shadow-xs")}>
-            {isUpdating && (
-                <div className="absolute top-0 inset-x-0 h-0.5 bg-primary/10 overflow-hidden pointer-events-none z-10">
-                    <div className="w-full h-full bg-gradient-to-r from-transparent via-primary to-transparent animate-shimmer" />
-                </div>
-            )}
-            {/* Header Bar */}
-            <div className="px-4 py-3 sm:px-6 sm:py-4 flex items-center justify-between border-b border-border bg-muted/20">
+        <section
+            aria-label="Localização das vendas"
+            aria-busy={isUpdating}
+            className="relative min-w-0 overflow-hidden rounded-xl border border-border bg-card text-card-foreground"
+        >
+            <div className="flex items-center justify-between gap-3 border-b border-border px-5 py-4">
                 <div className="flex items-center gap-2">
-                    <h3 className="text-sm font-semibold text-foreground tracking-tight">Localização</h3>
-                    {isUpdating && (
-                        <Loader2 className="w-3.5 h-3.5 animate-spin text-primary shrink-0 opacity-80" />
-                    )}
+                    <h3 className="text-sm font-semibold tracking-tight">Localização</h3>
+                    {isUpdating && <Spinner size="xs" variant="primary" />}
                 </div>
-            </div>
-
-            {/* Content */}
-            <div className={cn("p-4 sm:p-6 flex-1 flex flex-col justify-center min-w-0 transition-opacity duration-200", isUpdating && "opacity-60")}>
-                {cityItems.length === 0 ? (
-                    <div className="text-center py-10 text-xs text-muted-foreground">
-                        Nenhuma localização registrada no período.
-                    </div>
-                ) : (
-                    <div className="flex flex-col w-full">
-                        {/* Top Multi-Segment Stacked Progress Bar (Estados) */}
-                        <div className="flex flex-col gap-2 mb-6">
-                            <div className="w-full h-2.5 bg-muted/40 rounded-full overflow-hidden flex">
-                                {stateSegments.map((st) => (
-                                    <div
-                                        key={st.uf}
-                                        className="h-full transition-all duration-500 first:rounded-l-full last:rounded-r-full"
-                                        style={{
-                                            width: `${st.share}%`,
-                                            backgroundColor: st.color,
-                                        }}
-                                        title={`${st.name} (${st.uf}): ${st.orders} ped. · ${formatCurrency(st.revenue)} (${st.share.toFixed(1)}%)`}
-                                    />
-                                ))}
-                            </div>
-
-                            {/* Aligned State Acronyms & Percentages */}
-                            <div className="w-full flex">
-                                {stateSegments.map((st) => (
-                                    <div
-                                        key={st.uf}
-                                        className="flex items-center justify-center gap-1 text-center overflow-hidden px-0.5"
-                                        style={{ width: `${st.share}%` }}
-                                        title={`${st.name}: ${st.orders} ped. · ${formatCurrency(st.revenue)} (${st.share.toFixed(1)}%)`}
-                                    >
-                                        <span className="font-bold text-[11px] text-foreground font-mono truncate">
-                                            {st.uf}
-                                        </span>
-                                        {st.share >= 8 && (
-                                            <span className="text-[10px] text-muted-foreground font-mono shrink-0">
-                                                {st.share.toFixed(0)}%
-                                            </span>
-                                        )}
-                                    </div>
-                                ))}
-                            </div>
-                        </div>
-
-                        {/* Cities List */}
-                        <div className="space-y-4">
-                            {cityItems.map((item) => (
-                                <div key={item.rawName} className="flex items-center justify-between gap-4">
-                                    {/* Left: Indicator dot, City Name and Subtitle (pedidos · faturamento) */}
-                                    <div className="flex items-center gap-3 min-w-0">
-                                        <span
-                                            className="w-2.5 h-2.5 rounded-full shrink-0"
-                                            style={{ backgroundColor: item.color }}
-                                        />
-                                        <div className="min-w-0">
-                                            <p className="text-xs font-semibold text-foreground truncate">
-                                                {item.name}
-                                            </p>
-                                            <p className="text-[11px] text-muted-foreground font-normal mt-0.5">
-                                                {item.orders} {item.orders === 1 ? "pedido" : "pedidos"} · {formatCurrency(item.revenue)}
-                                            </p>
-                                        </div>
-                                    </div>
-
-                                    {/* Right: Mini progress bar and Percentage */}
-                                    <div className="flex items-center gap-3 shrink-0">
-                                        <div className="w-14 sm:w-16 h-1.5 bg-muted/60 rounded-full overflow-hidden">
-                                            <div
-                                                className="h-full rounded-full transition-all duration-500"
-                                                style={{
-                                                    width: `${Math.max(item.share, 4)}%`,
-                                                    backgroundColor: item.color,
-                                                }}
-                                            />
-                                        </div>
-                                        <span className="text-xs font-mono font-medium text-muted-foreground tabular-nums w-8 text-right">
-                                            {item.share.toFixed(0)}%
-                                        </span>
-                                    </div>
-                                </div>
-                            ))}
-                        </div>
-                    </div>
+                {hasLocations && (
+                    <SegmentedControl<"cities" | "states">
+                        size="xs"
+                        aria-label="Agrupar localização por"
+                        value={effectiveView}
+                        onChange={setView}
+                        items={[
+                            { id: "cities", label: "Cidades", disabled: cityItems.length === 0 },
+                            {
+                                id: "states",
+                                label: "Estados",
+                                disabled: !hasStateData,
+                                title: !hasStateData ? (stateUnavailableMessage || "Ranking por estado indisponível sem dados consolidados da federação.") : undefined,
+                            },
+                        ]}
+                    />
                 )}
             </div>
-        </div>
+
+            {!hasLocations ? (
+                <div className="p-5">
+                    <EmptyState
+                        size="sm"
+                        icon={<MapPin />}
+                        title="Sem localização registrada"
+                        description="Nenhum pedido com endereço mapeado neste período."
+                    />
+                </div>
+            ) : isShowingStates && !hasStateData ? (
+                <div className="p-5">
+                    <EmptyState
+                        size="sm"
+                        icon={<MapPin />}
+                        title="Ranking estadual indisponível"
+                        description={stateUnavailableMessage || "Dados consolidados de faturamento por estado não fornecidos na consulta."}
+                    />
+                </div>
+            ) : ranking.length === 0 ? (
+                <div className="p-5">
+                    <EmptyState
+                        size="sm"
+                        icon={<MapPin />}
+                        title={isShowingStates ? "Sem vendas por estado" : "Sem vendas por cidade"}
+                        description="Nenhum registro encontrado para este agrupamento."
+                    />
+                </div>
+            ) : (
+                <div className="px-5 pb-4 pt-5">
+                    <ol className="space-y-5" aria-label={isShowingStates ? "Estados por faturamento" : "Cidades por faturamento"}>
+                        {ranking.map((item) => (
+                            <li key={item.key}>
+                                <div className="grid grid-cols-[minmax(0,1fr)_auto_auto] items-baseline gap-x-3 gap-y-1">
+                                    <span className="min-w-0 break-words text-xs font-medium">{item.name}</span>
+                                    <span className="whitespace-nowrap text-xs font-medium tabular-nums">{formatCurrency(item.revenue)}</span>
+                                    <span className="min-w-10 text-right text-xs font-semibold tabular-nums text-indigo-600 dark:text-indigo-400">{formatShare(item.share)}</span>
+                                    <span className="col-span-3 text-[11px] tabular-nums text-muted-foreground">
+                                        {formatNumber(item.orders)} {item.orders === 1 ? "pedido" : "pedidos"}
+                                    </span>
+                                </div>
+                                <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-muted" aria-hidden="true">
+                                    <div
+                                        className="h-full rounded-full bg-indigo-600 transition-[width] duration-200 motion-reduce:transition-none dark:bg-indigo-400"
+                                        style={{ width: `${Math.max(0, Math.min(100, item.share))}%` }}
+                                    />
+                                </div>
+                            </li>
+                        ))}
+                    </ol>
+                    <p className="mt-5 text-[11px] text-muted-foreground">
+                        {isShowingStates ? "Top 5 Estados no faturamento total" : "Participação no faturamento total das vendas"}
+                    </p>
+                </div>
+            )}
+        </section>
     )
 }

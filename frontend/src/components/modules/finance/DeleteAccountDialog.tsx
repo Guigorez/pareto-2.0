@@ -30,10 +30,10 @@ export function DeleteAccountDialog({
 
     return (
         <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
-            <DialogContent className="bg-card border-rose-500/30 rounded-xl shadow-xl sm:max-w-[425px] text-foreground">
+            <DialogContent className="bg-white dark:bg-[#131316] border border-rose-500/30 rounded-xl shadow-xl sm:max-w-md text-foreground">
                 <DialogHeader>
-                    <DialogTitle className="text-base font-bold font-display text-rose-600 flex items-center gap-2">
-                        <Trash2 className="w-4 h-4 text-rose-600" />
+                    <DialogTitle className="text-base font-semibold text-rose-600 dark:text-rose-400 flex items-center gap-2">
+                        <Trash2 className="w-4 h-4" />
                         <span>Excluir Conta Bancária?</span>
                     </DialogTitle>
                     <DialogDescription className="text-xs text-muted-foreground mt-2">
@@ -46,14 +46,13 @@ export function DeleteAccountDialog({
                     <Button
                         variant="outline"
                         size="sm"
-                        className="h-8 text-xs bg-card border-border hover:bg-muted text-foreground rounded-lg"
                         onClick={onClose}
                     >
                         Cancelar
                     </Button>
                     <Button
+                        variant="destructive"
                         size="sm"
-                        className="h-8 px-4 text-xs font-semibold bg-rose-600 hover:bg-rose-700 text-white shadow-2xs rounded-lg"
                         onClick={() => {
                             onConfirm();
                             onClose();

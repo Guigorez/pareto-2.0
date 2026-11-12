@@ -3,9 +3,12 @@
 import React, { useState, useEffect, useCallback } from "react";
 import api from "@/services/api";
 import { toast } from "sonner";
-import { Loader2, Calendar, Plus, Download, Save, DollarSign, BarChart3, Sparkles } from "lucide-react";
+import { Loader2, Calendar, Plus, Download, Save, DollarSign, BarChart3 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { PageHeader, PageShell } from "@/components/layout/page";
+import { UnderlineTabs } from "@/components/ui/tabs";
+import { EmptyState } from "@/components/ui/empty-state";
+import { Spinner } from "@/components/ui/spinner";
 import { cn } from "@/lib/utils";
 import { 
   SOPSheet, SOPMatrixResponse, SOPMatrixRow, SOPMonthData, NalaSOPAnalysisResponse, NalaMonthlyAdjustment, SOPConsolidatedMonthTotal
@@ -139,7 +142,7 @@ export default function SOPExplorer() {
       if (forceRefresh) {
         toast.success("Novo plano de compras recalculado pela Nala!");
       } else {
-        toast.success("Sugestões da Nala aplicadas na tabela para pré-visualização (células em roxo)!");
+        toast.success("Sugestões da Nala aplicadas na tabela para pré-visualização (células destacadas)!");
       }
     } catch (err) {
       console.error("Erro ao analisar com a Nala:", err);
@@ -467,21 +470,20 @@ export default function SOPExplorer() {
                 size="sm"
                 onClick={handleExport}
                 disabled={loading || isExporting}
-                className="bg-white dark:bg-zinc-900 border border-border hover:bg-muted/40 text-foreground gap-1.5 cursor-pointer"
+                className="gap-1.5 cursor-pointer"
               >
-                {isExporting ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Download className="w-3.5 h-3.5 text-muted-foreground" />}
+                {isExporting ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Download className="w-3.5 h-3.5 text-zinc-500 dark:text-zinc-400" />}
                 <span>Exportar Compras</span>
               </Button>
 
               <Button
                 size="sm"
+                variant={pendingUpdates.size > 0 ? "default" : "outline"}
                 onClick={handleSave}
                 disabled={pendingUpdates.size === 0 || isSaving}
                 className={cn(
-                  "gap-1.5 cursor-pointer transition-all",
-                  pendingUpdates.size > 0
-                    ? "bg-emerald-600 hover:bg-emerald-700 text-white animate-pulse"
-                    : "bg-zinc-900 text-white hover:bg-zinc-800 dark:bg-white dark:text-zinc-950 dark:hover:bg-zinc-100"
+                  "gap-1.5 cursor-pointer transition-colors",
+                  pendingUpdates.size > 0 && "bg-emerald-600 hover:bg-emerald-700 text-white border-emerald-600"
                 )}
               >
                 {isSaving ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Save className="w-3.5 h-3.5" />}
@@ -495,52 +497,18 @@ export default function SOPExplorer() {
       <PageHeader title="Planejamento S&OP" actions={matrixActions} />
 
       <div className="space-y-6">
-        {/* ── 2. Standard Sub-Navigation Tabs (Underline Tab Bar) ── */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-border">
-          <div className="flex items-center gap-6 overflow-x-auto -mb-px">
-          <button
-            type="button"
-            onClick={() => setMainViewMode("cashflow")}
-            className={cn(
-              "flex items-center gap-2 py-3 text-xs font-medium transition-all cursor-pointer whitespace-nowrap border-b-2",
-              mainViewMode === "cashflow"
-                ? "border-primary text-primary font-semibold"
-                : "border-transparent text-muted-foreground hover:text-foreground hover:border-border/60"
-            )}
-          >
-            <DollarSign className={cn("w-4 h-4", mainViewMode === "cashflow" ? "text-amber-500" : "text-muted-foreground")} />
-            <span>Fluxo de Caixa & Contêineres</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setMainViewMode("overview")}
-            className={cn(
-              "flex items-center gap-2 py-3 text-xs font-medium transition-all cursor-pointer whitespace-nowrap border-b-2",
-              mainViewMode === "overview"
-                ? "border-primary text-primary font-semibold"
-                : "border-transparent text-muted-foreground hover:text-foreground hover:border-border/60"
-            )}
-          >
-            <BarChart3 className={cn("w-4 h-4", mainViewMode === "overview" ? "text-indigo-500" : "text-muted-foreground")} />
-            <span>Visão Geral</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setMainViewMode("matrix")}
-            className={cn(
-              "flex items-center gap-2 py-3 text-xs font-medium transition-all cursor-pointer whitespace-nowrap border-b-2",
-              mainViewMode === "matrix"
-                ? "border-primary text-primary font-semibold"
-                : "border-transparent text-muted-foreground hover:text-foreground hover:border-border/60"
-            )}
-          >
-            <Calendar className={cn("w-4 h-4", mainViewMode === "matrix" ? "text-primary" : "text-muted-foreground")} />
-            <span>Matriz S&OP</span>
-          </button>
-          </div>
-        </div>
+        {/* ── 2. Standard Sub-Navigation Tabs ── */}
+        <UnderlineTabs
+          layoutId="sop-main-tabs"
+          className="mb-0"
+          activeTab={mainViewMode}
+          onTabChange={(id) => setMainViewMode(id as "cashflow" | "overview" | "matrix")}
+          tabs={[
+            { id: "cashflow", label: "Fluxo de Caixa & Contêineres", icon: DollarSign },
+            { id: "overview", label: "Visão Geral", icon: BarChart3 },
+            { id: "matrix", label: "Matriz S&OP", icon: Calendar },
+          ]}
+        />
 
         {/* Main Content Area */}
         <div className="space-y-4 w-full">
@@ -549,9 +517,9 @@ export default function SOPExplorer() {
         ) : mainViewMode === "cashflow" ? (
           <SOPCashFlowCockpit />
         ) : loading ? (
-          <div className="flex items-center justify-center h-64 border border-border rounded-lg bg-card border-dashed">
-            <div className="text-center space-y-3 text-muted-foreground">
-              <div className="rounded-full h-8 w-8 border-2 border-primary border-t-transparent animate-spin mx-auto" />
+          <div className="flex items-center justify-center h-64 rounded-xl border border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-[#131316] shadow-xs">
+            <div className="text-center space-y-3 text-zinc-500 dark:text-zinc-400">
+              <Spinner size="lg" variant="primary" className="mx-auto" />
               <p className="text-xs font-medium">Carregando matriz de planejamento...</p>
             </div>
           </div>
@@ -567,7 +535,7 @@ export default function SOPExplorer() {
               />
             )}
 
-            <div className="border border-border rounded-lg bg-card overflow-hidden flex flex-col">
+            <div className="rounded-xl border border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-[#131316] shadow-xs overflow-hidden flex flex-col">
               <SOPTabBar 
                 sheets={sheets}
                 activeSheetId={activeSheetId}
@@ -600,24 +568,23 @@ export default function SOPExplorer() {
             </div>
           </>
         ) : (
-          <div className="flex-1 flex flex-col items-center justify-center p-20 border-2 border-border border-dashed rounded-lg bg-card text-center">
-            <div className="w-12 h-12 rounded-full bg-muted/60 border border-border flex items-center justify-center mx-auto mb-3 text-muted-foreground">
-              <Calendar className="w-6 h-6" />
-            </div>
-            <h3 className="text-base font-semibold text-foreground mb-1 font-display">
-              {sheets.length === 0 ? "Nenhuma família de produtos criada" : "Selecione uma família"}
-            </h3>
-            <p className="text-xs text-muted-foreground mb-4 max-w-sm mx-auto">
-              {sheets.length === 0 ? "Crie sua primeira família de produtos para começar a projetar vendas e estoque." : "Selecione uma das abas acima para visualizar e editar os números."}
-            </p>
-            {sheets.length === 0 && (
-              <Button 
-                onClick={() => handleCreateSheet("Air Fryer")}
-                className="h-8 gap-1.5 px-3.5 text-xs font-semibold bg-primary text-primary-foreground hover:bg-primary/90 rounded-lg cursor-pointer"
-              >
-                <Plus className="w-3.5 h-3.5" /> Criar Primeira Família
-              </Button>
-            )}
+          <div className="rounded-xl border border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-[#131316] shadow-xs">
+            <EmptyState
+              icon={<Calendar />}
+              title={sheets.length === 0 ? "Nenhuma família de produtos criada" : "Selecione uma família"}
+              description={
+                sheets.length === 0
+                  ? "Crie sua primeira família de produtos para começar a projetar vendas e estoque."
+                  : "Selecione uma das abas acima para visualizar e editar os números."
+              }
+              action={
+                sheets.length === 0 ? (
+                  <Button size="sm" onClick={() => handleCreateSheet("Air Fryer")} className="gap-1.5 cursor-pointer">
+                    <Plus className="w-3.5 h-3.5" /> Criar Primeira Família
+                  </Button>
+                ) : undefined
+              }
+            />
           </div>
         )}
         </div>

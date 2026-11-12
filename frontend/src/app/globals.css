@@ -2,11 +2,26 @@
 @import "tw-animate-css";
 
 @custom-variant dark (&:where(.dark, .dark *));
-@custom-variant sepia (&:where(.sepia, .sepia *));
 
 @theme {
-  --font-sans: var(--font-geist);
-  --font-mono: var(--font-geist-mono);
+  --font-sans: var(--font-geist), ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+  --font-display: var(--font-sans);
+  --spacing: 0.25rem;
+
+  --container-3xs: 16rem;
+  --container-2xs: 18rem;
+  --container-xs: 20rem;
+  --container-sm: 24rem;
+  --container-md: 28rem;
+  --container-lg: 32rem;
+  --container-xl: 36rem;
+  --container-2xl: 42rem;
+  --container-3xl: 48rem;
+  --container-4xl: 56rem;
+  --container-5xl: 64rem;
+  --container-6xl: 72rem;
+  --container-7xl: 80rem;
 
   --color-background: var(--background);
   --color-foreground: var(--foreground);
@@ -40,19 +55,22 @@
   --color-popover: var(--popover);
   --color-card-foreground: var(--card-foreground);
   --color-card: var(--card);
-  --radius-sm: calc(var(--radius) * 0.6);
-  --radius-md: calc(var(--radius) * 0.8);
+  --radius-xs: calc(var(--radius) * 0.2);
+  --radius-sm: calc(var(--radius) * 0.4);
+  --radius-md: calc(var(--radius) * 0.6);
   --radius-lg: var(--radius);
-  --radius-xl: calc(var(--radius) * 1.33);
-  --radius-2xl: calc(var(--radius) * 1.66);
-  --radius-3xl: calc(var(--radius) * 2);
-  --radius-4xl: calc(var(--radius) * 2.5);
+  --radius-xl: calc(var(--radius) * 1.2);
+  --radius-2xl: calc(var(--radius) * 1.6);
+  --radius-3xl: calc(var(--radius) * 2.4);
+  --radius-4xl: calc(var(--radius) * 3.2);
 
-  --shadow-2xs: none;
-  --shadow-xs: none;
-  --shadow-sm: none;
-  --shadow: none;
-  --shadow-md: none;
+  --shadow-2xs: 0 1px 2px 0 rgba(0, 0, 0, 0.03);
+  --shadow-xs: 0 1px 2px 0 rgba(0, 0, 0, 0.05);
+  --shadow-sm: 0 1px 3px 0 rgba(0, 0, 0, 0.05), 0 1px 2px -1px rgba(0, 0, 0, 0.05);
+  --shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.08), 0 1px 2px -1px rgba(0, 0, 0, 0.06);
+  --shadow-md: 0 4px 6px -1px rgba(0, 0, 0, 0.07), 0 2px 4px -2px rgba(0, 0, 0, 0.05);
+  --shadow-lg: 0 10px 15px -3px rgba(0, 0, 0, 0.08), 0 4px 6px -4px rgba(0, 0, 0, 0.04);
+  --shadow-xl: 0 20px 25px -5px rgba(0, 0, 0, 0.10), 0 8px 10px -6px rgba(0, 0, 0, 0.06);
 
   --animate-spin-slow: spin 8s linear infinite;
   --animate-shimmer: shimmer 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
@@ -102,152 +120,110 @@
   html.dark, html.dark * {
     color-scheme: dark !important;
   }
-  html.sepia {
-    color-scheme: light !important;
-    filter: none !important;
-  }
-  html.sepia * {
-    filter: none !important;
-  }
   :root, .light {
-    /* App-specific tokens (Tailwind/shadcn) — these do NOT conflict with Astryx */
-    --background: #f7f6f6;
-    --foreground: hsl(0 0% 9%);
+    /* MoleUI High-Density Design System Tokens (Light Mode) */
+    --background: #ffffff;
+    --foreground: #09090b;
 
-    --card: hsl(0 0% 100%);
-    --card-foreground: hsl(0 0% 9%);
-    --popover: hsl(0 0% 100%);
-    --popover-foreground: hsl(0 0% 9%);
+    --card: #ffffff;
+    --card-foreground: #09090b;
+    --popover: #ffffff;
+    --popover-foreground: #09090b;
 
-    --primary: hsl(0 0% 9%);
-    --primary-foreground: hsl(0 0% 100%);
+    --primary: #09090b;
+    --primary-foreground: #ffffff;
 
-    --secondary: #e1e1e1;
-    --secondary-foreground: hsl(0 0% 9%);
+    --secondary: #f4f4f5;
+    --secondary-foreground: #18181b;
 
-    --muted: #ebebeb;
-    --muted-foreground: hsl(0 0% 40%);
+    --muted: #f4f4f5;
+    --muted-foreground: #71717a;
 
-    --accent: #ebebeb;
-    --accent-foreground: hsl(0 0% 9%);
+    --accent: #f4f4f5;
+    --accent-foreground: #09090b;
 
     /* Workflow Accents */
-    --ship-red: #ff5b4f;
-    --preview-pink: #de1d8d;
-    --develop-blue: #0a72ef;
+    --ship-red: #ef4444;
+    --preview-pink: #ec4899;
+    --develop-blue: #6366f1;
 
-    --destructive: var(--ship-red);
-    --destructive-foreground: hsl(0 0% 100%);
+    --destructive: #ef4444;
+    --destructive-foreground: #ffffff;
 
-    /* Borders & inputs — use Astryx-compatible values */
-    --border: hsl(0 0% 92%);
-    --input: hsl(0 0% 92%);
-    --ring: hsla(212, 100%, 48%, 1);
+    /* Borders & inputs: Black 12% as specified */
+    --border: rgba(0, 0, 0, 0.12);
+    --input: rgba(0, 0, 0, 0.12);
+    --ring: #6366f1;
 
-    --chart-1: #18181b;
-    --chart-2: #52525b;
-    --chart-3: #71717a;
-    --chart-4: #a1a1aa;
-    --chart-5: #d4d4d8;
+    /* Charts: Indigo, Green, Amber, Rose, Zinc */
+    --chart-1: #6366f1;
+    --chart-2: #22c55e;
+    --chart-3: #fbbf24;
+    --chart-4: #ef4444;
+    --chart-5: #71717a;
 
-    --radius: 6px;
+    --radius: 0.625rem;
 
     /* Sidebar tokens */
-    --sidebar: hsl(0 0% 100%);
-    --sidebar-foreground: hsl(0 0% 40%);
-    --sidebar-primary: hsl(0 0% 9%);
-    --sidebar-primary-foreground: hsl(0 0% 100%);
-    --sidebar-accent: hsl(0 0% 98%);
-    --sidebar-accent-foreground: hsl(0 0% 9%);
-    --sidebar-border: transparent;
-    --sidebar-ring: hsla(212, 100%, 48%, 1);
+    --sidebar: #f8f8f8;
+    --sidebar-foreground: #71717a;
+    --sidebar-primary: #09090b;
+    --sidebar-primary-foreground: #ffffff;
+    --sidebar-accent: #eaeaea;
+    --sidebar-accent-foreground: #09090b;
+    --sidebar-border: rgba(0, 0, 0, 0.08);
+    --sidebar-ring: #6366f1;
   }
 
   .dark {
-    --background: #101012;
-    --foreground: #f4f4f5;
+    /* MoleUI High-Density Design System Tokens (Dark Mode) */
+    --background: #09090b;
+    --foreground: #fafafa;
 
-    --card: #161619;
-    --card-foreground: #f4f4f5;
+    --card: #121215;
+    --card-foreground: #fafafa;
 
-    --popover: #161619;
-    --popover-foreground: #f4f4f5;
+    --popover: #18181b;
+    --popover-foreground: #fafafa;
 
-    --primary: #f4f4f5;
-    --primary-foreground: #101012;
+    --primary: #fafafa;
+    --primary-foreground: #09090b;
 
-    --secondary: #1f1f24;
-    --secondary-foreground: #f4f4f5;
+    --secondary: #27272a;
+    --secondary-foreground: #fafafa;
 
-    --muted: #1c1c20;
+    --muted: #27272a;
     --muted-foreground: #a1a1aa;
 
-    --accent: #222227;
+    --accent: #27272a;
     --accent-foreground: #ffffff;
 
-    --chart-1: #60a5fa;
-    --chart-2: #34d399;
-    --chart-3: #fbbf24;
-    --chart-4: #a78bfa;
-    --chart-5: #f472b6;
+    --destructive: #f87171;
+    --destructive-foreground: #09090b;
 
-    --border: #27272a;
-    --input: #27272a;
-    --ring: hsla(212, 100%, 48%, 1);
+    /* Borders & inputs: White 10% as specified */
+    --border: rgba(255, 255, 255, 0.10);
+    --input: rgba(255, 255, 255, 0.10);
+    --ring: #818cf8;
 
-    --sidebar: #101012;
+    /* Charts: Indigo-400, Green-400, Amber-300, Rose-400, Zinc-400 */
+    --chart-1: #818cf8;
+    --chart-2: #4ade80;
+    --chart-3: #fcd34d;
+    --chart-4: #fb7185;
+    --chart-5: #a1a1aa;
+
+    --radius: 0.625rem;
+
+    /* Sidebar tokens */
+    --sidebar: #1b1b1d;
     --sidebar-foreground: #a1a1aa;
-    --sidebar-primary: #f4f4f5;
-    --sidebar-primary-foreground: #101012;
-    --sidebar-accent: #1c1c20;
-    --sidebar-accent-foreground: #ffffff;
-    --sidebar-border: transparent;
-    --sidebar-ring: hsla(212, 100%, 48%, 1);
-  }
-
-  .sepia, html.sepia, [data-theme="sepia"] {
-    --background: #f5f2ea;
-    --foreground: #262320;
-
-    --card: #fdfcf9;
-    --card-foreground: #262320;
-
-    --popover: #fdfcf9;
-    --popover-foreground: #262320;
-
-    --primary: #9a3412;
-    --primary-foreground: #ffffff;
-
-    --secondary: #eee9dc;
-    --secondary-foreground: #262320;
-
-    --muted: #eae5d7;
-    --muted-foreground: #787168;
-
-    --accent: #eee9dc;
-    --accent-foreground: #262320;
-
-    --destructive: #b91c1c;
-    --destructive-foreground: #ffffff;
-
-    --border: #e6e0d2;
-    --input: #e6e0d2;
-    --ring: #9a3412;
-
-    --chart-1: #9a3412;
-    --chart-2: #c2410c;
-    --chart-3: #b45309;
-    --chart-4: #787168;
-    --chart-5: #a8a29e;
-
-    --sidebar: #fbf9f4;
-    --sidebar-foreground: #787168;
-    --sidebar-primary: #9a3412;
-    --sidebar-primary-foreground: #ffffff;
-    --sidebar-accent: #eee9dc;
-    --sidebar-accent-foreground: #262320;
-    --sidebar-border: #e6e0d2;
-    --sidebar-ring: #9a3412;
+    --sidebar-primary: #fafafa;
+    --sidebar-primary-foreground: #09090b;
+    --sidebar-accent: #28282a;
+    --sidebar-accent-foreground: #fafafa;
+    --sidebar-border: rgba(255, 255, 255, 0.08);
+    --sidebar-ring: #818cf8;
   }
 }
 
@@ -263,10 +239,23 @@
 
   body {
     @apply bg-background text-foreground antialiased font-sans;
-    font-size: 0.875rem;
+    font-size: 1rem;
+    line-height: 1.5;
     min-height: 100dvh;
     overflow-x: hidden;
-    font-feature-settings: "cv02", "cv03", "cv04", "cv11", "ss01", "liga" 1;
+  }
+
+  code, kbd, samp, pre {
+    font-family: var(--font-mono);
+  }
+
+  /* Table headings should not inherit the browser's default bold weight. */
+  th {
+    font-weight: 500;
+  }
+
+  :where(h1, h2, h3, h4, [data-slot="card-title"], [data-display-font]) {
+    font-family: var(--font-display);
   }
 
   input, button, textarea, select {
@@ -363,15 +352,33 @@
     margin-block: 8px; /* Slightly less margin for generic containers */
   }
   ::-webkit-scrollbar-thumb {
-    background: hsl(0 0% 80%);
-    border-radius: 10px;
+    background: rgba(113, 113, 122, 0.35);
+    border-radius: 9999px;
   }
   ::-webkit-scrollbar-thumb:hover {
-    background: hsl(0 0% 70%);
+    background: rgba(113, 113, 122, 0.5);
+  }
+  .dark ::-webkit-scrollbar-thumb {
+    background: rgba(255, 255, 255, 0.15);
+  }
+  .dark ::-webkit-scrollbar-thumb:hover {
+    background: rgba(255, 255, 255, 0.25);
   }
 }
 
 @layer utilities {
+  /* Interface data uses the same Geist face as the rest of the product.
+     The legacy font-mono utility is widespread on labels, dates and values;
+     reserve Geist Mono for actual code and the explicit type-mono role. */
+  .font-mono {
+    font-family: var(--font-sans);
+  }
+
+  :is(code, kbd, samp, pre).font-mono,
+  :is(code, kbd, samp, pre) .font-mono {
+    font-family: var(--font-mono);
+  }
+
   /* Shared application frame gutter. Keep this in one place so route layouts
      do not slowly accumulate different main-content paddings. */
   .app-main-content {
@@ -386,7 +393,7 @@
 
   @media (min-width: 768px) {
     .app-main-content {
-      padding: 1rem 0.375rem 2rem;
+      padding: 1rem 0.5rem 2rem;
     }
   }
 
@@ -432,12 +439,6 @@
   .dark .custom-scrollbar::-webkit-scrollbar-thumb:hover {
     background: rgba(255, 255, 255, 0.25);
   }
-  .sepia .custom-scrollbar::-webkit-scrollbar-thumb {
-    background: #d6cfc0;
-  }
-  .sepia .custom-scrollbar::-webkit-scrollbar-thumb:hover {
-    background: #bfb8a8;
-  }
 
   .diagonal-stripe-light {
     background-image: linear-gradient(135deg, #F3F4F6 25%, transparent 25%, transparent 50%, #F3F4F6 50%, #F3F4F6 75%, transparent 75%, transparent);
@@ -448,85 +449,45 @@
     background-image: linear-gradient(135deg, #18181b 25%, transparent 25%, transparent 50%, #18181b 50%, #18181b 75%, transparent 75%, transparent);
     background-size: 10px 10px;
   }
+}
 
-  /* Vercel Typography Utilities */
-  .tracking-hero { letter-spacing: -2.88px; }
-  .tracking-heading { letter-spacing: -2.4px; }
-  .tracking-tight-vercel { letter-spacing: -1.28px; }
-  .tracking-standard-vercel { letter-spacing: -0.96px; }
-
-  /* Font Utilities */
-  .font-default, body.font-default { font-family: var(--font-geist), -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif !important; }
-  .font-inter, body.font-inter, body.font-inter * { font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif !important; }
-  .font-roboto, body.font-roboto, body.font-roboto * { font-family: 'Roboto', -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif !important; }
-  .font-poppins, body.font-poppins, body.font-poppins * { font-family: 'Poppins', -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif !important; }
-  .font-montserrat, body.font-montserrat, body.font-montserrat * { font-family: 'Montserrat', -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif !important; }
-  .font-ptsans, body.font-ptsans, body.font-ptsans * { font-family: 'PT Sans', -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif !important; }
-  .font-overpassmono, body.font-overpassmono, body.font-overpassmono * { font-family: 'Overpass Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace !important; }
-  .font-sepia, body.font-sepia, body.font-sepia *:not(.font-mono):not([class*="font-mono"]):not(code):not(pre) { font-family: Georgia, 'Times New Roman', serif !important; }
-
-  /* Display Font Utilities */
-  .font-display-default,
-  body.font-display-default h1, body.font-display-default h2, body.font-display-default h3, body.font-display-default h4,
-  body.font-display-default [data-slot="card-title"], body.font-display-default .font-display, body.font-display-default [data-display-font] {
-    font-family: var(--font-geist), -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif !important;
+@layer components {
+  /* The same product identity appears in ADS, sales and planning tables. */
+  .table-product-name {
+    font-family: var(--font-sans);
+    font-size: 0.875rem;
+    line-height: 1.25rem;
+    font-weight: 400;
   }
 
-  .font-display-geist,
-  body.font-display-geist h1, body.font-display-geist h2, body.font-display-geist h3, body.font-display-geist h4,
-  body.font-display-geist [data-slot="card-title"], body.font-display-geist .font-display, body.font-display-geist [data-display-font] {
-    font-family: var(--font-geist), -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif !important;
+  /* MoleUI Type Scale Tokens (Geist · Geist Mono) */
+  .type-display {
+    @apply font-display text-6xl font-semibold tracking-tight;
   }
-
-  .font-display-montserrat,
-  body.font-display-montserrat h1, body.font-display-montserrat h2, body.font-display-montserrat h3, body.font-display-montserrat h4,
-  body.font-display-montserrat [data-slot="card-title"], body.font-display-montserrat .font-display, body.font-display-montserrat [data-display-font] {
-    font-family: 'Montserrat', -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif !important;
+  .type-h1 {
+    @apply font-display text-5xl font-semibold tracking-tight;
   }
-
-  .font-display-poppins,
-  body.font-display-poppins h1, body.font-display-poppins h2, body.font-display-poppins h3, body.font-display-poppins h4,
-  body.font-display-poppins [data-slot="card-title"], body.font-display-poppins .font-display, body.font-display-poppins [data-display-font] {
-    font-family: 'Poppins', -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif !important;
+  .type-h2 {
+    @apply font-display text-4xl font-semibold tracking-tight;
   }
-
-  .font-display-jakarta,
-  body.font-display-jakarta h1, body.font-display-jakarta h2, body.font-display-jakarta h3, body.font-display-jakarta h4,
-  body.font-display-jakarta [data-slot="card-title"], body.font-display-jakarta .font-display, body.font-display-jakarta [data-display-font] {
-    font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif !important;
+  .type-h3 {
+    @apply font-display text-2xl font-semibold tracking-tight;
   }
-
-  .font-display-outfit,
-  body.font-display-outfit h1, body.font-display-outfit h2, body.font-display-outfit h3, body.font-display-outfit h4,
-  body.font-display-outfit [data-slot="card-title"], body.font-display-outfit .font-display, body.font-display-outfit [data-display-font] {
-    font-family: 'Outfit', -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif !important;
+  .type-lead {
+    @apply text-xl font-normal;
   }
-
-  .font-display-kumbh,
-  body.font-display-kumbh h1, body.font-display-kumbh h2, body.font-display-kumbh h3, body.font-display-kumbh h4,
-  body.font-display-kumbh [data-slot="card-title"], body.font-display-kumbh .font-display, body.font-display-kumbh [data-display-font] {
-    font-family: 'Kumbh Sans', -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif !important;
+  .type-body {
+    @apply text-base font-normal;
   }
-
-  .font-display-hedvig,
-  body.font-display-hedvig h1, body.font-display-hedvig h2, body.font-display-hedvig h3, body.font-display-hedvig h4,
-  body.font-display-hedvig [data-slot="card-title"], body.font-display-hedvig .font-display, body.font-display-hedvig [data-display-font] {
-    font-family: 'Hedvig Letters Serif', Georgia, serif !important;
+  .type-small {
+    @apply text-sm font-normal text-muted-foreground;
   }
-
-  .font-display-sepia,
-  body.font-display-sepia h1, body.font-display-sepia h2, body.font-display-sepia h3, body.font-display-sepia h4,
-  body.font-display-sepia [data-slot="card-title"], body.font-display-sepia .font-display, body.font-display-sepia [data-display-font],
-  body.font-display-sepia .text-2xl, body.font-display-sepia .text-xl {
-    font-family: Georgia, 'Hedvig Letters Serif', 'Times New Roman', serif !important;
+  .type-caption {
+    @apply text-xs font-medium text-muted-foreground;
   }
-
-  /* Scale modifiers — proportional interface scaling without viewport distortion */
-  html.scale-xs {
-    font-size: 90%;
-  }
-  html.scale-lg {
-    font-size: 110%;
+  .type-mono {
+    @apply text-sm;
+    font-family: var(--font-mono);
   }
 }
 
@@ -572,18 +533,6 @@ input[type=number] {
   --focus-glow: rgba(59, 130, 246, 0.13);
 }
 
-.sepia .pareto-focus-shell[data-focus-active="true"] {
-  --background: #f1f4f0;
-  --card: #fbfdfb;
-  --primary: #2563a5;
-  --primary-foreground: #ffffff;
-  --ring: #2563a5;
-  --sidebar: #f7faf7;
-  --sidebar-accent: #e6eef5;
-  --sidebar-accent-foreground: #183b5b;
-  --focus-glow: rgba(37, 99, 165, 0.1);
-}
-
 /* Hide scrollbar for Chrome, Safari and Opera */
 .no-scrollbar::-webkit-scrollbar {
   display: none;
@@ -592,4 +541,22 @@ input[type=number] {
 .no-scrollbar {
   -ms-overflow-style: none;
   scrollbar-width: none;
+}
+
+/* Shared card elevation stays outside Tailwind layers so it wins over local
+   shadow utilities and applies to both global primitives and marked surfaces. */
+.card-surface-elevated {
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 95%),
+    0 -2px 8px -5px rgb(9 9 11 / 12%),
+    0 1px 2px rgb(9 9 11 / 5%),
+    0 4px 12px -6px rgb(9 9 11 / 14%);
+}
+
+.dark .card-surface-elevated {
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 5%),
+    0 -2px 8px -5px rgb(0 0 0 / 24%),
+    0 1px 2px rgb(0 0 0 / 16%),
+    0 4px 12px -6px rgb(0 0 0 / 28%);
 }

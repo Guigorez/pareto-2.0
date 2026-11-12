@@ -8,7 +8,7 @@ import { FinancialPosting } from "@/types/finance";
 import { useSearchParams, useRouter } from "next/navigation";
 import { CreatePostingSheet } from "@/components/modules/finance/CreatePostingSheet";
 import { SmartMonthPicker } from "@/components/ui/smart-calendar";
-import { startOfMonth, endOfMonth, format, addMonths, subMonths, isBefore } from "date-fns";
+import { startOfMonth, endOfMonth, format, addMonths, subMonths } from "date-fns";
 import { 
     Tag, 
     ChevronDown, 
@@ -19,10 +19,8 @@ import {
     ArrowUpRight, 
     ArrowDownRight, 
     AlertCircle, 
-    TrendingUp, 
-    TrendingDown 
 } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { BareButton, Button } from "@/components/ui/button";
 import { CategoryManagementModal } from "@/components/modules/finance/CategoryManagementModal";
 import { cn } from "@/lib/utils";
 import { useMyCapability } from "@/hooks/use-organization";
@@ -30,9 +28,7 @@ import { PageShell } from "@/components/layout/page/PageShell";
 import { PageHeader } from "@/components/layout/page/PageHeader";
 import { KpiCard, KpiGrid } from "@/components/layout/page/KpiCard";
 import { TagBadge } from "@/components/ui/tag-badge";
-import { Ship } from "lucide-react";
-import { ImportTransactionModal } from "@/components/modules/finance/ImportTransactionModal";
-import { BankAccount, INITIAL_BANK_ACCOUNTS } from "@/types/finance";
+import { Badge } from "@/components/ui/badge";
 
 const formatCurrency = (value: number | string | null | undefined) => {
     const num = typeof value === "number" ? value : parseFloat(String(value ?? 0));
@@ -46,21 +42,6 @@ export default function FinancePostingsPage() {
     const [selectedPosting, setSelectedPosting] = useState<FinancialPosting | null>(null);
     const [isDetailOpen, setIsDetailOpen] = useState(false);
     const [isCreateOpen, setIsCreateOpen] = useState(false);
-    const [isImportModalOpen, setIsImportModalOpen] = useState(false);
-    const [accounts, setAccounts] = useState<BankAccount[]>(() => {
-        try {
-            const saved = localStorage.getItem("financeiro_bank_accounts");
-            if (saved) return JSON.parse(saved);
-        } catch {}
-        return INITIAL_BANK_ACCOUNTS;
-    });
-
-    const handleUpdateAccounts = (newAccounts: BankAccount[]) => {
-        setAccounts(newAccounts);
-        try {
-            localStorage.setItem("financeiro_bank_accounts", JSON.stringify(newAccounts));
-        } catch {}
-    };
     const [isEditOpen, setIsEditOpen] = useState(false);
     const [editPosting, setEditPosting] = useState<FinancialPosting | null>(null);
     
@@ -116,14 +97,9 @@ export default function FinancePostingsPage() {
 
     // Executive Summary Metrics (KPIs)
     const stats = useMemo(() => {
-        const today = new Date();
-        today.setHours(0, 0, 0, 0);
-
         let totalPayableAmount = 0;
         let pendingPayablesAmount = 0;
         let pendingPayablesCount = 0;
-        let overduePayablesAmount = 0;
-        let overduePayablesCount = 0;
         let paidPayablesAmount = 0;
 
         let totalReceivableAmount = 0;
@@ -133,8 +109,6 @@ export default function FinancePostingsPage() {
         let paidReceivablesCount = 0;
 
         monthPostings.forEach((p) => {
-            const dueDate = p.due_date ? new Date(p.due_date + "T00:00:00") : null;
-            const isOverdue = dueDate && !isNaN(dueDate.getTime()) && isBefore(dueDate, today) && p.status !== "paid";
             const amount = typeof p.amount === "number" ? p.amount : (parseFloat(String(p.amount)) || 0);
 
             if (p.type === "payable") {
@@ -144,10 +118,6 @@ export default function FinancePostingsPage() {
                 } else {
                     pendingPayablesAmount += amount;
                     pendingPayablesCount++;
-                    if (isOverdue) {
-                        overduePayablesAmount += amount;
-                        overduePayablesCount++;
-                    }
                 }
             } else if (p.type === "receivable") {
                 totalReceivableAmount += amount;
@@ -161,21 +131,16 @@ export default function FinancePostingsPage() {
             }
         });
 
-        const netOperatingResult = totalReceivableAmount - totalPayableAmount;
-
         return {
             totalPayableAmount,
             pendingPayablesAmount,
             pendingPayablesCount,
-            overduePayablesAmount,
-            overduePayablesCount,
             paidPayablesAmount,
             totalReceivableAmount,
             pendingReceivablesAmount,
             pendingReceivablesCount,
             paidReceivablesAmount,
             paidReceivablesCount,
-            netOperatingResult,
         };
     }, [monthPostings]);
 
@@ -269,22 +234,21 @@ export default function FinancePostingsPage() {
             
             {/* Contextual navigation banner when returning from a task */}
             {fromTaskId && (
-                <div className="flex items-center justify-between p-3.5 px-4 bg-primary/10 border border-primary/25 rounded-xl text-sm flex-wrap gap-3">
+                <div className="flex items-center justify-between p-3.5 px-4 bg-indigo-500/10 border border-indigo-500/25 rounded-xl text-sm flex-wrap gap-3">
                     <div className="flex items-center gap-2.5 flex-wrap">
-                        <AlertCircle className="h-4 w-4 text-primary shrink-0" />
+                        <AlertCircle className="h-4 w-4 text-indigo-500 shrink-0" />
                         <span className="text-foreground">
                             Conferindo lançamento vinculado à tarefa <strong>#{fromTaskId}</strong>.
                         </span>
                         {isCustomRangeActive && startDateParam && endDateParam && (
-                            <span className="text-xs font-medium px-2 py-0.5 rounded-md bg-primary/20 text-primary border border-primary/30">
+                            <Badge variant="info" size="sm">
                                 Recorte ativo da tarefa: {startDateParam} até {endDateParam} ({dateBasisLabel})
-                            </span>
+                            </Badge>
                         )}
                     </div>
                     <Button
                         variant="outline"
                         size="sm"
-                        className="h-8 text-xs bg-background hover:bg-muted font-medium cursor-pointer"
                         onClick={() => router.push(`/tarefas?task_id=${fromTaskId}`)}
                     >
                         ← Voltar à Tarefa #{fromTaskId}
@@ -295,11 +259,11 @@ export default function FinancePostingsPage() {
             {/* ── 1. Top Header Executivo ── */}
             <PageHeader
                 title="Gestão de Lançamentos"
-                subtitle="Contas a pagar, receber e resultado operacional do período selecionado."
+                subtitle="Contas a pagar e receber do período selecionado."
                 actions={
                     <div className="flex items-center gap-2 flex-wrap shrink-0">
                         {/* Month Navigator Controls */}
-                        <div className="flex h-8 min-h-8 items-center bg-muted/40 border border-border rounded-lg p-0.5">
+                        <div className="flex h-8 min-h-8 items-center bg-zinc-50/70 dark:bg-[#18181b] border border-zinc-200/80 dark:border-zinc-800/80 rounded-lg p-0.5">
                             <Button
                                 variant="ghost"
                                 size="icon"
@@ -336,7 +300,7 @@ export default function FinancePostingsPage() {
                                 variant="outline"
                                 size="sm"
                                 onClick={() => setIsCategoryDropdownOpen(!isCategoryDropdownOpen)}
-                                className="h-8 px-3 text-xs font-medium bg-background border-border hover:bg-muted text-foreground rounded-lg gap-1.5 cursor-pointer"
+                                className="gap-1.5"
                             >
                                 <Tag className="w-3.5 h-3.5 text-muted-foreground" />
                                 <span>Categorias</span>
@@ -349,45 +313,33 @@ export default function FinancePostingsPage() {
                                         className="fixed inset-0 z-20" 
                                         onClick={() => setIsCategoryDropdownOpen(false)} 
                                     />
-                                    <div className="absolute right-0 top-full z-30 mt-1.5 w-48 rounded-xl border border-border bg-card p-1 shadow-lg animate-in fade-in-0 zoom-in-95 text-xs">
-                                        <button
+                                    <div className="absolute right-0 top-full z-30 mt-1.5 w-48 rounded-xl border border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-[#18181b] p-1 shadow-lg animate-in fade-in-0 zoom-in-95 text-xs">
+                                        <BareButton
                                             onClick={() => {
                                                 setCategoryModalMode("create");
                                                 setIsCategoryModalOpen(true);
                                                 setIsCategoryDropdownOpen(false);
                                             }}
-                                            className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-foreground hover:bg-muted transition-colors text-left font-medium cursor-pointer"
+                                            className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-foreground hover:bg-zinc-100 dark:hover:bg-zinc-800/60 transition-colors text-left font-medium cursor-pointer"
                                         >
-                                            <Plus className="w-3.5 h-3.5 text-primary" />
+                                            <Plus className="w-3.5 h-3.5 text-indigo-500" />
                                             <span>Adicionar Categoria</span>
-                                        </button>
-                                        <button
+                                        </BareButton>
+                                        <BareButton
                                             onClick={() => {
                                                 setCategoryModalMode("list");
                                                 setIsCategoryModalOpen(true);
                                                 setIsCategoryDropdownOpen(false);
                                             }}
-                                            className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-foreground hover:bg-muted transition-colors text-left font-medium cursor-pointer"
+                                            className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-foreground hover:bg-zinc-100 dark:hover:bg-zinc-800/60 transition-colors text-left font-medium cursor-pointer"
                                         >
                                             <Edit2 className="w-3.5 h-3.5 text-muted-foreground" />
                                             <span>Gerenciar Categorias</span>
-                                        </button>
+                                        </BareButton>
                                     </div>
                                 </>
                             )}
                         </div>
-
-                        {canManageFinance && (
-                            <Button
-                                size="sm"
-                                variant="outline"
-                                onClick={() => setIsImportModalOpen(true)}
-                                className="h-8 px-3 gap-1.5 text-xs font-semibold border-cyan-500/30 text-cyan-600 dark:text-cyan-400 hover:bg-cyan-500/10 cursor-pointer"
-                            >
-                                <Ship className="w-3.5 h-3.5" />
-                                <span>Lançar Importação (SWIFT)</span>
-                            </Button>
-                        )}
 
                         {/* Primary New Posting Button */}
                         <Button
@@ -398,7 +350,7 @@ export default function FinancePostingsPage() {
                                 params.set("create", "true");
                                 router.push(`${window.location.pathname}?${params.toString()}`, { scroll: false });
                             }}
-                            className="h-8 px-3.5 gap-1.5 text-xs font-semibold"
+                            className="gap-1.5"
                         >
                             <Plus className="w-3.5 h-3.5" />
                             <span>Novo Lançamento</span>
@@ -407,8 +359,8 @@ export default function FinancePostingsPage() {
                 }
             />
 
-            {/* ── 2. 4 Executive Summary KPI Cards (Pareto Standard) ── */}
-            <KpiGrid cols={4} className="mb-0">
+            {/* ── 2. Executive Summary KPI Cards (Pareto Standard) ── */}
+            <KpiGrid cols={2} className="mb-0">
                 <KpiCard
                     title="Total a pagar (mês)"
                     value={formatCurrency(stats.totalPayableAmount)}
@@ -426,23 +378,6 @@ export default function FinancePostingsPage() {
                     decimals={2}
                     subtitle={`Liquidado: ${formatCurrency(stats.paidReceivablesAmount)}`}
                     badge={<TagBadge color="#059669" className="font-semibold"><ArrowDownRight className="size-3" />{stats.paidReceivablesCount} recebidos</TagBadge>}
-                />
-                <KpiCard
-                    title="Resultado operacional"
-                    value={`${stats.netOperatingResult > 0 ? '+' : stats.netOperatingResult < 0 ? '-' : ''}${formatCurrency(Math.abs(stats.netOperatingResult))}`}
-                    numericValue={Math.abs(stats.netOperatingResult)}
-                    prefix={stats.netOperatingResult > 0 ? "+R$ " : stats.netOperatingResult < 0 ? "-R$ " : "R$ "}
-                    decimals={2}
-                    subtitle="Entradas vs. saídas do período"
-                    badge={<TagBadge color={stats.netOperatingResult >= 0 ? "#059669" : "#f43f5e"} className="font-semibold">{stats.netOperatingResult >= 0 ? <TrendingUp className="size-3" /> : <TrendingDown className="size-3" />}{stats.netOperatingResult >= 0 ? 'Superávit' : 'Déficit'}</TagBadge>}
-                />
-                <KpiCard
-                    title="Atenção / vencidos"
-                    value={`${stats.overduePayablesCount} títulos`}
-                    numericValue={stats.overduePayablesCount}
-                    suffix=" títulos"
-                    subtitle={`${formatCurrency(stats.overduePayablesAmount)} a regularizar`}
-                    badge={<TagBadge color={stats.overduePayablesCount > 0 ? "#f43f5e" : "#64748b"} className="font-semibold"><AlertCircle className="size-3" />{stats.overduePayablesCount} títulos</TagBadge>}
                 />
             </KpiGrid>
 
@@ -499,12 +434,6 @@ export default function FinancePostingsPage() {
                 initialMode={categoryModalMode}
             />
 
-            <ImportTransactionModal
-                isOpen={isImportModalOpen}
-                onClose={() => setIsImportModalOpen(false)}
-                accounts={accounts}
-                onUpdateAccounts={handleUpdateAccounts}
-            />
         </PageShell>
     );
 }

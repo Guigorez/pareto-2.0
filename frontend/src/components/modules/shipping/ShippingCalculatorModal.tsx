@@ -1,19 +1,19 @@
 'use client'
+import { Checkbox } from "@/components/ui/checkbox"
 
 import React, { useState, useEffect } from "react"
-import { 
-  Truck, 
-  MapPin, 
-  Package, 
-  Clock, 
-  Check, 
-  ArrowRight, 
-  AlertCircle, 
-  Loader2, 
-  Sparkles,
+import {
+  Truck,
+  MapPin,
+  Package,
+  Clock,
+  ArrowRight,
+  AlertCircle,
+  Calculator,
   ShieldCheck,
-  Scale
+  Scale,
 } from "lucide-react"
+import { Spinner } from "@/components/ui/spinner"
 import {
   Dialog,
   DialogContent,
@@ -119,19 +119,19 @@ export function ShippingCalculatorModal({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-2xl max-h-[90vh] overflow-y-auto p-6 bg-card border-border">
-        <DialogHeader className="space-y-2 pb-2 border-b border-border">
+      <DialogContent className="sm:max-w-2xl max-h-[90vh] overflow-y-auto p-6 bg-white dark:bg-[#131316] border-zinc-200/80 dark:border-zinc-800/80">
+        <DialogHeader className="space-y-2 pb-2 border-b border-zinc-200/80 dark:border-zinc-800/80">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2.5">
-              <div className="w-9 h-9 rounded-xl bg-amber-500/10 border border-amber-500/30 flex items-center justify-center text-amber-600 dark:text-amber-400">
+              <div className="w-9 h-9 rounded-xl bg-amber-500/10 border border-amber-500/20 flex items-center justify-center text-amber-600 dark:text-amber-400">
                 <Truck className="w-5 h-5" />
               </div>
               <div>
-                <DialogTitle className="text-base font-bold text-foreground font-display flex items-center gap-2">
+                <DialogTitle className="text-base font-semibold text-foreground flex items-center gap-2">
                   Cálculo de Frete Correios
-                  <span className="text-[10px] font-mono font-semibold px-2 py-0.5 rounded-md bg-muted text-muted-foreground">
+                  <Badge variant="secondary" size="xs" className="font-mono">
                     PAC & SEDEX
-                  </span>
+                  </Badge>
                 </DialogTitle>
                 <DialogDescription className="text-xs text-muted-foreground flex items-center gap-1.5 mt-0.5">
                   <MapPin className="w-3 h-3 text-emerald-600 dark:text-emerald-400 shrink-0" />
@@ -145,9 +145,9 @@ export function ShippingCalculatorModal({
         <form onSubmit={handleCalculate} noValidate className="space-y-4 pt-1">
           {/* Produto Identificado */}
           {productName && (
-            <div className="p-3 bg-muted/30 border border-border rounded-lg flex items-center justify-between text-xs">
+            <div className="card-surface-elevated p-3 bg-zinc-50/70 dark:bg-[#18181b] border border-zinc-200/80 dark:border-zinc-800/80 rounded-xl flex items-center justify-between text-xs">
               <div className="flex items-center gap-2 min-w-0">
-                <Package className="w-4 h-4 text-primary shrink-0" />
+                <Package className="w-4 h-4 text-indigo-500 shrink-0" />
                 <div className="truncate">
                   <span className="font-semibold text-foreground">{productName}</span>
                   {productSku && (
@@ -157,14 +157,9 @@ export function ShippingCalculatorModal({
                   )}
                 </div>
               </div>
-              <span className={cn(
-                "text-[10px] font-semibold shrink-0 px-2 py-0.5 rounded font-mono",
-                initialWeight && initialWeight > 0 
-                  ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300" 
-                  : "text-muted-foreground"
-              )}>
-                {initialWeight && initialWeight > 0 ? "✓ Catálogo Carregado" : "Dimensões Estimadas"}
-              </span>
+              <Badge variant={initialWeight && initialWeight > 0 ? "success" : "secondary"} size="xs" className="shrink-0 font-mono">
+                {initialWeight && initialWeight > 0 ? "Catálogo Carregado" : "Dimensões Estimadas"}
+              </Badge>
             </div>
           )}
 
@@ -181,24 +176,26 @@ export function ShippingCalculatorModal({
                     placeholder="00000-000"
                     value={destCep}
                     onChange={(e) => setDestCep(formatCepInput(e.target.value))}
-                    className="pl-9 h-9 text-xs font-mono font-bold bg-background border-border"
+                    className="pl-9 h-9 text-xs font-mono font-bold tabular-nums"
                     maxLength={9}
                     required
                   />
                 </div>
                 <Button
                   type="submit"
+                  variant="default"
+                  size="sm"
                   disabled={isPending || destCep.replace(/\D/g, "").length !== 8}
-                  className="h-9 px-4 text-xs font-bold bg-primary text-primary-foreground hover:bg-primary/90 cursor-pointer"
+                  className="h-9 px-4 text-xs font-semibold gap-1.5"
                 >
                   {isPending ? (
                     <>
-                      <Loader2 className="w-3.5 h-3.5 mr-1.5 animate-spin" />
+                      <Spinner size="xs" variant="inverted" />
                       Calculando...
                     </>
                   ) : (
                     <>
-                      <Sparkles className="w-3.5 h-3.5 mr-1.5 text-amber-400" />
+                      <Calculator className="w-3.5 h-3.5" />
                       Calcular
                     </>
                   )}
@@ -217,7 +214,7 @@ export function ShippingCalculatorModal({
                   min="0.01"
                   value={weightKg}
                   onChange={(e) => setWeightKg(Number(e.target.value))}
-                  className="pl-8 h-8 text-xs font-mono bg-background border-border"
+                  className="pl-8 h-8 text-xs font-mono tabular-nums"
                 />
               </div>
             </div>
@@ -229,7 +226,7 @@ export function ShippingCalculatorModal({
                 min="1"
                 value={quantity}
                 onChange={(e) => setQuantity(Number(e.target.value))}
-                className="h-8 text-xs font-mono bg-background border-border"
+                className="h-8 text-xs font-mono tabular-nums"
               />
             </div>
 
@@ -245,7 +242,7 @@ export function ShippingCalculatorModal({
                     min="1"
                     value={lengthCm}
                     onChange={(e) => setLengthCm(Number(e.target.value))}
-                    className="h-8 text-xs font-mono bg-background border-border"
+                    className="h-8 text-xs font-mono tabular-nums"
                     placeholder="C (cm)"
                   />
                 </div>
@@ -257,7 +254,7 @@ export function ShippingCalculatorModal({
                     min="1"
                     value={widthCm}
                     onChange={(e) => setWidthCm(Number(e.target.value))}
-                    className="h-8 text-xs font-mono bg-background border-border"
+                    className="h-8 text-xs font-mono tabular-nums"
                     placeholder="L (cm)"
                   />
                 </div>
@@ -269,7 +266,7 @@ export function ShippingCalculatorModal({
                     min="1"
                     value={heightCm}
                     onChange={(e) => setHeightCm(Number(e.target.value))}
-                    className="h-8 text-xs font-mono bg-background border-border"
+                    className="h-8 text-xs font-mono tabular-nums"
                     placeholder="A (cm)"
                   />
                 </div>
@@ -277,14 +274,13 @@ export function ShippingCalculatorModal({
             </div>
 
             {/* Valor Declarado / Seguro Opcional */}
-            <div className="sm:col-span-2 space-y-2 p-3 rounded-lg bg-muted/20 border border-border/60">
+            <div className="card-surface-elevated sm:col-span-2 space-y-2 p-3 rounded-xl bg-zinc-50/70 dark:bg-[#18181b] border border-zinc-200/80 dark:border-zinc-800/80">
               <div className="flex items-center justify-between">
                 <label className="flex items-center gap-2 text-xs font-semibold cursor-pointer text-foreground select-none">
-                  <input
-                    type="checkbox"
+                  <Checkbox
+                    size="sm"
                     checked={includeInsurance}
-                    onChange={(e) => setIncludeInsurance(e.target.checked)}
-                    className="w-3.5 h-3.5 rounded border-border text-primary cursor-pointer"
+                    onCheckedChange={(checked) => setIncludeInsurance(checked === true)}
                   />
                   <ShieldCheck className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
                   <span>Incluir Declaração de Valor / Seguro dos Correios (Opcional)</span>
@@ -301,7 +297,7 @@ export function ShippingCalculatorModal({
                     min="0"
                     value={decVal}
                     onChange={(e) => setDecVal(Number(e.target.value))}
-                    className="h-8 text-xs font-mono bg-background border-border"
+                    className="h-8 text-xs font-mono tabular-nums"
                     placeholder="Valor para seguro"
                   />
                 </div>
@@ -312,7 +308,7 @@ export function ShippingCalculatorModal({
 
         {/* Mensagem de Erro */}
         {error && (
-          <div className="p-3 bg-rose-500/10 border border-rose-500/30 rounded-lg flex items-center gap-2 text-xs text-rose-600 dark:text-rose-400">
+          <div className="p-3 bg-rose-500/10 border border-rose-500/20 rounded-xl flex items-center gap-2 text-xs text-rose-600 dark:text-rose-400">
             <AlertCircle className="w-4 h-4 shrink-0" />
             <span>{error.message || "Erro ao calcular frete. Verifique o CEP informado."}</span>
           </div>
@@ -322,10 +318,10 @@ export function ShippingCalculatorModal({
         {quoteResult && (
           <div className="space-y-4 pt-2 animate-in fade-in-50 duration-300">
             {/* Resumo de Rota e Cubagem */}
-            <div className="p-3 bg-muted/40 border border-border rounded-xl space-y-2 text-xs">
-              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/60 pb-2">
+            <div className="card-surface-elevated p-3 bg-zinc-50/70 dark:bg-[#18181b] border border-zinc-200/80 dark:border-zinc-800/80 rounded-xl space-y-2 text-xs">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-zinc-200/60 dark:border-zinc-800/60 pb-2">
                 <div className="flex items-center gap-1.5 font-semibold text-foreground">
-                  <MapPin className="w-3.5 h-3.5 text-primary" />
+                  <MapPin className="w-3.5 h-3.5 text-indigo-500" />
                   <span>
                     Destino: {quoteResult.destination_city || "Região"} / {quoteResult.destination_uf} ({quoteResult.destination_cep})
                   </span>
@@ -338,15 +334,15 @@ export function ShippingCalculatorModal({
               <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 text-[11px] text-muted-foreground">
                 <div>
                   <span>Peso Físico: </span>
-                  <strong className="text-foreground font-mono">{quoteResult.physical_weight_kg.toFixed(2)} kg</strong>
+                  <strong className="text-foreground font-mono tabular-nums">{quoteResult.physical_weight_kg.toFixed(2)} kg</strong>
                 </div>
                 <div>
                   <span>Peso Cúbico: </span>
-                  <strong className="text-foreground font-mono">{quoteResult.cubic_weight_kg.toFixed(2)} kg</strong>
+                  <strong className="text-foreground font-mono tabular-nums">{quoteResult.cubic_weight_kg.toFixed(2)} kg</strong>
                 </div>
                 <div>
                   <span>Peso Cobrado: </span>
-                  <strong className="text-foreground font-mono text-primary">{quoteResult.billed_weight_kg.toFixed(2)} kg</strong>
+                  <strong className="text-indigo-600 dark:text-indigo-400 font-mono tabular-nums">{quoteResult.billed_weight_kg.toFixed(2)} kg</strong>
                   {quoteResult.billed_weight_kg > quoteResult.physical_weight_kg && (
                     <span className="text-[10px] text-amber-600 dark:text-amber-400 block font-semibold">
                       (Aplicada regra volumétrica)
@@ -362,37 +358,37 @@ export function ShippingCalculatorModal({
                 <div
                   key={option.service_code}
                   className={cn(
-                    "p-4 rounded-xl border flex flex-col justify-between space-y-3 transition-all",
+                    "p-4 rounded-xl border flex flex-col justify-between space-y-3 transition-colors",
                     option.service_code === "SEDEX"
-                      ? "bg-amber-500/5 border-amber-500/30 hover:border-amber-500/60"
-                      : "bg-emerald-500/5 border-emerald-500/30 hover:border-emerald-500/60"
+                      ? "bg-amber-500/5 border-amber-500/25 hover:border-amber-500/50"
+                      : "bg-emerald-500/5 border-emerald-500/25 hover:border-emerald-500/50"
                   )}
                 >
                   <div className="space-y-1.5">
                     <div className="flex items-center justify-between">
-                      <span className="font-bold text-xs uppercase tracking-wide text-foreground flex items-center gap-1.5">
-                        <Truck className="w-3.5 h-3.5 text-primary" />
+                      <span className="font-semibold text-xs text-foreground flex items-center gap-1.5">
+                        <Truck className="w-3.5 h-3.5 text-muted-foreground" />
                         {option.service_name}
                       </span>
                       {option.is_best_price && (
-                        <span className="text-[10px] font-bold px-2 py-0.5 bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 rounded-full">
+                        <Badge variant="success" size="xs">
                           Menor Custo
-                        </span>
+                        </Badge>
                       )}
                       {option.is_fastest && (
-                        <span className="text-[10px] font-bold px-2 py-0.5 bg-amber-500/20 text-amber-700 dark:text-amber-300 rounded-full">
+                        <Badge variant="warning" size="xs">
                           Mais Rápido
-                        </span>
+                        </Badge>
                       )}
                     </div>
 
-                    <div className="text-2xl font-bold font-display text-foreground tabular-nums">
+                    <div className="text-2xl font-bold font-mono text-foreground tabular-nums">
                       {formatCurrency(option.price)}
                     </div>
 
                     <div className="flex items-center gap-1 text-xs text-muted-foreground">
                       <Clock className="w-3.5 h-3.5 text-muted-foreground" />
-                      <span>Prazo estimado: <strong>{option.delivery_days} dias úteis</strong></span>
+                      <span>Prazo estimado: <strong className="font-mono tabular-nums">{option.delivery_days} dias úteis</strong></span>
                     </div>
 
                     {option.description && (
@@ -405,16 +401,13 @@ export function ShippingCalculatorModal({
                   {onSelectFreight && (
                     <Button
                       type="button"
+                      variant="default"
+                      size="sm"
                       onClick={() => {
                         onSelectFreight(option, quoteResult)
                         onOpenChange(false)
                       }}
-                      className={cn(
-                        "w-full h-8 text-xs font-bold gap-1.5 cursor-pointer",
-                        option.service_code === "SEDEX"
-                          ? "bg-amber-600 hover:bg-amber-700 text-white"
-                          : "bg-emerald-600 hover:bg-emerald-700 text-white"
-                      )}
+                      className="w-full h-8 text-xs font-medium gap-1.5"
                     >
                       <span>Aplicar este Frete</span>
                       <ArrowRight className="w-3 h-3" />

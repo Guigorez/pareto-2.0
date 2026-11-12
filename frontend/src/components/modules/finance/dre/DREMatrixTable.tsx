@@ -1,18 +1,16 @@
 "use client";
 
-import React, { useState, useMemo, useEffect } from "react";
+import { BareButton } from "@/components/ui/button"
+import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from "@/components/ui/table"
+import React, { useState, useMemo } from "react";
 import {
   ArrowUpRight,
   ArrowDownRight,
   ChevronDown,
-  Percent,
-  Coins,
   Receipt,
   Store,
   Wallet,
   TrendingUp,
-  Layers,
-  Sparkles,
 } from "lucide-react";
 import { TagBadge } from "@/components/ui/tag-badge";
 import { cn, formatCurrency } from "@/lib/utils";
@@ -33,32 +31,58 @@ export function DREMatrixTable({
   density,
   searchTerm = "",
 }: DREMatrixTableProps) {
-  // Collapsible Block States
-  const [showRevenueBreakdown, setShowRevenueBreakdown] = useState(density === "analytical");
-  const [showProductBreakdown, setShowProductBreakdown] = useState(density === "analytical");
-  const [showSalesExpenses, setShowSalesExpenses] = useState(density === "analytical");
-  const [showFixedBreakdown, setShowFixedBreakdown] = useState(density === "analytical");
-  const [showDifalBlock, setShowDifalBlock] = useState(density === "analytical");
-  const [showRepasseBlock, setShowRepasseBlock] = useState(density === "analytical");
-  const [showRepasseExpenses, setShowRepasseExpenses] = useState(density === "analytical");
-  const [showUnitEconomics, setShowUnitEconomics] = useState(density === "analytical");
-  const [showWithdrawalEngine, setShowWithdrawalEngine] = useState(density === "analytical");
-  const [showExpensesEngine, setShowExpensesEngine] = useState(density === "analytical");
+  type SectionKey =
+    | "revenueBreakdown"
+    | "productBreakdown"
+    | "salesExpenses"
+    | "fixedBreakdown"
+    | "difalBlock"
+    | "repasseBlock"
+    | "repasseExpenses"
+    | "unitEconomics"
+    | "withdrawalEngine"
+    | "expensesEngine";
 
-  // Sync density changes
-  useEffect(() => {
-    const isAnalytical = density === "analytical";
-    setShowRevenueBreakdown(isAnalytical);
-    setShowProductBreakdown(isAnalytical);
-    setShowSalesExpenses(isAnalytical);
-    setShowFixedBreakdown(isAnalytical);
-    setShowDifalBlock(isAnalytical);
-    setShowRepasseBlock(isAnalytical);
-    setShowRepasseExpenses(isAnalytical);
-    setShowUnitEconomics(isAnalytical);
-    setShowWithdrawalEngine(isAnalytical);
-    setShowExpensesEngine(isAnalytical);
-  }, [density]);
+  const [sectionState, setSectionState] = useState<{
+    density: DREDensity;
+    overrides: Partial<Record<SectionKey, boolean>>;
+  }>({ density, overrides: {} });
+
+  const isSectionOpen = (key: SectionKey) =>
+    sectionState.density === density && sectionState.overrides[key] !== undefined
+      ? Boolean(sectionState.overrides[key])
+      : density === "analytical";
+
+  const setSectionOpen = (key: SectionKey, nextValue: boolean) => {
+    setSectionState((prev) => ({
+      density,
+      overrides: {
+        ...(prev.density === density ? prev.overrides : {}),
+        [key]: nextValue,
+      },
+    }));
+  };
+
+  const showRevenueBreakdown = isSectionOpen("revenueBreakdown");
+  const setShowRevenueBreakdown = (v: boolean) => setSectionOpen("revenueBreakdown", v);
+  const showProductBreakdown = isSectionOpen("productBreakdown");
+  const setShowProductBreakdown = (v: boolean) => setSectionOpen("productBreakdown", v);
+  const showSalesExpenses = isSectionOpen("salesExpenses");
+  const setShowSalesExpenses = (v: boolean) => setSectionOpen("salesExpenses", v);
+  const showFixedBreakdown = isSectionOpen("fixedBreakdown");
+  const setShowFixedBreakdown = (v: boolean) => setSectionOpen("fixedBreakdown", v);
+  const showDifalBlock = isSectionOpen("difalBlock");
+  const setShowDifalBlock = (v: boolean) => setSectionOpen("difalBlock", v);
+  const showRepasseBlock = isSectionOpen("repasseBlock");
+  const setShowRepasseBlock = (v: boolean) => setSectionOpen("repasseBlock", v);
+  const showRepasseExpenses = isSectionOpen("repasseExpenses");
+  const setShowRepasseExpenses = (v: boolean) => setSectionOpen("repasseExpenses", v);
+  const showUnitEconomics = isSectionOpen("unitEconomics");
+  const setShowUnitEconomics = (v: boolean) => setSectionOpen("unitEconomics", v);
+  const showWithdrawalEngine = isSectionOpen("withdrawalEngine");
+  const setShowWithdrawalEngine = (v: boolean) => setSectionOpen("withdrawalEngine", v);
+  const showExpensesEngine = isSectionOpen("expensesEngine");
+  const setShowExpensesEngine = (v: boolean) => setSectionOpen("expensesEngine", v);
 
   const activeData = useMemo(() => {
     if (viewMode === "planned" && plannedData.length > 0) {
@@ -151,604 +175,604 @@ export function DREMatrixTable({
 
   if (!activeData || activeData.length === 0) {
     return (
-      <div className="p-8 text-center text-muted-foreground border border-border rounded-lg bg-card text-xs">
+      <div className="card-surface-elevated p-8 text-center text-muted-foreground border border-zinc-200/80 dark:border-zinc-800/80 rounded-xl bg-white dark:bg-[#131316] text-xs">
         Nenhum dado financeiro encontrado para o período selecionado.
       </div>
     );
   }
 
   return (
-    <div className="w-full font-sans overflow-hidden rounded-lg border border-border bg-card shadow-sm">
+    <div className="w-full font-sans overflow-hidden rounded-xl border border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-[#131316] shadow-xs">
       <div className="overflow-auto max-h-[calc(100dvh-250px)]">
-        <table className="w-full text-left border-separate border-spacing-0 text-xs font-sans">
+        <Table className="w-full text-left border-separate border-spacing-0 text-xs font-sans">
           {/* ── CABEÇALHO NOTION GRADE ── */}
-          <thead className="sticky top-0 z-40 bg-white dark:bg-zinc-900 text-zinc-600 dark:text-zinc-300 font-normal text-xs">
-            <tr className="bg-white dark:bg-zinc-900">
-              <th className="sticky left-0 z-50 bg-white dark:bg-zinc-900 px-3.5 py-2.5 font-semibold text-zinc-800 dark:text-zinc-200 border-b border-r border-zinc-200 dark:border-zinc-800 min-w-[290px]">
+          <TableHeader className="sticky top-0 z-40 bg-zinc-50 dark:bg-[#18181b] text-zinc-500 dark:text-zinc-400 font-medium text-[11px]">
+            <TableRow className="bg-zinc-50 dark:bg-[#18181b]">
+              <TableHead className="sticky left-0 z-50 bg-zinc-50 dark:bg-[#18181b] px-3.5 py-2.5 font-semibold text-zinc-800 dark:text-zinc-200 border-b border-r border-zinc-200/80 dark:border-zinc-800/80 min-w-[290px]">
                 Plano de Contas Gerencial / Mês
-              </th>
+              </TableHead>
 
               {activeData.map((m) => (
-                <th
+                <TableHead
                   key={m.monthKey}
-                  className="px-3 py-2 text-right min-w-[130px] font-mono border-b border-r border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900"
+                  className="px-3 py-2 text-right min-w-[130px] font-mono tabular-nums border-b border-r border-zinc-200/80 dark:border-zinc-800/80 bg-zinc-50 dark:bg-[#18181b]"
                 >
                   <div className="font-semibold text-zinc-900 dark:text-zinc-100 text-xs">
                     {m.monthName.split("/")[0].trim()}
                   </div>
                   <span
                     className={cn(
-                      "text-[9px] px-1 py-0.2 rounded font-normal inline-block mt-0.5",
+                      "text-[10px] px-1 py-0.5 rounded font-normal inline-block mt-0.5",
                       m.isRealized
-                        ? "bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border border-emerald-200/50"
-                        : "bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-300"
+                        ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20"
+                        : "bg-zinc-200/70 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-300"
                     )}
                   >
                     {m.isRealized ? "Realizado" : "Planejado"}
                   </span>
-                </th>
+                </TableHead>
               ))}
 
-              <th className="px-3 py-2 text-right min-w-[145px] font-mono border-b border-r border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-900">
-                <div className="font-semibold text-zinc-900 dark:text-zinc-100 text-xs">TOTAL PERÍODO</div>
+              <TableHead className="px-3 py-2 text-right min-w-[145px] font-mono tabular-nums border-b border-r border-zinc-200/80 dark:border-zinc-800/80 bg-zinc-50 dark:bg-[#18181b]">
+                <div className="font-semibold text-zinc-900 dark:text-zinc-100 text-xs">Total do Período</div>
                 <div className="text-[10px] text-muted-foreground font-normal">Consolidado</div>
-              </th>
-            </tr>
-          </thead>
+              </TableHead>
+            </TableRow>
+          </TableHeader>
 
-          <tbody className="font-mono text-xs">
+          <TableBody className="font-mono tabular-nums text-xs">
             {/* ════════════════════════════════════════════════════════════════
                 1. BLOCO DE RECEITA (FATURAMENTO BRUTO & RECEITA LÍQUIDA)
                ════════════════════════════════════════════════════════════════ */}
-            <tr className="bg-zinc-100/70 dark:bg-zinc-900 border-b border-zinc-200 dark:border-zinc-800 h-8">
-              <td
+            <TableRow className="bg-zinc-100 dark:bg-[#18181b] border-b border-zinc-200/80 dark:border-zinc-800/80 h-8">
+              <TableCell
                 colSpan={activeData.length + 2}
-                className="sticky left-0 z-20 bg-zinc-100/70 dark:bg-zinc-900 px-3.5 py-1.5 font-sans font-semibold text-zinc-900 dark:text-zinc-100 text-xs border-b border-zinc-200 dark:border-zinc-800"
+                className="sticky left-0 z-20 bg-zinc-100 dark:bg-[#18181b] px-3.5 py-1.5 font-sans font-semibold text-zinc-900 dark:text-zinc-100 text-xs border-b border-zinc-200/80 dark:border-zinc-800/80"
               >
                 <div className="flex items-center justify-between w-full">
                   <div className="flex items-center gap-2">
-                    <div className="w-4 h-4 rounded-[4px] bg-blue-600 text-white flex items-center justify-center shrink-0 font-bold text-[10px]">
+                    <div className="w-4 h-4 rounded-sm bg-blue-500/15 text-blue-600 dark:text-blue-400 border border-blue-500/20 flex items-center justify-center shrink-0 font-bold text-[10px]">
                       1
                     </div>
-                    <span className="text-[12px] font-bold text-zinc-900 dark:text-zinc-100 tracking-tight">
+                    <span className="text-xs font-semibold text-zinc-900 dark:text-zinc-100 tracking-tight">
                       1. BLOCO DE RECEITA
                     </span>
                   </div>
-                  <button
+                  <BareButton
                     type="button"
                     onClick={() => setShowRevenueBreakdown(!showRevenueBreakdown)}
                     className="text-[10px] text-muted-foreground hover:text-foreground font-normal cursor-pointer flex items-center gap-1"
                   >
                     <span>{showRevenueBreakdown ? "Recolher Linhas" : "Detalhar Canais & Impostos"}</span>
                     <ChevronDown className={cn("w-3 h-3 transition-transform", showRevenueBreakdown && "rotate-180")} />
-                  </button>
+                  </BareButton>
                 </div>
-              </td>
-            </tr>
+              </TableCell>
+            </TableRow>
 
             {/* (+) FATURAMENTO BRUTO TOTAL */}
             {matchesSearch("Faturamento Bruto Total") && (
-              <tr className="bg-white hover:bg-zinc-50 dark:bg-zinc-900 dark:hover:bg-zinc-800/40 transition-colors">
-                <td className="sticky left-0 z-20 bg-white dark:bg-zinc-900 px-3.5 py-1.5 font-sans font-semibold text-zinc-900 dark:text-zinc-100 border-b border-r border-zinc-200 dark:border-zinc-800 min-w-[290px]">
+              <TableRow className="bg-white hover:bg-zinc-50/70 dark:bg-[#131316] dark:hover:bg-zinc-900/50 transition-colors">
+                <TableCell className="sticky left-0 z-20 bg-white dark:bg-[#131316] px-3.5 py-1.5 font-sans font-semibold text-zinc-900 dark:text-zinc-100 border-b border-r border-zinc-200/80 dark:border-zinc-800/80 min-w-[290px]">
                   (+) FATURAMENTO BRUTO TOTAL
-                </td>
+                </TableCell>
                 {activeData.map((m) => (
-                  <td
+                  <TableCell
                     key={`gross-${m.monthKey}`}
-                    className="px-3 py-1.5 text-right font-mono font-bold text-zinc-900 dark:text-zinc-100 border-b border-r border-zinc-200 dark:border-zinc-800"
+                    className="px-3 py-1.5 text-right font-mono font-bold text-zinc-900 dark:text-zinc-100 border-b border-r border-zinc-200/80 dark:border-zinc-800/80"
                   >
                     {formatCurrency(m.grossRevenue)}
-                  </td>
+                  </TableCell>
                 ))}
-                <td className="px-3 py-1.5 text-right font-mono font-bold text-zinc-900 dark:text-zinc-100 border-b border-r border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-900">
+                <TableCell className="px-3 py-1.5 text-right font-mono font-bold text-zinc-900 dark:text-zinc-100 border-b border-r border-zinc-200/80 dark:border-zinc-800/80 bg-zinc-50 dark:bg-[#18181b]">
                   {formatCurrency(totalGrossRevenue)}
-                </td>
-              </tr>
+                </TableCell>
+              </TableRow>
             )}
 
             {showRevenueBreakdown && (
               <>
                 {/* ↳ Faturamento Loja Virtual */}
                 {matchesSearch("Loja Virtual") && (
-                  <tr className="bg-zinc-50/40 dark:bg-zinc-900/40 text-[11px] text-zinc-500 dark:text-zinc-400">
-                    <td className="sticky left-0 z-20 bg-zinc-50 dark:bg-zinc-900 px-3.5 py-1 pl-7 font-sans border-b border-r border-zinc-200 dark:border-zinc-800">
+                  <TableRow className="bg-zinc-50/40 dark:bg-zinc-900/40 text-[11px] text-zinc-500 dark:text-zinc-400">
+                    <TableCell className="sticky left-0 z-20 bg-zinc-50 dark:bg-[#18181b] px-3.5 py-1 pl-7 font-sans border-b border-r border-zinc-200/80 dark:border-zinc-800/80">
                       ↳ Faturamento Loja Virtual
-                    </td>
+                    </TableCell>
                     {activeData.map((m) => (
-                      <td
+                      <TableCell
                         key={`vstore-${m.monthKey}`}
-                        className="px-3 py-1 text-right font-mono border-b border-r border-zinc-200 dark:border-zinc-800"
+                        className="px-3 py-1 text-right font-mono border-b border-r border-zinc-200/80 dark:border-zinc-800/80"
                       >
                         {formatCurrency(m.virtualStoreRevenue ?? 0)}
-                      </td>
+                      </TableCell>
                     ))}
-                    <td className="px-3 py-1 text-right font-mono border-b border-r border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-900">
+                    <TableCell className="px-3 py-1 text-right font-mono border-b border-r border-zinc-200/80 dark:border-zinc-800/80 bg-zinc-50 dark:bg-[#18181b]">
                       {formatCurrency(totalVirtualStore)}
-                    </td>
-                  </tr>
+                    </TableCell>
+                  </TableRow>
                 )}
 
                 {/* ↳ Faturamento Marketplaces */}
                 {matchesSearch("Marketplaces") && (
-                  <tr className="bg-zinc-50/40 dark:bg-zinc-900/40 text-[11px] text-zinc-500 dark:text-zinc-400">
-                    <td className="sticky left-0 z-20 bg-zinc-50 dark:bg-zinc-900 px-3.5 py-1 pl-7 font-sans border-b border-r border-zinc-200 dark:border-zinc-800">
+                  <TableRow className="bg-zinc-50/40 dark:bg-zinc-900/40 text-[11px] text-zinc-500 dark:text-zinc-400">
+                    <TableCell className="sticky left-0 z-20 bg-zinc-50 dark:bg-[#18181b] px-3.5 py-1 pl-7 font-sans border-b border-r border-zinc-200/80 dark:border-zinc-800/80">
                       ↳ Faturamento Marketplaces
-                    </td>
+                    </TableCell>
                     {activeData.map((m) => (
-                      <td
+                      <TableCell
                         key={`mkt-${m.monthKey}`}
-                        className="px-3 py-1 text-right font-mono border-b border-r border-zinc-200 dark:border-zinc-800"
+                        className="px-3 py-1 text-right font-mono border-b border-r border-zinc-200/80 dark:border-zinc-800/80"
                       >
                         {formatCurrency(m.marketplaceRevenue ?? m.grossRevenue)}
-                      </td>
+                      </TableCell>
                     ))}
-                    <td className="px-3 py-1 text-right font-mono border-b border-r border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-900">
+                    <TableCell className="px-3 py-1 text-right font-mono border-b border-r border-zinc-200/80 dark:border-zinc-800/80 bg-zinc-50 dark:bg-[#18181b]">
                       {formatCurrency(totalMarketplaces)}
-                    </td>
-                  </tr>
+                    </TableCell>
+                  </TableRow>
                 )}
 
                 {/* ↳ (-) Impostos sobre Faturamento */}
                 {matchesSearch("Impostos") && (
-                  <tr className="bg-zinc-50/40 dark:bg-zinc-900/40 text-[11px] text-rose-600 dark:text-rose-400">
-                    <td className="sticky left-0 z-20 bg-zinc-50 dark:bg-zinc-900 px-3.5 py-1 pl-7 font-sans border-b border-r border-zinc-200 dark:border-zinc-800">
+                  <TableRow className="bg-zinc-50/40 dark:bg-zinc-900/40 text-[11px] text-rose-600 dark:text-rose-400">
+                    <TableCell className="sticky left-0 z-20 bg-zinc-50 dark:bg-[#18181b] px-3.5 py-1 pl-7 font-sans border-b border-r border-zinc-200/80 dark:border-zinc-800/80">
                       ↳ (-) Impostos Fiscais (Simples / ICMS)
-                    </td>
+                    </TableCell>
                     {activeData.map((m) => (
-                      <td
+                      <TableCell
                         key={`tax-${m.monthKey}`}
-                        className="px-3 py-1 text-right font-mono border-b border-r border-zinc-200 dark:border-zinc-800"
+                        className="px-3 py-1 text-right font-mono border-b border-r border-zinc-200/80 dark:border-zinc-800/80"
                       >
                         -{formatCurrency(m.taxes)}
-                      </td>
+                      </TableCell>
                     ))}
-                    <td className="px-3 py-1 text-right font-mono border-b border-r border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-900">
+                    <TableCell className="px-3 py-1 text-right font-mono border-b border-r border-zinc-200/80 dark:border-zinc-800/80 bg-zinc-50 dark:bg-[#18181b]">
                       -{formatCurrency(totalTaxes)}
-                    </td>
-                  </tr>
+                    </TableCell>
+                  </TableRow>
                 )}
 
                 {/* ↳ (-) Devoluções e Cancelamentos */}
                 {matchesSearch("Devoluções") && (
-                  <tr className="bg-zinc-50/40 dark:bg-zinc-900/40 text-[11px] text-zinc-500 dark:text-zinc-400">
-                    <td className="sticky left-0 z-20 bg-zinc-50 dark:bg-zinc-900 px-3.5 py-1 pl-7 font-sans border-b border-r border-zinc-200 dark:border-zinc-800">
+                  <TableRow className="bg-zinc-50/40 dark:bg-zinc-900/40 text-[11px] text-zinc-500 dark:text-zinc-400">
+                    <TableCell className="sticky left-0 z-20 bg-zinc-50 dark:bg-[#18181b] px-3.5 py-1 pl-7 font-sans border-b border-r border-zinc-200/80 dark:border-zinc-800/80">
                       ↳ (-) Devoluções e Cancelamentos
-                    </td>
+                    </TableCell>
                     {activeData.map((m) => (
-                      <td
+                      <TableCell
                         key={`ret-${m.monthKey}`}
-                        className="px-3 py-1 text-right font-mono border-b border-r border-zinc-200 dark:border-zinc-800"
+                        className="px-3 py-1 text-right font-mono border-b border-r border-zinc-200/80 dark:border-zinc-800/80"
                       >
                         {m.returns ? `-${formatCurrency(m.returns)}` : "R$ 0,00"}
-                      </td>
+                      </TableCell>
                     ))}
-                    <td className="px-3 py-1 text-right font-mono border-b border-r border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-900">
+                    <TableCell className="px-3 py-1 text-right font-mono border-b border-r border-zinc-200/80 dark:border-zinc-800/80 bg-zinc-50 dark:bg-[#18181b]">
                       {totalReturns ? `-${formatCurrency(totalReturns)}` : "R$ 0,00"}
-                    </td>
-                  </tr>
+                    </TableCell>
+                  </TableRow>
                 )}
               </>
             )}
 
             {/* (=) RECEITA LÍQUIDA */}
             {matchesSearch("Receita Líquida") && (
-              <tr className="bg-blue-50/40 dark:bg-blue-950/20 font-semibold border-b border-zinc-200 dark:border-zinc-800">
-                <td className="sticky left-0 z-20 bg-blue-50/60 dark:bg-blue-950/40 px-3.5 py-1.5 font-sans text-blue-900 dark:text-blue-200 border-b border-r border-zinc-200 dark:border-zinc-800 min-w-[290px]">
+              <TableRow className="bg-blue-50/40 dark:bg-blue-950/20 font-semibold border-b border-zinc-200/80 dark:border-zinc-800/80">
+                <TableCell className="sticky left-0 z-20 bg-[#eff6ff] dark:bg-[#141c2b] px-3.5 py-1.5 font-sans text-blue-900 dark:text-blue-200 border-b border-r border-zinc-200/80 dark:border-zinc-800/80 min-w-[290px]">
                   (=) RECEITA LÍQUIDA
-                </td>
+                </TableCell>
                 {activeData.map((m) => (
-                  <td
+                  <TableCell
                     key={`netrev-${m.monthKey}`}
-                    className="px-3 py-1.5 text-right font-mono font-bold text-blue-700 dark:text-blue-300 border-b border-r border-zinc-200 dark:border-zinc-800"
+                    className="px-3 py-1.5 text-right font-mono font-bold text-blue-700 dark:text-blue-300 border-b border-r border-zinc-200/80 dark:border-zinc-800/80"
                   >
                     {formatCurrency(m.netRevenue)}
-                  </td>
+                  </TableCell>
                 ))}
-                <td className="px-3 py-1.5 text-right font-mono font-bold text-blue-700 dark:text-blue-300 border-b border-r border-zinc-200 dark:border-zinc-800 bg-blue-100/40 dark:bg-blue-950/40">
+                <TableCell className="px-3 py-1.5 text-right font-mono font-bold text-blue-700 dark:text-blue-300 border-b border-r border-zinc-200/80 dark:border-zinc-800/80 bg-[#eff6ff] dark:bg-[#141c2b]">
                   {formatCurrency(totalNetRevenue)}
-                </td>
-              </tr>
+                </TableCell>
+              </TableRow>
             )}
 
             {/* ════════════════════════════════════════════════════════════════
                 2. BLOCO DO PRODUTO (O CUSTO DA MERCADORIA & LUCRO BRUTO)
                ════════════════════════════════════════════════════════════════ */}
-            <tr className="bg-zinc-100/70 dark:bg-zinc-900 border-b border-zinc-200 dark:border-zinc-800 h-8">
-              <td
+            <TableRow className="bg-zinc-100 dark:bg-[#18181b] border-b border-zinc-200/80 dark:border-zinc-800/80 h-8">
+              <TableCell
                 colSpan={activeData.length + 2}
-                className="sticky left-0 z-20 bg-zinc-100/70 dark:bg-zinc-900 px-3.5 py-1.5 font-sans font-semibold text-zinc-900 dark:text-zinc-100 text-xs border-b border-zinc-200 dark:border-zinc-800"
+                className="sticky left-0 z-20 bg-zinc-100 dark:bg-[#18181b] px-3.5 py-1.5 font-sans font-semibold text-zinc-900 dark:text-zinc-100 text-xs border-b border-zinc-200/80 dark:border-zinc-800/80"
               >
                 <div className="flex items-center justify-between w-full">
                   <div className="flex items-center gap-2">
-                    <div className="w-4 h-4 rounded-[4px] bg-amber-600 text-white flex items-center justify-center shrink-0 font-bold text-[10px]">
+                    <div className="w-4 h-4 rounded-sm bg-amber-500/15 text-amber-600 dark:text-amber-400 border border-amber-500/20 flex items-center justify-center shrink-0 font-bold text-[10px]">
                       2
                     </div>
-                    <span className="text-[12px] font-bold text-zinc-900 dark:text-zinc-100 tracking-tight">
+                    <span className="text-xs font-semibold text-zinc-900 dark:text-zinc-100 tracking-tight">
                       2. BLOCO DO PRODUTO (Custo da Mercadoria)
                     </span>
                   </div>
-                  <button
+                  <BareButton
                     type="button"
                     onClick={() => setShowProductBreakdown(!showProductBreakdown)}
                     className="text-[10px] text-muted-foreground hover:text-foreground font-normal cursor-pointer flex items-center gap-1"
                   >
                     <span>{showProductBreakdown ? "Recolher" : "Ver CMV & Lisa Variável"}</span>
                     <ChevronDown className={cn("w-3 h-3 transition-transform", showProductBreakdown && "rotate-180")} />
-                  </button>
+                  </BareButton>
                 </div>
-              </td>
-            </tr>
+              </TableCell>
+            </TableRow>
 
             {/* (-) CMV */}
             {matchesSearch("CMV") && (
-              <tr className="bg-white hover:bg-zinc-50 dark:bg-zinc-900 dark:hover:bg-zinc-800/40 text-rose-600 dark:text-rose-400">
-                <td className="sticky left-0 z-20 bg-white dark:bg-zinc-900 px-3.5 py-1.5 font-sans font-medium border-b border-r border-zinc-200 dark:border-zinc-800 min-w-[290px]">
+              <TableRow className="bg-white hover:bg-zinc-50/70 dark:bg-[#131316] dark:hover:bg-zinc-900/50 text-rose-600 dark:text-rose-400">
+                <TableCell className="sticky left-0 z-20 bg-white dark:bg-[#131316] px-3.5 py-1.5 font-sans font-medium border-b border-r border-zinc-200/80 dark:border-zinc-800/80 min-w-[290px]">
                   (-) CMV (Custo da Mercadoria Vendida)
-                </td>
+                </TableCell>
                 {activeData.map((m) => (
-                  <td
+                  <TableCell
                     key={`cmv-${m.monthKey}`}
-                    className="px-3 py-1.5 text-right font-mono border-b border-r border-zinc-200 dark:border-zinc-800"
+                    className="px-3 py-1.5 text-right font-mono border-b border-r border-zinc-200/80 dark:border-zinc-800/80"
                   >
                     -{formatCurrency(m.cmv)}
-                  </td>
+                  </TableCell>
                 ))}
-                <td className="px-3 py-1.5 text-right font-mono font-bold border-b border-r border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-900">
+                <TableCell className="px-3 py-1.5 text-right font-mono font-bold border-b border-r border-zinc-200/80 dark:border-zinc-800/80 bg-zinc-50 dark:bg-[#18181b]">
                   -{formatCurrency(totalCMV)}
-                </td>
-              </tr>
+                </TableCell>
+              </TableRow>
             )}
 
             {/* ↳ (-) Lisa Variável */}
             {showProductBreakdown && matchesSearch("Lisa Variável") && (
-              <tr className="bg-zinc-50/40 dark:bg-zinc-900/40 text-[11px] text-rose-500 dark:text-rose-400">
-                <td className="sticky left-0 z-20 bg-zinc-50 dark:bg-zinc-900 px-3.5 py-1 pl-7 font-sans border-b border-r border-zinc-200 dark:border-zinc-800">
+              <TableRow className="bg-zinc-50/40 dark:bg-zinc-900/40 text-[11px] text-rose-500 dark:text-rose-400">
+                <TableCell className="sticky left-0 z-20 bg-zinc-50 dark:bg-[#18181b] px-3.5 py-1 pl-7 font-sans border-b border-r border-zinc-200/80 dark:border-zinc-800/80">
                   ↳ (-) Lisa Variável (Picking & Packing)
-                </td>
+                </TableCell>
                 {activeData.map((m) => (
-                  <td
+                  <TableCell
                     key={`lisav-${m.monthKey}`}
-                    className="px-3 py-1 text-right font-mono border-b border-r border-zinc-200 dark:border-zinc-800"
+                    className="px-3 py-1 text-right font-mono border-b border-r border-zinc-200/80 dark:border-zinc-800/80"
                   >
                     -{formatCurrency(m.lisaVariable ?? 0)}
-                  </td>
+                  </TableCell>
                 ))}
-                <td className="px-3 py-1 text-right font-mono border-b border-r border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-900">
+                <TableCell className="px-3 py-1 text-right font-mono border-b border-r border-zinc-200/80 dark:border-zinc-800/80 bg-zinc-50 dark:bg-[#18181b]">
                   -{formatCurrency(totalLisaVar)}
-                </td>
-              </tr>
+                </TableCell>
+              </TableRow>
             )}
 
             {/* (=) LUCRO BRUTO */}
             {matchesSearch("Lucro Bruto") && (
-              <tr className="bg-emerald-50/30 dark:bg-emerald-950/20 font-semibold border-b border-zinc-200 dark:border-zinc-800">
-                <td className="sticky left-0 z-20 bg-emerald-50/50 dark:bg-emerald-950/30 px-3.5 py-1.5 font-sans text-emerald-900 dark:text-emerald-200 border-b border-r border-zinc-200 dark:border-zinc-800 min-w-[290px]">
+              <TableRow className="bg-emerald-50/30 dark:bg-emerald-950/20 font-semibold border-b border-zinc-200/80 dark:border-zinc-800/80">
+                <TableCell className="sticky left-0 z-20 bg-[#ecfdf5] dark:bg-[#12201b] px-3.5 py-1.5 font-sans text-emerald-900 dark:text-emerald-200 border-b border-r border-zinc-200/80 dark:border-zinc-800/80 min-w-[290px]">
                   <div className="flex items-center justify-between gap-2">
                     <span>(=) LUCRO BRUTO</span>
-                    <span className="text-[10px] text-emerald-600 font-mono font-normal">
+                    <span className="text-[10px] text-emerald-600 dark:text-emerald-400 font-mono font-normal">
                       ({avgGrossMarginPct}%)
                     </span>
                   </div>
-                </td>
+                </TableCell>
                 {activeData.map((m) => (
-                  <td
+                  <TableCell
                     key={`gp-${m.monthKey}`}
-                    className="px-3 py-1.5 text-right font-mono font-bold text-emerald-700 dark:text-emerald-300 border-b border-r border-zinc-200 dark:border-zinc-800"
+                    className="px-3 py-1.5 text-right font-mono font-bold text-emerald-700 dark:text-emerald-300 border-b border-r border-zinc-200/80 dark:border-zinc-800/80"
                   >
                     <div>{formatCurrency(m.grossProfit ?? m.grossMargin)}</div>
                     <div className="text-[10px] font-normal text-emerald-600 dark:text-emerald-400">
                       ({m.grossMarginPct}%)
                     </div>
-                  </td>
+                  </TableCell>
                 ))}
-                <td className="px-3 py-1.5 text-right font-mono font-bold text-emerald-700 dark:text-emerald-300 border-b border-r border-zinc-200 dark:border-zinc-800 bg-emerald-100/30 dark:bg-emerald-950/30">
+                <TableCell className="px-3 py-1.5 text-right font-mono font-bold text-emerald-700 dark:text-emerald-300 border-b border-r border-zinc-200/80 dark:border-zinc-800/80 bg-[#ecfdf5] dark:bg-[#12201b]">
                   <div>{formatCurrency(totalGrossProfit)}</div>
                   <div className="text-[10px] font-normal text-emerald-600 dark:text-emerald-400">
                     ({avgGrossMarginPct}%)
                   </div>
-                </td>
-              </tr>
+                </TableCell>
+              </TableRow>
             )}
 
             {/* ════════════════════════════════════════════════════════════════
                 3. BLOCO DE VENDAS (DESPESAS VARIÁVEIS & MARGEM DE CONTRIBUIÇÃO)
                ════════════════════════════════════════════════════════════════ */}
-            <tr className="bg-zinc-100/70 dark:bg-zinc-900 border-b border-zinc-200 dark:border-zinc-800 h-8">
-              <td
+            <TableRow className="bg-zinc-100 dark:bg-[#18181b] border-b border-zinc-200/80 dark:border-zinc-800/80 h-8">
+              <TableCell
                 colSpan={activeData.length + 2}
-                className="sticky left-0 z-20 bg-zinc-100/70 dark:bg-zinc-900 px-3.5 py-1.5 font-sans font-semibold text-zinc-900 dark:text-zinc-100 text-xs border-b border-zinc-200 dark:border-zinc-800"
+                className="sticky left-0 z-20 bg-zinc-100 dark:bg-[#18181b] px-3.5 py-1.5 font-sans font-semibold text-zinc-900 dark:text-zinc-100 text-xs border-b border-zinc-200/80 dark:border-zinc-800/80"
               >
                 <div className="flex items-center justify-between w-full">
                   <div className="flex items-center gap-2">
-                    <div className="w-4 h-4 rounded-[4px] bg-indigo-600 text-white flex items-center justify-center shrink-0 font-bold text-[10px]">
+                    <div className="w-4 h-4 rounded-sm bg-indigo-500/15 text-indigo-600 dark:text-indigo-400 border border-indigo-500/20 flex items-center justify-center shrink-0 font-bold text-[10px]">
                       3
                     </div>
-                    <span className="text-[12px] font-bold text-zinc-900 dark:text-zinc-100 tracking-tight">
+                    <span className="text-xs font-semibold text-zinc-900 dark:text-zinc-100 tracking-tight">
                       3. BLOCO DE VENDAS (Despesas Variáveis)
                     </span>
                   </div>
-                  <button
+                  <BareButton
                     type="button"
                     onClick={() => setShowSalesExpenses(!showSalesExpenses)}
                     className="text-[10px] text-muted-foreground hover:text-foreground font-normal cursor-pointer flex items-center gap-1"
                   >
                     <span>{showSalesExpenses ? "Recolher" : "Ver Comissões, Frete & Ads"}</span>
                     <ChevronDown className={cn("w-3 h-3 transition-transform", showSalesExpenses && "rotate-180")} />
-                  </button>
+                  </BareButton>
                 </div>
-              </td>
-            </tr>
+              </TableCell>
+            </TableRow>
 
             {showSalesExpenses && (
               <>
                 {/* (-) Taxas de Marketplace / Comissões */}
                 {matchesSearch("Comissões") && (
-                  <tr className="bg-zinc-50/40 dark:bg-zinc-900/40 text-[11px] text-zinc-600 dark:text-zinc-400">
-                    <td className="sticky left-0 z-20 bg-zinc-50 dark:bg-zinc-900 px-3.5 py-1 pl-7 font-sans border-b border-r border-zinc-200 dark:border-zinc-800">
+                  <TableRow className="bg-zinc-50/40 dark:bg-zinc-900/40 text-[11px] text-zinc-600 dark:text-zinc-400">
+                    <TableCell className="sticky left-0 z-20 bg-zinc-50 dark:bg-[#18181b] px-3.5 py-1 pl-7 font-sans border-b border-r border-zinc-200/80 dark:border-zinc-800/80">
                       ↳ (-) Comissões Marketplaces (~18-20%)
-                    </td>
+                    </TableCell>
                     {activeData.map((m) => (
-                      <td
+                      <TableCell
                         key={`comm-${m.monthKey}`}
-                        className="px-3 py-1 text-right font-mono border-b border-r border-zinc-200 dark:border-zinc-800"
+                        className="px-3 py-1 text-right font-mono border-b border-r border-zinc-200/80 dark:border-zinc-800/80"
                       >
                         -{formatCurrency(m.marketplaceCommission)}
-                      </td>
+                      </TableCell>
                     ))}
-                    <td className="px-3 py-1 text-right font-mono border-b border-r border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-900">
+                    <TableCell className="px-3 py-1 text-right font-mono border-b border-r border-zinc-200/80 dark:border-zinc-800/80 bg-zinc-50 dark:bg-[#18181b]">
                       -{formatCurrency(totalCommissions)}
-                    </td>
-                  </tr>
+                    </TableCell>
+                  </TableRow>
                 )}
 
                 {/* (-) Frete de Envio (Expedição) */}
                 {matchesSearch("Frete") && (
-                  <tr className="bg-zinc-50/40 dark:bg-zinc-900/40 text-[11px] text-zinc-600 dark:text-zinc-400">
-                    <td className="sticky left-0 z-20 bg-zinc-50 dark:bg-zinc-900 px-3.5 py-1 pl-7 font-sans border-b border-r border-zinc-200 dark:border-zinc-800">
+                  <TableRow className="bg-zinc-50/40 dark:bg-zinc-900/40 text-[11px] text-zinc-600 dark:text-zinc-400">
+                    <TableCell className="sticky left-0 z-20 bg-zinc-50 dark:bg-[#18181b] px-3.5 py-1 pl-7 font-sans border-b border-r border-zinc-200/80 dark:border-zinc-800/80">
                       ↳ (-) Frete de Envio (Expedição / Aton)
-                    </td>
+                    </TableCell>
                     {activeData.map((m) => (
-                      <td
+                      <TableCell
                         key={`freight-${m.monthKey}`}
-                        className="px-3 py-1 text-right font-mono border-b border-r border-zinc-200 dark:border-zinc-800"
+                        className="px-3 py-1 text-right font-mono border-b border-r border-zinc-200/80 dark:border-zinc-800/80"
                       >
                         -{formatCurrency(m.freightCost)}
-                      </td>
+                      </TableCell>
                     ))}
-                    <td className="px-3 py-1 text-right font-mono border-b border-r border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-900">
+                    <TableCell className="px-3 py-1 text-right font-mono border-b border-r border-zinc-200/80 dark:border-zinc-800/80 bg-zinc-50 dark:bg-[#18181b]">
                       -{formatCurrency(totalFreights)}
-                    </td>
-                  </tr>
+                    </TableCell>
+                  </TableRow>
                 )}
 
                 {/* (-) ADS */}
                 {matchesSearch("ADS") && (
-                  <tr className="bg-zinc-50/40 dark:bg-zinc-900/40 text-[11px] text-zinc-600 dark:text-zinc-400">
-                    <td className="sticky left-0 z-20 bg-zinc-50 dark:bg-zinc-900 px-3.5 py-1 pl-7 font-sans border-b border-r border-zinc-200 dark:border-zinc-800">
+                  <TableRow className="bg-zinc-50/40 dark:bg-zinc-900/40 text-[11px] text-zinc-600 dark:text-zinc-400">
+                    <TableCell className="sticky left-0 z-20 bg-zinc-50 dark:bg-[#18181b] px-3.5 py-1 pl-7 font-sans border-b border-r border-zinc-200/80 dark:border-zinc-800/80">
                       ↳ (-) ADS (Mercado Ads / Shopee Ads)
-                    </td>
+                    </TableCell>
                     {activeData.map((m) => (
-                      <td
+                      <TableCell
                         key={`ads-${m.monthKey}`}
-                        className="px-3 py-1 text-right font-mono border-b border-r border-zinc-200 dark:border-zinc-800"
+                        className="px-3 py-1 text-right font-mono border-b border-r border-zinc-200/80 dark:border-zinc-800/80"
                       >
                         -{formatCurrency(m.adsSpend)}
-                      </td>
+                      </TableCell>
                     ))}
-                    <td className="px-3 py-1 text-right font-mono border-b border-r border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-900">
+                    <TableCell className="px-3 py-1 text-right font-mono border-b border-r border-zinc-200/80 dark:border-zinc-800/80 bg-zinc-50 dark:bg-[#18181b]">
                       -{formatCurrency(totalAds)}
-                    </td>
-                  </tr>
+                    </TableCell>
+                  </TableRow>
                 )}
               </>
             )}
 
             {/* (=) MARGEM DE CONTRIBUIÇÃO */}
             {matchesSearch("Margem de Contribuição") && (
-              <tr className="bg-indigo-50/40 dark:bg-indigo-950/20 font-semibold border-b border-zinc-200 dark:border-zinc-800">
-                <td className="sticky left-0 z-20 bg-indigo-50/60 dark:bg-indigo-950/40 px-3.5 py-1.5 font-sans text-indigo-950 dark:text-indigo-200 border-b border-r border-zinc-200 dark:border-zinc-800 min-w-[290px]">
+              <TableRow className="bg-indigo-50/40 dark:bg-indigo-950/20 font-semibold border-b border-zinc-200/80 dark:border-zinc-800/80">
+                <TableCell className="sticky left-0 z-20 bg-[#eef2ff] dark:bg-[#17182b] px-3.5 py-1.5 font-sans text-indigo-950 dark:text-indigo-200 border-b border-r border-zinc-200/80 dark:border-zinc-800/80 min-w-[290px]">
                   <div className="flex items-center justify-between gap-2">
                     <span>(=) MARGEM DE CONTRIBUIÇÃO</span>
-                    <span className="text-[10px] text-indigo-600 font-mono font-normal">
+                    <span className="text-[10px] text-indigo-600 dark:text-indigo-400 font-mono font-normal">
                       ({avgContribMarginPct}%)
                     </span>
                   </div>
-                </td>
+                </TableCell>
                 {activeData.map((m) => {
                   const mcVal = m.contributionMargin ?? (m.grossMargin - m.adsSpend);
                   const mcPct = m.contributionMarginPct ?? (m.netRevenue > 0 ? (mcVal / m.netRevenue) * 100 : 0);
                   return (
-                    <td
+                    <TableCell
                       key={`cm-${m.monthKey}`}
-                      className="px-3 py-1.5 text-right font-mono font-bold text-indigo-700 dark:text-indigo-300 border-b border-r border-zinc-200 dark:border-zinc-800"
+                      className="px-3 py-1.5 text-right font-mono font-bold text-indigo-700 dark:text-indigo-300 border-b border-r border-zinc-200/80 dark:border-zinc-800/80"
                     >
                       <div>{formatCurrency(mcVal)}</div>
                       <div className="text-[10px] font-normal text-indigo-600 dark:text-indigo-400">
                         ({typeof mcPct === "number" ? mcPct.toFixed(1) : mcPct}%)
                       </div>
-                    </td>
+                    </TableCell>
                   );
                 })}
-                <td className="px-3 py-1.5 text-right font-mono font-bold text-indigo-700 dark:text-indigo-300 border-b border-r border-zinc-200 dark:border-zinc-800 bg-indigo-100/40 dark:bg-indigo-950/40">
+                <TableCell className="px-3 py-1.5 text-right font-mono font-bold text-indigo-700 dark:text-indigo-300 border-b border-r border-zinc-200/80 dark:border-zinc-800/80 bg-[#eef2ff] dark:bg-[#17182b]">
                   <div>{formatCurrency(totalContributionMargin)}</div>
                   <div className="text-[10px] font-normal text-indigo-600 dark:text-indigo-400">
                     ({avgContribMarginPct}%)
                   </div>
-                </td>
-              </tr>
+                </TableCell>
+              </TableRow>
             )}
 
             {/* ════════════════════════════════════════════════════════════════
                 4. BLOCO DE ESTRUTURA (DESPESAS FIXAS OPERACIONAIS)
                ════════════════════════════════════════════════════════════════ */}
-            <tr className="bg-zinc-100/70 dark:bg-zinc-900 border-b border-zinc-200 dark:border-zinc-800 h-8">
-              <td
+            <TableRow className="bg-zinc-100 dark:bg-[#18181b] border-b border-zinc-200/80 dark:border-zinc-800/80 h-8">
+              <TableCell
                 colSpan={activeData.length + 2}
-                className="sticky left-0 z-20 bg-zinc-100/70 dark:bg-zinc-900 px-3.5 py-1.5 font-sans font-semibold text-zinc-900 dark:text-zinc-100 text-xs border-b border-zinc-200 dark:border-zinc-800"
+                className="sticky left-0 z-20 bg-zinc-100 dark:bg-[#18181b] px-3.5 py-1.5 font-sans font-semibold text-zinc-900 dark:text-zinc-100 text-xs border-b border-zinc-200/80 dark:border-zinc-800/80"
               >
                 <div className="flex items-center justify-between w-full">
                   <div className="flex items-center gap-2">
-                    <div className="w-4 h-4 rounded-[4px] bg-rose-700 text-white flex items-center justify-center shrink-0 font-bold text-[10px]">
+                    <div className="w-4 h-4 rounded-sm bg-rose-500/15 text-rose-600 dark:text-rose-400 border border-rose-500/20 flex items-center justify-center shrink-0 font-bold text-[10px]">
                       4
                     </div>
-                    <span className="text-[12px] font-bold text-zinc-900 dark:text-zinc-100 tracking-tight">
+                    <span className="text-xs font-semibold text-zinc-900 dark:text-zinc-100 tracking-tight">
                       4. BLOCO DE ESTRUTURA (Despesas Fixas)
                     </span>
                   </div>
-                  <button
+                  <BareButton
                     type="button"
                     onClick={() => setShowFixedBreakdown(!showFixedBreakdown)}
                     className="text-[10px] text-muted-foreground hover:text-foreground font-normal cursor-pointer flex items-center gap-1"
                   >
                     <span>{showFixedBreakdown ? "Recolher" : "Ver Lisa Fixo, Salários, Terceiros"}</span>
                     <ChevronDown className={cn("w-3 h-3 transition-transform", showFixedBreakdown && "rotate-180")} />
-                  </button>
+                  </BareButton>
                 </div>
-              </td>
-            </tr>
+              </TableCell>
+            </TableRow>
 
             {/* (-) GASTOS FIXOS TOTAIS */}
             {matchesSearch("Gastos Fixos Totais") && (
-              <tr className="bg-white hover:bg-zinc-50 dark:bg-zinc-900 dark:hover:bg-zinc-800/40 text-rose-600 dark:text-rose-400">
-                <td className="sticky left-0 z-20 bg-white dark:bg-zinc-900 px-3.5 py-1.5 font-sans font-medium border-b border-r border-zinc-200 dark:border-zinc-800 min-w-[290px]">
+              <TableRow className="bg-white hover:bg-zinc-50/70 dark:bg-[#131316] dark:hover:bg-zinc-900/50 text-rose-600 dark:text-rose-400">
+                <TableCell className="sticky left-0 z-20 bg-white dark:bg-[#131316] px-3.5 py-1.5 font-sans font-medium border-b border-r border-zinc-200/80 dark:border-zinc-800/80 min-w-[290px]">
                   (-) GASTOS FIXOS TOTAIS
-                </td>
+                </TableCell>
                 {activeData.map((m) => (
-                  <td
+                  <TableCell
                     key={`fixed-${m.monthKey}`}
-                    className="px-3 py-1.5 text-right font-mono border-b border-r border-zinc-200 dark:border-zinc-800"
+                    className="px-3 py-1.5 text-right font-mono border-b border-r border-zinc-200/80 dark:border-zinc-800/80"
                   >
                     -{formatCurrency(m.fixedCosts)}
-                  </td>
+                  </TableCell>
                 ))}
-                <td className="px-3 py-1.5 text-right font-mono font-bold border-b border-r border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-900">
+                <TableCell className="px-3 py-1.5 text-right font-mono font-bold border-b border-r border-zinc-200/80 dark:border-zinc-800/80 bg-zinc-50 dark:bg-[#18181b]">
                   -{formatCurrency(totalFixedCosts)}
-                </td>
-              </tr>
+                </TableCell>
+              </TableRow>
             )}
 
             {showFixedBreakdown && (
               <>
                 {/* ↳ • Logística: Lisa Fixo */}
                 {matchesSearch("Lisa Fixo") && (
-                  <tr className="bg-zinc-50/40 dark:bg-zinc-900/40 text-[11px] text-zinc-500 dark:text-zinc-400">
-                    <td className="sticky left-0 z-20 bg-zinc-50 dark:bg-zinc-900 px-3.5 py-1 pl-7 font-sans border-b border-r border-zinc-200 dark:border-zinc-800">
+                  <TableRow className="bg-zinc-50/40 dark:bg-zinc-900/40 text-[11px] text-zinc-500 dark:text-zinc-400">
+                    <TableCell className="sticky left-0 z-20 bg-zinc-50 dark:bg-[#18181b] px-3.5 py-1 pl-7 font-sans border-b border-r border-zinc-200/80 dark:border-zinc-800/80">
                       ↳ • Logística: Lisa Fixo (Armazenagem &amp; Franquia)
-                    </td>
+                    </TableCell>
                     {activeData.map((m) => (
-                      <td
+                      <TableCell
                         key={`lisafix-${m.monthKey}`}
-                        className="px-3 py-1 text-right font-mono border-b border-r border-zinc-200 dark:border-zinc-800"
+                        className="px-3 py-1 text-right font-mono border-b border-r border-zinc-200/80 dark:border-zinc-800/80"
                       >
                         -{formatCurrency(m.lisaFixed ?? m.lisaLogistics)}
-                      </td>
+                      </TableCell>
                     ))}
-                    <td className="px-3 py-1 text-right font-mono border-b border-r border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-900">
+                    <TableCell className="px-3 py-1 text-right font-mono border-b border-r border-zinc-200/80 dark:border-zinc-800/80 bg-zinc-50 dark:bg-[#18181b]">
                       -{formatCurrency(totalLisaFixed)}
-                    </td>
-                  </tr>
+                    </TableCell>
+                  </TableRow>
                 )}
 
                 {/* ↳ • Pessoal: Salários Novoon */}
                 {matchesSearch("Salários") && (
-                  <tr className="bg-zinc-50/40 dark:bg-zinc-900/40 text-[11px] text-zinc-500 dark:text-zinc-400">
-                    <td className="sticky left-0 z-20 bg-zinc-50 dark:bg-zinc-900 px-3.5 py-1 pl-7 font-sans border-b border-r border-zinc-200 dark:border-zinc-800">
+                  <TableRow className="bg-zinc-50/40 dark:bg-zinc-900/40 text-[11px] text-zinc-500 dark:text-zinc-400">
+                    <TableCell className="sticky left-0 z-20 bg-zinc-50 dark:bg-[#18181b] px-3.5 py-1 pl-7 font-sans border-b border-r border-zinc-200/80 dark:border-zinc-800/80">
                       ↳ • Pessoal: Salários Novoon
-                    </td>
+                    </TableCell>
                     {activeData.map((m) => (
-                      <td
+                      <TableCell
                         key={`sal-${m.monthKey}`}
-                        className="px-3 py-1 text-right font-mono border-b border-r border-zinc-200 dark:border-zinc-800"
+                        className="px-3 py-1 text-right font-mono border-b border-r border-zinc-200/80 dark:border-zinc-800/80"
                       >
                         -{formatCurrency(m.salariesNovoon ?? 0)}
-                      </td>
+                      </TableCell>
                     ))}
-                    <td className="px-3 py-1 text-right font-mono border-b border-r border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-900">
+                    <TableCell className="px-3 py-1 text-right font-mono border-b border-r border-zinc-200/80 dark:border-zinc-800/80 bg-zinc-50 dark:bg-[#18181b]">
                       -{formatCurrency(totalSalaries)}
-                    </td>
-                  </tr>
+                    </TableCell>
+                  </TableRow>
                 )}
 
                 {/* ↳ • Pagamento de Terceiros */}
                 {matchesSearch("Terceiros") && (
-                  <tr className="bg-zinc-50/40 dark:bg-zinc-900/40 text-[11px] text-zinc-500 dark:text-zinc-400">
-                    <td className="sticky left-0 z-20 bg-zinc-50 dark:bg-zinc-900 px-3.5 py-1 pl-7 font-sans border-b border-r border-zinc-200 dark:border-zinc-800">
+                  <TableRow className="bg-zinc-50/40 dark:bg-zinc-900/40 text-[11px] text-zinc-500 dark:text-zinc-400">
+                    <TableCell className="sticky left-0 z-20 bg-zinc-50 dark:bg-[#18181b] px-3.5 py-1 pl-7 font-sans border-b border-r border-zinc-200/80 dark:border-zinc-800/80">
                       ↳ • Pagamento de Terceiros (Contabilidade, etc.)
-                    </td>
+                    </TableCell>
                     {activeData.map((m) => (
-                      <td
+                      <TableCell
                         key={`third-${m.monthKey}`}
-                        className="px-3 py-1 text-right font-mono border-b border-r border-zinc-200 dark:border-zinc-800"
+                        className="px-3 py-1 text-right font-mono border-b border-r border-zinc-200/80 dark:border-zinc-800/80"
                       >
                         -{formatCurrency(m.thirdPartyPayments ?? 0)}
-                      </td>
+                      </TableCell>
                     ))}
-                    <td className="px-3 py-1 text-right font-mono border-b border-r border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-900">
+                    <TableCell className="px-3 py-1 text-right font-mono border-b border-r border-zinc-200/80 dark:border-zinc-800/80 bg-zinc-50 dark:bg-[#18181b]">
                       -{formatCurrency(totalThirdParty)}
-                    </td>
-                  </tr>
+                    </TableCell>
+                  </TableRow>
                 )}
 
                 {/* ↳ • Tecnologia e Sistemas */}
                 {matchesSearch("Tecnologia") && (
-                  <tr className="bg-zinc-50/40 dark:bg-zinc-900/40 text-[11px] text-zinc-500 dark:text-zinc-400">
-                    <td className="sticky left-0 z-20 bg-zinc-50 dark:bg-zinc-900 px-3.5 py-1 pl-7 font-sans border-b border-r border-zinc-200 dark:border-zinc-800">
+                  <TableRow className="bg-zinc-50/40 dark:bg-zinc-900/40 text-[11px] text-zinc-500 dark:text-zinc-400">
+                    <TableCell className="sticky left-0 z-20 bg-zinc-50 dark:bg-[#18181b] px-3.5 py-1 pl-7 font-sans border-b border-r border-zinc-200/80 dark:border-zinc-800/80">
                       ↳ • Tecnologia e Sistemas (ERP Ambar, Licenças)
-                    </td>
+                    </TableCell>
                     {activeData.map((m) => (
-                      <td
+                      <TableCell
                         key={`tech-${m.monthKey}`}
-                        className="px-3 py-1 text-right font-mono border-b border-r border-zinc-200 dark:border-zinc-800"
+                        className="px-3 py-1 text-right font-mono border-b border-r border-zinc-200/80 dark:border-zinc-800/80"
                       >
                         -{formatCurrency(m.techAndSystems ?? 0)}
-                      </td>
+                      </TableCell>
                     ))}
-                    <td className="px-3 py-1 text-right font-mono border-b border-r border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-900">
+                    <TableCell className="px-3 py-1 text-right font-mono border-b border-r border-zinc-200/80 dark:border-zinc-800/80 bg-zinc-50 dark:bg-[#18181b]">
                       -{formatCurrency(totalTech)}
-                    </td>
-                  </tr>
+                    </TableCell>
+                  </TableRow>
                 )}
 
                 {/* ↳ • Outras Despesas Admin */}
                 {matchesSearch("Admin") && (
-                  <tr className="bg-zinc-50/40 dark:bg-zinc-900/40 text-[11px] text-zinc-500 dark:text-zinc-400">
-                    <td className="sticky left-0 z-20 bg-zinc-50 dark:bg-zinc-900 px-3.5 py-1 pl-7 font-sans border-b border-r border-zinc-200 dark:border-zinc-800">
+                  <TableRow className="bg-zinc-50/40 dark:bg-zinc-900/40 text-[11px] text-zinc-500 dark:text-zinc-400">
+                    <TableCell className="sticky left-0 z-20 bg-zinc-50 dark:bg-[#18181b] px-3.5 py-1 pl-7 font-sans border-b border-r border-zinc-200/80 dark:border-zinc-800/80">
                       ↳ • Outras Despesas Admin (GS1, Taxas Diversas)
-                    </td>
+                    </TableCell>
                     {activeData.map((m) => (
-                      <td
+                      <TableCell
                         key={`other-${m.monthKey}`}
-                        className="px-3 py-1 text-right font-mono border-b border-r border-zinc-200 dark:border-zinc-800"
+                        className="px-3 py-1 text-right font-mono border-b border-r border-zinc-200/80 dark:border-zinc-800/80"
                       >
                         -{formatCurrency(m.otherAdminExpenses ?? 0)}
-                      </td>
+                      </TableCell>
                     ))}
-                    <td className="px-3 py-1 text-right font-mono border-b border-r border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-900">
+                    <TableCell className="px-3 py-1 text-right font-mono border-b border-r border-zinc-200/80 dark:border-zinc-800/80 bg-zinc-50 dark:bg-[#18181b]">
                       -{formatCurrency(totalOtherAdmin)}
-                    </td>
-                  </tr>
+                    </TableCell>
+                  </TableRow>
                 )}
               </>
             )}
 
             {/* (=) EBITDA / LUCRO LÍQUIDO DO EXERCÍCIO */}
             {matchesSearch("EBITDA Lucro Líquido") && (
-              <tr className="bg-zinc-200/50 dark:bg-zinc-800/50 font-bold border-b-2 border-zinc-300 dark:border-zinc-700">
-                <td className="sticky left-0 z-20 bg-zinc-200/70 dark:bg-zinc-800 px-3.5 py-2 font-sans text-zinc-900 dark:text-zinc-100 border-b-2 border-r border-zinc-300 dark:border-zinc-700 min-w-[290px]">
+              <TableRow className="bg-zinc-200/50 dark:bg-zinc-800/50 font-bold border-b border-zinc-300/80 dark:border-zinc-700/80">
+                <TableCell className="sticky left-0 z-20 bg-zinc-200 dark:bg-[#202026] px-3.5 py-2 font-sans text-zinc-900 dark:text-zinc-100 border-b border-r border-zinc-300/80 dark:border-zinc-700/80 min-w-[290px]">
                   <div className="flex items-center justify-between gap-2">
                     <span>(=) EBITDA / LUCRO LÍQUIDO DO EXERCÍCIO</span>
                     <span className="text-[10px] font-mono font-normal text-muted-foreground">
                       ({avgNetMarginPct}%)
                     </span>
                   </div>
-                </td>
+                </TableCell>
                 {activeData.map((m) => {
                   const isPos = m.netProfit >= 0;
                   return (
-                    <td
+                    <TableCell
                       key={`ebitda-${m.monthKey}`}
                       className={cn(
-                        "px-3 py-2 text-right font-mono font-bold border-b-2 border-r border-zinc-300 dark:border-zinc-700",
+                        "px-3 py-2 text-right font-mono font-bold border-b border-r border-zinc-300/80 dark:border-zinc-700/80",
                         isPos ? "text-emerald-700 dark:text-emerald-300" : "text-rose-600 dark:text-rose-400"
                       )}
                     >
@@ -756,571 +780,571 @@ export function DREMatrixTable({
                       <div className="text-[10px] font-normal opacity-85">
                         ({m.netProfitPct}%)
                       </div>
-                    </td>
+                    </TableCell>
                   );
                 })}
-                <td className="px-3 py-2 text-right font-mono font-bold border-b-2 border-r border-zinc-300 dark:border-zinc-700 bg-zinc-300/40 dark:bg-zinc-800">
+                <TableCell className="px-3 py-2 text-right font-mono font-bold border-b border-r border-zinc-300/80 dark:border-zinc-700/80 bg-zinc-100 dark:bg-[#1d1d22]">
                   <div className={totalNetProfit >= 0 ? "text-emerald-700 dark:text-emerald-300" : "text-rose-600 dark:text-rose-400"}>
                     {formatCurrency(totalNetProfit)}
                   </div>
                   <div className="text-[10px] font-normal text-muted-foreground">
                     ({avgNetMarginPct}%)
                   </div>
-                </td>
-              </tr>
+                </TableCell>
+              </TableRow>
             )}
 
             {/* ════════════════════════════════════════════════════════════════
                 5. BLOCO FISCAL & DIFAL (CONCILIAÇÃO TRIBUTÁRIA OFICIAL)
                ════════════════════════════════════════════════════════════════ */}
-            <tr className="bg-amber-50/50 dark:bg-amber-950/20 border-b border-zinc-200 dark:border-zinc-800 h-8">
-              <td
+            <TableRow className="bg-amber-50 dark:bg-[#211b13] border-b border-zinc-200/80 dark:border-zinc-800/80 h-8">
+              <TableCell
                 colSpan={activeData.length + 2}
-                className="sticky left-0 z-20 bg-amber-50/50 dark:bg-amber-950/20 px-3.5 py-1.5 font-sans font-semibold text-amber-900 dark:text-amber-200 text-xs border-b border-zinc-200 dark:border-zinc-800"
+                className="sticky left-0 z-20 bg-amber-50 dark:bg-[#211b13] px-3.5 py-1.5 font-sans font-semibold text-amber-900 dark:text-amber-200 text-xs border-b border-zinc-200/80 dark:border-zinc-800/80"
               >
                 <div className="flex items-center justify-between w-full">
                   <div className="flex items-center gap-2">
-                    <Receipt className="w-3.5 h-3.5 text-amber-600" />
-                    <span className="text-[12px] font-bold tracking-tight">
+                    <Receipt className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
+                    <span className="text-xs font-semibold tracking-tight">
                       5. CONCILIAÇÃO FISCAL & DIFAL
                     </span>
                   </div>
-                  <button
+                  <BareButton
                     type="button"
                     onClick={() => setShowDifalBlock(!showDifalBlock)}
                     className="text-[10px] text-amber-700 dark:text-amber-300 hover:underline font-normal cursor-pointer flex items-center gap-1"
                   >
                     <span>{showDifalBlock ? "Ocultar DIFAL" : "Exibir DIFAL & Resultado Real"}</span>
                     <ChevronDown className={cn("w-3 h-3 transition-transform", showDifalBlock && "rotate-180")} />
-                  </button>
+                  </BareButton>
                 </div>
-              </td>
-            </tr>
+              </TableCell>
+            </TableRow>
 
             {showDifalBlock && (
               <>
                 {matchesSearch("DIFAL Geral") && (
-                  <tr className="bg-white hover:bg-zinc-50 dark:bg-zinc-900 dark:hover:bg-zinc-800/40 text-[11px] text-zinc-600 dark:text-zinc-400">
-                    <td className="sticky left-0 z-20 bg-white dark:bg-zinc-900 px-3.5 py-1 pl-7 font-sans border-b border-r border-zinc-200 dark:border-zinc-800">
+                  <TableRow className="bg-white hover:bg-zinc-50/70 dark:bg-[#131316] dark:hover:bg-zinc-900/50 text-[11px] text-zinc-600 dark:text-zinc-400">
+                    <TableCell className="sticky left-0 z-20 bg-white dark:bg-[#131316] px-3.5 py-1 pl-7 font-sans border-b border-r border-zinc-200/80 dark:border-zinc-800/80">
                       ↳ DIFAL GERAL (Diferencial de Alíquota)
-                    </td>
+                    </TableCell>
                     {activeData.map((m) => (
-                      <td
+                      <TableCell
                         key={`difal-gen-${m.monthKey}`}
-                        className="px-3 py-1 text-right font-mono border-b border-r border-zinc-200 dark:border-zinc-800"
+                        className="px-3 py-1 text-right font-mono border-b border-r border-zinc-200/80 dark:border-zinc-800/80"
                       >
                         {formatCurrency(m.difalGeneral ?? 0)}
-                      </td>
+                      </TableCell>
                     ))}
-                    <td className="px-3 py-1 text-right font-mono border-b border-r border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-900">
+                    <TableCell className="px-3 py-1 text-right font-mono border-b border-r border-zinc-200/80 dark:border-zinc-800/80 bg-zinc-50 dark:bg-[#18181b]">
                       {formatCurrency(totalDifalGeneral)}
-                    </td>
-                  </tr>
+                    </TableCell>
+                  </TableRow>
                 )}
 
                 {matchesSearch("DIFAL Pago") && (
-                  <tr className="bg-white hover:bg-zinc-50 dark:bg-zinc-900 dark:hover:bg-zinc-800/40 text-[11px] text-zinc-600 dark:text-zinc-400">
-                    <td className="sticky left-0 z-20 bg-white dark:bg-zinc-900 px-3.5 py-1 pl-7 font-sans border-b border-r border-zinc-200 dark:border-zinc-800">
+                  <TableRow className="bg-white hover:bg-zinc-50/70 dark:bg-[#131316] dark:hover:bg-zinc-900/50 text-[11px] text-zinc-600 dark:text-zinc-400">
+                    <TableCell className="sticky left-0 z-20 bg-white dark:bg-[#131316] px-3.5 py-1 pl-7 font-sans border-b border-r border-zinc-200/80 dark:border-zinc-800/80">
                       ↳ DIFAL PAGO
-                    </td>
+                    </TableCell>
                     {activeData.map((m) => (
-                      <td
+                      <TableCell
                         key={`difal-paid-${m.monthKey}`}
-                        className="px-3 py-1 text-right font-mono border-b border-r border-zinc-200 dark:border-zinc-800"
+                        className="px-3 py-1 text-right font-mono border-b border-r border-zinc-200/80 dark:border-zinc-800/80"
                       >
                         {formatCurrency(m.difalPaid ?? 0)}
-                      </td>
+                      </TableCell>
                     ))}
-                    <td className="px-3 py-1 text-right font-mono border-b border-r border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-900">
+                    <TableCell className="px-3 py-1 text-right font-mono border-b border-r border-zinc-200/80 dark:border-zinc-800/80 bg-zinc-50 dark:bg-[#18181b]">
                       {formatCurrency(totalDifalPaid)}
-                    </td>
-                  </tr>
+                    </TableCell>
+                  </TableRow>
                 )}
 
                 {matchesSearch("DIFAL Acumulado") && (
-                  <tr className="bg-white hover:bg-zinc-50 dark:bg-zinc-900 dark:hover:bg-zinc-800/40 text-[11px] text-amber-700 dark:text-amber-400 font-medium">
-                    <td className="sticky left-0 z-20 bg-white dark:bg-zinc-900 px-3.5 py-1 pl-7 font-sans border-b border-r border-zinc-200 dark:border-zinc-800">
+                  <TableRow className="bg-white hover:bg-zinc-50/70 dark:bg-[#131316] dark:hover:bg-zinc-900/50 text-[11px] text-amber-700 dark:text-amber-400 font-medium">
+                    <TableCell className="sticky left-0 z-20 bg-white dark:bg-[#131316] px-3.5 py-1 pl-7 font-sans border-b border-r border-zinc-200/80 dark:border-zinc-800/80">
                       ↳ DIFAL ACUMULADO
-                    </td>
+                    </TableCell>
                     {activeData.map((m) => (
-                      <td
+                      <TableCell
                         key={`difal-accum-${m.monthKey}`}
-                        className="px-3 py-1 text-right font-mono border-b border-r border-zinc-200 dark:border-zinc-800"
+                        className="px-3 py-1 text-right font-mono border-b border-r border-zinc-200/80 dark:border-zinc-800/80"
                       >
                         {formatCurrency(m.difalAccumulated ?? 0)}
-                      </td>
+                      </TableCell>
                     ))}
-                    <td className="px-3 py-1 text-right font-mono font-bold border-b border-r border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-900">
+                    <TableCell className="px-3 py-1 text-right font-mono font-bold border-b border-r border-zinc-200/80 dark:border-zinc-800/80 bg-zinc-50 dark:bg-[#18181b]">
                       {formatCurrency(latestDifalAccum)}
-                    </td>
-                  </tr>
+                    </TableCell>
+                  </TableRow>
                 )}
 
                 {/* RESULTADO REAL (COM DIFAL) */}
-                <tr className="bg-amber-100/30 dark:bg-amber-950/30 font-semibold border-b border-zinc-200 dark:border-zinc-800">
-                  <td className="sticky left-0 z-20 bg-amber-100/50 dark:bg-amber-950/40 px-3.5 py-1.5 font-sans text-amber-900 dark:text-amber-200 border-b border-r border-zinc-200 dark:border-zinc-800 min-w-[290px]">
+                <TableRow className="bg-amber-100/30 dark:bg-amber-950/30 font-semibold border-b border-zinc-200/80 dark:border-zinc-800/80">
+                  <TableCell className="sticky left-0 z-20 bg-[#fef3c7] dark:bg-[#261d12] px-3.5 py-1.5 font-sans text-amber-900 dark:text-amber-200 border-b border-r border-zinc-200/80 dark:border-zinc-800/80 min-w-[290px]">
                     (=) RESULTADO REAL (DRE COM DIFAL)
-                  </td>
+                  </TableCell>
                   {activeData.map((m) => {
                     const resReal = m.netResultReal ?? (m.netProfit - (m.difalGeneral ?? 0));
                     return (
-                      <td
+                      <TableCell
                         key={`res-real-${m.monthKey}`}
                         className={cn(
-                          "px-3 py-1.5 text-right font-mono font-bold border-b border-r border-zinc-200 dark:border-zinc-800",
+                          "px-3 py-1.5 text-right font-mono font-bold border-b border-r border-zinc-200/80 dark:border-zinc-800/80",
                           resReal >= 0 ? "text-emerald-700 dark:text-emerald-300" : "text-rose-600 dark:text-rose-400"
                         )}
                       >
                         {formatCurrency(resReal)}
-                      </td>
+                      </TableCell>
                     );
                   })}
-                  <td className="px-3 py-1.5 text-right font-mono font-bold border-b border-r border-zinc-200 dark:border-zinc-800 bg-amber-100/50 dark:bg-amber-950/40">
+                  <TableCell className="px-3 py-1.5 text-right font-mono font-bold border-b border-r border-zinc-200/80 dark:border-zinc-800/80 bg-[#fef3c7] dark:bg-[#261d12]">
                     <span className={totalNetResultReal >= 0 ? "text-emerald-700 dark:text-emerald-300" : "text-rose-600 dark:text-rose-400"}>
                       {formatCurrency(totalNetResultReal)}
                     </span>
-                  </td>
-                </tr>
+                  </TableCell>
+                </TableRow>
 
                 {/* PROJETO NOVOON ACUMULADO COM DIFAL */}
-                <tr className="bg-amber-100/20 dark:bg-amber-950/20 font-semibold border-b border-zinc-200 dark:border-zinc-800">
-                  <td className="sticky left-0 z-20 bg-amber-100/40 dark:bg-amber-950/30 px-3.5 py-1.5 font-sans text-amber-900 dark:text-amber-200 border-b border-r border-zinc-200 dark:border-zinc-800 min-w-[290px]">
+                <TableRow className="bg-amber-100/20 dark:bg-amber-950/20 font-semibold border-b border-zinc-200/80 dark:border-zinc-800/80">
+                  <TableCell className="sticky left-0 z-20 bg-[#fffbeb] dark:bg-[#211a12] px-3.5 py-1.5 font-sans text-amber-900 dark:text-amber-200 border-b border-r border-zinc-200/80 dark:border-zinc-800/80 min-w-[290px]">
                     (=) PROJETO NOVOON ACUMULADO COM DIFAL
-                  </td>
+                  </TableCell>
                   {activeData.map((m) => {
                     const projAccum = m.projectNovoonAccumulated ?? 0;
                     return (
-                      <td
+                      <TableCell
                         key={`proj-accum-${m.monthKey}`}
                         className={cn(
-                          "px-3 py-1.5 text-right font-mono font-bold border-b border-r border-zinc-200 dark:border-zinc-800",
+                          "px-3 py-1.5 text-right font-mono font-bold border-b border-r border-zinc-200/80 dark:border-zinc-800/80",
                           projAccum >= 0 ? "text-emerald-700 dark:text-emerald-300" : "text-rose-600 dark:text-rose-400"
                         )}
                       >
                         {formatCurrency(projAccum)}
-                      </td>
+                      </TableCell>
                     );
                   })}
-                  <td className="px-3 py-1.5 text-right font-mono font-bold border-b border-r border-zinc-200 dark:border-zinc-800 bg-amber-100/40 dark:bg-amber-950/30">
+                  <TableCell className="px-3 py-1.5 text-right font-mono font-bold border-b border-r border-zinc-200/80 dark:border-zinc-800/80 bg-[#fffbeb] dark:bg-[#211a12]">
                     <span className={latestProjectAccum >= 0 ? "text-emerald-700 dark:text-emerald-300" : "text-rose-600 dark:text-rose-400"}>
                       {formatCurrency(latestProjectAccum)}
                     </span>
-                  </td>
-                </tr>
+                  </TableCell>
+                </TableRow>
               </>
             )}
 
             {/* ════════════════════════════════════════════════════════════════
                 6. FLUXO REAL DE REPASSES DOS MARKETPLACES
                ════════════════════════════════════════════════════════════════ */}
-            <tr className="bg-zinc-100/70 dark:bg-zinc-900 border-b border-zinc-200 dark:border-zinc-800 h-8">
-              <td
+            <TableRow className="bg-zinc-100 dark:bg-[#18181b] border-b border-zinc-200/80 dark:border-zinc-800/80 h-8">
+              <TableCell
                 colSpan={activeData.length + 2}
-                className="sticky left-0 z-20 bg-zinc-100/70 dark:bg-zinc-900 px-3.5 py-1.5 font-sans font-semibold text-zinc-900 dark:text-zinc-100 text-xs border-b border-zinc-200 dark:border-zinc-800"
+                className="sticky left-0 z-20 bg-zinc-100 dark:bg-[#18181b] px-3.5 py-1.5 font-sans font-semibold text-zinc-900 dark:text-zinc-100 text-xs border-b border-zinc-200/80 dark:border-zinc-800/80"
               >
                 <div className="flex items-center justify-between w-full">
                   <div className="flex items-center gap-2">
-                    <Store className="w-3.5 h-3.5 text-emerald-600" />
-                    <span className="text-[12px] font-bold text-zinc-900 dark:text-zinc-100 tracking-tight">
+                    <Store className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+                    <span className="text-xs font-semibold text-zinc-900 dark:text-zinc-100 tracking-tight">
                       6. FLUXO REAL DE REPASSES DOS MARKETPLACES
                     </span>
                   </div>
-                  <button
+                  <BareButton
                     type="button"
                     onClick={() => setShowRepasseBlock(!showRepasseBlock)}
                     className="text-[10px] text-muted-foreground hover:text-foreground font-normal cursor-pointer flex items-center gap-1"
                   >
                     <span>{showRepasseBlock ? "Recolher Repasses" : "Exibir Shopee, Meli, Amazon, Magalu"}</span>
                     <ChevronDown className={cn("w-3 h-3 transition-transform", showRepasseBlock && "rotate-180")} />
-                  </button>
+                  </BareButton>
                 </div>
-              </td>
-            </tr>
+              </TableCell>
+            </TableRow>
 
             {showRepasseBlock && (
               <>
                 {/* Shopee */}
                 {matchesSearch("Repasse Shopee") && (
-                  <tr className="bg-white hover:bg-zinc-50 dark:bg-zinc-900 dark:hover:bg-zinc-800/40 text-[11px]">
-                    <td className="sticky left-0 z-20 bg-white dark:bg-zinc-900 px-3.5 py-1 pl-7 font-sans border-b border-r border-zinc-200 dark:border-zinc-800 text-zinc-700 dark:text-zinc-300">
+                  <TableRow className="bg-white hover:bg-zinc-50/70 dark:bg-[#131316] dark:hover:bg-zinc-900/50 text-[11px]">
+                    <TableCell className="sticky left-0 z-20 bg-white dark:bg-[#131316] px-3.5 py-1 pl-7 font-sans border-b border-r border-zinc-200/80 dark:border-zinc-800/80 text-zinc-700 dark:text-zinc-300">
                       ↳ Shopee (Repasse Líquido)
-                    </td>
+                    </TableCell>
                     {activeData.map((m) => (
-                      <td
+                      <TableCell
                         key={`rep-shopee-${m.monthKey}`}
-                        className="px-3 py-1 text-right font-mono text-emerald-600 dark:text-emerald-400 border-b border-r border-zinc-200 dark:border-zinc-800"
+                        className="px-3 py-1 text-right font-mono text-emerald-600 dark:text-emerald-400 border-b border-r border-zinc-200/80 dark:border-zinc-800/80"
                       >
                         +{formatCurrency(m.withdrawalsMarketplaces?.shopee ?? 0)}
-                      </td>
+                      </TableCell>
                     ))}
-                    <td className="px-3 py-1 text-right font-mono text-emerald-600 dark:text-emerald-400 border-b border-r border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-900">
+                    <TableCell className="px-3 py-1 text-right font-mono text-emerald-600 dark:text-emerald-400 border-b border-r border-zinc-200/80 dark:border-zinc-800/80 bg-zinc-50 dark:bg-[#18181b]">
                       +{formatCurrency(totalRepasseShopee)}
-                    </td>
-                  </tr>
+                    </TableCell>
+                  </TableRow>
                 )}
 
                 {/* Mercado Livre */}
                 {matchesSearch("Repasse Meli") && (
-                  <tr className="bg-white hover:bg-zinc-50 dark:bg-zinc-900 dark:hover:bg-zinc-800/40 text-[11px]">
-                    <td className="sticky left-0 z-20 bg-white dark:bg-zinc-900 px-3.5 py-1 pl-7 font-sans border-b border-r border-zinc-200 dark:border-zinc-800 text-zinc-700 dark:text-zinc-300">
+                  <TableRow className="bg-white hover:bg-zinc-50/70 dark:bg-[#131316] dark:hover:bg-zinc-900/50 text-[11px]">
+                    <TableCell className="sticky left-0 z-20 bg-white dark:bg-[#131316] px-3.5 py-1 pl-7 font-sans border-b border-r border-zinc-200/80 dark:border-zinc-800/80 text-zinc-700 dark:text-zinc-300">
                       ↳ Mercado Livre (Meli)
-                    </td>
+                    </TableCell>
                     {activeData.map((m) => (
-                      <td
+                      <TableCell
                         key={`rep-meli-${m.monthKey}`}
-                        className="px-3 py-1 text-right font-mono text-emerald-600 dark:text-emerald-400 border-b border-r border-zinc-200 dark:border-zinc-800"
+                        className="px-3 py-1 text-right font-mono text-emerald-600 dark:text-emerald-400 border-b border-r border-zinc-200/80 dark:border-zinc-800/80"
                       >
                         +{formatCurrency(m.withdrawalsMarketplaces?.meli ?? 0)}
-                      </td>
+                      </TableCell>
                     ))}
-                    <td className="px-3 py-1 text-right font-mono text-emerald-600 dark:text-emerald-400 border-b border-r border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-900">
+                    <TableCell className="px-3 py-1 text-right font-mono text-emerald-600 dark:text-emerald-400 border-b border-r border-zinc-200/80 dark:border-zinc-800/80 bg-zinc-50 dark:bg-[#18181b]">
                       +{formatCurrency(totalRepasseMeli)}
-                    </td>
-                  </tr>
+                    </TableCell>
+                  </TableRow>
                 )}
 
                 {/* Amazon */}
                 {matchesSearch("Repasse Amazon") && (
-                  <tr className="bg-white hover:bg-zinc-50 dark:bg-zinc-900 dark:hover:bg-zinc-800/40 text-[11px]">
-                    <td className="sticky left-0 z-20 bg-white dark:bg-zinc-900 px-3.5 py-1 pl-7 font-sans border-b border-r border-zinc-200 dark:border-zinc-800 text-zinc-700 dark:text-zinc-300">
+                  <TableRow className="bg-white hover:bg-zinc-50/70 dark:bg-[#131316] dark:hover:bg-zinc-900/50 text-[11px]">
+                    <TableCell className="sticky left-0 z-20 bg-white dark:bg-[#131316] px-3.5 py-1 pl-7 font-sans border-b border-r border-zinc-200/80 dark:border-zinc-800/80 text-zinc-700 dark:text-zinc-300">
                       ↳ Amazon
-                    </td>
+                    </TableCell>
                     {activeData.map((m) => (
-                      <td
+                      <TableCell
                         key={`rep-amz-${m.monthKey}`}
-                        className="px-3 py-1 text-right font-mono text-emerald-600 dark:text-emerald-400 border-b border-r border-zinc-200 dark:border-zinc-800"
+                        className="px-3 py-1 text-right font-mono text-emerald-600 dark:text-emerald-400 border-b border-r border-zinc-200/80 dark:border-zinc-800/80"
                       >
                         +{formatCurrency(m.withdrawalsMarketplaces?.amazon ?? 0)}
-                      </td>
+                      </TableCell>
                     ))}
-                    <td className="px-3 py-1 text-right font-mono text-emerald-600 dark:text-emerald-400 border-b border-r border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-900">
+                    <TableCell className="px-3 py-1 text-right font-mono text-emerald-600 dark:text-emerald-400 border-b border-r border-zinc-200/80 dark:border-zinc-800/80 bg-zinc-50 dark:bg-[#18181b]">
                       +{formatCurrency(totalRepasseAmazon)}
-                    </td>
-                  </tr>
+                    </TableCell>
+                  </TableRow>
                 )}
 
                 {/* Magalu */}
                 {matchesSearch("Repasse Magalu") && (
-                  <tr className="bg-white hover:bg-zinc-50 dark:bg-zinc-900 dark:hover:bg-zinc-800/40 text-[11px]">
-                    <td className="sticky left-0 z-20 bg-white dark:bg-zinc-900 px-3.5 py-1 pl-7 font-sans border-b border-r border-zinc-200 dark:border-zinc-800 text-zinc-700 dark:text-zinc-300">
+                  <TableRow className="bg-white hover:bg-zinc-50/70 dark:bg-[#131316] dark:hover:bg-zinc-900/50 text-[11px]">
+                    <TableCell className="sticky left-0 z-20 bg-white dark:bg-[#131316] px-3.5 py-1 pl-7 font-sans border-b border-r border-zinc-200/80 dark:border-zinc-800/80 text-zinc-700 dark:text-zinc-300">
                       ↳ Magalu
-                    </td>
+                    </TableCell>
                     {activeData.map((m) => (
-                      <td
+                      <TableCell
                         key={`rep-mag-${m.monthKey}`}
-                        className="px-3 py-1 text-right font-mono text-emerald-600 dark:text-emerald-400 border-b border-r border-zinc-200 dark:border-zinc-800"
+                        className="px-3 py-1 text-right font-mono text-emerald-600 dark:text-emerald-400 border-b border-r border-zinc-200/80 dark:border-zinc-800/80"
                       >
                         +{formatCurrency(m.withdrawalsMarketplaces?.magalu ?? 0)}
-                      </td>
+                      </TableCell>
                     ))}
-                    <td className="px-3 py-1 text-right font-mono text-emerald-600 dark:text-emerald-400 border-b border-r border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-900">
+                    <TableCell className="px-3 py-1 text-right font-mono text-emerald-600 dark:text-emerald-400 border-b border-r border-zinc-200/80 dark:border-zinc-800/80 bg-zinc-50 dark:bg-[#18181b]">
                       +{formatCurrency(totalRepasseMagalu)}
-                    </td>
-                  </tr>
+                    </TableCell>
+                  </TableRow>
                 )}
               </>
             )}
 
             {/* (=) REPASSE TOTAL RECEBIDO */}
-            <tr className="bg-emerald-50/40 dark:bg-emerald-950/20 font-bold border-b border-zinc-200 dark:border-zinc-800">
-              <td className="sticky left-0 z-20 bg-emerald-50/60 dark:bg-emerald-950/30 px-3.5 py-1.5 font-sans text-emerald-900 dark:text-emerald-100 border-b border-r border-zinc-200 dark:border-zinc-800 min-w-[290px]">
+            <TableRow className="bg-emerald-50/40 dark:bg-emerald-950/20 font-bold border-b border-zinc-200/80 dark:border-zinc-800/80">
+              <TableCell className="sticky left-0 z-20 bg-[#ecfdf5] dark:bg-[#12201b] px-3.5 py-1.5 font-sans text-emerald-900 dark:text-emerald-100 border-b border-r border-zinc-200/80 dark:border-zinc-800/80 min-w-[290px]">
                 <div className="flex items-center justify-between gap-2">
                   <span>(=) REPASSE TOTAL RECEBIDO</span>
                   <TagBadge color="#10b981">Entrada Real</TagBadge>
                 </div>
-              </td>
+              </TableCell>
               {activeData.map((m) => (
-                <td
+                <TableCell
                   key={`tot-rep-${m.monthKey}`}
-                  className="px-3 py-1.5 text-right font-mono font-bold text-emerald-700 dark:text-emerald-300 border-b border-r border-zinc-200 dark:border-zinc-800"
+                  className="px-3 py-1.5 text-right font-mono font-bold text-emerald-700 dark:text-emerald-300 border-b border-r border-zinc-200/80 dark:border-zinc-800/80"
                 >
                   +{formatCurrency(m.withdrawalsMarketplaces?.total ?? m.totalWithdrawals)}
-                </td>
+                </TableCell>
               ))}
-              <td className="px-3 py-1.5 text-right font-mono font-bold text-emerald-700 dark:text-emerald-300 border-b border-r border-zinc-200 dark:border-zinc-800 bg-emerald-100/40 dark:bg-emerald-950/30">
+              <TableCell className="px-3 py-1.5 text-right font-mono font-bold text-emerald-700 dark:text-emerald-300 border-b border-r border-zinc-200/80 dark:border-zinc-800/80 bg-[#ecfdf5] dark:bg-[#12201b]">
                 +{formatCurrency(totalRepasseAll || totalAllWithdrawals)}
-              </td>
-            </tr>
+              </TableCell>
+            </TableRow>
 
             {/* ════════════════════════════════════════════════════════════════
                 7. DESPESAS ABATIDAS NO REPASSE
                ════════════════════════════════════════════════════════════════ */}
-            <tr className="bg-zinc-100/70 dark:bg-zinc-900 border-b border-zinc-200 dark:border-zinc-800 h-8">
-              <td
+            <TableRow className="bg-zinc-100 dark:bg-[#18181b] border-b border-zinc-200/80 dark:border-zinc-800/80 h-8">
+              <TableCell
                 colSpan={activeData.length + 2}
-                className="sticky left-0 z-20 bg-zinc-100/70 dark:bg-zinc-900 px-3.5 py-1.5 font-sans font-semibold text-zinc-900 dark:text-zinc-100 text-xs border-b border-zinc-200 dark:border-zinc-800"
+                className="sticky left-0 z-20 bg-zinc-100 dark:bg-[#18181b] px-3.5 py-1.5 font-sans font-semibold text-zinc-900 dark:text-zinc-100 text-xs border-b border-zinc-200/80 dark:border-zinc-800/80"
               >
                 <div className="flex items-center justify-between w-full">
                   <div className="flex items-center gap-2">
-                    <Wallet className="w-3.5 h-3.5 text-rose-600" />
-                    <span className="text-[12px] font-bold text-zinc-900 dark:text-zinc-100 tracking-tight">
+                    <Wallet className="w-3.5 h-3.5 text-rose-600 dark:text-rose-400" />
+                    <span className="text-xs font-semibold text-zinc-900 dark:text-zinc-100 tracking-tight">
                       7. DESPESAS ABATIDAS NO REPASSE
                     </span>
                   </div>
-                  <button
+                  <BareButton
                     type="button"
                     onClick={() => setShowRepasseExpenses(!showRepasseExpenses)}
                     className="text-[10px] text-muted-foreground hover:text-foreground font-normal cursor-pointer flex items-center gap-1"
                   >
                     <span>{showRepasseExpenses ? "Recolher Despesas" : "Ver Simples, Ads, Armazenamento, Salários"}</span>
                     <ChevronDown className={cn("w-3 h-3 transition-transform", showRepasseExpenses && "rotate-180")} />
-                  </button>
+                  </BareButton>
                 </div>
-              </td>
-            </tr>
+              </TableCell>
+            </TableRow>
 
             {showRepasseExpenses && (
               <>
                 {/* Simples */}
-                <tr className="bg-white hover:bg-zinc-50 dark:bg-zinc-900 dark:hover:bg-zinc-800/40 text-[11px] text-rose-600 dark:text-rose-400">
-                  <td className="sticky left-0 z-20 bg-white dark:bg-zinc-900 px-3.5 py-1 pl-7 font-sans border-b border-r border-zinc-200 dark:border-zinc-800">
+                <TableRow className="bg-white hover:bg-zinc-50/70 dark:bg-[#131316] dark:hover:bg-zinc-900/50 text-[11px] text-rose-600 dark:text-rose-400">
+                  <TableCell className="sticky left-0 z-20 bg-white dark:bg-[#131316] px-3.5 py-1 pl-7 font-sans border-b border-r border-zinc-200/80 dark:border-zinc-800/80">
                     ↳ (-) Simples Nacional Abatido
-                  </td>
+                  </TableCell>
                   {activeData.map((m) => (
-                    <td
+                    <TableCell
                       key={`rep-simp-${m.monthKey}`}
-                      className="px-3 py-1 text-right font-mono border-b border-r border-zinc-200 dark:border-zinc-800"
+                      className="px-3 py-1 text-right font-mono border-b border-r border-zinc-200/80 dark:border-zinc-800/80"
                     >
                       {formatCurrency(m.operatingExpenses?.simples ?? 0)}
-                    </td>
+                    </TableCell>
                   ))}
-                  <td className="px-3 py-1 text-right font-mono border-b border-r border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-900">
+                  <TableCell className="px-3 py-1 text-right font-mono border-b border-r border-zinc-200/80 dark:border-zinc-800/80 bg-zinc-50 dark:bg-[#18181b]">
                     {formatCurrency(totalSimplesRepasse)}
-                  </td>
-                </tr>
+                  </TableCell>
+                </TableRow>
 
                 {/* Ads */}
-                <tr className="bg-white hover:bg-zinc-50 dark:bg-zinc-900 dark:hover:bg-zinc-800/40 text-[11px] text-rose-600 dark:text-rose-400">
-                  <td className="sticky left-0 z-20 bg-white dark:bg-zinc-900 px-3.5 py-1 pl-7 font-sans border-b border-r border-zinc-200 dark:border-zinc-800">
+                <TableRow className="bg-white hover:bg-zinc-50/70 dark:bg-[#131316] dark:hover:bg-zinc-900/50 text-[11px] text-rose-600 dark:text-rose-400">
+                  <TableCell className="sticky left-0 z-20 bg-white dark:bg-[#131316] px-3.5 py-1 pl-7 font-sans border-b border-r border-zinc-200/80 dark:border-zinc-800/80">
                     ↳ (-) Ads Faturado em Conta
-                  </td>
+                  </TableCell>
                   {activeData.map((m) => (
-                    <td
+                    <TableCell
                       key={`rep-ads-${m.monthKey}`}
-                      className="px-3 py-1 text-right font-mono border-b border-r border-zinc-200 dark:border-zinc-800"
+                      className="px-3 py-1 text-right font-mono border-b border-r border-zinc-200/80 dark:border-zinc-800/80"
                     >
                       {formatCurrency(m.operatingExpenses?.ads ?? 0)}
-                    </td>
+                    </TableCell>
                   ))}
-                  <td className="px-3 py-1 text-right font-mono border-b border-r border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-900">
+                  <TableCell className="px-3 py-1 text-right font-mono border-b border-r border-zinc-200/80 dark:border-zinc-800/80 bg-zinc-50 dark:bg-[#18181b]">
                     {formatCurrency(totalAdsRepasse)}
-                  </td>
-                </tr>
+                  </TableCell>
+                </TableRow>
 
                 {/* Armazenamento */}
-                <tr className="bg-white hover:bg-zinc-50 dark:bg-zinc-900 dark:hover:bg-zinc-800/40 text-[11px] text-rose-600 dark:text-rose-400">
-                  <td className="sticky left-0 z-20 bg-white dark:bg-zinc-900 px-3.5 py-1 pl-7 font-sans border-b border-r border-zinc-200 dark:border-zinc-800">
+                <TableRow className="bg-white hover:bg-zinc-50/70 dark:bg-[#131316] dark:hover:bg-zinc-900/50 text-[11px] text-rose-600 dark:text-rose-400">
+                  <TableCell className="sticky left-0 z-20 bg-white dark:bg-[#131316] px-3.5 py-1 pl-7 font-sans border-b border-r border-zinc-200/80 dark:border-zinc-800/80">
                     ↳ (-) Armazenamento / Armazém
-                  </td>
+                  </TableCell>
                   {activeData.map((m) => (
-                    <td
+                    <TableCell
                       key={`rep-stor-${m.monthKey}`}
-                      className="px-3 py-1 text-right font-mono border-b border-r border-zinc-200 dark:border-zinc-800"
+                      className="px-3 py-1 text-right font-mono border-b border-r border-zinc-200/80 dark:border-zinc-800/80"
                     >
                       {formatCurrency(m.operatingExpenses?.storage ?? 0)}
-                    </td>
+                    </TableCell>
                   ))}
-                  <td className="px-3 py-1 text-right font-mono border-b border-r border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-900">
+                  <TableCell className="px-3 py-1 text-right font-mono border-b border-r border-zinc-200/80 dark:border-zinc-800/80 bg-zinc-50 dark:bg-[#18181b]">
                     {formatCurrency(totalStorageRepasse)}
-                  </td>
-                </tr>
+                  </TableCell>
+                </TableRow>
 
                 {/* Escritório + Salários */}
-                <tr className="bg-white hover:bg-zinc-50 dark:bg-zinc-900 dark:hover:bg-zinc-800/40 text-[11px] text-rose-600 dark:text-rose-400">
-                  <td className="sticky left-0 z-20 bg-white dark:bg-zinc-900 px-3.5 py-1 pl-7 font-sans border-b border-r border-zinc-200 dark:border-zinc-800">
+                <TableRow className="bg-white hover:bg-zinc-50/70 dark:bg-[#131316] dark:hover:bg-zinc-900/50 text-[11px] text-rose-600 dark:text-rose-400">
+                  <TableCell className="sticky left-0 z-20 bg-white dark:bg-[#131316] px-3.5 py-1 pl-7 font-sans border-b border-r border-zinc-200/80 dark:border-zinc-800/80">
                     ↳ (-) Escritório + Salários
-                  </td>
+                  </TableCell>
                   {activeData.map((m) => (
-                    <td
+                    <TableCell
                       key={`rep-sal-${m.monthKey}`}
-                      className="px-3 py-1 text-right font-mono border-b border-r border-zinc-200 dark:border-zinc-800"
+                      className="px-3 py-1 text-right font-mono border-b border-r border-zinc-200/80 dark:border-zinc-800/80"
                     >
                       {formatCurrency(m.operatingExpenses?.officeSalaries ?? 0)}
-                    </td>
+                    </TableCell>
                   ))}
-                  <td className="px-3 py-1 text-right font-mono border-b border-r border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-900">
+                  <TableCell className="px-3 py-1 text-right font-mono border-b border-r border-zinc-200/80 dark:border-zinc-800/80 bg-zinc-50 dark:bg-[#18181b]">
                     {formatCurrency(totalSalariesRepasse)}
-                  </td>
-                </tr>
+                  </TableCell>
+                </TableRow>
               </>
             )}
 
             {/* (=) SALDO FINAL DO REPASSE */}
-            <tr className="bg-rose-50/40 dark:bg-rose-950/20 font-bold border-b border-zinc-200 dark:border-zinc-800">
-              <td className="sticky left-0 z-20 bg-rose-50/60 dark:bg-rose-950/30 px-3.5 py-1.5 font-sans text-rose-950 dark:text-rose-100 border-b border-r border-zinc-200 dark:border-zinc-800 min-w-[290px]">
+            <TableRow className="bg-rose-50/40 dark:bg-rose-950/20 font-bold border-b border-zinc-200/80 dark:border-zinc-800/80">
+              <TableCell className="sticky left-0 z-20 bg-[#fff1f2] dark:bg-[#241418] px-3.5 py-1.5 font-sans text-rose-950 dark:text-rose-100 border-b border-r border-zinc-200/80 dark:border-zinc-800/80 min-w-[290px]">
                 <div className="flex items-center justify-between gap-2">
                   <span>(=) SALDO FINAL DO REPASSE DE CAIXA</span>
                   <TagBadge color="#f43f5e">Líquido de Repasse</TagBadge>
                 </div>
-              </td>
+              </TableCell>
               {activeData.map((m) => {
                 const sFinal = m.operatingExpenses?.finalBalance ?? m.netOperatingCash;
                 return (
-                  <td
+                  <TableCell
                     key={`rep-fin-${m.monthKey}`}
                     className={cn(
-                      "px-3 py-1.5 text-right font-mono font-bold border-b border-r border-zinc-200 dark:border-zinc-800",
+                      "px-3 py-1.5 text-right font-mono font-bold border-b border-r border-zinc-200/80 dark:border-zinc-800/80",
                       sFinal >= 0 ? "text-emerald-700 dark:text-emerald-300" : "text-rose-600 dark:text-rose-400"
                     )}
                   >
                     {formatCurrency(sFinal)}
-                  </td>
+                  </TableCell>
                 );
               })}
-              <td className="px-3 py-1.5 text-right font-mono font-bold border-b border-r border-zinc-200 dark:border-zinc-800 bg-rose-100/40 dark:bg-rose-950/30">
+              <TableCell className="px-3 py-1.5 text-right font-mono font-bold border-b border-r border-zinc-200/80 dark:border-zinc-800/80 bg-[#fff1f2] dark:bg-[#241418]">
                 <span className={totalSaldoFinalRepasse >= 0 ? "text-emerald-700 dark:text-emerald-300" : "text-rose-600 dark:text-rose-400"}>
                   {formatCurrency(totalSaldoFinalRepasse || totalOperatingCash)}
                 </span>
-              </td>
-            </tr>
+              </TableCell>
+            </TableRow>
 
             {/* ════════════════════════════════════════════════════════════════
                 8. INDICADORES UNIT ECONOMICS & PERFIL DA VENDA
                ════════════════════════════════════════════════════════════════ */}
-            <tr className="bg-zinc-100/70 dark:bg-zinc-900 border-b border-zinc-200 dark:border-zinc-800 h-8">
-              <td
+            <TableRow className="bg-zinc-100 dark:bg-[#18181b] border-b border-zinc-200/80 dark:border-zinc-800/80 h-8">
+              <TableCell
                 colSpan={activeData.length + 2}
-                className="sticky left-0 z-20 bg-zinc-100/70 dark:bg-zinc-900 px-3.5 py-1.5 font-sans font-semibold text-zinc-900 dark:text-zinc-100 text-xs border-b border-zinc-200 dark:border-zinc-800"
+                className="sticky left-0 z-20 bg-zinc-100 dark:bg-[#18181b] px-3.5 py-1.5 font-sans font-semibold text-zinc-900 dark:text-zinc-100 text-xs border-b border-zinc-200/80 dark:border-zinc-800/80"
               >
                 <div className="flex items-center justify-between w-full">
                   <div className="flex items-center gap-2">
-                    <TrendingUp className="w-3.5 h-3.5 text-blue-600" />
-                    <span className="text-[12px] font-bold text-zinc-900 dark:text-zinc-100 tracking-tight">
+                    <TrendingUp className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
+                    <span className="text-xs font-semibold text-zinc-900 dark:text-zinc-100 tracking-tight">
                       8. PERFIL DA VENDA & UNIT ECONOMICS
                     </span>
                   </div>
-                  <button
+                  <BareButton
                     type="button"
                     onClick={() => setShowUnitEconomics(!showUnitEconomics)}
                     className="text-[10px] text-muted-foreground hover:text-foreground font-normal cursor-pointer flex items-center gap-1"
                   >
                     <span>{showUnitEconomics ? "Recolher" : "Ver Ticket Médio, Pedidos, Markup"}</span>
                     <ChevronDown className={cn("w-3 h-3 transition-transform", showUnitEconomics && "rotate-180")} />
-                  </button>
+                  </BareButton>
                 </div>
-              </td>
-            </tr>
+              </TableCell>
+            </TableRow>
 
             {showUnitEconomics && (
               <>
                 {/* Ticket Médio */}
-                <tr className="bg-white hover:bg-zinc-50 dark:bg-zinc-900 dark:hover:bg-zinc-800/40 text-[11px]">
-                  <td className="sticky left-0 z-20 bg-white dark:bg-zinc-900 px-3.5 py-1 pl-7 font-sans border-b border-r border-zinc-200 dark:border-zinc-800 text-zinc-700 dark:text-zinc-300">
+                <TableRow className="bg-white hover:bg-zinc-50/70 dark:bg-[#131316] dark:hover:bg-zinc-900/50 text-[11px]">
+                  <TableCell className="sticky left-0 z-20 bg-white dark:bg-[#131316] px-3.5 py-1 pl-7 font-sans border-b border-r border-zinc-200/80 dark:border-zinc-800/80 text-zinc-700 dark:text-zinc-300">
                     Ticket Médio
-                  </td>
+                  </TableCell>
                   {activeData.map((m) => (
-                    <td
+                    <TableCell
                       key={`ticket-${m.monthKey}`}
-                      className="px-3 py-1 text-right font-mono border-b border-r border-zinc-200 dark:border-zinc-800"
+                      className="px-3 py-1 text-right font-mono border-b border-r border-zinc-200/80 dark:border-zinc-800/80"
                     >
                       {formatCurrency(m.salesProfile?.avgTicket ?? (m.grossRevenue / (m.salesProfile?.ordersCount || 1)))}
-                    </td>
+                    </TableCell>
                   ))}
-                  <td className="px-3 py-1 text-right font-mono font-medium border-b border-r border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-900">
+                  <TableCell className="px-3 py-1 text-right font-mono font-medium border-b border-r border-zinc-200/80 dark:border-zinc-800/80 bg-zinc-50 dark:bg-[#18181b]">
                     {formatCurrency(avgTicketPeriod)}
-                  </td>
-                </tr>
+                  </TableCell>
+                </TableRow>
 
                 {/* Frete Médio */}
-                <tr className="bg-white hover:bg-zinc-50 dark:bg-zinc-900 dark:hover:bg-zinc-800/40 text-[11px]">
-                  <td className="sticky left-0 z-20 bg-white dark:bg-zinc-900 px-3.5 py-1 pl-7 font-sans border-b border-r border-zinc-200 dark:border-zinc-800 text-zinc-700 dark:text-zinc-300">
+                <TableRow className="bg-white hover:bg-zinc-50/70 dark:bg-[#131316] dark:hover:bg-zinc-900/50 text-[11px]">
+                  <TableCell className="sticky left-0 z-20 bg-white dark:bg-[#131316] px-3.5 py-1 pl-7 font-sans border-b border-r border-zinc-200/80 dark:border-zinc-800/80 text-zinc-700 dark:text-zinc-300">
                     Frete Médio por Pedido
-                  </td>
+                  </TableCell>
                   {activeData.map((m) => (
-                    <td
+                    <TableCell
                       key={`freight-avg-${m.monthKey}`}
-                      className="px-3 py-1 text-right font-mono border-b border-r border-zinc-200 dark:border-zinc-800"
+                      className="px-3 py-1 text-right font-mono border-b border-r border-zinc-200/80 dark:border-zinc-800/80"
                     >
                       {formatCurrency(m.salesProfile?.avgFreight ?? (m.freightCost / (m.salesProfile?.ordersCount || 1)))}
-                    </td>
+                    </TableCell>
                   ))}
-                  <td className="px-3 py-1 text-right font-mono border-b border-r border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-900">
+                  <TableCell className="px-3 py-1 text-right font-mono border-b border-r border-zinc-200/80 dark:border-zinc-800/80 bg-zinc-50 dark:bg-[#18181b]">
                     {formatCurrency(totalOrders > 0 ? totalFreights / totalOrders : 0)}
-                  </td>
-                </tr>
+                  </TableCell>
+                </TableRow>
 
                 {/* Pedidos Totais */}
-                <tr className="bg-white hover:bg-zinc-50 dark:bg-zinc-900 dark:hover:bg-zinc-800/40 text-[11px]">
-                  <td className="sticky left-0 z-20 bg-white dark:bg-zinc-900 px-3.5 py-1 pl-7 font-sans border-b border-r border-zinc-200 dark:border-zinc-800 text-zinc-700 dark:text-zinc-300">
+                <TableRow className="bg-white hover:bg-zinc-50/70 dark:bg-[#131316] dark:hover:bg-zinc-900/50 text-[11px]">
+                  <TableCell className="sticky left-0 z-20 bg-white dark:bg-[#131316] px-3.5 py-1 pl-7 font-sans border-b border-r border-zinc-200/80 dark:border-zinc-800/80 text-zinc-700 dark:text-zinc-300">
                     Pedidos Totais
-                  </td>
+                  </TableCell>
                   {activeData.map((m) => (
-                    <td
+                    <TableCell
                       key={`orders-${m.monthKey}`}
-                      className="px-3 py-1 text-right font-mono font-medium border-b border-r border-zinc-200 dark:border-zinc-800"
+                      className="px-3 py-1 text-right font-mono font-medium border-b border-r border-zinc-200/80 dark:border-zinc-800/80"
                     >
                       {(m.salesProfile?.ordersCount ?? 0).toLocaleString("pt-BR")}
-                    </td>
+                    </TableCell>
                   ))}
-                  <td className="px-3 py-1 text-right font-mono font-bold border-b border-r border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-900">
+                  <TableCell className="px-3 py-1 text-right font-mono font-bold border-b border-r border-zinc-200/80 dark:border-zinc-800/80 bg-zinc-50 dark:bg-[#18181b]">
                     {totalOrders.toLocaleString("pt-BR")}
-                  </td>
-                </tr>
+                  </TableCell>
+                </TableRow>
 
                 {/* Produtos Vendidos */}
-                <tr className="bg-white hover:bg-zinc-50 dark:bg-zinc-900 dark:hover:bg-zinc-800/40 text-[11px]">
-                  <td className="sticky left-0 z-20 bg-white dark:bg-zinc-900 px-3.5 py-1 pl-7 font-sans border-b border-r border-zinc-200 dark:border-zinc-800 text-zinc-700 dark:text-zinc-300">
+                <TableRow className="bg-white hover:bg-zinc-50/70 dark:bg-[#131316] dark:hover:bg-zinc-900/50 text-[11px]">
+                  <TableCell className="sticky left-0 z-20 bg-white dark:bg-[#131316] px-3.5 py-1 pl-7 font-sans border-b border-r border-zinc-200/80 dark:border-zinc-800/80 text-zinc-700 dark:text-zinc-300">
                     Produtos / Unidades Vendidas
-                  </td>
+                  </TableCell>
                   {activeData.map((m) => (
-                    <td
+                    <TableCell
                       key={`prods-${m.monthKey}`}
-                      className="px-3 py-1 text-right font-mono font-medium border-b border-r border-zinc-200 dark:border-zinc-800"
+                      className="px-3 py-1 text-right font-mono font-medium border-b border-r border-zinc-200/80 dark:border-zinc-800/80"
                     >
                       {(m.salesProfile?.productsSold ?? 0).toLocaleString("pt-BR")}
-                    </td>
+                    </TableCell>
                   ))}
-                  <td className="px-3 py-1 text-right font-mono font-bold border-b border-r border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-900">
+                  <TableCell className="px-3 py-1 text-right font-mono font-bold border-b border-r border-zinc-200/80 dark:border-zinc-800/80 bg-zinc-50 dark:bg-[#18181b]">
                     {totalItemsSold.toLocaleString("pt-BR")}
-                  </td>
-                </tr>
+                  </TableCell>
+                </TableRow>
 
                 {/* Markup Médio */}
-                <tr className="bg-white hover:bg-zinc-50 dark:bg-zinc-900 dark:hover:bg-zinc-800/40 text-[11px]">
-                  <td className="sticky left-0 z-20 bg-white dark:bg-zinc-900 px-3.5 py-1 pl-7 font-sans border-b border-r border-zinc-200 dark:border-zinc-800 text-zinc-700 dark:text-zinc-300">
+                <TableRow className="bg-white hover:bg-zinc-50/70 dark:bg-[#131316] dark:hover:bg-zinc-900/50 text-[11px]">
+                  <TableCell className="sticky left-0 z-20 bg-white dark:bg-[#131316] px-3.5 py-1 pl-7 font-sans border-b border-r border-zinc-200/80 dark:border-zinc-800/80 text-zinc-700 dark:text-zinc-300">
                     Markup Médio de Venda
-                  </td>
+                  </TableCell>
                   {activeData.map((m) => (
-                    <td
+                    <TableCell
                       key={`markup-${m.monthKey}`}
-                      className="px-3 py-1 text-right font-mono font-semibold text-indigo-600 dark:text-indigo-400 border-b border-r border-zinc-200 dark:border-zinc-800"
+                      className="px-3 py-1 text-right font-mono font-semibold text-indigo-600 dark:text-indigo-400 border-b border-r border-zinc-200/80 dark:border-zinc-800/80"
                     >
                       {(m.salesProfile?.markup ?? 2.1).toFixed(2)}x
-                    </td>
+                    </TableCell>
                   ))}
-                  <td className="px-3 py-1 text-right font-mono font-bold text-indigo-600 dark:text-indigo-400 border-b border-r border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-900">
+                  <TableCell className="px-3 py-1 text-right font-mono font-bold text-indigo-600 dark:text-indigo-400 border-b border-r border-zinc-200/80 dark:border-zinc-800/80 bg-zinc-50 dark:bg-[#18181b]">
                     {avgMarkupPeriod}x
-                  </td>
-                </tr>
+                  </TableCell>
+                </TableRow>
               </>
             )}
 
             {/* ════════════════════════════════════════════════════════════════
                 9. MOTOR SEMANAL DE SAQUES (FIFO ROLLING D+7 / D+14)
                ════════════════════════════════════════════════════════════════ */}
-            <tr className="bg-zinc-100/70 dark:bg-zinc-900 border-b border-zinc-200 dark:border-zinc-800 h-8">
-              <td
+            <TableRow className="bg-zinc-100 dark:bg-[#18181b] border-b border-zinc-200/80 dark:border-zinc-800/80 h-8">
+              <TableCell
                 colSpan={activeData.length + 2}
-                className="sticky left-0 z-20 bg-zinc-100/70 dark:bg-zinc-900 px-3.5 py-1.5 font-sans font-semibold text-zinc-900 dark:text-zinc-100 text-xs border-b border-zinc-200 dark:border-zinc-800"
+                className="sticky left-0 z-20 bg-zinc-100 dark:bg-[#18181b] px-3.5 py-1.5 font-sans font-semibold text-zinc-900 dark:text-zinc-100 text-xs border-b border-zinc-200/80 dark:border-zinc-800/80"
               >
                 <div className="flex items-center justify-between w-full">
                   <div className="flex items-center gap-2">
-                    <ArrowUpRight className="w-3.5 h-3.5 text-emerald-600" />
-                    <span className="text-[12px] font-bold text-zinc-900 dark:text-zinc-100 tracking-tight">
+                    <ArrowUpRight className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+                    <span className="text-xs font-semibold text-zinc-900 dark:text-zinc-100 tracking-tight">
                       9. MOTOR SEMANAL DE SAQUES BANCÁRIOS (FIFO ROLLING D+7 / D+14)
                     </span>
                   </div>
-                  <button
+                  <BareButton
                     type="button"
                     onClick={() => setShowWithdrawalEngine(!showWithdrawalEngine)}
                     className="text-[10px] text-muted-foreground hover:text-foreground font-normal cursor-pointer flex items-center gap-1"
                   >
                     <span>{showWithdrawalEngine ? "Recolher Semanas" : "Expandir Semanas 1 a 4"}</span>
                     <ChevronDown className={cn("w-3 h-3 transition-transform", showWithdrawalEngine && "rotate-180")} />
-                  </button>
+                  </BareButton>
                 </div>
-              </td>
-            </tr>
+              </TableCell>
+            </TableRow>
 
             {showWithdrawalEngine && (
               <>
@@ -1328,82 +1352,82 @@ export function DREMatrixTable({
                   const totalW = [totalWithdrawalW1, totalWithdrawalW2, totalWithdrawalW3, totalWithdrawalW4][semNum - 1];
 
                   return (
-                    <tr
+                    <TableRow
                       key={`saque-sem-${semNum}`}
-                      className="bg-white hover:bg-muted/40 dark:bg-zinc-900 transition-colors text-[11px]"
+                      className="bg-white hover:bg-zinc-50/70 dark:bg-[#131316] dark:hover:bg-zinc-900/50 transition-colors text-[11px]"
                     >
-                      <td className="sticky left-0 z-20 bg-white dark:bg-zinc-900 px-3.5 py-1.5 font-sans pl-7 border-b border-r border-zinc-200 dark:border-zinc-800 min-w-[290px] text-zinc-700 dark:text-zinc-300">
+                      <TableCell className="sticky left-0 z-20 bg-white dark:bg-[#131316] px-3.5 py-1.5 font-sans pl-7 border-b border-r border-zinc-200/80 dark:border-zinc-800/80 min-w-[290px] text-zinc-700 dark:text-zinc-300">
                         <div className="flex items-center justify-between gap-2 w-full">
                           <span>↳ (+) Saque Semana {semNum}</span>
                           <span className="text-[10px] text-zinc-400 font-mono">
                             {semNum === 1 ? "D+7" : semNum === 2 ? "D+14" : semNum === 3 ? "D+21" : "D+28"}
                           </span>
                         </div>
-                      </td>
+                      </TableCell>
                       {activeData.map((m) => (
-                        <td
+                        <TableCell
                           key={`saque-${semNum}-${m.monthKey}`}
-                          className="px-3 py-1.5 text-right font-mono text-emerald-600 dark:text-emerald-400 border-b border-r border-zinc-200 dark:border-zinc-800 text-[11px]"
+                          className="px-3 py-1.5 text-right font-mono text-emerald-600 dark:text-emerald-400 border-b border-r border-zinc-200/80 dark:border-zinc-800/80 text-[11px]"
                         >
                           +{formatCurrency(m.withdrawalsWeeks[semNum - 1])}
-                        </td>
+                        </TableCell>
                       ))}
-                      <td className="px-3 py-1.5 text-right font-mono font-medium text-emerald-700 dark:text-emerald-400 border-b border-r border-zinc-200 dark:border-zinc-800 bg-zinc-50/50 dark:bg-zinc-900/50 text-[11px]">
+                      <TableCell className="px-3 py-1.5 text-right font-mono font-medium text-emerald-700 dark:text-emerald-400 border-b border-r border-zinc-200/80 dark:border-zinc-800/80 bg-zinc-50 dark:bg-[#18181b] text-[11px]">
                         +{formatCurrency(totalW)}
-                      </td>
-                    </tr>
+                      </TableCell>
+                    </TableRow>
                   );
                 })}
               </>
             )}
 
             {/* TOTAL SAQUES DO MÊS */}
-            <tr className="bg-emerald-50/40 dark:bg-emerald-950/20 font-bold border-b border-zinc-200 dark:border-zinc-800">
-              <td className="sticky left-0 z-20 bg-emerald-50/60 dark:bg-emerald-950/30 px-3.5 py-1.5 font-sans text-emerald-900 dark:text-emerald-100 border-b border-r border-zinc-200 dark:border-zinc-800 min-w-[290px] text-xs">
+            <TableRow className="bg-emerald-50/40 dark:bg-emerald-950/20 font-bold border-b border-zinc-200/80 dark:border-zinc-800/80">
+              <TableCell className="sticky left-0 z-20 bg-[#ecfdf5] dark:bg-[#12201b] px-3.5 py-1.5 font-sans text-emerald-900 dark:text-emerald-100 border-b border-r border-zinc-200/80 dark:border-zinc-800/80 min-w-[290px] text-xs">
                 <div className="flex items-center justify-between gap-2 w-full">
                   <span>(=) TOTAL DE SAQUES RECEBIDOS</span>
                   <TagBadge color="#10b981">Entrada Semanal</TagBadge>
                 </div>
-              </td>
+              </TableCell>
               {activeData.map((m) => (
-                <td
+                <TableCell
                   key={`tot-saque-${m.monthKey}`}
-                  className="px-3 py-1.5 text-right font-mono font-bold text-emerald-700 dark:text-emerald-300 border-b border-r border-zinc-200 dark:border-zinc-800 text-xs"
+                  className="px-3 py-1.5 text-right font-mono font-bold text-emerald-700 dark:text-emerald-300 border-b border-r border-zinc-200/80 dark:border-zinc-800/80 text-xs"
                 >
                   +{formatCurrency(m.totalWithdrawals)}
-                </td>
+                </TableCell>
               ))}
-              <td className="px-3 py-1.5 text-right font-mono font-bold text-emerald-700 dark:text-emerald-300 border-b border-r border-zinc-200 dark:border-zinc-800 bg-emerald-100/40 dark:bg-emerald-950/30 text-xs">
+              <TableCell className="px-3 py-1.5 text-right font-mono font-bold text-emerald-700 dark:text-emerald-300 border-b border-r border-zinc-200/80 dark:border-zinc-800/80 bg-[#ecfdf5] dark:bg-[#12201b] text-xs">
                 +{formatCurrency(totalAllWithdrawals)}
-              </td>
-            </tr>
+              </TableCell>
+            </TableRow>
 
             {/* ════════════════════════════════════════════════════════════════
                 10. CRONOGRAMA SEMANAL DE DESPESAS OPERACIONAIS
                ════════════════════════════════════════════════════════════════ */}
-            <tr className="bg-zinc-100/70 dark:bg-zinc-900 border-b border-zinc-200 dark:border-zinc-800 h-8">
-              <td
+            <TableRow className="bg-zinc-100 dark:bg-[#18181b] border-b border-zinc-200/80 dark:border-zinc-800/80 h-8">
+              <TableCell
                 colSpan={activeData.length + 2}
-                className="sticky left-0 z-20 bg-zinc-100/70 dark:bg-zinc-900 px-3.5 py-1.5 font-sans font-semibold text-zinc-900 dark:text-zinc-100 text-xs border-b border-zinc-200 dark:border-zinc-800"
+                className="sticky left-0 z-20 bg-zinc-100 dark:bg-[#18181b] px-3.5 py-1.5 font-sans font-semibold text-zinc-900 dark:text-zinc-100 text-xs border-b border-zinc-200/80 dark:border-zinc-800/80"
               >
                 <div className="flex items-center justify-between w-full">
                   <div className="flex items-center gap-2">
-                    <ArrowDownRight className="w-3.5 h-3.5 text-rose-600" />
-                    <span className="text-[12px] font-bold text-zinc-900 dark:text-zinc-100 tracking-tight">
+                    <ArrowDownRight className="w-3.5 h-3.5 text-rose-600 dark:text-rose-400" />
+                    <span className="text-xs font-semibold text-zinc-900 dark:text-zinc-100 tracking-tight">
                       10. CRONOGRAMA SEMANAL DE DESPESAS OPERACIONAIS
                     </span>
                   </div>
-                  <button
+                  <BareButton
                     type="button"
                     onClick={() => setShowExpensesEngine(!showExpensesEngine)}
                     className="text-[10px] text-muted-foreground hover:text-foreground font-normal cursor-pointer flex items-center gap-1"
                   >
                     <span>{showExpensesEngine ? "Recolher Semanas" : "Expandir Semanas 1 a 4"}</span>
                     <ChevronDown className={cn("w-3 h-3 transition-transform", showExpensesEngine && "rotate-180")} />
-                  </button>
+                  </BareButton>
                 </div>
-              </td>
-            </tr>
+              </TableCell>
+            </TableRow>
 
             {showExpensesEngine && (
               <>
@@ -1411,11 +1435,11 @@ export function DREMatrixTable({
                   const totalE = [totalExpensesW1, totalExpensesW2, totalExpensesW3, totalExpensesW4][semNum - 1];
 
                   return (
-                    <tr
+                    <TableRow
                       key={`desp-sem-${semNum}`}
-                      className="bg-white hover:bg-muted/40 dark:bg-zinc-900 transition-colors text-[11px]"
+                      className="bg-white hover:bg-zinc-50/70 dark:bg-[#131316] dark:hover:bg-zinc-900/50 transition-colors text-[11px]"
                     >
-                      <td className="sticky left-0 z-20 bg-white dark:bg-zinc-900 px-3.5 py-1.5 font-sans pl-7 border-b border-r border-zinc-200 dark:border-zinc-800 min-w-[290px] text-zinc-700 dark:text-zinc-300">
+                      <TableCell className="sticky left-0 z-20 bg-white dark:bg-[#131316] px-3.5 py-1.5 font-sans pl-7 border-b border-r border-zinc-200/80 dark:border-zinc-800/80 min-w-[290px] text-zinc-700 dark:text-zinc-300">
                         <div className="flex items-center justify-between gap-2 w-full">
                           <span>↳ (-) Despesas Semana {semNum}</span>
                           <span className="text-[10px] text-zinc-400 font-sans">
@@ -1428,88 +1452,88 @@ export function DREMatrixTable({
                               : "Ajustes/Fornecedores"}
                           </span>
                         </div>
-                      </td>
+                      </TableCell>
                       {activeData.map((m) => (
-                        <td
+                        <TableCell
                           key={`desp-${semNum}-${m.monthKey}`}
-                          className="px-3 py-1.5 text-right font-mono text-rose-600 dark:text-rose-400 border-b border-r border-zinc-200 dark:border-zinc-800 text-[11px]"
+                          className="px-3 py-1.5 text-right font-mono text-rose-600 dark:text-rose-400 border-b border-r border-zinc-200/80 dark:border-zinc-800/80 text-[11px]"
                         >
                           -{formatCurrency(m.expensesWeeks[semNum - 1])}
-                        </td>
+                        </TableCell>
                       ))}
-                      <td className="px-3 py-1.5 text-right font-mono font-medium text-rose-700 dark:text-rose-400 border-b border-r border-zinc-200 dark:border-zinc-800 bg-zinc-50/50 dark:bg-zinc-900/50 text-[11px]">
+                      <TableCell className="px-3 py-1.5 text-right font-mono font-medium text-rose-700 dark:text-rose-400 border-b border-r border-zinc-200/80 dark:border-zinc-800/80 bg-zinc-50 dark:bg-[#18181b] text-[11px]">
                         -{formatCurrency(totalE)}
-                      </td>
-                    </tr>
+                      </TableCell>
+                    </TableRow>
                   );
                 })}
               </>
             )}
 
             {/* TOTAL DESPESAS DO MÊS */}
-            <tr className="bg-rose-50/40 dark:bg-rose-950/20 font-bold border-b border-zinc-200 dark:border-zinc-800">
-              <td className="sticky left-0 z-20 bg-rose-50/60 dark:bg-rose-950/30 px-3.5 py-1.5 font-sans text-rose-950 dark:text-rose-100 border-b border-r border-zinc-200 dark:border-zinc-800 min-w-[290px] text-xs">
+            <TableRow className="bg-rose-50/40 dark:bg-rose-950/20 font-bold border-b border-zinc-200/80 dark:border-zinc-800/80">
+              <TableCell className="sticky left-0 z-20 bg-[#fff1f2] dark:bg-[#241418] px-3.5 py-1.5 font-sans text-rose-950 dark:text-rose-100 border-b border-r border-zinc-200/80 dark:border-zinc-800/80 min-w-[290px] text-xs">
                 <div className="flex items-center justify-between gap-2 w-full">
                   <span>(=) TOTAL DE DESPESAS PAGAS</span>
                   <TagBadge color="#f43f5e">Saída Semanal</TagBadge>
                 </div>
-              </td>
+              </TableCell>
               {activeData.map((m) => (
-                <td
+                <TableCell
                   key={`tot-desp-${m.monthKey}`}
-                  className="px-3 py-1.5 text-right font-mono font-bold text-rose-700 dark:text-rose-300 border-b border-r border-zinc-200 dark:border-zinc-800 text-xs"
+                  className="px-3 py-1.5 text-right font-mono font-bold text-rose-700 dark:text-rose-300 border-b border-r border-zinc-200/80 dark:border-zinc-800/80 text-xs"
                 >
                   -{formatCurrency(m.totalExpenses)}
-                </td>
+                </TableCell>
               ))}
-              <td className="px-3 py-1.5 text-right font-mono font-bold text-rose-700 dark:text-rose-300 border-b border-r border-zinc-200 dark:border-zinc-800 bg-rose-100/40 dark:bg-rose-950/30 text-xs">
+              <TableCell className="px-3 py-1.5 text-right font-mono font-bold text-rose-700 dark:text-rose-300 border-b border-r border-zinc-200/80 dark:border-zinc-800/80 bg-[#fff1f2] dark:bg-[#241418] text-xs">
                 -{formatCurrency(totalAllExpenses)}
-              </td>
-            </tr>
-          </tbody>
+              </TableCell>
+            </TableRow>
+          </TableBody>
 
           {/* ════════════════════════════════════════════════════════════════
               11. RODAPÉ FIXO: GERAÇÃO OPERACIONAL LÍQUIDA (GIRO LIVRE)
              ════════════════════════════════════════════════════════════════ */}
-          <tfoot className="sticky bottom-0 z-30 bg-zinc-100 dark:bg-zinc-900 text-xs font-semibold">
-            <tr className="bg-zinc-100 dark:bg-zinc-900">
-              <td className="sticky left-0 z-30 bg-zinc-100 dark:bg-zinc-900 px-3.5 py-2.5 border-t-2 border-zinc-300 dark:border-zinc-700 border-r border-zinc-200 dark:border-zinc-800 min-w-[290px] font-sans">
+          <TableFooter className="sticky bottom-0 z-30 bg-zinc-100 dark:bg-[#18181b] text-xs font-semibold">
+            <TableRow className="bg-zinc-100 dark:bg-[#18181b]">
+              <TableCell className="sticky left-0 z-30 bg-zinc-100 dark:bg-[#18181b] px-3.5 py-2.5 border-t border-zinc-300/80 dark:border-zinc-700/80 border-r border-zinc-200/80 dark:border-zinc-800/80 min-w-[290px] font-sans">
                 <div className="flex items-center justify-between gap-2 w-full">
                   <div className="flex items-center gap-2 min-w-0">
-                    <div className="w-5 h-5 rounded-[4px] bg-emerald-700 text-white flex items-center justify-center shrink-0 font-bold text-xs">
+                    <div className="w-5 h-5 rounded-sm bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20 flex items-center justify-center shrink-0 font-bold text-xs">
                       =
                     </div>
-                    <span className="text-[12px] font-bold text-zinc-900 dark:text-zinc-100 whitespace-nowrap">
+                    <span className="text-xs font-semibold text-zinc-900 dark:text-zinc-100 whitespace-nowrap">
                       Geração Operacional Líquida
                     </span>
                   </div>
                   <TagBadge color="#10b981">Giro Livre</TagBadge>
                 </div>
-              </td>
+              </TableCell>
 
               {activeData.map((m) => {
                 const isPos = m.netOperatingCash >= 0;
                 return (
-                  <td
+                  <TableCell
                     key={`foot-m-${m.monthKey}`}
                     className={cn(
-                      "px-3 py-2.5 text-right border-t-2 border-zinc-300 dark:border-zinc-700 border-r border-zinc-200 dark:border-zinc-800 font-mono font-bold text-xs bg-zinc-100 dark:bg-zinc-900",
+                      "px-3 py-2.5 text-right border-t border-zinc-300/80 dark:border-zinc-700/80 border-r border-zinc-200/80 dark:border-zinc-800/80 font-mono tabular-nums font-bold text-xs bg-zinc-100 dark:bg-[#18181b]",
                       isPos ? "text-emerald-700 dark:text-emerald-300" : "text-rose-600 dark:text-rose-400"
                     )}
                   >
                     {isPos ? `+${formatCurrency(m.netOperatingCash)}` : formatCurrency(m.netOperatingCash)}
-                  </td>
+                  </TableCell>
                 );
               })}
 
-              <td className="px-3 py-2.5 text-right border-t-2 border-zinc-300 dark:border-zinc-700 border-r border-zinc-200 dark:border-zinc-800 font-mono font-bold text-xs bg-zinc-200/60 dark:bg-zinc-800">
+              <TableCell className="px-3 py-2.5 text-right border-t border-zinc-300/80 dark:border-zinc-700/80 border-r border-zinc-200/80 dark:border-zinc-800/80 font-mono tabular-nums font-bold text-xs bg-zinc-200 dark:bg-[#202026]">
                 <span className={totalOperatingCash >= 0 ? "text-emerald-700 dark:text-emerald-300" : "text-rose-600 dark:text-rose-400"}>
                   {totalOperatingCash >= 0 ? `+${formatCurrency(totalOperatingCash)}` : formatCurrency(totalOperatingCash)}
                 </span>
-              </td>
-            </tr>
-          </tfoot>
-        </table>
+              </TableCell>
+            </TableRow>
+          </TableFooter>
+        </Table>
       </div>
     </div>
   );

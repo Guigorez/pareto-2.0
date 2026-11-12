@@ -1,12 +1,13 @@
 "use client"
 
 import { useState } from "react"
-import { LayoutDashboard, Loader2 } from "lucide-react"
+import { LayoutDashboard } from "lucide-react"
 import { toast } from "sonner"
 
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
+import { Spinner } from "@/components/ui/spinner"
 
 import { useCreateWorkBoard } from "./use-work-items"
 import type { WorkBoard } from "./types"
@@ -44,7 +45,7 @@ export function BoardCreator({ open, onOpenChange, onCreated }: BoardCreatorProp
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-md border-border bg-card text-foreground">
+      <DialogContent className="max-w-md border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-[#131316] text-foreground">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2 text-base font-semibold">
             <LayoutDashboard className="size-4 text-primary" /> Novo quadro
@@ -72,7 +73,7 @@ export function BoardCreator({ open, onOpenChange, onCreated }: BoardCreatorProp
               Cancelar
             </Button>
             <Button type="submit" disabled={!name.trim() || createMutation.isPending}>
-              {createMutation.isPending ? <Loader2 className="size-3.5 animate-spin" /> : <LayoutDashboard className="size-3.5" />}
+              {createMutation.isPending ? <Spinner size="xs" variant="current" /> : <LayoutDashboard className="size-3.5" />}
               Criar quadro
             </Button>
           </DialogFooter>

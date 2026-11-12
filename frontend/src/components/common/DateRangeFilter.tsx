@@ -7,7 +7,7 @@ import { addDays, format, startOfMonth, endOfMonth, subDays, isSameDay, parseISO
 import { ptBR } from "date-fns/locale"
 
 import { cn } from "@/lib/utils"
-import { Button } from "@/components/ui/button"
+import { BareButton, Button } from "@/components/ui/button"
 import { Calendar } from "@/components/ui/calendar"
 import {
     Popover,
@@ -84,7 +84,7 @@ export function DateRangeFilter() {
 
     return (
         <div className="flex items-center gap-1 bg-card p-1 rounded-lg border border-border h-9 shrink-0">
-            <button
+            <BareButton
                 onClick={setToday}
                 className={cn(
                     "px-3 h-7 text-[11px] font-bold uppercase tracking-tight rounded-md transition-all duration-200 cursor-pointer",
@@ -94,9 +94,9 @@ export function DateRangeFilter() {
                 )}
             >
                 Hoje
-            </button>
+            </BareButton>
 
-            <button
+            <BareButton
                 onClick={setYesterday}
                 className={cn(
                     "px-3 h-7 text-[11px] font-bold uppercase tracking-tight rounded-md transition-all duration-200 cursor-pointer",
@@ -106,9 +106,9 @@ export function DateRangeFilter() {
                 )}
             >
                 Ontem
-            </button>
+            </BareButton>
 
-            <button
+            <BareButton
                 onClick={setMonth}
                 className={cn(
                     "px-3 h-7 text-[11px] font-bold uppercase tracking-tight rounded-md transition-all duration-200 cursor-pointer",
@@ -118,11 +118,11 @@ export function DateRangeFilter() {
                 )}
             >
                 Mês
-            </button>
+            </BareButton>
 
             <Popover>
                 <PopoverTrigger asChild>
-                    <button
+                    <BareButton
                         className={cn(
                             "px-3 h-7 text-[11px] font-bold uppercase tracking-tight rounded-md transition-all duration-200 flex items-center gap-2 cursor-pointer",
                             (!isToday && !isYesterday && !isCurrentMonth)
@@ -132,7 +132,7 @@ export function DateRangeFilter() {
                     >
                         <CalendarIcon className="h-3 w-3 opacity-70" />
                         Período
-                    </button>
+                    </BareButton>
                 </PopoverTrigger>
                 <PopoverContent className="w-auto p-0 rounded-lg shadow-2xl border-border bg-popover text-popover-foreground" align="end">
                     <Calendar

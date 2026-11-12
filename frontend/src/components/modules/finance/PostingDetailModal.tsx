@@ -24,7 +24,7 @@ import {
     Edit2,
     Trash2,
 } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { BareButton, Button } from "@/components/ui/button";
 import { PostingActivityTabs } from "@/components/modules/finance/PostingActivityTabs";
 import { toast } from "sonner";
 import { useUpdatePosting, useDeletePosting } from "@/hooks/use-finance";
@@ -130,7 +130,7 @@ export function PostingDetailModal({
             <Sheet open={open} onOpenChange={onOpenChange}>
                 <SheetContent 
                     side="right" 
-                    className="w-full sm:max-w-[460px] md:max-w-[490px] p-6 bg-card text-foreground border-l border-border flex flex-col h-full overflow-y-auto font-sans shadow-2xl"
+                    className="w-full sm:max-w-md md:max-w-lg p-6 bg-white dark:bg-[#131316] text-foreground border-l border-zinc-200/80 dark:border-zinc-800/80 flex flex-col h-full overflow-y-auto font-sans shadow-2xl"
                     showCloseButton={false}
                 >
                     {/* ── 1. Top Breadcrumb & Close ── */}
@@ -154,12 +154,12 @@ export function PostingDetailModal({
                             </span>
 
                             <SheetClose asChild>
-                                <button 
+                                <BareButton 
                                     type="button"
                                     className="text-muted-foreground hover:text-foreground p-1 rounded-md transition-colors cursor-pointer"
                                 >
                                     <X className="w-4 h-4" />
-                                </button>
+                                </BareButton>
                             </SheetClose>
                         </div>
                     </div>
@@ -169,7 +169,7 @@ export function PostingDetailModal({
                         <div className="flex items-center justify-between gap-3">
                             <div className="flex items-center gap-2.5 flex-wrap">
                                 <span className={cn(
-                                    "text-3xl font-bold font-display tracking-tight tabular-nums",
+                                    "text-3xl font-bold font-mono tracking-tight tabular-nums",
                                     isReceivable ? "text-emerald-600 dark:text-emerald-400" : "text-foreground"
                                 )}>
                                     {isReceivable ? '+' : '-'}{formatCurrency(posting.amount)}
@@ -193,7 +193,7 @@ export function PostingDetailModal({
                                         onOpenChange(false);
                                         onEditPosting(posting);
                                     }}
-                                    className="h-7 px-2.5 text-xs font-semibold bg-card border-border hover:bg-muted text-foreground rounded-lg gap-1.5 cursor-pointer"
+                                    className="h-7 px-2.5 text-xs gap-1.5 cursor-pointer"
                                 >
                                     <Edit2 className="w-3 h-3 text-muted-foreground" />
                                     <span>Editar</span>
@@ -210,12 +210,12 @@ export function PostingDetailModal({
                     {/* ── 3. Accordion Section Rows ── */}
                     <div className="space-y-3 pb-6">
                         
-                        {/* 🟢 Forma de Pagamento */}
-                        <div className="rounded-xl border border-border overflow-hidden bg-card transition-all">
-                            <button
+                        {/* Forma de Pagamento */}
+                        <div className="rounded-xl border border-zinc-200/80 dark:border-zinc-800/80 overflow-hidden bg-white dark:bg-[#131316] transition-all">
+                            <BareButton
                                 type="button"
                                 onClick={() => setOpenSection(openSection === 'payment' ? null : 'payment')}
-                                className="w-full p-3.5 flex items-center justify-between hover:bg-muted/30 cursor-pointer select-none text-left"
+                                className="w-full p-3.5 flex items-center justify-between hover:bg-zinc-50/70 dark:hover:bg-zinc-900/40 cursor-pointer select-none text-left"
                             >
                                 <div className="flex items-center gap-3">
                                     <div className="w-7 h-7 rounded-lg bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20 flex items-center justify-center">
@@ -226,50 +226,50 @@ export function PostingDetailModal({
                                     </span>
                                 </div>
                                 <ChevronRight className={cn("w-4 h-4 text-muted-foreground transition-transform duration-200", openSection === 'payment' && "rotate-90")} />
-                            </button>
+                            </BareButton>
 
                             {openSection === 'payment' && (
-                                <div className="p-3.5 pt-0 border-t border-border/60 space-y-2.5 text-xs bg-muted/10">
+                                <div className="p-3.5 pt-0 border-t border-zinc-200/80 dark:border-zinc-800/80 space-y-2.5 text-xs bg-zinc-50/70 dark:bg-[#18181b]">
                                     {posting.barcode && (
-                                        <div className="p-2.5 rounded-lg bg-card border border-border space-y-1 mt-2.5">
+                                        <div className="p-2.5 rounded-lg bg-white dark:bg-[#131316] border border-zinc-200/80 dark:border-zinc-800/80 space-y-1 mt-2.5">
                                             <div className="flex items-center justify-between">
                                                 <span className="font-medium text-muted-foreground text-[11px]">Código de Barras</span>
-                                                <button
+                                                <BareButton
                                                     type="button"
                                                     onClick={copyBarcode}
                                                     className="text-[10px] font-bold text-primary flex items-center gap-1 hover:underline cursor-pointer"
                                                 >
                                                     <Copy className="w-3 h-3" />
                                                     <span>Copiar</span>
-                                                </button>
+                                                </BareButton>
                                             </div>
-                                            <p className="font-mono text-xs text-foreground select-all break-all bg-muted/40 p-1.5 rounded border border-border">
+                                            <p className="font-mono text-xs text-foreground select-all break-all bg-zinc-50/70 dark:bg-[#18181b] p-1.5 rounded border border-zinc-200/80 dark:border-zinc-800/80">
                                                 {posting.barcode}
                                             </p>
                                         </div>
                                     )}
 
                                     {posting.payment_pix_key && (
-                                        <div className="p-2.5 rounded-lg bg-card border border-border flex items-center justify-between mt-2.5">
+                                        <div className="p-2.5 rounded-lg bg-white dark:bg-[#131316] border border-zinc-200/80 dark:border-zinc-800/80 flex items-center justify-between mt-2.5">
                                             <div>
                                                 <span className="font-medium text-muted-foreground text-[10px] block">Chave PIX</span>
                                                 <span className="font-mono text-xs font-semibold text-foreground select-all">
                                                     {posting.payment_pix_key}
                                                 </span>
                                             </div>
-                                            <button
+                                            <BareButton
                                                 type="button"
                                                 onClick={copyPixKey}
                                                 className="text-[10px] font-bold text-primary flex items-center gap-1 hover:underline cursor-pointer"
                                             >
                                                 <Copy className="w-3 h-3" />
                                                 <span>Copiar</span>
-                                            </button>
+                                            </BareButton>
                                         </div>
                                     )}
 
                                     {posting.payment_bank && (
-                                        <div className="grid grid-cols-3 gap-2 p-2.5 rounded-lg bg-card border border-border text-xs mt-2.5">
+                                        <div className="grid grid-cols-3 gap-2 p-2.5 rounded-lg bg-white dark:bg-[#131316] border border-zinc-200/80 dark:border-zinc-800/80 text-xs mt-2.5">
                                             <div>
                                                 <span className="text-muted-foreground block text-[10px]">Banco</span>
                                                 <span className="font-semibold text-foreground">{posting.payment_bank}</span>
@@ -288,15 +288,15 @@ export function PostingDetailModal({
                             )}
                         </div>
 
-                        {/* 🟣 Classificação & DRE */}
-                        <div className="rounded-xl border border-border overflow-hidden bg-card transition-all">
-                            <button
+                        {/* Classificação & DRE */}
+                        <div className="rounded-xl border border-zinc-200/80 dark:border-zinc-800/80 overflow-hidden bg-white dark:bg-[#131316] transition-all">
+                            <BareButton
                                 type="button"
                                 onClick={() => setOpenSection(openSection === 'categories' ? null : 'categories')}
-                                className="w-full p-3.5 flex items-center justify-between hover:bg-muted/30 cursor-pointer select-none text-left"
+                                className="w-full p-3.5 flex items-center justify-between hover:bg-zinc-50/70 dark:hover:bg-zinc-900/40 cursor-pointer select-none text-left"
                             >
                                 <div className="flex items-center gap-3">
-                                    <div className="w-7 h-7 rounded-lg bg-purple-500/10 text-purple-600 dark:text-purple-400 border border-purple-500/20 flex items-center justify-center">
+                                    <div className="w-7 h-7 rounded-lg bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 border border-indigo-500/20 flex items-center justify-center">
                                         <CreditCard className="w-4 h-4" />
                                     </div>
                                     <span className="text-sm font-semibold text-foreground">
@@ -304,11 +304,11 @@ export function PostingDetailModal({
                                     </span>
                                 </div>
                                 <ChevronRight className={cn("w-4 h-4 text-muted-foreground transition-transform duration-200", openSection === 'categories' && "rotate-90")} />
-                            </button>
+                            </BareButton>
 
                             {openSection === 'categories' && (
-                                <div className="p-3.5 pt-0 border-t border-border/60 space-y-2 text-xs bg-muted/10">
-                                    <div className="grid grid-cols-2 gap-3 p-2.5 rounded-lg bg-card border border-border mt-2.5">
+                                <div className="p-3.5 pt-0 border-t border-zinc-200/80 dark:border-zinc-800/80 space-y-2 text-xs bg-zinc-50/70 dark:bg-[#18181b]">
+                                    <div className="grid grid-cols-2 gap-3 p-2.5 rounded-lg bg-white dark:bg-[#131316] border border-zinc-200/80 dark:border-zinc-800/80 mt-2.5">
                                         <div>
                                             <span className="text-muted-foreground text-[10px] block">Categoria (Plano de Contas)</span>
                                             <span className="font-semibold text-foreground">{posting.category_name || 'Sem categoria'}</span>
@@ -322,12 +322,12 @@ export function PostingDetailModal({
                             )}
                         </div>
 
-                        {/* 🔵 Transaction details */}
-                        <div className="rounded-xl border border-border overflow-hidden bg-card transition-all">
-                            <button
+                        {/* Transaction details */}
+                        <div className="rounded-xl border border-zinc-200/80 dark:border-zinc-800/80 overflow-hidden bg-white dark:bg-[#131316] transition-all">
+                            <BareButton
                                 type="button"
                                 onClick={() => setOpenSection(openSection === 'details' ? null : 'details')}
-                                className="w-full p-3.5 flex items-center justify-between hover:bg-muted/30 cursor-pointer select-none text-left"
+                                className="w-full p-3.5 flex items-center justify-between hover:bg-zinc-50/70 dark:hover:bg-zinc-900/40 cursor-pointer select-none text-left"
                             >
                                 <div className="flex items-center gap-3">
                                     <div className="w-7 h-7 rounded-lg bg-blue-500/10 text-blue-600 dark:text-blue-400 border border-blue-500/20 flex items-center justify-center">
@@ -338,19 +338,19 @@ export function PostingDetailModal({
                                     </span>
                                 </div>
                                 <ChevronDown className={cn("w-4 h-4 text-muted-foreground transition-transform duration-200", openSection !== 'details' && "-rotate-90")} />
-                            </button>
+                            </BareButton>
 
                             {openSection === 'details' && (
-                                <div className="p-3.5 pt-0 border-t border-border/60 bg-muted/10">
-                                    <div className="divide-y divide-border/60 text-xs mt-1 border border-border rounded-lg bg-card overflow-hidden">
+                                <div className="p-3.5 pt-0 border-t border-zinc-200/80 dark:border-zinc-800/80 bg-zinc-50/70 dark:bg-[#18181b]">
+                                    <div className="divide-y divide-zinc-200/60 dark:divide-zinc-800/60 text-xs mt-2.5 border border-zinc-200/80 dark:border-zinc-800/80 rounded-lg bg-white dark:bg-[#131316] overflow-hidden">
                                         <div className="py-2.5 px-3 flex items-center justify-between">
                                             <span className="text-muted-foreground font-medium">ID</span>
-                                            <span className="font-mono text-foreground font-medium">#{posting.id}</span>
+                                            <span className="font-mono tabular-nums text-foreground font-medium">#{posting.id}</span>
                                         </div>
 
                                         <div className="py-2 px-3 flex items-center justify-between">
                                             <span className="text-muted-foreground font-medium">Valor Total</span>
-                                            <span className="font-mono font-bold text-foreground">{formatCurrency(posting.amount)}</span>
+                                            <span className="font-mono tabular-nums font-bold text-foreground">{formatCurrency(posting.amount)}</span>
                                         </div>
 
                                         <div className="py-2 px-3 flex items-center justify-between">
@@ -380,7 +380,7 @@ export function PostingDetailModal({
                                                             href={att.url} 
                                                             target="_blank" 
                                                             rel="noreferrer"
-                                                            className="inline-flex items-center gap-1 text-[11px] font-semibold text-primary bg-muted px-2 py-0.5 rounded-md hover:bg-muted/80 border border-border"
+                                                            className="inline-flex items-center gap-1 text-[11px] font-semibold text-primary bg-zinc-100 dark:bg-[#18181b] px-2 py-0.5 rounded-md hover:bg-zinc-200/70 dark:hover:bg-zinc-800 border border-zinc-200/80 dark:border-zinc-800/80"
                                                         >
                                                             <span className="truncate max-w-[120px]">{att.name}</span>
                                                             <ExternalLink className="w-2.5 h-2.5" />
@@ -394,7 +394,7 @@ export function PostingDetailModal({
                                     </div>
 
                                     {posting.observation && (
-                                        <div className="p-2.5 rounded-lg bg-card border border-border text-xs space-y-1 mt-2.5">
+                                        <div className="p-2.5 rounded-lg bg-white dark:bg-[#131316] border border-zinc-200/80 dark:border-zinc-800/80 text-xs space-y-1 mt-2.5">
                                             <span className="font-semibold text-foreground text-[11px] block">Observações</span>
                                             <p className="text-muted-foreground leading-relaxed">{posting.observation}</p>
                                         </div>
@@ -405,20 +405,20 @@ export function PostingDetailModal({
 
                     </div>
 
-                    {/* ── 4. Bottom Tabs Card (Pareto Standard: Linha do Tempo / Auditoria / Comentários) ── */}
+                    {/* ── 4. Comentários ── */}
                     <PostingActivityTabs
                         postingId={posting.id}
-                        posting={posting}
                         className="mb-6"
                     />
 
                     {/* ── 5. Fixed Action Bar Footer ── */}
-                    <div className="mt-auto pt-4 flex items-center justify-between gap-3 border-t border-border">
+                    <div className="mt-auto pt-4 flex items-center justify-between gap-3 border-t border-zinc-200/80 dark:border-zinc-800/80">
                         {canManageFinance && <Button
-                            variant="outline" 
+                            variant="outline"
+                            size="sm"
                             type="button"
                             onClick={() => setIsConfirmDeleteOpen(true)}
-                            className="h-9 px-3 text-xs font-semibold text-rose-600 border-rose-200 dark:border-rose-900/60 hover:bg-rose-50 dark:hover:bg-rose-950/40 rounded-lg gap-1.5 cursor-pointer"
+                            className="text-rose-600 dark:text-rose-400 border-rose-500/30 hover:bg-rose-500/10 gap-1.5 cursor-pointer"
                         >
                             <Trash2 className="w-3.5 h-3.5" />
                             <span>Excluir</span>
@@ -429,8 +429,9 @@ export function PostingDetailModal({
                                 <Button
                                     type="button"
                                     variant="outline"
+                                    size="sm"
                                     onClick={handleToggleStatus}
-                                    className="h-9 text-xs font-semibold bg-card border-border hover:bg-muted text-amber-700 dark:text-amber-400 rounded-lg gap-1.5 cursor-pointer"
+                                    className="text-amber-600 dark:text-amber-400 gap-1.5 cursor-pointer"
                                 >
                                     <RotateCcw className="w-3.5 h-3.5" />
                                     <span>Reverter para Pendente</span>
@@ -438,8 +439,9 @@ export function PostingDetailModal({
                             ) : (
                                 <Button
                                     type="button"
+                                    size="sm"
                                     onClick={handleToggleStatus}
-                                    className="h-9 px-5 text-xs font-semibold bg-emerald-800 text-white hover:bg-emerald-700 rounded-lg gap-1.5 cursor-pointer"
+                                    className="px-4 gap-1.5 cursor-pointer"
                                 >
                                     <Check className="w-3.5 h-3.5 stroke-[2.5]" />
                                     <span>Marcar como Pago</span>

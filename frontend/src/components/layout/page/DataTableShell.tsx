@@ -49,19 +49,19 @@ export function DataTableShell({
             id={id}
             data-slot="data-table-shell"
             className={cn(
-                "bg-card border border-border rounded-lg overflow-hidden min-w-0 w-full",
+                "card-surface-elevated rounded-2xl border border-border bg-card shadow-xs overflow-hidden min-w-0 w-full",
                 className
             )}
         >
             {/* Standard Card Header */}
-            <div className="px-4 py-3 sm:px-6 sm:py-4 flex items-center justify-between gap-3 border-b border-border bg-muted/20">
+            <div className="px-4 py-3 sm:px-5 sm:py-4 flex items-center justify-between gap-3 border-b border-border bg-card">
                 <div className="flex flex-col gap-0.5">
                     <div className="flex items-center gap-2">
-                        <h3 className="text-sm font-semibold text-foreground tracking-tight">
+                        <h3 className="text-sm leading-5 font-semibold text-foreground tracking-tight">
                             {title}
                         </h3>
                         {count && (
-                            <div className="text-xs text-muted-foreground font-mono">
+                            <div className="text-xs text-muted-foreground tabular-nums">
                                 {count}
                             </div>
                         )}
@@ -82,7 +82,7 @@ export function DataTableShell({
 
             {/* Optional Search / Filter Toolbar */}
             {toolbar && (
-                <div data-slot="table-toolbar" className="p-4 border-b border-border bg-card flex items-center justify-between gap-4 flex-wrap">
+                <div data-slot="table-toolbar" className="p-3 sm:p-4 border-b border-border bg-card flex items-center justify-between gap-3 flex-wrap">
                     {toolbar}
                 </div>
             )}
@@ -91,13 +91,13 @@ export function DataTableShell({
             <div className="w-full overflow-x-auto">
                 {isLoading ? (
                     <div className="p-4 space-y-3">
-                        <div className="flex items-center gap-4 py-2 border-b border-border">
+                        <div className="flex items-center gap-4 py-2 border-b border-zinc-200/80 dark:border-zinc-800/80">
                             {Array.from({ length: loadingCols }).map((_, c) => (
                                 <Skeleton key={`h-${c}`} className="h-4 flex-1" />
                             ))}
                         </div>
                         {Array.from({ length: loadingRows }).map((_, r) => (
-                            <div key={`r-${r}`} className="flex items-center gap-4 py-3 border-b border-border/60">
+                            <div key={`r-${r}`} className="flex items-center gap-4 py-3 border-b border-zinc-200/60 dark:border-zinc-800/60">
                                 {Array.from({ length: loadingCols }).map((_, c) => (
                                     <Skeleton key={`c-${r}-${c}`} className="h-4 flex-1" />
                                 ))}
@@ -123,7 +123,7 @@ export function DataTableShell({
 
             {/* Optional Footer / Pagination */}
             {footer && (
-                <div className="px-4 py-3 sm:px-6 border-t border-border flex flex-col sm:flex-row items-stretch sm:items-center justify-between flex-wrap gap-3 sm:gap-4 text-xs text-muted-foreground bg-card">
+                <div className="px-4 py-3 sm:px-5 border-t border-border flex flex-col sm:flex-row items-stretch sm:items-center justify-between flex-wrap gap-3 sm:gap-4 text-xs text-muted-foreground bg-card">
                     {footer}
                 </div>
             )}

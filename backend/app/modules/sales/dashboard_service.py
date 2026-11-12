@@ -12,6 +12,7 @@ Supports:
 import json
 from datetime import date, datetime, timedelta
 from typing import Any, Dict, List, Optional, Tuple, Union
+from zoneinfo import ZoneInfo
 
 from sqlalchemy import select
 from sqlmodel import Session
@@ -25,17 +26,21 @@ from app.modules.sales.schemas import (
     CityPerformance,
     DailyMetricPoint,
     DashboardComparison,
+    DashboardGoalComparison,
     DashboardKPIs,
     DashboardResponse,
     KPISeries,
+    PeriodComparisonResponse,
     ProductPerformance,
 )
+from app.modules.sales.goals_service import GoalsService
 from app.modules.sales.services import SalesAnalyticsService
 
 logger = structlog.get_logger("sales.dashboard_service")
 
 # Global dashboard cache: 500 entries, 5 min default TTL
 _dashboard_cache: TTLCache[str, DashboardResponse] = TTLCache(maxsize=500, default_ttl=300.0)
+DASHBOARD_TIMEZONE = ZoneInfo("America/Bahia")
 
 
 def get_dashboard_cache() -> TTLCache[str, DashboardResponse]:
@@ -68,6 +73,10 @@ class DashboardService:
         seen = set()
         deduped = []
         for c in result:
+            clean_str = cls._clean_channel_name(c)
+            norm_search = _normalize_search_text(clean_str)
+            if norm_search in ("todos", "all", "todos os canais"):
+                continue
             norm = c.strip().upper()
             if norm and norm not in seen:
                 seen.add(norm)
@@ -87,6 +96,8 @@ class DashboardService:
         product_search: Optional[str] = None,
         channel: Optional[str] = None,
         channels: Optional[Union[str, List[str]]] = None,
+        comparison_type: Optional[str] = None,
+        include_goal: bool = False,
     ) -> str:
         prod_suffix = f":prod={product_search.strip().lower()}" if product_search and product_search.strip() else ""
         parsed_channels = DashboardService._parse_channels_param(channels=channels, channel=channel)
@@ -95,10 +106,12 @@ class DashboardService:
             if parsed_channels
             else ""
         )
+        cmp_suffix = f":cmp={comparison_type}" if comparison_type else ""
+        goal_suffix = f":goal={include_goal}" if include_goal else ""
         return (
             f"dash:{company_id}:{start_date}:{end_date}:"
             f"p={include_products}:prev={include_previous}:m={include_month}:"
-            f"ps={previous_start}:pe={previous_end}{prod_suffix}{chan_suffix}"
+            f"ps={previous_start}:pe={previous_end}{prod_suffix}{chan_suffix}{cmp_suffix}{goal_suffix}"
         )
 
     @staticmethod
@@ -388,6 +401,8 @@ class DashboardService:
                 ads_consolidated_at=sale.ads_consolidated_at,
                 synced_at=sale.synced_at,
             )
+            filtered_sale._original_total_value = getattr(sale, "_original_total_value", None) or sale.total_value
+            filtered_sale._is_product_filtered = True
             filtered_sales.append(filtered_sale)
 
         return filtered_sales
@@ -427,6 +442,7 @@ class DashboardService:
         product_search: Optional[str] = None,
         channel: Optional[str] = None,
         channels: Optional[Union[str, List[str]]] = None,
+        include_products: bool = True,
     ) -> DashboardComparison:
         """
         Calculates KPIs, series, and channel breakdown for a comparative period.
@@ -436,19 +452,13 @@ class DashboardService:
         has_prod = bool(product_search and product_search.strip())
         has_chan = bool(parsed_channels)
 
-        if not has_prod and not has_chan:
-            summary_result = cls._calculate_from_daily_summary(
-                session, company_id, start_date, end_date
-            )
-            if summary_result is not None:
-                kpis, kpi_series, channel_performance = summary_result
-                return DashboardComparison(
-                    kpis=kpis,
-                    kpi_series=kpi_series,
-                    channel_performance=channel_performance,
-                )
+        # Para garantir a simetria de margem com deducoes completas (impostos, comissoes,
+        # fretes de marketplace e Ads) e comparabilidade rigorosa entre periodo atual e
+        # comparativo, a composicao leve utiliza a mesma consolidacao via get_top_products_v2
+        # e get_dashboard_metrics, recorrendo a Sale table como fonte da verdade.
+        # Caso nao haja vendas no periodo, mantem-se o fallback seguro para DailySummary se disponivel.
 
-        # Fallback to Sale table
+        # Fetch sales data from Sale table
         sales_data = AnalyticsService.get_sales_by_period(
             session, start_date, end_date, company_id
         )
@@ -519,11 +529,32 @@ class DashboardService:
             sale_costs=series_sale_costs,
         )
 
+        channel_sales = cls._filter_sales_by_channel(sales_data, parsed_channels) if has_chan else sales_data
+        prev_top_products_data, prev_total_rev, prev_total_cost, prev_channel_totals = (
+            AnalyticsService.get_top_products_v2(
+                session=session,
+                start_date=start_date,
+                end_date=end_date,
+                company_id=company_id,
+                top_n=1000,
+                exclude_air_fryer=False,
+                sales_data=channel_sales,
+                inventory_indexes=inventory_indexes,
+                product_search=product_search,
+                channels=parsed_channels if has_chan else None,
+            )
+        )
+        prev_top_products_dicts = [
+            p.model_dump() if hasattr(p, "model_dump") else p for p in prev_top_products_data
+        ]
         metrics = SalesAnalyticsService.get_dashboard_metrics(
             final_sales,
-            top_products_data=[],
-            kpi_series=kpi_series,
+            prev_top_products_dicts if has_prod else [],
+            kpi_series,
+            total_revenue_override=prev_total_rev if has_prod else None,
+            total_cost_override=prev_total_cost,
             inventory_costs=inv_costs,
+            channel_totals_override=prev_channel_totals,
             sale_costs=current_sale_costs,
         )
 
@@ -539,6 +570,9 @@ class DashboardService:
             kpis=metrics.kpis,
             kpi_series=metrics.kpi_series,
             channel_performance=chan_perf,
+            top_products=prev_top_products_data if include_products else None,
+            start_date=start_date,
+            end_date=end_date,
         )
 
     @classmethod
@@ -553,6 +587,8 @@ class DashboardService:
         include_month: bool = False,
         previous_start: Optional[date] = None,
         previous_end: Optional[date] = None,
+        comparison_type: Optional[str] = None,
+        include_goal: bool = False,
         product_search: Optional[str] = None,
         channel: Optional[str] = None,
         channels: Optional[Union[str, List[str]]] = None,
@@ -560,13 +596,27 @@ class DashboardService:
         """
         Main entry point for Sales Dashboard calculation with multi-channel support.
         """
-        today = date.today()
+        # Dia de negocio em horario de Brasilia: o servidor roda em UTC e, apos 21h BRT,
+        # date.today() ja seria o dia seguinte, fazendo o cache de "hoje" durar 24h.
+        today = datetime.now(DASHBOARD_TIMEZONE).date()
         if not end_date:
             end_date = today
         if not start_date:
             start_date = end_date
 
         parsed_channels = cls._parse_channels_param(channels=channels, channel=channel)
+
+        # Resolve same_period_last_year dates if requested and not explicitly provided
+        if include_previous and comparison_type == "same_period_last_year" and not previous_start and not previous_end:
+            try:
+                prev_s = start_date.replace(year=start_date.year - 1)
+            except ValueError:
+                prev_s = start_date.replace(year=start_date.year - 1, day=28)
+            try:
+                prev_e = end_date.replace(year=end_date.year - 1)
+            except ValueError:
+                prev_e = end_date.replace(year=end_date.year - 1, day=28)
+            previous_start, previous_end = prev_s, prev_e
 
         cache_key = cls._build_cache_key(
             company_id,
@@ -579,6 +629,8 @@ class DashboardService:
             previous_end,
             product_search=product_search,
             channels=parsed_channels,
+            comparison_type=comparison_type,
+            include_goal=include_goal,
         )
 
         cached_response = _dashboard_cache.get(cache_key)
@@ -606,6 +658,7 @@ class DashboardService:
                     total_revenue=[], total_orders=[], average_ticket=[], average_cost=[]
                 ),
                 city_performance=[],
+                state_performance=[],
                 applied_ads_percent=applied_ads_percent,
                 cached=False,
             )
@@ -688,6 +741,7 @@ class DashboardService:
                 sale_costs=series_sale_costs,
             )
 
+            channel_sales = cls._filter_sales_by_channel(sales_data, parsed_channels) if has_channel_filter else sales_data
             top_products_data, total_rev_items, total_cost_items, channel_totals = (
                 AnalyticsService.get_top_products_v2(
                     session=session,
@@ -696,7 +750,7 @@ class DashboardService:
                     company_id=company_id,
                     top_n=1000,
                     exclude_air_fryer=False,
-                    sales_data=channel_filtered_sales,
+                    sales_data=channel_sales,
                     inventory_indexes=inventory_indexes,
                     product_search=product_search,
                     channels=parsed_channels if has_channel_filter else None,
@@ -710,7 +764,7 @@ class DashboardService:
                 channel_filtered_sales,
                 top_products_dicts,
                 kpi_series,
-                total_revenue_override=total_rev_items,
+                total_revenue_override=total_rev_items if has_product_search else None,
                 total_cost_override=total_cost_items,
                 inventory_costs=inv_costs,
                 channel_totals_override=channel_totals,
@@ -729,6 +783,7 @@ class DashboardService:
                 channel_performance=final_channel_perf,
                 kpi_series=metrics.kpi_series,
                 city_performance=metrics.city_performance,
+                state_performance=metrics.state_performance,
                 applied_ads_percent=applied_ads_percent,
                 cached=False,
             )
@@ -739,14 +794,64 @@ class DashboardService:
                 start_date, end_date, previous_start, previous_end
             )
             response.previous = cls._calculate_lightweight_period(
-                session, company_id, prev_s, prev_e, product_search=product_search, channels=parsed_channels
+                session,
+                company_id,
+                prev_s,
+                prev_e,
+                product_search=product_search,
+                channels=parsed_channels,
+                include_products=include_products,
             )
+            if include_products and response.previous and response.top_products:
+                prev_sales_data = AnalyticsService.get_sales_by_period(
+                    session, prev_s, prev_e, company_id
+                )
+                if has_channel_filter:
+                    prev_sales_data = cls._filter_sales_by_channel(prev_sales_data, parsed_channels)
+                curr_p_dicts = [p.model_dump() if hasattr(p, "model_dump") else p for p in response.top_products]
+                prev_p_dicts = [p.model_dump() if hasattr(p, "model_dump") else p for p in (response.previous.top_products or [])]
+                response.period_comparison = AnalyticsService.compare_periods(
+                    session=session,
+                    company_id=company_id,
+                    current_sales=channel_filtered_sales if 'channel_filtered_sales' in locals() else [],
+                    previous_sales=prev_sales_data,
+                    current_top_products=curr_p_dicts,
+                    previous_top_products=prev_p_dicts,
+                    current_period_meta={"start_date": str(start_date), "end_date": str(end_date), "revenue": response.kpis.total_revenue, "orders": response.kpis.total_orders},
+                    previous_period_meta={"start_date": str(prev_s), "end_date": str(prev_e), "revenue": response.previous.kpis.total_revenue, "orders": response.previous.kpis.total_orders},
+                )
 
         if include_month:
             month_s, month_e = cls._resolve_current_month_range(end_date)
             response.current_month = cls._calculate_lightweight_period(
-                session, company_id, month_s, month_e, product_search=product_search, channels=parsed_channels
+                session,
+                company_id,
+                month_s,
+                month_e,
+                product_search=product_search,
+                channels=parsed_channels,
+                include_products=include_products,
             )
+
+        if include_goal:
+            goal_rec = GoalsService.get_goal_by_period(session, end_date.year, end_date.month, company_id)
+            if goal_rec:
+                achieve_pct = (
+                    round((response.kpis.total_revenue / goal_rec.target_revenue * 100), 2)
+                    if goal_rec.target_revenue > 0
+                    else None
+                )
+                response.goal = DashboardGoalComparison(
+                    year=end_date.year,
+                    month=end_date.month,
+                    target_revenue=goal_rec.target_revenue,
+                    target_orders=goal_rec.target_orders,
+                    target_items=goal_rec.target_items,
+                    status=goal_rec.status,
+                    actual_revenue=round(response.kpis.total_revenue, 2),
+                    achievement_percent=achieve_pct,
+                    revenue_gap=round(response.kpis.total_revenue - goal_rec.target_revenue, 2),
+                )
 
         # Cache decision: 24h for past closed periods, 300s for today/current
         ttl = 86400.0 if end_date < today else 300.0

@@ -2,8 +2,11 @@
 
 import { use, useEffect, useMemo, useState } from "react"
 import { useRouter } from "next/navigation"
-import { ArrowLeft, CheckCircle, TrendingUp } from "lucide-react"
+import { ArrowLeft, CheckCircle } from "lucide-react"
 import { Button } from "@/components/ui/button"
+import { Badge } from "@/components/ui/badge"
+import { Spinner } from "@/components/ui/spinner"
+import { KpiCard, KpiGrid } from "@/components/layout/page"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import {
     Table,
@@ -172,7 +175,7 @@ export default function OverviewPage({ params }: OverviewPageProps) {
         return (
             <div className="flex items-center justify-center h-48 md:h-96">
                 <div className="text-center space-y-3">
-                    <div className="rounded-full h-8 w-8 border-b-2 border-blue-600 mx-auto" />
+                    <Spinner size="lg" className="mx-auto" />
                     <p className="text-muted-foreground text-sm">Carregando resumo...</p>
                 </div>
             </div>
@@ -180,24 +183,24 @@ export default function OverviewPage({ params }: OverviewPageProps) {
     }
 
     return (
-        <div className="space-y-4 max-w-[1400px] mx-auto py-4 px-3 md:space-y-6 md:py-8 md:px-6 pb-[env(safe-area-inset-bottom)]">
+        <div className="space-y-4 max-w-7xl mx-auto py-4 px-3 md:space-y-6 md:py-8 md:px-6 pb-[env(safe-area-inset-bottom)]">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                 <div>
-                    <h1 className="text-2xl md:text-3xl font-bold tracking-tight text-foreground flex items-center gap-2">
-                        Resumo da Estratégia <CheckCircle className="h-6 w-6 text-emerald-500" />
+                    <h1 className="text-xl sm:text-2xl font-semibold tracking-tight text-foreground flex items-center gap-2">
+                        Resumo da Estratégia <CheckCircle className="h-5 w-5 text-emerald-500" />
                     </h1>
-                    <p className="text-muted-foreground mt-1">
-                        Consolidação das metas para <strong>{selectedMonth}</strong>.
+                    <p className="text-xs text-muted-foreground mt-1">
+                        Consolidação das metas para <strong className="text-foreground">{selectedMonth}</strong>.
                     </p>
                 </div>
                 <div data-slot="page-actions" className="flex flex-col sm:flex-row gap-2 w-full sm:w-auto">
                     <Button variant="outline" size="sm" disabled={isSaving} onClick={() => router.push(`/vendas/luneta/${period}/weekly`)} className="w-full sm:w-auto">
-                        <ArrowLeft className="h-3.5 w-3.5 mr-1" />
+                        <ArrowLeft className="h-3.5 w-3.5" />
                         Voltar e Editar
                     </Button>
                     <Button
                         size="sm"
-                        className="w-full sm:w-auto bg-emerald-600 hover:bg-emerald-700 font-semibold text-white"
+                        className="w-full sm:w-auto"
                         onClick={handleConfirm}
                         disabled={isSaving}
                     >
@@ -207,73 +210,53 @@ export default function OverviewPage({ params }: OverviewPageProps) {
             </div>
 
             {/* KPI Cards */}
-            <div className="grid gap-6 md:grid-cols-3">
-                <Card className="bg-primary text-primary-foreground border-none shadow-lg">
-                    <CardHeader className="pb-2">
-                        <CardTitle className="text-sm font-medium text-primary-foreground/70 uppercase tracking-wider">
-                            Faturamento Projetado
-                        </CardTitle>
-                    </CardHeader>
-                    <CardContent>
-                        <div className="text-3xl font-bold text-primary-foreground">
-                            {new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(totalRevenue)}
-                        </div>
-                        <p className="text-xs text-primary-foreground/80 mt-1 flex items-center">
-                            <TrendingUp className="h-3 w-3 mr-1" />
-                            Baseado nos preços semanais
-                        </p>
-                    </CardContent>
-                </Card>
-
-                <Card>
-                    <CardHeader className="pb-2">
-                        <CardTitle className="text-sm font-medium text-muted-foreground uppercase tracking-wider">
-                            Volume Total
-                        </CardTitle>
-                    </CardHeader>
-                    <CardContent>
-                        <div className="text-3xl font-bold text-foreground">
-                            {totalVolume} <span className="text-lg font-normal text-muted-foreground">uni.</span>
-                        </div>
-                        <p className="text-xs text-muted-foreground mt-1">
-                            Meta de vendas total
-                        </p>
-                    </CardContent>
-                </Card>
-
-                <Card>
-                    <CardHeader className="pb-2">
-                        <CardTitle className="text-sm font-medium text-muted-foreground uppercase tracking-wider">
-                            Ticket Médio Projetado
-                        </CardTitle>
-                    </CardHeader>
-                    <CardContent>
-                        <div className="text-3xl font-bold text-foreground">
-                            {totalVolume > 0
-                                ? new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(totalRevenue / totalVolume)
-                                : 'R$ 0,00'}
-                        </div>
-                        <p className="text-xs text-muted-foreground mt-1">
-                            Média ponderada
-                        </p>
-                    </CardContent>
-                </Card>
-            </div>
+            <KpiGrid cols={3}>
+                <KpiCard
+                    title="Faturamento Projetado"
+                    value={new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(totalRevenue)}
+                    animateValue={false}
+                    badge={<Badge variant="indigo" size="xs">Projeção</Badge>}
+                    subtitle="Baseado nos preços semanais"
+                />
+                <KpiCard
+                    title="Volume Total"
+                    value={
+                        <>
+                            {totalVolume.toLocaleString('pt-BR')}{" "}
+                            <span className="text-sm font-normal text-zinc-500 dark:text-zinc-400 font-sans">un</span>
+                        </>
+                    }
+                    animateValue={false}
+                    badge={<Badge variant="zinc" size="xs">Meta</Badge>}
+                    subtitle="Meta de vendas total"
+                />
+                <KpiCard
+                    title="Ticket Médio Projetado"
+                    value={
+                        totalVolume > 0
+                            ? new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(totalRevenue / totalVolume)
+                            : 'R$ 0,00'
+                    }
+                    animateValue={false}
+                    badge={<Badge variant="emerald" size="xs">Ponderado</Badge>}
+                    subtitle="Média ponderada por volume"
+                />
+            </KpiGrid>
 
             {/* Breakdown Table */}
-            <Card>
+            <Card className="rounded-xl border border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-[#131316] shadow-xs">
                 <CardHeader>
-                    <CardTitle>Detalhamento por Produto</CardTitle>
+                    <CardTitle className="text-base font-semibold tracking-tight">Detalhamento por Produto</CardTitle>
                     <CardDescription>Confira as metas individuais antes de finalizar.</CardDescription>
                 </CardHeader>
                 <CardContent>
                     <Table>
                         <TableHeader>
-                            <TableRow className="bg-muted/40">
-                                <TableHead>Produto</TableHead>
-                                <TableHead>SKU</TableHead>
-                                <TableHead className="text-right">Volume (un)</TableHead>
-                                <TableHead className="text-right">Fat. Projetado</TableHead>
+                            <TableRow className="bg-zinc-50/50 dark:bg-zinc-900/30 border-b border-zinc-200/80 dark:border-zinc-800/80 hover:bg-transparent">
+                                <TableHead className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400">Produto</TableHead>
+                                <TableHead className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400">SKU</TableHead>
+                                <TableHead className="text-right text-[11px] font-medium text-zinc-500 dark:text-zinc-400">Volume (un)</TableHead>
+                                <TableHead className="text-right text-[11px] font-medium text-zinc-500 dark:text-zinc-400">Fat. Projetado</TableHead>
                             </TableRow>
                         </TableHeader>
                         <TableBody>
@@ -292,9 +275,9 @@ export default function OverviewPage({ params }: OverviewPageProps) {
                                 return (
                                     <TableRow key={product.id}>
                                         <TableCell className="font-medium">{product.name}</TableCell>
-                                        <TableCell className="text-muted-foreground">{product.sku}</TableCell>
-                                        <TableCell className="text-right font-bold">{volume}</TableCell>
-                                        <TableCell className="text-right text-emerald-600 font-bold">
+                                        <TableCell className="font-mono text-xs text-muted-foreground">{product.sku}</TableCell>
+                                        <TableCell className="text-right font-mono font-semibold tabular-nums">{volume}</TableCell>
+                                        <TableCell className="text-right font-mono text-emerald-600 dark:text-emerald-400 font-semibold tabular-nums">
                                             {new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(revenue)}
                                         </TableCell>
                                     </TableRow>

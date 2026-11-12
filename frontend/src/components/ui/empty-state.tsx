@@ -82,7 +82,7 @@ function EmptyState({
           <p
             className={cn(
               "text-muted-foreground font-normal leading-relaxed",
-              size === "compact" ? "text-[11px]" : "text-xs"
+              size === "compact" ? "text-xs" : "text-sm"
             )}
           >
             {description}

@@ -2,16 +2,9 @@
 
 import { useEffect, useState } from "react"
 import {
-  AlertCircle,
   Check,
-  Clock,
-  Loader2,
   Package,
-  Plus,
-  Tag,
   Trash2,
-  User,
-  Wrench,
 } from "lucide-react"
 
 import {
@@ -24,16 +17,10 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog"
-import { Button } from "@/components/ui/button"
+import { BareButton, Button } from "@/components/ui/button"
+import { Badge } from "@/components/ui/badge"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select"
 import {
   Sheet,
   SheetContent,
@@ -43,6 +30,7 @@ import {
   SheetTitle,
 } from "@/components/ui/sheet"
 import { RichTextEditor } from "@/components/ui/rich-text-editor"
+import { Spinner } from "@/components/ui/spinner"
 import { TagBadgeButton } from "@/components/ui/tag-badge"
 import { cn } from "@/lib/utils"
 
@@ -184,16 +172,16 @@ export function TicketEditor({
       <Sheet open={open} onOpenChange={onOpenChange}>
         <SheetContent
           side="right"
-          className="w-full sm:max-w-xl md:max-w-2xl bg-card border-border p-0 gap-0 flex flex-col h-full overflow-hidden"
+          className="w-full sm:max-w-xl md:max-w-2xl bg-white dark:bg-[#131316] border-zinc-200/80 dark:border-zinc-800/80 p-0 gap-0 flex flex-col h-full overflow-hidden"
         >
           {/* ── Header do Drawer ── */}
-          <SheetHeader className="shrink-0 px-4 py-4 sm:px-6 border-b border-border bg-muted/20 gap-2">
+          <SheetHeader className="shrink-0 px-4 py-4 sm:px-6 border-b border-zinc-200/80 dark:border-zinc-800/80 bg-zinc-50 dark:bg-[#18181b] gap-2">
             <div className="flex items-center justify-between gap-3 pr-11">
               <div className="flex items-center gap-2 flex-wrap">
-                <span className="inline-flex items-center gap-1.5 rounded-full border border-border bg-card px-2.5 py-0.5 font-mono text-[10px] font-bold text-foreground">
+                <Badge variant="outline" size="sm">
                   <Package className="size-3 text-muted-foreground" />
-                  {isEditing ? `RMA #${ticket?.id}` : "NOVO ATENDIMENTO"}
-                </span>
+                  {isEditing ? `RMA #${ticket?.id}` : "Novo atendimento"}
+                </Badge>
 
                 <div className="flex items-center gap-1.5">
                   <span className={cn("size-2 rounded-full", currentColumn.dotClassName)} />
@@ -217,7 +205,7 @@ export function TicketEditor({
               )}
             </div>
 
-            <SheetTitle className="text-sm font-semibold font-display text-foreground tracking-tight">
+            <SheetTitle className="text-sm font-semibold text-foreground tracking-tight">
               {isEditing ? (ticket?.product_sku || "Editar Atendimento") : "Registrar Entrada em Assistência"}
             </SheetTitle>
             <SheetDescription className="text-xs text-muted-foreground">
@@ -232,25 +220,25 @@ export function TicketEditor({
             {/* ── Transição Rápida de Etapas ── */}
             <div className="space-y-1.5">
               <Label className="text-xs font-semibold text-foreground">Etapa do Fluxo</Label>
-              <div className="grid grid-cols-2 sm:grid-cols-3 gap-1.5 p-1 rounded-lg border border-border bg-muted/20">
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-1.5 p-1 rounded-lg border border-zinc-200/80 dark:border-zinc-800/80 bg-zinc-50/70 dark:bg-[#18181b]">
                 {ASSISTENCIA_COLUMNS.map((col) => {
                   const isActive = status === col.id
                   return (
-                    <button
+                    <BareButton
                       key={col.id}
                       type="button"
                       onClick={() => setStatus(col.id)}
                       aria-pressed={isActive}
                       className={cn(
-                        "flex h-8 items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-md text-xs font-semibold transition-all cursor-pointer",
+                        "flex h-8 items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-md text-xs font-medium transition-all cursor-pointer",
                         isActive
-                          ? "bg-card text-foreground border border-border font-bold"
-                          : "text-muted-foreground hover:text-foreground hover:bg-muted/40",
+                          ? "bg-white dark:bg-[#131316] text-foreground border border-zinc-200/80 dark:border-zinc-800/80 font-semibold shadow-xs"
+                          : "text-muted-foreground hover:text-foreground hover:bg-zinc-100/70 dark:hover:bg-zinc-900/50",
                       )}
                     >
                       <span className={cn("size-1.5 rounded-full shrink-0", col.dotClassName)} />
                       <span className="truncate">{col.label}</span>
-                    </button>
+                    </BareButton>
                   )
                 })}
               </div>
@@ -267,7 +255,7 @@ export function TicketEditor({
                   value={sku}
                   onChange={(e) => setSku(e.target.value.toUpperCase())}
                   placeholder="EX: PLACA-MAE-V2"
-                  className="h-8 font-mono text-xs uppercase"
+                  className="h-8 font-mono text-xs"
                   required
                 />
               </div>
@@ -282,7 +270,7 @@ export function TicketEditor({
                   min={1}
                   value={quantity}
                   onChange={(e) => setQuantity(Math.max(1, Number(e.target.value) || 1))}
-                  className="h-8 font-mono text-xs"
+                  className="h-8 font-mono tabular-nums text-xs"
                 />
               </div>
             </div>
@@ -388,7 +376,7 @@ export function TicketEditor({
                   {selectedTags.length} selecionada(s)
                 </span>
               </div>
-              <div className="flex flex-wrap items-center gap-1.5 p-2 rounded-lg border border-border bg-muted/15 min-h-[42px]">
+              <div className="flex flex-wrap items-center gap-1.5 p-2 rounded-lg border border-zinc-200/80 dark:border-zinc-800/80 bg-zinc-50/70 dark:bg-[#18181b] min-h-[42px]">
                 {tags.length > 0 ? (
                   tags.map((tag) => {
                     const isSelected = selectedTags.includes(tag.name)
@@ -422,7 +410,7 @@ export function TicketEditor({
               <Label className="text-xs font-semibold text-foreground">
                 Diagnóstico Técnico & Observações
               </Label>
-              <div className="rounded-lg border border-border overflow-hidden bg-card">
+              <div className="rounded-lg border border-zinc-200/80 dark:border-zinc-800/80 overflow-hidden bg-white dark:bg-[#131316]">
                 <RichTextEditor
                   value={notes}
                   onChange={setNotes}
@@ -434,7 +422,7 @@ export function TicketEditor({
           </form>
 
           {/* ── Footer do Drawer ── */}
-          <SheetFooter className="shrink-0 px-4 py-3.5 sm:px-6 border-t border-border bg-muted/20 flex flex-row flex-wrap items-center justify-end gap-2">
+          <SheetFooter className="shrink-0 px-4 py-3.5 sm:px-6 border-t border-zinc-200/80 dark:border-zinc-800/80 bg-zinc-50 dark:bg-[#18181b] flex flex-row flex-wrap items-center justify-end gap-2">
             <Button
               type="button"
               variant="outline"
@@ -452,7 +440,7 @@ export function TicketEditor({
               className="text-xs gap-1.5 cursor-pointer"
               disabled={isSubmitting || !sku.trim()}
             >
-              {isSubmitting && <Loader2 className="size-3.5 animate-spin" />}
+              {isSubmitting && <Spinner size="xs" variant="current" />}
               <span>{isEditing ? "Salvar Alterações" : "Criar Atendimento"}</span>
             </Button>
           </SheetFooter>
@@ -461,9 +449,9 @@ export function TicketEditor({
 
       {/* ── Modal de Confirmação de Exclusão ── */}
       <AlertDialog open={deleteDialogOpen} onOpenChange={setDeleteDialogOpen}>
-        <AlertDialogContent className="bg-card border-border">
+        <AlertDialogContent className="bg-white dark:bg-[#131316] border-zinc-200/80 dark:border-zinc-800/80">
           <AlertDialogHeader>
-            <AlertDialogTitle className="text-base font-bold text-foreground">
+            <AlertDialogTitle className="text-base font-semibold text-foreground">
               Excluir este atendimento?
             </AlertDialogTitle>
             <AlertDialogDescription className="text-xs text-muted-foreground leading-relaxed">
@@ -475,10 +463,10 @@ export function TicketEditor({
             <AlertDialogCancel className="text-xs">Cancelar</AlertDialogCancel>
             <AlertDialogAction
               onClick={handleDelete}
-              className="bg-rose-600 hover:bg-rose-700 text-white text-xs gap-1.5"
+              className="bg-destructive hover:bg-destructive/90 text-white text-xs gap-1.5"
               disabled={isDeleting}
             >
-              {isDeleting && <Loader2 className="size-3.5 animate-spin" />}
+              {isDeleting && <Spinner size="xs" variant="current" />}
               <span>Confirmar Exclusão</span>
             </AlertDialogAction>
           </AlertDialogFooter>

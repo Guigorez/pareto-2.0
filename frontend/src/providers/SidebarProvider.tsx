@@ -1,7 +1,32 @@
 'use client'
 
-import React, { createContext, useContext, useState } from 'react'
-import { useThemeCustomizer } from '@/providers/ThemeCustomizerProvider'
+import React, { createContext, useCallback, useContext, useState, useSyncExternalStore } from 'react'
+
+const SIDEBAR_STORAGE_KEY = 'pareto_sidebar_collapsed'
+const SIDEBAR_EVENT = 'pareto-sidebar-change'
+
+function subscribeSidebar(callback: () => void) {
+    if (typeof window === 'undefined') return () => {}
+    window.addEventListener('storage', callback)
+    window.addEventListener(SIDEBAR_EVENT, callback)
+    return () => {
+        window.removeEventListener('storage', callback)
+        window.removeEventListener(SIDEBAR_EVENT, callback)
+    }
+}
+
+function getSidebarSnapshot(): boolean {
+    if (typeof window === 'undefined') return false
+    try {
+        return window.localStorage.getItem(SIDEBAR_STORAGE_KEY) === 'true'
+    } catch {
+        return false
+    }
+}
+
+function getSidebarServerSnapshot(): boolean {
+    return false
+}
 
 interface SidebarContextType {
     isCollapsed: boolean
@@ -13,32 +38,23 @@ interface SidebarContextType {
 const SidebarContext = createContext<SidebarContextType | undefined>(undefined)
 
 export function SidebarProvider({ children }: { children: React.ReactNode }) {
-    let customizer: ReturnType<typeof useThemeCustomizer> | null = null
-    try {
-        // eslint-disable-next-line react-hooks/rules-of-hooks
-        customizer = useThemeCustomizer()
-    } catch {
-        // ThemeCustomizerProvider not present in tree
-    }
-
-    const [fallbackCollapsed, setFallbackCollapsed] = useState(false)
+    const isCollapsed = useSyncExternalStore(
+        subscribeSidebar,
+        getSidebarSnapshot,
+        getSidebarServerSnapshot
+    )
     const [isMobileOpen, setMobileOpen] = useState(false)
 
-    const isCollapsed = customizer
-        ? customizer.config.sidebarCollapse === "icon"
-        : fallbackCollapsed
-
-    const toggleSidebar = () => {
-        if (customizer) {
-            if (customizer.config.sidebarCollapse === "icon") {
-                customizer.setSidebarCollapse("expanded")
-            } else {
-                customizer.setSidebarCollapse("icon")
-            }
-        } else {
-            setFallbackCollapsed(prev => !prev)
+    const toggleSidebar = useCallback(() => {
+        if (typeof window === 'undefined') return
+        const next = !getSidebarSnapshot()
+        try {
+            window.localStorage.setItem(SIDEBAR_STORAGE_KEY, String(next))
+        } catch {
+            // ignore storage errors
         }
-    }
+        window.dispatchEvent(new Event(SIDEBAR_EVENT))
+    }, [])
 
     return (
         <SidebarContext.Provider value={{ isCollapsed, toggleSidebar, isMobileOpen, setMobileOpen }}>

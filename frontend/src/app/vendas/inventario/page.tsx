@@ -1,6 +1,7 @@
 'use client'
 
-import { Fragment, useState, useMemo } from "react"
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
+import { useState, useMemo } from "react"
 import Link from "next/link"
 import { 
     AlertCircle, 
@@ -8,7 +9,6 @@ import {
     EyeOff, 
     FolderTree, 
     Columns3, 
-    ChevronsUpDown, 
     MoreHorizontal, 
 } from "lucide-react"
 import { cn } from "@/lib/utils"
@@ -45,6 +45,7 @@ export default function InventoryPage() {
     const [visibleColumns, setVisibleColumns] = useState<{ [key: string]: boolean }>({
         product: true,
         group: true,
+        category: true,
         stock: true,
         cost: true,
         cmv: true,
@@ -160,9 +161,6 @@ export default function InventoryPage() {
     const totalSkus = PRODUCTS_SORTED.filter(p => !p.isHidden).length
     const totalStockUnits = PRODUCTS_SORTED.filter(p => !p.isHidden).reduce((acc, p) => acc + p.stock, 0)
     const totalStockValue = PRODUCTS_SORTED.filter(p => !p.isHidden).reduce((acc, p) => acc + (p.cost * p.stock), 0)
-    const totalSales30d = PRODUCTS_SORTED.filter(p => !p.isHidden).reduce((acc, p) => acc + p.sales30d, 0)
-    const totalSalesRevenue = inventoryItems?.reduce((acc, i) => acc + (i.sales_revenue || 0), 0) || 0
-
     const fmt = (n: number) => new Intl.NumberFormat('pt-BR').format(n)
     const fmtMoney = (n: number) => new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL', minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(n)
 
@@ -187,77 +185,32 @@ export default function InventoryPage() {
     return (
         <PageShell className="animate-page-enter">
             {/* Header */}
-            <PageHeader
-                title="Inventário & Estratégia"
-                actions={
-                    <>
-                        <Button 
-                            size="sm"
-                            variant="outline"
-                            onClick={() => setIsDrawerOpen(true)}
-                            className=""
-                        >
-                            <FolderTree className="w-3.5 h-3.5 text-muted-foreground" />
-                            Gerenciar Grupos
-                        </Button>
+            <PageHeader title="Inventário & Estratégia" />
 
-                        <DropdownMenu open={isColumnsDropdownOpen} onOpenChange={setIsColumnsDropdownOpen}>
-                            <DropdownMenuTrigger asChild>
-                                <Button size="sm" variant="outline" className="">
-                                    <Columns3 className="size-3.5" /> Colunas
-                                </Button>
-                            </DropdownMenuTrigger>
-                            <DropdownMenuContent align="end" className="w-48">
-                                {[
-                                    { key: 'product', label: 'Produto / SKU' },
-                                    { key: 'group', label: 'Grupo' },
-                                    { key: 'stock', label: 'Saldo Físico' },
-                                    { key: 'cost', label: 'Custo' },
-                                    { key: 'cmv', label: 'CMV' },
-                                    { key: 'status', label: 'Saúde' },
-                                ].map(col => (
-                                    <DropdownMenuCheckboxItem key={col.key} checked={visibleColumns[col.key]}
-                                        onCheckedChange={() => toggleColumn(col.key)} onSelect={event => event.preventDefault()}
-                                        className="text-xs">
-                                        {col.label}
-                                    </DropdownMenuCheckboxItem>
-                                ))}
-                            </DropdownMenuContent>
-                        </DropdownMenu>
-                    </>
-                }
-            />
-
-            {/* 4 Standardized KPI Cards */}
-            <KpiGrid>
+            {/* 3 Standardized KPI Cards */}
+            <KpiGrid cols={3}>
                 <KpiCard
+                    density="compact"
                     title="Catálogo Ativo"
                     value={fmt(totalSkus)}
                     numericValue={totalSkus}
                     subtitle="SKUs cadastrados"
                 />
                 <KpiCard
+                    density="compact"
                     title="Volume Físico"
                     value={fmt(totalStockUnits)}
                     numericValue={totalStockUnits}
                     subtitle="Unidades em estoque"
                 />
                 <KpiCard
+                    density="compact"
                     title="CMV"
                     value={fmtMoney(totalStockValue)}
                     numericValue={totalStockValue}
                     prefix="R$ "
                     decimals={2}
                     subtitle="Custo total em estoque"
-                />
-                <KpiCard
-                    title="Vendas (30 dias)"
-                    value={totalSalesRevenue > 0 ? fmtMoney(totalSalesRevenue) : `${fmt(totalSales30d)} un`}
-                    numericValue={totalSalesRevenue > 0 ? totalSalesRevenue : totalSales30d}
-                    prefix={totalSalesRevenue > 0 ? "R$ " : undefined}
-                    suffix={totalSalesRevenue > 0 ? undefined : " un"}
-                    decimals={totalSalesRevenue > 0 ? 2 : 0}
-                    subtitle={totalSalesRevenue > 0 ? `${fmt(totalSales30d)} un vendidas` : 'Últimos 30 dias'}
                 />
             </KpiGrid>
 
@@ -266,7 +219,7 @@ export default function InventoryPage() {
                 title="Catálogo de Produtos"
                 count={`${filteredProducts.length} ${filteredProducts.length === 1 ? 'produto encontrado' : 'produtos encontrados'}`}
                 isLoading={isLoading}
-                loadingCols={7}
+                loadingCols={8}
                 loadingRows={8}
                 footer={
                     <DataTablePagination
@@ -298,86 +251,128 @@ export default function InventoryPage() {
                             />
                         </div>
 
-                        {/* PRODUTOS OCULTOS - TOGGLE */}
-                        <label className="flex h-8 items-center gap-2 cursor-pointer group">
-                            <Switch checked={showHidden} onCheckedChange={(checked) => {
-                                setShowHidden(checked)
-                                setCurrentPage(1)
-                            }} aria-label="Mostrar produtos ocultos" />
-                            <span className="text-xs text-muted-foreground group-hover:text-foreground transition-colors flex items-center gap-1">
-                                {showHidden ? <Eye className="w-3.5 h-3.5" /> : <EyeOff className="w-3.5 h-3.5" />}
-                                Ocultos
-                            </span>
-                        </label>
+                        <div className="flex flex-wrap items-center gap-2">
+                            {/* PRODUTOS OCULTOS - TOGGLE */}
+                            <label className="flex h-8 items-center gap-2 cursor-pointer group">
+                                <Switch checked={showHidden} onCheckedChange={(checked) => {
+                                    setShowHidden(checked)
+                                    setCurrentPage(1)
+                                }} aria-label="Mostrar produtos ocultos" />
+                                <span className="text-xs text-muted-foreground group-hover:text-foreground transition-colors flex items-center gap-1">
+                                    {showHidden ? <Eye className="w-3.5 h-3.5" /> : <EyeOff className="w-3.5 h-3.5" />}
+                                    Ocultos
+                                </span>
+                            </label>
+
+                            <Button
+                                size="sm"
+                                variant="outline"
+                                onClick={() => setIsDrawerOpen(true)}
+                                className="cursor-pointer"
+                            >
+                                <FolderTree className="w-3.5 h-3.5 text-muted-foreground" />
+                                Gerenciar Grupos
+                            </Button>
+
+                            <DropdownMenu open={isColumnsDropdownOpen} onOpenChange={setIsColumnsDropdownOpen}>
+                                <DropdownMenuTrigger asChild>
+                                    <Button size="sm" variant="outline" className="cursor-pointer">
+                                        <Columns3 className="size-3.5" /> Colunas
+                                    </Button>
+                                </DropdownMenuTrigger>
+                                <DropdownMenuContent align="end" className="w-48">
+                                    {[
+                                        { key: 'product', label: 'Produto / SKU' },
+                                        { key: 'group', label: 'Grupo' },
+                                        { key: 'category', label: 'Categoria' },
+                                        { key: 'stock', label: 'Estoque' },
+                                        { key: 'cost', label: 'Custo' },
+                                        { key: 'cmv', label: 'CMV' },
+                                        { key: 'status', label: 'Saúde' },
+                                    ].map(col => (
+                                        <DropdownMenuCheckboxItem key={col.key} checked={visibleColumns[col.key]}
+                                            onCheckedChange={() => toggleColumn(col.key)} onSelect={event => event.preventDefault()}
+                                            className="text-xs">
+                                            {col.label}
+                                        </DropdownMenuCheckboxItem>
+                                    ))}
+                                </DropdownMenuContent>
+                            </DropdownMenu>
+                        </div>
                     </>
                 }
             >
-                    <table className="w-full text-left border-collapse text-xs">
-                        <thead>
-                            <tr className="border-b border-border text-muted-foreground font-medium bg-card">
+                    <Table className="w-full min-w-[1044px] table-fixed border-collapse text-left font-sans text-xs [&_th:not(:last-child)]:border-r [&_th:not(:last-child)]:border-border/70 [&_td:not(:last-child)]:border-r [&_td:not(:last-child)]:border-border/50">
+                        <TableHeader>
+                            <TableRow className="border-b border-border bg-muted/30 text-[11px] font-medium text-muted-foreground">
                                 {visibleColumns.product && (
-                                    <th className="px-4 sm:px-6 py-3 cursor-pointer select-none hover:text-foreground transition-colors min-w-[240px]" onClick={() => handleSort('name')}>
+                                    <TableHead className="min-w-[260px] cursor-pointer select-none px-2 py-3 text-left transition-colors hover:text-foreground" onClick={() => handleSort('name')}>
                                         <div className="flex items-center gap-1">
                                             <span>Produto / SKU</span>
                                             <SortArrow active={sortField === 'name'} direction={sortDirection} />
                                         </div>
-                                    </th>
+                                    </TableHead>
                                 )}
                                 {visibleColumns.group && (
-                                    <th className="px-4 py-3 cursor-pointer select-none hover:text-foreground transition-colors w-[150px] min-w-[130px] whitespace-nowrap" onClick={() => handleSort('group')}>
+                                    <TableHead className="w-[230px] min-w-[220px] cursor-pointer select-none whitespace-nowrap px-2 py-3 text-left transition-colors hover:text-foreground" onClick={() => handleSort('group')}>
                                         <div className="flex items-center gap-1">
                                             <span>Grupo</span>
                                             <SortArrow active={sortField === 'group'} direction={sortDirection} />
                                         </div>
-                                    </th>
+                                    </TableHead>
+                                )}
+                                {visibleColumns.category && (
+                                    <TableHead className="w-[120px] min-w-[100px] whitespace-nowrap px-2 py-3 text-left">
+                                        Categoria
+                                    </TableHead>
                                 )}
                                 {visibleColumns.stock && (
-                                    <th className="px-4 py-3 cursor-pointer select-none hover:text-foreground transition-colors text-right w-[110px] min-w-[90px] whitespace-nowrap" onClick={() => handleSort('stock')}>
-                                        <div className="flex items-center justify-end gap-1">
-                                            <span>Saldo Físico</span>
+                                    <TableHead className="w-[90px] min-w-[90px] cursor-pointer select-none whitespace-nowrap px-2 py-3 text-left transition-colors hover:text-foreground" onClick={() => handleSort('stock')}>
+                                        <div className="flex items-center justify-start gap-1">
+                                            <span>Estoque</span>
                                             <SortArrow active={sortField === 'stock'} direction={sortDirection} />
                                         </div>
-                                    </th>
+                                    </TableHead>
                                 )}
                                 {visibleColumns.cost && (
-                                    <th className="px-4 py-3 cursor-pointer select-none hover:text-foreground transition-colors text-right w-[110px] min-w-[90px] whitespace-nowrap" onClick={() => handleSort('cost')}>
-                                        <div className="flex items-center justify-end gap-1">
+                                    <TableHead className="w-[96px] min-w-[96px] cursor-pointer select-none whitespace-nowrap px-2 py-3 text-left transition-colors hover:text-foreground" onClick={() => handleSort('cost')}>
+                                        <div className="flex items-center justify-start gap-1">
                                             <span>Custo</span>
                                             <SortArrow active={sortField === 'cost'} direction={sortDirection} />
                                         </div>
-                                    </th>
+                                    </TableHead>
                                 )}
                                 {visibleColumns.cmv && (
-                                    <th className="px-4 py-3 cursor-pointer select-none hover:text-foreground transition-colors text-right w-[120px] min-w-[100px] whitespace-nowrap" onClick={() => handleSort('cmv')}>
-                                        <div className="flex items-center justify-end gap-1">
+                                    <TableHead className="w-[120px] min-w-[100px] cursor-pointer select-none whitespace-nowrap px-2 py-3 text-left transition-colors hover:text-foreground" onClick={() => handleSort('cmv')}>
+                                        <div className="flex items-center justify-start gap-1">
                                             <span>CMV</span>
                                             <SortArrow active={sortField === 'cmv'} direction={sortDirection} />
                                         </div>
-                                    </th>
+                                    </TableHead>
                                 )}
                                 {visibleColumns.status && (
-                                    <th className="px-4 py-3 cursor-pointer select-none hover:text-foreground transition-colors text-center w-[110px] min-w-[90px] whitespace-nowrap" onClick={() => handleSort('status')}>
-                                        <div className="flex items-center justify-center gap-1">
+                                    <TableHead className="w-[88px] min-w-[88px] cursor-pointer select-none whitespace-nowrap px-2 py-3 text-left transition-colors hover:text-foreground" onClick={() => handleSort('status')}>
+                                        <div className="flex items-center justify-start gap-1">
                                             <span>Saúde</span>
                                             <SortArrow active={sortField === 'status'} direction={sortDirection} />
                                         </div>
-                                    </th>
+                                    </TableHead>
                                 )}
-                                <th className="px-2 py-3 w-12 text-center"></th>
-                            </tr>
-                        </thead>
-                        <tbody className="divide-y divide-border">
+                                <TableHead className="w-10 px-1.5 py-3 text-left"></TableHead>
+                            </TableRow>
+                        </TableHeader>
+                        <TableBody className="divide-y divide-border/70">
                             {paginatedProducts.map((p) => {
                                 return (
-                                    <tr key={p.sku}
+                                    <TableRow key={p.sku}
                                             className={cn(
-                                                "transition-colors hover:bg-muted/40",
+                                                "group transition-colors hover:bg-muted/40",
                                                 p.isHidden && "opacity-50"
                                             )}
                                         >
                                             {/* Product Column (Thumbnail + Name + SKU) */}
                                             {visibleColumns.product && (
-                                                <td className="px-4 sm:px-6 py-2.5 sm:py-3">
+                                                <TableCell className="px-2 py-2.5">
                                                     <div className="flex items-center gap-3">
                                                         {/* Square Product Thumbnail */}
                                                         <Link 
@@ -396,52 +391,58 @@ export default function InventoryPage() {
                                                         <div className="min-w-0 flex-1">
                                                             <Link 
                                                                 href={`/operacoes/inventario/${encodeURIComponent(p.sku)}`}
-                                                                className="text-xs md:text-sm font-semibold text-foreground truncate block hover:underline"
+                                                                className="block truncate text-xs font-medium text-foreground hover:underline"
                                                             >
                                                                 {p.name}
                                                             </Link>
-                                                            <p className="text-[11px] font-mono text-muted-foreground">
+                                                            <p className="text-[11px] text-muted-foreground">
                                                                 {p.sku}
                                                             </p>
                                                         </div>
                                                     </div>
-                                                </td>
+                                                </TableCell>
                                             )}
 
                                             {/* Category / Group */}
                                             {visibleColumns.group && (
-                                                <td className="px-4 py-2.5 sm:py-3 text-muted-foreground text-xs font-normal whitespace-nowrap">
+                                                <TableCell className="px-2 py-2.5 text-muted-foreground text-xs font-normal whitespace-nowrap">
                                                     {p.group}
-                                                </td>
+                                                </TableCell>
                                             )}
 
-                                            {/* Saldo Físico */}
+                                            {visibleColumns.category && (
+                                                <TableCell className="whitespace-nowrap px-2 py-2.5 text-muted-foreground text-xs">
+                                                    —
+                                                </TableCell>
+                                            )}
+
+                                            {/* Estoque */}
                                             {visibleColumns.stock && (
-                                                <td className="px-4 py-2.5 sm:py-3 font-medium text-foreground text-xs font-mono tabular-nums text-right">
+                                                <TableCell className="px-2 py-2.5 text-left font-medium text-foreground text-xs tabular-nums">
                                                     {fmt(p.stock)}
                                                     <span className="text-muted-foreground text-[11px] font-normal ml-0.5">un</span>
-                                                </td>
+                                                </TableCell>
                                             )}
 
                                             {/* Custo Unitário do Produto */}
                                             {visibleColumns.cost && (
-                                                <td className="px-4 py-2.5 sm:py-3 font-medium text-foreground text-xs font-mono tabular-nums text-right">
+                                                <TableCell className="px-2 py-2.5 text-left font-medium text-foreground text-xs tabular-nums">
                                                     <span className="text-muted-foreground font-normal mr-1">R$</span>
                                                     {new Intl.NumberFormat('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(p.cost)}
-                                                </td>
+                                                </TableCell>
                                             )}
 
                                             {/* CMV (Total) */}
                                             {visibleColumns.cmv && (
-                                                <td className="px-4 py-2.5 sm:py-3 font-medium text-foreground text-xs font-mono tabular-nums text-right">
+                                                <TableCell className="px-2 py-2.5 text-left font-medium text-foreground text-xs tabular-nums">
                                                     <span className="text-muted-foreground font-normal mr-1">R$</span>
                                                     {new Intl.NumberFormat('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(p.cost * p.stock)}
-                                                </td>
+                                                </TableCell>
                                             )}
 
                                             {/* Saúde Badges */}
                                             {visibleColumns.status && (
-                                                <td className="px-4 py-2.5 sm:py-3 text-center">
+                                                <TableCell className="whitespace-nowrap px-2 py-2.5 text-left">
                                                     {p.status === 'Ruptura' ? (
                                                         <Badge variant="danger" size="sm">
                                                             Ruptura
@@ -459,12 +460,12 @@ export default function InventoryPage() {
                                                             Equilibrado
                                                         </Badge>
                                                     )}
-                                                </td>
+                                                </TableCell>
                                             )}
 
                                             {/* Action Menu ··· */}
-                                            <td className="px-2 py-2.5 sm:py-3 text-center">
-                                                <div className="flex items-center justify-center gap-1">
+                                            <TableCell className="px-1.5 py-2.5 text-left">
+                                                <div className="flex items-center justify-start gap-1">
                                                     <Link
                                                         href={`/operacoes/inventario/${encodeURIComponent(p.sku)}`}
                                                         className="p-1.5 text-muted-foreground hover:text-foreground hover:bg-muted/60 rounded-lg transition-colors"
@@ -473,24 +474,24 @@ export default function InventoryPage() {
                                                         <MoreHorizontal className="w-4 h-4" />
                                                     </Link>
                                                 </div>
-                                            </td>
-                                    </tr>
+                                            </TableCell>
+                                    </TableRow>
                                 )
                             })}
 
                             {filteredProducts.length === 0 && (
-                                <tr>
-                                    <td colSpan={1 + Object.values(visibleColumns).filter(Boolean).length} className="p-6">
+                                <TableRow>
+                                    <TableCell colSpan={1 + Object.values(visibleColumns).filter(Boolean).length} className="p-6">
                                         <EmptyState
                                             size="sm"
                                             title="Nenhum produto encontrado"
                                             description="Tente ajustar os filtros por grupo, status de estoque ou termo de pesquisa."
                                         />
-                                    </td>
-                                </tr>
+                                    </TableCell>
+                                </TableRow>
                             )}
-                        </tbody>
-                    </table>
+                        </TableBody>
+                    </Table>
             </DataTableShell>
 
             {/* DRAWER / SLIDE-OUT PANEL PARA GRUPOS COMERCIAIS */}

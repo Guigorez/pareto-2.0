@@ -1,4 +1,6 @@
 "use client"
+import { Input } from "@/components/ui/input"
+import { BareButton } from "@/components/ui/button"
 
 import * as React from "react"
 import { Search, X } from "lucide-react"
@@ -12,7 +14,7 @@ const searchInputVariants = cva(
   {
     variants: {
       sizeVariant: {
-        default: "h-9 text-xs pl-8.5 pr-8",
+        default: "h-10 text-xs pl-8.5 pr-8",
         sm: "h-8 text-xs pl-8 pr-7.5",
         xs: "h-7 text-[11px] pl-7 pr-6",
         lg: "h-10 text-sm pl-9 pr-9",
@@ -93,7 +95,7 @@ const SearchInput = React.forwardRef<HTMLInputElement, SearchInputProps>(
           <Search className={iconClass} />
         </span>
 
-        <input
+        <Input
           ref={ref}
           type="search"
           role="searchbox"
@@ -111,7 +113,7 @@ const SearchInput = React.forwardRef<HTMLInputElement, SearchInputProps>(
           {isLoading ? (
             <Spinner size={resolvedSize === "xs" ? "xs" : "sm"} color="muted" />
           ) : hasValue && onClear ? (
-            <button
+            <BareButton
               type="button"
               onClick={onClear}
               disabled={disabled}
@@ -119,7 +121,7 @@ const SearchInput = React.forwardRef<HTMLInputElement, SearchInputProps>(
               className="text-muted-foreground hover:text-foreground cursor-pointer rounded-sm p-0.5 transition-colors"
             >
               <X className={iconClass} />
-            </button>
+            </BareButton>
           ) : shortcut ? (
             <kbd className="hidden sm:inline-flex items-center px-1.5 py-0.5 text-[10px] font-mono font-medium text-muted-foreground bg-muted/60 border border-border/80 rounded select-none pointer-events-none">
               {shortcut}

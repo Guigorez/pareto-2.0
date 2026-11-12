@@ -1,5 +1,6 @@
 'use client';
 
+import { BareButton } from "@/components/ui/button"
 import React from 'react';
 import { Label } from '@/components/ui/label';
 import { Input } from '@/components/ui/input';
@@ -20,7 +21,7 @@ export function BuyerTab({ docType, buyerData, setBuyerData }: BuyerTabProps) {
                 <Label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
                     Empresa Compradora (Buyer / Consignee)
                 </Label>
-                <button
+                <BareButton
                     type="button"
                     onClick={() => setBuyerData(docType === 'mold' ? { ...BUYER_PRESETS[1] } : { ...BUYER_PRESETS[0] })}
                     className="text-[10px] text-blue-600 hover:text-blue-700 hover:underline flex items-center gap-1 cursor-pointer font-medium"
@@ -28,13 +29,13 @@ export function BuyerTab({ docType, buyerData, setBuyerData }: BuyerTabProps) {
                 >
                     <RotateCcw className="w-3 h-3" />
                     Restaurar padrão
-                </button>
+                </BareButton>
             </div>
 
             {/* Presets Grid */}
             <div className="grid grid-cols-2 gap-2">
                 {BUYER_PRESETS.map(p => (
-                    <button
+                    <BareButton
                         key={p.id}
                         type="button"
                         onClick={() => setBuyerData({ ...p })}
@@ -47,7 +48,7 @@ export function BuyerTab({ docType, buyerData, setBuyerData }: BuyerTabProps) {
                     >
                         <div className="font-bold text-[11px] truncate">{p.label}</div>
                         <div className="text-[10px] opacity-80 mt-1">CNPJ: {p.tax_id}</div>
-                    </button>
+                    </BareButton>
                 ))}
             </div>
 

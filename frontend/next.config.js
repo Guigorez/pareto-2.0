@@ -14,6 +14,8 @@ const nextConfig = {
   },
   async redirects() {
     return [
+      // Keep the unfinished Home hidden until it is ready to be enabled.
+      { source: "/home", destination: "/vendas", permanent: false },
       { source: "/vendas/inventario", destination: "/operacoes/inventario", permanent: false },
       { source: "/vendas/inventario/:path*", destination: "/operacoes/inventario/:path*", permanent: false },
       { source: "/vendas/lisalog", destination: "/operacoes/lisalog", permanent: false },

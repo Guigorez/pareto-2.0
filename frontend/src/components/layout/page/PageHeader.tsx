@@ -15,11 +15,11 @@ export function PageHeader({ title, subtitle, actions, className }: PageHeaderPr
             className
         )}>
             <div className="min-w-0">
-                <h1 className="text-2xl font-bold tracking-tight text-foreground font-display">
+                <h1 className="text-lg leading-6 font-semibold tracking-tight text-foreground">
                     {title}
                 </h1>
                 {subtitle && (
-                    <div className="text-xs text-muted-foreground mt-0.5 font-mono">
+                    <div className="text-xs leading-5 text-muted-foreground mt-1">
                         {subtitle}
                     </div>
                 )}

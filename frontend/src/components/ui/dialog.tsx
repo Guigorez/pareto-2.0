@@ -57,13 +57,18 @@ function DialogContent({
   showCloseButton?: boolean
   overlayClassName?: string
 }) {
+  const hasCustomMaxWidth = Boolean(
+    className && /\b(?:[a-z0-9]+:)*max-w-/.test(className)
+  )
+
   return (
     <DialogPortal data-slot="dialog-portal">
       <DialogOverlay className={overlayClassName} />
       <DialogPrimitive.Content
         data-slot="dialog-content"
         className={cn(
-          "bg-background data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 fixed top-[50%] left-[50%] z-50 grid max-h-[calc(100dvh-1rem)] w-full max-w-[calc(100%-1.5rem)] translate-x-[-50%] translate-y-[-50%] gap-4 overflow-y-auto overscroll-contain rounded-lg border p-4 shadow-lg duration-200 outline-none sm:max-h-[90vh] sm:max-w-lg sm:p-6 [&.max-w-screen-2xl]:sm:max-w-screen-2xl [&.max-w-screen-xl]:sm:max-w-screen-xl [&.max-w-6xl]:sm:max-w-6xl [&.max-w-5xl]:sm:max-w-5xl [&.max-w-4xl]:sm:max-w-4xl [&.max-w-3xl]:sm:max-w-3xl [&.max-w-2xl]:sm:max-w-2xl [&.max-w-full]:sm:max-w-full",
+          "bg-card text-card-foreground data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 fixed top-[50%] left-[50%] z-50 grid max-h-[calc(100dvh-1rem)] w-full max-w-[calc(100%-1.5rem)] translate-x-[-50%] translate-y-[-50%] gap-4 overflow-y-auto overscroll-contain rounded-2xl border border-border p-4 shadow-lg shadow-black/[0.08] duration-200 outline-none sm:max-h-[90vh] sm:p-6 [&.max-w-screen-2xl]:sm:max-w-screen-2xl [&.max-w-screen-xl]:sm:max-w-screen-xl [&.max-w-7xl]:sm:max-w-7xl [&.max-w-6xl]:sm:max-w-6xl [&.max-w-5xl]:sm:max-w-5xl [&.max-w-4xl]:sm:max-w-4xl [&.max-w-3xl]:sm:max-w-3xl [&.max-w-2xl]:sm:max-w-2xl [&.max-w-xl]:sm:max-w-xl [&.max-w-md]:sm:max-w-md [&.max-w-sm]:sm:max-w-sm [&.max-w-xs]:sm:max-w-xs [&.max-w-2xs]:sm:max-w-2xs [&.max-w-3xs]:sm:max-w-3xs [&.max-w-full]:sm:max-w-full",
+          !hasCustomMaxWidth && "sm:max-w-lg",
           className
         )}
         {...props}
@@ -128,7 +133,7 @@ function DialogTitle({
   return (
     <DialogPrimitive.Title
       data-slot="dialog-title"
-      className={cn("text-lg leading-none font-semibold", className)}
+      className={cn("text-lg leading-none font-semibold tracking-tight", className)}
       {...props}
     />
   )

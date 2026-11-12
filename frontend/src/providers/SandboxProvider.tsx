@@ -10,7 +10,7 @@ export interface ScenarioMeta {
     shortLabel: string
     description: string
     badge?: string
-    badgeColor?: string
+    badgeVariant?: "secondary" | "success" | "warning" | "indigo" | "info"
     dotColor?: string
 }
 
@@ -21,7 +21,7 @@ export const SANDBOX_SCENARIOS: ScenarioMeta[] = [
         shortLabel: 'Dados Reais',
         description: 'Conectado à API e banco de dados real em produção/homolog',
         badge: 'Live',
-        badgeColor: 'bg-zinc-100 text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300',
+        badgeVariant: 'secondary',
         dotColor: '#71717a',
     },
     {
@@ -30,7 +30,7 @@ export const SANDBOX_SCENARIOS: ScenarioMeta[] = [
         shortLabel: 'Normal (~R$ 48k)',
         description: 'Vendas diárias (~R$ 48k) e Meu Dia produtivo com foco ativo (~19 min) e 3 compromissos',
         badge: 'Padrão',
-        badgeColor: 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300',
+        badgeVariant: 'success',
         dotColor: '#10b981',
     },
     {
@@ -39,7 +39,7 @@ export const SANDBOX_SCENARIOS: ScenarioMeta[] = [
         shortLabel: 'Zerado (R$ 0)',
         description: 'Métricas em R$ 0 e Meu Dia aberto sem compromissos para testar empty-states',
         badge: 'Empty',
-        badgeColor: 'bg-amber-50 text-amber-700 dark:bg-amber-950/40 dark:text-amber-300',
+        badgeVariant: 'warning',
         dotColor: '#f59e0b',
     },
     {
@@ -48,7 +48,7 @@ export const SANDBOX_SCENARIOS: ScenarioMeta[] = [
         shortLabel: 'High Volume (R$ 1.48M)',
         description: 'Stress test (~R$ 1.48M) e Meu Dia crítico com foco emergencial, atrasos e bloqueios',
         badge: 'Stress',
-        badgeColor: 'bg-purple-50 text-purple-700 dark:bg-purple-950/40 dark:text-purple-300',
+        badgeVariant: 'indigo',
         dotColor: '#a855f7',
     },
     {
@@ -57,7 +57,7 @@ export const SANDBOX_SCENARIOS: ScenarioMeta[] = [
         shortLabel: 'Esqueleto (Layout)',
         description: 'Simula o loading perpétuo mostrando apenas o esqueleto visual do layout',
         badge: 'Layout',
-        badgeColor: 'bg-blue-50 text-blue-700 dark:bg-blue-950/40 dark:text-blue-300',
+        badgeVariant: 'info',
         dotColor: '#3b82f6',
     },
 ]

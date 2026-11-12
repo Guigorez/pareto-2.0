@@ -24,8 +24,16 @@ import {
 } from "lucide-react"
 
 import { Badge } from "@/components/ui/badge"
-import { Button } from "@/components/ui/button"
+import { BareButton, Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select"
+import { Spinner } from "@/components/ui/spinner"
 import {
   Table,
   TableBody,
@@ -208,15 +216,15 @@ export function AuditSettings() {
   const events = eventsQuery.data?.items ?? []
 
   return (
-    <section className="space-y-5 rounded-xl border border-border bg-card p-5">
+    <section className="card-surface-elevated space-y-5 rounded-xl border border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-[#131316] shadow-xs p-5">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <div className="flex items-center gap-2.5">
-            <h2 className="text-base font-bold tracking-tight text-foreground">
+            <h2 className="text-base font-semibold tracking-tight text-foreground">
               Auditoria do Sistema
             </h2>
-            <Badge variant="outline" className="gap-1.5 text-[10px] font-mono border-muted-foreground/30">
-              <ShieldAlert className="size-3" /> SOMENTE LEITURA
+            <Badge variant="outline" className="gap-1.5 text-[11px] font-medium border-zinc-200/80 dark:border-zinc-800/80 bg-zinc-50/70 dark:bg-[#18181b] text-muted-foreground">
+              <ShieldAlert className="size-3" /> Somente leitura
             </Badge>
           </div>
           <p className="mt-1 text-xs text-muted-foreground">
@@ -231,13 +239,13 @@ export function AuditSettings() {
           disabled={eventsQuery.isFetching}
           className="gap-2 h-8 shrink-0"
         >
-          <RefreshCw className={cn("size-3.5", eventsQuery.isFetching && "animate-spin")} />
+          {eventsQuery.isFetching ? <Spinner size="sm" variant="current" /> : <RefreshCw className="size-3.5" />}
           Atualizar
         </Button>
       </div>
 
       {/* Structured Filter Bar */}
-      <div className="rounded-xl border border-border bg-muted/20 p-3.5 space-y-3">
+      <div className="card-surface-elevated rounded-xl border border-zinc-200/80 dark:border-zinc-800/80 bg-zinc-50/70 dark:bg-[#18181b] p-3.5 space-y-3">
         <div className="flex items-center justify-between">
           <span className="text-xs font-semibold text-foreground flex items-center gap-1.5">
             <Filter className="size-3.5 text-muted-foreground" />
@@ -265,7 +273,7 @@ export function AuditSettings() {
               value={filters.action}
               onChange={(event) => updateFilter("action", event.target.value)}
               placeholder="ex: finance.posting_updated"
-              className="h-8 text-xs bg-card"
+              className="h-8 text-xs bg-white dark:bg-[#131316]"
             />
           </div>
 
@@ -273,34 +281,42 @@ export function AuditSettings() {
             <label className="text-[11px] font-medium text-muted-foreground">
               Tipo de Ator
             </label>
-            <select
-              value={filters.actor_type}
-              onChange={(event) => updateFilter("actor_type", event.target.value)}
-              className="h-8 w-full rounded-md border border-input bg-card px-2.5 text-xs outline-none focus-visible:ring-2 focus-visible:ring-ring text-foreground"
+            <Select
+              value={filters.actor_type || "__all__"}
+              onValueChange={(value) => updateFilter("actor_type", value === "__all__" ? "" : value)}
             >
-              <option value="">Todos os atores</option>
-              <option value="user">Usuário</option>
-              <option value="agent">Agente IA</option>
-              <option value="system">Sistema</option>
-              <option value="cron">Rotina Cron</option>
-              <option value="integration">Integração</option>
-            </select>
+              <SelectTrigger className="h-8 w-full text-xs bg-white dark:bg-[#131316]">
+                <SelectValue placeholder="Todos os atores" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="__all__" className="text-xs">Todos os atores</SelectItem>
+                <SelectItem value="user" className="text-xs">Usuário</SelectItem>
+                <SelectItem value="agent" className="text-xs">Agente IA</SelectItem>
+                <SelectItem value="system" className="text-xs">Sistema</SelectItem>
+                <SelectItem value="cron" className="text-xs">Rotina Cron</SelectItem>
+                <SelectItem value="integration" className="text-xs">Integração</SelectItem>
+              </SelectContent>
+            </Select>
           </div>
 
           <div className="space-y-1">
             <label className="text-[11px] font-medium text-muted-foreground">
               Resultado
             </label>
-            <select
-              value={filters.outcome}
-              onChange={(event) => updateFilter("outcome", event.target.value)}
-              className="h-8 w-full rounded-md border border-input bg-card px-2.5 text-xs outline-none focus-visible:ring-2 focus-visible:ring-ring text-foreground"
+            <Select
+              value={filters.outcome || "__all__"}
+              onValueChange={(value) => updateFilter("outcome", value === "__all__" ? "" : value)}
             >
-              <option value="">Todos os resultados</option>
-              <option value="success">Sucesso</option>
-              <option value="denied">Negado</option>
-              <option value="failed">Falhou</option>
-            </select>
+              <SelectTrigger className="h-8 w-full text-xs bg-white dark:bg-[#131316]">
+                <SelectValue placeholder="Todos os resultados" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="__all__" className="text-xs">Todos os resultados</SelectItem>
+                <SelectItem value="success" className="text-xs">Sucesso</SelectItem>
+                <SelectItem value="denied" className="text-xs">Negado</SelectItem>
+                <SelectItem value="failed" className="text-xs">Falhou</SelectItem>
+              </SelectContent>
+            </Select>
           </div>
 
           <div className="space-y-1">
@@ -311,15 +327,15 @@ export function AuditSettings() {
               value={filters.request_id}
               onChange={(event) => updateFilter("request_id", event.target.value)}
               placeholder="UUID ou ID da requisição"
-              className="h-8 text-xs font-mono bg-card"
+              className="h-8 text-xs font-mono bg-white dark:bg-[#131316]"
             />
           </div>
         </div>
       </div>
 
       {eventsQuery.isError ? (
-        <div className="flex items-center justify-between gap-3 rounded-xl border border-destructive/20 bg-destructive/5 p-4 text-sm text-foreground">
-          <span className="inline-flex items-center gap-2 text-destructive">
+        <div className="flex items-center justify-between gap-3 rounded-xl border border-rose-500/20 bg-rose-500/10 p-4 text-sm text-foreground">
+          <span className="inline-flex items-center gap-2 text-rose-600 dark:text-rose-400">
             <CircleAlert className="size-4" /> Não foi possível carregar a lista de eventos.
           </span>
           <Button type="button" variant="outline" size="sm" onClick={() => eventsQuery.refetch()}>
@@ -327,16 +343,16 @@ export function AuditSettings() {
           </Button>
         </div>
       ) : (
-        <div className="overflow-hidden rounded-xl border border-border bg-card">
+        <div className="overflow-hidden rounded-xl border border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-[#131316] shadow-xs">
           <Table>
             <TableHeader>
-              <TableRow className="bg-muted/20 border-b border-border hover:bg-muted/20">
-                <TableHead className="w-[220px] text-[11px] font-semibold text-muted-foreground uppercase tracking-wider">Ação / Evento</TableHead>
-                <TableHead className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider">Ator</TableHead>
-                <TableHead className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider">Entidade</TableHead>
-                <TableHead className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider">Resultado</TableHead>
-                <TableHead className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider">Quando</TableHead>
-                <TableHead className="text-right text-[11px] font-semibold text-muted-foreground uppercase tracking-wider">Request ID</TableHead>
+              <TableRow className="bg-zinc-50/70 dark:bg-zinc-900/40 border-b border-zinc-200/80 dark:border-zinc-800/80 hover:bg-zinc-50/70 dark:hover:bg-zinc-900/40">
+                <TableHead className="w-[220px] text-[11px] font-medium text-zinc-500 dark:text-zinc-400">Ação / Evento</TableHead>
+                <TableHead className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400">Ator</TableHead>
+                <TableHead className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400">Entidade</TableHead>
+                <TableHead className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400">Resultado</TableHead>
+                <TableHead className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400">Quando</TableHead>
+                <TableHead className="text-right text-[11px] font-medium text-zinc-500 dark:text-zinc-400">Request ID</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -344,7 +360,7 @@ export function AuditSettings() {
                 <TableRow>
                   <TableCell colSpan={6} className="h-32 text-center text-muted-foreground">
                     <div className="flex flex-col items-center justify-center gap-2">
-                      <RefreshCw className="size-4 animate-spin text-muted-foreground" />
+                      <Spinner size="md" variant="muted" />
                       <span className="text-xs">Carregando eventos de auditoria...</span>
                     </div>
                   </TableCell>
@@ -372,7 +388,7 @@ export function AuditSettings() {
                     <Fragment key={event.id}>
                       <TableRow className={cn("transition-colors", expanded && "bg-muted/30")}>
                         <TableCell>
-                          <button
+                          <BareButton
                             type="button"
                             onClick={() => setExpandedId(expanded ? null : event.id)}
                             className="group flex items-center gap-1.5 text-left font-semibold text-foreground hover:text-primary transition-colors"
@@ -391,7 +407,7 @@ export function AuditSettings() {
                                 {expanded ? "Ocultar detalhes" : "Ver payload e diff"}
                               </span>
                             </div>
-                          </button>
+                          </BareButton>
                         </TableCell>
                         <TableCell>
                           <span className="inline-flex items-center gap-1.5 text-xs font-medium text-foreground">
@@ -420,7 +436,7 @@ export function AuditSettings() {
                         </TableCell>
                         <TableCell className="text-right">
                           {event.request_id ? (
-                            <button
+                            <BareButton
                               type="button"
                               onClick={() => handleCopyRequestId(event.request_id!)}
                               title="Copiar Request ID"
@@ -432,7 +448,7 @@ export function AuditSettings() {
                               ) : (
                                 <Copy className="size-3 opacity-40 group-hover:opacity-100 transition-opacity" />
                               )}
-                            </button>
+                            </BareButton>
                           ) : (
                             <span className="text-xs text-muted-foreground">—</span>
                           )}
@@ -440,31 +456,31 @@ export function AuditSettings() {
                       </TableRow>
 
                       {expanded && (
-                        <TableRow className="bg-muted/15 hover:bg-muted/15 border-t-0">
+                        <TableRow className="bg-zinc-50/70 dark:bg-[#18181b] hover:bg-zinc-50/70 dark:hover:bg-[#18181b] border-t-0">
                           <TableCell colSpan={6} className="p-4 whitespace-normal">
                             <div className="grid gap-4 text-xs lg:grid-cols-3">
                               <div className="space-y-1.5">
                                 <p className="text-xs font-semibold text-foreground">Alterações Registradas (Diff)</p>
-                                <pre className="max-h-56 overflow-auto rounded-lg border border-border bg-background p-3 text-[11px] leading-relaxed font-mono text-foreground">
+                                <pre className="max-h-56 overflow-auto rounded-lg border border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-[#131316] p-3 text-[11px] leading-relaxed font-mono text-foreground">
                                   {formatJson(event.changes)}
                                 </pre>
                               </div>
 
                               <div className="space-y-1.5">
                                 <p className="text-xs font-semibold text-foreground">Metadados de Contexto</p>
-                                <pre className="max-h-56 overflow-auto rounded-lg border border-border bg-background p-3 text-[11px] leading-relaxed font-mono text-foreground">
+                                <pre className="max-h-56 overflow-auto rounded-lg border border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-[#131316] p-3 text-[11px] leading-relaxed font-mono text-foreground">
                                   {formatJson(event.metadata)}
                                 </pre>
                               </div>
 
-                              <div className="space-y-3 rounded-lg border border-border bg-background p-3.5">
+                              <div className="space-y-3 rounded-lg border border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-[#131316] p-3.5">
                                 <div>
                                   <p className="text-xs font-semibold text-foreground">Motivo / Justificativa</p>
                                   <p className="mt-1 text-xs text-muted-foreground">
                                     {event.reason || "Nenhum motivo informado"}
                                   </p>
                                 </div>
-                                <div className="border-t border-border pt-2.5">
+                                <div className="border-t border-zinc-200/80 dark:border-zinc-800/80 pt-2.5">
                                   <p className="text-xs font-semibold text-foreground">Deploy & Origem</p>
                                   <p className="mt-1 text-xs text-muted-foreground font-mono">
                                     SHA: {event.deployment_sha || "—"}
@@ -487,7 +503,7 @@ export function AuditSettings() {
         </div>
       )}
 
-      <div className="flex flex-col sm:flex-row items-center justify-between gap-3 border-t border-border pt-3">
+      <div className="flex flex-col sm:flex-row items-center justify-between gap-3 border-t border-zinc-200/80 dark:border-zinc-800/80 pt-3">
         <div className="inline-flex items-center gap-2 text-xs text-muted-foreground">
           <Filter className="size-3.5" /> Mostrando até 50 eventos por página
         </div>

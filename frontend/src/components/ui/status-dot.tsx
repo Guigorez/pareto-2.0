@@ -26,8 +26,8 @@ const COLOR_MAP: Record<StatusDotVariant, { dot: string; ping: string }> = {
     ping: "bg-emerald-400",
   },
   syncing: {
-    dot: "bg-blue-500",
-    ping: "bg-blue-400",
+    dot: "bg-indigo-500",
+    ping: "bg-indigo-400",
   },
   warning: {
     dot: "bg-amber-500",
@@ -38,8 +38,8 @@ const COLOR_MAP: Record<StatusDotVariant, { dot: string; ping: string }> = {
     ping: "bg-rose-400",
   },
   ai: {
-    dot: "bg-violet-500",
-    ping: "bg-violet-400",
+    dot: "bg-indigo-500",
+    ping: "bg-indigo-400",
   },
   neutral: {
     dot: "bg-zinc-400 dark:bg-zinc-600",

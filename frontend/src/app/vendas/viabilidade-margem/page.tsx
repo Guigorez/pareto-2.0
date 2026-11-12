@@ -15,9 +15,11 @@ import {
   Truck,
   X,
 } from "lucide-react"
+import { Badge } from "@/components/ui/badge"
 import { Input } from "@/components/ui/input"
-import { Button } from "@/components/ui/button"
+import { BareButton, Button } from "@/components/ui/button"
 import { Label } from "@/components/ui/label"
+import { SegmentedControl } from "@/components/ui/segmented-control"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command"
 import { cn } from "@/lib/utils"
@@ -241,13 +243,13 @@ export default function RevenueCalculatorPage() {
         title="Margem Rápida"
         actions={
           <div className="flex items-center gap-2 flex-wrap text-xs">
-            <div className="px-3 py-1.5 bg-muted/40 border border-border rounded-lg flex items-center gap-2">
+            <div className="px-3 py-1.5 bg-zinc-50/70 dark:bg-[#18181b] border border-zinc-200/80 dark:border-zinc-800/80 rounded-lg flex items-center gap-2">
               <span className="text-muted-foreground">Impostos Ativos:</span>
-              <span className="font-mono font-bold text-foreground">{(taxRate * 100).toFixed(1)}%</span>
+              <span className="font-mono font-semibold tabular-nums text-foreground">{(taxRate * 100).toFixed(1)}%</span>
             </div>
-            <div className="px-3 py-1.5 bg-muted/40 border border-border rounded-lg flex items-center gap-2">
+            <div className="px-3 py-1.5 bg-zinc-50/70 dark:bg-[#18181b] border border-zinc-200/80 dark:border-zinc-800/80 rounded-lg flex items-center gap-2">
               <span className="text-muted-foreground">Logística/Pedido:</span>
-              <span className="font-mono font-bold text-foreground">{formatCurrency(logisticsPerUnit)}</span>
+              <span className="font-mono font-semibold tabular-nums text-foreground">{formatCurrency(logisticsPerUnit)}</span>
             </div>
           </div>
         }
@@ -260,9 +262,9 @@ export default function RevenueCalculatorPage() {
         <div className="lg:col-span-4 space-y-4">
           
           {/* Card: Seleção de Produto */}
-          <div className="bg-card border border-border rounded-xl p-5 space-y-3">
-            <h3 className="font-bold text-xs uppercase tracking-wider text-muted-foreground flex items-center gap-2">
-              <Package className="w-3.5 h-3.5 text-primary" />
+          <div className="card-surface-elevated bg-white dark:bg-[#131316] border border-zinc-200/80 dark:border-zinc-800/80 rounded-xl shadow-xs p-5 space-y-3">
+            <h3 className="font-semibold text-xs text-foreground flex items-center gap-2">
+              <Package className="w-3.5 h-3.5 text-muted-foreground" />
               <span>1. Produto Base</span>
             </h3>
 
@@ -274,7 +276,7 @@ export default function RevenueCalculatorPage() {
                     variant="outline"
                     role="combobox"
                     aria-expanded={comboboxOpen}
-                    className="w-full justify-between h-8 px-3 text-xs bg-background border-border text-foreground hover:bg-muted/40 font-normal cursor-pointer"
+                    className="w-full justify-between h-8 px-3 text-xs bg-white dark:bg-[#18181b] border-zinc-200/80 dark:border-zinc-800/80 text-foreground font-normal cursor-pointer"
                   >
                     <span className="truncate">
                       {productName ? productName : isLoading ? "Carregando produtos..." : "Selecionar produto..."}
@@ -282,7 +284,7 @@ export default function RevenueCalculatorPage() {
                     <ChevronDown className="ml-2 h-3.5 w-3.5 shrink-0 opacity-50" />
                   </Button>
                 </PopoverTrigger>
-                <PopoverContent className="w-[var(--radix-popover-trigger-width)] p-0 bg-card border-border" align="start">
+                <PopoverContent className="w-[var(--radix-popover-trigger-width)] p-0 bg-white dark:bg-[#131316] border-zinc-200/80 dark:border-zinc-800/80 rounded-xl shadow-lg" align="start">
                   <Command className="w-full bg-transparent">
                     <CommandInput 
                       placeholder="Buscar por nome ou SKU..." 
@@ -334,39 +336,29 @@ export default function RevenueCalculatorPage() {
           </div>
 
           {/* Card: Pricing e Volume */}
-          <div className="bg-card border border-border rounded-xl p-5 space-y-4">
-            <div className="flex items-center justify-between">
-              <h3 className="font-bold text-xs uppercase tracking-wider text-muted-foreground flex items-center gap-2">
-                <DollarSign className="w-3.5 h-3.5 text-primary" />
+          <div className="card-surface-elevated bg-white dark:bg-[#131316] border border-zinc-200/80 dark:border-zinc-800/80 rounded-xl shadow-xs p-5 space-y-4">
+            <div className="flex items-center justify-between gap-2">
+              <h3 className="font-semibold text-xs text-foreground flex items-center gap-2">
+                <DollarSign className="w-3.5 h-3.5 text-muted-foreground" />
                 <span>2. Preço & Volume</span>
               </h3>
 
               {/* Toggle Definir por Preço vs Margem */}
-              <div className="flex h-8 items-center bg-muted/40 p-1 rounded-lg border border-border text-xs">
-                <button
-                  type="button"
-                  onClick={() => {
+              <SegmentedControl
+                size="xs"
+                layoutId="quick-margin-input-mode"
+                items={[
+                  { id: 'price', label: 'Preço' },
+                  { id: 'margin', label: 'Margem %' },
+                ]}
+                value={inputType}
+                onChange={(mode) => {
+                  if (mode === 'price') {
                     setPrice(calculatedPrice)
-                    setInputType('price')
-                  }}
-                  className={cn(
-                    "h-full px-2.5 font-medium rounded-md flex items-center justify-center transition-all cursor-pointer",
-                    inputType === 'price' ? "bg-card text-foreground font-semibold" : "text-muted-foreground hover:text-foreground"
-                  )}
-                >
-                  Preço
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setInputType('margin')}
-                  className={cn(
-                    "h-full px-2.5 font-medium rounded-md flex items-center justify-center transition-all cursor-pointer",
-                    inputType === 'margin' ? "bg-card text-foreground font-semibold" : "text-muted-foreground hover:text-foreground"
-                  )}
-                >
-                  Margem %
-                </button>
-              </div>
+                  }
+                  setInputType(mode)
+                }}
+              />
             </div>
 
             <div className="space-y-3">
@@ -376,7 +368,7 @@ export default function RevenueCalculatorPage() {
                   {inputType === 'price' ? 'Preço de Venda Unitário' : 'Margem Alvo Desejada (%)'}
                 </Label>
                 <div className="relative">
-                  <span className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground text-xs font-mono font-bold">
+                  <span className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground text-xs font-mono font-semibold">
                     {inputType === 'price' ? 'R$' : '%'}
                   </span>
                   <Input 
@@ -388,7 +380,7 @@ export default function RevenueCalculatorPage() {
                       if (inputType === 'price') setPrice(val)
                       else setMarginInput(val)
                     }}
-                    className="pl-9 h-8 text-xs font-mono font-bold bg-background border-border" 
+                    className="pl-9 h-8 text-xs font-mono tabular-nums font-semibold bg-white dark:bg-[#18181b] border-zinc-200/80 dark:border-zinc-800/80" 
                   />
                 </div>
               </div>
@@ -397,14 +389,14 @@ export default function RevenueCalculatorPage() {
               <div className="space-y-1.5">
                 <Label className="text-xs text-muted-foreground">Volume de Vendas Mensal Estimado</Label>
                 <div className="relative">
-                  <span className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground text-xs font-mono font-bold">
+                  <span className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground text-xs font-mono font-semibold">
                     UN
                   </span>
                   <Input 
                     type="number"
                     value={volume}
                     onChange={(e) => setVolume(Number(e.target.value))}
-                    className="pl-9 h-8 text-xs font-mono font-bold bg-background border-border" 
+                    className="pl-9 h-8 text-xs font-mono tabular-nums font-semibold bg-white dark:bg-[#18181b] border-zinc-200/80 dark:border-zinc-800/80" 
                   />
                 </div>
               </div>
@@ -412,9 +404,9 @@ export default function RevenueCalculatorPage() {
           </div>
 
           {/* Card: Custos da Mercadoria & Operação */}
-          <div className="bg-card border border-border rounded-xl p-5 space-y-3">
-            <h3 className="font-bold text-xs uppercase tracking-wider text-muted-foreground flex items-center gap-2">
-              <Boxes className="w-3.5 h-3.5 text-primary" />
+          <div className="card-surface-elevated bg-white dark:bg-[#131316] border border-zinc-200/80 dark:border-zinc-800/80 rounded-xl shadow-xs p-5 space-y-3">
+            <h3 className="font-semibold text-xs text-foreground flex items-center gap-2">
+              <Boxes className="w-3.5 h-3.5 text-muted-foreground" />
               <span>3. Custos & Deduções</span>
             </h3>
 
@@ -429,7 +421,7 @@ export default function RevenueCalculatorPage() {
                     step="0.01"
                     value={cmv}
                     onChange={(e) => setCmv(Number(e.target.value))}
-                    className="pl-8 h-8 text-xs font-mono bg-background border-border" 
+                    className="pl-8 h-8 text-xs font-mono tabular-nums bg-white dark:bg-[#18181b] border-zinc-200/80 dark:border-zinc-800/80" 
                   />
                 </div>
               </div>
@@ -448,7 +440,7 @@ export default function RevenueCalculatorPage() {
                       if (selectedSku) setTaxCreditOverride(value)
                       else setTaxCredit(value)
                     }}
-                    className="pl-8 h-8 text-xs font-mono font-bold text-emerald-600 dark:text-emerald-400 bg-background border-emerald-500/30" 
+                    className="pl-8 h-8 text-xs font-mono tabular-nums font-semibold text-emerald-600 dark:text-emerald-400 bg-white dark:bg-[#18181b] border-emerald-500/30" 
                   />
                 </div>
               </div>
@@ -462,7 +454,7 @@ export default function RevenueCalculatorPage() {
                     type="number"
                     value={ads}
                     onChange={(e) => setAds(Number(e.target.value))}
-                    className="pl-8 h-8 text-xs font-mono bg-background border-border" 
+                    className="pl-8 h-8 text-xs font-mono tabular-nums bg-white dark:bg-[#18181b] border-zinc-200/80 dark:border-zinc-800/80" 
                   />
                 </div>
               </div>
@@ -476,17 +468,17 @@ export default function RevenueCalculatorPage() {
                     type="number"
                     value={otherCosts}
                     onChange={(e) => setOtherCosts(Number(e.target.value))}
-                    className="pl-8 h-8 text-xs font-mono bg-background border-border" 
+                    className="pl-8 h-8 text-xs font-mono tabular-nums bg-white dark:bg-[#18181b] border-zinc-200/80 dark:border-zinc-800/80" 
                   />
                 </div>
               </div>
             </div>
 
             {/* Frete Unitário & Cotação Correios */}
-            <div className="pt-3 border-t border-border space-y-2">
+            <div className="pt-3 border-t border-zinc-200/80 dark:border-zinc-800/80 space-y-2">
               <div className="flex items-center justify-between">
                 <Label className="text-[11px] font-semibold text-foreground flex items-center gap-1.5">
-                  <Truck className="w-3.5 h-3.5 text-primary" />
+                  <Truck className="w-3.5 h-3.5 text-muted-foreground" />
                   Frete por Envio
                 </Label>
                 <Button
@@ -494,24 +486,24 @@ export default function RevenueCalculatorPage() {
                   variant="outline"
                   size="sm"
                   onClick={() => setShippingModalOpen(true)}
-                  className="h-8 px-2.5 text-xs font-medium text-primary hover:bg-primary/10 border-primary/30 gap-1.5 cursor-pointer"
+                  className="h-8 px-2.5 text-xs gap-1.5"
                 >
-                  <Truck className="w-3.5 h-3.5" />
+                  <Truck className="w-3.5 h-3.5 text-indigo-500" />
                   Calcular Correios
                 </Button>
               </div>
 
               {customFreightPerUnit !== null ? (
-                <div className="p-2.5 bg-amber-500/10 border border-amber-500/30 rounded-lg flex items-center justify-between text-xs">
+                <div className="p-2.5 bg-amber-500/10 border border-amber-500/25 rounded-lg flex items-center justify-between text-xs">
                   <div className="flex flex-col min-w-0">
-                    <span className="font-bold text-amber-900 dark:text-amber-200 truncate">
+                    <span className="font-semibold text-amber-800 dark:text-amber-300 truncate">
                       {selectedFreightName || "Frete Correios"}
                     </span>
-                    <span className="text-[10px] text-muted-foreground font-mono">
+                    <span className="text-[10px] text-muted-foreground font-mono tabular-nums">
                       {formatCurrency(customFreightPerUnit)}/un • Total: {formatCurrency(customFreightPerUnit * volume)}
                     </span>
                   </div>
-                  <button
+                  <BareButton
                     type="button"
                     onClick={() => {
                       setCustomFreightPerUnit(null)
@@ -521,12 +513,12 @@ export default function RevenueCalculatorPage() {
                     title="Restaurar frete padrão do canal"
                   >
                     <X className="w-3.5 h-3.5" />
-                  </button>
+                  </BareButton>
                 </div>
               ) : (
-                <div className="p-2 bg-muted/30 border border-border rounded-lg flex items-center justify-between text-xs text-muted-foreground">
+                <div className="p-2 bg-zinc-50/70 dark:bg-[#18181b] border border-zinc-200/80 dark:border-zinc-800/80 rounded-lg flex items-center justify-between text-xs text-muted-foreground">
                   <span>Padrão do canal ({marketplace}):</span>
-                  <span className="font-mono font-bold text-foreground">
+                  <span className="font-mono tabular-nums font-semibold text-foreground">
                     {(freightRate * 100).toFixed(1)}% ({formatCurrency(calculatedPrice * freightRate)}/un)
                   </span>
                 </div>
@@ -543,41 +535,41 @@ export default function RevenueCalculatorPage() {
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
             
             {/* Lucro Total Estimado */}
-            <div className="bg-card border border-border rounded-xl p-4 space-y-1 relative overflow-hidden">
-              <div className="flex justify-between items-start">
-                <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">Lucro Líquido (Mês)</span>
+            <div className="card-surface-elevated bg-white dark:bg-[#131316] border border-zinc-200/80 dark:border-zinc-800/80 rounded-xl shadow-xs p-4 space-y-1 relative overflow-hidden">
+              <div className="flex justify-between items-start gap-2">
+                <span className="text-xs font-medium text-muted-foreground">Lucro Líquido (Mês)</span>
                 <MarginBadge value={simulation.marginPct} suffix="% margem" />
               </div>
               <div className={cn(
-                "text-2xl font-bold font-display tabular-nums pt-1",
+                "text-2xl font-semibold font-mono tabular-nums pt-1",
                 simulation.netProfit >= 0 ? "text-emerald-600 dark:text-emerald-400" : "text-rose-600 dark:text-rose-400"
               )}>
                 {formatCurrency(simulation.netProfit)}
               </div>
-              <p className="text-[11px] text-muted-foreground">
+              <p className="text-[11px] text-muted-foreground tabular-nums">
                 Receita bruta: {formatCurrency(simulation.grossRevenue)}
               </p>
             </div>
 
             {/* Lucro Unitário por Venda */}
-            <div className="bg-card border border-border rounded-xl p-4 space-y-1">
-              <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">Lucro por Unidade</span>
+            <div className="card-surface-elevated bg-white dark:bg-[#131316] border border-zinc-200/80 dark:border-zinc-800/80 rounded-xl shadow-xs p-4 space-y-1">
+              <span className="text-xs font-medium text-muted-foreground">Lucro por Unidade</span>
               <div className={cn(
-                "text-2xl font-bold font-display tabular-nums pt-1",
+                "text-2xl font-semibold font-mono tabular-nums pt-1",
                 simulation.profitPerUnit >= 0 ? "text-foreground" : "text-rose-600 dark:text-rose-400"
               )}>
                 {formatCurrency(simulation.profitPerUnit)}
               </div>
-              <p className="text-[11px] text-muted-foreground">
+              <p className="text-[11px] text-muted-foreground tabular-nums">
                 Custo total: {formatCurrency(simulation.costPerUnit)}/un
               </p>
             </div>
 
             {/* Ponto de Equilíbrio */}
-            <div className="bg-card border border-border rounded-xl p-4 space-y-1">
-              <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">Break-Even Point</span>
-              <div className="text-2xl font-bold font-display text-foreground tabular-nums pt-1">
-                {simulation.breakEven} <span className="text-xs font-normal text-muted-foreground">unidades</span>
+            <div className="card-surface-elevated bg-white dark:bg-[#131316] border border-zinc-200/80 dark:border-zinc-800/80 rounded-xl shadow-xs p-4 space-y-1">
+              <span className="text-xs font-medium text-muted-foreground">Break-Even Point</span>
+              <div className="text-2xl font-semibold font-mono text-foreground tabular-nums pt-1">
+                {simulation.breakEven} <span className="text-xs font-sans font-normal text-muted-foreground">unidades</span>
               </div>
               <p className="text-[11px] text-muted-foreground">
                 Volume mínimo para zerar custos
@@ -585,12 +577,12 @@ export default function RevenueCalculatorPage() {
             </div>
 
             {/* Receita Projetada Anual */}
-            <div className="bg-card border border-border rounded-xl p-4 space-y-1">
-              <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">Receita Anualizada</span>
-              <div className="text-2xl font-bold font-display text-foreground tabular-nums pt-1">
+            <div className="card-surface-elevated bg-white dark:bg-[#131316] border border-zinc-200/80 dark:border-zinc-800/80 rounded-xl shadow-xs p-4 space-y-1">
+              <span className="text-xs font-medium text-muted-foreground">Receita Anualizada</span>
+              <div className="text-2xl font-semibold font-mono text-foreground tabular-nums pt-1">
                 {formatCurrency(simulation.annualRevenue)}
               </div>
-              <p className="text-[11px] text-muted-foreground">
+              <p className="text-[11px] text-muted-foreground tabular-nums">
                 Projeção 12 meses ({simulation.volume * 12} un)
               </p>
             </div>
@@ -598,14 +590,14 @@ export default function RevenueCalculatorPage() {
           </div>
 
           {/* 2. Seletor de Marketplace & Comparador */}
-          <div className="bg-card border border-border rounded-xl p-5 space-y-4">
+          <div className="card-surface-elevated bg-white dark:bg-[#131316] border border-zinc-200/80 dark:border-zinc-800/80 rounded-xl shadow-xs p-5 space-y-4">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div>
-                <h3 className="text-xs font-bold uppercase tracking-wider text-foreground font-display flex items-center gap-2">
-                  <Store className="w-3.5 h-3.5 text-primary" />
+                <h3 className="text-sm font-semibold text-foreground flex items-center gap-2">
+                  <Store className="w-4 h-4 text-muted-foreground" />
                   <span>Canal de Venda & Marketplace</span>
                 </h3>
-                <p className="text-[11px] text-muted-foreground mt-0.5">
+                <p className="text-[11px] text-muted-foreground font-mono tabular-nums mt-0.5">
                   Taxas aplicadas: {simulation.resolvedComm.appliedRule ? (
                     <>
                       Comissão {simulation.resolvedComm.commissionPercent}%
@@ -620,35 +612,32 @@ export default function RevenueCalculatorPage() {
               </div>
 
               {/* Botão Comparar */}
-              <button
+              <Button
                 type="button"
+                variant={isCompareMode ? "default" : "outline"}
+                size="sm"
                 onClick={() => setIsCompareMode(!isCompareMode)}
-                className={cn(
-                  "h-8 px-3 rounded-lg text-xs font-semibold border transition-all flex items-center gap-1.5 cursor-pointer self-start sm:self-auto",
-                  isCompareMode 
-                    ? "bg-zinc-900 text-white dark:bg-white dark:text-zinc-950 border-transparent" 
-                    : "bg-muted/40 text-muted-foreground hover:text-foreground border-border"
-                )}
+                className="gap-1.5 self-start sm:self-auto"
               >
                 <Scale className="w-3.5 h-3.5" />
                 <span>{isCompareMode ? "Ocultar Comparativo" : "Comparar Todos os Canais"}</span>
-              </button>
+              </Button>
             </div>
 
             {/* Botões dos Canais */}
-            <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5">
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5">
               {MARKETPLACE_OPTIONS.map(mkt => {
                 const isSelected = marketplace === mkt.id
                 return (
-                  <button
+                  <BareButton
                     key={mkt.id}
                     type="button"
                     onClick={() => setMarketplace(mkt.id)}
                     className={cn(
-                      "h-8 px-3 rounded-lg border text-xs font-semibold transition-all flex items-center justify-center gap-2 cursor-pointer",
+                      "h-9 px-3 rounded-lg border text-xs font-semibold transition-all flex items-center justify-center gap-2 cursor-pointer",
                       isSelected
                         ? mkt.activeStyles
-                        : "bg-card border-border text-muted-foreground hover:text-foreground hover:bg-muted/40",
+                        : "bg-zinc-50/50 dark:bg-[#18181b] border-zinc-200/80 dark:border-zinc-800/80 text-muted-foreground hover:text-foreground hover:bg-zinc-100/70 dark:hover:bg-zinc-900/60",
                       mkt.bg
                     )}
                   >
@@ -663,17 +652,17 @@ export default function RevenueCalculatorPage() {
                     ) : (
                       <span>{mkt.label}</span>
                     )}
-                  </button>
+                  </BareButton>
                 )
               })}
             </div>
 
             {/* Comparador Expandido */}
             {isCompareMode && (
-              <div className="p-4 bg-muted/20 rounded-xl border border-border space-y-3 animate-in slide-in-from-top-2 duration-300">
+              <div className="card-surface-elevated p-4 bg-zinc-50/70 dark:bg-[#18181b] rounded-xl border border-zinc-200/80 dark:border-zinc-800/80 space-y-3 animate-in slide-in-from-top-2 duration-300">
                 <div className="flex items-center justify-between">
-                  <h4 className="text-xs font-bold text-foreground font-display">Matriz Comparativa de Lucratividade</h4>
-                  <span className="text-[10px] text-muted-foreground">Preço base: {formatCurrency(calculatedPrice)} ({volume} un)</span>
+                  <h4 className="text-xs font-semibold text-foreground">Matriz Comparativa de Lucratividade</h4>
+                  <span className="text-[11px] font-mono tabular-nums text-muted-foreground">Preço base: {formatCurrency(calculatedPrice)} ({volume} un)</span>
                 </div>
 
                 <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5">
@@ -697,18 +686,22 @@ export default function RevenueCalculatorPage() {
                       <div 
                         key={mkt} 
                         className={cn(
-                          "p-3 rounded-lg border text-xs space-y-1",
-                          marketplace === mkt ? "bg-card border-primary" : "bg-card/60 border-border"
+                          "p-3 rounded-lg border text-xs space-y-1 transition-colors",
+                          marketplace === mkt
+                            ? "bg-white dark:bg-[#131316] border-indigo-500/50 ring-1 ring-indigo-500/20"
+                            : "bg-white/70 dark:bg-[#131316]/70 border-zinc-200/80 dark:border-zinc-800/80"
                         )}
                       >
-                        <div className="flex justify-between items-center text-[10px] font-bold text-muted-foreground uppercase">
+                        <div className="flex justify-between items-center text-[11px] font-semibold text-muted-foreground">
                           <span>{mkt}</span>
-                          <span className={cn(mPct >= 15 ? "text-emerald-600" : "text-amber-600")}>{mPct.toFixed(1)}%</span>
+                          <Badge variant={mPct >= 15 ? "emerald" : "amber"} size="xs" className="font-mono tabular-nums">
+                            {mPct.toFixed(1)}%
+                          </Badge>
                         </div>
-                        <div className={cn("font-mono font-bold text-xs truncate", nProfit >= 0 ? "text-foreground" : "text-rose-600")}>
+                        <div className={cn("font-mono tabular-nums font-semibold text-xs truncate", nProfit >= 0 ? "text-foreground" : "text-rose-600 dark:text-rose-400")}>
                           {formatCurrency(nProfit)}
                         </div>
-                        <div className="text-[10px] text-muted-foreground font-mono">
+                        <div className="text-[10px] text-muted-foreground font-mono tabular-nums">
                           Taxas: {((mktComm.effectiveRatePercent / 100 + mktData.freightRate) * 100).toFixed(0)}%
                         </div>
                       </div>
@@ -720,13 +713,13 @@ export default function RevenueCalculatorPage() {
           </div>
 
           {/* 3. Detalhamento de Custos (Waterfall Progress Breakdown) */}
-          <div className="bg-card border border-border rounded-xl p-5 space-y-4">
+          <div className="card-surface-elevated bg-white dark:bg-[#131316] border border-zinc-200/80 dark:border-zinc-800/80 rounded-xl shadow-xs p-5 space-y-4">
             <div className="flex items-center justify-between">
-              <h3 className="text-xs font-bold uppercase tracking-wider text-foreground font-display flex items-center gap-2">
-                <SlidersHorizontal className="w-3.5 h-3.5 text-primary" />
+              <h3 className="text-sm font-semibold text-foreground flex items-center gap-2">
+                <SlidersHorizontal className="w-4 h-4 text-muted-foreground" />
                 <span>Composição e Detalhamento da Receita</span>
               </h3>
-              <span className="text-xs font-mono font-bold text-foreground">
+              <span className="text-xs font-mono tabular-nums font-semibold text-foreground">
                 Total Custos: <strong className="text-rose-600 dark:text-rose-400">{formatCurrency(simulation.totalCosts)}</strong>
               </span>
             </div>
@@ -763,15 +756,15 @@ export default function RevenueCalculatorPage() {
                         {item.label}
                       </span>
                       <div className="flex items-center gap-2 font-mono">
-                        <span className="text-[10px] text-muted-foreground">({percentOfRevenue.toFixed(1)}%)</span>
-                        <span className={cn("font-bold tabular-nums", item.isCredit ? "text-emerald-600 dark:text-emerald-400" : "text-foreground")}>
+                        <span className="text-[10px] text-muted-foreground tabular-nums">({percentOfRevenue.toFixed(1)}%)</span>
+                        <span className={cn("font-semibold tabular-nums", item.isCredit ? "text-emerald-600 dark:text-emerald-400" : "text-foreground")}>
                           {item.isCredit ? "+" : "-"}{formatCurrency(item.value)}
                         </span>
                       </div>
                     </div>
 
                     {!item.isCredit && (
-                      <div className="h-1.5 w-full bg-muted rounded-full overflow-hidden">
+                      <div className="h-1.5 w-full bg-zinc-100 dark:bg-zinc-800 rounded-full overflow-hidden">
                         <motion.div 
                           initial={{ width: 0 }}
                           animate={{ width: `${Math.min(100, percentOfRevenue)}%` }}
@@ -784,8 +777,8 @@ export default function RevenueCalculatorPage() {
                 )
               })}
 
-              <div className="pt-3 border-t border-border flex justify-between items-center font-bold text-sm">
-                <span className="text-foreground font-display">Margem Líquida Final (Resultado)</span>
+              <div className="pt-3 border-t border-zinc-200/80 dark:border-zinc-800/80 flex justify-between items-center font-semibold text-sm">
+                <span className="text-foreground">Margem Líquida Final (Resultado)</span>
                 <span className={cn("font-mono text-base tabular-nums", simulation.netProfit >= 0 ? "text-emerald-600 dark:text-emerald-400" : "text-rose-600 dark:text-rose-400")}>
                   {formatCurrency(simulation.netProfit)} ({simulation.marginPct.toFixed(1)}%)
                 </span>

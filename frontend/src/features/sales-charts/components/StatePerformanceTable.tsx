@@ -1,7 +1,11 @@
 'use client';
 
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import React, { useState } from 'react';
 import { Search, Trophy } from 'lucide-react';
+import { EmptyState } from '@/components/ui/empty-state';
+import { Badge } from '@/components/ui/badge';
+import { Input } from '@/components/ui/input';
 import { StateSalesMetric } from '../types';
 import { formatCurrency, cn } from '@/lib/utils';
 
@@ -30,17 +34,17 @@ export function StatePerformanceTable({
     : statesList;
 
   return (
-    <div className="flex flex-col border border-border rounded-lg bg-card overflow-hidden shadow-2xs">
+    <div className="flex flex-col border border-zinc-200/80 dark:border-zinc-800/80 rounded-xl bg-white dark:bg-[#131316] overflow-hidden shadow-xs">
       {/* Header with Search */}
-      <div className="px-4 py-3 sm:px-6 sm:py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-border bg-muted/20">
+      <div className="px-4 py-3 sm:px-6 sm:py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-zinc-200/80 dark:border-zinc-800/80 bg-zinc-50/50 dark:bg-zinc-900/30">
         <div>
           <div className="flex items-center gap-2">
-            <Trophy className="w-4 h-4 text-primary" />
-            <h3 className="text-sm sm:text-base font-semibold text-foreground tracking-tight font-display">
+            <Trophy className="w-4 h-4 text-muted-foreground" />
+            <h3 className="text-sm sm:text-base font-semibold text-foreground tracking-tight">
               Desempenho por Estado
             </h3>
           </div>
-          <p className="text-xs text-muted-foreground mt-0.5 font-mono">
+          <p className="text-xs text-muted-foreground mt-0.5">
             Ranking e detalhamento dos 27 estados e Distrito Federal
           </p>
         </div>
@@ -48,72 +52,80 @@ export function StatePerformanceTable({
         {/* Search input */}
         <div className="relative w-full sm:w-64">
           <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground pointer-events-none" />
-          <input
+          <Input
             type="text"
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
             placeholder="Filtrar estado ou região..."
-            className="w-full h-8 pl-8 pr-3 text-xs bg-background text-foreground placeholder:text-muted-foreground border border-border rounded-md focus:outline-none focus:ring-1 focus:ring-primary transition-colors"
+            className="h-8 pl-8 pr-3 text-xs bg-white dark:bg-[#18181b] border-zinc-200/80 dark:border-zinc-800/80"
           />
         </div>
       </div>
 
       {/* Table */}
       <div className={cn("overflow-x-auto transition-opacity duration-200", isUpdating && "opacity-60")}>
-        <table className="w-full text-xs text-left">
-          <thead className="bg-muted/40 text-muted-foreground font-medium border-b border-border">
-            <tr>
-              <th className="py-2.5 px-4 w-12 text-center font-mono">#</th>
-              <th className="py-2.5 px-4">Estado</th>
-              <th className="py-2.5 px-4">Região</th>
-              <th className="py-2.5 px-4 text-right">Faturamento</th>
-              <th className="py-2.5 px-4 text-right">Pedidos</th>
-              <th className="py-2.5 px-4 text-right">Ticket Médio</th>
-              <th className="py-2.5 px-4 text-right min-w-[140px]">Participação</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-border">
+        {filteredStates.length === 0 ? (
+          <EmptyState
+            size="sm"
+            icon={<Search />}
+            title="Nenhum estado encontrado"
+            description="Ajuste o termo de busca para visualizar outros estados."
+          />
+        ) : (
+        <Table className="w-full text-xs text-left">
+          <TableHeader className="bg-zinc-50/50 dark:bg-zinc-900/30 text-[11px] font-medium text-zinc-500 dark:text-zinc-400 border-b border-zinc-200/80 dark:border-zinc-800/80">
+            <TableRow>
+              <TableHead className="py-2.5 px-4 w-12 text-center font-mono">#</TableHead>
+              <TableHead className="py-2.5 px-4">Estado</TableHead>
+              <TableHead className="py-2.5 px-4">Região</TableHead>
+              <TableHead className="py-2.5 px-4 text-right">Faturamento</TableHead>
+              <TableHead className="py-2.5 px-4 text-right">Pedidos</TableHead>
+              <TableHead className="py-2.5 px-4 text-right">Ticket Médio</TableHead>
+              <TableHead className="py-2.5 px-4 text-right min-w-[140px]">Participação</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody className="divide-y divide-zinc-200/70 dark:divide-zinc-800/70">
             {filteredStates.map((st) => {
               const isSelected = selectedUF === st.uf;
               return (
-                <tr
+                <TableRow
                   key={st.uf}
                   onClick={() => onSelectUF(isSelected ? null : st.uf)}
                   className={cn(
                     'cursor-pointer transition-colors',
                     isSelected
-                      ? 'bg-primary/10 font-medium'
-                      : 'hover:bg-muted/30'
+                      ? 'bg-indigo-500/10 font-medium'
+                      : 'hover:bg-zinc-50/70 dark:hover:bg-zinc-900/40'
                   )}
                 >
-                  <td className="py-2.5 px-4 text-center font-mono text-muted-foreground">
+                  <TableCell className="py-2.5 px-4 text-center font-mono tabular-nums text-muted-foreground">
                     {st.rank}
-                  </td>
-                  <td className="py-2.5 px-4">
+                  </TableCell>
+                  <TableCell className="py-2.5 px-4">
                     <div className="flex items-center gap-2">
-                      <span className="font-mono font-bold bg-muted px-1.5 py-0.5 rounded text-[11px] text-foreground">
+                      <Badge variant="secondary" size="xs" className="font-mono">
                         {st.uf}
-                      </span>
+                      </Badge>
                       <span className="font-medium text-foreground">{st.name}</span>
                     </div>
-                  </td>
-                  <td className="py-2.5 px-4 text-muted-foreground">
+                  </TableCell>
+                  <TableCell className="py-2.5 px-4 text-muted-foreground">
                     {st.region}
-                  </td>
-                  <td className="py-2.5 px-4 text-right font-mono font-semibold text-foreground">
+                  </TableCell>
+                  <TableCell className="py-2.5 px-4 text-right font-mono tabular-nums font-semibold text-foreground">
                     {formatCurrency(st.revenue)}
-                  </td>
-                  <td className="py-2.5 px-4 text-right font-mono text-muted-foreground">
+                  </TableCell>
+                  <TableCell className="py-2.5 px-4 text-right font-mono tabular-nums text-muted-foreground">
                     {st.orders.toLocaleString('pt-BR')}
-                  </td>
-                  <td className="py-2.5 px-4 text-right font-mono text-muted-foreground">
+                  </TableCell>
+                  <TableCell className="py-2.5 px-4 text-right font-mono tabular-nums text-muted-foreground">
                     {formatCurrency(st.avgTicket)}
-                  </td>
-                  <td className="py-2.5 px-4 text-right">
+                  </TableCell>
+                  <TableCell className="py-2.5 px-4 text-right">
                     <div className="flex items-center justify-end gap-2">
-                      <div className="w-16 h-1.5 bg-muted rounded-full overflow-hidden">
+                      <div className="w-16 h-1.5 bg-zinc-100 dark:bg-zinc-800 rounded-full overflow-hidden">
                         <div
-                          className="h-full bg-primary rounded-full"
+                          className="h-full bg-indigo-500 rounded-full"
                           style={{ width: `${Math.max(st.sharePercent, 4)}%` }}
                         />
                       </div>
@@ -121,12 +133,13 @@ export function StatePerformanceTable({
                         {st.sharePercent.toFixed(1)}%
                       </span>
                     </div>
-                  </td>
-                </tr>
+                  </TableCell>
+                </TableRow>
               );
             })}
-          </tbody>
-        </table>
+          </TableBody>
+        </Table>
+        )}
       </div>
     </div>
   );

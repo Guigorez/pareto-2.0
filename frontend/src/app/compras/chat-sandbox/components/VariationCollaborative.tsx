@@ -1,5 +1,6 @@
 'use client';
 
+import { Input } from "@/components/ui/input"
 import React, { useState } from 'react';
 import {
     CheckCircle2,
@@ -15,7 +16,7 @@ import {
 } from '../mock-data';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
+import { BareButton, Button } from "@/components/ui/button";
 import { cn } from '@/lib/utils';
 import { toast } from 'sonner';
 
@@ -46,33 +47,33 @@ export function VariationCollaborative({
     };
 
     return (
-        <div className="flex flex-col h-full bg-muted/20 border border-border/80 rounded-2xl overflow-hidden shadow-sm font-sans">
+        <div className="flex flex-col h-full bg-zinc-50/70 dark:bg-[#18181b] border border-zinc-200/80 dark:border-zinc-800/80 rounded-xl overflow-hidden shadow-xs font-sans">
             {/* Header: Clean Bento Style */}
-            <header className="px-4 py-3 border-b border-border bg-card flex items-center justify-between">
+            <header className="px-4 py-3 border-b border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-[#131316] flex items-center justify-between">
                 <div className="flex items-center gap-2">
-                    <div className="h-6 w-6 rounded-md bg-zinc-900 text-white dark:bg-white dark:text-zinc-900 flex items-center justify-center text-xs font-bold font-mono">
+                    <div className="h-6 w-6 rounded-md bg-zinc-100 text-zinc-900 dark:bg-zinc-800 dark:text-zinc-100 border border-zinc-200/80 dark:border-zinc-700/80 flex items-center justify-center text-xs font-bold font-mono tabular-nums">
                         C5
                     </div>
                     <div>
-                        <h3 className="text-xs font-bold text-foreground tracking-tight">
+                        <h3 className="text-xs font-semibold text-foreground tracking-tight">
                             Registro de Ocorrências · {REAL_OPERATION_CONTEXT.name}
                         </h3>
                     </div>
                 </div>
-                <Badge variant="outline" className="text-[10px] bg-background">
+                <Badge variant="outline" className="text-[10px] font-mono tabular-nums bg-zinc-50/70 dark:bg-[#18181b] border-zinc-200/80 dark:border-zinc-800/80">
                     {messages.length} notas
                 </Badge>
             </header>
 
             {/* Structured Card Feed */}
-            <div className="flex-1 overflow-y-auto p-4 space-y-3 bg-muted/30">
+            <div className="flex-1 overflow-y-auto p-4 space-y-3 bg-zinc-50/40 dark:bg-[#131316]/60">
                 {messages.map((msg) => {
-                    // System Milestone Card with Accent Border
+                    // System Milestone Card
                     if (msg.isSystemEvent) {
                         return (
                             <div
                                 key={msg.id}
-                                className="rounded-xl border border-border/80 border-l-4 border-l-emerald-500 bg-card p-3 shadow-2xs"
+                                className="card-surface-elevated rounded-xl border border-emerald-500/25 bg-white dark:bg-[#131316] p-3 shadow-xs"
                             >
                                 <div className="flex items-center justify-between gap-2 mb-1">
                                     <div className="flex items-center gap-1.5">
@@ -81,7 +82,7 @@ export function VariationCollaborative({
                                             {msg.systemEvent?.title || 'Marco do Sistema'}
                                         </span>
                                     </div>
-                                    <span className="text-[10px] text-muted-foreground font-mono">
+                                    <span className="text-[10px] text-muted-foreground font-mono tabular-nums">
                                         {new Date(msg.createdAt).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}
                                     </span>
                                 </div>
@@ -89,7 +90,7 @@ export function VariationCollaborative({
                                     {msg.content}
                                 </p>
                                 {msg.systemEvent?.highlightValue && (
-                                    <div className="mt-2 text-[10px] font-mono font-medium px-2 py-1 rounded bg-muted text-foreground inline-block">
+                                    <div className="mt-2 text-[10px] font-mono tabular-nums font-medium px-2 py-1 rounded bg-zinc-100 dark:bg-zinc-800 text-foreground inline-block">
                                         {msg.systemEvent.highlightValue}
                                     </div>
                                 )}
@@ -101,10 +102,10 @@ export function VariationCollaborative({
                     return (
                         <div
                             key={msg.id}
-                            className="rounded-xl border border-border/80 bg-card p-3.5 shadow-2xs hover:border-border transition-all"
+                            className="card-surface-elevated rounded-xl border border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-[#131316] p-3.5 shadow-xs hover:border-zinc-300 dark:hover:border-zinc-700 transition-colors"
                         >
                             {/* Card Header: Author Info + Role Pill */}
-                            <div className="flex items-center justify-between gap-2 mb-2 pb-2 border-b border-border/40">
+                            <div className="flex items-center justify-between gap-2 mb-2 pb-2 border-b border-zinc-200/60 dark:border-zinc-800/60">
                                 <div className="flex items-center gap-2 min-w-0">
                                     <Avatar className="h-6 w-6 ring-1 ring-border">
                                         <AvatarImage src={msg.author.avatar} alt={msg.author.name} />
@@ -115,12 +116,12 @@ export function VariationCollaborative({
                                     <span className="text-xs font-semibold text-foreground truncate">
                                         {msg.author.name}
                                     </span>
-                                    <span className="text-[10px] px-1.5 py-0.2 rounded-md bg-muted text-muted-foreground font-medium">
+                                    <span className="text-[10px] px-1.5 py-0.5 rounded-md bg-zinc-100 dark:bg-zinc-800 text-muted-foreground font-medium">
                                         {msg.author.role}
                                     </span>
                                 </div>
 
-                                <span className="text-[10px] text-muted-foreground font-mono shrink-0">
+                                <span className="text-[10px] text-muted-foreground font-mono tabular-nums shrink-0">
                                     {new Date(msg.createdAt).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}
                                 </span>
                             </div>
@@ -132,9 +133,9 @@ export function VariationCollaborative({
 
                             {/* Document File Card inside */}
                             {msg.attachment && (
-                                <div className="mt-3 flex items-center justify-between p-2 rounded-lg border border-border bg-muted/40">
+                                <div className="mt-3 flex items-center justify-between p-2 rounded-lg border border-zinc-200/80 dark:border-zinc-800/80 bg-zinc-50/70 dark:bg-[#18181b]">
                                     <div className="flex items-center gap-2 min-w-0">
-                                        <FileText className="h-4 w-4 text-purple-500 shrink-0" />
+                                        <FileText className="h-4 w-4 text-indigo-500 shrink-0" />
                                         <div className="min-w-0">
                                             <span className="text-xs font-medium text-foreground truncate block">
                                                 {msg.attachment.name}
@@ -159,7 +160,7 @@ export function VariationCollaborative({
                             <div className="mt-2.5 pt-2 flex items-center justify-between text-xs">
                                 <div className="flex items-center gap-1">
                                     {msg.reactions?.map((rx, idx) => (
-                                        <button
+                                        <BareButton
                                             key={idx}
                                             onClick={() => onReact(msg.id, rx.emoji)}
                                             className={cn(
@@ -169,15 +170,15 @@ export function VariationCollaborative({
                                         >
                                             <span>{rx.emoji}</span>
                                             <span>{rx.count}</span>
-                                        </button>
+                                        </BareButton>
                                     ))}
-                                    <button
+                                    <BareButton
                                         onClick={() => onReact(msg.id, '👍')}
                                         className="h-6 w-6 rounded hover:bg-muted text-muted-foreground flex items-center justify-center text-xs transition-colors cursor-pointer"
                                         title="Adicionar reação"
                                     >
                                         <Smile className="h-3 w-3" />
-                                    </button>
+                                    </BareButton>
                                 </div>
                             </div>
                         </div>
@@ -188,17 +189,17 @@ export function VariationCollaborative({
             {/* Bottom Composer */}
             <div className="p-3 border-t border-border bg-card">
                 <div className="flex items-center gap-2">
-                    <button
+                    <BareButton
                         type="button"
                         onClick={() => toast.info('Anexar fatura ou comprovante')}
                         className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-border bg-background text-muted-foreground hover:text-foreground hover:bg-muted transition-colors cursor-pointer"
                         title="Anexar arquivo"
                     >
                         <Paperclip className="h-4 w-4" />
-                    </button>
+                    </BareButton>
 
                     <div className="relative flex-1">
-                        <input
+                        <Input
                             type="text"
                             value={inputText}
                             onChange={(e) => setInputText(e.target.value)}

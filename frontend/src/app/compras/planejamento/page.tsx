@@ -37,17 +37,19 @@ import {
     Calendar,
     Target,
     Activity,
+    ArrowRight,
     Lock,
     Wrench
 } from 'lucide-react';
-import { Button } from '@/components/ui/button';
+import { BareButton, Button } from "@/components/ui/button";
+import { Badge } from '@/components/ui/badge';
+import { SegmentedControl } from '@/components/ui/segmented-control';
 import { Spinner } from '@/components/ui/spinner';
 import { EmptyState } from '@/components/ui/empty-state';
 import { UnderlineTabs } from '@/components/ui/tabs';
 import { NumberTicker } from '@/components/ui/number-ticker';
 import { MarginBadge } from '@/components/ui/margin-badge';
 import { ProductThumbnail } from '@/components/ui/product-thumbnail';
-import { StatusDot } from '@/components/ui/status-dot';
 import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator } from '@/components/ui/dropdown-menu';
 import { AddProductDialog } from '@/components/modules/purchases/AddProductDialog';
 import { AddSparePartDialog } from '@/components/modules/purchases/AddSparePartDialog';
@@ -73,10 +75,10 @@ const STATUS_CONFIG: Record<string, { label: string; badge: string; dot: string;
     },
     pending: { 
         label: 'Pendente', 
-        badge: 'bg-slate-100 text-slate-700 border-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700',
-        dot: 'bg-slate-400',
+        badge: 'bg-zinc-100 text-zinc-700 border-zinc-200 dark:bg-zinc-800 dark:text-zinc-300 dark:border-zinc-700',
+        dot: 'bg-zinc-400',
         stepIndex: 1,
-        colorClass: 'bg-slate-500'
+        colorClass: 'bg-zinc-500'
     },
     negociacao: { 
         label: 'Negociação', 
@@ -573,45 +575,46 @@ function PlanningContent() {
         : '18 de Out, 2026';
 
     const isDefinitiveMode = activeOperation?.calculation_mode === 'preco_definitivo';
+    const activeOpId = activeOperation?.id || (operationId ? Number(operationId) : null);
 
     return (
         <div className={cn(
             "w-full min-h-dvh pb-[calc(4rem+env(safe-area-inset-bottom))] transition-colors",
-            isDefinitiveMode ? "bg-emerald-500/[0.015]" : "bg-white"
+            isDefinitiveMode && "bg-emerald-500/[0.015]"
         )}>
             
             {/* ── 1. Hero Header (Topo Executivo) ── */}
             <div className={cn(
                 "pt-2 pb-5 border-b mb-5 transition-colors",
-                isDefinitiveMode ? "border-emerald-500/20" : "border-border"
+                isDefinitiveMode ? "border-emerald-500/20" : "border-zinc-200/80 dark:border-zinc-800/80"
             )}>
                 <div className="flex flex-col md:flex-row md:items-start justify-between gap-4">
                     
                     <div>
                         <div className="flex items-center gap-2.5 flex-wrap">
-                            <h1 className="text-xl font-bold tracking-tight text-foreground font-display">
+                            <h1 className="text-xl font-semibold tracking-tight text-zinc-900 dark:text-zinc-100">
                                 {activeOperation?.name || activeOrder?.name || 'Planejamento de Operação'}
                             </h1>
 
                             {/* Mode Pill Badge */}
                             {isDefinitiveMode ? (
-                                <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30 flex items-center gap-1.5">
-                                    <StatusDot variant="online" ping size="sm" />
-                                    VALORES REAIS
-                                </span>
+                                <Badge variant="emerald" size="xs" dot>
+                                    Valores reais
+                                </Badge>
                             ) : (
-                                <span className="px-2 py-0.5 rounded-full text-[10px] font-medium bg-muted text-muted-foreground border border-border flex items-center gap-1">
-                                    <SlidersHorizontal className="w-2.5 h-2.5" />
-                                    PREMISSAS (ESTIMADO)
-                                </span>
+                                <Badge variant="zinc" size="xs">
+                                    Premissas (Estimado)
+                                </Badge>
                             )}
                         </div>
 
                         {/* Location & Logistical Route Subtitle */}
-                        <div className="flex items-center gap-1.5 text-xs text-muted-foreground mt-1 flex-wrap">
-                            <MapPin className="w-3.5 h-3.5 text-muted-foreground/70 shrink-0" />
+                        <div className="flex items-center gap-1.5 text-xs text-zinc-500 dark:text-zinc-400 mt-1 flex-wrap">
+                            <MapPin className="w-3.5 h-3.5 text-zinc-400 dark:text-zinc-500 shrink-0" />
                             <span>
-                                {suppliersText} · Origem: Ningbo (CN) ➔ {activeOperation?.dispatch_port || 'Porto de Entrada (BR)'} · Destino: {activeOperation?.dispatch_destination || 'Não informado'}
+                                {suppliersText} · Origem: Ningbo (CN){' '}
+                                <ArrowRight className="inline w-3 h-3 mx-0.5 text-zinc-400 dark:text-zinc-500" />{' '}
+                                {activeOperation?.dispatch_port || 'Porto de Entrada (BR)'} · Destino: {activeOperation?.dispatch_destination || 'Não informado'}
                             </span>
                         </div>
                     </div>
@@ -624,13 +627,13 @@ function PlanningContent() {
                                 <Button
                                     variant="outline"
                                     size="sm"
-                                    className="bg-card border border-border hover:bg-muted/40 text-foreground cursor-pointer"
+                                    className="cursor-pointer"
                                 >
-                                    <Download className="w-3.5 h-3.5 text-muted-foreground" />
+                                    <Download className="w-3.5 h-3.5 text-zinc-500 dark:text-zinc-400" />
                                     <span>Relatórios XLSX</span>
                                 </Button>
                             </DropdownMenuTrigger>
-                            <DropdownMenuContent align="end" className="w-52 text-xs">
+                            <DropdownMenuContent align="end" className="w-56 text-xs">
                                 <DropdownMenuItem 
                                     onClick={() => {
                                         setPreviewDocType('proforma');
@@ -638,22 +641,22 @@ function PlanningContent() {
                                     }} 
                                     className="cursor-pointer"
                                 >
-                                    <FileSpreadsheet className="w-3.5 h-3.5 mr-2 text-blue-600" />
+                                    <FileSpreadsheet className="w-3.5 h-3.5 mr-2 text-blue-600 dark:text-blue-400" />
                                     <div className="flex items-center justify-between w-full">
                                         <span className="font-medium">Proforma Invoice (PI)</span>
-                                        <span className="text-[9px] bg-blue-50 text-blue-600 dark:bg-blue-950/60 dark:text-blue-400 font-bold px-1.5 py-0.2 rounded border border-blue-200 dark:border-blue-800 uppercase tracking-wider ml-2">Preview</span>
+                                        <Badge variant="indigo" size="xs" className="ml-2">Preview</Badge>
                                     </div>
                                 </DropdownMenuItem>
                                 <DropdownMenuItem onClick={() => downloadReport('packing-list', 'Packing List (PL)')} disabled={downloadingReport !== null}>
-                                    <FileSpreadsheet className="w-3.5 h-3.5 mr-2 text-emerald-600" />
+                                    <FileSpreadsheet className="w-3.5 h-3.5 mr-2 text-emerald-600 dark:text-emerald-400" />
                                     <span>Packing List (PL)</span>
                                 </DropdownMenuItem>
                                 <DropdownMenuItem onClick={() => downloadReport('spare-parts', 'Detalhes de Peças (Spare Parts)')} disabled={downloadingReport !== null}>
-                                    <Wrench className="w-3.5 h-3.5 mr-2 text-emerald-600" />
+                                    <Wrench className="w-3.5 h-3.5 mr-2 text-emerald-600 dark:text-emerald-400" />
                                     <span>Detalhes de Peças (Spare Parts)</span>
                                 </DropdownMenuItem>
                                 <DropdownMenuItem onClick={() => downloadReport('commercial-invoice', 'Commercial Invoice (CI)')} disabled={downloadingReport !== null}>
-                                    <FileSpreadsheet className="w-3.5 h-3.5 mr-2 text-amber-600" />
+                                    <FileSpreadsheet className="w-3.5 h-3.5 mr-2 text-amber-600 dark:text-amber-400" />
                                     <span>Commercial Invoice (CI)</span>
                                 </DropdownMenuItem>
                                 <DropdownMenuItem 
@@ -663,19 +666,19 @@ function PlanningContent() {
                                     }} 
                                     className="cursor-pointer"
                                 >
-                                    <FileCode2 className="w-3.5 h-3.5 mr-2 text-purple-600" />
+                                    <FileCode2 className="w-3.5 h-3.5 mr-2 text-indigo-600 dark:text-indigo-400" />
                                     <div className="flex items-center justify-between w-full">
                                         <span className="font-medium">Proforma Mold (70%)</span>
-                                        <span className="text-[9px] bg-purple-50 text-purple-600 dark:bg-purple-950/60 dark:text-purple-400 font-bold px-1.5 py-0.2 rounded border border-purple-200 dark:border-purple-800 uppercase tracking-wider ml-2">Preview</span>
+                                        <Badge variant="indigo" size="xs" className="ml-2">Preview</Badge>
                                     </div>
                                 </DropdownMenuItem>
                                 <DropdownMenuSeparator />
                                 <DropdownMenuItem onClick={() => downloadReport('summary', 'Resumo da Operação')} disabled={downloadingReport !== null} className="cursor-pointer">
-                                    <FileSpreadsheet className="w-3.5 h-3.5 mr-2 text-indigo-600" />
+                                    <FileSpreadsheet className="w-3.5 h-3.5 mr-2 text-indigo-600 dark:text-indigo-400" />
                                     <span>Resumo da Operação</span>
                                 </DropdownMenuItem>
                                 <DropdownMenuItem onClick={() => downloadReport('unit-cost', 'Custo Unitário')} disabled={downloadingReport !== null} className="cursor-pointer">
-                                    <BarChart3 className="w-3.5 h-3.5 mr-2 text-rose-600" />
+                                    <BarChart3 className="w-3.5 h-3.5 mr-2 text-rose-600 dark:text-rose-400" />
                                     <span>Custo Unitário por SKU</span>
                                 </DropdownMenuItem>
                             </DropdownMenuContent>
@@ -686,9 +689,9 @@ function PlanningContent() {
                             variant="outline"
                             size="sm"
                             onClick={() => setIsDispatchDialogOpen(true)}
-                            className="bg-card border border-border hover:bg-muted/40 text-foreground cursor-pointer"
+                            className="cursor-pointer"
                         >
-                            <Edit2 className="w-3.5 h-3.5 text-muted-foreground" />
+                            <Edit2 className="w-3.5 h-3.5 text-zinc-500 dark:text-zinc-400" />
                             <span>Editar Despacho</span>
                         </Button>
 
@@ -698,36 +701,37 @@ function PlanningContent() {
                                 size="sm"
                                 onClick={() => window.dispatchEvent(new CustomEvent('operation-trigger-save'))}
                                 disabled={savingPremissas}
-                                className="bg-zinc-900 text-white hover:bg-zinc-800 dark:bg-white dark:text-zinc-950 dark:hover:bg-zinc-100 cursor-pointer shadow-xs"
+                                className="cursor-pointer"
                             >
                                 {savingPremissas ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Save className="w-3.5 h-3.5" />}
                                 <span>{savingPremissas ? 'Salvando...' : 'Salvar Premissas'}</span>
                             </Button>
-                        ) : currentTab === 'preco-definitivo' ? (
+                        ) : (currentTab === 'preco-definitivo' || currentTab === 'preco_definitivo') ? (
                             <Button
                                 size="sm"
                                 onClick={() => window.dispatchEvent(new CustomEvent('operation-trigger-save'))}
                                 disabled={savingPremissas}
-                                className="bg-emerald-700 text-white hover:bg-emerald-800 dark:bg-emerald-600 dark:hover:bg-emerald-500 cursor-pointer shadow-xs"
+                                className="bg-emerald-600 text-white hover:bg-emerald-700 cursor-pointer shadow-xs"
                             >
                                 {savingPremissas ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Save className="w-3.5 h-3.5" />}
                                 <span>{savingPremissas ? 'Salvando...' : 'Salvar Custos Reais'}</span>
                             </Button>
                         ) : isDefinitiveMode ? (
                             <Button
+                                variant="outline"
                                 size="sm"
                                 disabled
                                 title="Carga consolidada no modo Preço Definitivo. Para adicionar novos produtos, alterne para o modo Premissas."
-                                className="bg-emerald-500/10 text-emerald-800 dark:text-emerald-300 border border-emerald-500/30 cursor-not-allowed opacity-80"
+                                className="bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border-emerald-500/30 cursor-not-allowed opacity-85"
                             >
-                                <Lock className="w-3.5 h-3.5 text-emerald-600" />
+                                <Lock className="w-3.5 h-3.5" />
                                 <span>Carga Consolidada</span>
                             </Button>
                         ) : (
                             <Button
                                 size="sm"
                                 onClick={() => setIsAddProductOpen(true)}
-                                className="bg-zinc-900 text-white hover:bg-zinc-800 dark:bg-white dark:text-zinc-950 dark:hover:bg-zinc-100 cursor-pointer transition-all"
+                                className="cursor-pointer"
                             >
                                 <Plus className="w-3.5 h-3.5" />
                                 <span>Adicionar Produto</span>
@@ -738,7 +742,7 @@ function PlanningContent() {
                 </div>
 
                 {/* ── 2. Inline Key Metrics Row (Faixa Horizontal de Métricas) ── */}
-                <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-y-3 gap-x-6 pt-4 mt-4 border-t border-border/70 text-xs">
+                <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-y-3 gap-x-6 pt-4 mt-4 border-t border-zinc-200/70 dark:border-zinc-800/70 text-xs">
                     
                     {/* 1. Valor FOB */}
                     <div className={cn(
@@ -746,17 +750,17 @@ function PlanningContent() {
                         isDefinitiveMode && "p-2 -m-2 rounded-lg bg-emerald-500/5 border border-emerald-500/20"
                     )}>
                         <span className={cn(
-                            "text-[10px] font-semibold tracking-wider uppercase flex items-center justify-between",
-                            isDefinitiveMode ? "text-emerald-700 dark:text-emerald-400 font-bold" : "text-muted-foreground"
+                            "text-[11px] font-medium flex items-center justify-between gap-2",
+                            isDefinitiveMode ? "text-emerald-700 dark:text-emerald-400 font-semibold" : "text-zinc-500 dark:text-zinc-400"
                         )}>
                             <span>Valor FOB (USD)</span>
                             {isDefinitiveMode && (
-                                <span className="text-[9px] font-mono font-bold px-1 rounded bg-emerald-500/20 text-emerald-700 dark:text-emerald-300">REAL</span>
+                                <Badge variant="emerald" size="xs">Real</Badge>
                             )}
                         </span>
                         <div className={cn(
-                            "text-base font-bold font-display tabular-nums mt-0.5",
-                            isDefinitiveMode ? "text-emerald-900 dark:text-emerald-200" : "text-foreground"
+                            "text-base font-semibold font-mono tabular-nums mt-0.5",
+                            isDefinitiveMode ? "text-emerald-700 dark:text-emerald-300" : "text-zinc-900 dark:text-zinc-100"
                         )}>
                             <NumberTicker value={total_products_value} prefix="$ " decimals={2} duration={600} />
                         </div>
@@ -768,19 +772,19 @@ function PlanningContent() {
                         isDefinitiveMode && "p-2 -m-2 rounded-lg bg-emerald-500/10 border border-emerald-500/30"
                     )}>
                         <span className={cn(
-                            "text-[10px] font-semibold tracking-wider uppercase flex items-center justify-between",
-                            isDefinitiveMode ? "text-emerald-700 dark:text-emerald-400 font-bold" : "text-muted-foreground"
+                            "text-[11px] font-medium flex items-center justify-between gap-2",
+                            isDefinitiveMode ? "text-emerald-700 dark:text-emerald-400 font-semibold" : "text-zinc-500 dark:text-zinc-400"
                         )}>
                             <span>Custo CIF (BRL)</span>
                             {isDefinitiveMode ? (
-                                <span className="text-[9px] font-mono font-bold px-1 rounded bg-emerald-500/20 text-emerald-700 dark:text-emerald-300">FECHADO</span>
+                                <Badge variant="emerald" size="xs">Fechado</Badge>
                             ) : (
-                                <span className="text-[9px] font-mono text-muted-foreground/70">ESTIMADO</span>
+                                <Badge variant="zinc" size="xs">Estimado</Badge>
                             )}
                         </span>
                         <div className={cn(
-                            "text-base font-bold font-display tabular-nums mt-0.5",
-                            isDefinitiveMode ? "text-emerald-800 dark:text-emerald-300" : "text-foreground"
+                            "text-base font-semibold font-mono tabular-nums mt-0.5",
+                            isDefinitiveMode ? "text-emerald-700 dark:text-emerald-300" : "text-zinc-900 dark:text-zinc-100"
                         )}>
                             <NumberTicker value={totalCost} prefix="R$ " decimals={2} duration={650} />
                         </div>
@@ -788,36 +792,36 @@ function PlanningContent() {
 
                     {/* 3. Ocupação do Container */}
                     <div>
-                        <span className="text-[10px] font-semibold tracking-wider text-muted-foreground uppercase">Ocupação Container</span>
-                        <div className="text-xs font-mono font-semibold text-foreground mt-1 flex items-center gap-1.5">
-                            <span className={cn("font-bold", isDefinitiveMode ? "text-emerald-600" : "text-primary")}>
+                        <span className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400">Ocupação Container</span>
+                        <div className="text-xs font-mono tabular-nums font-semibold text-zinc-900 dark:text-zinc-100 mt-1 flex items-center gap-1.5">
+                            <span className={cn("font-semibold", isDefinitiveMode ? "text-emerald-600 dark:text-emerald-400" : "text-zinc-900 dark:text-zinc-100")}>
                                 <NumberTicker value={Math.round((total_cbm / 64) * 100)} suffix="%" duration={500} />
                             </span>
-                            <span className="text-muted-foreground font-normal">· {total_cbm.toFixed(1)} / 64 m³</span>
+                            <span className="text-zinc-500 dark:text-zinc-400 font-normal">· {total_cbm.toFixed(1)} / 64 m³</span>
                         </div>
                     </div>
 
                     {/* 4. Previsão de Entrega */}
                     <div>
-                        <span className="text-[10px] font-semibold tracking-wider text-muted-foreground uppercase">Previsão Entrega</span>
-                        <div className="text-xs font-semibold text-foreground mt-1 flex items-center gap-1.5">
-                            <Calendar className="w-3.5 h-3.5 text-muted-foreground" />
+                        <span className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400">Previsão de Entrega</span>
+                        <div className="text-xs font-semibold text-zinc-900 dark:text-zinc-100 mt-1 flex items-center gap-1.5">
+                            <Calendar className="w-3.5 h-3.5 text-zinc-400 dark:text-zinc-500" />
                             <span>{targetDateStr}</span>
                         </div>
                     </div>
 
                     {/* 5. Cia. Despachante */}
                     <div>
-                        <span className="text-[10px] font-semibold tracking-wider text-muted-foreground uppercase">Despachante</span>
+                        <span className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400">Despachante</span>
                         {activeOperation?.dispatch_company ? (
-                            <div className="text-xs font-semibold text-foreground mt-1 flex items-center gap-1.5 truncate" title={activeOperation.dispatch_company}>
-                                <div className="w-4 h-4 rounded-full bg-zinc-800 text-white flex items-center justify-center text-[9px] font-bold shrink-0">
+                            <div className="text-xs font-semibold text-zinc-900 dark:text-zinc-100 mt-1 flex items-center gap-1.5 truncate" title={activeOperation.dispatch_company}>
+                                <div className="w-4 h-4 rounded-full bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-950 flex items-center justify-center text-[9px] font-bold shrink-0">
                                     {activeOperation.dispatch_company.trim().charAt(0).toUpperCase()}
                                 </div>
                                 <span className="truncate">{activeOperation.dispatch_company}</span>
                             </div>
                         ) : (
-                            <div className="text-xs font-medium text-muted-foreground mt-1">
+                            <div className="text-xs font-medium text-zinc-500 dark:text-zinc-400 mt-1">
                                 Não informado
                             </div>
                         )}
@@ -836,52 +840,29 @@ function PlanningContent() {
                 actions={
                     currentTab === 'overview' && activeOperation ? (
                         <div className="flex items-center gap-2 pb-2 sm:pb-0 sm:self-center">
-                            <span className="text-xs text-muted-foreground font-medium hidden sm:inline whitespace-nowrap">
+                            <span className="text-xs text-zinc-500 dark:text-zinc-400 font-medium hidden sm:inline whitespace-nowrap">
                                 Base de Cálculo:
                             </span>
-                            <div className={cn(
-                                "inline-flex items-center h-8 p-1 rounded-lg border transition-all gap-1",
-                                isDefinitiveMode ? "bg-emerald-500/10 border-emerald-500/30" : "bg-muted/40 border-border"
-                            )}>
-                                <button
-                                    type="button"
-                                    onClick={() => handleCalculationModeChange('premissas')}
-                                    disabled={changingCalculationMode}
-                                    aria-pressed={!isDefinitiveMode}
-                                    className={cn(
-                                        "h-full px-2.5 text-xs font-medium rounded-md transition-all cursor-pointer inline-flex items-center justify-center gap-1.5 whitespace-nowrap active:scale-95 select-none",
-                                        changingCalculationMode && "cursor-wait opacity-70",
-                                        !isDefinitiveMode
-                                            ? "bg-card text-foreground font-semibold border border-border/50"
-                                            : "text-muted-foreground hover:text-foreground"
-                                    )}
-                                >
-                                    <SlidersHorizontal className="w-3.5 h-3.5 shrink-0" />
-                                    <span>Premissas</span>
-                                </button>
-                                <button
-                                    type="button"
-                                    onClick={() => handleCalculationModeChange('preco_definitivo')}
-                                    disabled={changingCalculationMode || !hasDefinitiveCosts}
-                                    aria-pressed={isDefinitiveMode}
-                                    title={!hasDefinitiveCosts ? "Bloqueado: Preencha e salve os custos na aba Preço Definitivo para habilitar esta base de cálculo." : undefined}
-                                    className={cn(
-                                        "h-full px-2.5 text-xs font-medium rounded-md transition-all inline-flex items-center justify-center gap-1.5 whitespace-nowrap active:scale-95 select-none",
-                                        changingCalculationMode && "cursor-wait opacity-70",
-                                        !hasDefinitiveCosts
-                                            ? "opacity-40 cursor-not-allowed text-muted-foreground hover:text-muted-foreground"
-                                            : "cursor-pointer",
-                                        isDefinitiveMode && hasDefinitiveCosts
-                                            ? "bg-emerald-600 text-white font-semibold"
-                                            : !isDefinitiveMode && hasDefinitiveCosts
-                                            ? "text-muted-foreground hover:text-foreground"
-                                            : ""
-                                    )}
-                                >
-                                    <Lock className="w-3.5 h-3.5 shrink-0" />
-                                    <span>Preço Definitivo</span>
-                                </button>
-                            </div>
+                            <SegmentedControl
+                                size="xs"
+                                layoutId="planning-calc-mode"
+                                value={isDefinitiveMode ? 'preco_definitivo' : 'premissas'}
+                                onChange={(val) => handleCalculationModeChange(val)}
+                                disabled={changingCalculationMode}
+                                items={[
+                                    { id: 'premissas', label: 'Premissas', icon: SlidersHorizontal },
+                                    {
+                                        id: 'preco_definitivo',
+                                        icon: Lock,
+                                        disabled: !hasDefinitiveCosts,
+                                        label: (
+                                            <span title={!hasDefinitiveCosts ? "Bloqueado: Preencha e salve os custos na aba Preço Definitivo para habilitar esta base de cálculo." : undefined}>
+                                                Preço Definitivo
+                                            </span>
+                                        ),
+                                    },
+                                ]}
+                            />
                         </div>
                     ) : null
                 }
@@ -893,13 +874,13 @@ function PlanningContent() {
                     "flex items-center justify-between px-3.5 py-2 rounded-lg border text-xs mb-6 transition-all",
                     isDefinitiveMode 
                         ? "bg-emerald-500/10 border-emerald-500/30 text-emerald-900 dark:text-emerald-200" 
-                        : "bg-muted/20 border-border text-muted-foreground"
+                        : "bg-zinc-50/70 dark:bg-zinc-900/40 border-zinc-200/80 dark:border-zinc-800/80 text-zinc-600 dark:text-zinc-400"
                 )}>
                     <div className="flex items-center gap-2">
                         {isDefinitiveMode ? (
                             <>
-                                <div className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-                                <span className="font-bold text-emerald-800 dark:text-emerald-300">
+                                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 shrink-0" />
+                                <span className="font-semibold text-emerald-800 dark:text-emerald-300">
                                     Modo Preço Definitivo Ativo
                                 </span>
                                 <span className="hidden md:inline text-emerald-700/80 dark:text-emerald-400/80 text-[11px]">
@@ -908,28 +889,28 @@ function PlanningContent() {
                             </>
                         ) : (
                             <>
-                                <SlidersHorizontal className="w-3.5 h-3.5 text-muted-foreground" />
-                                <span className="font-semibold text-foreground">
+                                <SlidersHorizontal className="w-3.5 h-3.5 text-zinc-500 dark:text-zinc-400" />
+                                <span className="font-semibold text-zinc-900 dark:text-zinc-100">
                                     Modo Premissas (Simulação)
                                 </span>
-                                <span className="hidden md:inline text-muted-foreground text-[11px]">
+                                <span className="hidden md:inline text-zinc-500 dark:text-zinc-400 text-[11px]">
                                     · Valores estimados conforme premissas e alíquotas padrão da operação.
                                 </span>
                             </>
                         )}
                     </div>
 
-                    <button
+                    <BareButton
                         type="button"
                         onClick={() => handleTabChange(isDefinitiveMode ? 'preco_definitivo' : 'premissas')}
                         className={cn(
-                            "text-[11px] font-semibold hover:underline cursor-pointer flex items-center gap-1 shrink-0 ml-2",
-                            isDefinitiveMode ? "text-emerald-700 dark:text-emerald-400" : "text-primary"
+                            "text-[11px] font-medium hover:underline cursor-pointer flex items-center gap-1 shrink-0 ml-2",
+                            isDefinitiveMode ? "text-emerald-700 dark:text-emerald-400" : "text-zinc-700 dark:text-zinc-300"
                         )}
                     >
                         <span>{isDefinitiveMode ? 'Ver Fechamento Real' : 'Ajustar Premissas'}</span>
                         <ChevronRight className="w-3 h-3" />
-                    </button>
+                    </BareButton>
                 </div>
             )}
 
@@ -942,77 +923,74 @@ function PlanningContent() {
                         {/* ── Left Column (Produtos & Ciclo - expande ocupando a largura disponível) ── */}
                         <div className="flex-1 min-w-0 space-y-6 w-full">
                             
-                            {/* Card A: Pipeline & Cronograma da Operação (Como o Card PROPOSAL da Referência) */}
-                            <div className="bg-card border border-border rounded-lg p-5">
+                            {/* Card A: Pipeline & Cronograma da Operação */}
+                            <div className="card-surface-elevated rounded-xl border border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-[#131316] p-5 shadow-xs">
                                 
                                 <div className="flex items-center justify-between mb-3">
-                                    <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
+                                    <span className="text-xs font-semibold text-zinc-900 dark:text-zinc-100">
                                         Ciclo Operacional & Prazos
                                     </span>
                                     <div className="flex items-center gap-2">
-                                        <span className="text-[11px] text-muted-foreground font-medium">
+                                        <span className="text-[11px] text-zinc-500 dark:text-zinc-400 font-medium font-mono tabular-nums">
                                             {activeOperation?.containers?.length || 1} Container{(activeOperation?.containers?.length || 1) > 1 ? 's' : ''} (40&apos; HC)
                                         </span>
-                                        <span className="text-border text-xs hidden sm:inline">•</span>
-                                        <button
+                                        <span className="text-zinc-300 dark:text-zinc-700 text-xs hidden sm:inline">•</span>
+                                        <BareButton
                                             type="button"
                                             onClick={() => setIsDatesDialogOpen(true)}
-                                            className="inline-flex items-center gap-1 text-[11px] font-medium text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
+                                            className="inline-flex items-center gap-1 text-[11px] font-medium text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-100 transition-colors cursor-pointer"
                                             title="Ajustar datas do cronograma"
                                         >
-                                            <Calendar className="w-3 h-3 text-muted-foreground" />
+                                            <Calendar className="w-3 h-3" />
                                             <span>Ajustar Datas</span>
-                                        </button>
+                                        </BareButton>
                                     </div>
                                 </div>
 
-                                <div className="flex items-center gap-4 text-xs text-muted-foreground">
+                                <div className="flex items-center gap-4 text-xs text-zinc-500 dark:text-zinc-400">
                                     <div className="flex items-center gap-1">
-                                        <Calendar className="w-3.5 h-3.5 text-muted-foreground" />
+                                        <Calendar className="w-3.5 h-3.5" />
                                         <span>Início: {startDateStr}</span>
                                     </div>
-                                    <span className="text-border">•</span>
+                                    <span className="text-zinc-300 dark:text-zinc-700">•</span>
                                     <div className="flex items-center gap-1">
-                                        <Target className="w-3.5 h-3.5 text-muted-foreground" />
+                                        <Target className="w-3.5 h-3.5" />
                                         <span>Previsão Entrega: {targetDateStr}</span>
                                     </div>
                                 </div>
 
-                                <p className="text-xs text-muted-foreground mt-2 leading-relaxed">
+                                <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-2 leading-relaxed">
                                     Acompanhamento de fabricação, inspeção de qualidade, estufagem e desembaraço aduaneiro. Total de {(activeOrder?.items || []).length} SKUs e {totalQty.toLocaleString('pt-BR')} unidades.
                                 </p>
 
-                                {/* Visual Progress Bar Strip (Inspirada na Barra Verde Listrada da Referência) */}
-                                <div className="mt-5 pt-3 border-t border-border">
+                                {/* Clean MoleUI Progress Bar Strip */}
+                                <div className="mt-5 pt-3.5 border-t border-zinc-200/70 dark:border-zinc-800/70">
                                     
                                     <div className="flex items-center justify-between text-xs mb-1.5">
-                                        <span className="font-semibold text-foreground text-[11px]">
+                                        <span className="font-semibold text-zinc-900 dark:text-zinc-100 text-[11px]">
                                             Etapa {statusCfg.stepIndex} de 7: {statusCfg.label}
                                         </span>
-                                        <span className="text-rose-600 dark:text-rose-400 font-semibold text-[11px]">
+                                        <span className="text-rose-600 dark:text-rose-400 font-medium text-[11px]">
                                             {statusCfg.stepIndex <= 3 ? 'Aguardando Estufagem' : statusCfg.stepIndex <= 5 ? 'Em Trânsito Internacional' : 'Liberação Aduaneira'}
                                         </span>
                                     </div>
 
-                                    {/* Striped Progress Bar Container */}
-                                    <div className="h-7 w-full bg-muted/50 rounded-md overflow-hidden p-0.5 border border-border flex items-center relative">
+                                    <div className="h-6 w-full bg-zinc-100 dark:bg-zinc-900 rounded-md overflow-hidden p-0.5 border border-zinc-200/80 dark:border-zinc-800/80 flex items-center relative">
                                         <div 
-                                            className="h-full bg-emerald-500 rounded flex items-center justify-center text-white text-[11px] font-bold px-3 transition-all relative overflow-hidden"
+                                            className="h-full bg-emerald-600 dark:bg-emerald-500 rounded-sm flex items-center justify-center text-white text-[11px] font-medium font-mono tabular-nums px-2.5 transition-all"
                                             style={{ width: `${Math.max(18, progressPct)}%` }}
                                         >
-                                            {/* Striped overlay effect */}
-                                            <div className="absolute inset-0 opacity-20 bg-[linear-gradient(45deg,rgba(255,255,255,0.25)_25%,transparent_25%,transparent_50%,rgba(255,255,255,0.25)_50%,rgba(255,255,255,0.25)_75%,transparent_75%,transparent)] bg-[length:16px_16px]" />
-                                            <span className="relative z-10 truncate">Etapa {statusCfg.stepIndex} de 7</span>
+                                            <span className="truncate">Etapa {statusCfg.stepIndex} de 7</span>
                                         </div>
 
                                         {/* Target End Milestone Marker */}
-                                        <div className="absolute right-3 text-[10px] font-mono font-medium text-muted-foreground">
+                                        <div className="absolute right-3 text-[10px] font-mono tabular-nums font-medium text-zinc-500 dark:text-zinc-400">
                                             {targetDateStr}
                                         </div>
                                     </div>
 
                                     {/* Sub-Legenda & Milestone Nodes */}
-                                    <div className="flex items-center justify-between text-[11px] text-muted-foreground mt-2">
+                                    <div className="flex items-center justify-between text-[11px] text-zinc-500 dark:text-zinc-400 mt-2">
                                         <span>Kick-off · {startDateStr}</span>
                                         <span>Entrega CD · {targetDateStr}</span>
                                     </div>
@@ -1022,53 +1000,57 @@ function PlanningContent() {
 
                             {/* Card B: Produtos & Itens da Carga */}
                             <div className={cn(
-                                "bg-card border rounded-lg overflow-hidden transition-all",
-                                isDefinitiveMode ? "border-emerald-500/30" : "border-border"
+                                "rounded-xl border bg-white dark:bg-[#131316] shadow-xs overflow-hidden transition-all",
+                                isDefinitiveMode ? "border-emerald-500/30" : "border-zinc-200/80 dark:border-zinc-800/80"
                             )}>
                                 
                                 {/* Header */}
                                 <div className={cn(
-                                    "px-4 py-2.5 border-b flex items-center justify-between transition-colors",
-                                    isDefinitiveMode ? "bg-emerald-500/10 border-emerald-500/20" : "bg-muted/20 border-border"
+                                    "px-4 py-3 border-b flex items-center justify-between transition-colors",
+                                    isDefinitiveMode
+                                        ? "bg-emerald-500/10 border-emerald-500/20"
+                                        : "bg-zinc-50/50 dark:bg-zinc-900/30 border-zinc-200/70 dark:border-zinc-800/70"
                                 )}>
                                     <div className="flex items-center gap-2">
-                                        <h3 className="text-xs font-semibold tracking-tight text-foreground font-display">
+                                        <h3 className="text-xs font-semibold tracking-tight text-zinc-900 dark:text-zinc-100">
                                             Produtos & Carga
                                         </h3>
-                                        <span className={cn(
-                                            "text-[10px] font-mono px-1.5 py-0.2 rounded font-medium",
-                                            isDefinitiveMode ? "bg-emerald-500/20 text-emerald-800 dark:text-emerald-300" : "bg-muted text-muted-foreground"
-                                        )}>
+                                        <Badge
+                                            variant={isDefinitiveMode ? "emerald" : "zinc"}
+                                            size="xs"
+                                            className="font-mono tabular-nums"
+                                        >
                                             {(activeOrder?.items || []).length} SKUs · {totalQty.toLocaleString('pt-BR')} un
                                             {isDefinitiveMode && ' · Custos Finais'}
-                                        </span>
+                                        </Badge>
                                     </div>
 
                                     {isDefinitiveMode ? (
-                                        <span 
-                                            className="inline-flex items-center gap-1 text-[10px] text-emerald-700 dark:text-emerald-400 font-medium bg-emerald-500/10 px-2 py-0.5 rounded border border-emerald-500/20"
+                                        <Badge
+                                            variant="emerald"
+                                            size="xs"
                                             title="Carga bloqueada para novas adições no modo Preço Definitivo"
                                         >
-                                            <Lock className="w-3 h-3 text-emerald-600" />
-                                            <span>Carga Fechada</span>
-                                        </span>
+                                            <Lock className="w-2.5 h-2.5 mr-1" />
+                                            Carga Fechada
+                                        </Badge>
                                     ) : (
                                         <div className="flex items-center gap-1.5">
                                             <Button
                                                 variant="ghost"
                                                 size="sm"
                                                 onClick={() => setIsLooseSparePartOpen(true)}
-                                                className="h-8 text-xs text-muted-foreground hover:text-emerald-600 gap-1 px-2 cursor-pointer"
+                                                className="h-7 text-xs text-zinc-600 dark:text-zinc-400 hover:text-emerald-600 dark:hover:text-emerald-400 gap-1 px-2 cursor-pointer"
                                                 title="Adicionar peças de reposição avulsas ao contêiner"
                                             >
-                                                <Wrench className="w-3.5 h-3.5 text-emerald-500" />
+                                                <Wrench className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
                                                 <span>Peças Avulsas</span>
                                             </Button>
                                             <Button
                                                 variant="ghost"
                                                 size="sm"
                                                 onClick={() => setIsAddProductOpen(true)}
-                                                className="h-8 text-xs text-muted-foreground hover:text-foreground gap-1 px-2.5 cursor-pointer"
+                                                className="h-7 text-xs text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-100 gap-1 px-2.5 cursor-pointer"
                                             >
                                                 <Plus className="w-3.5 h-3.5" />
                                                 <span>Adicionar</span>
@@ -1078,7 +1060,7 @@ function PlanningContent() {
                                 </div>
 
                                 {/* Table Rows */}
-                                <div className="divide-y divide-border">
+                                <div className="divide-y divide-zinc-200/70 dark:divide-zinc-800/70">
                                     {(!activeOrder?.items || activeOrder.items.length === 0) ? (
                                         <EmptyState
                                             icon={<Package className="size-6" />}
@@ -1092,7 +1074,7 @@ function PlanningContent() {
                                                         onClick={() => setIsLooseSparePartOpen(true)}
                                                         className="gap-1.5"
                                                     >
-                                                        <Wrench className="size-3.5 text-emerald-600" />
+                                                        <Wrench className="size-3.5 text-emerald-600 dark:text-emerald-400" />
                                                         Peças Avulsas
                                                     </Button>
                                                     <Button
@@ -1112,7 +1094,7 @@ function PlanningContent() {
                                             return (
                                                 <div 
                                                     key={idx}
-                                                    className="p-3.5 hover:bg-muted/20 transition-colors flex items-center gap-3.5 text-xs group"
+                                                    className="p-3.5 hover:bg-zinc-50/70 dark:hover:bg-zinc-900/30 transition-colors flex items-center gap-3.5 text-xs group"
                                                 >
                                                     {/* Thumbnail */}
                                                     <ProductThumbnail
@@ -1124,20 +1106,21 @@ function PlanningContent() {
                                                     {/* Product Info & Margin Chips */}
                                                     <div className="flex-1 min-w-0 pr-2">
                                                         <div className="flex items-center gap-2 mb-0.5">
-                                                            <span className="text-[11px] text-muted-foreground truncate">
+                                                            <span className="text-[11px] text-zinc-500 dark:text-zinc-400 truncate">
                                                                 {item.supplier || 'Fornecedor não informado'}
                                                             </span>
                                                             {item.is_spare_part && (
-                                                                <span className="inline-flex items-center gap-1 px-1.5 py-0.2 rounded text-[10px] font-semibold bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border border-emerald-500/20">
-                                                                    <Wrench className="w-2.5 h-2.5" /> Peças de Reposição
-                                                                </span>
+                                                                <Badge variant="emerald" size="xs">
+                                                                    <Wrench className="w-2.5 h-2.5 mr-1" />
+                                                                    Peças de Reposição
+                                                                </Badge>
                                                             )}
                                                         </div>
-                                                        <div className="font-semibold text-foreground text-xs truncate" title={item.product_name}>
+                                                        <div className="font-semibold text-zinc-900 dark:text-zinc-100 text-xs truncate" title={item.product_name}>
                                                             {item.product_name}
                                                         </div>
                                                         {item.is_spare_part && item.description && (
-                                                            <div className="text-[10px] text-muted-foreground line-clamp-2 mt-0.5 whitespace-pre-line font-mono bg-muted/20 px-1.5 py-0.5 rounded border border-border/40">
+                                                            <div className="text-[10px] text-zinc-500 dark:text-zinc-400 line-clamp-2 mt-0.5 whitespace-pre-line font-mono bg-zinc-50/80 dark:bg-zinc-900/50 px-1.5 py-0.5 rounded border border-zinc-200/70 dark:border-zinc-800/70">
                                                                 {item.description}
                                                             </div>
                                                         )}
@@ -1145,7 +1128,7 @@ function PlanningContent() {
                                                         {/* Margin / Voltage Breakdown */}
                                                         {item.variants && item.variants.length > 0 ? (
                                                             <div className="flex items-center gap-1.5 mt-1 flex-wrap">
-                                                                <span className="text-[10px] text-muted-foreground font-medium">MC s/ Difal:</span>
+                                                                <span className="text-[10px] text-zinc-500 dark:text-zinc-400 font-medium">MC s/ Difal:</span>
                                                                 {[...item.variants].sort((a, b) => (a.voltage || '').localeCompare(b.voltage || '')).map((v, i) => {
                                                                     const marginVal = ((v.margin_no_difal_percent !== undefined && v.margin_no_difal_percent !== null && v.margin_no_difal_percent !== 0)
                                                                         ? v.margin_no_difal_percent
@@ -1162,7 +1145,7 @@ function PlanningContent() {
                                                             </div>
                                                         ) : (item.margin_no_difal_percent !== undefined && item.margin_no_difal_percent !== null) ? (
                                                             <div className="flex items-center gap-1.5 mt-1">
-                                                                <span className="text-[10px] text-muted-foreground font-medium">MC s/ Difal:</span>
+                                                                <span className="text-[10px] text-zinc-500 dark:text-zinc-400 font-medium">MC s/ Difal:</span>
                                                                 <MarginBadge value={(item.margin_no_difal_percent || 0) * 100}>
                                                                     <strong>{((item.margin_no_difal_percent || 0) * 100).toFixed(1)}%</strong>
                                                                 </MarginBadge>
@@ -1172,12 +1155,12 @@ function PlanningContent() {
 
                                                     {/* Unit FOB Price */}
                                                     <div className="text-right shrink-0">
-                                                        <div className="text-[10px] text-muted-foreground mb-0.5">
+                                                        <div className="text-[10px] text-zinc-500 dark:text-zinc-400 mb-0.5">
                                                             {isDefinitiveMode ? 'FOB Real' : 'Preço FOB'}
                                                         </div>
                                                         <div className={cn(
                                                             "font-mono font-semibold tabular-nums",
-                                                            isDefinitiveMode ? "text-emerald-800 dark:text-emerald-300" : "text-foreground"
+                                                            isDefinitiveMode ? "text-emerald-700 dark:text-emerald-300" : "text-zinc-900 dark:text-zinc-100"
                                                         )}>
                                                             ${((item.unit_fob && item.unit_fob > 0) 
                                                                 ? item.unit_fob 
@@ -1188,16 +1171,16 @@ function PlanningContent() {
 
                                                     {/* Quantity */}
                                                     <div className="text-right shrink-0 min-w-[50px]">
-                                                        <div className="text-[10px] text-muted-foreground mb-0.5">Qtd</div>
-                                                        <div className="font-mono font-semibold text-foreground tabular-nums">
+                                                        <div className="text-[10px] text-zinc-500 dark:text-zinc-400 mb-0.5">Qtd</div>
+                                                        <div className="font-mono font-semibold text-zinc-900 dark:text-zinc-100 tabular-nums">
                                                             {item.quantity?.toLocaleString('pt-BR')}
                                                         </div>
                                                     </div>
 
                                                     {/* Volume */}
                                                     <div className="text-right shrink-0 min-w-[60px]">
-                                                        <div className="text-[10px] text-muted-foreground mb-0.5">Volume</div>
-                                                        <div className="font-mono font-semibold text-foreground tabular-nums">
+                                                        <div className="text-[10px] text-zinc-500 dark:text-zinc-400 mb-0.5">Volume</div>
+                                                        <div className="font-mono font-semibold text-zinc-900 dark:text-zinc-100 tabular-nums">
                                                             {((item.total_cbm && item.total_cbm > 0)
                                                                 ? item.total_cbm
                                                                 : (item.carton_length && item.carton_width && item.carton_height && item.quantity
@@ -1211,19 +1194,19 @@ function PlanningContent() {
                                                     <div className="shrink-0 flex items-center">
                                                         <DropdownMenu>
                                                             <DropdownMenuTrigger asChild>
-                                                                <Button variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground hover:text-foreground cursor-pointer">
+                                                                <Button variant="ghost" size="icon" className="h-8 w-8 text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-100 cursor-pointer">
                                                                     <MoreHorizontal className="h-4 w-4" />
                                                                 </Button>
                                                             </DropdownMenuTrigger>
                                                             <DropdownMenuContent align="end" className="text-xs">
                                                                 <DropdownMenuItem onClick={() => { setDetailProduct(item); setIsDetailOpen(true); }}>
-                                                                    <FileText className="w-3.5 h-3.5 mr-2 text-muted-foreground" />
+                                                                    <FileText className="w-3.5 h-3.5 mr-2 text-zinc-500 dark:text-zinc-400" />
                                                                     <span>Detalhamento Técnico</span>
                                                                 </DropdownMenuItem>
 
                                                                 {!item.is_spare_part && !isDefinitiveMode && (
                                                                     <DropdownMenuItem onClick={() => { setSparePartTargetProduct(item); setIsSparePartOpen(true); }} className="cursor-pointer">
-                                                                        <Wrench className="w-3.5 h-3.5 mr-2 text-emerald-600" />
+                                                                        <Wrench className="w-3.5 h-3.5 mr-2 text-emerald-600 dark:text-emerald-400" />
                                                                         <span>Peças de Reposição</span>
                                                                     </DropdownMenuItem>
                                                                 )}
@@ -1231,23 +1214,23 @@ function PlanningContent() {
                                                                 {!isDefinitiveMode ? (
                                                                     <>
                                                                         <DropdownMenuItem onClick={() => { setEditProduct(item); setIsEditProductOpen(true); }}>
-                                                                            <Edit2 className="w-3.5 h-3.5 mr-2 text-muted-foreground" />
+                                                                            <Edit2 className="w-3.5 h-3.5 mr-2 text-zinc-500 dark:text-zinc-400" />
                                                                             <span>Editar Produto</span>
                                                                         </DropdownMenuItem>
                                                                         <DropdownMenuSeparator />
                                                                         <DropdownMenuItem 
+                                                                            variant="destructive"
                                                                             onClick={() => handleDeleteProduct(item.product_name || '')}
-                                                                            className="text-rose-600 dark:text-rose-400 focus:text-rose-600 cursor-pointer"
                                                                         >
-                                                                            <Trash2 className="w-3.5 h-3.5 mr-2" />
+                                                                            <Trash2 className="size-3.5" />
                                                                             <span>Excluir</span>
                                                                         </DropdownMenuItem>
                                                                     </>
                                                                 ) : (
                                                                     <>
                                                                         <DropdownMenuSeparator />
-                                                                        <div className="px-2 py-1.5 text-[10px] text-muted-foreground flex items-center gap-1.5 bg-muted/40 rounded">
-                                                                            <Lock className="w-3 h-3 text-emerald-600 shrink-0" />
+                                                                        <div className="px-2 py-1.5 text-[10px] text-zinc-500 dark:text-zinc-400 flex items-center gap-1.5 bg-zinc-50 dark:bg-zinc-900 rounded">
+                                                                            <Lock className="w-3 h-3 text-emerald-600 dark:text-emerald-400 shrink-0" />
                                                                             <span>Edição bloqueada no Preço Definitivo</span>
                                                                         </div>
                                                                     </>
@@ -1268,9 +1251,9 @@ function PlanningContent() {
                         <div className="w-full lg:w-[380px] shrink-0 flex flex-col lg:sticky lg:top-4">
                             
                             {/* Card: Notas & Diário de Bordo da Operação */}
-                            {(activeOperation?.id || operationId) && (
+                            {activeOpId && (
                                 <OperationNotesSidebar 
-                                    operationId={activeOperation?.id || Number(operationId)} 
+                                    operationId={activeOpId} 
                                     className="w-full h-[660px] max-h-[calc(100vh-80px)]"
                                 />
                             )}
@@ -1281,10 +1264,10 @@ function PlanningContent() {
                 )}
 
                 {/* ── Sub-Views (Premissas, Preço Definitivo, Financeiro, Arquivos, Notas) ── */}
-                {currentTab !== 'overview' && currentTab !== 'produtos' && operationId && (
-                    <div className="bg-card border border-border rounded-lg p-6">
+                {currentTab !== 'overview' && currentTab !== 'produtos' && activeOpId && (
+                    <div className="card-surface-elevated rounded-xl border border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-[#131316] p-6 shadow-xs">
                         <OperationDetail 
-                            operationId={Number(operationId)} 
+                            operationId={activeOpId} 
                             initialTab={currentTab} 
                         />
                     </div>

@@ -31,14 +31,14 @@ export function BulkActionBar({
                     transition={{ type: "spring", stiffness: 450, damping: 30 }}
                     className="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 pointer-events-auto"
                 >
-                    <div className="bg-zinc-900 text-white dark:bg-zinc-950 px-4 py-2 rounded-2xl shadow-2xl flex items-center gap-3.5 border border-zinc-800 select-none">
+                    <div className="bg-[#18181b] text-white px-4 py-2 rounded-2xl shadow-2xl flex items-center gap-3.5 border border-zinc-800 select-none">
                         <div className="flex items-center gap-2 pl-1">
                             <motion.div
                                 key={selectedCount}
                                 initial={{ scale: 0.6 }}
                                 animate={{ scale: 1 }}
                                 transition={{ type: "spring", stiffness: 600, damping: 25 }}
-                                className="bg-white/15 text-white px-2 py-0.5 rounded-full font-mono text-[11px] font-bold border border-white/10"
+                                className="bg-white/15 text-white px-2 py-0.5 rounded-full font-mono tabular-nums text-[11px] font-bold border border-white/10"
                             >
                                 {selectedCount}
                             </motion.div>
@@ -52,7 +52,7 @@ export function BulkActionBar({
                                 <Button
                                     size="sm"
                                     onClick={onPay}
-                                    className="px-3 bg-emerald-600 hover:bg-emerald-500 text-white gap-1.5 font-semibold text-xs rounded-lg transition-all cursor-pointer"
+                                    className="px-3 bg-indigo-500 hover:bg-indigo-400 text-white gap-1.5 font-semibold text-xs rounded-lg transition-colors cursor-pointer"
                                 >
                                     <CheckCircle className="w-3.5 h-3.5" />
                                     <span>Pagar</span>

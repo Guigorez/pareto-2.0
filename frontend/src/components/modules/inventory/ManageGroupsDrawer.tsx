@@ -5,9 +5,11 @@ import { FolderTree, Settings2, Plus, X, Trash2, Star, ChevronLeft, Pencil } fro
 import { useProductGroups, useCreateProductGroup, useProductGroupItems, useUpdateProductGroup, useUpdateProductGroupItem, useDeleteProductGroupItem, useAddProductGroupItem, useProductProfileCatalog, useDeleteProductGroup } from '@/hooks/use-product-profile'
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
-import { Button } from '@/components/ui/button'
+import { BareButton, Button } from "@/components/ui/button"
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { Badge } from '@/components/ui/badge'
+import { EmptyState } from '@/components/ui/empty-state'
 import { toast } from 'sonner'
 
 interface Props {
@@ -122,23 +124,23 @@ export function ManageGroupsDrawer({ open, onOpenChange }: Props) {
     return (
         <div className={`fixed inset-0 z-50 flex justify-end transition-all duration-300 ${open ? 'visible' : 'invisible'}`}>
             <div 
-                className={`absolute inset-0 bg-background/80 transition-opacity duration-300 ${open ? 'opacity-100' : 'opacity-0'}`}
+                className={`absolute inset-0 bg-black/50 backdrop-blur-[2px] transition-opacity duration-300 ${open ? 'opacity-100' : 'opacity-0'}`}
                 onClick={() => onOpenChange(false)}
             />
             
-            <div className={`relative w-[450px] max-w-full bg-card border-l border-border h-dvh max-h-dvh shadow-2xl flex flex-col transition-transform duration-300 text-card-foreground ${open ? 'translate-x-0' : 'translate-x-full'}`}>
-                <div className="shrink-0 px-4 sm:px-6 py-4 border-b border-border flex items-center justify-between bg-muted/20">
+            <div className={`relative w-[450px] max-w-full bg-white dark:bg-[#131316] border-l border-zinc-200/80 dark:border-zinc-800/80 h-dvh max-h-dvh shadow-2xl flex flex-col transition-transform duration-300 text-foreground ${open ? 'translate-x-0' : 'translate-x-full'}`}>
+                <div className="shrink-0 px-4 sm:px-6 py-4 border-b border-zinc-200/80 dark:border-zinc-800/80 flex items-center justify-between bg-zinc-50/50 dark:bg-zinc-900/30">
                     {selectedGroupId ? (
                         <div className="flex items-center gap-3 flex-1 min-w-0 pr-4">
-                            <button onClick={() => { setIsEditingName(false); setSelectedGroupId(null) }} className="size-11 sm:size-8 flex items-center justify-center rounded-md hover:bg-muted text-muted-foreground hover:text-foreground transition-colors shrink-0 cursor-pointer">
+                            <BareButton onClick={() => { setIsEditingName(false); setSelectedGroupId(null) }} className="size-11 sm:size-8 flex items-center justify-center rounded-md hover:bg-muted text-muted-foreground hover:text-foreground transition-colors shrink-0 cursor-pointer">
                                 <ChevronLeft className="w-5 h-5" />
-                            </button>
+                            </BareButton>
                             {isEditingName ? (
                                 <div className="flex items-center gap-2 flex-1 min-w-0">
                                     <Input 
                                         value={editName}
                                         onChange={e => setEditName(e.target.value)}
-                                        className="h-8 text-xs bg-card"
+                                        className="h-8 text-xs bg-white dark:bg-[#18181b]"
                                         autoFocus
                                         onKeyDown={(e) => {
                                             if (e.key === 'Enter') handleSaveName()
@@ -150,29 +152,29 @@ export function ManageGroupsDrawer({ open, onOpenChange }: Props) {
                             ) : (
                                 <div className="flex items-center justify-between flex-1 min-w-0">
                                     <div className="min-w-0">
-                                        <h2 className="text-sm font-semibold font-display text-foreground truncate" title={selectedGroup?.name}>{selectedGroup?.name}</h2>
+                                        <h2 className="text-sm font-semibold text-foreground truncate" title={selectedGroup?.name}>{selectedGroup?.name}</h2>
                                         <p className="text-xs text-muted-foreground">Detalhes do grupo</p>
                                     </div>
                                     <div className="flex items-center gap-1 shrink-0 ml-2">
-                                        <button onClick={() => { setIsEditingName(true); setEditName(selectedGroup?.name || '') }} className="size-8 flex items-center justify-center rounded-md hover:bg-muted text-muted-foreground hover:text-foreground transition-colors cursor-pointer">
+                                        <BareButton onClick={() => { setIsEditingName(true); setEditName(selectedGroup?.name || '') }} className="size-8 flex items-center justify-center rounded-md hover:bg-muted text-muted-foreground hover:text-foreground transition-colors cursor-pointer">
                                             <Pencil className="w-3.5 h-3.5" />
-                                        </button>
-                                        <button onClick={handleDeleteGroup} disabled={deleteGroupMutation.isPending} className="size-8 flex items-center justify-center rounded-md hover:bg-rose-500/10 text-muted-foreground hover:text-rose-600 dark:hover:text-rose-400 transition-colors cursor-pointer">
+                                        </BareButton>
+                                        <BareButton onClick={handleDeleteGroup} disabled={deleteGroupMutation.isPending} className="size-8 flex items-center justify-center rounded-md hover:bg-rose-500/10 text-muted-foreground hover:text-rose-600 dark:hover:text-rose-400 transition-colors cursor-pointer">
                                             <Trash2 className="w-3.5 h-3.5" />
-                                        </button>
+                                        </BareButton>
                                     </div>
                                 </div>
                             )}
                         </div>
                     ) : (
                         <div>
-                            <h2 className="text-sm font-semibold font-display text-foreground">Grupos Comerciais</h2>
+                            <h2 className="text-sm font-semibold text-foreground">Grupos Comerciais</h2>
                             <p className="text-xs text-muted-foreground">Gerencie agrupamentos de SKUs</p>
                         </div>
                     )}
-                    <button aria-label="Fechar grupos" onClick={() => onOpenChange(false)} className="size-8 flex items-center justify-center rounded-md hover:bg-muted text-muted-foreground hover:text-foreground transition-colors cursor-pointer">
+                    <BareButton aria-label="Fechar grupos" onClick={() => onOpenChange(false)} className="size-8 flex items-center justify-center rounded-md hover:bg-muted text-muted-foreground hover:text-foreground transition-colors cursor-pointer">
                         <X className="w-4 h-4" />
-                    </button>
+                    </BareButton>
                 </div>
                 
                 <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-4 sm:px-6 sm:py-5 space-y-4">
@@ -183,9 +185,9 @@ export function ManageGroupsDrawer({ open, onOpenChange }: Props) {
                                     placeholder="Nome do novo grupo" 
                                     value={newGroupName} 
                                     onChange={(e) => setNewGroupName(e.target.value)}
-                                    className="flex-1 h-8 text-xs bg-card"
+                                    className="flex-1 h-8 text-xs bg-white dark:bg-[#18181b]"
                                 />
-                                <Button size="sm" onClick={handleCreateGroup} disabled={createGroupMutation.isPending || !newGroupName.trim()} className="h-8 px-3 text-xs">
+                                <Button size="sm" onClick={handleCreateGroup} disabled={createGroupMutation.isPending || !newGroupName.trim()} className="h-8 px-3 text-xs cursor-pointer">
                                     <Plus className="w-3.5 h-3.5 mr-1" /> Criar
                                 </Button>
                             </div>
@@ -194,11 +196,11 @@ export function ManageGroupsDrawer({ open, onOpenChange }: Props) {
                                 {groups?.map(g => (
                                     <div 
                                         key={g.id} 
-                                        className="flex items-center justify-between p-3.5 rounded-lg border border-border hover:border-primary/40 transition-colors cursor-pointer group bg-card"
+                                        className="card-surface-elevated flex items-center justify-between p-3.5 rounded-xl border border-zinc-200/80 dark:border-zinc-800/80 hover:border-indigo-500/40 transition-colors cursor-pointer group bg-zinc-50/50 dark:bg-[#18181b]"
                                         onClick={() => { setIsEditingName(false); setSelectedGroupId(g.id) }}
                                     >
                                         <div className="flex items-center gap-3">
-                                            <div className="w-9 h-9 bg-muted/40 rounded-lg flex items-center justify-center shrink-0 border border-border">
+                                            <div className="w-9 h-9 bg-white dark:bg-[#131316] rounded-lg flex items-center justify-center shrink-0 border border-zinc-200/80 dark:border-zinc-800/80">
                                                 <FolderTree className="w-4 h-4 text-muted-foreground" />
                                             </div>
                                             <div>
@@ -206,32 +208,37 @@ export function ManageGroupsDrawer({ open, onOpenChange }: Props) {
                                                 <div className="text-[11px] text-muted-foreground mt-0.5">{g.allocation_rule === 'equal_split' ? 'Divisão igual' : g.allocation_rule}</div>
                                             </div>
                                         </div>
-                                        <button className="p-1.5 text-muted-foreground hover:bg-muted rounded-md opacity-0 group-hover:opacity-100 transition-all hover:text-foreground cursor-pointer">
+                                        <BareButton className="p-1.5 text-muted-foreground hover:bg-muted rounded-md opacity-0 group-hover:opacity-100 transition-all hover:text-foreground cursor-pointer">
                                             <Settings2 className="w-4 h-4" />
-                                        </button>
+                                        </BareButton>
                                     </div>
                                 ))}
                                 {!groups?.length && (
-                                    <p className="text-center text-xs text-muted-foreground pt-8 font-mono">Nenhum grupo cadastrado.</p>
+                                    <EmptyState
+                                        size="compact"
+                                        icon={<FolderTree className="h-4 w-4" />}
+                                        title="Nenhum grupo cadastrado"
+                                        description="Crie seu primeiro grupo comercial acima."
+                                    />
                                 )}
                             </div>
                         </>
                     ) : (
                         <div className="space-y-6 animate-in slide-in-from-right-4 duration-300">
-                            <div className="bg-muted/20 p-4 rounded-lg border border-border">
-                                <Label className="text-xs font-semibold text-muted-foreground mb-2 block uppercase tracking-wider">ID Produto Shopee (Ads)</Label>
+                            <div className="card-surface-elevated bg-zinc-50/50 dark:bg-[#18181b] p-4 rounded-xl border border-zinc-200/80 dark:border-zinc-800/80">
+                                <Label className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400 mb-2 block">ID Produto Shopee (Ads)</Label>
                                 <div className="flex gap-2">
                                     <Input
                                         id={`shopee-id-${selectedGroupId}`}
                                         key={`shopee-id-${selectedGroupId}`}
                                         placeholder="Ex: 22598098387"
                                         defaultValue={selectedGroup?.shopee_product_id || ''}
-                                        className="h-8 text-xs bg-card"
+                                        className="h-8 text-xs bg-white dark:bg-[#131316] font-mono"
                                     />
                                     <Button 
                                         variant="outline" 
                                         size="sm" 
-                                        className="h-8 text-xs"
+                                        className="h-8 text-xs cursor-pointer"
                                         onClick={() => {
                                             const val = (document.getElementById(`shopee-id-${selectedGroupId}`) as HTMLInputElement)?.value
                                             updateGroupMutation.mutate({
@@ -250,10 +257,10 @@ export function ManageGroupsDrawer({ open, onOpenChange }: Props) {
 
                             <div>
                                 <div className="flex items-center justify-between mb-3">
-                                    <h3 className="font-semibold text-xs text-foreground uppercase tracking-wider">SKUs Vinculados</h3>
+                                    <h3 className="font-semibold text-xs text-foreground">SKUs vinculados</h3>
                                     <Popover open={groupSearchOpen} onOpenChange={setGroupSearchOpen}>
                                         <PopoverTrigger asChild>
-                                            <Button variant="outline" size="sm" className="h-8 text-xs gap-1">
+                                            <Button variant="outline" size="sm" className="h-8 text-xs gap-1 cursor-pointer">
                                                 <Plus className="h-3 w-3" />
                                                 Vincular SKU
                                             </Button>
@@ -283,23 +290,23 @@ export function ManageGroupsDrawer({ open, onOpenChange }: Props) {
                                     {selectedGroupItems.map((item) => {
                                         const product = catalog.find((catalogItem) => catalogItem.product_sku === item.product_sku)
                                         return (
-                                            <div key={item.id} className="flex flex-col gap-2.5 p-3.5 rounded-lg border border-border bg-card">
+                                            <div key={item.id} className="card-surface-elevated flex flex-col gap-2.5 p-3.5 rounded-xl border border-zinc-200/80 dark:border-zinc-800/80 bg-zinc-50/50 dark:bg-[#18181b]">
                                                 <div className="min-w-0">
                                                     <div className="text-xs font-semibold text-foreground">{product?.display_name || product?.erp_name || item.product_sku}</div>
                                                     <div className="mt-0.5 font-mono text-[11px] text-muted-foreground">{item.product_sku}</div>
                                                 </div>
-                                                <div className="flex items-center gap-2 pt-2 border-t border-border">
+                                                <div className="flex items-center gap-2 pt-2 border-t border-zinc-200/80 dark:border-zinc-800/80">
                                                     {item.is_primary ? (
-                                                        <span className="inline-flex items-center gap-1 rounded-md bg-amber-500/10 border border-amber-500/25 px-2 py-0.5 text-[11px] font-bold text-amber-700 dark:text-amber-400">
+                                                        <Badge variant="amber" size="xs" className="gap-1">
                                                             <Star className="h-3 w-3 fill-current" />
                                                             Principal
-                                                        </span>
+                                                        </Badge>
                                                     ) : (
-                                                        <Button variant="ghost" size="sm" className="h-7 text-xs text-muted-foreground hover:text-foreground" onClick={() => handleSetPrimary(item.id)} disabled={updateGroupItemMutation.isPending}>
+                                                        <Button variant="ghost" size="sm" className="h-7 text-xs text-muted-foreground hover:text-foreground cursor-pointer" onClick={() => handleSetPrimary(item.id)} disabled={updateGroupItemMutation.isPending}>
                                                             Tornar principal
                                                         </Button>
                                                     )}
-                                                    <Button variant="outline" size="sm" className="h-7 w-7 p-0 ml-auto border-border text-muted-foreground hover:text-rose-500 hover:border-rose-500/30 hover:bg-rose-500/10" onClick={() => handleRemoveItem(item.id)} disabled={deleteGroupItemMutation.isPending}>
+                                                    <Button variant="outline" size="sm" className="h-7 w-7 p-0 ml-auto text-muted-foreground hover:text-rose-600 dark:hover:text-rose-400 hover:border-rose-500/30 hover:bg-rose-500/10 cursor-pointer" onClick={() => handleRemoveItem(item.id)} disabled={deleteGroupItemMutation.isPending}>
                                                         <Trash2 className="h-3.5 w-3.5" />
                                                     </Button>
                                                 </div>
@@ -307,9 +314,11 @@ export function ManageGroupsDrawer({ open, onOpenChange }: Props) {
                                         )
                                     })}
                                     {selectedGroupItems.length === 0 && (
-                                        <div className="py-8 text-center text-xs text-muted-foreground bg-muted/20 rounded-lg border border-dashed border-border font-mono">
-                                            Nenhum SKU vinculado a este grupo.
-                                        </div>
+                                        <EmptyState
+                                            size="compact"
+                                            title="Nenhum SKU vinculado"
+                                            description="Use o botão acima para vincular SKUs a este grupo."
+                                        />
                                     )}
                                 </div>
                             </div>

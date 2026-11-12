@@ -1,8 +1,9 @@
 "use client";
 
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import React, { useState, useMemo } from "react";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { BareButton, Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
   DropdownMenu,
@@ -22,16 +23,12 @@ import {
   ChevronRight,
   History,
   MoreHorizontal,
-  Package,
   Plus,
   RotateCcw,
-  Search,
-  Sparkles,
   Trash2,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { ManageDecisionsModal } from "@/components/modules/sales/ManageDecisionsModal";
-import { AiDecisionSuggestionsModal } from "@/components/modules/marketing/AiDecisionSuggestionsModal";
 import { useDecisionTags } from "@/hooks/use-decision-tags";
 import { DecisionTagSelector } from "@/components/modules/sales/DecisionTagSelector";
 import { ProductThumbnail } from "@/components/ui/product-thumbnail";
@@ -129,7 +126,6 @@ export default function AdsTableAstryx({
   const [filters, setFilters] = useState<Record<string, any>>({});
   const [isPlanMenuOpen, setIsPlanMenuOpen] = useState(false);
   const [isDecisionsModalOpen, setIsDecisionsModalOpen] = useState(false);
-  const [isAiModalOpen, setIsAiModalOpen] = useState(false);
 
   // Sorting, pagination & selection state
   const [sortField, setSortField] = useState<AdsSortField | null>(null);
@@ -276,12 +272,12 @@ export default function AdsTableAstryx({
   };
 
   return (
-    <div className="bg-card border border-border rounded-lg overflow-hidden">
+    <div className="card-surface-elevated overflow-hidden rounded-xl border border-border bg-card shadow-xs">
       {/* Top Toolbar */}
-      <div data-slot="table-toolbar" className="px-5 py-4 border-b border-border flex flex-wrap items-center justify-between gap-3.5 bg-card">
+      <div data-slot="table-toolbar" className="flex flex-wrap items-center justify-between gap-3 border-b border-border bg-muted/20 px-4 py-3">
         {/* Left: Search input & Week Dropdown */}
-        <div className="flex flex-wrap items-center gap-3">
-          <div className="w-64 sm:w-80">
+        <div className="flex min-w-0 flex-wrap items-center gap-2.5">
+          <div className="w-full sm:w-72">
             <Input
               size="sm"
               placeholder="Filtrar campanhas ou produtos..."
@@ -290,7 +286,7 @@ export default function AdsTableAstryx({
                 setFilters((prev) => ({ ...prev, product: e.target.value }));
                 setCurrentPage(1);
               }}
-              className="h-8 px-3 text-xs bg-card border border-border rounded-lg placeholder:text-muted-foreground text-foreground w-full"
+              className="h-9 w-full rounded-lg border-border bg-background px-3 text-xs text-foreground placeholder:text-muted-foreground"
             />
           </div>
 
@@ -343,10 +339,10 @@ export default function AdsTableAstryx({
                       variant="outline"
                       size="sm"
                       className={cn(
-                        "h-8 gap-2 px-2.5 text-xs font-medium border rounded-lg cursor-pointer transition-colors shrink-0",
+                        "h-8 gap-2 px-2.5 text-xs font-medium cursor-pointer shrink-0",
                         isCurrentWeekSelected
-                          ? "bg-card border-border text-foreground hover:bg-muted/40"
-                          : "bg-amber-500/10 border-amber-500/25 text-amber-900 dark:text-amber-200 hover:bg-amber-500/15"
+                          ? "bg-white dark:bg-[#18181b] border-zinc-200/80 dark:border-zinc-800/80 text-foreground hover:bg-zinc-50 dark:hover:bg-zinc-800/60"
+                          : "bg-amber-500/10 border-amber-500/25 text-amber-800 dark:text-amber-300 hover:bg-amber-500/15"
                       )}
                     >
                       <Calendar className="w-3.5 h-3.5 text-muted-foreground shrink-0" />
@@ -354,34 +350,33 @@ export default function AdsTableAstryx({
                         {`${currentMonday.toLocaleDateString("pt-BR")} – ${weekEnd.toLocaleDateString("pt-BR")}`}
                       </span>
                       {isCurrentWeekSelected ? (
-                        <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[10px] font-medium bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
-                          <span className="size-1.5 rounded-full bg-emerald-500 animate-pulse" />
+                        <Badge variant="emerald" size="xs" dot>
                           Atual
-                        </span>
+                        </Badge>
                       ) : (
-                        <span className="inline-flex items-center px-1.5 py-0.5 rounded-full text-[10px] font-medium bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-500/25">
+                        <Badge variant="amber" size="xs">
                           Histórico
-                        </span>
+                        </Badge>
                       )}
                       <ChevronDown className="w-3.5 h-3.5 text-muted-foreground/80 shrink-0" />
                     </Button>
                   </DropdownMenuTrigger>
 
                   <DropdownMenuContent align="start" className="w-[310px] p-1.5">
-                    <DropdownMenuActionHeader className="px-2 py-1.5 text-[11px] font-semibold tracking-wider uppercase text-muted-foreground flex items-center justify-between border-b border-border mb-1">
+                    <DropdownMenuActionHeader className="px-2 py-1.5 text-[11px] font-medium text-zinc-500 dark:text-zinc-400 flex items-center justify-between border-b border-zinc-200/80 dark:border-zinc-800/80 mb-1">
                       <span className="flex items-center gap-1.5">
-                        <Calendar className="w-3.5 h-3.5 text-primary" />
-                        Período de Análise
+                        <Calendar className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400" />
+                        Período de análise
                       </span>
                       {!isCurrentWeekSelected && (
-                        <button
+                        <BareButton
                           type="button"
                           onClick={() => onSelectWeek && onSelectWeek(todayMonday)}
-                          className="flex items-center gap-1 text-[11px] font-medium text-primary hover:underline cursor-pointer normal-case tracking-normal"
+                          className="flex items-center gap-1 text-[11px] font-medium text-indigo-600 dark:text-indigo-400 hover:underline cursor-pointer"
                         >
                           <RotateCcw className="w-3 h-3" />
                           Ir para Atual
-                        </button>
+                        </BareButton>
                       )}
                     </DropdownMenuActionHeader>
 
@@ -405,16 +400,9 @@ export default function AdsTableAstryx({
                             </span>
 
                             <div className="flex items-center gap-2 shrink-0">
-                              <span
-                                className={cn(
-                                  "inline-flex items-center justify-center text-[10px] font-sans font-medium px-1.5 py-0.5 rounded",
-                                  isCurrent
-                                    ? "bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border border-emerald-500/20"
-                                    : "bg-muted text-muted-foreground border border-border"
-                                )}
-                              >
+                              <Badge variant={isCurrent ? "success" : "secondary"} size="xs">
                                 {label}
-                              </span>
+                              </Badge>
                             </div>
                           </DropdownMenuItem>
                         );
@@ -480,21 +468,12 @@ export default function AdsTableAstryx({
         </div>
 
         {/* Right Actions */}
-        <div className="flex items-center gap-2">
-          <Button
-            size="sm"
-            variant="outline"
-            onClick={() => setIsAiModalOpen(true)}
-            className="h-8 gap-1.5 px-3 text-xs font-semibold bg-primary/10 hover:bg-primary/20 text-primary border border-primary/20 rounded-lg cursor-pointer"
-          >
-            <Sparkles className="w-3.5 h-3.5 text-primary" />
-            Análise
-          </Button>
+        <div className="flex flex-wrap items-center gap-2">
           <Button
             size="sm"
             variant="outline"
             onClick={() => setIsDecisionsModalOpen(true)}
-            className="h-8 gap-1.5 px-3 text-xs font-medium bg-card border border-border text-foreground hover:bg-muted/40 rounded-lg cursor-pointer"
+            className="cursor-pointer"
           >
             Ação
           </Button>
@@ -502,7 +481,7 @@ export default function AdsTableAstryx({
             size="sm"
             variant="outline"
             onClick={onImportCsv}
-            className="h-8 gap-1.5 px-3 text-xs font-medium bg-card border border-border text-foreground hover:bg-muted/40 rounded-lg cursor-pointer"
+            className="cursor-pointer"
           >
             Importar
           </Button>
@@ -510,148 +489,145 @@ export default function AdsTableAstryx({
             size="sm"
             variant="outline"
             onClick={onExportExcel}
-            className="h-8 gap-1.5 px-3 text-xs font-medium bg-card border border-border text-foreground hover:bg-muted/40 rounded-lg cursor-pointer"
+            className="cursor-pointer"
           >
             Exportar
           </Button>
 
-          <div className="relative">
-            <div className="flex items-center">
-              <Button
-                size="sm"
-                onClick={onNewPlan}
-                className="h-8 gap-1.5 px-3 text-xs font-semibold bg-foreground text-background hover:bg-foreground/90 rounded-lg cursor-pointer"
-              >
-                <Plus className="w-3.5 h-3.5" />
-                Novo Planejamento
-              </Button>
-            </div>
-          </div>
+          <Button
+            size="sm"
+            variant="default"
+            onClick={onNewPlan}
+            className="gap-1.5 cursor-pointer"
+          >
+            <Plus className="w-3.5 h-3.5" />
+            Novo Planejamento
+          </Button>
         </div>
       </div>
 
       {/* Main Table */}
       <div className="w-full overflow-x-auto">
-        <table className="w-full text-left border-collapse text-xs">
-          <thead>
-            <tr className="border-b border-border text-muted-foreground font-medium bg-card">
-              <th
-                className="px-4 py-3 cursor-pointer select-none hover:text-foreground transition-colors min-w-[240px]"
+        <Table className="w-full min-w-[1076px] border-collapse text-left text-xs [&_th:not(:last-child)]:border-r [&_th:not(:last-child)]:border-border/70 [&_td:not(:last-child)]:border-r [&_td:not(:last-child)]:border-border/50">
+          <TableHeader>
+            <TableRow className="border-b border-border bg-muted/30 text-[11px] font-medium text-muted-foreground">
+              <TableHead
+                className="min-w-[240px] cursor-pointer select-none px-3 py-3.5 text-left transition-colors hover:text-foreground"
                 onClick={() => handleSort("product")}
               >
                 <div className="flex items-center gap-1">
                   <span>Produto / SKU</span>
                   <SortArrow active={sortField === "product"} direction={sortDirection} />
                 </div>
-              </th>
-              <th
-                className="px-4 py-3 cursor-pointer select-none hover:text-foreground transition-colors text-center w-[120px] whitespace-nowrap"
+              </TableHead>
+              <TableHead
+                className="w-[76px] cursor-pointer select-none whitespace-nowrap px-2 py-3.5 text-left transition-colors hover:text-foreground"
                 onClick={() => handleSort("decision")}
               >
-                <div className="flex items-center justify-center gap-1">
+                <div className="flex items-center justify-start gap-1">
                   <span>Ação</span>
                   <SortArrow active={sortField === "decision"} direction={sortDirection} />
                 </div>
-              </th>
-              <th
-                className="px-4 py-3 cursor-pointer select-none hover:text-foreground transition-colors text-center w-[140px] whitespace-nowrap"
+              </TableHead>
+              <TableHead
+                className="w-[130px] cursor-pointer select-none whitespace-nowrap px-2 py-3.5 text-left transition-colors hover:text-foreground"
                 onClick={() => handleSort("category")}
               >
-                <div className="flex items-center justify-center gap-1">
+                <div className="flex items-center justify-start gap-1">
                   <span>Campanha</span>
                   <SortArrow active={sortField === "category"} direction={sortDirection} />
                 </div>
-              </th>
-              <th
-                className="px-4 py-3 cursor-pointer select-none hover:text-foreground transition-colors text-right w-[110px] whitespace-nowrap"
+              </TableHead>
+              <TableHead
+                className="w-[100px] cursor-pointer select-none whitespace-nowrap px-2 py-3.5 text-left transition-colors hover:text-foreground"
                 onClick={() => handleSort("budget")}
               >
-                <div className="flex items-center justify-end gap-1">
+                <div className="flex items-center justify-start gap-1">
                   <span>Orçamento</span>
                   <SortArrow active={sortField === "budget"} direction={sortDirection} />
                 </div>
-              </th>
-              <th
-                className="px-4 py-3 cursor-pointer select-none hover:text-foreground transition-colors text-right w-[110px] whitespace-nowrap"
+              </TableHead>
+              <TableHead
+                className="w-[100px] cursor-pointer select-none whitespace-nowrap px-2 py-3.5 text-left transition-colors hover:text-foreground"
                 onClick={() => handleSort("spent")}
               >
-                <div className="flex items-center justify-end gap-1">
+                <div className="flex items-center justify-start gap-1">
                   <span>Gasto Ads</span>
                   <SortArrow active={sortField === "spent"} direction={sortDirection} />
                 </div>
-              </th>
-              <th
-                className="px-4 py-3 cursor-pointer select-none hover:text-foreground transition-colors text-right w-[110px] whitespace-nowrap"
+              </TableHead>
+              <TableHead
+                className="w-[100px] cursor-pointer select-none whitespace-nowrap px-2 py-3.5 text-left transition-colors hover:text-foreground"
                 onClick={() => handleSort("ads")}
               >
-                <div className="flex items-center justify-end gap-1">
+                <div className="flex items-center justify-start gap-1">
                   <span>Pedidos Ads</span>
                   <SortArrow active={sortField === "ads"} direction={sortDirection} />
                 </div>
-              </th>
-              <th
-                className="px-4 py-3 cursor-pointer select-none hover:text-foreground transition-colors text-right w-[100px] whitespace-nowrap"
+              </TableHead>
+              <TableHead
+                className="w-[90px] cursor-pointer select-none whitespace-nowrap px-2 py-3.5 text-left transition-colors hover:text-foreground"
                 onClick={() => handleSort("total")}
               >
-                <div className="flex items-center justify-end gap-1">
+                <div className="flex items-center justify-start gap-1">
                   <span>Total Ped.</span>
                   <SortArrow active={sortField === "total"} direction={sortDirection} />
                 </div>
-              </th>
-              <th
-                className="px-4 py-3 cursor-pointer select-none hover:text-foreground transition-colors text-center w-[110px] whitespace-nowrap"
+              </TableHead>
+              <TableHead
+                className="w-[100px] cursor-pointer select-none whitespace-nowrap px-2 py-3.5 text-left transition-colors hover:text-foreground"
                 onClick={() => handleSort("acos_week")}
               >
-                <div className="flex items-center justify-center gap-1">
+                <div className="flex items-center justify-start gap-1">
                   <span>ACOS Médio</span>
                   <SortArrow active={sortField === "acos_week"} direction={sortDirection} />
                 </div>
-              </th>
-              <th
-                className="px-4 py-3 cursor-pointer select-none hover:text-foreground transition-colors text-center w-[110px] whitespace-nowrap"
+              </TableHead>
+              <TableHead
+                className="w-[100px] cursor-pointer select-none whitespace-nowrap px-2 py-3.5 text-left transition-colors hover:text-foreground"
                 onClick={() => handleSort("tacos_week")}
               >
-                <div className="flex items-center justify-center gap-1">
+                <div className="flex items-center justify-start gap-1">
                   <span>TACOS Médio</span>
                   <SortArrow active={sortField === "tacos_week"} direction={sortDirection} />
                 </div>
-              </th>
-              <th className="px-4 py-3 w-12 text-center"></th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-border">
+              </TableHead>
+              <TableHead className="w-10 px-2 py-3.5 text-left"></TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody className="divide-y divide-border/70">
             {paginatedRows.map((item, idx) => {
               if (item.isDailyRowContainer && renderExpandedRow) {
                 return (
-                  <tr key={item.id || idx}>
-                    <td colSpan={10} className="p-0">
+                  <TableRow key={item.id || idx}>
+                    <TableCell colSpan={10} className="border-r-0 p-0">
                       {renderExpandedRow(item)}
-                    </td>
-                  </tr>
+                    </TableCell>
+                  </TableRow>
                 );
               }
 
               const isSelected = selectedRows.includes(item.id);
 
               return (
-                <tr
+                <TableRow
                   key={item.id}
                   className={cn(
-                    "transition-colors hover:bg-muted/40 group",
-                    isSelected && "bg-muted/30",
+                    "group transition-colors hover:bg-muted/40",
+                    isSelected && "bg-primary/5",
                   )}
                 >
                   {/* Produto / SKU */}
-                  <td className="px-4 py-3.5">
+                  <TableCell className="px-3 py-2">
                     {item.isDailyRow ? (
                       <div className="pl-7">
-                        <span className="text-xs font-semibold text-muted-foreground">
+                        <span className="text-xs font-medium text-muted-foreground">
                           {item.product as string}
                         </span>
                       </div>
                     ) : (
                       <div className="flex items-center gap-3">
-                        <button
+                        <BareButton
                           onClick={(e) => {
                             e.stopPropagation();
                             onToggleExpand?.(item.id);
@@ -663,30 +639,30 @@ export default function AdsTableAstryx({
                           ) : (
                             <ChevronRight className="w-3.5 h-3.5" />
                           )}
-                        </button>
+                        </BareButton>
 
                         {/* Product Thumbnail */}
                         <ProductThumbnail
                           src={item.image_url as string}
                           alt={item.product as string}
-                          size="lg"
+                          size="md"
                         />
 
                         {/* Name */}
                         <div className="min-w-0 max-w-[240px] sm:max-w-[340px]">
                           <span 
                             onClick={() => onToggleExpand?.(item.id)}
-                            className="text-xs md:text-sm font-semibold text-foreground truncate block hover:underline cursor-pointer"
+                            className="table-product-name text-foreground truncate block hover:underline cursor-pointer"
                           >
                             {item.product as string}
                           </span>
                         </div>
                       </div>
                     )}
-                  </td>
+                  </TableCell>
 
                   {/* Decisão */}
-                  <td className="px-4 py-3.5 text-center">
+                  <TableCell className="px-2 py-2 text-left">
                     {!item.isDailyRow && (
                       <DecisionTagSelector
                         productId={item.id as string}
@@ -705,88 +681,88 @@ export default function AdsTableAstryx({
                         }
                       />
                     )}
-                  </td>
+                  </TableCell>
 
                   {/* Campanha */}
-                  <td className="px-4 py-3.5 text-center">
+                  <TableCell className="px-2 py-2 text-left">
                     {!item.isDailyRow && (
                       <span className="text-xs font-normal text-muted-foreground truncate block">
                         {item.category as string}
                       </span>
                     )}
-                  </td>
+                  </TableCell>
 
                   {/* Orçamento */}
-                  <td className="px-4 py-3.5 font-medium text-foreground text-xs font-mono text-right">
+                  <TableCell className="px-2 py-2 text-left font-mono text-xs font-normal tabular-nums text-foreground">
                     <span className="text-muted-foreground font-normal mr-1">R$</span>
                     {new Intl.NumberFormat('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(item.budget as number)}
-                  </td>
+                  </TableCell>
 
                   {/* Gasto Ads */}
-                  <td className="px-4 py-3.5 font-semibold text-foreground text-xs font-mono text-right">
+                  <TableCell className="px-2 py-2 text-left font-mono text-xs font-normal tabular-nums text-foreground">
                     <span className="text-muted-foreground font-normal mr-1">R$</span>
                     {new Intl.NumberFormat('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(item.spent as number)}
-                  </td>
+                  </TableCell>
 
                   {/* Pedidos Ads */}
-                  <td className="px-4 py-3.5 font-bold text-foreground text-xs font-mono text-right">
+                  <TableCell className="px-2 py-2 text-left font-mono text-xs font-normal tabular-nums text-foreground">
                     {item.ads as number}
-                  </td>
+                  </TableCell>
 
                   {/* Total Pedidos */}
-                  <td className="px-4 py-3.5 font-medium text-foreground/90 text-xs font-mono text-right">
+                  <TableCell className="px-2 py-2 text-left font-mono text-xs font-normal tabular-nums text-foreground/90">
                     {item.isDailyRow ? "-" : (item.total as number)}
-                  </td>
+                  </TableCell>
 
                   {/* ACOS Médio */}
-                  <td className="px-4 py-3.5 text-center font-mono text-xs font-semibold text-primary">
+                  <TableCell className="px-2 py-2 text-left font-mono text-xs font-normal tabular-nums text-foreground">
                     {item.isDailyRow || item.acos_week == null
                       ? "--"
                       : formatPct(item.acos_week as number)}
-                  </td>
+                  </TableCell>
 
                   {/* TACOS Médio */}
-                  <td className="px-4 py-3.5 text-center font-mono text-xs font-semibold text-emerald-600 dark:text-emerald-400">
+                  <TableCell className="px-2 py-2 text-left font-mono text-xs font-normal tabular-nums text-foreground">
                     {item.isDailyRow || item.tacos_week == null
                       ? "--"
                       : formatPct(item.tacos_week as number)}
-                  </td>
+                  </TableCell>
 
                   {/* Action Menu ··· */}
-                  <td className="px-4 py-3.5 text-center">
-                    <div className="flex items-center justify-center gap-1">
+                  <TableCell className="px-2 py-2 text-left">
+                    <div className="flex items-center justify-start gap-1">
                       {onDeleteProduct ? (
-                        <button
+                        <BareButton
                           type="button"
                           onClick={(e) => {
                             e.stopPropagation();
                             onDeleteProduct(item);
                           }}
-                          className="p-1.5 text-muted-foreground hover:text-destructive hover:bg-destructive/10 rounded-lg transition-colors cursor-pointer"
+                          className="p-1.5 text-muted-foreground hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-500/10 rounded-lg transition-colors cursor-pointer"
                           title="Excluir produto da tabela"
                         >
                           <Trash2 className="w-3.5 h-3.5" />
-                        </button>
+                        </BareButton>
                       ) : (
-                        <button
+                        <BareButton
                           type="button"
                           className="p-1.5 text-muted-foreground hover:text-foreground hover:bg-muted rounded-lg transition-colors cursor-pointer"
                           title="Opções"
                         >
                           <MoreHorizontal className="w-4 h-4" />
-                        </button>
+                        </BareButton>
                       )}
                     </div>
-                  </td>
-                </tr>
+                  </TableCell>
+                </TableRow>
               );
             })}
-          </tbody>
-        </table>
+          </TableBody>
+        </Table>
       </div>
 
       {/* Bottom Pagination Toolbar */}
-      <div className="px-5 py-4 border-t border-border bg-card">
+      <div className="border-t border-border bg-muted/10 px-4 py-3">
         <DataTablePagination
           currentPage={currentPage}
           totalPages={totalPages}
@@ -806,11 +782,6 @@ export default function AdsTableAstryx({
       <ManageDecisionsModal
         open={isDecisionsModalOpen}
         onOpenChange={setIsDecisionsModalOpen}
-      />
-      <AiDecisionSuggestionsModal
-        isOpen={isAiModalOpen}
-        onClose={() => setIsAiModalOpen(false)}
-        grid={data}
       />
     </div>
   );

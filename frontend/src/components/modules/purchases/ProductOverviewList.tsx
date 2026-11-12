@@ -1,5 +1,6 @@
 'use client';
 
+import { BareButton } from "@/components/ui/button"
 import { useState } from 'react';
 import { PurchaseOrder, PurchaseItem } from '@/api/purchase';
 import { cn } from '@/lib/utils';
@@ -37,7 +38,7 @@ export function ProductOverviewList({ containers }: Props) {
 
     if (allProducts.length === 0) {
         return (
-            <div className="flex flex-col items-center justify-center h-full text-slate-400 py-6">
+            <div className="flex flex-col items-center justify-center h-full text-muted-foreground py-6">
                 <Package className="w-8 h-8 mb-2 opacity-30" />
                 <p className="text-xs font-medium">Nenhum produto</p>
             </div>
@@ -48,57 +49,57 @@ export function ProductOverviewList({ containers }: Props) {
     if (selectedProduct) {
         return (
             <div className="space-y-3">
-                <button
+                <BareButton
                     onClick={() => setSelectedProduct(null)}
-                    className="flex items-center gap-1.5 text-xs text-slate-400 hover:text-slate-600 transition-colors"
+                    className="flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground transition-colors"
                 >
                     <X className="w-3 h-3" />
                     Voltar
-                </button>
+                </BareButton>
 
                 <div>
-                    <p className="text-sm font-bold text-slate-800 mb-0.5">{selectedProduct.product_name}</p>
-                    <p className="text-[10px] text-slate-400 font-mono">NCM {selectedProduct.ncm_code}</p>
+                    <p className="text-sm font-bold text-foreground mb-0.5">{selectedProduct.product_name}</p>
+                    <p className="text-[10px] text-muted-foreground font-mono">NCM {selectedProduct.ncm_code}</p>
                 </div>
 
                 <div className="grid grid-cols-2 gap-2">
-                    <div className="bg-slate-50 rounded-lg p-2.5">
-                        <span className="text-[9px] font-bold uppercase text-slate-400 block mb-0.5">QTD</span>
-                        <span className="text-sm font-bold text-slate-700">{selectedProduct.quantity} un</span>
+                    <div className="bg-muted/50 rounded-lg p-2.5">
+                        <span className="text-[10px] font-semibold uppercase text-muted-foreground block mb-0.5">QTD</span>
+                        <span className="text-sm font-bold text-foreground">{selectedProduct.quantity} un</span>
                     </div>
-                    <div className="bg-slate-50 rounded-lg p-2.5">
-                        <span className="text-[9px] font-bold uppercase text-slate-400 block mb-0.5">FOB Unit</span>
-                        <span className="text-sm font-bold text-slate-700">${(selectedProduct.unit_fob || 0).toFixed(2)}</span>
+                    <div className="bg-muted/50 rounded-lg p-2.5">
+                        <span className="text-[10px] font-semibold uppercase text-muted-foreground block mb-0.5">FOB Unit</span>
+                        <span className="text-sm font-bold text-foreground">${(selectedProduct.unit_fob || 0).toFixed(2)}</span>
                     </div>
-                    <div className="bg-slate-50 rounded-lg p-2.5">
-                        <span className="text-[9px] font-bold uppercase text-slate-400 block mb-0.5">CBM Total</span>
-                        <span className="text-sm font-bold text-slate-700">{(selectedProduct.total_cbm || 0).toFixed(2)} m³</span>
+                    <div className="bg-muted/50 rounded-lg p-2.5">
+                        <span className="text-[10px] font-semibold uppercase text-muted-foreground block mb-0.5">CBM Total</span>
+                        <span className="text-sm font-bold text-foreground">{(selectedProduct.total_cbm || 0).toFixed(2)} m³</span>
                     </div>
-                    <div className="bg-slate-50 rounded-lg p-2.5">
-                        <span className="text-[9px] font-bold uppercase text-slate-400 block mb-0.5">Peso</span>
-                        <span className="text-sm font-bold text-slate-700">
+                    <div className="bg-muted/50 rounded-lg p-2.5">
+                        <span className="text-[10px] font-semibold uppercase text-muted-foreground block mb-0.5">Peso</span>
+                        <span className="text-sm font-bold text-foreground">
                             {(selectedProduct.total_gross_weight || 0) > 0
                                 ? `${((selectedProduct.total_gross_weight || 0) / 1000).toFixed(1)}t`
                                 : '—'}
                         </span>
                     </div>
-                    <div className="bg-blue-50 rounded-lg p-2.5 col-span-2">
-                        <span className="text-[9px] font-bold uppercase text-blue-400 block mb-0.5">FOB Total</span>
-                        <span className="text-sm font-bold text-blue-700">
+                    <div className="bg-blue-50 dark:bg-blue-950/40 rounded-lg p-2.5 col-span-2">
+                        <span className="text-[10px] font-semibold uppercase text-blue-500 dark:text-blue-400 block mb-0.5">FOB Total</span>
+                        <span className="text-sm font-bold text-blue-700 dark:text-blue-300">
                             ${(selectedProduct.total_fob || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2 })}
                         </span>
                     </div>
                 </div>
 
-                <div className="bg-slate-50 rounded-lg p-2.5">
-                    <span className="text-[9px] font-bold uppercase text-slate-400 block mb-0.5">Contêiner</span>
-                    <span className="text-xs font-semibold text-slate-600">{selectedProduct.containerName}</span>
+                <div className="bg-muted/50 rounded-lg p-2.5">
+                    <span className="text-[10px] font-semibold uppercase text-muted-foreground block mb-0.5">Contêiner</span>
+                    <span className="text-xs font-semibold text-foreground/80">{selectedProduct.containerName}</span>
                 </div>
 
                 {selectedProduct.supplier && (
-                    <div className="bg-slate-50 rounded-lg p-2.5">
-                        <span className="text-[9px] font-bold uppercase text-slate-400 block mb-0.5">Fornecedor</span>
-                        <span className="text-xs font-semibold text-slate-600">{selectedProduct.supplier}</span>
+                    <div className="bg-muted/50 rounded-lg p-2.5">
+                        <span className="text-[10px] font-semibold uppercase text-muted-foreground block mb-0.5">Fornecedor</span>
+                        <span className="text-xs font-semibold text-foreground/80">{selectedProduct.supplier}</span>
                     </div>
                 )}
             </div>
@@ -107,31 +108,31 @@ export function ProductOverviewList({ containers }: Props) {
 
     // Product list
     return (
-        <div className="space-y-1 max-h-[260px] overflow-y-auto scrollbar-thin scrollbar-thumb-slate-200">
+        <div className="space-y-1 max-h-[260px] overflow-y-auto scrollbar-thin scrollbar-thumb-zinc-200 dark:scrollbar-thumb-zinc-700">
             {allProducts.map((p, idx) => {
                 const dotColor = PRODUCT_COLORS[(p.id || idx) % PRODUCT_COLORS.length];
 
                 return (
-                    <button
+                    <BareButton
                         key={`${p.id}-${idx}`}
                         onClick={() => setSelectedProduct(p)}
-                        className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-left hover:bg-slate-50 transition-colors group"
+                        className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-left hover:bg-muted/50 transition-colors group"
                     >
                         <div className={cn('w-2 h-2 rounded-full shrink-0', dotColor)} />
                         <div className="flex-1 min-w-0">
-                            <p className="text-xs font-semibold text-slate-700 truncate">
+                            <p className="text-xs font-semibold text-foreground truncate">
                                 {p.product_name}
                             </p>
-                            <p className="text-[9px] text-slate-400">{p.containerName}</p>
+                            <p className="text-[10px] text-muted-foreground">{p.containerName}</p>
                         </div>
                         <div className="text-right shrink-0">
-                            <p className="text-[10px] font-bold text-slate-600">{p.quantity} un</p>
-                            <p className="text-[9px] text-slate-400">
+                            <p className="text-[10px] font-bold text-foreground/80">{p.quantity} un</p>
+                            <p className="text-[10px] text-muted-foreground">
                                 {(p.total_cbm || 0).toFixed(1)} m³
                             </p>
                         </div>
-                        <ChevronRight className="w-3 h-3 text-slate-300 group-hover:text-slate-500 transition-colors shrink-0" />
-                    </button>
+                        <ChevronRight className="w-3 h-3 text-muted-foreground/50 group-hover:text-foreground transition-colors shrink-0" />
+                    </BareButton>
                 );
             })}
         </div>

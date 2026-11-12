@@ -29,30 +29,32 @@ interface CustomChartTooltipProps {
     active?: boolean;
     payload?: ChartPayloadItem[];
     label?: string;
+    incomeColor: string;
+    expenseColor: string;
 }
 
-function CustomChartTooltip({ active, payload, label }: CustomChartTooltipProps) {
+function CustomChartTooltip({ active, payload, label, incomeColor, expenseColor }: CustomChartTooltipProps) {
     if (active && payload && payload.length) {
         const inc = Number(payload.find((p) => p.dataKey === "receitas")?.value || 0);
         const exp = Number(payload.find((p) => p.dataKey === "despesas")?.value || 0);
         return (
-            <div className="bg-card border border-border text-foreground p-3 rounded-lg shadow-md text-xs space-y-2 min-w-[170px]">
-                <p className="font-bold text-muted-foreground border-b border-border pb-1 text-[10px] uppercase tracking-wider">
+            <div className="bg-white dark:bg-[#18181b] border border-zinc-200/80 dark:border-zinc-800/80 text-foreground p-3 rounded-xl shadow-lg text-xs space-y-2 min-w-[175px]">
+                <p className="font-medium text-zinc-500 dark:text-zinc-400 border-b border-zinc-200/80 dark:border-zinc-800/80 pb-1.5 text-[11px]">
                     {label}
                 </p>
                 <div className="flex justify-between items-center gap-4">
                     <span className="flex items-center gap-1.5 text-muted-foreground">
-                        <span className="w-2 h-2 rounded-full bg-zinc-900 dark:bg-white inline-block" /> Receitas:
+                            <span className="w-2 h-2 rounded-full inline-block" style={{ backgroundColor: incomeColor }} /> Receitas
                     </span>
-                    <span className="font-mono font-bold text-emerald-600 dark:text-emerald-400">
+                    <span className="font-mono font-semibold text-emerald-600 dark:text-emerald-400 tabular-nums">
                         {formatCurrency(inc)}
                     </span>
                 </div>
                 <div className="flex justify-between items-center gap-4">
                     <span className="flex items-center gap-1.5 text-muted-foreground">
-                        <span className="w-2 h-2 rounded-full bg-zinc-300 dark:bg-zinc-600 inline-block" /> Despesas:
+                            <span className="w-2 h-2 rounded-full inline-block" style={{ backgroundColor: expenseColor }} /> Despesas
                     </span>
-                    <span className="font-mono font-bold text-rose-600 dark:text-rose-400">
+                    <span className="font-mono font-semibold text-rose-600 dark:text-rose-400 tabular-nums">
                         {formatCurrency(exp)}
                     </span>
                 </div>
@@ -81,6 +83,8 @@ export function CashFlowChartCard({
     totalInflow,
     className,
 }: CashFlowChartCardProps) {
+    const incomeColor = "var(--chart-1)";
+    const expenseColor = "var(--chart-2)";
     const periodLabel =
         selectedPeriod === "6m"
             ? "Últimos 6 meses"
@@ -89,19 +93,19 @@ export function CashFlowChartCard({
             : "Ano Atual";
 
     return (
-        <div className={`bg-card border border-border rounded-lg p-5 shadow-2xs space-y-4 ${className || ""}`}>
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-border">
+        <div className={`rounded-xl border border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-[#131316] p-5 shadow-xs space-y-4 ${className || ""} card-surface-elevated`}>
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-zinc-200/80 dark:border-zinc-800/80">
                 <div>
                     <div className="flex items-center gap-2">
-                        <h2 className="text-sm font-bold text-foreground font-display flex items-center gap-2">
-                            <TrendingUp className="w-4 h-4 text-emerald-600" />
+                        <h2 className="text-sm font-semibold text-foreground flex items-center gap-2">
+                            <TrendingUp className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
                             <span>Fluxo de Caixa Operacional</span>
                         </h2>
                         <span className="text-xs text-muted-foreground">({periodLabel})</span>
                     </div>
-                    <div className="text-2xl font-bold font-display tracking-tight text-foreground mt-1 tabular-nums">
+                    <div className="text-2xl font-bold font-mono tracking-tight text-foreground mt-1 tabular-nums">
                         {showBalances ? formatCurrency(totalInflow) : "R$ ••••••••"}
-                        <span className="text-xs font-normal text-muted-foreground ml-2">
+                        <span className="text-xs font-sans font-normal text-muted-foreground ml-2">
                             total de entradas no período
                         </span>
                     </div>
@@ -111,11 +115,11 @@ export function CashFlowChartCard({
                 <div className="flex items-center gap-3 flex-wrap">
                     <div className="flex items-center gap-3 text-xs">
                         <div className="flex items-center gap-1.5">
-                            <span className="w-2.5 h-2.5 rounded-sm bg-zinc-900 dark:bg-white inline-block" />
+                            <span className="w-2.5 h-2.5 rounded-sm inline-block" style={{ backgroundColor: incomeColor }} />
                             <span className="text-muted-foreground font-medium">Receitas</span>
                         </div>
                         <div className="flex items-center gap-1.5">
-                            <span className="w-2.5 h-2.5 rounded-sm bg-zinc-300 dark:bg-zinc-700 inline-block" />
+                            <span className="w-2.5 h-2.5 rounded-sm inline-block" style={{ backgroundColor: expenseColor }} />
                             <span className="text-muted-foreground font-medium">Despesas</span>
                         </div>
                     </div>
@@ -142,30 +146,28 @@ export function CashFlowChartCard({
                             dataKey="month"
                             axisLine={false}
                             tickLine={false}
-                            tick={{ fill: "var(--muted-foreground)", fontSize: 11 }}
+                            tick={{ fill: "var(--muted-foreground)", fontSize: 11, fontFamily: "var(--font-mono)" }}
                             dy={8}
                         />
                         <YAxis
                             axisLine={false}
                             tickLine={false}
-                            tick={{ fill: "var(--muted-foreground)", fontSize: 11 }}
+                            tick={{ fill: "var(--muted-foreground)", fontSize: 11, fontFamily: "var(--font-mono)" }}
                             tickFormatter={(val) => `${val >= 1000 ? `${(val / 1000).toFixed(0)}k` : val}`}
                         />
-                        <RechartsTooltip content={<CustomChartTooltip />} cursor={{ fill: "var(--muted)", opacity: 0.3 }} />
+                        <RechartsTooltip content={<CustomChartTooltip incomeColor={incomeColor} expenseColor={expenseColor} />} cursor={{ fill: "var(--muted)", opacity: 0.3 }} />
                         <Bar
                             dataKey="receitas"
                             name="Receitas"
-                            fill="#18181b"
-                            className="dark:fill-white"
-                            radius={[4, 4, 0, 0]}
+                            fill={incomeColor}
+                            radius={[5, 5, 0, 0]}
                             maxBarSize={32}
                         />
                         <Bar
                             dataKey="despesas"
                             name="Despesas"
-                            fill="#d4d4d8"
-                            className="dark:fill-zinc-700"
-                            radius={[4, 4, 0, 0]}
+                            fill={expenseColor}
+                            radius={[5, 5, 0, 0]}
                             maxBarSize={32}
                         />
                     </BarChart>

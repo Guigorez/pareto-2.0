@@ -173,6 +173,13 @@ def calculate_operation_math(all_items: list, op, configs: dict, usd_rate: float
     site_fixed = get_cfg_float('marketplace_SITE_fixed_cost', 0.00)
     site_share = get_cfg_rate('marketplace_SITE_share', 0.00)
 
+    # 6. TikTok Shop: rates stay neutral until the company configures them.
+    tiktok_comm = get_cfg_rate('marketplace_TIKTOK_commission', 0.00)
+    tiktok_coupon = get_cfg_rate('marketplace_TIKTOK_coupon', 0.00)
+    tiktok_freight = get_cfg_rate('marketplace_TIKTOK_freight', 0.00)
+    tiktok_fixed = get_cfg_float('marketplace_TIKTOK_fixed_cost', 0.00)
+    tiktok_share = get_cfg_rate('marketplace_TIKTOK_share', 0.00)
+
     # Legacy variables for compatibility
     cfg_shopee = shopee_comm
     cfg_shopee_fixed = shopee_fixed
@@ -185,6 +192,7 @@ def calculate_operation_math(all_items: list, op, configs: dict, usd_rate: float
         {"key": "amazon", "name": "Amazon", "commission": amazon_comm, "coupon": amazon_coupon, "freight": amazon_freight, "fixed": amazon_fixed, "share": amazon_share},
         {"key": "magalu", "name": "Magalu", "commission": magalu_comm, "coupon": magalu_coupon, "freight": magalu_freight, "fixed": magalu_fixed, "share": magalu_share},
         {"key": "site", "name": "Site", "commission": site_comm, "coupon": site_coupon, "freight": site_freight, "fixed": site_fixed, "share": site_share},
+        {"key": "tiktok", "name": "TikTok", "commission": tiktok_comm, "coupon": tiktok_coupon, "freight": tiktok_freight, "fixed": tiktok_fixed, "share": tiktok_share},
     ]
     total_share = sum(ch["share"] for ch in channels_def)
     if total_share <= 0:
@@ -207,6 +215,7 @@ def calculate_operation_math(all_items: list, op, configs: dict, usd_rate: float
             "magalu": "magalu",
             "site": "site",
             "tray": "site",
+            "tiktok": "tiktok",
         }
         for k, v in configs.items():
             if k.startswith("marketplace_") and k.endswith("_commission_rules") and v:

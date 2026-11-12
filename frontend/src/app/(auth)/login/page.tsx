@@ -1,9 +1,26 @@
 import { SignIn } from "@clerk/nextjs";
+import styles from "./login.module.css";
 
 export default function LoginPage() {
   return (
-    <div className="flex min-h-[calc(100dvh-2rem)] flex-col items-center justify-center py-8 sm:py-12">
-      <SignIn routing="hash" forceRedirectUrl="/home" />
-    </div>
+    <SignIn
+      routing="hash"
+      forceRedirectUrl="/vendas"
+      appearance={{
+        elements: {
+          rootBox: styles.clerkRoot,
+          cardBox: styles.clerkCardBox,
+          card: styles.clerkCard,
+          headerTitle: styles.clerkTitle,
+          headerSubtitle: styles.clerkSubtitle,
+          socialButtonsBlockButton: styles.clerkSocialButton,
+          formFieldLabel: styles.clerkLabel,
+          formFieldInput: styles.clerkInput,
+          formButtonPrimary: styles.clerkPrimaryButton,
+          footerActionLink: styles.clerkLink,
+          footer: styles.clerkFooter,
+        },
+      }}
+    />
   );
 }

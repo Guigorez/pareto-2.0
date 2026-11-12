@@ -140,6 +140,7 @@ export interface DashboardResponse {
     channel_performance: ChannelPerformance[]
     kpi_series: KPISeries
     city_performance: CityPerformance[]
+    state_performance?: StatePerformance[]
     previous?: DashboardComparison | null
     current_month?: DashboardComparison | null
     applied_ads_percent?: number | null

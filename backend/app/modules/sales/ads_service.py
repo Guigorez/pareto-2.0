@@ -23,13 +23,14 @@ from app.modules.sales.schemas import (
     AdSpendDailyGrid,
 )
 from app.modules.sales.analytics_service import AnalyticsService
+from app.modules.sales.margin_engine import is_valid_sale_status, normalize_channel_for_config
 
 
 class AdsService:
     @staticmethod
     def _normalize_marketplace(value: Optional[str]) -> Optional[str]:
-        clean_value = (value or "").replace(" ANIMO SHOP", "").strip().upper()
-        return clean_value or None
+        clean_value = (value or "").strip().upper().replace(" ANIMO SHOP", "").strip()
+        return normalize_channel_for_config(clean_value) if clean_value else None
 
     @staticmethod
     def _resolve_channel(marketplace: Optional[str], channel: Optional[str]) -> str:
@@ -73,13 +74,14 @@ class AdsService:
             )
         ).scalars().all()
 
-        context: Dict[int, Dict[str, Union[int, str, List[str], None]]] = {
+        context: Dict[int, Dict[str, Union[int, str, List[str], bool, None]]] = {
             group.id: {
                 "id": group.id,
                 "name": group.name,
                 "code": group.code,
                 "member_skus": [],
                 "primary_sku": None,
+                "has_explicit_primary": False,
             }
             for group in groups
             if group.id is not None
@@ -94,7 +96,10 @@ class AdsService:
             member_skus = group_context["member_skus"]
             if isinstance(member_skus, list) and clean_sku not in member_skus:
                 member_skus.append(clean_sku)
-            if item.is_primary or not group_context["primary_sku"]:
+            if item.is_primary:
+                group_context["primary_sku"] = clean_sku
+                group_context["has_explicit_primary"] = True
+            elif not group_context["primary_sku"]:
                 group_context["primary_sku"] = clean_sku
 
         return context
@@ -114,6 +119,13 @@ class AdsService:
         if not group_context:
             return clean_fallback
 
+        # Se fallback_sku foi informado e o grupo não possui um primary_sku explícito (ex: grupos de campanha
+        # ou agrupadores sem hierarquia pai/filho), preserva o SKU específico do item.
+        if clean_fallback:
+            has_explicit_primary = bool(group_context.get("has_explicit_primary"))
+            if not has_explicit_primary:
+                return clean_fallback
+
         primary_sku = group_context.get("primary_sku")
         if isinstance(primary_sku, str) and primary_sku.strip():
             return primary_sku.strip()
@@ -123,6 +135,39 @@ class AdsService:
             return str(member_skus[0]).strip()
 
         return clean_fallback
+
+    @staticmethod
+    def _product_groups_by_sku(
+        session: Session, company_id: int, skus: List[str], campaign_ids: set[int],
+    ) -> Dict[str, Dict]:
+        """Resolve catalog voltage groups without treating a store campaign as a product.
+
+        Explicit primary membership takes precedence over unstructured membership.
+        Automatic CAMP-* groups are containers for campaigns, never voltage groups.
+        """
+        if not skus:
+            return {}
+        memberships = session.execute(select(AdsProductGroupItem).where(
+            AdsProductGroupItem.company_id == company_id,
+            func.trim(AdsProductGroupItem.product_sku).in_(skus),
+        )).scalars().all()
+        contexts = AdsService._load_ads_group_context(
+            session, company_id, sorted({item.group_id for item in memberships}),
+        )
+        result = {}
+        for item in sorted(memberships, key=lambda item: item.group_id):
+            context = contexts.get(item.group_id)
+            if not context or str(context.get("code") or "").startswith("CAMP-"):
+                continue
+            if item.group_id in campaign_ids and not context.get("has_explicit_primary"):
+                continue
+            sku = item.product_sku.strip()
+            previous = result.get(sku)
+            if previous is None or (
+                context.get("has_explicit_primary") and not previous.get("has_explicit_primary")
+            ):
+                result[sku] = context
+        return result
 
     @staticmethod
     def upsert_batch(
@@ -138,12 +183,10 @@ class AdsService:
             if isinstance(d, str):
                 d = date.fromisoformat(d[:10])
 
-            # ALWAYS trim the SKU from the input
-            clean_sku = AdsService._resolve_group_primary_sku(
-                session=session,
-                company_id=company_id,
-                ads_group_id=entry.ads_group_id,
-                fallback_sku=entry.product_sku,
+            # Persist the original voltage SKU. Consolidation belongs to the read
+            # model; redirecting 220V into 127V would overwrite the other source.
+            clean_sku = (entry.product_sku or "").strip() or AdsService._resolve_group_primary_sku(
+                session, company_id, entry.ads_group_id, entry.product_sku,
             )
 
             channel = AdsService._resolve_channel(entry.marketplace, entry.channel)
@@ -161,10 +204,12 @@ class AdsService:
             ).scalar_one_or_none()
             
             if existing:
-                existing.ads_group_id = entry.ads_group_id
+                existing.ads_group_id = entry.ads_group_id or existing.ads_group_id
                 existing.channel = channel
                 existing.marketplace = marketplace
-                existing.ads_category = entry.ads_category
+                # Preserva categoria MANUAL para proteger registros manuais contra sobrescrita indevida por upload automatizado
+                if existing.ads_category != "MANUAL" and entry.ads_category:
+                    existing.ads_category = entry.ads_category
                 existing.updated_at = utcnow()
                 # Partial update: only overwrite a field when the incoming value is > 0.
                 # This prevents editing one field (e.g. "Valor Gasto") from accidentally
@@ -454,6 +499,7 @@ class AdsService:
             Sale.company_id == company_id,
             Sale.issue_date >= start_date,
             Sale.issue_date <= end_date,
+            is_valid_sale_status(),
         )
         sales = session.execute(sales_query).scalars().all()
 
@@ -491,25 +537,62 @@ class AdsService:
                 total_revenue += total_val
                 total_cost_no_ads += item_cost + deductions_no_ads
 
+        shopee_reported_revenue = sum(r.revenue for r in spend_records)
         orders_count = len(total_orders)
         budget_utilization = (total_spent / total_budget * 100) if total_budget > 0 else 0
-        roas = (total_revenue / total_spent) if total_spent > 0 else 0
-        tacos = (total_spent / total_revenue * 100) if total_revenue > 0 else 0
-        acos = tacos  # Simplified: same as TACoS when we don't separate organic/paid
-        cpa = (total_spent / orders_count) if orders_count > 0 else 0
-        margin_without_ads = ((total_revenue - total_cost_no_ads) / total_revenue * 100) if total_revenue > 0 else 0
-        margin_with_ads = ((total_revenue - total_cost_no_ads - total_spent) / total_revenue * 100) if total_revenue > 0 else 0
+
+        # Bases distintas para ACOS e TACOS conforme especificação técnica:
+        # ACOS: custos de Ads sobre a receita gerada diretamente por Ads (informada pela Shopee).
+        #       Se a receita direta for zero/ausente, o indicador é None (indisponível), nunca 0.0.
+        # TACOS: custos de Ads sobre o faturamento total da loja (vendas gerais do ERP).
+        #        Se o faturamento for zero/ausente, o indicador é None (indisponível), nunca 0.0.
+        # ROAS: Receita de Ads dividida pelo gasto de Ads (Shopee direct). Se não houver gasto, None.
+        acos = round(total_spent / shopee_reported_revenue * 100, 1) if shopee_reported_revenue > 0 else None
+        tacos = round(total_spent / total_revenue * 100, 1) if total_revenue > 0 else None
+        roas = round(shopee_reported_revenue / total_spent, 2) if total_spent > 0 and shopee_reported_revenue > 0 else None
+        cpa = round(total_spent / orders_count, 2) if orders_count > 0 else None
+        margin_without_ads = round((total_revenue - total_cost_no_ads) / total_revenue * 100, 1) if total_revenue > 0 else None
+        margin_with_ads = round((total_revenue - total_cost_no_ads - total_spent) / total_revenue * 100, 1) if total_revenue > 0 else None
+
+        # Metadados e conciliação Planejado vs Realizado (AdsPlan)
+        from app.modules.sales.models import AdsPlan
+        plan_query = select(AdsPlan).where(
+            AdsPlan.company_id == company_id,
+            AdsPlan.period_start <= end_date,
+            AdsPlan.period_end >= start_date,
+            AdsPlan.status == "active"
+        )
+        plans = session.execute(plan_query).scalars().all()
+        planned_budget = sum(p.budget_amount for p in plans) if plans else None
+        budget_variance = round(total_spent - planned_budget, 2) if planned_budget is not None else None
+        planned_vs_realized_percent = round((total_spent / planned_budget * 100), 1) if planned_budget and planned_budget > 0 else None
+
+        kpi_metadata = {
+            "acos_base": "Receita informada diretamente pelo Shopee Ads" if shopee_reported_revenue > 0 else "Indisponível (sem receita direta informada no período)",
+            "tacos_base": "Receita total de vendas do período (ERP)" if total_revenue > 0 else "Indisponível (sem faturamento no período)",
+            "shopee_reported_revenue": round(shopee_reported_revenue, 2),
+            "total_sales_revenue": round(total_revenue, 2),
+            "planned_budget": planned_budget,
+            "budget_variance": budget_variance,
+            "planned_vs_realized_percent": planned_vs_realized_percent,
+        }
 
         return AdsDashboardKPIs(
             total_budget=round(total_budget, 2),
             total_spent=round(total_spent, 2),
             budget_utilization=round(budget_utilization, 1),
-            roas=round(roas, 2),
-            tacos=round(tacos, 1),
-            acos=round(acos, 1),
-            cpa=round(cpa, 2),
-            margin_with_ads=round(margin_with_ads, 1),
-            margin_without_ads=round(margin_without_ads, 1),
+            roas=roas,
+            tacos=tacos,
+            acos=acos,
+            cpa=cpa,
+            margin_with_ads=margin_with_ads,
+            margin_without_ads=margin_without_ads,
+            shopee_reported_revenue=round(shopee_reported_revenue, 2),
+            total_sales_revenue=round(total_revenue, 2),
+            planned_budget=planned_budget,
+            budget_variance=budget_variance,
+            planned_vs_realized_percent=planned_vs_realized_percent,
+            kpi_metadata=kpi_metadata,
         )
 
     @staticmethod
@@ -659,11 +742,8 @@ class AdsService:
         """
         Divide weekly budget by 7 and upsert 7 daily records.
         """
-        clean_sku = AdsService._resolve_group_primary_sku(
-            session=session,
-            company_id=company_id,
-            ads_group_id=entry.ads_group_id,
-            fallback_sku=entry.product_sku,
+        clean_sku = (entry.product_sku or "").strip() or AdsService._resolve_group_primary_sku(
+            session, company_id, entry.ads_group_id, entry.product_sku,
         )
         channel = AdsService._resolve_channel(entry.marketplace, entry.channel)
         marketplace = AdsService._normalize_marketplace(entry.marketplace) or channel
@@ -727,78 +807,47 @@ class AdsService:
             AdSpend.spend_date >= week_start,
             AdSpend.spend_date <= week_end,
         )
-        if product_sku:
-            target = product_sku.strip()
-            query = query.where(func.trim(AdSpend.product_sku) == target)
         records = session.execute(query).scalars().all()
-        from collections import Counter
         from app.modules.inventory.models import Inventory
+
         tracked_skus = sorted({record.product_sku.strip() for record in records if record.product_sku})
-        sku_group_items = []
-        if tracked_skus:
-            sku_group_items = session.execute(
-                select(AdsProductGroupItem).where(
-                    AdsProductGroupItem.company_id == company_id,
-                    func.trim(AdsProductGroupItem.product_sku).in_(tracked_skus),
-                )
-            ).scalars().all()
-
-        fallback_group_ids = {item.group_id for item in sku_group_items}
-        group_ids = sorted(
-            {record.ads_group_id for record in records if record.ads_group_id is not None}.union(fallback_group_ids)
-        )
+        campaign_ids = {r.ads_group_id for r in records if r.ads_category == "CAMPANHA" and r.ads_group_id}
+        products_by_sku = AdsService._product_groups_by_sku(session, company_id, tracked_skus, campaign_ids)
+        group_ids = sorted({record.ads_group_id for record in records if record.ads_group_id is not None})
         group_context = AdsService._load_ads_group_context(session, company_id, group_ids)
-        sku_to_group_id = {
-            item.product_sku.strip(): item.group_id
-            for item in sku_group_items
-            if item.product_sku
-        }
 
-        grouped: Dict[str, Dict[str, Union[int, str, List[str], List[AdSpend], None]]] = {}
+        grouped: Dict[Tuple, Dict] = {}
         for record in records:
             clean_sku = record.product_sku.strip()
-            ads_cat = getattr(record, 'ads_category', 'DIARIO')
+            ads_cat = record.ads_category
             row_marketplace = AdsService._normalize_marketplace(record.marketplace) or AdsService._normalize_marketplace(record.channel) or "GLOBAL"
-
-            # Grupo de produto do catálogo para resolver variações de voltagem (127V / 220V)
-            prod_group_id = sku_to_group_id.get(clean_sku)
-            prod_context = group_context.get(prod_group_id) if prod_group_id else None
-            effective_group_id = record.ads_group_id or prod_group_id
-
-            # Para CAMPANHA, o grupo no AdSpend representa a campanha geral (ex: GMV Max).
-            # Agrupamos por SKU na UI, mas associamos as variações (127V/220V) para conciliação com o ERP.
-            if effective_group_id and ads_cat != "CAMPANHA":
-                row_key = f"group:{effective_group_id}:{row_marketplace}"
-            else:
-                row_key = f"sku:{clean_sku}:{row_marketplace}"
-
+            product = products_by_sku.get(clean_sku)
+            effective_group_id = record.ads_group_id or (product["id"] if product else None)
+            explicit_group = group_context.get(effective_group_id)
+            if ads_cat != "CAMPANHA" and explicit_group and not str(explicit_group["code"]).startswith("CAMP-"):
+                product = explicit_group
+            members = sorted(set(product["member_skus"])) if product and product["member_skus"] else [clean_sku]
+            primary = str(product["primary_sku"] or clean_sku) if product else clean_sku
+            # Two voltage SKUs in one campaign form one product row; unrelated
+            # products in the same store campaign must remain separate.
+            product_key = ("product", product["id"]) if product else ("sku", clean_sku)
+            row_key = (ads_cat, effective_group_id, product_key, row_marketplace)
             if row_key not in grouped:
-                if ads_cat == "CAMPANHA":
-                    # Campanha: busca variações do grupo do produto
-                    ctx_skus = prod_context.get("member_skus") if prod_context else None
-                    member_skus = list(ctx_skus) if isinstance(ctx_skus, list) and ctx_skus else [clean_sku]
-                    primary_sku = (prod_context.get("primary_sku") if prod_context else None) or clean_sku
-                    group_name = (prod_context.get("name") if prod_context else None)
-                    group_code = (prod_context.get("code") if prod_context else None)
-                else:
-                    row_context = group_context.get(effective_group_id) if effective_group_id else None
-                    ctx_skus = row_context.get("member_skus") if row_context else None
-                    member_skus = list(ctx_skus) if isinstance(ctx_skus, list) and ctx_skus else [clean_sku]
-                    primary_sku = (row_context.get("primary_sku") if row_context else None) or clean_sku
-                    group_name = (row_context.get("name") if row_context else None)
-                    group_code = (row_context.get("code") if row_context else None)
-
                 grouped[row_key] = {
                     "ads_group_id": effective_group_id,
-                    "group_code": group_code,
-                    "product_sku": primary_sku,
-                    "product_name": str(group_name or ""),
+                    "group_code": product["code"] if product else None,
+                    "product_sku": primary,
+                    "product_name": str(product["name"] or "") if product else "",
                     "marketplace": row_marketplace,
                     "ads_category": ads_cat,
-                    "member_skus": member_skus,
+                    "member_skus": members,
                     "records": [],
                 }
             grouped[row_key]["records"].append(record)
+
+        if product_sku:
+            target = product_sku.strip()
+            grouped = {key: row for key, row in grouped.items() if target in row["member_skus"]}
 
         all_member_skus = sorted(
             {
@@ -821,7 +870,8 @@ class AdsService:
                 if mat_id is not None and inv_sku:
                     mat_id_to_sku[str(mat_id)] = inv_sku
 
-        real_sales_map = defaultdict(lambda: Counter())
+        real_sales_map = defaultdict(lambda: defaultdict(set))
+        from collections import Counter
         real_items_map = defaultdict(lambda: Counter())
         revenue_map = defaultdict(lambda: defaultdict(float))
         sales = session.execute(
@@ -829,7 +879,7 @@ class AdsService:
                 Sale.company_id == company_id,
                 Sale.issue_date >= week_start,
                 Sale.issue_date <= week_end,
-                Sale.items_count > 0,
+                is_valid_sale_status(),
             )
         ).scalars().all()
         for sale in sales:
@@ -862,7 +912,7 @@ class AdsService:
                         revenue_map[(sku_match, sale_marketplace)][actual_date] += item_total
 
                 for sale_sku in skus_in_sale:
-                    real_sales_map[(sale_sku, sale_marketplace)][actual_date] += 1
+                    real_sales_map[(sale_sku, sale_marketplace)][actual_date].add(sale.id)
             except Exception:
                 continue
 
@@ -952,24 +1002,16 @@ class AdsService:
                 merged_days[d_key]["add_to_cart"] += (r.add_to_cart or 0)
 
             total_items = 0
-            matched_daily_units = 0
             for i in range(7):
                 d = week_start + timedelta(days=i)
                 m = merged_days.get(d, {"budget": 0.0, "spent": 0.0, "orders_with_ads": 0, "total_orders": 0, "impressions": 0, "clicks": 0, "revenue": 0.0, "items_sold": 0, "add_to_cart": 0})
-                real_total = sum(real_sales_map[(sku_member, row_marketplace)][d] for sku_member in member_skus)
+                real_total = len(set().union(*(real_sales_map[(sku_member, row_marketplace)][d] for sku_member in member_skus)))
                 real_total_items = sum(real_items_map[(sku_member, row_marketplace)][d] for sku_member in member_skus)
                 day_revenue = sum(revenue_map[(sku_member, row_marketplace)][d] for sku_member in member_skus)
 
-                # Prioriza unidades físicas vendidas para atribuição de receita de Ads com máxima fidelidade financeira
-                ads_units = m["items_sold"] if m["items_sold"] > 0 else m["orders_with_ads"]
-                total_units = real_total_items if real_total_items > 0 else real_total
-                day_ads_revenue = AdsService._estimate_ads_revenue(
-                    total_revenue=day_revenue,
-                    total_orders=total_units,
-                    orders_with_ads=ads_units,
-                )
-                if day_revenue > 0 and total_units > 0 and ads_units > 0:
-                    matched_daily_units += min(ads_units, total_units)
+                # ACOS uses the attributed revenue reported by the ad platform.
+                # ERP invoicing dates/units cannot establish ad attribution.
+                day_ads_revenue = m["revenue"]
                 day_acos = (m["spent"] / day_ads_revenue * 100) if day_ads_revenue > 0 else None
                 day_tacos = (m["spent"] / day_revenue * 100) if day_revenue > 0 else None
 
@@ -983,6 +1025,14 @@ class AdsService:
                     impressions=m["impressions"],
                     clicks=m["clicks"],
                     revenue=m["revenue"],
+                    total_sales_revenue=day_revenue,
+                    sources=[{
+                        "product_sku": r.product_sku.strip(),
+                        **{field: getattr(r, field) or 0 for field in (
+                            "budget", "spent", "orders_with_ads", "total_orders",
+                            "impressions", "clicks", "revenue", "items_sold", "add_to_cart",
+                        )},
+                    } for r in day_records if r.spend_date == d],
                     items_sold=m["items_sold"],
                     add_to_cart=m["add_to_cart"],
                     acos=round(day_acos, 1) if day_acos is not None else None,
@@ -1001,23 +1051,6 @@ class AdsService:
                 total_revenue_funnel += grid_day.revenue
                 total_items_sold += grid_day.items_sold
                 weekly_add_to_cart += grid_day.add_to_cart
-
-            # Conciliação semanal de spillover (pedidos de Ads de um dia faturados no ERP no dia seguinte)
-            weekly_ads_units = total_items_sold if total_items_sold > 0 else total_orders_with_ads
-            weekly_total_units = total_items if total_items > 0 else total_orders
-            effective_weekly_ads_units = min(weekly_ads_units, weekly_total_units)
-            if (
-                effective_weekly_ads_units > matched_daily_units
-                and weekly_total_units > matched_daily_units
-                and total_revenue > total_ads_revenue
-            ):
-                spillover_units = effective_weekly_ads_units - matched_daily_units
-                remaining_units = weekly_total_units - matched_daily_units
-                remaining_revenue = total_revenue - total_ads_revenue
-                total_ads_revenue = round(
-                    total_ads_revenue + (remaining_revenue * (spillover_units / remaining_units)),
-                    2,
-                )
 
             weekly_acos = (total_spent / total_ads_revenue * 100) if total_ads_revenue > 0 else None
             weekly_tacos = (total_spent / total_revenue * 100) if total_revenue > 0 else None
@@ -1059,6 +1092,7 @@ class AdsService:
                 weekly_impressions=total_impressions,
                 weekly_clicks=total_clicks,
                 weekly_revenue=round(total_revenue_funnel, 2),
+                weekly_total_sales_revenue=round(total_revenue, 2),
                 weekly_items_sold=total_items_sold,
                 weekly_add_to_cart=weekly_add_to_cart,
                 weekly_acos=round(weekly_acos, 1) if weekly_acos is not None else None,
@@ -1140,6 +1174,15 @@ class AdsService:
         ]
         if ads_group_id is not None:
             conditions.append(AdSpend.ads_group_id == ads_group_id)
+            campaign = session.execute(select(AdSpend.id).where(
+                *conditions, AdSpend.ads_category == "CAMPANHA",
+            ).limit(1)).first()
+            products = AdsService._product_groups_by_sku(
+                session, company_id, [target], {ads_group_id} if campaign else set(),
+            )
+            product = products.get(target)
+            members = product["member_skus"] if product else [target]
+            conditions.append(func.trim(AdSpend.product_sku).in_(members))
         else:
             conditions.append(func.trim(AdSpend.product_sku) == target)
 

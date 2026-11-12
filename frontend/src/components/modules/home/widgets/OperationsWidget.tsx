@@ -3,6 +3,7 @@
 import React, { useMemo } from 'react'
 import { Wrench, Truck, CheckCircle, Clock } from 'lucide-react'
 import { useRmaTickets } from '@/hooks/use-rma'
+import { Badge } from '@/components/ui/badge'
 import { WidgetShell } from '../WidgetShell'
 import { WidgetSkeleton } from '../WidgetSkeleton'
 import { WidgetErrorCard } from '../WidgetErrorCard'
@@ -58,9 +59,9 @@ export function OperationsWidget({
                 <div className="space-y-3.5">
                     {/* Top KPI Cards: RMA + Expedição */}
                     <div className="grid grid-cols-2 gap-3">
-                        <div className="p-3 rounded-lg border border-border/80 bg-muted/20 flex items-center justify-between">
+                        <div className="card-surface-elevated p-3 rounded-xl border border-zinc-200/80 dark:border-zinc-800/80 bg-zinc-50/70 dark:bg-[#18181b] flex items-center justify-between">
                             <div>
-                                <span className="text-[10px] font-mono uppercase tracking-wider text-muted-foreground">
+                                <span className="text-[11px] font-medium text-muted-foreground">
                                     RMA em Bancada
                                 </span>
                                 <p className="text-xl font-bold font-mono text-foreground tabular-nums mt-0.5">
@@ -72,9 +73,9 @@ export function OperationsWidget({
                             </div>
                         </div>
 
-                        <div className="p-3 rounded-lg border border-border/80 bg-muted/20 flex items-center justify-between">
+                        <div className="card-surface-elevated p-3 rounded-xl border border-zinc-200/80 dark:border-zinc-800/80 bg-zinc-50/70 dark:bg-[#18181b] flex items-center justify-between">
                             <div>
-                                <span className="text-[10px] font-mono uppercase tracking-wider text-muted-foreground">
+                                <span className="text-[11px] font-medium text-muted-foreground">
                                     Expedição do Dia
                                 </span>
                                 <p className="text-xl font-bold font-mono text-emerald-600 dark:text-emerald-400 tabular-nums mt-0.5">
@@ -90,42 +91,42 @@ export function OperationsWidget({
                     {/* RMA Tickets preview */}
                     {totalInBench > 0 ? (
                         <div className="space-y-2">
-                            <span className="text-[10px] font-mono uppercase tracking-wider text-muted-foreground">
+                            <span className="text-[11px] font-medium text-muted-foreground">
                                 Chamados com maior prioridade:
                             </span>
                             {inProgressTickets.slice(0, 2).map((t) => (
                                 <div
                                     key={t.id}
-                                    className="flex items-center justify-between p-2.5 rounded-lg border border-border/60 bg-muted/30 text-xs"
+                                    className="flex items-center justify-between p-2.5 rounded-lg border border-zinc-200/80 dark:border-zinc-800/80 bg-zinc-50/70 dark:bg-[#18181b] text-xs"
                                 >
                                     <div className="flex flex-col min-w-0 pr-2">
                                         <span className="font-medium text-foreground truncate">
                                             {t.product_name || `Item ${t.product_sku}`}
                                         </span>
-                                        <span className="text-[10px] font-mono text-muted-foreground">
+                                        <span className="text-[10px] font-mono tabular-nums text-muted-foreground">
                                             SKU: {t.product_sku} · Qtd: {t.quantity}
                                         </span>
                                     </div>
-                                    <span className="text-[10px] font-mono font-medium px-2 py-0.5 rounded bg-muted text-muted-foreground">
+                                    <Badge variant="secondary" size="xs" className="font-mono">
                                         {t.status}
-                                    </span>
+                                    </Badge>
                                 </div>
                             ))}
                         </div>
                     ) : (
-                        <div className="p-4 rounded-lg border border-dashed border-border flex items-center justify-center gap-2 text-center text-xs text-muted-foreground">
+                        <div className="p-4 rounded-lg border border-dashed border-zinc-200/80 dark:border-zinc-800/80 flex items-center justify-center gap-2 text-center text-xs text-muted-foreground">
                             <CheckCircle className="h-4 w-4 text-emerald-500" />
                             <span>Bancada limpa. Nenhuma ordem de assistência pendente.</span>
                         </div>
                     )}
 
                     {/* SLA Status Indicator */}
-                    <div className="flex items-center justify-between pt-2 border-t border-border/60 text-xs text-muted-foreground">
+                    <div className="flex items-center justify-between pt-2 border-t border-zinc-200/60 dark:border-zinc-800/60 text-xs text-muted-foreground">
                         <div className="flex items-center gap-1.5">
                             <Clock className="h-3.5 w-3.5 text-indigo-500" />
                             <span>Tempo Médio em Bancada:</span>
                         </div>
-                        <span className="font-mono font-medium text-foreground">1.8 dias</span>
+                        <span className="font-mono tabular-nums font-medium text-foreground">1.8 dias</span>
                     </div>
                 </div>
             )}

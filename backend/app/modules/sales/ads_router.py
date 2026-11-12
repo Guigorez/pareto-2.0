@@ -24,6 +24,8 @@ from app.modules.sales.schemas import (
     AdsProductGroupItemUpdate,
     AdsProductGroupResponse,
     AdsProductGroupUpdate,
+    ShopeeUploadPreviewResponse,
+    ShopeeUploadConfirmResponse,
 )
 from app.modules.sales.ads_service import AdsService
 from app.modules.sales.ads_group_service import AdsGroupService
@@ -80,29 +82,91 @@ def _spend_entry_summary(entries) -> dict:
     }
 
 
-@router.post("/upload/shopee", summary="Upload Shopee Ads CSV")
-async def upload_shopee_csv(
+@router.post(
+    "/upload/shopee/preview",
+    summary="Prévia de Upload Shopee Ads (Dry-run sem escrita)",
+    response_model=ShopeeUploadPreviewResponse,
+)
+async def preview_shopee_upload(
     request: Request,
     file: UploadFile = File(...),
     session: Session = Depends(get_tenant_db_sync),
 ):
     require_capability_sync(request, session, "marketing.ads_import", allow_any_active_team=True)
     company_id = request.state.company["id"]
-    if not file.filename.endswith(".csv"):
-        raise HTTPException(400, "Arquivo deve ser um CSV.")
-    result = await AdsUploadService.process_shopee_csv(session, company_id, file)
+    filename = file.filename or "upload"
+    ext = ("." + filename.split(".")[-1].lower()) if "." in filename else ""
+    if ext not in {".csv", ".xlsx"}:
+        raise HTTPException(400, "Arquivo deve ser CSV ou XLSX (.xlsx) exportado da Shopee. Formato binário legacado .xls não é suportado.")
+
+    content = await file.read()
+    try:
+        result = AdsUploadService.preview_shopee_file(
+            session=session,
+            company_id=company_id,
+            content=content,
+            filename=filename,
+        )
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    record_audit_event_sync(
+        session,
+        company_id=company_id,
+        action="sales.ads_file_previewed",
+        entity_type="ad_spend_preview",
+        entity_label_snapshot=filename,
+        changes={
+            "period_start": result["summary"]["period_start"],
+            "period_end": result["summary"]["period_end"],
+            "matched_count": result["summary"]["matched_rows_count"],
+            "unmapped_count": result["summary"]["unmapped_rows_count"],
+            "report_type": result["summary"]["report_type"],
+        },
+        metadata={"filename": filename, "format": ext.lstrip("."), "provider": "shopee"},
+        **_audit_sync_context(request),
+    )
+    return result
+
+
+@router.post("/upload/shopee", summary="Upload Shopee Ads (CSV ou XLSX)")
+async def upload_shopee_file(
+    request: Request,
+    file: UploadFile = File(...),
+    replace_policy: str = Query("upsert"),
+    session: Session = Depends(get_tenant_db_sync),
+):
+    require_capability_sync(request, session, "marketing.ads_import", allow_any_active_team=True)
+    company_id = request.state.company["id"]
+    filename = file.filename or "upload"
+    ext = ("." + filename.split(".")[-1].lower()) if "." in filename else ""
+    if ext not in {".csv", ".xlsx"}:
+        raise HTTPException(400, "Arquivo deve ser CSV ou XLSX (.xlsx) exportado da Shopee. Formato binário legacado .xls não é suportado.")
+
+    content = await file.read()
+    try:
+        result = AdsUploadService.process_shopee_file(
+            session=session,
+            company_id=company_id,
+            content=content,
+            filename=filename,
+            replace_policy=replace_policy,
+        )
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
     record_audit_event_sync(
         session,
         company_id=company_id,
         action="sales.ads_csv_uploaded",
         entity_type="ad_spend",
-        entity_label_snapshot=file.filename,
+        entity_label_snapshot=filename,
         changes={
             "period": result.get("period"),
             "inserted_count": result.get("inserted_count", 0),
             "unmapped_count": len(result.get("unmapped_products", [])),
+            "replace_policy": replace_policy,
+            "report_type": result.get("report_type"),
         },
-        metadata={"filename": file.filename, "format": "csv", "provider": "shopee"},
+        metadata={"filename": filename, "format": ext.lstrip("."), "provider": "shopee"},
         **_audit_sync_context(request),
     )
     return result

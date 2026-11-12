@@ -16,16 +16,10 @@ import { Badge } from "@/components/ui/badge"
 import { Separator } from "@/components/ui/separator"
 import { useFinancialConfigs } from "@/hooks/use-app-config"
 import {
-    Check,
-
     AlertTriangle,
     TrendingUp,
-    TrendingDown,
-    DollarSign,
-    Calculator,
     LineChart,
     ShoppingCart,
-    Info,
     ArrowUpRight,
     Search,
     Store,
@@ -107,48 +101,47 @@ export function GoalPriceSimulator({
 
     return (
         <Dialog open={isOpen} onOpenChange={onOpenChange}>
-            {/* 1. Container Principal Compacto (max-w-3xl) */}
-            <DialogContent className="sm:max-w-3xl p-0 overflow-hidden border-none shadow-2xl">
+            <DialogContent className="sm:max-w-3xl p-0 overflow-hidden border border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-[#131316] shadow-xl rounded-xl">
 
                 <div className="grid grid-cols-12 h-full items-stretch">
 
-                    {/* --- 3. COLUNA ESQUERDA (CONTEXTO) REFINADA --- */}
-                    <div className="col-span-12 md:col-span-5 bg-slate-50/80 border-r border-slate-200 p-5 flex flex-col gap-5">
+                    {/* Coluna Esquerda (Contexto) */}
+                    <div className="col-span-12 md:col-span-5 bg-zinc-50/60 dark:bg-zinc-900/40 border-r border-zinc-200/80 dark:border-zinc-800/80 p-5 flex flex-col gap-5">
 
                         {/* Identity */}
                         <div className="flex gap-3 items-start">
-                            <div className="w-12 h-12 bg-white border rounded-lg flex items-center justify-center shrink-0">
-                                <ShoppingCart className="w-6 h-6 text-slate-300" />
+                            <div className="w-12 h-12 bg-white dark:bg-[#131316] border border-zinc-200/80 dark:border-zinc-800/80 rounded-lg flex items-center justify-center shrink-0">
+                                <ShoppingCart className="w-5 h-5 text-zinc-400 dark:text-zinc-500" />
                             </div>
-                            <div className="space-y-0.5">
-                                <h3 className="font-bold text-slate-900 leading-tight text-base">{productName}</h3>
-                                <p className="text-[10px] text-muted-foreground uppercase font-medium tracking-tighter">SKU: {contextData.sku}</p>
-                                <Badge variant="secondary" className="bg-slate-200 text-[10px] py-0 h-5 text-slate-700 hover:bg-slate-200 mt-1">
+                            <div className="space-y-0.5 min-w-0">
+                                <h3 className="font-semibold text-zinc-950 dark:text-zinc-50 leading-tight text-sm truncate">{productName}</h3>
+                                <p className="text-[11px] font-mono text-zinc-500 dark:text-zinc-400">SKU: {contextData.sku}</p>
+                                <Badge variant="zinc" size="xs" className="mt-1 font-mono">
                                     Estoque: {contextData.stock} un
                                 </Badge>
                             </div>
                         </div>
 
-                        <Separator className="bg-slate-200" />
+                        <Separator className="bg-zinc-200/80 dark:bg-zinc-800/80" />
 
                         {/* Retrovisor Cards compactos */}
-                        <div className="space-y-3">
-                            <h4 className="text-[10px] font-bold text-slate-400 uppercase tracking-widest flex items-center gap-2">
-                                <LineChart className="w-3 h-3" />
-                                Mês Anterior
+                        <div className="space-y-2.5">
+                            <h4 className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400 flex items-center gap-1.5">
+                                <LineChart className="w-3.5 h-3.5" />
+                                Mês anterior
                             </h4>
-                            <div className="grid grid-cols-2 gap-3">
-                                <div className="bg-white p-3 rounded-lg border border-slate-100">
-                                    <p className="text-[9px] text-muted-foreground uppercase font-semibold">Volume</p>
+                            <div className="grid grid-cols-2 gap-2.5">
+                                <div className="bg-white dark:bg-[#131316] p-3 rounded-lg border border-zinc-200/80 dark:border-zinc-800/80">
+                                    <p className="text-[10px] text-zinc-500 dark:text-zinc-400 font-medium">Volume</p>
                                     <div className="flex items-center gap-1 mt-0.5">
-                                        <p className="font-bold text-lg text-slate-800">{contextData.lastMonthSales}</p>
+                                        <p className="font-mono font-semibold text-base text-zinc-950 dark:text-zinc-50 tabular-nums">{contextData.lastMonthSales}</p>
                                         <ArrowUpRight className="w-3 h-3 text-emerald-500" />
                                     </div>
                                 </div>
-                                <div className="bg-white p-3 rounded-lg border border-slate-100">
-                                    <p className="text-[9px] text-muted-foreground uppercase font-semibold">Preço Médio</p>
-                                    <p className="font-bold text-lg text-slate-800 mt-0.5">
-                                        <span className="text-[10px] align-top text-slate-400 mr-0.5 font-medium">R$</span>
+                                <div className="bg-white dark:bg-[#131316] p-3 rounded-lg border border-zinc-200/80 dark:border-zinc-800/80">
+                                    <p className="text-[10px] text-zinc-500 dark:text-zinc-400 font-medium">Preço médio</p>
+                                    <p className="font-mono font-semibold text-base text-zinc-950 dark:text-zinc-50 mt-0.5 tabular-nums">
+                                        <span className="text-[10px] text-zinc-400 mr-0.5 font-normal">R$</span>
                                         {contextData.lastMonthPrice.toFixed(2)}
                                     </p>
                                 </div>
@@ -156,47 +149,47 @@ export function GoalPriceSimulator({
                         </div>
 
                         {/* Market Intel compacto */}
-                        <div className="space-y-3">
-                            <h4 className="text-[10px] font-bold text-slate-400 uppercase tracking-widest flex items-center gap-2">
-                                <Search className="w-3 h-3" />
-                                Mercado & IA
+                        <div className="space-y-2.5">
+                            <h4 className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400 flex items-center gap-1.5">
+                                <Search className="w-3.5 h-3.5" />
+                                Mercado & Inteligência
                             </h4>
 
-                            <div className="bg-white p-3 rounded-lg border border-slate-100 flex justify-between items-center group hover:border-blue-100 transition-colors">
+                            <div className="bg-white dark:bg-[#131316] p-3 rounded-lg border border-zinc-200/80 dark:border-zinc-800/80 flex justify-between items-center">
                                 <div>
-                                    <p className="text-[9px] text-muted-foreground uppercase font-semibold mb-0.5">Menor Concorr.</p>
-                                    <p className="font-bold text-slate-800 text-base">R$ {contextData.competitorPrice.toFixed(2)}</p>
+                                    <p className="text-[10px] text-zinc-500 dark:text-zinc-400 font-medium mb-0.5">Menor concorrência</p>
+                                    <p className="font-mono font-semibold text-zinc-950 dark:text-zinc-50 text-sm tabular-nums">R$ {contextData.competitorPrice.toFixed(2)}</p>
                                 </div>
-                                {isPriceTooHigh && <Badge variant="destructive" className="h-4 text-[9px] px-1 animate-pulse">ALTO</Badge>}
+                                {isPriceTooHigh && <Badge variant="danger" size="xs">Alto</Badge>}
                             </div>
 
-                            <div className="bg-gradient-to-br from-indigo-50 to-purple-50 p-3 rounded-lg border border-indigo-100 flex items-center gap-3">
-                                <TrendingUp className="w-4 h-4 text-purple-600 shrink-0" />
-                                <div>
-                                    <p className="text-[11px] font-bold text-indigo-900 leading-none">Tendência: {contextData.trend}</p>
-                                    <p className="text-[9px] text-indigo-700/80 mt-1 uppercase font-semibold tracking-tighter truncate">{contextData.trendDesc}</p>
+                            <div className="bg-indigo-500/10 p-3 rounded-lg border border-indigo-500/20 flex items-center gap-3">
+                                <TrendingUp className="w-4 h-4 text-indigo-600 dark:text-indigo-400 shrink-0" />
+                                <div className="min-w-0">
+                                    <p className="text-xs font-semibold text-indigo-700 dark:text-indigo-300 leading-none">Tendência: {contextData.trend}</p>
+                                    <p className="text-[11px] text-indigo-600/80 dark:text-indigo-300/80 mt-1 truncate">{contextData.trendDesc}</p>
                                 </div>
                             </div>
                         </div>
 
-                        {/* Marketplace Suggestions - Anchored to bottom (mt-auto) */}
-                        <div className="space-y-3 mt-auto">
-                            <h4 className="text-[10px] font-bold text-slate-400 uppercase tracking-widest flex items-center gap-2">
-                                <Store className="w-3 h-3" />
-                                Sugestão Marketplaces
+                        {/* Marketplace Suggestions */}
+                        <div className="space-y-2.5 mt-auto">
+                            <h4 className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400 flex items-center gap-1.5">
+                                <Store className="w-3.5 h-3.5" />
+                                Sugestão por canal
                             </h4>
-                            <div className="bg-white rounded-lg border border-slate-100 overflow-hidden">
+                            <div className="bg-white dark:bg-[#131316] rounded-lg border border-zinc-200/80 dark:border-zinc-800/80 divide-y divide-zinc-200/70 dark:divide-zinc-800/70 overflow-hidden">
                                 {[
                                     { name: 'Shopee', multiplier: 1.18, icon: ShoppingBag, color: 'text-orange-500' },
-                                    { name: 'Mercado Livre', multiplier: 1.16, icon: ShoppingCart, color: 'text-yellow-500' },
-                                    { name: 'Amazon', multiplier: 1.12, icon: Store, color: 'text-slate-700' },
+                                    { name: 'Mercado Livre', multiplier: 1.16, icon: ShoppingCart, color: 'text-amber-500' },
+                                    { name: 'Amazon', multiplier: 1.12, icon: Store, color: 'text-zinc-600 dark:text-zinc-300' },
                                 ].map((mkt, idx) => (
-                                    <div key={idx} className="flex justify-between items-center p-3 border-b border-slate-50 last:border-0 hover:bg-slate-50 transition-colors text-[11px]">
+                                    <div key={idx} className="flex justify-between items-center px-3 py-2.5 hover:bg-zinc-50 dark:hover:bg-zinc-900/50 transition-colors text-xs">
                                         <div className="flex items-center gap-2">
-                                            <mkt.icon className={cn("w-3 h-3", mkt.color)} />
-                                            <span className="font-bold text-slate-700 uppercase tracking-tight">{mkt.name}</span>
+                                            <mkt.icon className={cn("w-3.5 h-3.5", mkt.color)} />
+                                            <span className="font-medium text-zinc-700 dark:text-zinc-300">{mkt.name}</span>
                                         </div>
-                                        <span className="font-bold text-slate-900 tabular-nums">
+                                        <span className="font-mono font-semibold text-zinc-950 dark:text-zinc-50 tabular-nums">
                                             R$ {(price * mkt.multiplier).toFixed(2)}
                                         </span>
                                     </div>
@@ -205,54 +198,51 @@ export function GoalPriceSimulator({
                         </div>
 
                         {isPriceTooHigh && (
-                            <div className="bg-amber-50 border border-amber-200 rounded-lg p-3 text-[10px] text-amber-800 flex items-start gap-2">
-                                <AlertTriangle className="w-3.5 h-3.5 shrink-0 text-amber-600" />
+                            <div className="bg-amber-500/10 border border-amber-500/20 rounded-lg p-3 text-[11px] text-amber-700 dark:text-amber-300 flex items-start gap-2">
+                                <AlertTriangle className="w-3.5 h-3.5 shrink-0 text-amber-600 dark:text-amber-400 mt-0.5" />
                                 <p className="leading-snug"><strong>Atenção:</strong> Sua oferta está 20% acima da concorrência direta.</p>
                             </div>
                         )}
 
                     </div>
 
-                    {/* --- 4. COLUNA DIREITA (SIMULADOR) REFINADA --- */}
-                    <div className="col-span-12 md:col-span-7 flex flex-col bg-white">
+                    {/* Coluna Direita (Simulador) */}
+                    <div className="col-span-12 md:col-span-7 flex flex-col bg-white dark:bg-[#131316]">
 
-                        {/* Header Compacto (py-3) */}
+                        {/* Header Compacto */}
                         <div className={cn(
-                            "px-5 py-3 flex items-center justify-between border-b transition-colors duration-300",
-                            isProfitable ? "bg-white border-slate-100" : "bg-red-50/30 border-red-100"
+                            "px-5 py-3.5 flex items-center justify-between border-b border-zinc-200/80 dark:border-zinc-800/80 transition-colors duration-300",
+                            isProfitable ? "bg-zinc-50/40 dark:bg-zinc-900/20" : "bg-rose-500/5"
                         )}>
                             <div>
-                                <DialogTitle className="text-base font-bold text-slate-900 leading-none">
+                                <DialogTitle className="text-base font-semibold text-zinc-950 dark:text-zinc-50 leading-none">
                                     Simulador DRE
                                 </DialogTitle>
                                 <DialogDescription className="sr-only">
                                     Simulador de demonstrativo de resultados e margem para precificação.
                                 </DialogDescription>
-                                <p className="text-[10px] text-muted-foreground mt-1">
+                                <p className="text-[11px] text-zinc-500 dark:text-zinc-400 mt-1">
                                     Estratégia comercial: Semana {weekNumber}
-                                    <span className="mx-1">•</span>
-                                    <span className="font-medium text-slate-500">Volume fixo: {volumeGoal} un</span>
+                                    <span className="mx-1.5">•</span>
+                                    <span className="font-mono">Volume fixo: {volumeGoal} un</span>
                                 </p>
                             </div>
-                            <div className={cn(
-                                "flex items-center gap-1.5 px-2 py-0.5 rounded-full border text-[10px] font-black tracking-tight transition-colors",
-                                isProfitable ? "bg-emerald-50 text-emerald-700 border-emerald-200" : "bg-red-50 text-red-700 border-red-200"
-                            )}>
-                                {isProfitable ? "LUCRO" : "PREJUÍZO"}
-                            </div>
+                            <Badge variant={isProfitable ? "success" : "danger"} size="xs">
+                                {isProfitable ? "Lucro" : "Prejuízo"}
+                            </Badge>
                         </div>
 
                         <div className="p-5 flex-1 space-y-5">
 
                             {/* Input de Preço Compacto */}
-                            <div className="flex items-end gap-5 bg-muted/20 p-3 rounded-lg border border-border">
+                            <div className="card-surface-elevated flex items-end gap-5 bg-zinc-50/60 dark:bg-zinc-900/40 p-3.5 rounded-xl border border-zinc-200/80 dark:border-zinc-800/80">
                                 <div className="flex-1 space-y-1">
-                                    <Label className="text-[9px] text-muted-foreground uppercase font-bold tracking-wider">Preço Sugerido</Label>
+                                    <Label className="text-[11px] text-zinc-500 dark:text-zinc-400 font-medium">Preço sugerido</Label>
                                     <div className="relative group">
-                                        <span className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground font-bold text-xs group-focus-within:text-primary transition-colors">R$</span>
+                                        <span className="absolute left-3 top-1/2 -translate-y-1/2 text-zinc-500 dark:text-zinc-400 font-mono font-medium text-xs group-focus-within:text-primary transition-colors">R$</span>
                                         <Input
                                             type="number"
-                                            className="pl-8 h-9 text-base font-bold text-foreground border-border bg-card transition-all"
+                                            className="pl-8 h-9 text-sm font-mono font-semibold text-zinc-950 dark:text-zinc-50 border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-[#18181b] transition-all"
                                             value={price}
                                             onChange={(e) => setPrice(Number(e.target.value))}
                                             step="0.10"
@@ -261,10 +251,10 @@ export function GoalPriceSimulator({
                                 </div>
 
                                 <div className="text-right pb-0.5">
-                                    <p className="text-[9px] text-muted-foreground uppercase font-bold mb-0.5">Margem</p>
+                                    <p className="text-[11px] text-zinc-500 dark:text-zinc-400 font-medium mb-0.5">Margem</p>
                                     <div className={cn(
-                                        "text-2xl font-black tracking-tighter tabular-nums",
-                                        isProfitable ? "text-emerald-500" : "text-red-500"
+                                        "text-2xl font-mono font-semibold tracking-tight tabular-nums",
+                                        isProfitable ? "text-emerald-600 dark:text-emerald-400" : "text-rose-600 dark:text-rose-400"
                                     )}>
                                         {financial.marginPct.toFixed(1)}%
                                     </div>
@@ -273,12 +263,12 @@ export function GoalPriceSimulator({
 
                             {/* DRE Lista Compacta */}
                             <div className="space-y-4">
-                                <div className="flex justify-between items-baseline text-xs pb-1 border-b border-dashed border-slate-200">
-                                    <span className="text-slate-500 font-medium">Receita Bruta</span>
-                                    <span className="font-bold text-slate-900">{new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(price)}</span>
+                                <div className="flex justify-between items-baseline text-xs pb-1.5 border-b border-dashed border-zinc-200/80 dark:border-zinc-800/80">
+                                    <span className="text-zinc-500 dark:text-zinc-400 font-medium">Receita bruta</span>
+                                    <span className="font-mono font-semibold text-zinc-950 dark:text-zinc-50 tabular-nums">{new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(price)}</span>
                                 </div>
 
-                                <div className="space-y-1.5 pl-3 border-l-2 border-slate-100">
+                                <div className="space-y-1.5 pl-3 border-l border-zinc-200/80 dark:border-zinc-800/80">
                                     {[
                                         { label: `(-) Comissão (${(configs.commission_percent).toFixed(1)}%)`, value: financial.commissionVal },
                                         { label: `(-) Frete (${(configs.freight_percent).toFixed(1)}%)`, value: financial.freightVal },
@@ -288,9 +278,9 @@ export function GoalPriceSimulator({
                                         { label: `(-) ADS (${(configs.ads_percent).toFixed(1)}%)`, value: financial.adsVal },
                                     ].map((item, idx) => (
 
-                                        <div key={idx} className="flex justify-between text-[11px] group">
-                                            <span className="text-slate-500 group-hover:text-slate-700 transition-colors">{item.label}</span>
-                                            <span className="text-red-500 font-medium tabular-nums group-hover:bg-red-50 px-1 rounded transition-colors text-right">
+                                        <div key={idx} className="flex justify-between text-xs">
+                                            <span className="text-zinc-500 dark:text-zinc-400">{item.label}</span>
+                                            <span className="font-mono text-rose-600 dark:text-rose-400 font-medium tabular-nums text-right">
                                                 {new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(item.value)}
                                             </span>
                                         </div>
@@ -298,14 +288,14 @@ export function GoalPriceSimulator({
                                 </div>
 
                                 {/* Resultado Final Compacto */}
-                                <div className="mt-4 p-3 bg-slate-900 rounded-lg text-white flex justify-between items-center group transition-all hover:bg-black">
+                                <div className="card-surface-elevated mt-4 p-3.5 bg-zinc-50 dark:bg-zinc-900/70 border border-zinc-200/80 dark:border-zinc-800/80 rounded-xl flex justify-between items-center">
                                     <div className="space-y-0.5">
-                                        <span className="text-[9px] font-bold text-slate-400 uppercase tracking-widest">Resultado Líquido</span>
-                                        <p className="text-[10px] text-slate-300 opacity-80 leading-none">Lucro por unidade</p>
+                                        <span className="text-xs font-medium text-zinc-700 dark:text-zinc-300">Resultado líquido</span>
+                                        <p className="text-[11px] text-zinc-500 dark:text-zinc-400 leading-none">Lucro por unidade</p>
                                     </div>
                                     <div className={cn(
-                                        "text-xl font-black tabular-nums",
-                                        isProfitable ? "text-emerald-400" : "text-red-400"
+                                        "text-xl font-mono font-semibold tabular-nums",
+                                        isProfitable ? "text-emerald-600 dark:text-emerald-400" : "text-rose-600 dark:text-rose-400"
                                     )}>
                                         {new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(financial.profit)}
                                     </div>
@@ -315,20 +305,21 @@ export function GoalPriceSimulator({
                         </div>
 
                         {/* Footer Compacto */}
-                        <DialogFooter className="p-4 border-t bg-slate-50 dark:bg-slate-900 mt-auto">
-                            <Button variant="ghost" onClick={() => onOpenChange(false)} className="mr-auto h-8 text-[10px] font-bold text-slate-500 hover:text-slate-900 uppercase tracking-widest">
+                        <DialogFooter className="p-4 border-t border-zinc-200/80 dark:border-zinc-800/80 bg-zinc-50/50 dark:bg-zinc-900/30 mt-auto">
+                            <Button variant="ghost" size="sm" onClick={() => onOpenChange(false)} className="mr-auto">
                                 Cancelar
                             </Button>
 
                             <div className="flex items-center gap-4">
                                 <div className="text-right hidden sm:block">
-                                    <p className="text-[9px] text-slate-400 uppercase font-black tracking-widest leading-none">Faturamento ({volumeGoal} un)</p>
-                                    <p className="text-sm font-black text-slate-700 tabular-nums leading-none mt-1">{new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(financial.totalRevenue)}</p>
+                                    <p className="text-[11px] text-zinc-500 dark:text-zinc-400 font-medium leading-none">Faturamento ({volumeGoal} un)</p>
+                                    <p className="text-sm font-mono font-semibold text-zinc-950 dark:text-zinc-50 tabular-nums leading-none mt-1">{new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(financial.totalRevenue)}</p>
                                 </div>
-                                <Button onClick={handleSave} size="sm" className={cn(
-                                    "px-6 h-9 font-bold shadow-lg transition-all active:scale-95 text-xs",
-                                    isProfitable ? "bg-slate-900 hover:bg-black text-white" : "bg-red-600 hover:bg-red-700 text-white"
-                                )}>
+                                <Button
+                                    onClick={handleSave}
+                                    size="sm"
+                                    variant={isProfitable ? "default" : "destructive"}
+                                >
                                     Salvar Preço
                                 </Button>
                             </div>

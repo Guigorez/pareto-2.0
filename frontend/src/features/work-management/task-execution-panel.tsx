@@ -6,19 +6,15 @@ import {
   AlertCircle,
   AlertTriangle,
   ArrowRight,
+  Bot,
   CheckCircle2,
-  Clock,
-  DollarSign,
   ExternalLink,
   FileCheck2,
   Layers,
   Link2,
-  Loader2,
   Plus,
   RefreshCw,
   ShieldCheck,
-  Sparkles,
-  Tag,
   Trash2,
 } from "lucide-react"
 import { toast } from "sonner"
@@ -43,6 +39,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select"
+import { Spinner } from "@/components/ui/spinner"
 import { cn } from "@/lib/utils"
 import type {
   ExecutionFinding,
@@ -84,15 +81,15 @@ function findingSeverityBadge(severity: ExecutionFinding["severity"]) {
   switch (severity) {
     case "critical":
       return (
-        <Badge variant="destructive" className="text-[10px] uppercase font-bold tracking-wider">
+        <Badge variant="destructive" size="sm">
           Crítico
         </Badge>
       )
     case "warning":
       return (
         <Badge
-          variant="outline"
-          className="border-amber-500/50 bg-amber-500/10 text-amber-600 dark:text-amber-400 text-[10px] uppercase font-bold tracking-wider"
+          variant="warning"
+          size="sm"
         >
           Aviso
         </Badge>
@@ -101,8 +98,8 @@ function findingSeverityBadge(severity: ExecutionFinding["severity"]) {
     default:
       return (
         <Badge
-          variant="outline"
-          className="border-blue-500/50 bg-blue-500/10 text-blue-600 dark:text-blue-400 text-[10px] uppercase font-bold tracking-wider"
+          variant="info"
+          size="sm"
         >
           Informativo
         </Badge>
@@ -223,8 +220,8 @@ export function TaskExecutionPanel({ taskId, canEdit = true, className }: TaskEx
 
   if (isLoading) {
     return (
-      <div className={cn("flex flex-col items-center justify-center rounded-lg border border-border bg-card p-8 text-center", className)}>
-        <Loader2 className="size-6 animate-spin text-primary" />
+      <div className={cn("flex flex-col items-center justify-center rounded-xl border border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-[#131316] shadow-xs p-8 text-center", className)}>
+        <Spinner size="md" variant="primary" />
         <p className="mt-2 text-xs text-muted-foreground">Carregando contexto de execução e fatos operacionais...</p>
       </div>
     )
@@ -232,7 +229,7 @@ export function TaskExecutionPanel({ taskId, canEdit = true, className }: TaskEx
 
   if (isError || !context) {
     return (
-      <div className={cn("rounded-lg border border-border bg-card p-4 text-center", className)}>
+      <div className={cn("rounded-xl border border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-[#131316] shadow-xs p-4 text-center", className)}>
         <p className="text-xs text-muted-foreground">Não foi possível carregar o contexto de execução desta tarefa.</p>
         <Button
           variant="outline"
@@ -250,11 +247,11 @@ export function TaskExecutionPanel({ taskId, canEdit = true, className }: TaskEx
   return (
     <div className={cn("space-y-4", className)}>
       {/* ── Barra Superior: Status & Botão de Reavaliação ── */}
-      <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-card/60 p-3">
+      <div className="card-surface-elevated flex flex-wrap items-center justify-between gap-2 rounded-xl border border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-[#131316] shadow-xs p-3">
         <div className="flex items-center gap-2">
-          <Layers className="size-4 text-primary shrink-0" />
+          <Layers className="size-4 text-indigo-600 dark:text-indigo-400 shrink-0" />
           <div className="min-w-0">
-            <h4 className="text-xs font-bold text-foreground">Assistência Operacional</h4>
+            <h4 className="text-xs font-semibold text-foreground">Assistência Operacional</h4>
             <p className="text-[11px] text-muted-foreground truncate">
               Regras determinísticas conectadas aos dados do negócio
             </p>
@@ -264,16 +261,16 @@ export function TaskExecutionPanel({ taskId, canEdit = true, className }: TaskEx
         <div className="flex items-center gap-2">
           {context.is_stale ? (
             <Badge
-              variant="outline"
-              className="border-amber-500/50 bg-amber-500/10 text-amber-600 dark:text-amber-400 gap-1 text-[11px]"
+              variant="warning"
+              size="sm"
             >
               <AlertTriangle className="size-3" />
               Dados Defasados
             </Badge>
           ) : (
             <Badge
-              variant="outline"
-              className="border-emerald-500/50 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 gap-1 text-[11px]"
+              variant="success"
+              size="sm"
             >
               <CheckCircle2 className="size-3" />
               Verificado
@@ -288,7 +285,7 @@ export function TaskExecutionPanel({ taskId, canEdit = true, className }: TaskEx
             disabled={isRunningChecks}
             className="h-8 gap-1.5 text-xs"
           >
-            <RefreshCw className={cn("size-3.5", isRunningChecks && "animate-spin")} />
+            {isRunningChecks ? <Spinner size="xs" variant="current" /> : <RefreshCw className="size-3.5" />}
             Reavaliar
           </Button>
         </div>
@@ -296,7 +293,7 @@ export function TaskExecutionPanel({ taskId, canEdit = true, className }: TaskEx
 
       {/* ── Alerta de Staleness (se os dados mudaram após submissão) ── */}
       {context.is_stale && (
-        <div className="flex items-start gap-2.5 rounded-lg border border-amber-500/30 bg-amber-500/5 p-3 text-xs text-amber-800 dark:text-amber-200">
+        <div className="flex items-start gap-2.5 rounded-xl border border-amber-500/30 bg-amber-500/5 p-3 text-xs text-amber-800 dark:text-amber-200">
           <AlertTriangle className="size-4 shrink-0 text-amber-600 dark:text-amber-400 mt-0.5" />
           <div className="space-y-1">
             <p className="font-semibold">Os dados financeiros foram modificados após o envio</p>
@@ -309,10 +306,10 @@ export function TaskExecutionPanel({ taskId, canEdit = true, className }: TaskEx
 
       {/* ── Card de Destaque: Próxima Ação Determinística ── */}
       {context.next_action && (
-        <div className="rounded-lg border border-primary/30 bg-primary/[0.03] p-3.5">
+        <div className="rounded-xl border border-indigo-500/20 bg-indigo-500/[0.04] p-3.5">
           <div className="flex items-start justify-between gap-3">
             <div className="space-y-1">
-              <span className="text-[10px] font-bold uppercase tracking-wider text-primary">
+              <span className="text-[11px] font-medium text-indigo-600 dark:text-indigo-400">
                 Próxima Ação Recomendada
               </span>
               <h5 className="text-xs font-semibold text-foreground">
@@ -320,11 +317,11 @@ export function TaskExecutionPanel({ taskId, canEdit = true, className }: TaskEx
               </h5>
             </div>
             {context.next_action.is_executable ? (
-              <Badge variant="default" className="text-[10px] bg-primary text-primary-foreground shrink-0">
+              <Badge variant="default" size="sm" className="shrink-0">
                 Executável
               </Badge>
             ) : (
-              <Badge variant="outline" className="border-rose-500/50 bg-rose-500/10 text-rose-600 text-[10px] shrink-0">
+              <Badge variant="danger" size="sm" className="shrink-0">
                 Bloqueada
               </Badge>
             )}
@@ -354,12 +351,12 @@ export function TaskExecutionPanel({ taskId, canEdit = true, className }: TaskEx
       )}
 
       {/* ── Bloco de Recursos Operacionais e Fatos ── */}
-      <div className="space-y-3 rounded-lg border border-border bg-card p-3.5">
+      <div className="card-surface-elevated space-y-3 rounded-xl border border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-[#131316] shadow-xs p-3.5">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-1.5">
             <Link2 className="size-3.5 text-muted-foreground" />
-            <span className="text-xs font-bold uppercase tracking-wider text-foreground">
-              Recursos Vinculados ({links.length})
+            <span className="text-xs font-semibold text-foreground">
+              Recursos Vinculados (<span className="font-mono tabular-nums">{links.length}</span>)
             </span>
           </div>
 
@@ -385,7 +382,9 @@ export function TaskExecutionPanel({ taskId, canEdit = true, className }: TaskEx
                       <Label className="text-xs">Tipo de Recurso</Label>
                       <Select
                         value={resourceType}
-                        onValueChange={(val) => setResourceType(val as any)}
+                        onValueChange={(val) =>
+                          setResourceType(val as "financial_period" | "financial_posting" | "purchase_operation")
+                        }
                       >
                         <SelectTrigger className="h-9 text-xs">
                           <SelectValue />
@@ -427,7 +426,9 @@ export function TaskExecutionPanel({ taskId, canEdit = true, className }: TaskEx
                           <Label className="text-xs">Base Temporal</Label>
                           <Select
                             value={dateBasis}
-                            onValueChange={(val) => setDateBasis(val as any)}
+                            onValueChange={(val) =>
+                              setDateBasis(val as "due_date" | "competence_date" | "payment_date")
+                            }
                           >
                             <SelectTrigger className="h-9 text-xs">
                               <SelectValue />
@@ -494,7 +495,7 @@ export function TaskExecutionPanel({ taskId, canEdit = true, className }: TaskEx
                       disabled={isAddingLink}
                       className="h-8 text-xs"
                     >
-                      {isAddingLink ? <Loader2 className="size-3.5 animate-spin" /> : "Vincular"}
+                      {isAddingLink ? <Spinner size="xs" variant="current" /> : "Vincular"}
                     </Button>
                   </DialogFooter>
                 </form>
@@ -505,7 +506,7 @@ export function TaskExecutionPanel({ taskId, canEdit = true, className }: TaskEx
 
         {/* Lista de Vínculos */}
         {links.length === 0 ? (
-          <div className="rounded-md border border-dashed border-border p-4 text-center">
+          <div className="rounded-lg border border-dashed border-zinc-200/80 dark:border-zinc-800/80 p-4 text-center">
             <p className="text-xs text-muted-foreground">
               Nenhum recurso operacional vinculado. Vincule um período financeiro para executar checagens determinísticas.
             </p>
@@ -520,7 +521,7 @@ export function TaskExecutionPanel({ taskId, canEdit = true, className }: TaskEx
               return (
                 <div
                   key={link.id}
-                  className="flex items-center justify-between rounded-md border border-border bg-card/40 p-2.5 text-xs"
+                  className="flex items-center justify-between rounded-lg border border-zinc-200/80 dark:border-zinc-800/80 bg-zinc-50/70 dark:bg-[#18181b] p-2.5 text-xs"
                 >
                   <div className="space-y-0.5 min-w-0">
                     <div className="flex items-center gap-2">
@@ -572,8 +573,8 @@ export function TaskExecutionPanel({ taskId, canEdit = true, className }: TaskEx
 
         {/* Fatos Operacionais do Domínio */}
         {context.operational_facts && context.operational_facts.length > 0 && (
-          <div className="pt-2 border-t border-border/60 space-y-2">
-            <span className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+          <div className="pt-2 border-t border-zinc-200/80 dark:border-zinc-800/80 space-y-2">
+            <span className="text-[11px] font-medium text-muted-foreground">
               Métricas Consolidadas
             </span>
 
@@ -581,7 +582,7 @@ export function TaskExecutionPanel({ taskId, canEdit = true, className }: TaskEx
               const m = fact.metrics || {}
               if (!fact.access_granted) {
                 return (
-                  <div key={idx} className="rounded-md border border-amber-500/20 bg-amber-500/5 p-2.5 text-xs text-amber-700 dark:text-amber-300">
+                  <div key={idx} className="rounded-lg border border-amber-500/20 bg-amber-500/5 p-2.5 text-xs text-amber-700 dark:text-amber-300">
                     <p className="font-medium">Acesso Restrito ao Domínio Operacional</p>
                     <p className="text-[11px] opacity-80">{fact.summary_text}</p>
                   </div>
@@ -591,11 +592,11 @@ export function TaskExecutionPanel({ taskId, canEdit = true, className }: TaskEx
               const isPurchaseFact = fact.resource_type === "purchase_operation"
 
               return (
-                <div key={idx} className="rounded-md border border-border/80 bg-muted/20 p-3 space-y-2">
+                <div key={idx} className="rounded-lg border border-zinc-200/80 dark:border-zinc-800/80 bg-zinc-50/70 dark:bg-[#18181b] p-3 space-y-2">
                   <div className="flex items-center justify-between">
                     <p className="text-xs font-medium text-foreground">{fact.summary_text}</p>
                     {m.is_partial && (
-                      <Badge variant="outline" className="border-amber-500/50 text-amber-600 text-[10px]">
+                      <Badge variant="warning" size="sm">
                         Amostra (&gt;1.000)
                       </Badge>
                     )}
@@ -603,44 +604,50 @@ export function TaskExecutionPanel({ taskId, canEdit = true, className }: TaskEx
 
                   {isPurchaseFact ? (
                     <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 pt-1">
-                      <div className="rounded border border-border bg-card p-2">
-                        <span className="block text-[10px] uppercase font-semibold text-muted-foreground">Contêineres</span>
-                        <span className="text-xs font-bold text-foreground">{Number(m.container_count ?? 0)}</span>
+                      <div className="rounded-lg border border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-[#131316] p-2">
+                        <span className="block text-[11px] font-medium text-muted-foreground">Contêineres</span>
+                        <span className="text-xs font-semibold font-mono tabular-nums text-foreground">{Number(m.container_count ?? 0)}</span>
                       </div>
-                      <div className="rounded border border-border bg-card p-2">
-                        <span className="block text-[10px] uppercase font-semibold text-muted-foreground">Tipo / Câmbio</span>
-                        <span className="text-xs font-bold text-foreground">{String(m.container_type || "40_hc")} • R$ {String(m.exchange_rate || "1,00")}</span>
+                      <div className="rounded-lg border border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-[#131316] p-2">
+                        <span className="block text-[11px] font-medium text-muted-foreground">Tipo / Câmbio</span>
+                        <span className="text-xs font-semibold font-mono tabular-nums text-foreground">{String(m.container_type || "40_hc")} • R$ {String(m.exchange_rate || "1,00")}</span>
                       </div>
-                      <div className="rounded border border-border bg-card p-2">
-                        <span className="block text-[10px] uppercase font-semibold text-muted-foreground">Total FOB</span>
-                        <span className="text-xs font-bold text-foreground">
+                      <div className="rounded-lg border border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-[#131316] p-2">
+                        <span className="block text-[11px] font-medium text-muted-foreground">Total FOB</span>
+                        <span className="text-xs font-semibold font-mono tabular-nums text-foreground">
                           {m.approved_total_fob ? `$ ${Number(m.approved_total_fob).toLocaleString("pt-BR")}` : "—"}
                         </span>
                       </div>
-                      <div className="rounded border border-border bg-card p-2">
-                        <span className="block text-[10px] uppercase font-semibold text-muted-foreground">Landed Cost</span>
-                        <span className="text-xs font-bold text-foreground">
-                          {m.approved_total_landed_cost ? formatBRL(m.approved_total_landed_cost as any) : "Pendente"}
+                      <div className="rounded-lg border border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-[#131316] p-2">
+                        <span className="block text-[11px] font-medium text-muted-foreground">Landed Cost</span>
+                        <span className="text-xs font-semibold font-mono tabular-nums text-foreground">
+                          {m.approved_total_landed_cost
+                            ? formatBRL(m.approved_total_landed_cost as number | string | undefined)
+                            : "Pendente"}
                         </span>
                       </div>
                     </div>
                   ) : (
                     <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 pt-1">
-                      <div className="rounded border border-border bg-card p-2">
-                        <span className="block text-[10px] uppercase font-semibold text-muted-foreground">A Pagar</span>
-                        <span className="text-xs font-bold text-foreground">{formatBRL(m.payable_total as any)}</span>
+                      <div className="rounded-lg border border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-[#131316] p-2">
+                        <span className="block text-[11px] font-medium text-muted-foreground">A Pagar</span>
+                        <span className="text-xs font-semibold font-mono tabular-nums text-foreground">
+                          {formatBRL(m.payable_total as number | string | undefined)}
+                        </span>
                       </div>
-                      <div className="rounded border border-border bg-card p-2">
-                        <span className="block text-[10px] uppercase font-semibold text-muted-foreground">A Receber</span>
-                        <span className="text-xs font-bold text-foreground">{formatBRL(m.receivable_total as any)}</span>
+                      <div className="rounded-lg border border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-[#131316] p-2">
+                        <span className="block text-[11px] font-medium text-muted-foreground">A Receber</span>
+                        <span className="text-xs font-semibold font-mono tabular-nums text-foreground">
+                          {formatBRL(m.receivable_total as number | string | undefined)}
+                        </span>
                       </div>
-                      <div className="rounded border border-border bg-card p-2">
-                        <span className="block text-[10px] uppercase font-semibold text-muted-foreground">Lançamentos</span>
-                        <span className="text-xs font-bold text-foreground">{m.count ?? 0}</span>
+                      <div className="rounded-lg border border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-[#131316] p-2">
+                        <span className="block text-[11px] font-medium text-muted-foreground">Lançamentos</span>
+                        <span className="text-xs font-semibold font-mono tabular-nums text-foreground">{m.count ?? 0}</span>
                       </div>
-                      <div className="rounded border border-border bg-card p-2">
-                        <span className="block text-[10px] uppercase font-semibold text-muted-foreground">Pendências</span>
-                        <span className="text-xs font-bold text-foreground">{m.pending_count ?? 0}</span>
+                      <div className="rounded-lg border border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-[#131316] p-2">
+                        <span className="block text-[11px] font-medium text-muted-foreground">Pendências</span>
+                        <span className="text-xs font-semibold font-mono tabular-nums text-foreground">{m.pending_count ?? 0}</span>
                       </div>
                     </div>
                   )}
@@ -659,15 +666,15 @@ export function TaskExecutionPanel({ taskId, canEdit = true, className }: TaskEx
 
       {/* ── Propostas de Ação da Inteligência Operacional ── */}
       {context.proposals && context.proposals.length > 0 && (
-        <div className="space-y-3 rounded-lg border border-primary/20 bg-primary/5 p-3.5">
+        <div className="space-y-3 rounded-xl border border-indigo-500/20 bg-indigo-500/5 p-3.5">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-1.5">
-              <Sparkles className="size-3.5 text-primary" />
-              <span className="text-xs font-bold uppercase tracking-wider text-foreground">
-                Propostas de Ação Sugeridas ({context.proposals.length})
+              <Bot className="size-3.5 text-indigo-600 dark:text-indigo-400" />
+              <span className="text-xs font-semibold text-foreground">
+                Propostas de Ação Sugeridas (<span className="font-mono tabular-nums">{context.proposals.length}</span>)
               </span>
             </div>
-            <Badge variant="outline" className="text-[10px] bg-background/60 text-primary border-primary/30">
+            <Badge variant="info" size="sm">
               Determinístico
             </Badge>
           </div>
@@ -676,11 +683,11 @@ export function TaskExecutionPanel({ taskId, canEdit = true, className }: TaskEx
             {context.proposals.map((prop) => (
               <div
                 key={prop.id}
-                className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 rounded-md border border-border bg-card p-3 text-xs transition-colors hover:border-border/90"
+                className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 rounded-lg border border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-[#131316] p-3 text-xs transition-colors hover:border-zinc-300 dark:hover:border-zinc-700"
               >
                 <div className="space-y-1">
                   <div className="flex items-center gap-2">
-                    <Badge variant="secondary" className="text-[10px] font-semibold">
+                    <Badge variant="secondary" size="sm">
                       {prop.action_type === "create_subtask" ? "Criar Sub-tarefa" : "Critério de Checklist"}
                     </Badge>
                     <span className="font-semibold text-foreground">{prop.title}</span>
@@ -699,7 +706,7 @@ export function TaskExecutionPanel({ taskId, canEdit = true, className }: TaskEx
                     className="shrink-0 h-7 text-xs gap-1.5 font-medium cursor-pointer"
                   >
                     {isApplyingProposal ? (
-                      <Loader2 className="size-3 animate-spin" />
+                      <Spinner size="xs" variant="current" />
                     ) : (
                       <CheckCircle2 className="size-3" />
                     )}
@@ -713,18 +720,18 @@ export function TaskExecutionPanel({ taskId, canEdit = true, className }: TaskEx
       )}
 
       {/* ── Bloco de Achados e Inconsistências ── */}
-      <div className="space-y-3 rounded-lg border border-border bg-card p-3.5">
+      <div className="card-surface-elevated space-y-3 rounded-xl border border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-[#131316] shadow-xs p-3.5">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-1.5">
             <ShieldCheck className="size-3.5 text-muted-foreground" />
-            <span className="text-xs font-bold uppercase tracking-wider text-foreground">
-              Achados das Checagens ({context.findings.length})
+            <span className="text-xs font-semibold text-foreground">
+              Achados das Checagens (<span className="font-mono tabular-nums">{context.findings.length}</span>)
             </span>
           </div>
         </div>
 
         {context.findings.length === 0 ? (
-          <div className="flex items-center gap-2 rounded-md border border-emerald-500/30 bg-emerald-500/5 p-3 text-xs text-emerald-800 dark:text-emerald-300">
+          <div className="flex items-center gap-2 rounded-lg border border-emerald-500/20 bg-emerald-500/5 p-3 text-xs text-emerald-700 dark:text-emerald-300">
             <CheckCircle2 className="size-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
             <div>
               <p className="font-semibold">Nenhuma inconsistência detectada</p>
@@ -738,7 +745,7 @@ export function TaskExecutionPanel({ taskId, canEdit = true, className }: TaskEx
             {context.findings.map((finding, idx) => (
               <div
                 key={`${finding.code}-${idx}`}
-                className="rounded-md border border-border bg-card/60 p-3 text-xs space-y-1.5 transition-colors hover:border-border/90"
+                className="rounded-lg border border-zinc-200/80 dark:border-zinc-800/80 bg-zinc-50/70 dark:bg-[#18181b] p-3 text-xs space-y-1.5 transition-colors hover:border-zinc-300 dark:hover:border-zinc-700"
               >
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex items-center gap-2">
@@ -785,18 +792,18 @@ export function TaskExecutionPanel({ taskId, canEdit = true, className }: TaskEx
       </div>
 
       {/* ── Modelo Tripartite de Evidências ── */}
-      <div className="rounded-lg border border-border bg-card p-3.5 space-y-2.5">
+      <div className="card-surface-elevated rounded-xl border border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-[#131316] shadow-xs p-3.5 space-y-2.5">
         <div className="flex items-center gap-1.5">
           <FileCheck2 className="size-3.5 text-muted-foreground" />
-          <span className="text-xs font-bold uppercase tracking-wider text-foreground">
+          <span className="text-xs font-semibold text-foreground">
             Modelo Tripartite de Evidências
           </span>
         </div>
 
         <div className="grid gap-2 sm:grid-cols-3 text-xs">
           {/* 1. Usuário */}
-          <div className="rounded border border-border/80 bg-muted/15 p-2.5 space-y-1">
-            <span className="block text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
+          <div className="rounded-lg border border-zinc-200/80 dark:border-zinc-800/80 bg-zinc-50/70 dark:bg-[#18181b] p-2.5 space-y-1">
+            <span className="block text-[11px] font-semibold text-muted-foreground">
               1. Usuário / Executor
             </span>
             <p className="text-[11px] text-foreground font-medium">
@@ -807,8 +814,8 @@ export function TaskExecutionPanel({ taskId, canEdit = true, className }: TaskEx
           </div>
 
           {/* 2. Sistema */}
-          <div className="rounded border border-border/80 bg-muted/15 p-2.5 space-y-1">
-            <span className="block text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
+          <div className="rounded-lg border border-zinc-200/80 dark:border-zinc-800/80 bg-zinc-50/70 dark:bg-[#18181b] p-2.5 space-y-1">
+            <span className="block text-[11px] font-semibold text-muted-foreground">
               2. Observação do Sistema
             </span>
             <p className="text-[11px] text-foreground font-medium">
@@ -819,8 +826,8 @@ export function TaskExecutionPanel({ taskId, canEdit = true, className }: TaskEx
           </div>
 
           {/* 3. Revisor */}
-          <div className="rounded border border-border/80 bg-muted/15 p-2.5 space-y-1">
-            <span className="block text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
+          <div className="rounded-lg border border-zinc-200/80 dark:border-zinc-800/80 bg-zinc-50/70 dark:bg-[#18181b] p-2.5 space-y-1">
+            <span className="block text-[11px] font-semibold text-muted-foreground">
               3. Validação do Revisor
             </span>
             <p className="text-[11px] text-foreground font-medium">

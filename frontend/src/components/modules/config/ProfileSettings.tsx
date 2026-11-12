@@ -4,9 +4,11 @@ import { useState, useRef, useEffect } from 'react'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Label } from '@/components/ui/label'
 import { Input } from '@/components/ui/input'
-import { Button } from '@/components/ui/button'
+import { BareButton, Button } from "@/components/ui/button"
+import { Badge } from '@/components/ui/badge'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
-import { User, Lock, Camera, Save, Loader2, Globe, Shield, Sparkles } from 'lucide-react'
+import { Spinner } from '@/components/ui/spinner'
+import { User, Lock, Camera, Save, Globe, Shield } from 'lucide-react'
 import { useUserContext } from '@/context/UserContext'
 import { useTranslation } from '@/hooks/use-translation'
 import { toast } from 'sonner'
@@ -148,8 +150,9 @@ export function ProfileSettings() {
 
   if (!currentUser) {
     return (
-      <div className="flex h-48 items-center justify-center text-xs text-muted-foreground animate-pulse">
-        Carregando informações do perfil...
+      <div className="flex h-48 items-center justify-center gap-2 text-xs text-muted-foreground">
+        <Spinner size="md" variant="muted" />
+        <span>Carregando informações do perfil...</span>
       </div>
     )
   }
@@ -172,16 +175,16 @@ export function ProfileSettings() {
               Gerencie suas informações pessoais, foto de identificação e preferências do workspace.
             </p>
           </div>
-          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-mono font-medium bg-muted/40 text-foreground border border-border shrink-0 w-fit">
+          <Badge variant="secondary" size="sm" className="shrink-0 font-mono">
             <Shield className="w-3 h-3 text-muted-foreground" />
-            {currentUser.role?.toUpperCase() || 'USUÁRIO'}
-          </span>
+            {currentUser.role || 'Usuário'}
+          </Badge>
         </div>
       </div>
 
       {/* ── Card 1: Dados Pessoais & Foto ── */}
-      <Card className="rounded-xl border border-border bg-card overflow-hidden">
-        <CardHeader className="border-b border-border/60 bg-muted/10 py-3.5 px-5">
+      <Card className="rounded-xl border border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-[#131316] shadow-xs overflow-hidden">
+        <CardHeader className="border-b border-zinc-200/80 dark:border-zinc-800/80 bg-zinc-50/70 dark:bg-[#18181b] py-3.5 px-5">
           <CardTitle className="text-sm font-semibold tracking-tight flex items-center gap-2">
             <User className="w-4 h-4 text-muted-foreground" />
             Informações Pessoais
@@ -193,7 +196,7 @@ export function ProfileSettings() {
         <CardContent className="p-5 space-y-6">
           <form onSubmit={handleSaveProfile} className="space-y-6">
             {/* Bloco de Avatar Moderno */}
-            <div className="flex flex-col sm:flex-row sm:items-center gap-5 pb-5 border-b border-border/60">
+            <div className="flex flex-col sm:flex-row sm:items-center gap-5 pb-5 border-b border-zinc-200/80 dark:border-zinc-800/80">
               <div className="relative group shrink-0">
                 <div className="h-20 w-20 rounded-full bg-muted/40 border border-border overflow-hidden flex items-center justify-center text-lg font-mono font-bold text-foreground">
                   {avatarPreview ? (
@@ -202,15 +205,15 @@ export function ProfileSettings() {
                     initials
                   )}
                 </div>
-                <button
+                <BareButton
                   type="button"
                   onClick={() => avatarInputRef.current?.click()}
                   className="absolute inset-0 bg-black/60 rounded-full flex flex-col items-center justify-center text-white opacity-0 group-hover:opacity-100 transition-opacity cursor-pointer text-[10px] font-medium gap-1"
                 >
                   <Camera className="w-4 h-4" />
                   Alterar
-                </button>
-                <input
+                </BareButton>
+                <Input
                   ref={avatarInputRef}
                   type="file"
                   accept="image/jpeg,image/png"
@@ -222,9 +225,9 @@ export function ProfileSettings() {
               <div className="space-y-1">
                 <div className="flex items-center gap-2">
                   <p className="text-sm font-semibold text-foreground">{currentUser.name}</p>
-                  <span className="text-[10px] font-mono font-medium px-2 py-0.5 rounded-md bg-muted/40 text-muted-foreground border border-border">
+                  <Badge variant="secondary" size="xs" className="font-mono">
                     @{currentUser.nickname || 'sem-apelido'}
-                  </span>
+                  </Badge>
                 </div>
                 <p className="text-xs text-muted-foreground">{currentUser.email}</p>
                 <p className="text-[11px] text-muted-foreground/80 pt-1">
@@ -290,9 +293,9 @@ export function ProfileSettings() {
             </div>
 
             {/* Rodapé de Ação */}
-            <div className="flex items-center justify-end pt-3 border-t border-border/60">
+            <div className="flex items-center justify-end pt-3 border-t border-zinc-200/80 dark:border-zinc-800/80">
               <Button type="submit" disabled={saving} size="sm" className="gap-2 h-8 text-xs font-medium">
-                {saving ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Save className="h-3.5 w-3.5" />}
+                {saving ? <Spinner size="sm" variant="current" /> : <Save className="h-3.5 w-3.5" />}
                 {t('settings.profile.saveProfile') as string}
               </Button>
             </div>
@@ -301,8 +304,8 @@ export function ProfileSettings() {
       </Card>
 
       {/* ── Card 2: Preferências Regionais ── */}
-      <Card className="rounded-xl border border-border bg-card overflow-hidden">
-        <CardHeader className="border-b border-border/60 bg-muted/10 py-3.5 px-5">
+      <Card className="rounded-xl border border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-[#131316] shadow-xs overflow-hidden">
+        <CardHeader className="border-b border-zinc-200/80 dark:border-zinc-800/80 bg-zinc-50/70 dark:bg-[#18181b] py-3.5 px-5">
           <CardTitle className="text-sm font-semibold tracking-tight flex items-center gap-2">
             <Globe className="w-4 h-4 text-muted-foreground" />
             {t('settings.regional.title')}
@@ -318,7 +321,7 @@ export function ProfileSettings() {
                 {t('settings.regional.systemLanguage')}
               </Label>
               <Select value={language} onValueChange={setLanguage}>
-                <SelectTrigger className="h-8 text-xs bg-muted/20 border-border/80">
+                <SelectTrigger className="h-8 text-xs bg-zinc-50/70 dark:bg-[#18181b] border-zinc-200/80 dark:border-zinc-800/80">
                   <SelectValue placeholder={t('settings.regional.selectLanguage') as string} />
                 </SelectTrigger>
                 <SelectContent>
@@ -334,7 +337,7 @@ export function ProfileSettings() {
                 {t('settings.regional.defaultCurrency')}
               </Label>
               <Select value={currency} onValueChange={setCurrency}>
-                <SelectTrigger className="h-8 text-xs bg-muted/20 border-border/80">
+                <SelectTrigger className="h-8 text-xs bg-zinc-50/70 dark:bg-[#18181b] border-zinc-200/80 dark:border-zinc-800/80">
                   <SelectValue placeholder={t('settings.regional.selectCurrency') as string} />
                 </SelectTrigger>
                 <SelectContent>
@@ -350,7 +353,7 @@ export function ProfileSettings() {
                 {t('settings.regional.timezone')}
               </Label>
               <Select value={timezone} onValueChange={setTimezone}>
-                <SelectTrigger className="h-8 text-xs bg-muted/20 border-border/80">
+                <SelectTrigger className="h-8 text-xs bg-zinc-50/70 dark:bg-[#18181b] border-zinc-200/80 dark:border-zinc-800/80">
                   <SelectValue placeholder={t('settings.regional.selectTimezone') as string} />
                 </SelectTrigger>
                 <SelectContent>
@@ -363,7 +366,7 @@ export function ProfileSettings() {
             </div>
           </div>
 
-          <div className="flex items-center justify-end pt-3 border-t border-border/60">
+          <div className="flex items-center justify-end pt-3 border-t border-zinc-200/80 dark:border-zinc-800/80">
             <Button
               type="button"
               onClick={() => handleSaveProfile()}
@@ -372,7 +375,7 @@ export function ProfileSettings() {
               size="sm"
               className="gap-2 h-8 text-xs font-medium"
             >
-              {saving ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Save className="h-3.5 w-3.5" />}
+              {saving ? <Spinner size="sm" variant="current" /> : <Save className="h-3.5 w-3.5" />}
               {t('settings.regional.savePreferences') as string}
             </Button>
           </div>
@@ -380,8 +383,8 @@ export function ProfileSettings() {
       </Card>
 
       {/* ── Card 3: Segurança & Senha ── */}
-      <Card className="rounded-xl border border-border bg-card overflow-hidden">
-        <CardHeader className="border-b border-border/60 bg-muted/10 py-3.5 px-5">
+      <Card className="rounded-xl border border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-[#131316] shadow-xs overflow-hidden">
+        <CardHeader className="border-b border-zinc-200/80 dark:border-zinc-800/80 bg-zinc-50/70 dark:bg-[#18181b] py-3.5 px-5">
           <CardTitle className="text-sm font-semibold tracking-tight flex items-center gap-2">
             <Lock className="w-4 h-4 text-muted-foreground" />
             {t('settings.security.title')}
@@ -436,7 +439,7 @@ export function ProfileSettings() {
               </div>
             </div>
 
-            <div className="flex items-center justify-between pt-3 border-t border-border/60">
+            <div className="flex items-center justify-between pt-3 border-t border-zinc-200/80 dark:border-zinc-800/80">
               <p className="text-[11px] text-muted-foreground">
                 Recomendamos o uso de senhas fortes com números e caracteres especiais.
               </p>
@@ -447,7 +450,7 @@ export function ProfileSettings() {
                 disabled={changingPw || !oldPassword || !newPassword}
                 className="gap-2 h-8 text-xs font-medium"
               >
-                {changingPw ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Lock className="h-3.5 w-3.5" />}
+                {changingPw ? <Spinner size="sm" variant="current" /> : <Lock className="h-3.5 w-3.5" />}
                 {t('settings.security.changePassword') as string}
               </Button>
             </div>
@@ -457,11 +460,11 @@ export function ProfileSettings() {
 
       {/* ── Modal de Recorte de Avatar ── */}
       <Dialog open={cropModalOpen} onOpenChange={setCropModalOpen}>
-        <DialogContent className="sm:max-w-[425px] rounded-xl border-border bg-card p-5">
+        <DialogContent className="sm:max-w-md rounded-xl border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-[#131316] p-5">
           <DialogHeader>
             <DialogTitle className="text-sm font-semibold tracking-tight">Ajustar Foto de Perfil</DialogTitle>
           </DialogHeader>
-          <div className="relative h-64 w-full rounded-lg overflow-hidden bg-muted/80 border border-border mt-2">
+          <div className="relative h-64 w-full rounded-lg overflow-hidden bg-zinc-100 dark:bg-[#18181b] border border-zinc-200/80 dark:border-zinc-800/80 mt-2">
             {imageToCrop && (
               <Cropper
                 image={imageToCrop}
@@ -479,7 +482,7 @@ export function ProfileSettings() {
           <div className="px-1 pt-3 space-y-1.5">
             <div className="flex items-center justify-between text-xs text-muted-foreground font-medium">
               <span>Zoom</span>
-              <span className="font-mono">{zoom.toFixed(1)}x</span>
+              <span className="font-mono tabular-nums">{zoom.toFixed(1)}x</span>
             </div>
             <Slider
               value={[zoom]}

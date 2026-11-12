@@ -1,0 +1,43 @@
+.page { position: relative; box-sizing: border-box; width: 100%; min-width: 0; min-height: 100dvh; display: grid; overflow-x: clip; padding: 0; background: #fff; color: #18181b; }
+.shell { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 0.86fr); width: 100%; min-height: 100%; box-sizing: border-box; padding: 12px; background: #fff; }
+.authPanel { display: flex; flex-direction: column; min-width: 0; padding: 36px clamp(16px, 3.5vw, 44px) 28px; }
+.brand { display: flex; align-items: center; gap: 10px; font-size: 20px; font-weight: 650; letter-spacing: -0.03em; }
+.formArea { display: flex; flex: 1; align-items: center; justify-content: center; width: 100%; min-width: 0; padding: 64px 0; }
+.footer { color: #71717a; font-size: 12px; }
+.featurePanel { position: relative; display: flex; flex-direction: column; justify-content: space-between; overflow: hidden; padding: 56px; border-radius: 12px; background: linear-gradient(155deg, #141a53 5%, #27235f 48%, #59365f 100%); color: white; }
+.featureMark { display: flex; align-items: end; gap: 10px; height: 70px; opacity: .85; }
+.featureMark span { display: block; width: 10px; border-radius: 2px; background: #cbd3ff; transform: skewY(-25deg); }
+.featureMark span:nth-child(1) { height: 20px; }
+.featureMark span:nth-child(2) { height: 32px; }
+.featureMark span:nth-child(3) { height: 44px; }
+.featureMark span:nth-child(4) { height: 56px; background: #8dbbff; }
+.featureCopy { max-width: 480px; }
+.featureCopy p { margin: 0 0 28px; font-size: clamp(28px, 3vw, 42px); font-weight: 550; letter-spacing: -0.035em; line-height: 1.16; text-wrap: balance; }
+.featureCopy span { color: #e0dded; font-size: 13px; line-height: 1.5; }
+.clerkRoot, .clerkCardBox { display: block; width: min(100%, 400px) !important; min-width: 0 !important; max-width: 100% !important; }
+.clerkCardBox { box-shadow: none !important; }
+.clerkCard { width: 100% !important; min-width: 0 !important; padding: 0 !important; background: transparent !important; box-shadow: none !important; }
+.clerkTitle { color: var(--foreground) !important; font-size: 32px !important; font-weight: 650 !important; letter-spacing: -0.035em !important; }
+.clerkSubtitle { color: var(--muted-foreground) !important; }
+.clerkSocialButton { min-height: 40px; border: 1px solid var(--input) !important; border-radius: var(--radius-lg) !important; background: var(--background) !important; color: var(--foreground) !important; box-shadow: none !important; font-family: inherit !important; font-size: 14px !important; }
+.clerkSocialButton:hover { background: var(--muted) !important; }
+.clerkLabel { color: var(--foreground) !important; font-size: 14px !important; font-weight: 500 !important; }
+.clerkInput { min-height: 40px; border: 1px solid var(--input) !important; border-radius: var(--radius-lg) !important; background: var(--background) !important; color: var(--foreground) !important; font-family: inherit !important; font-size: 14px !important; }
+.clerkInput:focus { border-color: var(--ring) !important; outline: none !important; box-shadow: 0 0 0 2px color-mix(in srgb, var(--ring) 20%, transparent) !important; }
+.clerkPrimaryButton { min-height: 40px; border: 1px solid var(--primary) !important; border-radius: var(--radius-lg) !important; background: var(--primary) !important; color: var(--primary-foreground) !important; box-shadow: none !important; font-family: inherit !important; font-size: 14px !important; }
+.clerkPrimaryButton:hover { opacity: .9; }
+.clerkLink { color: var(--muted-foreground) !important; text-decoration: underline; text-underline-offset: 3px; }
+.clerkLink:hover { color: var(--foreground) !important; }
+.clerkFooter { background: transparent !important; }
+:global(.dark) .page { background: #17171b; color: #fafafa; }
+:global(.dark) .shell { background: #09090b; border-color: #27272a; }
+:global(.dark) .footer { color: #a1a1aa; }
+:global(.dark) .brand img { filter: brightness(0) invert(1); }
+:global(.dark) .clerkCard { color: #fafafa !important; }
+@media (max-width: 800px) {
+  .page { padding: 0; background: #fff; }
+  .shell { display: block; min-height: 100%; padding: 0; }
+  .authPanel { min-height: 100dvh; padding: 28px 24px max(24px, env(safe-area-inset-bottom)); }
+  .formArea { padding: 56px 0; }
+  .featurePanel { display: none; }
+}

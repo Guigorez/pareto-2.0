@@ -14,12 +14,14 @@ import {
     Scale,
 } from "lucide-react"
 import { Input } from "@/components/ui/input"
-import { Button } from "@/components/ui/button"
+import { BareButton, Button } from "@/components/ui/button"
+import { Badge } from "@/components/ui/badge"
 import { Label } from "@/components/ui/label"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { MarginBadge } from "@/components/ui/margin-badge"
+import { SegmentedControl } from "@/components/ui/segmented-control"
 import { cn } from "@/lib/utils"
 import { useInventory } from "@/hooks/use-inventory"
 import { useProductProfileCatalog } from "@/hooks/use-product-profile"
@@ -275,17 +277,17 @@ export function GoalMarginSimulator({
 
     return (
         <Dialog open={isOpen} onOpenChange={onOpenChange}>
-            <DialogContent className="sm:max-w-5xl md:max-w-6xl w-[95vw] max-h-[92vh] overflow-y-auto bg-card border border-border rounded-xl shadow-2xl p-6">
+            <DialogContent className="sm:max-w-5xl md:max-w-6xl w-[95vw] max-h-[92vh] overflow-y-auto bg-white dark:bg-[#131316] border border-zinc-200/80 dark:border-zinc-800/80 rounded-xl shadow-2xl p-6">
                 <DialogHeader className="space-y-1 pb-1">
                     <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                         <div>
                             <DialogTitle className="flex items-center gap-2 text-base font-semibold text-foreground">
-                                <Scale className="h-4 w-4 text-primary" />
+                                <Scale className="h-4 w-4 text-indigo-500" />
                                 <span>Simulador de Viabilidade & Margem</span>
                                 {weekNumber ? (
-                                    <span className="ml-1 text-xs font-mono font-medium px-2 py-0.5 rounded-md bg-muted text-muted-foreground border border-border">
+                                    <Badge variant="secondary" size="sm" className="ml-1 font-mono tabular-nums">
                                         Semana {weekNumber}
-                                    </span>
+                                    </Badge>
                                 ) : null}
                             </DialogTitle>
                             <DialogDescription className="text-xs text-muted-foreground mt-0.5">
@@ -295,13 +297,13 @@ export function GoalMarginSimulator({
 
                         {/* Badges de Parâmetros Globais */}
                         <div className="flex items-center gap-2 flex-wrap text-xs">
-                            <div className="px-2.5 py-1 bg-muted/40 border border-border rounded-lg flex items-center gap-1.5">
+                            <div className="px-2.5 py-1 bg-zinc-100/80 dark:bg-zinc-900/60 border border-zinc-200/80 dark:border-zinc-800/80 rounded-lg flex items-center gap-1.5">
                                 <span className="text-muted-foreground text-[11px]">Impostos:</span>
-                                <span className="font-mono font-bold text-foreground text-[11px]">{(taxRate * 100).toFixed(1)}%</span>
+                                <span className="font-mono font-semibold tabular-nums text-foreground text-[11px]">{(taxRate * 100).toFixed(1)}%</span>
                             </div>
-                            <div className="px-2.5 py-1 bg-muted/40 border border-border rounded-lg flex items-center gap-1.5">
+                            <div className="px-2.5 py-1 bg-zinc-100/80 dark:bg-zinc-900/60 border border-zinc-200/80 dark:border-zinc-800/80 rounded-lg flex items-center gap-1.5">
                                 <span className="text-muted-foreground text-[11px]">Logística:</span>
-                                <span className="font-mono font-bold text-foreground text-[11px]">{formatCurrency(logisticsPerUnit)}/un</span>
+                                <span className="font-mono font-semibold tabular-nums text-foreground text-[11px]">{formatCurrency(logisticsPerUnit)}/un</span>
                             </div>
                         </div>
                     </div>
@@ -314,9 +316,9 @@ export function GoalMarginSimulator({
                     <div className="lg:col-span-4 space-y-4">
 
                         {/* Card: Seleção de Produto */}
-                        <div className="bg-card border border-border rounded-xl p-4 space-y-3">
-                            <h3 className="font-bold text-xs uppercase tracking-wider text-muted-foreground flex items-center gap-2">
-                                <Package className="w-3.5 h-3.5 text-primary" />
+                        <div className="card-surface-elevated bg-zinc-50/50 dark:bg-[#18181b] border border-zinc-200/80 dark:border-zinc-800/80 rounded-xl p-4 space-y-3">
+                            <h3 className="font-semibold text-xs text-foreground flex items-center gap-2">
+                                <Package className="w-3.5 h-3.5 text-indigo-500" />
                                 <span>1. Produto Base</span>
                             </h3>
 
@@ -328,7 +330,7 @@ export function GoalMarginSimulator({
                                             variant="outline"
                                             role="combobox"
                                             aria-expanded={comboboxOpen}
-                                            className="w-full justify-between h-8 px-3 text-xs bg-background border-border text-foreground hover:bg-muted/40 font-normal cursor-pointer"
+                                            className="w-full justify-between h-8 px-3 text-xs bg-white dark:bg-[#131316] border-zinc-200/80 dark:border-zinc-800 text-foreground font-normal cursor-pointer"
                                         >
                                             <span className="truncate">
                                                 {productName ? productName : isLoading ? "Carregando produtos..." : "Selecionar produto..."}
@@ -336,7 +338,7 @@ export function GoalMarginSimulator({
                                             <ChevronDown className="ml-2 h-3.5 w-3.5 shrink-0 opacity-50" />
                                         </Button>
                                     </PopoverTrigger>
-                                    <PopoverContent className="w-[var(--radix-popover-trigger-width)] p-0 bg-card border-border z-[100]" align="start">
+                                    <PopoverContent className="w-[var(--radix-popover-trigger-width)] p-0 bg-white dark:bg-[#131316] border-zinc-200/80 dark:border-zinc-800/80 z-[100]" align="start">
                                         <Command className="w-full bg-transparent">
                                             <CommandInput 
                                                 placeholder="Buscar por nome ou SKU..." 
@@ -361,7 +363,7 @@ export function GoalMarginSimulator({
                                                             <Check
                                                                 className={cn(
                                                                     "mr-2 h-3.5 w-3.5 shrink-0",
-                                                                    selectedSku === item.material_id.toString() ? "opacity-100 text-primary" : "opacity-0"
+                                                                    selectedSku === item.material_id.toString() ? "opacity-100 text-indigo-500" : "opacity-0"
                                                                 )}
                                                             />
                                                             <div className="flex flex-col min-w-0">
@@ -369,7 +371,7 @@ export function GoalMarginSimulator({
                                                                     {item.product_name || `Produto ${item.material_id}`}
                                                                 </span>
                                                                 {item.sku && (
-                                                                    <span className="text-[10px] text-muted-foreground font-mono">
+                                                                    <span className="text-[10px] text-muted-foreground font-mono tabular-nums">
                                                                         SKU: {item.sku} • CMV: {formatCurrency(item.cost_price || 0)}
                                                                     </span>
                                                                 )}
@@ -388,42 +390,31 @@ export function GoalMarginSimulator({
                         </div>
 
                         {/* Card: Pricing e Volume */}
-                        <div className="bg-card border border-border rounded-xl p-4 space-y-3">
-                            <div className="flex items-center justify-between">
-                                <h3 className="font-bold text-xs uppercase tracking-wider text-muted-foreground flex items-center gap-2">
-                                    <DollarSign className="w-3.5 h-3.5 text-primary" />
+                        <div className="card-surface-elevated bg-zinc-50/50 dark:bg-[#18181b] border border-zinc-200/80 dark:border-zinc-800/80 rounded-xl p-4 space-y-3">
+                            <div className="flex items-center justify-between gap-2">
+                                <h3 className="font-semibold text-xs text-foreground flex items-center gap-2">
+                                    <DollarSign className="w-3.5 h-3.5 text-indigo-500" />
                                     <span>2. Preço & Volume</span>
                                 </h3>
 
-                                {/* Toggle Definir por Preço vs Margem */}
-                                <div className="flex h-8 items-center bg-muted/40 p-1 rounded-lg border border-border text-xs">
-                                    <button
-                                        type="button"
-                                        onClick={() => {
+                                <SegmentedControl
+                                    size="xs"
+                                    layoutId="margin-sim-input-mode"
+                                    value={inputType}
+                                    onChange={(val) => {
+                                        if (val === 'price') {
                                             setPrice(Number(calculatedPrice.toFixed(2)))
                                             setInputType('price')
-                                        }}
-                                        className={cn(
-                                            "h-full px-2.5 font-medium rounded-md flex items-center justify-center transition-all cursor-pointer",
-                                            inputType === 'price' ? "bg-card text-foreground font-semibold" : "text-muted-foreground hover:text-foreground"
-                                        )}
-                                    >
-                                        Preço
-                                    </button>
-                                    <button
-                                        type="button"
-                                        onClick={() => {
+                                        } else {
                                             setMarginInput(Number(simulation.marginPct.toFixed(1)))
                                             setInputType('margin')
-                                        }}
-                                        className={cn(
-                                            "h-full px-2.5 font-medium rounded-md flex items-center justify-center transition-all cursor-pointer",
-                                            inputType === 'margin' ? "bg-card text-foreground font-semibold" : "text-muted-foreground hover:text-foreground"
-                                        )}
-                                    >
-                                        Margem %
-                                    </button>
-                                </div>
+                                        }
+                                    }}
+                                    items={[
+                                        { id: 'price', label: 'Preço' },
+                                        { id: 'margin', label: 'Margem %' },
+                                    ]}
+                                />
                             </div>
 
                             <div className="space-y-3">
@@ -433,7 +424,7 @@ export function GoalMarginSimulator({
                                         {inputType === 'price' ? 'Preço de Venda Unitário' : 'Margem Alvo Desejada (%)'}
                                     </Label>
                                     <div className="relative">
-                                        <span className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground text-xs font-mono font-bold">
+                                        <span className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground text-xs font-mono font-semibold">
                                             {inputType === 'price' ? 'R$' : '%'}
                                         </span>
                                         <Input 
@@ -445,7 +436,7 @@ export function GoalMarginSimulator({
                                                 if (inputType === 'price') setPrice(val)
                                                 else setMarginInput(val)
                                             }}
-                                            className="pl-9 h-8 text-xs font-mono font-bold bg-background border-border" 
+                                            className="pl-9 h-8 text-xs font-mono font-semibold tabular-nums bg-white dark:bg-[#131316] border-zinc-200/80 dark:border-zinc-800" 
                                         />
                                     </div>
                                 </div>
@@ -454,14 +445,14 @@ export function GoalMarginSimulator({
                                 <div className="space-y-1.5">
                                     <Label className="text-xs text-muted-foreground">Volume de Vendas Mensal Estimado</Label>
                                     <div className="relative">
-                                        <span className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground text-xs font-mono font-bold">
+                                        <span className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground text-xs font-mono font-semibold">
                                             UN
                                         </span>
                                         <Input 
                                             type="number"
                                             value={volume}
                                             onChange={(e) => setVolume(Number(e.target.value))}
-                                            className="pl-9 h-8 text-xs font-mono font-bold bg-background border-border" 
+                                            className="pl-9 h-8 text-xs font-mono font-semibold tabular-nums bg-white dark:bg-[#131316] border-zinc-200/80 dark:border-zinc-800" 
                                         />
                                     </div>
                                 </div>
@@ -469,9 +460,9 @@ export function GoalMarginSimulator({
                         </div>
 
                         {/* Card: Custos da Mercadoria & Operação */}
-                        <div className="bg-card border border-border rounded-xl p-4 space-y-3">
-                            <h3 className="font-bold text-xs uppercase tracking-wider text-muted-foreground flex items-center gap-2">
-                                <Boxes className="w-3.5 h-3.5 text-primary" />
+                        <div className="card-surface-elevated bg-zinc-50/50 dark:bg-[#18181b] border border-zinc-200/80 dark:border-zinc-800/80 rounded-xl p-4 space-y-3">
+                            <h3 className="font-semibold text-xs text-foreground flex items-center gap-2">
+                                <Boxes className="w-3.5 h-3.5 text-indigo-500" />
                                 <span>3. Custos & Deduções</span>
                             </h3>
 
@@ -486,7 +477,7 @@ export function GoalMarginSimulator({
                                             step="0.01"
                                             value={cmv}
                                             onChange={(e) => setCmv(Number(e.target.value))}
-                                            className="pl-8 h-8 text-xs font-mono bg-background border-border" 
+                                            className="pl-8 h-8 text-xs font-mono tabular-nums bg-white dark:bg-[#131316] border-zinc-200/80 dark:border-zinc-800" 
                                         />
                                     </div>
                                 </div>
@@ -505,7 +496,7 @@ export function GoalMarginSimulator({
                                                 if (selectedSku) setTaxCreditOverride(value)
                                                 else setTaxCredit(value)
                                             }}
-                                            className="pl-8 h-8 text-xs font-mono font-bold text-emerald-600 dark:text-emerald-400 bg-background border-emerald-500/30" 
+                                            className="pl-8 h-8 text-xs font-mono font-semibold tabular-nums text-emerald-600 dark:text-emerald-400 bg-white dark:bg-[#131316] border-emerald-500/30" 
                                         />
                                     </div>
                                 </div>
@@ -519,7 +510,7 @@ export function GoalMarginSimulator({
                                             type="number"
                                             value={ads}
                                             onChange={(e) => setAds(Number(e.target.value))}
-                                            className="pl-8 h-8 text-xs font-mono bg-background border-border" 
+                                            className="pl-8 h-8 text-xs font-mono tabular-nums bg-white dark:bg-[#131316] border-zinc-200/80 dark:border-zinc-800" 
                                         />
                                     </div>
                                 </div>
@@ -533,7 +524,7 @@ export function GoalMarginSimulator({
                                             type="number"
                                             value={otherCosts}
                                             onChange={(e) => setOtherCosts(Number(e.target.value))}
-                                            className="pl-8 h-8 text-xs font-mono bg-background border-border" 
+                                            className="pl-8 h-8 text-xs font-mono tabular-nums bg-white dark:bg-[#131316] border-zinc-200/80 dark:border-zinc-800" 
                                         />
                                     </div>
                                 </div>
@@ -549,54 +540,54 @@ export function GoalMarginSimulator({
                         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
 
                             {/* Lucro Total Estimado */}
-                            <div className="bg-card border border-border rounded-xl p-3.5 space-y-1 relative overflow-hidden">
-                                <div className="flex justify-between items-start">
-                                    <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">Lucro Líquido (Mês)</span>
+                            <div className="card-surface-elevated bg-white dark:bg-[#131316] border border-zinc-200/80 dark:border-zinc-800/80 rounded-xl shadow-xs p-3.5 space-y-1 relative overflow-hidden">
+                                <div className="flex justify-between items-start gap-1">
+                                    <span className="text-[11px] font-medium text-muted-foreground">Lucro Líquido (Mês)</span>
                                     <MarginBadge value={simulation.marginPct} suffix="% margem" />
                                 </div>
                                 <div className={cn(
-                                    "text-xl font-bold font-display tabular-nums pt-1",
+                                    "text-lg font-semibold font-mono tabular-nums pt-1",
                                     simulation.netProfit >= 0 ? "text-emerald-600 dark:text-emerald-400" : "text-rose-600 dark:text-rose-400"
                                 )}>
                                     {formatCurrency(simulation.netProfit)}
                                 </div>
-                                <p className="text-[10px] text-muted-foreground">
+                                <p className="text-[11px] text-muted-foreground font-mono tabular-nums">
                                     Receita: {formatCurrency(simulation.grossRevenue)}
                                 </p>
                             </div>
 
                             {/* Lucro Unitário por Venda */}
-                            <div className="bg-card border border-border rounded-xl p-3.5 space-y-1">
-                                <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">Lucro por Unidade</span>
+                            <div className="card-surface-elevated bg-white dark:bg-[#131316] border border-zinc-200/80 dark:border-zinc-800/80 rounded-xl shadow-xs p-3.5 space-y-1">
+                                <span className="text-[11px] font-medium text-muted-foreground">Lucro por Unidade</span>
                                 <div className={cn(
-                                    "text-xl font-bold font-display tabular-nums pt-1",
+                                    "text-lg font-semibold font-mono tabular-nums pt-1",
                                     simulation.profitPerUnit >= 0 ? "text-foreground" : "text-rose-600 dark:text-rose-400"
                                 )}>
                                     {formatCurrency(simulation.profitPerUnit)}
                                 </div>
-                                <p className="text-[10px] text-muted-foreground">
+                                <p className="text-[11px] text-muted-foreground font-mono tabular-nums">
                                     Custo total: {formatCurrency(simulation.costPerUnit)}/un
                                 </p>
                             </div>
 
                             {/* Ponto de Equilíbrio */}
-                            <div className="bg-card border border-border rounded-xl p-3.5 space-y-1">
-                                <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">Break-Even Point</span>
-                                <div className="text-xl font-bold font-display text-foreground tabular-nums pt-1">
-                                    {simulation.breakEven} <span className="text-xs font-normal text-muted-foreground">unidades</span>
+                            <div className="card-surface-elevated bg-white dark:bg-[#131316] border border-zinc-200/80 dark:border-zinc-800/80 rounded-xl shadow-xs p-3.5 space-y-1">
+                                <span className="text-[11px] font-medium text-muted-foreground">Break-Even Point</span>
+                                <div className="text-lg font-semibold font-mono text-foreground tabular-nums pt-1">
+                                    {simulation.breakEven} <span className="text-xs font-sans font-normal text-muted-foreground">unidades</span>
                                 </div>
-                                <p className="text-[10px] text-muted-foreground">
+                                <p className="text-[11px] text-muted-foreground">
                                     Mínimo para zerar custos
                                 </p>
                             </div>
 
                             {/* Receita Projetada Anual */}
-                            <div className="bg-card border border-border rounded-xl p-3.5 space-y-1">
-                                <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">Receita Anualizada</span>
-                                <div className="text-xl font-bold font-display text-foreground tabular-nums pt-1">
+                            <div className="card-surface-elevated bg-white dark:bg-[#131316] border border-zinc-200/80 dark:border-zinc-800/80 rounded-xl shadow-xs p-3.5 space-y-1">
+                                <span className="text-[11px] font-medium text-muted-foreground">Receita Anualizada</span>
+                                <div className="text-lg font-semibold font-mono text-foreground tabular-nums pt-1">
                                     {formatCurrency(simulation.annualRevenue)}
                                 </div>
-                                <p className="text-[10px] text-muted-foreground">
+                                <p className="text-[11px] text-muted-foreground font-mono tabular-nums">
                                     Projeção 12m ({simulation.volume * 12} un)
                                 </p>
                             </div>
@@ -604,11 +595,11 @@ export function GoalMarginSimulator({
                         </div>
 
                         {/* 2. Seletor de Marketplace & Comparador */}
-                        <div className="bg-card border border-border rounded-xl p-4 space-y-3">
+                        <div className="card-surface-elevated bg-white dark:bg-[#131316] border border-zinc-200/80 dark:border-zinc-800/80 rounded-xl shadow-xs p-4 space-y-3">
                             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
                                 <div>
-                                    <h3 className="text-xs font-bold uppercase tracking-wider text-foreground font-display flex items-center gap-2">
-                                        <Store className="w-3.5 h-3.5 text-primary" />
+                                    <h3 className="text-xs font-semibold text-foreground flex items-center gap-2">
+                                        <Store className="w-3.5 h-3.5 text-indigo-500" />
                                         <span>Canal de Venda & Marketplace</span>
                                     </h3>
                                     <p className="text-[11px] text-muted-foreground mt-0.5">
@@ -626,27 +617,24 @@ export function GoalMarginSimulator({
                                 </div>
 
                                 {/* Botão Comparar */}
-                                <button
+                                <Button
                                     type="button"
+                                    variant={isCompareMode ? "default" : "outline"}
+                                    size="sm"
                                     onClick={() => setIsCompareMode(!isCompareMode)}
-                                    className={cn(
-                                        "h-8 px-3 rounded-lg text-xs font-semibold border transition-all flex items-center gap-1.5 cursor-pointer self-start sm:self-auto",
-                                        isCompareMode 
-                                            ? "bg-foreground text-background border-transparent" 
-                                            : "bg-muted/40 text-muted-foreground hover:text-foreground border-border"
-                                    )}
+                                    className="h-8 gap-1.5 text-xs cursor-pointer self-start sm:self-auto"
                                 >
                                     <Scale className="w-3.5 h-3.5" />
                                     <span>{isCompareMode ? "Ocultar Comparativo" : "Comparar Todos os Canais"}</span>
-                                </button>
+                                </Button>
                             </div>
 
                             {/* Botões dos Canais */}
-                            <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
+                            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2">
                                 {MARKETPLACE_OPTIONS.map(mkt => {
                                     const isSelected = marketplace === mkt.id
                                     return (
-                                        <button
+                                        <BareButton
                                             key={mkt.id}
                                             type="button"
                                             onClick={() => setMarketplace(mkt.id)}
@@ -654,7 +642,7 @@ export function GoalMarginSimulator({
                                                 "h-8 px-2.5 rounded-lg border text-xs font-semibold transition-all flex items-center justify-center gap-2 cursor-pointer",
                                                 isSelected
                                                     ? mkt.activeStyles
-                                                    : "bg-card border-border text-muted-foreground hover:text-foreground hover:bg-muted/40",
+                                                    : "bg-white dark:bg-[#18181b] border-zinc-200/80 dark:border-zinc-800 text-muted-foreground hover:text-foreground hover:bg-zinc-50 dark:hover:bg-zinc-900/50",
                                                 mkt.bg
                                             )}
                                         >
@@ -669,17 +657,17 @@ export function GoalMarginSimulator({
                                             ) : (
                                                 <span>{mkt.label}</span>
                                             )}
-                                        </button>
+                                        </BareButton>
                                     )
                                 })}
                             </div>
 
                             {/* Comparador Expandido */}
                             {isCompareMode && (
-                                <div className="p-3.5 bg-muted/20 rounded-xl border border-border space-y-2.5 animate-in slide-in-from-top-2 duration-300">
+                                <div className="card-surface-elevated p-3.5 bg-zinc-50/60 dark:bg-[#18181b] rounded-xl border border-zinc-200/80 dark:border-zinc-800/80 space-y-2.5 animate-in slide-in-from-top-2 duration-300">
                                     <div className="flex items-center justify-between">
-                                        <h4 className="text-xs font-bold text-foreground font-display">Matriz Comparativa de Lucratividade</h4>
-                                        <span className="text-[10px] text-muted-foreground font-mono">
+                                        <h4 className="text-xs font-semibold text-foreground">Matriz Comparativa de Lucratividade</h4>
+                                        <span className="text-[10px] text-muted-foreground font-mono tabular-nums">
                                             Preço: {formatCurrency(simulation.activePrice)} ({volume} un)
                                         </span>
                                     </div>
@@ -706,17 +694,19 @@ export function GoalMarginSimulator({
                                                     key={mkt} 
                                                     className={cn(
                                                         "p-2.5 rounded-lg border text-xs space-y-1",
-                                                        marketplace === mkt ? "bg-card border-primary" : "bg-card/60 border-border"
+                                                        marketplace === mkt
+                                                            ? "bg-white dark:bg-[#131316] border-indigo-500/40 ring-1 ring-inset ring-indigo-500/20"
+                                                            : "bg-white/70 dark:bg-[#131316]/60 border-zinc-200/80 dark:border-zinc-800/80"
                                                     )}
                                                 >
-                                                    <div className="flex justify-between items-center text-[10px] font-bold text-muted-foreground uppercase">
+                                                    <div className="flex justify-between items-center text-[11px] font-medium text-muted-foreground">
                                                         <span>{mkt}</span>
-                                                        <span className={cn(mPct >= 15 ? "text-emerald-600" : "text-amber-600")}>{mPct.toFixed(1)}%</span>
+                                                        <span className={cn("font-mono tabular-nums font-semibold", mPct >= 15 ? "text-emerald-600 dark:text-emerald-400" : "text-amber-600 dark:text-amber-400")}>{mPct.toFixed(1)}%</span>
                                                     </div>
-                                                    <div className={cn("font-mono font-bold text-xs truncate", nProfit >= 0 ? "text-foreground" : "text-rose-600")}>
+                                                    <div className={cn("font-mono font-semibold tabular-nums text-xs truncate", nProfit >= 0 ? "text-foreground" : "text-rose-600 dark:text-rose-400")}>
                                                         {formatCurrency(nProfit)}
                                                     </div>
-                                                    <div className="text-[10px] text-muted-foreground font-mono">
+                                                    <div className="text-[10px] text-muted-foreground font-mono tabular-nums">
                                                         Taxas: {((mktComm.effectiveRatePercent / 100 + mktData.freightRate) * 100).toFixed(0)}%
                                                     </div>
                                                 </div>
@@ -728,13 +718,13 @@ export function GoalMarginSimulator({
                         </div>
 
                         {/* 3. Detalhamento de Custos (Waterfall Progress Breakdown) */}
-                        <div className="bg-card border border-border rounded-xl p-4 space-y-3">
+                        <div className="card-surface-elevated bg-white dark:bg-[#131316] border border-zinc-200/80 dark:border-zinc-800/80 rounded-xl shadow-xs p-4 space-y-3">
                             <div className="flex items-center justify-between">
-                                <h3 className="text-xs font-bold uppercase tracking-wider text-foreground font-display flex items-center gap-2">
-                                    <SlidersHorizontal className="w-3.5 h-3.5 text-primary" />
+                                <h3 className="text-xs font-semibold text-foreground flex items-center gap-2">
+                                    <SlidersHorizontal className="w-3.5 h-3.5 text-indigo-500" />
                                     <span>Composição e Detalhamento da Receita</span>
                                 </h3>
-                                <span className="text-xs font-mono font-bold text-foreground">
+                                <span className="text-xs font-mono font-semibold tabular-nums text-foreground">
                                     Total Custos: <strong className="text-rose-600 dark:text-rose-400">{formatCurrency(simulation.totalCosts)}</strong>
                                 </span>
                             </div>
@@ -764,16 +754,16 @@ export function GoalMarginSimulator({
                                                 <span className={cn("font-medium text-[11px]", item.isCredit ? "text-emerald-700 dark:text-emerald-300 font-semibold" : "text-muted-foreground")}>
                                                     {item.label}
                                                 </span>
-                                                <div className="flex items-center gap-2 font-mono">
+                                                <div className="flex items-center gap-2 font-mono tabular-nums">
                                                     <span className="text-[10px] text-muted-foreground">({percentOfRevenue.toFixed(1)}%)</span>
-                                                    <span className={cn("font-bold tabular-nums text-xs", item.isCredit ? "text-emerald-600 dark:text-emerald-400" : "text-foreground")}>
+                                                    <span className={cn("font-semibold text-xs", item.isCredit ? "text-emerald-600 dark:text-emerald-400" : "text-foreground")}>
                                                         {item.isCredit ? "+" : "-"}{formatCurrency(item.value)}
                                                     </span>
                                                 </div>
                                             </div>
 
                                             {!item.isCredit && (
-                                                <div className="h-1.5 w-full bg-muted rounded-full overflow-hidden">
+                                                <div className="h-1.5 w-full bg-zinc-100 dark:bg-zinc-800 rounded-full overflow-hidden">
                                                     <motion.div 
                                                         initial={{ width: 0 }}
                                                         animate={{ width: `${Math.min(100, percentOfRevenue)}%` }}
@@ -786,8 +776,8 @@ export function GoalMarginSimulator({
                                     )
                                 })}
 
-                                <div className="pt-2.5 border-t border-border flex justify-between items-center font-bold text-xs sm:text-sm">
-                                    <span className="text-foreground font-display">Margem Líquida Final (Resultado)</span>
+                                <div className="pt-2.5 border-t border-zinc-200/80 dark:border-zinc-800/80 flex justify-between items-center font-semibold text-xs sm:text-sm">
+                                    <span className="text-foreground">Margem Líquida Final (Resultado)</span>
                                     <span className={cn("font-mono text-sm sm:text-base tabular-nums", simulation.netProfit >= 0 ? "text-emerald-600 dark:text-emerald-400" : "text-rose-600 dark:text-rose-400")}>
                                         {formatCurrency(simulation.netProfit)} ({simulation.marginPct.toFixed(1)}%)
                                     </span>
@@ -799,13 +789,13 @@ export function GoalMarginSimulator({
 
                 </div>
 
-                <DialogFooter className="flex items-center justify-end gap-2 pt-4 border-t border-border mt-4">
+                <DialogFooter className="flex items-center justify-end gap-2 pt-4 border-t border-zinc-200/80 dark:border-zinc-800/80 mt-4">
                     <Button 
                         type="button" 
                         variant="outline" 
                         size="sm" 
                         onClick={() => onOpenChange(false)}
-                        className="h-8 px-3 text-xs font-medium rounded-lg border-border hover:bg-muted/50 cursor-pointer"
+                        className="h-8 px-3 text-xs font-medium rounded-lg cursor-pointer"
                     >
                         Cancelar
                     </Button>
@@ -813,7 +803,7 @@ export function GoalMarginSimulator({
                         type="button" 
                         size="sm" 
                         onClick={handleSave} 
-                        className="h-8 px-3.5 text-xs font-semibold rounded-lg bg-foreground text-background hover:bg-foreground/90 gap-1.5 cursor-pointer"
+                        className="h-8 px-3.5 text-xs font-medium rounded-lg gap-1.5 cursor-pointer"
                     >
                         Salvar e Aplicar na Luneta
                     </Button>

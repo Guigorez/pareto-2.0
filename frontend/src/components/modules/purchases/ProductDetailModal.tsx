@@ -1,5 +1,6 @@
 'use client';
 
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import React, { useState, useEffect, useMemo } from 'react';
 import {
     Dialog,
@@ -12,7 +13,7 @@ import { PurchaseItem } from "@/api/purchase";
 import { Badge } from "@/components/ui/badge";
 import { TagBadge } from "@/components/ui/tag-badge";
 import { MarginBadge } from "@/components/ui/margin-badge";
-import { Button } from "@/components/ui/button";
+import { BareButton, Button } from "@/components/ui/button";
 import { KpiCard, KpiGrid } from "@/components/layout/page/KpiCard";
 import { Input } from "@/components/ui/input";
 import { toast } from "sonner";
@@ -299,7 +300,7 @@ export function ProductDetailModal({ item, exchangeRate, open, onOpenChange, onS
                         </div>
                         <div className="min-w-0">
                             <div className="flex items-center gap-2">
-                                <DialogTitle className="text-base font-bold tracking-tight text-foreground font-display truncate">
+                                <DialogTitle className="text-base font-semibold tracking-tight text-foreground font-display truncate">
                                     Memória de Cálculo Detalhada
                                 </DialogTitle>
                                 {item.ncm_code && (
@@ -399,7 +400,7 @@ export function ProductDetailModal({ item, exchangeRate, open, onOpenChange, onS
                                         <div className="flex items-center gap-2">
                                             <ShoppingBag className="w-4 h-4 text-primary" />
                                             <div>
-                                                <h4 className="text-xs font-bold text-foreground font-display">
+                                                <h4 className="text-xs font-semibold text-foreground font-display">
                                                     Simulação Comparativa por Canal
                                                 </h4>
                                                 <p className="text-[11px] text-muted-foreground">
@@ -409,30 +410,30 @@ export function ProductDetailModal({ item, exchangeRate, open, onOpenChange, onS
                                         </div>
                                     </div>
                                     <div className="overflow-x-auto">
-                                        <table className="w-full text-xs text-left border-collapse font-sans">
-                                            <thead>
-                                                <tr className="border-b border-border text-muted-foreground font-semibold bg-muted/10 text-[11px] font-mono">
-                                                    <th className="py-2.5 px-3.5">Canal</th>
-                                                    <th className="py-2.5 px-2 text-center">Share</th>
-                                                    <th className="py-2.5 px-2 text-right">Comissão</th>
-                                                    <th className="py-2.5 px-2 text-right">Cupom/Subsídio</th>
-                                                    <th className="py-2.5 px-2 text-right">Frete Canal</th>
-                                                    <th className="py-2.5 px-2 text-right">Custo Fixo</th>
-                                                    <th className="py-2.5 px-2 text-right">Total Canal</th>
-                                                    <th className="py-2.5 px-2 text-right font-bold text-foreground">Custo Final</th>
-                                                    <th className="py-2.5 px-2 text-right">Markup</th>
-                                                    <th className="py-2.5 px-2 text-center font-bold text-emerald-600 dark:text-emerald-400">MC % com Difal</th>
-                                                    <th className="py-2.5 px-2 text-center font-bold text-teal-600 dark:text-teal-400">MC % sem Difal 2</th>
-                                                    <th className="py-2.5 px-2 text-center font-bold text-sky-600 dark:text-sky-400">MC % CBM SEM DIFAL</th>
-                                                </tr>
-                                            </thead>
-                                            <tbody className="divide-y divide-border/60 font-mono text-xs">
+                                        <Table className="w-full text-xs text-left border-collapse font-sans">
+                                            <TableHeader>
+                                                <TableRow className="border-b border-border text-muted-foreground font-semibold bg-muted/10 text-[11px] font-mono">
+                                                    <TableHead className="py-2.5 px-3.5">Canal</TableHead>
+                                                    <TableHead className="py-2.5 px-2 text-center">Share</TableHead>
+                                                    <TableHead className="py-2.5 px-2 text-right">Comissão</TableHead>
+                                                    <TableHead className="py-2.5 px-2 text-right">Cupom/Subsídio</TableHead>
+                                                    <TableHead className="py-2.5 px-2 text-right">Frete Canal</TableHead>
+                                                    <TableHead className="py-2.5 px-2 text-right">Custo Fixo</TableHead>
+                                                    <TableHead className="py-2.5 px-2 text-right">Total Canal</TableHead>
+                                                    <TableHead className="py-2.5 px-2 text-right font-bold text-foreground">Custo Final</TableHead>
+                                                    <TableHead className="py-2.5 px-2 text-right">Markup</TableHead>
+                                                    <TableHead className="py-2.5 px-2 text-center font-bold text-emerald-600 dark:text-emerald-400">MC % com Difal</TableHead>
+                                                    <TableHead className="py-2.5 px-2 text-center font-bold text-teal-600 dark:text-teal-400">MC % sem Difal 2</TableHead>
+                                                    <TableHead className="py-2.5 px-2 text-center font-bold text-sky-600 dark:text-sky-400">MC % CBM SEM DIFAL</TableHead>
+                                                </TableRow>
+                                            </TableHeader>
+                                            <TableBody className="divide-y divide-border/60 font-mono text-xs">
                                                 {['ponderado', 'shopee', 'mercado_livre', 'amazon', 'magalu', 'site'].map(ckey => {
                                                     const m = item.channel_metrics?.[ckey];
                                                     if (!m) return null;
                                                     const isPonderado = ckey === 'ponderado';
                                                     return (
-                                                        <tr
+                                                        <TableRow
                                                             key={ckey}
                                                             className={cn(
                                                                 "transition-colors",
@@ -441,7 +442,7 @@ export function ProductDetailModal({ item, exchangeRate, open, onOpenChange, onS
                                                                     : "hover:bg-muted/30"
                                                             )}
                                                         >
-                                                            <td className="py-2.5 px-3.5 flex items-center gap-2 font-sans">
+                                                            <TableCell className="py-2.5 px-3.5 flex items-center gap-2 font-sans">
                                                                 <span className={cn(
                                                                     "w-2 h-2 rounded-full",
                                                                     ckey === 'ponderado' ? "bg-primary" :
@@ -451,32 +452,32 @@ export function ProductDetailModal({ item, exchangeRate, open, onOpenChange, onS
                                                                     ckey === 'magalu' ? "bg-blue-600" : "bg-emerald-600"
                                                                 )} />
                                                                 <span className={cn(isPonderado && "font-bold")}>{m.channel_name}</span>
-                                                            </td>
-                                                            <td className="py-2.5 px-2 text-center text-muted-foreground">
+                                                            </TableCell>
+                                                            <TableCell className="py-2.5 px-2 text-center text-muted-foreground">
                                                                 {isPonderado ? 'Mix Geral' : `${(m.share * 100).toFixed(0)}%`}
-                                                            </td>
-                                                            <td className="py-2.5 px-2 text-right text-muted-foreground">
+                                                            </TableCell>
+                                                            <TableCell className="py-2.5 px-2 text-right text-muted-foreground">
                                                                 {formatBRL(m.commission_cost)} <span className="text-[10px] text-muted-foreground/60">({formatPercent(m.commission_rate)})</span>
-                                                            </td>
-                                                            <td className="py-2.5 px-2 text-right text-muted-foreground">
+                                                            </TableCell>
+                                                            <TableCell className="py-2.5 px-2 text-right text-muted-foreground">
                                                                 {formatBRL(m.coupon_cost)} <span className="text-[10px] text-muted-foreground/60">({formatPercent(m.coupon_rate)})</span>
-                                                            </td>
-                                                            <td className="py-2.5 px-2 text-right text-muted-foreground">
+                                                            </TableCell>
+                                                            <TableCell className="py-2.5 px-2 text-right text-muted-foreground">
                                                                 {formatBRL(m.freight_cost)}
-                                                            </td>
-                                                            <td className="py-2.5 px-2 text-right text-muted-foreground">
+                                                            </TableCell>
+                                                            <TableCell className="py-2.5 px-2 text-right text-muted-foreground">
                                                                 {formatBRL(m.fixed_cost)}
-                                                            </td>
-                                                            <td className="py-2.5 px-2 text-right font-medium text-foreground">
+                                                            </TableCell>
+                                                            <TableCell className="py-2.5 px-2 text-right font-medium text-foreground">
                                                                 {formatBRL(m.total_channel_cost)}
-                                                            </td>
-                                                            <td className="py-2.5 px-2 text-right font-bold text-foreground">
+                                                            </TableCell>
+                                                            <TableCell className="py-2.5 px-2 text-right font-bold text-foreground">
                                                                 {formatBRL(m.unit_final_cost)}
-                                                            </td>
-                                                            <td className="py-2.5 px-2 text-right text-muted-foreground">
+                                                            </TableCell>
+                                                            <TableCell className="py-2.5 px-2 text-right text-muted-foreground">
                                                                 {formatNumber(m.markup, 2)}x
-                                                            </td>
-                                                            <td className="py-2.5 px-2 text-center">
+                                                            </TableCell>
+                                                            <TableCell className="py-2.5 px-2 text-center">
                                                                 <span className={cn(
                                                                     "px-2 py-0.5 rounded text-[11px] font-bold inline-block",
                                                                     m.margin_net_percent >= 0.20 ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300" :
@@ -484,18 +485,18 @@ export function ProductDetailModal({ item, exchangeRate, open, onOpenChange, onS
                                                                 )}>
                                                                     {formatPercent(m.margin_net_percent)}
                                                                 </span>
-                                                            </td>
-                                                            <td className="py-2.5 px-2 text-center font-semibold text-teal-600 dark:text-teal-400">
+                                                            </TableCell>
+                                                            <TableCell className="py-2.5 px-2 text-center font-semibold text-teal-600 dark:text-teal-400">
                                                                 {formatPercent(m.margin_no_difal_percent)}
-                                                            </td>
-                                                            <td className="py-2.5 px-2 text-center font-semibold text-sky-600 dark:text-sky-400">
+                                                            </TableCell>
+                                                            <TableCell className="py-2.5 px-2 text-center font-semibold text-sky-600 dark:text-sky-400">
                                                                 {formatPercent(m.mc_cbm_sem_difal_percent ?? item.mc_cbm_sem_difal_percent)}
-                                                            </td>
-                                                        </tr>
+                                                            </TableCell>
+                                                        </TableRow>
                                                     );
                                                 })}
-                                            </tbody>
-                                        </table>
+                                            </TableBody>
+                                        </Table>
                                     </div>
                                 </div>
                             ) : (
@@ -505,7 +506,7 @@ export function ProductDetailModal({ item, exchangeRate, open, onOpenChange, onS
                             )}
 
                             {/* Market Links and Competitor Pricing */}
-                            <div className="bg-muted/10 border border-border/80 rounded-xl p-4 space-y-3">
+                            <div className="card-surface-elevated bg-muted/10 border border-border/80 rounded-xl p-4 space-y-3">
                                 <div className="flex items-center justify-between border-b border-border/50 pb-2">
                                     <span className="text-xs font-semibold text-foreground font-display flex items-center gap-1.5">
                                         <ExternalLink className="w-3.5 h-3.5 text-muted-foreground" />
@@ -548,7 +549,7 @@ export function ProductDetailModal({ item, exchangeRate, open, onOpenChange, onS
                             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                                 
                                 {/* Card A: Tributos Federais & SISCOMEX */}
-                                <div className="bg-card border border-border rounded-xl p-4 space-y-3">
+                                <div className="card-surface-elevated bg-card border border-border rounded-xl p-4 space-y-3">
                                     <div className="flex items-center justify-between border-b border-border pb-2">
                                         <span className="text-xs font-semibold text-foreground font-display flex items-center gap-1.5">
                                             <Landmark className="w-3.5 h-3.5 text-rose-500" />
@@ -585,7 +586,7 @@ export function ProductDetailModal({ item, exchangeRate, open, onOpenChange, onS
                                 </div>
 
                                 {/* Card B: Base Aduaneira & Logística Internacional */}
-                                <div className="bg-card border border-border rounded-xl p-4 space-y-3">
+                                <div className="card-surface-elevated bg-card border border-border rounded-xl p-4 space-y-3">
                                     <div className="flex items-center justify-between border-b border-border pb-2">
                                         <span className="text-xs font-semibold text-foreground font-display flex items-center gap-1.5">
                                             <ShieldCheck className="w-3.5 h-3.5 text-blue-500" />
@@ -622,7 +623,7 @@ export function ProductDetailModal({ item, exchangeRate, open, onOpenChange, onS
                                 </div>
 
                                 {/* Card C: Nacionalização & Custos Locais */}
-                                <div className="bg-card border border-border rounded-xl p-4 space-y-3">
+                                <div className="card-surface-elevated bg-card border border-border rounded-xl p-4 space-y-3">
                                     <div className="flex items-center justify-between border-b border-border pb-2">
                                         <span className="text-xs font-semibold text-foreground font-display flex items-center gap-1.5">
                                             <Layers className="w-3.5 h-3.5 text-amber-500" />
@@ -666,7 +667,7 @@ export function ProductDetailModal({ item, exchangeRate, open, onOpenChange, onS
                             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                                 
                                 {/* Box Specs */}
-                                <div className="bg-card border border-border rounded-xl p-4 space-y-3">
+                                <div className="card-surface-elevated bg-card border border-border rounded-xl p-4 space-y-3">
                                     <div className="flex items-center gap-2 border-b border-border pb-2">
                                         <Box className="w-3.5 h-3.5 text-muted-foreground" />
                                         <h4 className="text-xs font-semibold text-foreground font-display">
@@ -698,7 +699,7 @@ export function ProductDetailModal({ item, exchangeRate, open, onOpenChange, onS
                                 </div>
 
                                 {/* Weight Specs */}
-                                <div className="bg-card border border-border rounded-xl p-4 space-y-3">
+                                <div className="card-surface-elevated bg-card border border-border rounded-xl p-4 space-y-3">
                                     <div className="flex items-center gap-2 border-b border-border pb-2">
                                         <Scale className="w-3.5 h-3.5 text-muted-foreground" />
                                         <h4 className="text-xs font-semibold text-foreground font-display">
@@ -732,7 +733,7 @@ export function ProductDetailModal({ item, exchangeRate, open, onOpenChange, onS
                             </div>
 
                             {/* CBM 2026 Simulation Card */}
-                            <div className="bg-muted/10 border border-border/80 rounded-xl p-4 space-y-3">
+                            <div className="card-surface-elevated bg-muted/10 border border-border/80 rounded-xl p-4 space-y-3">
                                 <div className="flex items-center justify-between border-b border-border/50 pb-2">
                                     <span className="text-xs font-semibold text-foreground font-display flex items-center gap-1.5">
                                         <Calculator className="w-3.5 h-3.5 text-muted-foreground" />
@@ -771,7 +772,7 @@ export function ProductDetailModal({ item, exchangeRate, open, onOpenChange, onS
                         {/* ── TAB 4: AUDITORIA COMPLETA (95 LINHAS) ── */}
                         <TabsContent value="auditoria" className="space-y-3 outline-none">
                             {/* Marketplace Channel Selector for Audit */}
-                            <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 bg-muted/20 border border-border/80 px-3.5 py-2 rounded-xl text-xs">
+                            <div className="card-surface-elevated flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 bg-muted/20 border border-border/80 px-3.5 py-2 rounded-xl text-xs">
                                 <span className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider flex items-center gap-1.5 font-sans">
                                     <ShoppingBag className="w-3.5 h-3.5 text-primary" />
                                     Canal Ativo na Auditoria:
@@ -785,7 +786,7 @@ export function ProductDetailModal({ item, exchangeRate, open, onOpenChange, onS
                                         { id: 'magalu', label: 'Magalu' },
                                         { id: 'site', label: 'Site Próprio' }
                                     ].map(c => (
-                                        <button
+                                        <BareButton
                                             key={c.id}
                                             type="button"
                                             onClick={() => setAuditChannel(c.id as any)}
@@ -797,7 +798,7 @@ export function ProductDetailModal({ item, exchangeRate, open, onOpenChange, onS
                                             )}
                                         >
                                             {c.label}
-                                        </button>
+                                        </BareButton>
                                     ))}
                                 </div>
                             </div>
@@ -823,7 +824,7 @@ export function ProductDetailModal({ item, exchangeRate, open, onOpenChange, onS
                                         { id: 'viabilidade', label: 'Viabilidade' },
                                         { id: 'cbm', label: 'CBM' }
                                     ].map(cat => (
-                                        <button
+                                        <BareButton
                                             key={cat.id}
                                             type="button"
                                             onClick={() => setAuditCategory(cat.id)}
@@ -835,7 +836,7 @@ export function ProductDetailModal({ item, exchangeRate, open, onOpenChange, onS
                                             )}
                                         >
                                             {cat.label}
-                                        </button>
+                                        </BareButton>
                                     ))}
                                 </div>
                             </div>
@@ -843,22 +844,22 @@ export function ProductDetailModal({ item, exchangeRate, open, onOpenChange, onS
                             {/* Full Table */}
                             <div className="border border-border rounded-xl bg-card overflow-hidden">
                                 <div className="max-h-[380px] overflow-y-auto">
-                                    <table className="w-full text-left border-collapse text-xs">
-                                        <thead className="sticky top-0 bg-muted border-b border-border text-muted-foreground font-mono text-[11px] z-10">
-                                            <tr>
-                                                <th className="py-2 px-3.5 w-12 text-center">#</th>
-                                                <th className="py-2 px-3">Identificação do Campo</th>
-                                                <th className="py-2 px-3 w-28 text-center">Tipo</th>
-                                                <th className="py-2 px-4 text-right">Valor Registrado</th>
-                                            </tr>
-                                        </thead>
-                                        <tbody className="divide-y divide-border/50 font-mono text-xs">
+                                    <Table className="w-full text-left border-collapse text-xs">
+                                        <TableHeader className="sticky top-0 bg-muted border-b border-border text-muted-foreground font-mono text-[11px] z-10">
+                                            <TableRow>
+                                                <TableHead className="py-2 px-3.5 w-12 text-center">#</TableHead>
+                                                <TableHead className="py-2 px-3">Identificação do Campo</TableHead>
+                                                <TableHead className="py-2 px-3 w-28 text-center">Tipo</TableHead>
+                                                <TableHead className="py-2 px-4 text-right">Valor Registrado</TableHead>
+                                            </TableRow>
+                                        </TableHeader>
+                                        <TableBody className="divide-y divide-border/50 font-mono text-xs">
                                             {filteredAuditRows.length === 0 ? (
-                                                <tr>
-                                                    <td colSpan={4} className="py-8 text-center text-muted-foreground font-sans text-xs">
+                                                <TableRow>
+                                                    <TableCell colSpan={4} className="py-8 text-center text-muted-foreground font-sans text-xs">
                                                         Nenhuma linha encontrada para o filtro.
-                                                    </td>
-                                                </tr>
+                                                    </TableCell>
+                                                </TableRow>
                                             ) : (
                                                 filteredAuditRows.map(row => {
                                                     let displayVal: React.ReactNode = row.val !== undefined && row.val !== null ? String(row.val) : '—';
@@ -877,7 +878,7 @@ export function ProductDetailModal({ item, exchangeRate, open, onOpenChange, onS
                                                     }
 
                                                     return (
-                                                        <tr
+                                                        <TableRow
                                                             key={row.id}
                                                             className={cn(
                                                                 "transition-colors hover:bg-muted/30",
@@ -885,32 +886,32 @@ export function ProductDetailModal({ item, exchangeRate, open, onOpenChange, onS
                                                                 row.type === 'editable' && "bg-amber-50/40 dark:bg-amber-950/20"
                                                             )}
                                                         >
-                                                            <td className="py-2 px-3.5 text-center text-muted-foreground text-[10px]">
+                                                            <TableCell className="py-2 px-3.5 text-center text-muted-foreground text-[10px]">
                                                                 {row.id}
-                                                            </td>
-                                                            <td className="py-2 px-3 font-sans font-medium text-foreground">
+                                                            </TableCell>
+                                                            <TableCell className="py-2 px-3 font-sans font-medium text-foreground">
                                                                 {row.label}
-                                                            </td>
-                                                            <td className="py-2 px-3 text-center">
+                                                            </TableCell>
+                                                            <TableCell className="py-2 px-3 text-center">
                                                                 {row.type === 'editable' ? (
-                                                                    <span className="text-[9px] font-bold text-amber-700 dark:text-amber-400 bg-amber-100 dark:bg-amber-950 px-1.5 py-0.5 rounded uppercase">
+                                                                    <Badge variant="warning" size="xs" className="uppercase">
                                                                         Editável
-                                                                    </span>
+                                                                    </Badge>
                                                                 ) : (
-                                                                    <span className="text-[10px] text-muted-foreground uppercase">
+                                                                    <Badge variant="secondary" size="xs" className="uppercase">
                                                                         {row.type}
-                                                                    </span>
+                                                                    </Badge>
                                                                 )}
-                                                            </td>
-                                                            <td className="py-2 px-4 text-right font-bold text-foreground">
+                                                            </TableCell>
+                                                            <TableCell className="py-2 px-4 text-right font-bold text-foreground">
                                                                 {displayVal}
-                                                            </td>
-                                                        </tr>
+                                                            </TableCell>
+                                                        </TableRow>
                                                     );
                                                 })
                                             )}
-                                        </tbody>
-                                    </table>
+                                        </TableBody>
+                                    </Table>
                                 </div>
                             </div>
                         </TabsContent>

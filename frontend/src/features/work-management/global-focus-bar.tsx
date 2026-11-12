@@ -10,9 +10,8 @@ import {
   Circle,
   Clock3,
   ListChecks,
-  Loader2,
   Pause,
-  Sparkles,
+  ShieldCheck,
   Target,
 } from "lucide-react"
 import { toast } from "sonner"
@@ -28,7 +27,8 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog"
-import { Button } from "@/components/ui/button"
+import { BareButton, Button } from "@/components/ui/button"
+import { Spinner } from "@/components/ui/spinner"
 import { cn } from "@/lib/utils"
 
 import type { MyDayState } from "./my-day-types"
@@ -133,25 +133,25 @@ export function GlobalFocusBar({ date, state, dataUpdatedAt }: GlobalFocusBarPro
   return (
     <section
       aria-label="Modo Foco ativo"
-      className="sticky top-12 z-20 border-b border-blue-500/25 bg-slate-950 text-white shadow-[0_12px_32px_-20px_rgba(15,23,42,0.85)]"
+      className="sticky top-14 z-20 border-b border-indigo-500/25 bg-zinc-950 dark:bg-[#131316] text-white shadow-sm"
     >
       <div className="h-0.5 bg-white/10">
         <div
-          className="h-full bg-blue-500 transition-[width] duration-500"
+          className="h-full bg-indigo-500 transition-[width] duration-500"
           style={{ width: progressItems > 0 ? `${Math.max(progress, 3)}%` : "100%" }}
         />
       </div>
 
       <div className="flex min-h-14 items-center gap-3 px-4 py-2 md:px-6">
-        <div className="hidden size-8 shrink-0 items-center justify-center rounded-lg border border-blue-400/30 bg-blue-500/15 text-blue-300 sm:flex">
+        <div className="hidden size-8 shrink-0 items-center justify-center rounded-lg border border-indigo-400/30 bg-indigo-500/15 text-indigo-300 sm:flex">
           <Target className="size-4" />
         </div>
 
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-2">
-            <span className="text-[9px] font-bold uppercase tracking-[0.18em] text-blue-300">Foco ativo</span>
+            <span className="text-[10px] font-semibold text-indigo-300">Foco ativo</span>
             {progressItems > 0 ? (
-              <span className="text-[9px] font-medium text-white/45">
+              <span className="text-[10px] font-medium font-mono tabular-nums text-white/50">
                 {completedProgressItems}/{progressItems} {criteria.length > 0 ? "critérios" : "etapas"}
               </span>
             ) : null}
@@ -160,7 +160,7 @@ export function GlobalFocusBar({ date, state, dataUpdatedAt }: GlobalFocusBarPro
         </div>
 
         <div className="hidden min-w-0 flex-[1.2] border-l border-white/10 pl-4 lg:block">
-          <p className="text-[9px] font-bold uppercase tracking-[0.14em] text-white/40">Próxima ação</p>
+          <p className="text-[10px] font-medium text-white/50">Próxima ação</p>
           <p className="mt-0.5 truncate text-xs text-white/75">{nextAction}</p>
         </div>
 
@@ -191,19 +191,20 @@ export function GlobalFocusBar({ date, state, dataUpdatedAt }: GlobalFocusBarPro
             className="size-8 border border-white/10 bg-white/5 text-white hover:bg-white/10 hover:text-white"
             aria-label="Pausar foco"
           >
-            {pauseMutation.isPending ? <Loader2 className="size-3.5 animate-spin" /> : <Pause className="size-3.5" />}
+            {pauseMutation.isPending ? <Spinner size="xs" variant="current" /> : <Pause className="size-3.5" />}
           </Button>
 
           {openRequiredCriteria.length > 0 ? (
             <Button
               type="button"
               size="sm"
+              variant="secondary"
               disabled={busy}
               onClick={() => {
                 setExpanded(true)
                 toast.error(`Verifique ${openRequiredCriteria.length} ${openRequiredCriteria.length === 1 ? "critério obrigatório" : "critérios obrigatórios"}.`)
               }}
-              className="h-8 gap-1.5 bg-blue-500 px-2.5 text-[11px] text-white hover:bg-blue-400"
+              className="h-8 gap-1.5 bg-white px-2.5 text-[11px] text-zinc-950 hover:bg-zinc-200"
               title="Existem critérios obrigatórios pendentes"
             >
               <Check className="size-3.5" />
@@ -214,10 +215,11 @@ export function GlobalFocusBar({ date, state, dataUpdatedAt }: GlobalFocusBarPro
               <Button
                 type="button"
                 size="sm"
+                variant="secondary"
                 disabled={busy}
-                className="h-8 gap-1.5 bg-blue-500 px-2.5 text-[11px] text-white hover:bg-blue-400"
+                className="h-8 gap-1.5 bg-white px-2.5 text-[11px] text-zinc-950 hover:bg-zinc-200"
               >
-                {completeMutation.isPending ? <Loader2 className="size-3.5 animate-spin" /> : <Check className="size-3.5" />}
+                {completeMutation.isPending ? <Spinner size="xs" variant="current" /> : <Check className="size-3.5" />}
                 <span className="hidden sm:inline">Concluir</span>
               </Button>
             </AlertDialogTrigger>
@@ -249,8 +251,8 @@ export function GlobalFocusBar({ date, state, dataUpdatedAt }: GlobalFocusBarPro
         <div className="overflow-hidden">
           <div className="grid gap-3 border-t border-white/10 px-4 py-4 md:grid-cols-[minmax(0,0.9fr)_minmax(0,1.4fr)_auto] md:px-6">
             <div className="rounded-lg border border-white/10 bg-white/[0.04] p-3">
-              <div className="flex items-center gap-2 text-[10px] font-bold uppercase tracking-[0.14em] text-blue-300">
-                <Sparkles className="size-3.5" /> Resultado protegido
+              <div className="flex items-center gap-2 text-[11px] font-semibold text-indigo-300">
+                <ShieldCheck className="size-3.5" /> Resultado protegido
               </div>
               <p className="mt-2 line-clamp-2 text-xs leading-relaxed text-white/70">
                 {focusPlan?.objective ?? description ?? task.title}
@@ -264,10 +266,10 @@ export function GlobalFocusBar({ date, state, dataUpdatedAt }: GlobalFocusBarPro
 
             <div className="rounded-lg border border-white/10 bg-white/[0.04] p-3">
               <div className="flex items-center justify-between gap-2">
-                <div className="flex items-center gap-2 text-[10px] font-bold uppercase tracking-[0.14em] text-blue-300">
+                <div className="flex items-center gap-2 text-[11px] font-semibold text-indigo-300">
                   <ListChecks className="size-3.5" /> Caminho de conclusão
                 </div>
-                {progressItems > 0 ? <span className="font-mono text-[10px] text-white/40">{progress}%</span> : null}
+                {progressItems > 0 ? <span className="font-mono tabular-nums text-[10px] text-white/50">{progress}%</span> : null}
               </div>
 
               {subtasks.length > 0 ? (
@@ -277,7 +279,7 @@ export function GlobalFocusBar({ date, state, dataUpdatedAt }: GlobalFocusBarPro
                       {subtask.completed ? (
                         <CheckCircle2 className="size-3.5 shrink-0 text-emerald-400" />
                       ) : (
-                        <Circle className={cn("size-3.5 shrink-0", subtask.id === nextSubtask?.id ? "text-blue-400" : "text-white/25")} />
+                        <Circle className={cn("size-3.5 shrink-0", subtask.id === nextSubtask?.id ? "text-indigo-400" : "text-white/25")} />
                       )}
                       <span className={cn("truncate", subtask.completed && "text-white/35 line-through")}>{subtask.title}</span>
                     </li>
@@ -292,7 +294,7 @@ export function GlobalFocusBar({ date, state, dataUpdatedAt }: GlobalFocusBarPro
               {criteria.length > 0 ? (
                 <div className={cn("grid gap-1.5 sm:grid-cols-2", subtasks.length > 0 && "mt-3 border-t border-white/10 pt-3")}>
                   {criteria.map((criterion) => (
-                    <button
+                    <BareButton
                       key={criterion.id}
                       type="button"
                       onClick={() => toggleCriterion(criterion.id)}
@@ -307,7 +309,7 @@ export function GlobalFocusBar({ date, state, dataUpdatedAt }: GlobalFocusBarPro
                         <Circle className={cn("size-3.5 shrink-0", criterion.required ? "text-amber-300" : "text-white/25")} />
                       )}
                       <span className={cn("truncate", criterion.completed && "text-white/35 line-through")}>{criterion.title}</span>
-                    </button>
+                    </BareButton>
                   ))}
                 </div>
               ) : null}

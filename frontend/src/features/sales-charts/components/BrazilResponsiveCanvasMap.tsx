@@ -1,5 +1,6 @@
 'use client';
 
+import { BareButton } from "@/components/ui/button"
 import React, { useRef, useEffect, useState, useCallback, useMemo } from 'react';
 import * as topojson from 'topojson-client';
 import * as d3Geo from 'd3-geo';
@@ -9,6 +10,7 @@ import { useTheme } from 'next-themes';
 import { StateSalesMetric, SalesMetricType } from '../types';
 import { BRAZIL_STATES_META } from '../data/brazil-states-meta';
 import { formatCurrency, cn } from '@/lib/utils';
+import { Badge } from '@/components/ui/badge';
 
 export interface StateFeatureProps {
   codarea: string;
@@ -102,8 +104,8 @@ export function BrazilResponsiveCanvasMap({
       // Dim state if region filter is active and does not match
       if (activeRegionFilter && state && state.region !== activeRegionFilter) {
         return {
-          fill: isDark ? 'rgba(30, 41, 59, 0.3)' : 'rgba(241, 245, 249, 0.6)',
-          stroke: isDark ? 'rgba(51, 65, 85, 0.4)' : 'rgba(203, 213, 225, 0.5)',
+          fill: isDark ? 'rgba(39, 39, 42, 0.35)' : 'rgba(244, 244, 245, 0.65)',
+          stroke: isDark ? 'rgba(63, 63, 70, 0.45)' : 'rgba(212, 212, 216, 0.6)',
           lineWidth: 0.8,
         };
       }
@@ -113,34 +115,34 @@ export function BrazilResponsiveCanvasMap({
 
       if (isSelected || isHovered) {
         return {
-          fill: isDark ? 'rgba(59, 130, 246, 0.7)' : 'rgba(37, 99, 235, 0.65)',
-          stroke: isDark ? '#60a5fa' : '#1d4ed8',
+          fill: isDark ? 'rgba(99, 102, 241, 0.72)' : 'rgba(79, 70, 229, 0.65)',
+          stroke: isDark ? '#818cf8' : '#4338ca',
           lineWidth: 2.2,
         };
       }
 
       if (isDark) {
-        // Dark theme: deep slate with blue/cyan intensity
-        const baseR = 30, baseG = 41, baseB = 59;
-        const targetR = 37, targetG = 99, targetB = 235;
+        // Dark theme: zinc-900 with MoleUI indigo intensity
+        const baseR = 39, baseG = 39, baseB = 42;
+        const targetR = 79, targetG = 70, targetB = 229;
         const r = Math.round(baseR + (targetR - baseR) * intensity);
         const g = Math.round(baseG + (targetG - baseG) * intensity);
         const b = Math.round(baseB + (targetB - baseB) * intensity);
         return {
           fill: `rgb(${r}, ${g}, ${b})`,
-          stroke: 'rgba(71, 85, 105, 0.6)',
+          stroke: 'rgba(82, 82, 91, 0.65)',
           lineWidth: 1.0,
         };
       } else {
-        // Light theme: clean slate with blue intensity
-        const baseR = 241, baseG = 245, baseB = 249; // slate-100
-        const targetR = 96, targetG = 165, targetB = 250; // blue-400
+        // Light theme: clean zinc-100 with indigo intensity
+        const baseR = 244, baseG = 244, baseB = 245;
+        const targetR = 129, targetG = 140, targetB = 248;
         const r = Math.round(baseR + (targetR - baseR) * intensity);
         const g = Math.round(baseG + (targetG - baseG) * intensity);
         const b = Math.round(baseB + (targetB - baseB) * intensity);
         return {
           fill: `rgb(${r}, ${g}, ${b})`,
-          stroke: 'rgba(203, 213, 225, 0.9)', // slate-300
+          stroke: 'rgba(212, 212, 216, 0.9)',
           lineWidth: 1.0,
         };
       }
@@ -395,7 +397,7 @@ export function BrazilResponsiveCanvasMap({
     <div
       ref={containerRef}
       className={cn(
-        'relative w-full h-[380px] sm:h-[460px] lg:h-[500px] flex items-center justify-center bg-muted/10 rounded-lg overflow-hidden select-none',
+        'relative w-full h-[380px] sm:h-[460px] lg:h-[500px] flex items-center justify-center bg-zinc-50/40 dark:bg-[#18181b]/40 border border-zinc-200/60 dark:border-zinc-800/60 rounded-xl overflow-hidden select-none',
         className
       )}
     >
@@ -413,48 +415,48 @@ export function BrazilResponsiveCanvasMap({
       />
 
       {/* Floating Zoom / Reset buttons */}
-      <div className="absolute bottom-3 left-3 flex items-center gap-1 bg-background/90 backdrop-blur-xs border border-border rounded-md p-1 shadow-xs z-10">
-        <button
+      <div className="absolute bottom-3 left-3 flex items-center gap-1 bg-white/95 dark:bg-[#18181b]/95 backdrop-blur-xs border border-zinc-200/80 dark:border-zinc-800/80 rounded-lg p-1 shadow-xs z-10">
+        <BareButton
           type="button"
           onClick={() => setTransform((prev: Transform) => ({ ...prev, k: Math.min(prev.k * 1.25, 6) }))}
           title="Aproximar"
-          className="p-1 rounded text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
+          className="p-1 rounded text-muted-foreground hover:text-foreground hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors cursor-pointer"
         >
           <Plus className="w-3.5 h-3.5" />
-        </button>
-        <button
+        </BareButton>
+        <BareButton
           type="button"
           onClick={() => setTransform((prev: Transform) => ({ ...prev, k: Math.max(prev.k * 0.8, 0.7) }))}
           title="Afastar"
-          className="p-1 rounded text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
+          className="p-1 rounded text-muted-foreground hover:text-foreground hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors cursor-pointer"
         >
           <Minus className="w-3.5 h-3.5" />
-        </button>
-        <div className="w-px h-3.5 bg-border my-auto" />
-        <button
+        </BareButton>
+        <div className="w-px h-3.5 bg-zinc-200 dark:bg-zinc-800 my-auto" />
+        <BareButton
           type="button"
           onClick={() => setTransform({ x: 0, y: 0, k: 1 })}
           title="Redefinir visualização"
-          className="p-1 rounded text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
+          className="p-1 rounded text-muted-foreground hover:text-foreground hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors cursor-pointer"
         >
           <RotateCcw className="w-3 h-3" />
-        </button>
+        </BareButton>
       </div>
 
       {/* Pareto-styled Floating Tooltip */}
       {hoveredUF && hoveredState && tooltipPos && (
         <div
-          className="fixed pointer-events-none z-50 transform -translate-x-1/2 -translate-y-full mb-3 bg-popover border border-border text-popover-foreground rounded-lg p-3 shadow-xl min-w-[210px] text-xs"
+          className="fixed pointer-events-none z-50 transform -translate-x-1/2 -translate-y-full mb-3 bg-white/95 dark:bg-[#18181b]/95 border border-zinc-200/80 dark:border-zinc-800/80 text-foreground rounded-xl p-3 shadow-xl min-w-[210px] text-xs"
           style={{
             left: `${tooltipPos.x}px`,
             top: `${tooltipPos.y - 10}px`,
           }}
         >
-          <div className="flex items-center justify-between pb-1.5 border-b border-border mb-2">
+          <div className="flex items-center justify-between pb-1.5 border-b border-zinc-200/80 dark:border-zinc-800/80 mb-2">
             <div className="flex items-center gap-1.5">
-              <span className="font-mono font-bold bg-muted px-1.5 py-0.5 rounded text-[11px]">
+              <Badge variant="secondary" size="xs" className="font-mono">
                 {hoveredState.uf}
-              </span>
+              </Badge>
               <span className="font-semibold truncate max-w-[120px]">
                 {hoveredState.name}
               </span>
@@ -467,25 +469,25 @@ export function BrazilResponsiveCanvasMap({
           <div className="space-y-1">
             <div className="flex items-center justify-between">
               <span className="text-muted-foreground">Faturamento:</span>
-              <span className="font-semibold font-mono">
+              <span className="font-semibold font-mono tabular-nums">
                 {formatCurrency(hoveredState.revenue)}
               </span>
             </div>
             <div className="flex items-center justify-between">
               <span className="text-muted-foreground">Participação:</span>
-              <span className="font-medium text-primary font-mono">
+              <span className="font-medium text-indigo-600 dark:text-indigo-400 font-mono tabular-nums">
                 {hoveredState.sharePercent.toFixed(1)}%
               </span>
             </div>
             <div className="flex items-center justify-between">
               <span className="text-muted-foreground">Pedidos:</span>
-              <span className="font-mono">
+              <span className="font-mono tabular-nums">
                 {hoveredState.orders.toLocaleString('pt-BR')} ped.
               </span>
             </div>
             <div className="flex items-center justify-between">
               <span className="text-muted-foreground">Ticket Médio:</span>
-              <span className="font-mono">
+              <span className="font-mono tabular-nums">
                 {formatCurrency(hoveredState.avgTicket)}
               </span>
             </div>

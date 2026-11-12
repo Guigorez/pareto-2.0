@@ -282,15 +282,5 @@
     "react-hooks/set-state-in-effect": {
       "count": 1
     }
-  },
-  "src/providers/SidebarProvider.tsx": {
-    "react-hooks/set-state-in-effect": {
-      "count": 1
-    }
-  },
-  "src/providers/ThemeCustomizerProvider.tsx": {
-    "react-hooks/set-state-in-effect": {
-      "count": 1
-    }
   }
 }

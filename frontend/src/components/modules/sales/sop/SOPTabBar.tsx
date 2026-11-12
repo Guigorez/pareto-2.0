@@ -1,13 +1,13 @@
 "use client";
 
 import React, { useState, memo } from "react";
-import { Plus, MoreVertical, Edit2, Trash2, Search, X, FolderPlus, Layers } from "lucide-react";
-import { cn } from "@/lib/utils";
+import { Plus, MoreVertical, Edit2, Trash2, Search, X } from "lucide-react";
 import { SOPSheet } from "./types";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
-import { Button } from "@/components/ui/button";
+import { BareButton, Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { SegmentedControl } from "@/components/ui/segmented-control";
 
 interface SOPTabBarProps {
   sheets: SOPSheet[];
@@ -26,6 +26,7 @@ export const SOPTabBar = memo(function SOPTabBar({
   onAddProduct, searchTerm, setSearchTerm
 }: SOPTabBarProps) {
   const [isCreateOpen, setIsCreateOpen] = useState(false);
+  const [isEditOpen, setIsEditOpen] = useState(false);
   const [newSheetName, setNewSheetName] = useState("");
   
   const [editingId, setEditingId] = useState<number | null>(null);
@@ -41,6 +42,7 @@ export const SOPTabBar = memo(function SOPTabBar({
   const handleStartEdit = (sheet: SOPSheet) => {
     setEditingId(sheet.id);
     setEditName(sheet.name);
+    setIsEditOpen(true);
   };
 
   const handleSaveEdit = () => {
@@ -48,79 +50,56 @@ export const SOPTabBar = memo(function SOPTabBar({
       onUpdate(editingId, editName.trim());
     }
     setEditingId(null);
-  };
-
-  const handleKeyDown = (e: React.KeyboardEvent) => {
-    if (e.key === "Enter") handleSaveEdit();
-    if (e.key === "Escape") setEditingId(null);
+    setIsEditOpen(false);
   };
 
   return (
     <>
-      <div className="flex flex-wrap items-center justify-between border-b border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 px-4 py-2.5 gap-2.5 shrink-0">
+      <div className="flex flex-wrap items-center justify-between border-b border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-[#131316] px-4 py-2.5 gap-2.5 shrink-0">
         
-        {/* Left Side: Family Tabs (Executive Segmented Tabs) */}
+        {/* Left Side: Family Tabs (MoleUI Segmented Tabs) */}
         <div className="flex items-center gap-2 flex-wrap">
-          <div className="flex h-8 items-center rounded-lg border border-border bg-muted/40 p-1 text-xs gap-1">
-            {sheets.map((sheet) => {
-              const isActive = sheet.id === activeSheetId;
-              return (
-                <div
-                  key={sheet.id}
-                  className={cn(
-                    "group relative flex items-center h-full px-2.5 rounded-md text-xs font-normal transition-all cursor-pointer select-none",
-                    isActive
-                      ? "bg-card text-foreground font-medium"
-                      : "text-muted-foreground hover:text-foreground"
-                  )}
-                  onClick={() => onSelect(sheet.id)}
-                  onDoubleClick={() => handleStartEdit(sheet)}
-                >
-                  {editingId === sheet.id ? (
-                    <input
-                      autoFocus
-                      value={editName}
-                      onChange={(e) => setEditName(e.target.value)}
-                      onBlur={handleSaveEdit}
-                      onKeyDown={handleKeyDown}
-                      onClick={(e) => e.stopPropagation()}
-                      className="h-5 w-24 bg-card border border-border rounded px-1.5 text-xs font-medium outline-none text-foreground"
-                    />
-                  ) : (
-                    <span>{sheet.name}</span>
-                  )}
-
-                  <div className="ml-1.5 opacity-0 group-hover:opacity-100 transition-opacity">
-                    <DropdownMenu>
-                      <DropdownMenuTrigger asChild onClick={(e) => e.stopPropagation()}>
-                        <button className="p-0.5 rounded hover:bg-muted/60 text-inherit cursor-pointer">
-                          <MoreVertical className="w-3 h-3" />
-                        </button>
-                      </DropdownMenuTrigger>
-                      <DropdownMenuContent align="end" className="w-36 bg-card border-border shadow-lg rounded-md text-xs">
-                        <DropdownMenuItem onClick={() => handleStartEdit(sheet)} className="text-xs cursor-pointer gap-2">
-                          <Edit2 className="w-3.5 h-3.5" />
-                          <span>Renomear</span>
-                        </DropdownMenuItem>
-                        <DropdownMenuItem onClick={() => onDelete(sheet.id)} className="text-xs cursor-pointer gap-2 text-destructive focus:text-destructive">
-                          <Trash2 className="w-3.5 h-3.5" />
-                          <span>Excluir Aba</span>
-                        </DropdownMenuItem>
-                      </DropdownMenuContent>
-                    </DropdownMenu>
-                  </div>
+          <SegmentedControl<string>
+            size="sm"
+            aria-label="Família de produtos"
+            value={activeSheetId === null ? "" : String(activeSheetId)}
+            onChange={(id) => onSelect(Number(id))}
+            items={sheets.map((sheet) => ({
+              id: String(sheet.id),
+              label: sheet.name,
+              title: "Clique para selecionar; duplo clique ou menu para renomear",
+              onDoubleClick: () => handleStartEdit(sheet),
+              action: (
+                <div className="opacity-0 transition-opacity group-hover:opacity-100 focus-within:opacity-100">
+                  <DropdownMenu>
+                    <DropdownMenuTrigger asChild>
+                      <BareButton type="button" aria-label={`Ações para ${sheet.name}`} className="rounded p-1 text-current hover:bg-muted/70">
+                        <MoreVertical className="size-3" />
+                      </BareButton>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="end" className="w-40">
+                      <DropdownMenuItem onClick={() => handleStartEdit(sheet)}>
+                        <Edit2 className="size-3.5" />
+                        <span>Renomear</span>
+                      </DropdownMenuItem>
+                      <DropdownMenuItem variant="destructive" onClick={() => onDelete(sheet.id)}>
+                        <Trash2 className="size-3.5" />
+                        <span>Excluir Aba</span>
+                      </DropdownMenuItem>
+                    </DropdownMenuContent>
+                  </DropdownMenu>
                 </div>
-              );
-            })}
-          </div>
+              ),
+            }))}
+          />
 
           <Button
             variant="outline"
             size="sm"
             onClick={() => setIsCreateOpen(true)}
-            className="h-8 px-3 text-xs font-medium bg-card border border-border hover:bg-muted/40 text-foreground gap-1.5 rounded-lg cursor-pointer"
+            className="h-8 px-3 text-xs font-medium gap-1.5 cursor-pointer"
           >
-            <Plus className="w-3.5 h-3.5 text-muted-foreground" />
+            <Plus className="w-3.5 h-3.5 text-zinc-500 dark:text-zinc-400" />
             <span>Nova Família</span>
           </Button>
         </div>
@@ -134,15 +113,15 @@ export const SOPTabBar = memo(function SOPTabBar({
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
               placeholder="Buscar SKU ou Produto..."
-              className="h-8 pl-8 pr-7 text-xs bg-white dark:bg-zinc-900 border-zinc-200 dark:border-zinc-800 rounded-md focus-visible:ring-1 focus-visible:ring-zinc-400"
+              className="h-8 pl-8 pr-7 text-xs bg-white dark:bg-[#131316] border-zinc-200/80 dark:border-zinc-800/80 rounded-lg"
             />
             {searchTerm && (
-              <button
+              <BareButton
                 onClick={() => setSearchTerm("")}
                 className="absolute right-2 top-1/2 -translate-y-1/2 text-zinc-400 hover:text-zinc-600 dark:hover:text-zinc-200 cursor-pointer"
               >
                 <X className="w-3 h-3" />
-              </button>
+              </BareButton>
             )}
           </div>
 
@@ -150,7 +129,7 @@ export const SOPTabBar = memo(function SOPTabBar({
             <Button
               size="sm"
               onClick={onAddProduct}
-              className="h-8 px-3 text-xs font-medium bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900 hover:bg-zinc-800 dark:hover:bg-white gap-1.5 shrink-0 cursor-pointer rounded-md"
+              className="h-8 px-3 text-xs font-medium gap-1.5 shrink-0 cursor-pointer"
             >
               <Plus className="w-3.5 h-3.5" />
               <span>Adicionar Produto</span>
@@ -161,13 +140,13 @@ export const SOPTabBar = memo(function SOPTabBar({
 
       {/* Create Sheet Modal */}
       <Dialog open={isCreateOpen} onOpenChange={setIsCreateOpen}>
-        <DialogContent className="sm:max-w-[400px]">
+        <DialogContent className="sm:max-w-sm">
           <DialogHeader>
-            <DialogTitle className="text-base font-semibold font-display">Nova Família de Produtos</DialogTitle>
+            <DialogTitle className="text-base font-semibold">Nova Família de Produtos</DialogTitle>
           </DialogHeader>
           <div className="space-y-4 py-2">
             <div className="space-y-1.5">
-              <label className="text-xs font-medium text-foreground">Nome da Família / Categoria</label>
+              <label className="text-xs font-medium text-zinc-950 dark:text-zinc-50">Nome da Família / Categoria</label>
               <Input
                 autoFocus
                 placeholder="Ex: Fritadeiras, Panelas, Cafeteiras..."
@@ -185,6 +164,32 @@ export const SOPTabBar = memo(function SOPTabBar({
             <Button size="sm" onClick={handleCreate} disabled={!newSheetName.trim()} className="text-xs">
               Criar Família
             </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={isEditOpen} onOpenChange={(open) => {
+        setIsEditOpen(open);
+        if (!open) setEditingId(null);
+      }}>
+        <DialogContent className="sm:max-w-sm">
+          <DialogHeader>
+            <DialogTitle className="text-base font-semibold">Renomear família</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-1.5 py-2">
+            <label htmlFor="edit-family-name" className="text-xs font-medium text-foreground">Nome da família / categoria</label>
+            <Input
+              id="edit-family-name"
+              autoFocus
+              value={editName}
+              onChange={(event) => setEditName(event.target.value)}
+              onKeyDown={(event) => event.key === "Enter" && handleSaveEdit()}
+              className="h-9 text-xs"
+            />
+          </div>
+          <DialogFooter>
+            <Button variant="ghost" size="sm" onClick={() => setIsEditOpen(false)} className="text-xs">Cancelar</Button>
+            <Button size="sm" onClick={handleSaveEdit} disabled={!editName.trim()} className="text-xs">Salvar</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>

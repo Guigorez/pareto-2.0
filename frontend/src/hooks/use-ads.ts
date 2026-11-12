@@ -61,10 +61,25 @@ export interface AdSpendDailyGrid {
   impressions: number;
   clicks: number;
   revenue: number;
+  total_sales_revenue?: number;
+  sources?: AdSpendDailySource[];
   items_sold: number;
   add_to_cart: number;
-  acos?: number;
-  tacos?: number;
+  acos?: number | null;
+  tacos?: number | null;
+}
+
+export interface AdSpendDailySource {
+  product_sku: string;
+  budget: number;
+  spent: number;
+  orders_with_ads: number;
+  total_orders: number;
+  impressions: number;
+  clicks: number;
+  revenue: number;
+  items_sold: number;
+  add_to_cart: number;
 }
 
 export interface AdSpendWeeklyGrid {
@@ -81,9 +96,10 @@ export interface AdSpendWeeklyGrid {
   weekly_impressions: number;
   weekly_clicks: number;
   weekly_revenue: number;
+  weekly_total_sales_revenue?: number;
   weekly_items_sold: number;
-  weekly_acos?: number;
-  weekly_tacos?: number;
+  weekly_acos?: number | null;
+  weekly_tacos?: number | null;
   weekly_target_margin?: number;
   weekly_real_margin?: number;
   total_orders_with_ads: number;
@@ -504,55 +520,8 @@ export function useUpsertAdsSpend() {
       });
       return data;
     },
-    onMutate: async (entries) => {
-      await queryClient.cancelQueries({ queryKey: ["ads-weekly-grid"] });
-      const gridQueries = queryClient.getQueriesData<AdSpendWeeklyGrid[]>({
-        queryKey: ["ads-weekly-grid"],
-      });
-      const previousGrids = gridQueries.map(([key, data]) => ({ key, data }));
-
-      for (const entry of entries) {
-        for (const [queryKey, oldData] of gridQueries) {
-          if (!oldData) continue;
-          const updated = oldData.map((row) => {
-            const skuMatch =
-              row.product_sku.trim() === entry.product_sku.trim();
-            const channelMatch =
-              (row.marketplace ?? row.channel) ===
-              (entry.marketplace ?? entry.channel);
-            if (!skuMatch || !channelMatch) return row;
-            const newDays = row.days.map((day) => {
-              if (day.date !== entry.spend_date) return day;
-              return {
-                ...day,
-                spent: entry.spent ?? day.spent,
-                orders_with_ads: entry.orders_with_ads ?? day.orders_with_ads,
-              };
-            });
-            const newWeeklySpent = newDays.reduce((sum, d) => sum + d.spent, 0);
-            const newOrdersWithAds = newDays.reduce(
-              (sum, d) => sum + d.orders_with_ads,
-              0,
-            );
-            return {
-              ...row,
-              days: newDays,
-              weekly_spent: newWeeklySpent,
-              total_orders_with_ads: newOrdersWithAds,
-            };
-          });
-          queryClient.setQueryData(queryKey, updated);
-        }
-      }
-      return { previousGrids };
-    },
-    onError: (_err, _entries, context) => {
-      if (context?.previousGrids) {
-        for (const { key, data } of context.previousGrids) {
-          queryClient.setQueryData(key, data);
-        }
-      }
-    },
+    // A single SKU edit cannot optimistically replace the consolidated voltage totals.
+    // Refetch the authoritative bases and ratios together after the mutation.
     onSettled: () => {
       setTimeout(() => {
         queryClient.invalidateQueries({ queryKey: ["ads-weekly-grid"] });

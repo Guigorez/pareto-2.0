@@ -99,7 +99,7 @@ export function FinanceWidget({
                     {/* Top KPIs: Receita DRE + Margem */}
                     <div className="flex items-baseline justify-between">
                         <div>
-                            <span className="text-[10px] font-mono uppercase tracking-wider text-muted-foreground">
+                            <span className="text-[11px] font-medium text-muted-foreground">
                                 Receita Operacional DRE
                             </span>
                             <p className="text-2xl font-bold font-mono text-foreground tabular-nums mt-0.5">
@@ -107,7 +107,7 @@ export function FinanceWidget({
                             </p>
                         </div>
                         <div className="text-right">
-                            <span className="text-[10px] font-mono uppercase tracking-wider text-muted-foreground">
+                            <span className="text-[11px] font-medium text-muted-foreground">
                                 Margem Contribuição
                             </span>
                             <div className="flex items-center gap-1 justify-end mt-0.5">
@@ -121,9 +121,9 @@ export function FinanceWidget({
 
                     {/* Contas a Pagar / Contas a Receber Grid */}
                     <div className="grid grid-cols-2 gap-3">
-                        <div className="p-3 rounded-lg border border-border/80 bg-muted/20 flex flex-col justify-between">
+                        <div className="card-surface-elevated p-3 rounded-xl border border-zinc-200/80 dark:border-zinc-800/80 bg-zinc-50/70 dark:bg-[#18181b] flex flex-col justify-between">
                             <div className="flex items-center justify-between text-muted-foreground">
-                                <span className="text-[10px] font-mono uppercase">A Receber (7d)</span>
+                                <span className="text-[11px] font-medium">A Receber (7d)</span>
                                 <ArrowUpRight className="h-3.5 w-3.5 text-emerald-500" />
                             </div>
                             <p className="text-sm sm:text-base font-bold font-mono text-emerald-600 dark:text-emerald-400 tabular-nums mt-1">
@@ -131,9 +131,9 @@ export function FinanceWidget({
                             </p>
                         </div>
 
-                        <div className="p-3 rounded-lg border border-border/80 bg-muted/20 flex flex-col justify-between">
+                        <div className="card-surface-elevated p-3 rounded-xl border border-zinc-200/80 dark:border-zinc-800/80 bg-zinc-50/70 dark:bg-[#18181b] flex flex-col justify-between">
                             <div className="flex items-center justify-between text-muted-foreground">
-                                <span className="text-[10px] font-mono uppercase">A Pagar (7d)</span>
+                                <span className="text-[11px] font-medium">A Pagar (7d)</span>
                                 <ArrowDownRight className="h-3.5 w-3.5 text-rose-500" />
                             </div>
                             <p className="text-sm sm:text-base font-bold font-mono text-rose-600 dark:text-rose-400 tabular-nums mt-1">
@@ -143,7 +143,7 @@ export function FinanceWidget({
                     </div>
 
                     {/* Net Liquidity Bar */}
-                    <div className="flex items-center justify-between pt-2 border-t border-border/60 text-xs">
+                    <div className="flex items-center justify-between pt-2 border-t border-zinc-200/60 dark:border-zinc-800/60 text-xs">
                         <div className="flex items-center gap-1.5 text-muted-foreground">
                             <Scale className="h-3.5 w-3.5" />
                             <span>Saldo Projetado do Período:</span>

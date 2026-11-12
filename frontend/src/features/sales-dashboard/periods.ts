@@ -228,7 +228,7 @@ export function resolveActiveRange(
     if (dateFilter === "mes") {
         const start = startOfMonth(today)
         start.setHours(0, 0, 0, 0)
-        const end = endOfMonth(today)
+        const end = new Date(today)
         end.setHours(23, 59, 59, 999)
         return { startDate: start, endDate: end }
     }
@@ -276,6 +276,44 @@ export function resolveActiveRange(
     return { startDate: start, endDate: end }
 }
 
+function resolveEquivalentMonthComparison(
+    startDate: Date,
+    today: Date,
+    labelPrefix: string,
+): ComparisonResolution {
+    const isCurrentMonth =
+        today.getFullYear() === startDate.getFullYear() &&
+        today.getMonth() === startDate.getMonth()
+
+    const prevMonthDate = subMonths(startDate, 1)
+    const start = startOfMonth(prevMonthDate)
+    start.setHours(0, 0, 0, 0)
+
+    if (isCurrentMonth) {
+        const daysInPrevMonth = endOfMonth(prevMonthDate).getDate()
+        const endDay = Math.min(today.getDate(), daysInPrevMonth)
+        const end = new Date(prevMonthDate.getFullYear(), prevMonthDate.getMonth(), endDay)
+        end.setHours(23, 59, 59, 999)
+        const formattedCompare = formatDateRange(start, end)
+        return {
+            prevStartDate: start,
+            prevEndDate: end,
+            comparisonLabel: `${labelPrefix} (${formattedCompare})`,
+            formattedCompareRange: formattedCompare,
+        }
+    }
+
+    const end = endOfMonth(prevMonthDate)
+    end.setHours(23, 59, 59, 999)
+    const formattedCompare = formatDateRange(start, end)
+    return {
+        prevStartDate: start,
+        prevEndDate: end,
+        comparisonLabel: `${labelPrefix} (${formattedCompare})`,
+        formattedCompareRange: formattedCompare,
+    }
+}
+
 export function resolveComparisonRange(
     isComparing: boolean,
     comparisonType: ComparisonType,
@@ -317,6 +355,9 @@ export function resolveComparisonRange(
         }
 
         // default: previous_period
+        if (dateFilter === "mes") {
+            return resolveEquivalentMonthComparison(startDate, today, "vs. período anterior")
+        }
         const diffDays = Math.max(1, differenceInCalendarDays(endDate, startDate) + 1)
         const end = subDays(startDate, 1)
         end.setHours(23, 59, 59, 999)
@@ -429,17 +470,7 @@ export function resolveComparisonRange(
     }
 
     if (dateFilter === "mes") {
-        const prevMonthDate = subMonths(today, 1)
-        const start = startOfMonth(prevMonthDate)
-        start.setHours(0, 0, 0, 0)
-        const end = endOfMonth(prevMonthDate)
-        end.setHours(23, 59, 59, 999)
-        return {
-            prevStartDate: start,
-            prevEndDate: end,
-            comparisonLabel: "vs. mês anterior",
-            formattedCompareRange: "Mês anterior",
-        }
+        return resolveEquivalentMonthComparison(startDate, today, "vs. mês anterior")
     }
 
     if (dateFilter === "mes_passado") {
@@ -448,11 +479,12 @@ export function resolveComparisonRange(
         start.setHours(0, 0, 0, 0)
         const end = endOfMonth(twoMonthsAgo)
         end.setHours(23, 59, 59, 999)
+        const formattedCompare = formatDateRange(start, end)
         return {
             prevStartDate: start,
             prevEndDate: end,
-            comparisonLabel: "vs. mês retrasado",
-            formattedCompareRange: "Mês retrasado",
+            comparisonLabel: `vs. mês retrasado (${formattedCompare})`,
+            formattedCompareRange: formattedCompare,
         }
     }
 

@@ -4,15 +4,15 @@ import { useState, useEffect } from 'react'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Label } from '@/components/ui/label'
 import { Input } from '@/components/ui/input'
-import { Button } from '@/components/ui/button'
+import { BareButton, Button } from "@/components/ui/button"
 import { Badge } from '@/components/ui/badge'
+import { Spinner } from '@/components/ui/spinner'
 import {
     Database,
     Server,
     Key,
     RefreshCw,
     Save,
-    Loader2,
     AlertCircle,
     Eye,
     EyeOff,
@@ -24,7 +24,6 @@ import {
 import { useAppConfigs, useUpdateConfig } from '@/hooks/use-app-config'
 import api from '@/services/api'
 import { toast } from 'sonner'
-import { cn } from '@/lib/utils'
 import { useTranslation } from '@/hooks/use-translation'
 import { SegmentedControl } from '@/components/ui/segmented-control'
 import ExplorerCanvas from '@/components/modules/config/VisualExplorer/ExplorerCanvas'
@@ -115,7 +114,7 @@ function ConnectionTab() {
     if (isLoading) {
         return (
             <div className="flex flex-col items-center justify-center p-16 gap-3">
-                <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
+                <Spinner size="lg" variant="muted" />
                 <p className="text-xs text-muted-foreground">Carregando credenciais do banco...</p>
             </div>
         )
@@ -123,25 +122,25 @@ function ConnectionTab() {
 
     return (
         <div className="space-y-6">
-            <Card className="rounded-xl border border-border bg-card">
+            <Card className="rounded-xl border border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-[#131316] shadow-xs">
                 <CardHeader className="pb-4">
                     <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
                         <div className="flex items-center gap-2.5">
-                            <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-blue-500/10 text-blue-600 dark:text-blue-400">
-                                <Database className="h-4.5 w-4.5" />
+                            <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 border border-indigo-500/20">
+                                <Database className="h-4 w-4" />
                             </div>
                             <div>
                                 <div className="flex items-center gap-2">
-                                    <CardTitle className="text-base font-bold text-foreground">
+                                    <CardTitle className="text-base font-semibold text-foreground">
                                         Banco de Dados Externo (SQL Server)
                                     </CardTitle>
                                     {connStatus === 'success' && (
-                                        <Badge variant="outline" className="text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 border-emerald-500/20 text-[10px] gap-1">
+                                        <Badge variant="success" size="xs" className="gap-1">
                                             <CheckCircle2 className="h-3 w-3" /> Conectado
                                         </Badge>
                                     )}
                                     {connStatus === 'error' && (
-                                        <Badge variant="outline" className="text-destructive bg-destructive/10 border-destructive/20 text-[10px] gap-1">
+                                        <Badge variant="danger" size="xs" className="gap-1">
                                             <XCircle className="h-3 w-3" /> Falha
                                         </Badge>
                                     )}
@@ -159,7 +158,7 @@ function ConnectionTab() {
                             disabled={testing}
                             className="gap-2 shrink-0 h-8"
                         >
-                            {testing ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <RefreshCw className="h-3.5 w-3.5" />}
+                            {testing ? <Spinner size="sm" variant="current" /> : <RefreshCw className="h-3.5 w-3.5" />}
                             {testing ? t('settingsModules.dataModels.testing') : t('settingsModules.dataModels.testConnection')}
                         </Button>
                     </div>
@@ -226,20 +225,20 @@ function ConnectionTab() {
                                         value={localConfigs['erp_password'] || ''}
                                         onChange={(e) => handleChange('erp_password', e.target.value)}
                                     />
-                                    <button
+                                    <BareButton
                                         type="button"
                                         onClick={() => setShowPassword(!showPassword)}
                                         className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground cursor-pointer"
                                     >
                                         {showPassword ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
-                                    </button>
+                                    </BareButton>
                                 </div>
                             </div>
                         </div>
 
                         <div className="flex items-center justify-end gap-3 pt-2">
                             <Button type="submit" size="sm" disabled={updateConfig.isPending} className="gap-2 px-5 h-8">
-                                {updateConfig.isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Save className="h-3.5 w-3.5" />}
+                                {updateConfig.isPending ? <Spinner size="sm" variant="current" /> : <Save className="h-3.5 w-3.5" />}
                                 Salvar Configurações
                             </Button>
                         </div>
@@ -249,14 +248,14 @@ function ConnectionTab() {
 
             {/* Security Notice Card */}
             <div className="rounded-xl border border-amber-500/20 bg-amber-500/5 p-4 text-foreground flex items-start gap-3">
-                <AlertCircle className="h-4.5 w-4.5 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
+                <AlertCircle className="h-4 w-4 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
                 <div className="space-y-1">
-                    <p className="text-xs font-semibold text-amber-800 dark:text-amber-300">
+                    <p className="text-xs font-semibold text-amber-700 dark:text-amber-300">
                         Segurança da Conexão & Credenciais
                     </p>
                     <p className="text-xs text-muted-foreground leading-relaxed">
                         As credenciais de conexão são armazenadas de forma encriptada no backend e nunca expostas diretamente no navegador.
-                        Recomendamos sempre o provisionamento de um usuário SQL com permissões estritas de leitura (<code className="px-1 py-0.5 rounded bg-muted font-mono text-[11px]">db_datareader</code>).
+                        Recomendamos sempre o provisionamento de um usuário SQL com permissões estritas de leitura (<code className="px-1 py-0.5 rounded bg-zinc-100 dark:bg-zinc-800 font-mono text-[11px]">db_datareader</code>).
                     </p>
                 </div>
             </div>
@@ -266,7 +265,7 @@ function ConnectionTab() {
 
 function ExplorerTab() {
     return (
-        <div className="rounded-xl border border-border overflow-hidden bg-card h-[calc(100dvh-12rem)] min-h-[480px] md:h-[calc(100vh-280px)]">
+        <div className="rounded-xl border border-zinc-200/80 dark:border-zinc-800/80 overflow-hidden bg-white dark:bg-[#131316] shadow-xs h-[calc(100dvh-12rem)] min-h-[480px] md:h-[calc(100vh-280px)]">
             <ExplorerCanvas />
         </div>
     )

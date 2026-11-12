@@ -1,7 +1,7 @@
 'use client'
 
 import React, { useState } from 'react'
-import { Sliders, RotateCcw, Check, Sparkles } from 'lucide-react'
+import { Sliders, RotateCcw, Check } from 'lucide-react'
 import {
     Dialog,
     DialogContent,
@@ -10,11 +10,12 @@ import {
     DialogDescription,
     DialogFooter,
 } from '@/components/ui/dialog'
+import { BareButton, Button } from "@/components/ui/button"
+import { Badge } from '@/components/ui/badge'
 import { Switch } from '@/components/ui/switch'
 import {
     WIDGET_CATALOG,
     WidgetConfig,
-    WidgetId,
     SectorType,
 } from './types'
 
@@ -63,12 +64,12 @@ export function PersonalizeHomeModal({
         <Dialog open={open} onOpenChange={onOpenChange}>
             <DialogContent
                 data-testid="personalize-home-modal"
-                className="max-w-xl max-h-[90vh] overflow-hidden flex flex-col p-0 gap-0"
+                className="max-w-xl max-h-[90vh] overflow-hidden flex flex-col p-0 gap-0 bg-white dark:bg-[#131316] border-zinc-200/80 dark:border-zinc-800/80"
             >
-                <DialogHeader className="p-5 pb-3 border-b border-border">
+                <DialogHeader className="p-5 pb-3 border-b border-zinc-200/80 dark:border-zinc-800/80">
                     <div className="flex items-center gap-2 text-indigo-600 dark:text-indigo-400 mb-1">
                         <Sliders className="h-4 w-4" />
-                        <span className="text-xs font-mono font-medium uppercase tracking-wider">
+                        <span className="text-xs font-medium">
                             Configuração do Painel
                         </span>
                     </div>
@@ -82,24 +83,24 @@ export function PersonalizeHomeModal({
                     {/* Filter Pills */}
                     <div className="flex items-center gap-1.5 overflow-x-auto pt-3 pb-1 no-scrollbar">
                         {SECTOR_FILTERS.map((filter) => (
-                            <button
+                            <BareButton
                                 key={filter.id}
                                 type="button"
                                 onClick={() => setSelectedSector(filter.id)}
-                                className={`text-xs px-2.5 py-1 rounded-full whitespace-nowrap transition-colors cursor-pointer ${
+                                className={`text-xs px-2.5 py-1 rounded-lg whitespace-nowrap transition-colors cursor-pointer ${
                                     selectedSector === filter.id
-                                        ? 'bg-foreground text-background font-medium'
-                                        : 'bg-muted text-muted-foreground hover:bg-muted/80'
+                                        ? 'bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-950 font-medium'
+                                        : 'bg-zinc-100 dark:bg-[#18181b] text-muted-foreground hover:text-foreground'
                                 }`}
                             >
                                 {filter.label}
-                            </button>
+                            </BareButton>
                         ))}
                     </div>
                 </DialogHeader>
 
                 {/* Widgets List */}
-                <div className="p-5 overflow-y-auto max-h-[50vh] space-y-3 divide-y divide-border/40">
+                <div className="p-5 overflow-y-auto max-h-[50vh] space-y-3 divide-y divide-zinc-200/60 dark:divide-zinc-800/60">
                     {filteredCatalog.map((item) => {
                         const visible = isWidgetVisible(item.id)
                         return (
@@ -109,11 +110,9 @@ export function PersonalizeHomeModal({
                             >
                                 <div className="space-y-1 min-w-0">
                                     <div className="flex items-center gap-2">
-                                        <span
-                                            className={`text-[10px] font-mono font-medium px-2 py-0.5 rounded-full border ${item.badgeClass}`}
-                                        >
+                                        <Badge variant={item.badgeVariant} size="xs" className="font-mono">
                                             {item.sectorLabel}
-                                        </span>
+                                        </Badge>
                                         <h4 className="text-sm font-semibold text-foreground tracking-tight">
                                             {item.title}
                                         </h4>
@@ -136,24 +135,28 @@ export function PersonalizeHomeModal({
                 </div>
 
                 {/* Footer Actions */}
-                <DialogFooter className="p-4 border-t border-border flex items-center justify-between sm:justify-between bg-muted/20">
-                    <button
+                <DialogFooter className="p-4 border-t border-zinc-200/80 dark:border-zinc-800/80 flex items-center justify-between sm:justify-between bg-zinc-50/70 dark:bg-[#18181b]">
+                    <Button
                         type="button"
+                        variant="ghost"
+                        size="sm"
                         onClick={onReset}
-                        className="inline-flex items-center gap-1.5 text-xs font-medium text-muted-foreground hover:text-foreground p-1.5 rounded-md hover:bg-muted transition-colors cursor-pointer"
+                        className="gap-1.5 text-muted-foreground hover:text-foreground"
                     >
                         <RotateCcw className="h-3.5 w-3.5" />
                         <span>Restaurar Padrão do Sistema</span>
-                    </button>
+                    </Button>
 
-                    <button
+                    <Button
                         type="button"
+                        variant="default"
+                        size="sm"
                         onClick={() => onOpenChange(false)}
-                        className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-medium bg-foreground text-background hover:bg-foreground/90 rounded-lg transition-colors cursor-pointer"
+                        className="gap-1.5"
                     >
                         <Check className="h-3.5 w-3.5" />
                         <span>Concluir</span>
-                    </button>
+                    </Button>
                 </DialogFooter>
             </DialogContent>
         </Dialog>

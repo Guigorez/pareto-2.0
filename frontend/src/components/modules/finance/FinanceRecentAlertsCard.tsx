@@ -21,11 +21,11 @@ export function FinanceRecentAlertsCard({
     className,
 }: FinanceRecentAlertsCardProps) {
     return (
-        <div className={`bg-card border border-border rounded-lg p-5 shadow-2xs space-y-4 ${className || ""}`}>
-            <div className="flex items-center justify-between pb-3 border-b border-border">
+        <div className={`rounded-xl border border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-[#131316] p-5 shadow-xs space-y-4 ${className || ""} card-surface-elevated`}>
+            <div className="flex items-center justify-between pb-3 border-b border-zinc-200/80 dark:border-zinc-800/80">
                 <div>
-                    <h3 className="font-bold text-sm text-foreground font-display flex items-center gap-1.5">
-                        <Clock className="w-4 h-4 text-primary" />
+                    <h3 className="font-semibold text-sm text-foreground flex items-center gap-1.5">
+                        <Clock className="w-4 h-4 text-indigo-500" />
                         <span>Atividades & Alertas</span>
                     </h3>
                     <p className="text-[11px] text-muted-foreground">Vencimentos e liquidações</p>

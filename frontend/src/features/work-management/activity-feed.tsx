@@ -1,10 +1,11 @@
 "use client"
 
 import { useMemo, useState } from "react"
-import { CalendarClock, CheckCircle2, CircleAlert, Flag, History, Loader2, Pause, RefreshCw, ShieldAlert, Target, UserRound } from "lucide-react"
+import { CalendarClock, CheckCircle2, CircleAlert, Flag, History, Pause, RefreshCw, ShieldAlert, Target, UserRound } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
 import { SegmentedControl } from "@/components/ui/segmented-control"
+import { Spinner } from "@/components/ui/spinner"
 import { cn } from "@/lib/utils"
 
 import { useWorkActivityFeed } from "./use-work-items"
@@ -85,10 +86,10 @@ export function ActivityFeed() {
   )
 
   return (
-    <section className="rounded-xl border border-border bg-card p-4">
+    <section className="card-surface-elevated rounded-xl border border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-[#131316] shadow-xs p-4">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h2 className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-foreground"><History className="size-3.5 text-primary" /> Histórico operacional</h2>
+          <h2 className="flex items-center gap-2 text-xs font-semibold text-foreground"><History className="size-3.5 text-primary" /> Histórico operacional</h2>
           <p className="mt-1 text-[11px] text-muted-foreground">Bloqueios, foco, mudanças de prioridade e decisões recentes nos trabalhos que você pode visualizar.</p>
         </div>
         <Button type="button" variant="ghost" size="icon" onClick={() => feedQuery.refetch()} disabled={feedQuery.isFetching} aria-label="Atualizar histórico" className="size-8">
@@ -107,25 +108,25 @@ export function ActivityFeed() {
       </div>
 
       {feedQuery.isLoading ? (
-        <div className="flex items-center justify-center gap-2 py-10 text-xs text-muted-foreground"><Loader2 className="size-4 animate-spin" /> Carregando histórico...</div>
+        <div className="flex items-center justify-center gap-2 py-10 text-xs text-muted-foreground"><Spinner size="sm" variant="muted" /> Carregando histórico...</div>
       ) : feedQuery.isError ? (
         <div className="flex items-center justify-between gap-3 py-8 text-xs text-rose-700 dark:text-rose-300"><span className="inline-flex items-center gap-2"><CircleAlert className="size-4" /> Não foi possível carregar o histórico.</span><Button size="sm" variant="outline" onClick={() => feedQuery.refetch()}>Tentar novamente</Button></div>
       ) : activities.length === 0 ? (
         <p className="py-10 text-center text-xs text-muted-foreground">Nenhuma atividade encontrada neste filtro.</p>
       ) : (
-        <div className="mt-4 space-y-3 border-l border-border pl-3 md:pl-4">
+        <div className="mt-4 space-y-3 border-l border-zinc-200/80 dark:border-zinc-800/80 pl-3 md:pl-4">
           {activities.map((activity) => {
             const Icon = activityIcon(activity.event_type)
             const detail = activityDetail(activity)
             return (
-              <article key={activity.id} className="relative rounded-lg border border-border bg-background p-3 before:absolute before:-left-[21px] before:top-4 before:size-2 before:rounded-full before:border-2 before:border-card before:bg-primary">
+              <article key={activity.id} className="relative rounded-lg border border-zinc-200/80 dark:border-zinc-800/80 bg-zinc-50/70 dark:bg-[#18181b] p-3 before:absolute before:-left-[21px] before:top-4 before:size-2 before:rounded-full before:ring-2 before:ring-white dark:before:ring-[#131316] before:bg-primary">
                 <div className="flex items-start gap-2.5">
                   <Icon className="mt-0.5 size-4 shrink-0 text-primary" />
                   <div className="min-w-0 flex-1">
                     <p className="text-xs font-semibold text-foreground">{activityLabel(activity)}</p>
                     <p className="mt-0.5 truncate text-[11px] text-muted-foreground">{activity.task_title}</p>
                     {detail ? <p className="mt-1 text-[11px] text-muted-foreground">{detail}</p> : null}
-                    <time className="mt-1.5 block font-mono text-[10px] text-muted-foreground/70" dateTime={activity.created_at}>
+                    <time className="mt-1.5 block font-mono tabular-nums text-[10px] text-muted-foreground/70" dateTime={activity.created_at}>
                       {new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeStyle: "short" }).format(new Date(activity.created_at))}
                     </time>
                   </div>

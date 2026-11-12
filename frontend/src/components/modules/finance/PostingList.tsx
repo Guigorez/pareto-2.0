@@ -3,13 +3,12 @@
 import { FinancialPosting } from "@/types/finance";
 import { format, isBefore, isToday, addDays } from "date-fns";
 import { 
-    Clock, 
     ReceiptText, 
-    Columns3, 
-    Check, 
     FolderTree, 
     Plus 
 } from "lucide-react";
+import { Spinner } from "@/components/ui/spinner";
+import { EmptyState } from "@/components/ui/empty-state";
 import {
     useUpdatePosting,
     useDeletePosting
@@ -63,23 +62,6 @@ export function PostingList({
     const [searchTerm, setSearchTerm] = useState("");
     const [statusFilter, setStatusFilter] = useState<string>("all");
 
-    // Columns Selector State
-    const [isColumnsDropdownOpen, setIsColumnsDropdownOpen] = useState(false);
-    const [visibleColumns, setVisibleColumns] = useState<{ [key: string]: boolean }>({
-        date: true,
-        description: true,
-        beneficiary: true,
-        status: true,
-        amount: true,
-    });
-
-    const toggleColumn = (key: string) => {
-        setVisibleColumns(prev => ({
-            ...prev,
-            [key]: !prev[key]
-        }));
-    };
-
     // Sorting & Pagination State
     const [sortField, setSortField] = useState<SortField>('due_date');
     const [sortDirection, setSortDirection] = useState<'asc' | 'desc'>('asc');
@@ -110,7 +92,7 @@ export function PostingList({
             return { 
                 label: "Vencido", 
                 color: "text-rose-700 dark:text-rose-300", 
-                indicator: "bg-rose-500 animate-pulse",
+                indicator: "bg-rose-500",
                 bg: "bg-rose-500/10 border-rose-500/20"
             };
         }
@@ -375,8 +357,8 @@ export function PostingList({
                             className={cn(
                                 "font-medium transition-colors cursor-pointer border",
                                 statusFilter === 'all'
-                                    ? "bg-primary text-primary-foreground border-primary"
-                                    : "bg-card border-border text-muted-foreground hover:text-foreground"
+                                    ? "bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-950 border-transparent"
+                                    : "bg-white dark:bg-[#131316] border-zinc-200/80 dark:border-zinc-800/80 text-muted-foreground hover:text-foreground"
                             )}
                         >
                             Todos
@@ -389,8 +371,8 @@ export function PostingList({
                             className={cn(
                                 "font-medium transition-colors cursor-pointer border",
                                 statusFilter === 'pending'
-                                    ? "bg-primary text-primary-foreground border-primary"
-                                    : "bg-card border-border text-muted-foreground hover:text-foreground"
+                                    ? "bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-950 border-transparent"
+                                    : "bg-white dark:bg-[#131316] border-zinc-200/80 dark:border-zinc-800/80 text-muted-foreground hover:text-foreground"
                             )}
                         >
                             Pendentes
@@ -403,8 +385,8 @@ export function PostingList({
                             className={cn(
                                 "font-medium transition-colors cursor-pointer border",
                                 statusFilter === 'overdue'
-                                    ? "bg-rose-600 text-white border-transparent"
-                                    : "bg-card border-border text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/30"
+                                    ? "bg-rose-500/15 text-rose-600 dark:text-rose-400 border-rose-500/30"
+                                    : "bg-white dark:bg-[#131316] border-zinc-200/80 dark:border-zinc-800/80 text-rose-600 dark:text-rose-400 hover:bg-rose-500/10"
                             )}
                         >
                             Vencidos
@@ -417,8 +399,8 @@ export function PostingList({
                             className={cn(
                                 "font-medium transition-colors cursor-pointer border",
                                 statusFilter === 'paid'
-                                    ? "bg-emerald-600 text-white border-transparent"
-                                    : "bg-card border-border text-emerald-600 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-950/30"
+                                    ? "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border-emerald-500/30"
+                                    : "bg-white dark:bg-[#131316] border-zinc-200/80 dark:border-zinc-800/80 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-500/10"
                             )}
                         >
                             Pagos
@@ -426,70 +408,25 @@ export function PostingList({
                     </div>
                 </div>
 
-                {/* Right: Columns Selector & Action Buttons */}
+                {/* Right: Action Buttons */}
                 <div className="flex items-center gap-2.5">
                     {onOpenCategories && canManageCategories && (
                         <Button 
                             size="sm"
                             variant="outline"
                             onClick={onOpenCategories}
-                            className="gap-1.5 px-3 text-xs font-medium bg-card border border-border text-foreground hover:bg-muted/40 rounded-lg cursor-pointer"
+                            className="gap-1.5 px-3 text-xs cursor-pointer"
                         >
                             <FolderTree className="w-3.5 h-3.5 text-muted-foreground" />
                             <span>Categorias</span>
                         </Button>
                     )}
 
-                    {/* COLUNAS SELECTOR DROPDOWN */}
-                    <div className="relative">
-                        <Button 
-                            size="sm"
-                            variant="outline"
-                            onClick={() => setIsColumnsDropdownOpen(!isColumnsDropdownOpen)}
-                            className={cn(
-                                "gap-1.5 px-3 text-xs font-medium bg-card border border-border text-foreground hover:bg-muted/40 rounded-lg cursor-pointer",
-                                isColumnsDropdownOpen && "bg-muted/60"
-                            )}
-                        >
-                            <Columns3 className="w-3.5 h-3.5 text-muted-foreground" />
-                            <span>Colunas</span>
-                        </Button>
-
-                        {isColumnsDropdownOpen && (
-                            <>
-                                <div 
-                                    className="fixed inset-0 z-20" 
-                                    onClick={() => setIsColumnsDropdownOpen(false)} 
-                                />
-                                <div className="absolute right-0 mt-1.5 w-44 bg-popover border border-border rounded-lg shadow-xl p-1.5 z-30 animate-in fade-in zoom-in-95 duration-150 text-popover-foreground">
-                                    {[
-                                        { key: 'date', label: 'Vencimento' },
-                                        { key: 'description', label: 'Descrição' },
-                                        { key: 'beneficiary', label: 'Favorecido' },
-                                        { key: 'status', label: 'Status' },
-                                        { key: 'amount', label: 'Valor' },
-                                    ].map(col => (
-                                        <button
-                                            key={col.key}
-                                            onClick={() => toggleColumn(col.key)}
-                                            className="w-full flex items-center justify-between px-3 py-2 text-xs font-medium text-popover-foreground hover:bg-muted rounded-md transition-colors select-none cursor-pointer"
-                                        >
-                                            <span>{col.label}</span>
-                                            {visibleColumns[col.key] && (
-                                                <Check className="w-3.5 h-3.5 text-foreground stroke-[2.5]" />
-                                            )}
-                                        </button>
-                                    ))}
-                                </div>
-                            </>
-                        )}
-                    </div>
-
                     {onOpenCreate && canManageFinance && (
                         <Button
                             size="sm"
                             onClick={onOpenCreate}
-                            className="px-3.5 gap-1.5 text-xs font-semibold"
+                            className="px-3.5 gap-1.5 text-xs"
                         >
                             <Plus className="w-3.5 h-3.5" />
                             <span>Novo Lançamento</span>
@@ -501,25 +438,21 @@ export function PostingList({
             {/* ── 2. Data Table ── */}
             {isLoading ? (
                 <div className="flex items-center justify-center py-16 text-muted-foreground gap-3">
-                    <Clock className="w-5 h-5 animate-spin text-primary" />
-                    <span className="text-xs font-semibold uppercase tracking-wider">Carregando dados financeiros...</span>
+                    <Spinner size="md" variant="primary" />
+                    <span className="text-xs font-medium">Carregando dados financeiros...</span>
                 </div>
             ) : sortedPostings.length === 0 ? (
-                <div className="p-12 text-center text-muted-foreground space-y-2">
-                    <div className="w-12 h-12 rounded-xl bg-muted/60 flex items-center justify-center text-muted-foreground mx-auto">
-                        <ReceiptText className="w-6 h-6" />
-                    </div>
-                    <div>
-                        <h4 className="text-sm font-bold text-foreground">Nenhum lançamento encontrado</h4>
-                        <p className="text-xs text-muted-foreground mt-1">
-                            Não há títulos correspondentes ao período e filtros selecionados.
-                        </p>
-                    </div>
+                <div className="py-6">
+                    <EmptyState
+                        icon={<ReceiptText className="h-5 w-5" />}
+                        title="Nenhum lançamento encontrado"
+                        description="Não há títulos correspondentes ao período e filtros selecionados."
+                    />
                 </div>
             ) : (
                 <div className="w-full overflow-x-auto">
                     <Table className="w-full text-left border-collapse text-xs">
-                        <TableHeader className="bg-muted/20 text-muted-foreground border-b border-border font-semibold text-xs">
+                        <TableHeader className="bg-zinc-50/70 dark:bg-zinc-900/40 text-zinc-500 dark:text-zinc-400 border-b border-zinc-200/80 dark:border-zinc-800/80 font-medium text-[11px]">
                             <TableRow className="hover:bg-transparent border-none">
                                 <TableHead className="w-[48px] px-4 text-center">
                                     <div className="flex items-center justify-center">
@@ -531,65 +464,55 @@ export function PostingList({
                                     </div>
                                 </TableHead>
 
-                                {visibleColumns.date && (
-                                    <TableHead 
-                                        className="px-4 py-3.5 cursor-pointer select-none hover:text-foreground font-medium group"
-                                        onClick={() => handleSort('due_date')}
-                                    >
-                                        <div className="flex items-center gap-1.5">
-                                            <span className={cn(sortField === 'due_date' && "text-foreground font-semibold")}>Vencimento</span>
-                                            <SortArrow active={sortField === 'due_date'} direction={sortDirection} />
-                                        </div>
-                                    </TableHead>
-                                )}
+                                <TableHead
+                                    className="px-4 py-3.5 cursor-pointer select-none hover:text-foreground font-medium group"
+                                    onClick={() => handleSort('due_date')}
+                                >
+                                    <div className="flex items-center gap-1.5">
+                                        <span className={cn(sortField === 'due_date' && "text-foreground font-semibold")}>Vencimento</span>
+                                        <SortArrow active={sortField === 'due_date'} direction={sortDirection} />
+                                    </div>
+                                </TableHead>
 
-                                {visibleColumns.description && (
-                                    <TableHead 
-                                        className="px-4 py-3.5 cursor-pointer select-none hover:text-foreground font-medium group"
-                                        onClick={() => handleSort('title')}
-                                    >
-                                        <div className="flex items-center gap-1.5">
-                                            <span className={cn(sortField === 'title' && "text-foreground font-semibold")}>Descrição & Categoria</span>
-                                            <SortArrow active={sortField === 'title'} direction={sortDirection} />
-                                        </div>
-                                    </TableHead>
-                                )}
+                                <TableHead
+                                    className="px-4 py-3.5 cursor-pointer select-none hover:text-foreground font-medium group"
+                                    onClick={() => handleSort('title')}
+                                >
+                                    <div className="flex items-center gap-1.5">
+                                        <span className={cn(sortField === 'title' && "text-foreground font-semibold")}>Descrição & Categoria</span>
+                                        <SortArrow active={sortField === 'title'} direction={sortDirection} />
+                                    </div>
+                                </TableHead>
 
-                                {visibleColumns.beneficiary && (
-                                    <TableHead 
-                                        className="px-4 py-3.5 cursor-pointer select-none hover:text-foreground font-medium group"
-                                        onClick={() => handleSort('beneficiary')}
-                                    >
-                                        <div className="flex items-center gap-1.5">
-                                            <span className={cn(sortField === 'beneficiary' && "text-foreground font-semibold")}>Favorecido / Fornecedor</span>
-                                            <SortArrow active={sortField === 'beneficiary'} direction={sortDirection} />
-                                        </div>
-                                    </TableHead>
-                                )}
+                                <TableHead
+                                    className="px-4 py-3.5 cursor-pointer select-none hover:text-foreground font-medium group"
+                                    onClick={() => handleSort('beneficiary')}
+                                >
+                                    <div className="flex items-center gap-1.5">
+                                        <span className={cn(sortField === 'beneficiary' && "text-foreground font-semibold")}>Favorecido / Fornecedor</span>
+                                        <SortArrow active={sortField === 'beneficiary'} direction={sortDirection} />
+                                    </div>
+                                </TableHead>
 
-                                {visibleColumns.status && (
-                                    <TableHead 
-                                        className="px-4 py-3.5 cursor-pointer select-none hover:text-foreground font-medium group"
-                                        onClick={() => handleSort('status')}
-                                    >
-                                        <div className="flex items-center gap-1.5">
-                                            <span className={cn(sortField === 'status' && "text-foreground font-semibold")}>Status</span>
-                                            <SortArrow active={sortField === 'status'} direction={sortDirection} />
-                                        </div>
-                                    </TableHead>
-                                )}
+                                <TableHead
+                                    className="px-4 py-3.5 cursor-pointer select-none hover:text-foreground font-medium group"
+                                    onClick={() => handleSort('status')}
+                                >
+                                    <div className="flex items-center gap-1.5">
+                                        <span className={cn(sortField === 'status' && "text-foreground font-semibold")}>Status</span>
+                                        <SortArrow active={sortField === 'status'} direction={sortDirection} />
+                                    </div>
+                                </TableHead>
 
-                                {visibleColumns.amount && (
-                                    <TableHead 
-                                        className="px-4 py-3.5 cursor-pointer select-none hover:text-foreground text-right font-medium group"
-                                        onClick={() => handleSort('amount')}
-                                    >
-                                        <div className="flex items-center justify-end gap-1.5">
-                                            <span className={cn(sortField === 'amount' && "text-foreground font-semibold")}>Valor</span>
-                                            <SortArrow active={sortField === 'amount'} direction={sortDirection} />
-                                        </div>
-                                    </TableHead>
-                                )}
+                                <TableHead
+                                    className="px-4 py-3.5 cursor-pointer select-none hover:text-foreground text-right font-medium group"
+                                    onClick={() => handleSort('amount')}
+                                >
+                                    <div className="flex items-center justify-end gap-1.5">
+                                        <span className={cn(sortField === 'amount' && "text-foreground font-semibold")}>Valor</span>
+                                        <SortArrow active={sortField === 'amount'} direction={sortDirection} />
+                                    </div>
+                                </TableHead>
 
                                 <TableHead className="w-[48px] px-4 py-3.5 text-center font-medium">
                                     <span>Ações</span>
@@ -601,7 +524,6 @@ export function PostingList({
                                 <PostingRow
                                     key={posting.id}
                                     posting={posting}
-                                    visibleColumns={visibleColumns}
                                     isSelected={selectedIds.has(posting.id)}
                                     onToggleSelect={handleToggleSelectOne}
                                     onSelect={onSelectPosting}

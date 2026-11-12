@@ -16,8 +16,6 @@ import Script from "next/script";
 import { ClerkProvider } from '@clerk/nextjs'
 import { ptBR } from "@clerk/localizations";
 
-import { ThemeCustomizerProvider } from "@/providers/ThemeCustomizerProvider";
-
 const geist = Geist({
   variable: "--font-geist",
   subsets: ["latin"],
@@ -27,6 +25,7 @@ const geist = Geist({
 const geistMono = Geist_Mono({
   variable: "--font-geist-mono",
   subsets: ["latin"],
+  display: "swap",
 });
 
 export const metadata: Metadata = {
@@ -42,8 +41,8 @@ export const viewport: Viewport = {
   // devices without changing the desktop layout.
   viewportFit: "cover",
   themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#f7f6f6" },
-    { media: "(prefers-color-scheme: dark)", color: "#101012" },
+    { media: "(prefers-color-scheme: light)", color: "#ffffff" },
+    { media: "(prefers-color-scheme: dark)", color: "#09090b" },
   ],
 };
 
@@ -56,14 +55,12 @@ export default function RootLayout({
 
   return (
     <ClerkProvider localization={ptBR}>
-      <html lang="pt-BR" suppressHydrationWarning>
+      <html
+        lang="pt-BR"
+        className={cn(geist.variable, geistMono.variable)}
+        suppressHydrationWarning
+      >
         <head>
-          <link rel="preconnect" href="https://fonts.googleapis.com" />
-          <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
-          <link
-            rel="stylesheet"
-            href="https://fonts.googleapis.com/css2?family=Hedvig+Letters+Serif:opsz@12..24&family=Inter:wght@400;500;600;700&family=Kumbh+Sans:wght@400;500;600;700&family=Montserrat:wght@400;500;600;700&family=Outfit:wght@400;500;600;700&family=Overpass+Mono:wght@400;500;600;700&family=PT+Sans:wght@400;700&family=Playfair+Display:ital,wght@0,600;0,700;1,600&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Poppins:wght@400;500;600;700&family=Roboto:wght@400;500;700&family=Space+Grotesk:wght@500;600;700&display=swap"
-          />
           {clarityProjectId && (
             <Script
               id="microsoft-clarity"
@@ -81,38 +78,32 @@ export default function RootLayout({
           )}
         </head>
         <body
-          className={cn(
-            "min-h-dvh font-sans antialiased",
-            geist.variable,
-            geistMono.variable
-          )}
+          className="min-h-dvh font-sans antialiased"
           suppressHydrationWarning
         >
           <QueryProvider>
             <ThemeProvider
               attribute="class"
               defaultTheme="light"
-              themes={["light", "dark", "sepia"]}
-              enableSystem={true}
+              themes={["light", "dark"]}
+              enableSystem={false}
               disableTransitionOnChange
             >
-              <ThemeCustomizerProvider>
-                <SidebarProvider>
-                  <UserProvider>
-                    <PresenceProvider>
-                      <CommandPaletteProvider>
-                        <SandboxProvider>
-                          <MainLayoutWrapper>
-                            {children}
-                          </MainLayoutWrapper>
-                        </SandboxProvider>
-                      </CommandPaletteProvider>
-                      <Toaster />
-                    </PresenceProvider>
-                  </UserProvider>
-                </SidebarProvider>
-              </ThemeCustomizerProvider>
-             </ThemeProvider>
+              <SidebarProvider>
+                <UserProvider>
+                  <PresenceProvider>
+                    <CommandPaletteProvider>
+                      <SandboxProvider>
+                        <MainLayoutWrapper>
+                          {children}
+                        </MainLayoutWrapper>
+                      </SandboxProvider>
+                    </CommandPaletteProvider>
+                    <Toaster />
+                  </PresenceProvider>
+                </UserProvider>
+              </SidebarProvider>
+            </ThemeProvider>
           </QueryProvider>
         </body>
       </html>

@@ -1,23 +1,28 @@
 'use client'
+import { BareButton } from "@/components/ui/button"
 
+import { TableCell, TableRow } from "@/components/ui/table"
 import React, { useState, Fragment } from "react"
 import { ProductChannelStats } from "@/types/dashboard"
-import { Loader2, ChevronDown, ChevronUp } from "lucide-react"
+import Link from "next/link"
+import { ChevronDown, ChevronUp, ExternalLink } from "lucide-react"
 import { cn, formatNumber } from "@/lib/utils"
 import { useMarketplaceConfigs, useFinancialConfigs } from "@/hooks/use-app-config"
 import { resolveMarketplaceCommission, type MarketplaceConfig } from "@/lib/marketplace-rules"
 import { useProductChannelStats } from "@/hooks/use-sales"
+import { Badge } from "@/components/ui/badge"
 import { MarginBadge } from "@/components/ui/margin-badge"
 import { CollapsibleRow } from "@/components/ui/collapsible-row"
-import Image from "next/image"
+import { Spinner } from "@/components/ui/spinner"
+import styles from "@/features/sales-dashboard/sales-dashboard.module.css"
 
 interface ProductChannelBreakdownProps {
     sku: string
     productName?: string
-    imageUrl?: string | null
     startDate?: Date
     endDate?: Date
     renderMode?: 'table' | 'cards'
+    selectedChannels?: string[]
 }
 
 interface ChannelV1Props {
@@ -26,7 +31,6 @@ interface ChannelV1Props {
     isExpanded: boolean
     toggleExpand: () => void
     productName?: string
-    imageUrl?: string | null
     marketplaceConfigs: Record<string, MarketplaceConfig>
     globalConfigs: {
         tax_percent: number
@@ -66,11 +70,11 @@ function ChannelV1({
     isExpanded,
     toggleExpand,
     productName,
-    imageUrl,
     marketplaceConfigs,
     globalConfigs,
     renderMode = 'table',
 }: ChannelV1Props) {
+    const [showDRE, setShowDRE] = useState(false)
     const rawNameRaw = channel.channel.split(' ')[0].toUpperCase()
     const nameMap: Record<string, string> = {
         'MERCADO': 'ML',
@@ -136,47 +140,47 @@ function ChannelV1({
 
     if (renderMode === 'cards') {
         return (
-            <article className="rounded-xl border border-border bg-card p-4">
+            <article className="card-surface-elevated rounded-xl border border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-[#131316] shadow-xs p-4">
                 <div className="flex items-start justify-between gap-3">
                     <div className="min-w-0">
                         <span className={cn(
-                            "inline-flex items-center px-2 py-0.5 rounded text-[11px] font-bold border tracking-wide uppercase",
+                            "inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-semibold border",
                             getChannelBadgeStyle(rawName)
                         )}>
                             {rawName}
                         </span>
                         {productName && <p className="mt-1 truncate text-xs text-muted-foreground">{productName}</p>}
                     </div>
-                    <span className="shrink-0 rounded-full bg-muted px-2 py-1 text-xs font-medium text-muted-foreground">
+                    <Badge variant="zinc" size="xs" className="font-mono tabular-nums shrink-0">
                         {share.toFixed(1)}% do produto
-                    </span>
+                    </Badge>
                 </div>
 
-                <div className="mt-4 grid grid-cols-2 gap-3 text-xs">
+                <div className="mt-3 grid grid-cols-2 gap-2 text-xs bg-zinc-50/70 dark:bg-zinc-900/40 p-3 rounded-lg border border-zinc-200/60 dark:border-zinc-800/60">
                     <div>
-                        <span className="block text-muted-foreground">Faturamento</span>
+                        <span className="block text-[11px] text-muted-foreground">Faturamento</span>
                         <span className="font-semibold tabular-nums text-foreground">R$ {formatCurrencyRaw(channel.total_revenue)}</span>
                     </div>
                     <div>
-                        <span className="block text-muted-foreground">Itens</span>
+                        <span className="block text-[11px] text-muted-foreground">Itens</span>
                         <span className="font-semibold tabular-nums text-foreground">{channel.items_sold}</span>
-                        <span className="ml-1 text-muted-foreground">({channel.orders_count} ped.)</span>
+                        <span className="ml-1 text-[11px] text-muted-foreground">({channel.orders_count} ped.)</span>
                     </div>
                     <div>
-                        <span className="block text-muted-foreground">ACOS / TACOS</span>
+                        <span className="block text-[11px] text-muted-foreground">ACOS / TACOS</span>
                         <span className="font-medium tabular-nums text-foreground">
-                            {acos > 0 ? `${acos.toFixed(1)}%` : '—'} / {tacos > 0 ? `${tacos.toFixed(1)}%` : '—'}
+                            {acos > 0 ? `${acos.toFixed(1)}%` : '0,0%'} / {tacos > 0 ? `${tacos.toFixed(1)}%` : '0,0%'}
                         </span>
                     </div>
                     <div>
-                        <span className="block text-muted-foreground">Margem líquida</span>
+                        <span className="block text-[11px] text-muted-foreground">Margem líquida</span>
                         <span className={cn("font-semibold tabular-nums", profit >= 0 ? "text-emerald-600 dark:text-emerald-400" : "text-rose-600 dark:text-rose-400")}>
                             {realMarginPct.toFixed(1)}%
                         </span>
                     </div>
                 </div>
 
-                <div className="mt-4 space-y-2 border-t border-border pt-3 text-xs">
+                <div className="mt-3 space-y-2 border-t border-border pt-3 text-xs">
                     <div className="flex items-center justify-between gap-3 text-muted-foreground">
                         <span>Custos de marketplace</span>
                         <span className="tabular-nums font-mono">R$ {formatCurrencyRaw(mktplaceCosts)}</span>
@@ -190,9 +194,83 @@ function ChannelV1({
                         <span className="tabular-nums font-mono">R$ {formatCurrencyRaw(cost)}</span>
                     </div>
                     <div className="flex items-center justify-between gap-3 border-t border-border pt-2 font-semibold text-foreground">
-                        <span>Resultado</span>
-                        <span className="tabular-nums font-mono">R$ {formatCurrencyRaw(profit)}</span>
+                        <span>Resultado líquido</span>
+                        <span className={cn("tabular-nums font-mono", profit >= 0 ? "text-emerald-600 dark:text-emerald-400" : "text-rose-600 dark:text-rose-400")}>
+                            R$ {formatCurrencyRaw(profit)}
+                        </span>
                     </div>
+                </div>
+
+                <BareButton
+                    type="button"
+                    onClick={() => setShowDRE((prev) => !prev)}
+                    className="mt-3 w-full py-1.5 px-3 rounded-lg border border-zinc-200/80 dark:border-zinc-800 text-xs font-medium bg-zinc-50 dark:bg-zinc-900/60 hover:bg-zinc-100 dark:hover:bg-zinc-800 flex items-center justify-between text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
+                >
+                    <span>{showDRE ? "Ocultar DRE detalhado" : "Ver DRE detalhado deste canal"}</span>
+                    {showDRE ? <ChevronUp className="size-3.5" /> : <ChevronDown className="size-3.5" />}
+                </BareButton>
+
+                {showDRE && (
+                    <div className="mt-3 p-3 rounded-lg border border-zinc-200/80 dark:border-zinc-800 bg-zinc-50/40 dark:bg-zinc-900/30 text-xs space-y-1.5 font-mono tabular-nums animate-in fade-in-50 duration-200">
+                        <div className="flex justify-between py-1 text-foreground font-semibold border-b border-border/70 pb-1.5">
+                            <span>+ Receita Bruta</span>
+                            <span>R$ {formatCurrencyRaw(channel.total_revenue)}</span>
+                        </div>
+                        <div className="flex justify-between py-0.5 text-muted-foreground">
+                            <span>- Comissão ({commRate.toFixed(1)}%)</span>
+                            <span>R$ {formatCurrencyRaw(displayCommission)}</span>
+                        </div>
+                        {fixedFeeAmount > 0 && (
+                            <div className="flex justify-between py-0.5 text-muted-foreground">
+                                <span>- Taxa Fixa Canal</span>
+                                <span>R$ {formatCurrencyRaw(fixedFeeAmount)}</span>
+                            </div>
+                        )}
+                        {pixSubsidyAmount > 0 && (
+                            <div className="flex justify-between py-0.5 text-muted-foreground">
+                                <span>- Cupom / Subsídio ({pixSubsidyPct.toFixed(1)}%)</span>
+                                <span>R$ {formatCurrencyRaw(pixSubsidyAmount)}</span>
+                            </div>
+                        )}
+                        <div className="flex justify-between py-0.5 text-muted-foreground">
+                            <span>- Frete</span>
+                            <span>R$ {formatCurrencyRaw(channel.freight_amount || 0)}</span>
+                        </div>
+                        <div className="flex justify-between py-0.5 text-muted-foreground">
+                            <span>- Custo Ads</span>
+                            <span>R$ {formatCurrencyRaw(channel.ads_spend || 0)}</span>
+                        </div>
+                        <div className="flex justify-between py-0.5 text-muted-foreground">
+                            <span>- Custo Produto ({costPct.toFixed(1)}%)</span>
+                            <span>R$ {formatCurrencyRaw(channel.cost || 0)}</span>
+                        </div>
+                        <div className="flex justify-between py-0.5 text-muted-foreground">
+                            <span>- Impostos ({taxRate.toFixed(2)}%)</span>
+                            <span>R$ {formatCurrencyRaw(channel.tax_amount || 0)}</span>
+                        </div>
+                        {taxCreditValue > 0 && (
+                            <div className="flex justify-between py-0.5 text-indigo-600 dark:text-indigo-400 font-medium">
+                                <span>+ Crédito ICMS</span>
+                                <span>R$ {formatCurrencyRaw(taxCreditValue)}</span>
+                            </div>
+                        )}
+                        <div className="flex justify-between items-center pt-2 border-t border-border mt-2 font-semibold">
+                            <span className="text-foreground">= Resultado</span>
+                            <span className={cn(profit >= 0 ? "text-emerald-600 dark:text-emerald-400" : "text-rose-600 dark:text-rose-400")}>
+                                {realMarginPct.toFixed(1)}% (R$ {formatCurrencyRaw(profit)})
+                            </span>
+                        </div>
+                    </div>
+                )}
+
+                <div className="mt-3 pt-2.5 border-t border-border/70 flex items-center justify-between">
+                    <Link
+                        href="/marketing"
+                        className="inline-flex items-center gap-1 text-[11px] text-primary hover:underline font-medium"
+                    >
+                        <span>Campanhas deste canal em Marketing</span>
+                        <ExternalLink className="size-3" />
+                    </Link>
                 </div>
             </article>
         )
@@ -200,7 +278,7 @@ function ChannelV1({
 
     return (
         <Fragment>
-            <tr
+            <TableRow
                 onClick={toggleExpand}
                 className={cn(
                     "border-b border-border hover:bg-muted/30 transition-colors cursor-pointer group/channel bg-muted/10 animate-in fade-in-50 duration-200",
@@ -208,9 +286,9 @@ function ChannelV1({
                 )}
             >
                 {/* Canal */}
-                <td className="px-6 py-2.5 text-left">
+                <TableCell className="px-6 py-2.5 text-left">
                     <div className="flex items-center gap-3">
-                        <button
+                        <BareButton
                             type="button"
                             aria-expanded={isExpanded}
                             onClick={(e) => {
@@ -226,63 +304,61 @@ function ChannelV1({
                             title={isExpanded ? "Recolher detalhes" : "Expandir detalhes"}
                         >
                             {isExpanded ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
-                        </button>
+                        </BareButton>
                         <span className={cn(
-                            "inline-flex items-center px-2 py-0.5 rounded text-[11px] font-bold border tracking-wide uppercase",
+                            "inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-semibold border",
                             getChannelBadgeStyle(rawName)
                         )}>
                             {rawName}
                         </span>
-                        <span className="text-[10px] font-mono text-muted-foreground tabular-nums">
-                            {share.toFixed(1)}% SHARE
+                        <span className="text-[11px] font-mono text-muted-foreground tabular-nums">
+                            {share.toFixed(1)}% share
                         </span>
                     </div>
-                </td>
+                </TableCell>
 
                 {/* Faturamento */}
-                <td className="px-4 py-2.5 text-left font-bold text-xs text-foreground font-mono tabular-nums">
+                <TableCell className="px-4 py-2.5 text-right font-bold text-xs text-foreground font-mono tabular-nums">
                     R$ {formatCurrencyRaw(channel.total_revenue)}
-                </td>
+                </TableCell>
 
                 {/* Itens */}
-                <td className="px-4 py-2.5 text-left">
+                <TableCell className="px-4 py-2.5 text-left">
                     <p className="text-xs font-mono font-medium text-foreground tabular-nums">{formatNumber(channel.items_sold)}</p>
                     <p className="text-[10px] font-mono text-muted-foreground tabular-nums">{formatNumber(channel.orders_count)} ped.</p>
-                </td>
+                </TableCell>
 
                 {/* ACOS */}
-                <td className="px-4 py-2.5 text-left text-xs font-mono text-muted-foreground tabular-nums">
+                <TableCell className="px-4 py-2.5 text-left text-xs font-mono text-muted-foreground tabular-nums">
                     {acos > 0 ? `${acos.toFixed(1)}%` : '—'}
-                </td>
+                </TableCell>
 
                 {/* TACOS */}
-                <td className="px-4 py-2.5 text-left text-xs font-mono text-muted-foreground tabular-nums">
+                <TableCell className="px-4 py-2.5 text-left text-xs font-mono text-muted-foreground tabular-nums">
                     {tacos > 0 ? `${tacos.toFixed(1)}%` : '—'}
-                </td>
+                </TableCell>
 
                 {/* Margem Líquida */}
-                <td className="px-6 py-2.5 text-left">
+                <TableCell className="px-3 py-2.5 text-left">
                     <MarginBadge value={realMarginPct} />
-                </td>
-            </tr>
+                </TableCell>
+            </TableRow>
 
             {/* DRE Ledger - Expanded with smooth CollapsibleRow */}
             <CollapsibleRow
                 isExpanded={isExpanded}
                 colSpan={6}
-                className="border-b border-border bg-card"
-                tdClassName="p-3 sm:p-5 bg-muted/5"
+                className={cn(styles.breakdownRow, "border-b border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-[#131316]")}
             >
-                <div className="border border-border rounded-lg overflow-hidden bg-card">
-                    <div className="flex flex-col md:flex-row">
+                <div className="flex flex-col xl:flex-row gap-0 xl:gap-4 p-4 md:p-6 bg-zinc-50/30 dark:bg-zinc-900/10">
                         {/* Receipt Ledger */}
-                                <div className="flex-[2] p-4 md:p-6 border-r border-border min-w-0 bg-card">
+                                <div className="card-surface-elevated flex-[2] p-4 md:p-6 rounded-xl border border-zinc-200/80 dark:border-zinc-800/80 min-w-0 bg-white dark:bg-[#131316]">
                                     <div className="space-y-3">
-                                        <div className="flex justify-between text-muted-foreground text-[10px] uppercase tracking-widest pb-2 border-b border-border">
+                                        <div className="flex justify-between text-zinc-500 dark:text-zinc-400 text-[11px] font-medium pb-2 border-b border-zinc-200/80 dark:border-zinc-800/80">
                                             <span>Lançamento</span>
                                             <span>Valor</span>
                                         </div>
-                                        <div className="space-y-1.5 font-mono text-xs">
+                                        <div className="space-y-1.5 font-mono tabular-nums text-xs">
                                             <div className="flex justify-between py-1 text-foreground font-medium">
                                                 <span>+ Receita Bruta</span>
                                                 <span>R$ {formatCurrencyRaw(channel.total_revenue)}</span>
@@ -323,49 +399,46 @@ function ChannelV1({
                                                 <span>- Impostos <span className="text-[10px] opacity-75 ml-1">{taxRate.toFixed(2)}%</span></span>
                                                 <span>R$ {formatCurrencyRaw(channel.tax_amount || 0)}</span>
                                             </div>
-                                            <div className="flex justify-between py-0.5 text-blue-600 dark:text-blue-400 font-medium hover:opacity-90 transition-opacity">
+                                            <div className="flex justify-between py-0.5 text-indigo-600 dark:text-indigo-400 font-medium hover:opacity-90 transition-opacity">
                                                 <span>+ Crédito ICMS</span>
                                                 <span>R$ {formatCurrencyRaw(taxCreditValue)}</span>
                                             </div>
                                         </div>
-                                        <div className="flex justify-between items-center pt-3 border-t border-border mt-3">
-                                            <span className="font-bold text-xs uppercase tracking-wider text-foreground">= Resultado</span>
+                                        <div className="flex justify-between items-center pt-3 border-t border-zinc-200/80 dark:border-zinc-800/80 mt-3">
+                                            <span className="font-semibold text-xs text-foreground">= Resultado</span>
                                             <div className="flex items-center gap-3">
-                                                <span className="font-mono text-xs text-muted-foreground">{realMarginPct.toFixed(1)}%</span>
+                                                <span className="font-mono tabular-nums text-xs text-muted-foreground">{realMarginPct.toFixed(1)}%</span>
                                                 <span className={cn(
-                                                    "font-mono text-base font-bold tracking-tight",
+                                                    "font-mono tabular-nums text-base font-semibold tracking-tight",
                                                     profit >= 0 ? "text-emerald-600 dark:text-emerald-400" : "text-rose-600 dark:text-rose-400"
                                                 )}>
                                                     R$ {formatCurrencyRaw(profit)}
                                                 </span>
                                             </div>
                                         </div>
+                                        <div className="mt-4 pt-3 border-t border-zinc-200/80 dark:border-zinc-800/80 flex items-center justify-between">
+                                            <Link
+                                                href="/marketing"
+                                                className="inline-flex items-center gap-1.5 text-xs text-primary hover:underline font-medium"
+                                            >
+                                                <span>Analisar campanhas de Ads deste canal em Marketing</span>
+                                                <ExternalLink className="size-3" />
+                                            </Link>
+                                        </div>
                                     </div>
                                 </div>
 
                                 {/* Right Sidebar */}
-                                <div className="flex-1 relative overflow-hidden bg-muted/20 min-h-[220px] p-4 md:p-6 flex flex-col justify-between min-w-0">
-                                    {imageUrl && (
-                                        <div className="absolute inset-0 z-0 opacity-10 dark:opacity-5 pointer-events-none">
-                                            <Image
-                                                src={imageUrl}
-                                                alt={productName || 'Produto'}
-                                                fill
-                                                sizes="(min-width: 768px) 30vw, 100vw"
-                                                className="w-full h-full object-cover"
-                                            />
-                                        </div>
-                                    )}
-
+                                <div className="card-surface-elevated flex-1 mt-4 xl:mt-0 bg-zinc-50/50 dark:bg-[#18181b] min-h-[220px] p-4 md:p-6 rounded-xl border border-zinc-200/80 dark:border-zinc-800/80 flex flex-col justify-between min-w-0">
                                     <div className="relative z-10">
-                                        <p className="text-[10px] uppercase tracking-wider text-muted-foreground mb-1">Ticket Médio</p>
-                                        <p className="font-mono text-xl font-bold tracking-tight text-foreground">
+                                        <p className="text-xs font-medium text-muted-foreground mb-1">Ticket Médio</p>
+                                        <p className="font-mono tabular-nums text-xl font-semibold tracking-tight text-foreground">
                                             R$ {formatCurrencyRaw(channel.total_revenue / (channel.orders_count || 1))}
                                         </p>
                                     </div>
 
                                     <div className="relative z-10 space-y-3 mt-4">
-                                        <p className="text-[10px] uppercase tracking-wider text-muted-foreground">Distribuição da Receita</p>
+                                        <p className="text-xs font-medium text-muted-foreground">Distribuição da Receita</p>
 
                                         <div className="space-y-2 text-xs font-mono">
                                             <div>
@@ -411,7 +484,6 @@ function ChannelV1({
                                     </div>
                                 </div>
                             </div>
-                        </div>
             </CollapsibleRow>
         </Fragment>
     )
@@ -420,12 +492,13 @@ function ChannelV1({
 export function ProductChannelBreakdown({
     sku,
     productName,
-    imageUrl,
     startDate,
     endDate,
     renderMode = 'table',
+    selectedChannels,
 }: ProductChannelBreakdownProps) {
     const [expandedChannel, setExpandedChannel] = useState<string | null>(null)
+    const [showAllChannels, setShowAllChannels] = useState(false)
 
     const { marketplaceConfigs } = useMarketplaceConfigs()
     const globalConfigs = useFinancialConfigs()
@@ -433,34 +506,34 @@ export function ProductChannelBreakdown({
 
     const renderMessage = (message: string, tone = 'text-muted-foreground') =>
         renderMode === 'cards' ? (
-            <div className={`rounded-xl border border-border bg-card px-4 py-8 text-center text-sm font-medium ${tone}`}>
+            <div className={`rounded-xl border border-border bg-card px-4 py-8 text-center text-sm font-medium ${tone} card-surface-elevated`}>
                 {message}
             </div>
         ) : (
-            <tr className="border-b border-border bg-muted/10">
-                <td colSpan={6} className={`py-6 text-center text-xs font-medium ${tone}`}>
+            <TableRow className="border-b border-border bg-muted/10">
+                <TableCell colSpan={6} className={`py-6 text-center text-xs font-medium ${tone}`}>
                     {message}
-                </td>
-            </tr>
+                </TableCell>
+            </TableRow>
         )
 
     if (!sku || sku === "undefined") return renderMessage('Nenhum canal encontrado.')
 
     if (isLoading) {
         return renderMode === 'cards' ? (
-            <div className="flex flex-col items-center justify-center gap-3 rounded-xl border border-border bg-card py-10 text-sm text-muted-foreground">
-                <Loader2 className="size-5 animate-spin" />
+            <div className="card-surface-elevated flex flex-col items-center justify-center gap-3 rounded-xl border border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-[#131316] py-10 text-sm text-muted-foreground">
+                <Spinner size="md" variant="primary" />
                 <p>Carregando canais...</p>
             </div>
         ) : (
-            <tr className="border-b border-border bg-muted/10">
-                <td colSpan={6} className="py-6">
+            <TableRow className="border-b border-zinc-200/80 dark:border-zinc-800/80 bg-zinc-50/40 dark:bg-zinc-900/20">
+                <TableCell colSpan={6} className="py-6">
                     <div className="flex items-center justify-center gap-2">
-                        <Loader2 className="animate-spin h-4 w-4 text-muted-foreground" />
+                        <Spinner size="sm" variant="primary" />
                         <span className="text-xs text-muted-foreground">Carregando canais...</span>
                     </div>
-                </td>
-            </tr>
+                </TableCell>
+            </TableRow>
         )
     }
 
@@ -470,10 +543,37 @@ export function ProductChannelBreakdown({
 
     const grandTotal = data.reduce((acc, curr) => acc + curr.total_revenue, 0)
 
+    const normalizedSelected = (selectedChannels || []).map((ch) => ch.trim().toUpperCase()).filter(Boolean)
+    const hasChannelFilter = normalizedSelected.length > 0
+    const filteredChannels = hasChannelFilter && !showAllChannels
+        ? (() => {
+            const matches = data.filter((c) =>
+                normalizedSelected.some((sel) => c.channel.trim().toUpperCase().includes(sel) || sel.includes(c.channel.trim().toUpperCase()))
+            )
+            return matches.length > 0 ? matches : data
+        })()
+        : data
+    const isDisplayingFiltered = hasChannelFilter && !showAllChannels && filteredChannels.length < data.length
+
     if (renderMode === 'cards') {
         return (
             <div className="space-y-3">
-                {data.map((channel) => (
+                {hasChannelFilter && (
+                    <div className="flex items-center justify-between px-3 py-1.5 rounded-lg bg-zinc-100 dark:bg-zinc-800/60 border border-zinc-200 dark:border-zinc-700 text-xs">
+                        <span className="text-muted-foreground">
+                            Canal filtrado: <strong className="text-foreground">{selectedChannels?.join(", ")}</strong>
+                            {isDisplayingFiltered && ` (${filteredChannels.length} de ${data.length})`}
+                        </span>
+                        <BareButton
+                            type="button"
+                            onClick={() => setShowAllChannels((prev) => !prev)}
+                            className="font-medium text-primary hover:underline cursor-pointer"
+                        >
+                            {showAllChannels ? "Restringir ao canal ativo" : "Ver todos os canais"}
+                        </BareButton>
+                    </div>
+                )}
+                {filteredChannels.map((channel) => (
                     <ChannelV1
                         key={channel.channel}
                         channel={channel}
@@ -483,7 +583,6 @@ export function ProductChannelBreakdown({
                             setExpandedChannel(expandedChannel === channel.channel ? null : channel.channel)
                         }
                         productName={productName}
-                        imageUrl={imageUrl}
                         marketplaceConfigs={marketplaceConfigs}
                         globalConfigs={globalConfigs}
                         renderMode="cards"
@@ -495,7 +594,26 @@ export function ProductChannelBreakdown({
 
     return (
         <Fragment>
-            {data.map((channel) => (
+            {hasChannelFilter && (
+                <TableRow className="border-b border-border bg-muted/20">
+                    <TableCell colSpan={6} className="py-2 px-4 text-xs">
+                        <div className="flex items-center justify-between">
+                            <span className="text-muted-foreground">
+                                Canal filtrado: <strong className="text-foreground">{selectedChannels?.join(", ")}</strong>
+                                {isDisplayingFiltered && ` (${filteredChannels.length} de ${data.length})`}
+                            </span>
+                            <BareButton
+                                type="button"
+                                onClick={() => setShowAllChannels((prev) => !prev)}
+                                className="font-medium text-primary hover:underline cursor-pointer"
+                            >
+                                {showAllChannels ? "Restringir ao canal ativo" : "Ver todos os canais"}
+                            </BareButton>
+                        </div>
+                    </TableCell>
+                </TableRow>
+            )}
+            {filteredChannels.map((channel) => (
                 <ChannelV1
                     key={channel.channel}
                     channel={channel}
@@ -505,7 +623,6 @@ export function ProductChannelBreakdown({
                         setExpandedChannel(expandedChannel === channel.channel ? null : channel.channel)
                     }
                     productName={productName}
-                    imageUrl={imageUrl}
                     marketplaceConfigs={marketplaceConfigs}
                     globalConfigs={globalConfigs}
                     renderMode="table"

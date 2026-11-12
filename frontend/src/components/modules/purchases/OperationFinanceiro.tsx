@@ -1,9 +1,13 @@
 'use client';
 
+import { Input } from "@/components/ui/input"
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import React, { useState, useEffect } from 'react';
 import { ImportOperation } from '@/api/purchase';
 import { cn } from '@/lib/utils';
 import { Box } from 'lucide-react';
+import { DataTableShell } from '@/components/layout/page/DataTableShell';
+import { EmptyState } from '@/components/ui/empty-state';
 
 interface Props {
     operation: ImportOperation;
@@ -55,11 +59,11 @@ export function OperationFinanceiro({ operation, onUpdate }: Props) {
 
     return (
         <div className="space-y-6 pt-4 animate-in fade-in slide-in-from-bottom-2 duration-300 font-sans">
-            <div className="border border-border rounded-lg bg-card overflow-hidden flex flex-col md:flex-row divide-y md:divide-y-0 md:divide-x divide-border">
+            <div className="rounded-xl border border-zinc-200/80 bg-white shadow-xs dark:border-zinc-800/80 dark:bg-[#131316] overflow-hidden grid grid-cols-1 md:grid-cols-3 divide-y md:divide-y-0 md:divide-x divide-zinc-200/80 dark:divide-zinc-800/80">
                 <StripMetric 
-                    title="Primeiro Pagamento" 
+                    title="Primeiro pagamento" 
                     value={fmtUsd(valorPrimeiroPagamento)} 
-                    color="text-blue-600 dark:text-blue-400"
+                    color="text-indigo-600 dark:text-indigo-400"
                     pct={pctPrimeiro}
                     setPct={(val: number) => {
                         setPctPrimeiro(val);
@@ -75,7 +79,7 @@ export function OperationFinanceiro({ operation, onUpdate }: Props) {
                     }}
                 />
                 <StripMetric 
-                    title="Segundo Pagamento" 
+                    title="Segundo pagamento" 
                     value={fmtUsd(valorSegundoPagamento)} 
                     color="text-amber-600 dark:text-amber-400"
                     pct={pctSegundo}
@@ -95,7 +99,7 @@ export function OperationFinanceiro({ operation, onUpdate }: Props) {
                 <StripMetric 
                     title="Nacionalização" 
                     value={fmtBrl(nacionalizacao)} 
-                    sub="Diferença Real/Pgto" 
+                    sub="Diferença Real / Pgto" 
                     color="text-emerald-600 dark:text-emerald-400"
                     date={dateNacionalizacao}
                     setDate={(val: string) => {
@@ -105,86 +109,100 @@ export function OperationFinanceiro({ operation, onUpdate }: Props) {
                 />
             </div>
 
-            <div className="border border-border rounded-lg bg-card overflow-hidden">
-                <div className="px-4 py-2.5 bg-muted/20 border-b border-border">
-                    <h3 className="text-xs font-semibold text-foreground font-display">
-                        Fluxo Financeiro por Contêiner
-                    </h3>
-                </div>
-                {(!operation.containers || operation.containers.length === 0) ? (
-                    <p className="text-xs text-muted-foreground text-center py-8 font-medium">Nenhum contêiner vinculado.</p>
-                ) : (
-                    <div className="overflow-x-auto">
-                        <table className="w-full text-left border-collapse">
-                            <thead>
-                                <tr className="bg-muted/10 border-b border-border">
-                                    <th className="px-4 py-2.5 text-muted-foreground text-xs font-semibold">Contêiner</th>
-                                    <th className="px-4 py-2.5 text-muted-foreground text-xs font-semibold text-right">PI</th>
-                                    <th className="px-4 py-2.5 text-muted-foreground text-xs font-semibold text-right">Mold</th>
-                                    <th className="px-4 py-2.5 text-muted-foreground text-xs font-semibold text-right">1º Pgto</th>
-                                    <th className="px-4 py-2.5 text-muted-foreground text-xs font-semibold text-right">2º Pgto</th>
-                                    <th className="px-4 py-2.5 text-muted-foreground text-xs font-semibold text-right">Real TTL Cost</th>
-                                    <th className="px-4 py-2.5 text-muted-foreground text-xs font-semibold text-right">Nacionalização (R$)</th>
-                                </tr>
-                            </thead>
-                            <tbody className="divide-y divide-border">
-                                {operation.containers.map((container) => {
-                                    const items = container.items || [];
-                                    const cPI = items.reduce((s, i) => s + (i.fob_30_percent || 0), 0);
-                                    const cMold = items.reduce((s, i) => s + (i.fob_70_percent || 0), 0);
-                                    const cReal = items.reduce((s, i) => s + (i.real_total_import_cost || 0), 0);
-                                    const cTotalPagosBRL = (cPI + cMold) * dolar;
-                                    const cNac = cReal - cTotalPagosBRL;
-                                    const cValorPrimeiro = cPI * (pctPrimeiro / 100);
-                                    const cValorSegundo = cPI * (pctSegundo / 100) + cMold;
+            <DataTableShell
+                title="Fluxo financeiro por contêiner"
+                isEmpty={!operation.containers || operation.containers.length === 0}
+                emptyState={
+                    <EmptyState
+                        size="compact"
+                        icon={<Box />}
+                        title="Nenhum contêiner vinculado"
+                        description="Adicione contêineres à operação para visualizar os desembolsos."
+                    />
+                }
+            >
+                <div className="overflow-x-auto">
+                    <Table className="w-full text-left border-collapse">
+                        <TableHeader>
+                            <TableRow className="border-b border-zinc-200/80 dark:border-zinc-800/80 bg-zinc-50/50 dark:bg-zinc-900/30 text-[11px] font-medium text-zinc-500 dark:text-zinc-400">
+                                <TableHead className="px-4 py-2.5">Contêiner</TableHead>
+                                <TableHead className="px-4 py-2.5 text-right">PI</TableHead>
+                                <TableHead className="px-4 py-2.5 text-right">Mold</TableHead>
+                                <TableHead className="px-4 py-2.5 text-right">1º Pgto</TableHead>
+                                <TableHead className="px-4 py-2.5 text-right">2º Pgto</TableHead>
+                                <TableHead className="px-4 py-2.5 text-right">Real TTL Cost</TableHead>
+                                <TableHead className="px-4 py-2.5 text-right">Nacionalização (R$)</TableHead>
+                            </TableRow>
+                        </TableHeader>
+                        <TableBody className="divide-y divide-zinc-200/70 dark:divide-zinc-800/70">
+                            {(operation.containers || []).map((container) => {
+                                const items = container.items || [];
+                                const cPI = items.reduce((s, i) => s + (i.fob_30_percent || 0), 0);
+                                const cMold = items.reduce((s, i) => s + (i.fob_70_percent || 0), 0);
+                                const cReal = items.reduce((s, i) => s + (i.real_total_import_cost || 0), 0);
+                                const cTotalPagosBRL = (cPI + cMold) * dolar;
+                                const cNac = cReal - cTotalPagosBRL;
+                                const cValorPrimeiro = cPI * (pctPrimeiro / 100);
+                                const cValorSegundo = cPI * (pctSegundo / 100) + cMold;
 
-                                    return (
-                                        <tr key={container.id} className="group hover:bg-muted/20 transition-colors">
-                                            <td className="px-4 py-2.5 font-medium text-foreground text-xs">
-                                                <div className="flex items-center gap-2">
-                                                    <Box className="w-3.5 h-3.5 text-muted-foreground" />
-                                                    {container.name}
-                                                </div>
-                                            </td>
-                                            <td className="px-4 py-2.5 text-right font-mono text-muted-foreground text-xs tabular-nums">{fmtUsd(cPI)}</td>
-                                            <td className="px-4 py-2.5 text-right font-mono text-muted-foreground text-xs tabular-nums">{fmtUsd(cMold)}</td>
-                                            <td className="px-4 py-2.5 text-right font-mono text-blue-600 dark:text-blue-400 text-xs tabular-nums font-semibold">{fmtUsd(cValorPrimeiro)}</td>
-                                            <td className="px-4 py-2.5 text-right font-mono text-amber-600 dark:text-amber-400 text-xs tabular-nums font-semibold">{fmtUsd(cValorSegundo)}</td>
-                                            <td className="px-4 py-2.5 text-right font-mono text-foreground text-xs tabular-nums font-medium">{fmtBrl(cReal)}</td>
-                                            <td className="px-4 py-2.5 text-right font-mono text-emerald-600 dark:text-emerald-400 text-xs tabular-nums font-semibold">{fmtBrl(cNac)}</td>
-                                        </tr>
-                                    );
-                                })}
-                                <tr className="bg-muted/20 border-t border-border">
-                                    <td className="px-4 py-3 font-bold text-foreground text-xs">TOTAL</td>
-                                    <td className="px-4 py-3 text-right font-mono text-foreground text-xs tabular-nums font-bold">{fmtUsd(PI)}</td>
-                                    <td className="px-4 py-3 text-right font-mono text-foreground text-xs tabular-nums font-bold">{fmtUsd(Mold)}</td>
-                                    <td className="px-4 py-3 text-right font-mono text-blue-600 dark:text-blue-400 text-xs tabular-nums font-bold">{fmtUsd(valorPrimeiroPagamento)}</td>
-                                    <td className="px-4 py-3 text-right font-mono text-amber-600 dark:text-amber-400 text-xs tabular-nums font-bold">{fmtUsd(valorSegundoPagamento)}</td>
-                                    <td className="px-4 py-3 text-right font-mono text-foreground text-xs tabular-nums font-bold">{fmtBrl(realTotalImportCost)}</td>
-                                    <td className="px-4 py-3 text-right font-mono text-emerald-600 dark:text-emerald-400 text-xs tabular-nums font-bold">{fmtBrl(nacionalizacao)}</td>
-                                </tr>
-                            </tbody>
-                        </table>
-                    </div>
-                )}
-            </div>
+                                return (
+                                    <TableRow key={container.id} className="group hover:bg-zinc-50/70 dark:hover:bg-zinc-900/40 transition-colors">
+                                        <TableCell className="px-4 py-2.5 font-medium text-zinc-950 dark:text-zinc-50 text-xs">
+                                            <div className="flex items-center gap-2">
+                                                <Box className="w-3.5 h-3.5 text-zinc-400 dark:text-zinc-500" />
+                                                {container.name}
+                                            </div>
+                                        </TableCell>
+                                        <TableCell className="px-4 py-2.5 text-right font-mono text-zinc-500 dark:text-zinc-400 text-xs tabular-nums">{fmtUsd(cPI)}</TableCell>
+                                        <TableCell className="px-4 py-2.5 text-right font-mono text-zinc-500 dark:text-zinc-400 text-xs tabular-nums">{fmtUsd(cMold)}</TableCell>
+                                        <TableCell className="px-4 py-2.5 text-right font-mono text-indigo-600 dark:text-indigo-400 text-xs tabular-nums font-semibold">{fmtUsd(cValorPrimeiro)}</TableCell>
+                                        <TableCell className="px-4 py-2.5 text-right font-mono text-amber-600 dark:text-amber-400 text-xs tabular-nums font-semibold">{fmtUsd(cValorSegundo)}</TableCell>
+                                        <TableCell className="px-4 py-2.5 text-right font-mono text-zinc-950 dark:text-zinc-50 text-xs tabular-nums font-medium">{fmtBrl(cReal)}</TableCell>
+                                        <TableCell className="px-4 py-2.5 text-right font-mono text-emerald-600 dark:text-emerald-400 text-xs tabular-nums font-semibold">{fmtBrl(cNac)}</TableCell>
+                                    </TableRow>
+                                );
+                            })}
+                            <TableRow className="bg-zinc-50/70 dark:bg-zinc-900/40 border-t border-zinc-200/80 dark:border-zinc-800/80">
+                                <TableCell className="px-4 py-3 font-semibold text-zinc-950 dark:text-zinc-50 text-xs">Total</TableCell>
+                                <TableCell className="px-4 py-3 text-right font-mono text-zinc-950 dark:text-zinc-50 text-xs tabular-nums font-semibold">{fmtUsd(PI)}</TableCell>
+                                <TableCell className="px-4 py-3 text-right font-mono text-zinc-950 dark:text-zinc-50 text-xs tabular-nums font-semibold">{fmtUsd(Mold)}</TableCell>
+                                <TableCell className="px-4 py-3 text-right font-mono text-indigo-600 dark:text-indigo-400 text-xs tabular-nums font-semibold">{fmtUsd(valorPrimeiroPagamento)}</TableCell>
+                                <TableCell className="px-4 py-3 text-right font-mono text-amber-600 dark:text-amber-400 text-xs tabular-nums font-semibold">{fmtUsd(valorSegundoPagamento)}</TableCell>
+                                <TableCell className="px-4 py-3 text-right font-mono text-zinc-950 dark:text-zinc-50 text-xs tabular-nums font-semibold">{fmtBrl(realTotalImportCost)}</TableCell>
+                                <TableCell className="px-4 py-3 text-right font-mono text-emerald-600 dark:text-emerald-400 text-xs tabular-nums font-semibold">{fmtBrl(nacionalizacao)}</TableCell>
+                            </TableRow>
+                        </TableBody>
+                    </Table>
+                </div>
+            </DataTableShell>
         </div>
     );
 }
 
-function StripMetric({ title, value, sub, color, pct, setPct, label, date, setDate }: any) {
+interface StripMetricProps {
+    title: string;
+    value: string;
+    sub?: string;
+    color: string;
+    pct?: number;
+    setPct?: (val: number) => void;
+    label?: string;
+    date: string;
+    setDate: (val: string) => void;
+}
+
+function StripMetric({ title, value, sub, color, pct, setPct, label, date, setDate }: StripMetricProps) {
     return (
-        <div className="flex-1 p-5 hover:bg-muted/20 transition-colors group flex flex-col justify-between">
+        <div className="p-5 hover:bg-zinc-50/60 dark:hover:bg-zinc-900/30 transition-colors flex flex-col justify-between">
             <div>
-                <div className="text-muted-foreground text-xs mb-1.5 font-medium">{title}</div>
-                <div className={cn("text-2xl font-mono tracking-tight font-bold tabular-nums", color)}>{value}</div>
+                <div className="text-zinc-500 dark:text-zinc-400 text-xs mb-1.5 font-medium">{title}</div>
+                <div className={cn("text-2xl font-mono tracking-tight font-semibold tabular-nums", color)}>{value}</div>
                 {sub ? (
-                    <div className="text-muted-foreground text-xs mt-1.5 h-8 flex items-center font-mono">{sub}</div>
+                    <div className="text-zinc-500 dark:text-zinc-400 text-xs mt-1.5 h-8 flex items-center font-mono">{sub}</div>
                 ) : (
                     <div className="flex items-center gap-2 mt-1.5">
                         <div className="relative flex items-center">
-                            <input
+                            <Input
                                 type="number"
                                 min="0"
                                 max="100"
@@ -193,28 +211,28 @@ function StripMetric({ title, value, sub, color, pct, setPct, label, date, setDa
                                     let v = Number(e.target.value);
                                     if (v < 0) v = 0;
                                     if (v > 100) v = 100;
-                                    setPct(v);
+                                    setPct?.(v);
                                 }}
-                                className="w-16 h-8 bg-card hover:bg-muted/30 focus:bg-card transition-colors rounded-lg px-2 pr-5 text-foreground text-xs font-mono outline-none border border-border focus:border-primary"
+                                className="w-16 h-8 bg-white dark:bg-zinc-900/60 hover:border-zinc-300 dark:hover:border-zinc-700 transition-colors rounded-lg px-2 pr-5 text-zinc-950 dark:text-zinc-50 text-xs font-mono tabular-nums outline-none border border-zinc-200/80 dark:border-zinc-800/80 focus:border-zinc-400 dark:focus:border-zinc-600"
                             />
-                            <span className="absolute right-2 top-1/2 -translate-y-1/2 text-muted-foreground text-[10px] font-medium">%</span>
+                            <span className="absolute right-2 top-1/2 -translate-y-1/2 text-zinc-400 dark:text-zinc-500 text-[10px] font-medium">%</span>
                         </div>
-                        <span className="text-muted-foreground text-xs">{label}</span>
+                        <span className="text-zinc-500 dark:text-zinc-400 text-xs">{label}</span>
                     </div>
                 )}
             </div>
 
-            <div className="mt-5 pt-3 border-t border-border">
-                <div className="text-muted-foreground text-[11px] mb-1.5 font-medium">Data Prevista</div>
+            <div className="mt-5 pt-3 border-t border-zinc-200/80 dark:border-zinc-800/80">
+                <div className="text-zinc-500 dark:text-zinc-400 text-[11px] mb-1.5 font-medium">Data prevista</div>
                 <div className="relative inline-flex group/date">
-                    <input 
+                    <Input 
                         type="date"
                         value={date}
                         onChange={(e) => setDate(e.target.value)}
                         className="absolute inset-0 opacity-0 cursor-pointer w-full h-full z-10"
                     />
-                    <div className="h-8 bg-card group-hover/date:bg-muted/30 transition-colors rounded-lg px-3 flex items-center justify-center border border-border group-focus-within/date:border-primary pointer-events-none">
-                        <span className={cn("text-xs font-mono font-semibold", date ? "text-foreground" : "text-muted-foreground")}>
+                    <div className="h-8 bg-white dark:bg-zinc-900/60 group-hover/date:bg-zinc-50 dark:group-hover/date:bg-zinc-900 transition-colors rounded-lg px-3 flex items-center justify-center border border-zinc-200/80 dark:border-zinc-800/80 pointer-events-none">
+                        <span className={cn("text-xs font-mono font-medium tabular-nums", date ? "text-zinc-950 dark:text-zinc-50" : "text-zinc-400 dark:text-zinc-500")}>
                             {date ? date.split('-').reverse().join('/') : '--/--/----'}
                         </span>
                     </div>

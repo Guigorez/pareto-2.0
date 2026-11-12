@@ -4,8 +4,9 @@ import { useState, useEffect, useRef, useMemo } from 'react'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Label } from '@/components/ui/label'
 import { Input } from '@/components/ui/input'
-import { Button } from '@/components/ui/button'
-import { Building2, Save, Loader2, Plus, Trash2, ImageIcon, Upload, Mail, FileText } from 'lucide-react'
+import { Button } from "@/components/ui/button"
+import { Spinner } from '@/components/ui/spinner'
+import { Building2, Save, Plus, Trash2, ImageIcon, Upload, Mail, FileText } from 'lucide-react'
 import { useAppConfigs, useUpdateConfig } from '@/hooks/use-app-config'
 import { useTranslation } from '@/hooks/use-translation'
 import { toast } from 'sonner'
@@ -91,8 +92,8 @@ function ExpandableField({
   }
 
   return (
-    <Card className="rounded-xl border border-border bg-card overflow-hidden">
-      <CardHeader className="border-b border-border/60 bg-muted/10 py-3.5 px-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+    <Card className="rounded-xl border border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-[#131316] shadow-xs overflow-hidden">
+      <CardHeader className="border-b border-zinc-200/80 dark:border-zinc-800/80 bg-zinc-50/70 dark:bg-[#18181b] py-3.5 px-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
         <div>
           <CardTitle className="text-sm font-semibold tracking-tight flex items-center gap-2">
             <Icon className="w-4 h-4 text-muted-foreground" />
@@ -118,7 +119,7 @@ function ExpandableField({
           {items.map((item, idx) => (
             <div
               key={idx}
-              className="flex items-center gap-2 p-2 rounded-lg border border-border/60 bg-muted/15"
+              className="flex items-center gap-2 p-2 rounded-lg border border-zinc-200/80 dark:border-zinc-800/80 bg-zinc-50/70 dark:bg-[#18181b]"
             >
               <div className="w-36 shrink-0">
                 <Input
@@ -141,7 +142,7 @@ function ExpandableField({
                 variant="ghost"
                 size="icon"
                 onClick={() => removeItem(idx)}
-                className="h-8 w-8 text-muted-foreground hover:text-destructive shrink-0"
+                className="h-8 w-8 text-muted-foreground hover:text-rose-600 dark:hover:text-rose-400 shrink-0"
                 title="Remover linha"
               >
                 <Trash2 className="h-3.5 w-3.5" />
@@ -150,7 +151,7 @@ function ExpandableField({
           ))}
         </div>
 
-        <div className="flex justify-end pt-3 border-t border-border/60">
+        <div className="flex justify-end pt-3 border-t border-zinc-200/80 dark:border-zinc-800/80">
           <Button
             type="button"
             size="sm"
@@ -158,7 +159,7 @@ function ExpandableField({
             disabled={saving}
             className="gap-1.5 h-8 text-xs font-medium"
           >
-            {saving ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Save className="h-3.5 w-3.5" />}
+            {saving ? <Spinner size="sm" variant="current" /> : <Save className="h-3.5 w-3.5" />}
             Salvar {title}
           </Button>
         </div>
@@ -260,9 +261,9 @@ export function GeneralSettings() {
 
   if (isLoading) {
     return (
-      <div className="flex h-48 items-center justify-center text-xs text-muted-foreground animate-pulse">
-        <Loader2 className="h-6 w-6 animate-spin text-muted-foreground mr-2" />
-        Carregando dados da empresa...
+      <div className="flex h-48 items-center justify-center gap-2 text-xs text-muted-foreground">
+        <Spinner size="md" variant="muted" />
+        <span>Carregando dados da empresa...</span>
       </div>
     )
   }
@@ -278,8 +279,8 @@ export function GeneralSettings() {
       </div>
 
       {/* ── Card 1: Identidade e Logotipo ── */}
-      <Card className="rounded-xl border border-border bg-card overflow-hidden">
-        <CardHeader className="border-b border-border/60 bg-muted/10 py-3.5 px-5">
+      <Card className="rounded-xl border border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-[#131316] shadow-xs overflow-hidden">
+        <CardHeader className="border-b border-zinc-200/80 dark:border-zinc-800/80 bg-zinc-50/70 dark:bg-[#18181b] py-3.5 px-5">
           <CardTitle className="text-sm font-semibold tracking-tight flex items-center gap-2">
             <Building2 className="w-4 h-4 text-muted-foreground" />
             Identidade da Empresa
@@ -291,10 +292,10 @@ export function GeneralSettings() {
         <CardContent className="p-5 space-y-6">
           <form onSubmit={handleSaveCompanyInfo} className="space-y-6">
             {/* Logotipo Dropzone */}
-            <div className="flex flex-col sm:flex-row sm:items-center gap-5 pb-5 border-b border-border/60">
+            <div className="flex flex-col sm:flex-row sm:items-center gap-5 pb-5 border-b border-zinc-200/80 dark:border-zinc-800/80">
               <div
                 onClick={() => fileInputRef.current?.click()}
-                className="h-20 w-32 rounded-xl border border-dashed border-border/80 bg-muted/20 flex items-center justify-center cursor-pointer hover:border-foreground/40 hover:bg-muted/30 transition-all overflow-hidden shrink-0 group p-1"
+                className="card-surface-elevated h-20 w-32 rounded-xl border border-dashed border-zinc-300 dark:border-zinc-700 bg-zinc-50/70 dark:bg-[#18181b] flex items-center justify-center cursor-pointer hover:border-zinc-400 dark:hover:border-zinc-600 transition-colors overflow-hidden shrink-0 group p-1"
                 title="Clique para enviar ou trocar logotipo"
               >
                 {logoPreview ? (
@@ -325,7 +326,7 @@ export function GeneralSettings() {
                     <Upload className="h-3.5 w-3.5" />
                     {logoPreview ? 'Trocar logotipo' : 'Enviar logotipo'}
                   </Button>
-                  <input
+                  <Input
                     ref={fileInputRef}
                     type="file"
                     accept="image/jpeg,image/png"
@@ -364,9 +365,9 @@ export function GeneralSettings() {
               </div>
             </div>
 
-            <div className="flex justify-end pt-3 border-t border-border/60">
+            <div className="flex justify-end pt-3 border-t border-zinc-200/80 dark:border-zinc-800/80">
               <Button type="submit" disabled={savingInfo} size="sm" className="gap-2 h-8 text-xs font-medium">
-                {savingInfo ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Save className="h-3.5 w-3.5" />}
+                {savingInfo ? <Spinner size="sm" variant="current" /> : <Save className="h-3.5 w-3.5" />}
                 Salvar Informações
               </Button>
             </div>

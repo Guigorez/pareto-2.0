@@ -1,8 +1,11 @@
 'use client'
+import { BareButton } from "@/components/ui/button"
 
 import React, { useCallback, useEffect, useState } from 'react'
-import { Bell, CheckCircle2, PackageX, Target, MessageSquare, AlertCircle, Loader2, RefreshCw } from 'lucide-react'
+import { Bell, CheckCircle2, PackageX, Target, MessageSquare, AlertCircle, RefreshCw } from 'lucide-react'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
+import { Spinner } from '@/components/ui/spinner'
+import { Badge } from '@/components/ui/badge'
 import { toast } from 'sonner'
 import api from '@/services/api'
 
@@ -124,56 +127,56 @@ export function NotificationMenu() {
       case 'alert': return <PackageX className="h-4 w-4 text-rose-500" />
       case 'system': return <Target className="h-4 w-4 text-emerald-500" />
       case 'task': return <CheckCircle2 className="h-4 w-4 text-blue-500" />
-      case 'message': return <MessageSquare className="h-4 w-4 text-slate-500 dark:text-slate-400" />
+      case 'message': return <MessageSquare className="h-4 w-4 text-zinc-500 dark:text-zinc-400" />
     }
   }
 
   return (
     <Popover open={isOpen} onOpenChange={setIsOpen}>
       <PopoverTrigger asChild>
-        <button
+        <BareButton
           type="button"
-          className="relative flex h-11 w-11 items-center justify-center rounded-lg text-muted-foreground hover:text-foreground hover:bg-muted/60 transition-colors cursor-pointer"
+          className="relative flex h-9 w-9 md:h-8 md:w-8 items-center justify-center rounded-lg text-zinc-500 dark:text-zinc-400 hover:text-zinc-950 dark:hover:text-zinc-50 hover:bg-black/[0.04] dark:hover:bg-white/[0.06] data-[state=open]:bg-black/[0.06] dark:data-[state=open]:bg-white/[0.08] data-[state=open]:text-zinc-950 dark:data-[state=open]:text-zinc-50 transition-colors cursor-pointer"
           aria-label={unreadCount > 0 ? `Notificações (${unreadCount} não lidas)` : 'Notificações'}
         >
-          <Bell className="h-4 w-4" />
+          <Bell className="h-4 w-4 stroke-[1.6]" />
           {hasUnread && (
             <span
-              className="absolute top-1.5 right-1.5 h-2 w-2 rounded-full bg-rose-500 ring-2 ring-white dark:ring-[#111111]"
+              className="absolute top-2 right-2 md:top-1.5 md:right-1.5 h-1.5 w-1.5 rounded-full bg-indigo-500 ring-2 ring-white dark:ring-[#09090b]"
               aria-hidden="true"
             />
           )}
-        </button>
+        </BareButton>
       </PopoverTrigger>
 
-      <PopoverContent align="end" className="w-[min(340px,calc(100vw-1.5rem))] max-h-[calc(100dvh-1rem)] overflow-y-auto p-0 bg-card/95 backdrop-blur-xl border border-border shadow-2xl rounded-xl">
+      <PopoverContent align="end" sideOffset={8} className="w-[min(340px,calc(100vw-1.5rem))] max-h-[calc(100dvh-1rem)] overflow-y-auto p-0 bg-white dark:bg-[#18181b] border border-black/[0.08] dark:border-white/[0.10] shadow-xl rounded-xl">
         {/* Header */}
-        <div className="flex items-center justify-between px-4 py-3 border-b border-slate-100 dark:border-white/[0.04]">
+        <div className="flex items-center justify-between px-4 py-3 border-b border-zinc-200/80 dark:border-zinc-800/80">
           <div className="flex items-center gap-2">
-            <span className="font-medium text-sm text-slate-900 dark:text-[#ededed]">Notificações</span>
+            <span className="font-semibold text-sm text-zinc-950 dark:text-zinc-50">Notificações</span>
             {unreadCount > 0 && (
-              <span className="text-[11px] font-mono font-medium px-1.5 py-0.5 rounded-full bg-blue-50 text-blue-600 dark:bg-blue-900/30 dark:text-blue-400">
+              <Badge variant="info" size="xs" className="font-mono tabular-nums">
                 {unreadCount}
-              </span>
+              </Badge>
             )}
           </div>
           {unreadCount > 0 && (
-            <button
+            <BareButton
               type="button"
               onClick={markAllAsRead}
               disabled={isMarkingRead}
-              className="text-xs font-medium text-blue-600 dark:text-blue-400 hover:underline disabled:opacity-50 cursor-pointer disabled:cursor-not-allowed"
+              className="text-xs font-medium text-indigo-600 dark:text-indigo-400 hover:underline disabled:opacity-50 cursor-pointer disabled:cursor-not-allowed"
             >
               {isMarkingRead ? 'Marcando...' : 'Marcar lidas'}
-            </button>
+            </BareButton>
           )}
         </div>
 
         {/* List / States */}
         <div className="max-h-[300px] overflow-y-auto custom-scrollbar">
           {isLoading ? (
-            <div className="p-8 text-center flex flex-col items-center justify-center gap-2 text-muted-foreground min-h-[160px]">
-              <Loader2 className="h-5 w-5 animate-spin" />
+            <div className="p-8 text-center flex flex-col items-center justify-center gap-2 text-zinc-500 dark:text-zinc-400 min-h-[160px]">
+              <Spinner size="md" variant="muted" />
               <span className="text-xs">Carregando notificações...</span>
             </div>
           ) : isError ? (
@@ -183,20 +186,20 @@ export function NotificationMenu() {
                 <p className="text-sm font-medium text-foreground">Não foi possível carregar as notificações.</p>
                 <p className="text-xs text-muted-foreground">Ocorreu uma falha ao consultar o servidor.</p>
               </div>
-              <button
+              <BareButton
                 type="button"
                 onClick={() => void fetchNotifications()}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md border border-border hover:bg-muted/60 transition-colors text-foreground cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg border border-zinc-200/80 dark:border-zinc-800/80 hover:bg-zinc-100/80 dark:hover:bg-zinc-800/60 transition-colors text-foreground cursor-pointer"
               >
                 <RefreshCw className="h-3 w-3" />
                 Tentar novamente
-              </button>
+              </BareButton>
             </div>
           ) : notifications.length === 0 ? (
             <div className="p-8 text-center flex flex-col items-center justify-center gap-2 text-muted-foreground min-h-[160px]">
               <CheckCircle2 className="h-6 w-6 text-emerald-500/80" />
-              <span className="text-sm text-foreground">Nenhuma notificação no momento.</span>
-              <span className="text-xs text-muted-foreground">Não há notificações recentes registradas para esta empresa.</span>
+              <span className="text-sm font-medium text-zinc-950 dark:text-zinc-50">Nenhuma notificação no momento</span>
+              <span className="text-xs text-zinc-500 dark:text-zinc-400">Não há notificações recentes registradas para esta empresa.</span>
             </div>
           ) : (
             <div className="flex flex-col">
@@ -204,14 +207,14 @@ export function NotificationMenu() {
                 <div
                   key={notif.id}
                   className={`flex items-start gap-3 p-4 transition-colors ${
-                    !notif.read ? 'bg-blue-50/30 dark:bg-blue-900/10' : ''
-                  } ${index !== notifications.length - 1 ? 'border-b border-slate-100 dark:border-white/[0.04]' : ''}`}
+                    !notif.read ? 'bg-indigo-500/[0.05] dark:bg-indigo-500/[0.08]' : ''
+                  } ${index !== notifications.length - 1 ? 'border-b border-zinc-200/60 dark:border-zinc-800/60' : ''}`}
                 >
                   <div
                     className={`mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full border ${
                       !notif.read
-                        ? 'border-blue-200 bg-blue-50 dark:border-blue-900/30 dark:bg-blue-900/20'
-                        : 'border-slate-200 bg-slate-100 dark:border-white/[0.08] dark:bg-white/[0.02]'
+                        ? 'border-indigo-500/25 bg-indigo-500/10'
+                        : 'border-zinc-200/80 bg-zinc-100 dark:border-zinc-800 dark:bg-zinc-900'
                     }`}
                   >
                     {getIcon(notif.type)}
@@ -219,20 +222,20 @@ export function NotificationMenu() {
                   <div className="flex flex-col gap-0.5 flex-1 min-w-0">
                     <span
                       className={`text-sm font-medium leading-snug ${
-                        !notif.read ? 'text-slate-900 dark:text-[#ededed]' : 'text-slate-600 dark:text-white/70'
+                        !notif.read ? 'text-zinc-950 dark:text-zinc-50' : 'text-zinc-600 dark:text-zinc-300'
                       }`}
                     >
                       {notif.title}
                     </span>
-                    <span className="text-xs text-slate-500 dark:text-white/50 leading-relaxed break-words">
+                    <span className="text-xs text-zinc-500 dark:text-zinc-400 leading-relaxed break-words">
                       {notif.description}
                     </span>
-                    <span className="text-[10px] text-slate-400 font-mono mt-1 uppercase tracking-widest">
+                    <span className="text-[11px] text-zinc-400 dark:text-zinc-500 font-mono mt-1 tabular-nums">
                       {notif.time}
                     </span>
                   </div>
                   {!notif.read && (
-                    <div className="ml-auto mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-blue-500" aria-label="Não lida" />
+                    <div className="ml-auto mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-indigo-500" aria-label="Não lida" />
                   )}
                 </div>
               ))}
@@ -242,16 +245,16 @@ export function NotificationMenu() {
 
         {/* Footer */}
         {unreadCount > 0 && !isLoading && !isError && (
-          <div className="p-2 border-t border-slate-100 dark:border-white/[0.04] bg-slate-50/50 dark:bg-white/[0.01] rounded-b-xl">
-            <button
+          <div className="p-2 border-t border-zinc-200/80 dark:border-zinc-800/80 bg-zinc-50/70 dark:bg-zinc-900/40 rounded-b-xl">
+            <BareButton
               type="button"
               onClick={markAllAsRead}
               disabled={isMarkingRead}
-              className="w-full rounded-md py-1.5 text-xs font-medium text-slate-700 dark:text-white/70 hover:bg-slate-200/50 dark:hover:bg-white/[0.04] transition-colors disabled:opacity-50 cursor-pointer disabled:cursor-not-allowed flex items-center justify-center gap-1.5"
+              className="w-full rounded-lg py-1.5 text-xs font-medium text-zinc-700 dark:text-zinc-300 hover:bg-zinc-200/60 dark:hover:bg-zinc-800 transition-colors disabled:opacity-50 cursor-pointer disabled:cursor-not-allowed flex items-center justify-center gap-1.5"
             >
-              {isMarkingRead && <Loader2 className="h-3 w-3 animate-spin" />}
+              {isMarkingRead && <Spinner size="xs" variant="current" />}
               Marcar lidas
-            </button>
+            </BareButton>
           </div>
         )}
       </PopoverContent>

@@ -1,14 +1,18 @@
 'use client'
+import { Input } from "@/components/ui/input"
 
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import React, { useState, useRef, useEffect } from "react"
-import { Trash2, ChevronDown, ChevronUp, Pencil, Tag, X, Plus, Filter, ArrowUp, ArrowDown, Search, Check, Sparkles, ChevronsUpDown } from "lucide-react"
+import { Trash2, ChevronDown, ChevronUp, Tag, X, Plus, Search, Check, Bot } from "lucide-react"
 import { GoalMarginSimulator } from "./GoalMarginSimulator"
 import { useFinancialConfigs, useMarketplaceConfigs } from "@/hooks/use-app-config"
-import { resolveMarketplaceCommission, estimateMarketplaceTargetPrice, type MarketplaceConfig } from "@/lib/marketplace-rules"
-import { marketplaces, type GlobalConfigsShape, calcMarketplacePrices } from "./goal-utils"
+import { resolveMarketplaceCommission, type MarketplaceConfig } from "@/lib/marketplace-rules"
+import { marketplaces, type GlobalConfigsShape, calcMarketplacePrices, distributeVolume } from "./goal-utils"
 import { ParetoDelete } from "@/components/ui/pareto-delete"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog"
-import { Button } from "@/components/ui/button"
+import { BareButton, Button } from "@/components/ui/button"
+import { Badge } from "@/components/ui/badge"
+import { SegmentedControl } from "@/components/ui/segmented-control"
 import { TagBadge, TagBadgeButton } from "@/components/ui/tag-badge"
 import { SortArrow } from "@/components/ui/sort-arrow"
 import { cn } from "@/lib/utils"
@@ -82,16 +86,14 @@ interface LunetaTableProps {
     onCalculationModeChange: (mode: 'margin' | 'price') => void
     onTagUpdate?: (sku: string, tags: string[]) => void
     marketplaces?: Record<string, MarketplaceConfig>
-    selectedSku?: string | null
-    onSelectSku?: (sku: string | null) => void
 }
 
-export const STRATEGY_TAGS: Record<string, { color: string, icon: string }> = {
-  'Escalar':  { color: 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border-emerald-500/20', icon: '🚀' },
-  'Testar':   { color: 'bg-blue-500/10 text-blue-700 dark:text-blue-400 border-blue-500/20', icon: '🧪' },
-  'Normal':   { color: 'bg-muted/40 text-muted-foreground border-border', icon: '⚖️' },
-  'Segurar':  { color: 'bg-amber-500/10 text-amber-700 dark:text-amber-400 border-amber-500/20', icon: '🛡️' },
-  'Liquidar': { color: 'bg-rose-500/10 text-rose-700 dark:text-rose-400 border-rose-500/20', icon: '🔥' },
+export const STRATEGY_TAGS: Record<string, { color: string }> = {
+  'Escalar':  { color: 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border-emerald-500/20' },
+  'Testar':   { color: 'bg-blue-500/10 text-blue-700 dark:text-blue-400 border-blue-500/20' },
+  'Normal':   { color: 'bg-muted/40 text-muted-foreground border-border' },
+  'Segurar':  { color: 'bg-amber-500/10 text-amber-700 dark:text-amber-400 border-amber-500/20' },
+  'Liquidar': { color: 'bg-rose-500/10 text-rose-700 dark:text-rose-400 border-rose-500/20' },
 };
 
 const LUNETA_TAG_COLOR_VALUES: Record<string, string> = {
@@ -99,15 +101,9 @@ const LUNETA_TAG_COLOR_VALUES: Record<string, string> = {
     'bg-emerald-500': '#10b981',
     'bg-amber-500': '#f59e0b',
     'bg-rose-500': '#f43f5e',
-    'bg-purple-500': '#8b5cf6',
+    'bg-indigo-500': '#6366f1',
+    'bg-purple-500': '#6366f1',
     'bg-zinc-500': '#71717a',
-}
-
-const STRATEGY_TAG_COLOR_VALUES: Record<string, string> = {
-    Escalar: '#10b981',
-    Testar: '#3b82f6',
-    Segurar: '#f59e0b',
-    Liquidar: '#f43f5e',
 }
 
 export const SUGGESTION_MATRIX: Record<string, Record<string, number>> = {
@@ -135,14 +131,7 @@ export function getProductStrategy(tags: string[]): string {
 
 const fmt = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' })
 
-function distributeVolume(total: number, count: number): number[] {
-    if (count <= 0) return []
-    const base = Math.floor(total / count)
-    const remainder = total % count
-    return Array.from({ length: count }, (_, i) =>
-        i === count - 1 ? base + remainder : base
-    )
-}
+// distributeVolume imported from goal-utils
 
 
 
@@ -184,14 +173,11 @@ interface ProductCompactRowProps {
     product: LunetaProduct
     productIndex: number
     isExpanded: boolean
-    isSelected?: boolean
     onExpand: () => void
-    onSelect?: () => void
     onRemove: (productIndex: number) => void
     onVolumeChange: (productIndex: number, value: number) => void
     totalRealVol: number
     onTagUpdate?: (sku: string, tags: string[]) => void
-    onTagClick?: (tag: string) => void
     allTags: string[]
 }
 
@@ -202,13 +188,11 @@ function ProductTagEditor({
     tags, 
     sku, 
     onTagUpdate,
-    onTagClick,
     allTags
 }: { 
     tags: string[], 
     sku: string, 
     onTagUpdate?: (sku: string, tags: string[]) => void,
-    onTagClick?: (tag: string) => void,
     allTags: string[]
 }) {
     const [open, setOpen] = useState(false)
@@ -243,15 +227,14 @@ function ProductTagEditor({
                     key={tag} 
                     color={getTagColor(tag)}
                     className="group cursor-pointer px-2 py-0.5 text-[10px]"
-                    onClick={() => onTagClick?.(tag)}
                 >
                     {getTagName(tag)}
-                    <button 
+                    <BareButton 
                         onClick={(e) => { e.stopPropagation(); handleRemove(tag); }}
                         className="w-0 opacity-0 group-hover:w-3 group-hover:ml-1 group-hover:opacity-100 transition-all duration-200 overflow-hidden flex items-center justify-center text-muted-foreground hover:text-rose-600 shrink-0"
                     >
                         <X className="w-2.5 h-2.5 shrink-0" />
-                    </button>
+                    </BareButton>
                 </TagBadge>
             ))}
             
@@ -289,78 +272,61 @@ function ProductTagEditor({
     )
 }
 
-function ProductCompactRow({ product, productIndex, isExpanded, isSelected, onExpand, onSelect, onRemove, onVolumeChange, totalRealVol, onTagUpdate, onTagClick, allTags }: ProductCompactRowProps) {
+function ProductCompactRow({ product, productIndex, isExpanded, onExpand, onRemove, onVolumeChange, totalRealVol, onTagUpdate, allTags }: ProductCompactRowProps) {
     const [deleteOpen, setDeleteOpen] = useState(false)
     
     return (
         <div 
             className={cn(
-                "flex flex-col md:flex-row md:items-center justify-between px-4 py-3.5 cursor-pointer hover:bg-muted/30 transition-all group/row border-b border-border",
-                isExpanded && "bg-muted/20",
-                isSelected && "bg-purple-100/90 dark:bg-purple-950/70 border-l-4 border-l-purple-600 pl-3 hover:bg-purple-200/70 dark:hover:bg-purple-900/60"
+                "flex flex-col md:grid md:grid-cols-[minmax(0,1fr)_120px_112px_80px_144px_28px] md:items-center px-4 py-2 md:py-0 hover:bg-zinc-50/70 dark:hover:bg-zinc-900/40 transition-colors group/row border-b border-zinc-200/80 dark:border-zinc-800/80",
+                isExpanded && "bg-zinc-50/40 dark:bg-zinc-900/20",
+                isExpanded && "border-b-0",
             )}
-            onClick={() => {
-                onSelect?.()
-            }}
         >
-            <div className="flex items-center gap-3.5 flex-1 min-w-0 pr-4 mb-3 md:mb-0">
-                <button
+            <div className="flex items-center gap-3 flex-1 min-w-0 pr-0 md:pr-4 py-2 md:py-3 border-b md:border-b-0 md:border-r border-border/70">
+                <BareButton
                     type="button"
                     onClick={(e) => {
                         e.stopPropagation()
                         onExpand()
                     }}
-                    className="w-6 h-6 rounded-md bg-muted/30 hover:bg-muted/60 border border-border flex items-center justify-center text-muted-foreground shrink-0 transition-transform cursor-pointer"
+                    className="w-6 h-6 rounded-md bg-zinc-100/80 dark:bg-zinc-900/60 hover:bg-zinc-200/70 dark:hover:bg-zinc-800 border border-zinc-200/80 dark:border-zinc-800/80 flex items-center justify-center text-muted-foreground shrink-0 transition-colors cursor-pointer"
                     title={isExpanded ? "Recolher canais" : "Expandir canais"}
                 >
                     {isExpanded ? <ChevronUp className="w-3.5 h-3.5 text-foreground" /> : <ChevronDown className="w-3.5 h-3.5" />}
-                </button>
+                </BareButton>
                 <div className="min-w-0 flex-1">
-                    <div className="flex items-center gap-2.5 flex-wrap">
-                        <h3 className="font-medium text-foreground text-sm truncate group-hover/row:text-primary transition-colors">
+                    <div className="flex items-center justify-between md:justify-start gap-2 flex-wrap">
+                        <span className="table-product-name text-xs sm:text-sm font-normal text-foreground truncate transition-colors">
                             {product.name}
-                        </h3>
-                        <span className="text-[11px] font-mono text-muted-foreground uppercase tracking-wider">
+                        </span>
+                        <span className="text-[11px] font-mono tabular-nums text-zinc-500 dark:text-zinc-400">
                             {product.sku}
                         </span>
-                        <ProductTagEditor 
-                            tags={product.tags || []} 
-                            sku={product.sku} 
-                            onTagUpdate={onTagUpdate} 
-                            onTagClick={onTagClick} 
-                            allTags={allTags} 
-                        />
-                        {(() => {
-                            const strategy = getProductStrategy(product.tags || []);
-                            const stratInfo = STRATEGY_TAGS[strategy];
-                            if (strategy !== 'Normal' && stratInfo) {
-                                return (
-                                    <TagBadge
-                                        color={STRATEGY_TAG_COLOR_VALUES[strategy]}
-                                        className="px-2 py-0.5 text-[10px] font-semibold"
-                                        title={`Estratégia: ${strategy}`}
-                                    >
-                                        <span>{stratInfo.icon}</span>
-                                        <span>{strategy}</span>
-                                    </TagBadge>
-                                )
-                            }
-                            return null;
-                        })()}
                     </div>
                 </div>
             </div>
 
-            <div className="flex items-center justify-between md:justify-end gap-4 sm:gap-6 shrink-0 ml-[38px] md:ml-0">
+            <div className="grid grid-cols-2 sm:grid-cols-4 md:contents items-center gap-2 sm:gap-3 md:gap-0 pt-2 md:pt-0 shrink-0">
+                <div className="min-w-0 h-full flex items-center md:border-r border-border/70 px-0 md:px-2 py-1 md:py-2">
+                    <span className="text-[10px] text-muted-foreground md:hidden mr-1">Tag:</span>
+                    <ProductTagEditor
+                        tags={product.tags || []}
+                        sku={product.sku}
+                        onTagUpdate={onTagUpdate}
+                        allTags={allTags}
+                    />
+                </div>
                 <div 
-                    className="w-28 text-left flex items-center gap-1.5 whitespace-nowrap" 
+                    className="h-full text-left flex items-center gap-1.5 whitespace-nowrap md:border-r border-border/70 px-0 md:px-3 py-1 md:py-0" 
                     title={`Vendas 30d: ${Math.round(product.salesPeriod || 0)} un | Cobertura: ${Math.round(product.coverageDays || 0)} dias`}
                 >
-                    <span className="font-mono text-xs text-foreground font-semibold tabular-nums">
+                    <span className="text-[10px] text-muted-foreground md:hidden mr-1">Estoque:</span>
+                    <span className="font-mono text-xs text-foreground font-normal tabular-nums">
                         {product.stock} un
                     </span>
                     {product.coverageDays !== undefined && (
-                        <span className="inline-flex items-center gap-1 text-[11px] font-mono text-muted-foreground">
+                        <span className="inline-flex items-center gap-1 text-[11px] font-mono tabular-nums text-muted-foreground">
                             <span className={cn(
                                 "w-1.5 h-1.5 rounded-full shrink-0",
                                 product.coverageDays < (product.leadTime || 45) * 0.5
@@ -374,27 +340,29 @@ function ProductCompactRow({ product, productIndex, isExpanded, isSelected, onEx
                     )}
                 </div>
 
-                <div className="w-16 text-left">
-                    <input 
+                <div className="h-full text-left md:border-r border-border/70 px-0 md:px-3 py-1 md:py-0 flex items-center">
+                    <span className="text-[10px] text-muted-foreground md:hidden mr-1.5">Meta:</span>
+                    <Input 
                         type="number" 
                         step="any"
                         value={product.targetVolume === 0 ? 0 : (product.targetVolume || '')}
                         onChange={(e) => onVolumeChange(productIndex, e.target.value === '' ? 0 : Number(e.target.value))}
                         onClick={(e) => e.stopPropagation()}
-                        className="w-14 text-center font-mono text-xs sm:text-sm font-bold bg-muted/20 border border-border rounded-md px-1 py-1 text-foreground focus:outline-none focus:ring-1 focus:ring-primary focus:bg-white transition-colors"
+                        className="w-16 md:w-14 text-center font-mono tabular-nums text-xs sm:text-sm font-normal bg-white dark:bg-[#18181b] border border-zinc-200/80 dark:border-zinc-800 rounded-md px-1 py-1 text-foreground focus:outline-none focus:ring-1 focus:ring-indigo-500/30 focus:border-indigo-500 transition-colors"
                     />
                 </div>
 
-                <div className="w-28 sm:w-36 text-left">
-                    <div className="text-[10px] font-mono font-medium text-muted-foreground mb-1 flex items-center justify-between">
-                        <span className={cn("tabular-nums", totalRealVol > product.targetVolume ? "text-rose-600 font-semibold" : "text-foreground")}>
+                <div className="h-full text-left md:border-r border-border/70 px-0 md:px-3 py-1 md:py-2">
+                    <div className="text-[10px] font-mono font-normal text-muted-foreground mb-1 flex items-center justify-between">
+                        <span className="text-[10px] text-muted-foreground md:hidden">Progresso:</span>
+                        <span className={cn("tabular-nums", totalRealVol > product.targetVolume ? "text-rose-600 dark:text-rose-400" : "text-foreground")}>
                             {totalRealVol} / {product.targetVolume}
                         </span>
-                        <span className="text-[9px] text-muted-foreground">
+                        <span className="text-[10px] tabular-nums text-muted-foreground ml-1">
                             {product.targetVolume > 0 ? Math.round((totalRealVol / product.targetVolume) * 100) : 0}%
                         </span>
                     </div>
-                    <div className="w-full h-1.5 bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden">
+                    <div className="w-full h-1.5 bg-zinc-100 dark:bg-zinc-800 rounded-full overflow-hidden">
                         <div 
                             className={cn(
                                 "h-full transition-all duration-500 rounded-full",
@@ -405,7 +373,7 @@ function ProductCompactRow({ product, productIndex, isExpanded, isSelected, onEx
                     </div>
                 </div>
                 
-                <div className="w-7 shrink-0 flex items-center justify-end" onClick={(e) => e.stopPropagation()}>
+                <div className="col-span-2 sm:col-span-4 md:col-span-1 w-full md:w-7 shrink-0 flex items-center justify-end py-1 md:py-0" onClick={(e) => e.stopPropagation()}>
                     <ParetoDelete
                         severity="medium"
                         open={deleteOpen}
@@ -414,12 +382,12 @@ function ProductCompactRow({ product, productIndex, isExpanded, isSelected, onEx
                         itemName="este produto da meta"
                         title="Remover Produto?"
                         trigger={
-                            <button 
-                                className="p-1.5 rounded-md text-muted-foreground hover:text-rose-600 hover:bg-rose-50 transition-colors md:opacity-0 md:group-hover/row:opacity-100 cursor-pointer"
+                            <BareButton 
+                                className="p-1.5 rounded-md text-muted-foreground hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-500/10 transition-colors cursor-pointer"
                                 title="Excluir Produto"
                             >
                                 <Trash2 className="w-4 h-4" />
-                            </button>
+                            </BareButton>
                         }
                     />
                 </div>
@@ -440,7 +408,7 @@ export function CreateTagDialog({ products, onTagUpdate, trigger }: { products: 
         { bg: 'bg-emerald-500', name: 'Verde' },
         { bg: 'bg-amber-500', name: 'Amarelo' },
         { bg: 'bg-rose-500', name: 'Vermelho' },
-        { bg: 'bg-purple-500', name: 'Roxo' },
+        { bg: 'bg-indigo-500', name: 'Índigo' },
         { bg: 'bg-zinc-500', name: 'Cinza' },
     ]
 
@@ -478,17 +446,17 @@ export function CreateTagDialog({ products, onTagUpdate, trigger }: { products: 
                     <Button
                         size="sm"
                         variant="outline"
-                        className="h-8 gap-1.5 px-3 text-xs font-medium rounded-lg border-border hover:bg-muted/50 cursor-pointer"
+                        className="h-8 gap-1.5 px-3 text-xs font-medium rounded-lg cursor-pointer"
                     >
-                        <Plus className="w-3.5 h-3.5 text-primary" />
+                        <Plus className="w-3.5 h-3.5 text-indigo-500" />
                         Nova Tag
                     </Button>
                 )}
             </DialogTrigger>
-            <DialogContent className="sm:max-w-md bg-card border border-border rounded-xl shadow-xl">
+            <DialogContent className="sm:max-w-md bg-white dark:bg-[#131316] border border-zinc-200/80 dark:border-zinc-800/80 rounded-xl shadow-xl">
                 <DialogHeader>
                     <DialogTitle className="flex items-center gap-2 text-base font-semibold text-foreground">
-                        <Tag className="h-4 w-4 text-primary" />
+                        <Tag className="h-4 w-4 text-indigo-500" />
                         Criar Nova Tag
                     </DialogTitle>
                     <DialogDescription className="text-xs text-muted-foreground">
@@ -499,12 +467,12 @@ export function CreateTagDialog({ products, onTagUpdate, trigger }: { products: 
                 <div className="space-y-4 py-2">
                     <div className="space-y-1.5">
                         <label className="block text-xs font-medium text-muted-foreground">Nome da Tag</label>
-                        <input
+                        <Input
                             type="text"
                             value={tagName}
                             onChange={e => setTagName(e.target.value)}
                             placeholder="Ex: Oferta Relâmpago"
-                            className="w-full h-9 px-3 text-xs rounded-lg border border-border bg-background text-foreground focus:outline-none focus:ring-1 focus:ring-primary"
+                            className="w-full h-9 px-3 text-xs rounded-lg border border-zinc-200/80 dark:border-zinc-800 bg-white dark:bg-[#18181b] text-foreground focus:outline-none focus:ring-1 focus:ring-indigo-500/30"
                         />
                     </div>
                     
@@ -512,14 +480,14 @@ export function CreateTagDialog({ products, onTagUpdate, trigger }: { products: 
                         <label className="block text-xs font-medium text-muted-foreground">Cor da Tag (Opcional)</label>
                         <div className="flex gap-2">
                             {TAG_COLORS.map(c => (
-                                <button
+                                <BareButton
                                     key={c.bg}
                                     type="button"
                                     onClick={() => setSelectedColor(c.bg === selectedColor ? "" : c.bg)}
                                     className={cn(
                                         "w-6 h-6 rounded-full border-2 transition-all cursor-pointer",
                                         c.bg,
-                                        selectedColor === c.bg ? "ring-2 ring-primary ring-offset-2 border-white scale-110" : "border-transparent opacity-80 hover:opacity-100"
+                                        selectedColor === c.bg ? "ring-2 ring-indigo-500 ring-offset-2 border-white scale-110" : "border-transparent opacity-80 hover:opacity-100"
                                     )}
                                     title={c.name}
                                 />
@@ -531,54 +499,54 @@ export function CreateTagDialog({ products, onTagUpdate, trigger }: { products: 
                         <label className="block text-xs font-medium text-muted-foreground">Selecione os Produtos</label>
                         <div className="relative mb-2">
                             <Search className="w-3.5 h-3.5 text-muted-foreground absolute left-2.5 top-1/2 -translate-y-1/2" />
-                            <input
+                            <Input
                                 type="text"
                                 placeholder="Buscar por nome ou SKU..."
                                 value={search}
                                 onChange={e => setSearch(e.target.value)}
-                                className="w-full pl-8 pr-3 h-8 text-xs rounded-lg border border-border bg-background text-foreground focus:outline-none focus:ring-1 focus:ring-primary"
+                                className="w-full pl-8 pr-3 h-8 text-xs rounded-lg border border-zinc-200/80 dark:border-zinc-800 bg-white dark:bg-[#18181b] text-foreground focus:outline-none focus:ring-1 focus:ring-indigo-500/30"
                             />
                         </div>
-                        <div className="h-44 overflow-y-auto border border-border rounded-lg bg-card p-1 space-y-0.5">
+                        <div className="card-surface-elevated h-44 overflow-y-auto border border-zinc-200/80 dark:border-zinc-800/80 rounded-xl bg-zinc-50/40 dark:bg-[#18181b] p-1 space-y-0.5">
                             {filteredProducts.map(p => {
                                 const isSelected = selectedSkus.includes(p.sku)
                                 return (
-                                    <button
+                                    <BareButton
                                         key={p.sku}
                                         type="button"
                                         onClick={() => toggleSku(p.sku)}
                                         className={cn(
-                                            "w-full flex items-center justify-between p-2 rounded-md text-left transition-colors cursor-pointer",
-                                            isSelected ? "bg-muted text-foreground font-medium" : "hover:bg-muted/50 text-muted-foreground hover:text-foreground"
+                                            "w-full flex items-center justify-between p-2 rounded-lg text-left transition-colors cursor-pointer",
+                                            isSelected ? "bg-indigo-500/10 text-foreground font-medium" : "hover:bg-zinc-100/70 dark:hover:bg-zinc-800/50 text-muted-foreground hover:text-foreground"
                                         )}
                                     >
                                         <div className="truncate pr-2">
                                             <div className="text-xs truncate">{p.name}</div>
-                                            <div className="text-[10px] font-mono text-muted-foreground mt-0.5">{p.sku}</div>
+                                            <div className="text-[10px] font-mono tabular-nums text-muted-foreground mt-0.5">{p.sku}</div>
                                         </div>
                                         <div className={cn(
                                             "w-4 h-4 shrink-0 rounded flex items-center justify-center border transition-colors",
-                                            isSelected ? "bg-foreground border-foreground text-background" : "border-border bg-background"
+                                            isSelected ? "bg-indigo-600 border-indigo-600 text-white" : "border-zinc-300 dark:border-zinc-700 bg-white dark:bg-[#131316]"
                                         )}>
-                                            {isSelected && <Check className="w-3 h-3 text-background" />}
+                                            {isSelected && <Check className="w-3 h-3 text-white" />}
                                         </div>
-                                    </button>
+                                    </BareButton>
                                 )
                             })}
                         </div>
-                        <div className="text-[11px] text-muted-foreground mt-1.5 text-right font-mono">
+                        <div className="text-[11px] text-muted-foreground mt-1.5 text-right font-mono tabular-nums">
                             {selectedSkus.length} produtos selecionados
                         </div>
                     </div>
                 </div>
                 
-                <DialogFooter className="flex items-center justify-end gap-2 pt-4 border-t border-border mt-4">
+                <DialogFooter className="flex items-center justify-end gap-2 pt-4 border-t border-zinc-200/80 dark:border-zinc-800/80 mt-4">
                     <Button 
                         type="button"
                         variant="outline"
                         size="sm"
                         onClick={() => setOpen(false)} 
-                        className="h-8 px-3 text-xs font-medium rounded-lg border-border hover:bg-muted/50 cursor-pointer"
+                        className="h-8 px-3 text-xs font-medium rounded-lg cursor-pointer"
                     >
                         Cancelar
                     </Button>
@@ -587,7 +555,7 @@ export function CreateTagDialog({ products, onTagUpdate, trigger }: { products: 
                         size="sm"
                         onClick={handleSave} 
                         disabled={!tagName.trim() || selectedSkus.length === 0}
-                        className="h-8 px-3.5 text-xs font-semibold rounded-lg bg-foreground text-background hover:bg-foreground/90 gap-1.5 cursor-pointer disabled:opacity-50"
+                        className="h-8 px-3.5 text-xs font-medium rounded-lg gap-1.5 cursor-pointer"
                     >
                         <Plus className="h-3.5 w-3.5" />
                         Criar e Atribuir Tag
@@ -601,8 +569,7 @@ export function CreateTagDialog({ products, onTagUpdate, trigger }: { products: 
 export function LunetaTable({
     products, periods, currentPeriodNumber,
     onVolumeChange, onMarginChange, onSpendMarginChange, onTargetPriceChange, onRemoveProduct,
-    performanceData, calculationMode, onCalculationModeChange, onTagUpdate, marketplaces,
-    selectedSku, onSelectSku
+    performanceData, calculationMode, onCalculationModeChange, onTagUpdate,
 }: LunetaTableProps) {
     const [expandedRows, setExpandedRows] = useState<string[]>([])
     const [simulatingPeriod, setSimulatingPeriod] = useState<{
@@ -620,34 +587,13 @@ export function LunetaTable({
     const configs = useFinancialConfigs()
     const { marketplaceConfigs } = useMarketplaceConfigs()
 
-    const [filters, setFilters] = useState<{ tags: string[], search: string }>({ tags: [], search: "" })
+    const [search, setSearch] = useState("")
     const [sort, setSort] = useState<{ column: 'product' | 'volume' | 'stock' | 'progress' | null, direction: 'asc' | 'desc' }>({ column: null, direction: 'asc' })
-    const [openHeaderMenu, setOpenHeaderMenu] = useState<string | null>(null)
-    const headerMenuRef = useRef<HTMLDivElement>(null)
-
-    // Close header menu when clicking outside
-    React.useEffect(() => {
-        if (!openHeaderMenu) return
-        const handler = (e: MouseEvent) => {
-            if (headerMenuRef.current && !headerMenuRef.current.contains(e.target as Node)) {
-                setOpenHeaderMenu(null)
-            }
-        }
-        document.addEventListener('mousedown', handler)
-        return () => document.removeEventListener('mousedown', handler)
-    }, [openHeaderMenu])
 
     const toggleRow = (id: string) => {
         setExpandedRows(prev =>
             prev.includes(id) ? prev.filter(r => r !== id) : [...prev, id]
         )
-    }
-
-    const toggleTagFilter = (tag: string) => {
-        setFilters(prev => ({
-            ...prev,
-            tags: prev.tags.includes(tag) ? prev.tags.filter(t => t !== tag) : [...prev.tags, tag]
-        }))
     }
 
     const handleSort = (column: 'product' | 'volume' | 'stock' | 'progress') => {
@@ -661,12 +607,8 @@ export function LunetaTable({
     const processedProducts = React.useMemo(() => {
         let result = [...products]
 
-        // Filters
-        if (filters.tags.length > 0) {
-            result = result.filter(p => p.tags && filters.tags.some(t => p.tags.includes(t)))
-        }
-        if (filters.search) {
-            const lowerSearch = filters.search.toLowerCase()
+        if (search) {
+            const lowerSearch = search.toLowerCase()
             result = result.filter(p => p.name.toLowerCase().includes(lowerSearch) || p.sku.toLowerCase().includes(lowerSearch))
         }
 
@@ -700,7 +642,7 @@ export function LunetaTable({
         }
 
         return result
-    }, [products, filters, sort])
+    }, [products, search, sort, performanceData])
 
     const allTags = React.useMemo(() => {
         const tags = new Set<string>()
@@ -708,196 +650,56 @@ export function LunetaTable({
         return Array.from(tags).sort()
     }, [products])
 
-    const hasActiveFilters = filters.tags.length > 0 || filters.search.length > 0
-
     if (products.length === 0) return null
-
-    const renderColumnHeaderMenu = (
-        columnKey: 'product' | 'volume' | 'stock',
-        label: string,
-        options?: { showSearch?: boolean, className?: string }
-    ) => {
-        const isOpen = openHeaderMenu === columnKey
-        const isActive = sort.column === columnKey
-        const showSearch = options?.showSearch ?? false
-
-        return (
-            <div className={`relative ${options?.className || ''}`} ref={isOpen ? headerMenuRef : undefined}>
-                <button
-                    onClick={() => setOpenHeaderMenu(isOpen ? null : columnKey)}
-                    className={`text-xs font-bold uppercase flex items-center gap-1 transition-colors ${
-                        isActive 
-                            ? 'text-blue-600 dark:text-blue-400' 
-                            : 'text-slate-500 hover:text-slate-800 dark:text-white/50 dark:hover:text-white'
-                    }`}
-                >
-                    {label}
-                    {isActive && (sort.direction === 'asc' ? <ArrowUp className="w-3 h-3" /> : <ArrowDown className="w-3 h-3" />)}
-                    {!isActive && <ChevronDown className="w-3 h-3" />}
-                </button>
-
-                {isOpen && (
-                    <div className="absolute z-50 top-full mt-2 left-0 bg-white dark:bg-[#1a1a1a] border border-slate-200 dark:border-white/10 rounded-xl shadow-xl w-56 overflow-hidden animate-in fade-in slide-in-from-top-1 duration-200">
-                        {/* Sort options */}
-                        <div className="p-1.5">
-                            <button
-                                onClick={() => { setSort({ column: columnKey, direction: 'asc' }); setOpenHeaderMenu(null) }}
-                                className={`w-full text-left px-3 py-2 rounded-lg text-xs flex items-center gap-2.5 transition-colors ${
-                                    sort.column === columnKey && sort.direction === 'asc'
-                                        ? 'bg-blue-50 dark:bg-blue-900/20 text-blue-700 dark:text-blue-400'
-                                        : 'text-slate-700 dark:text-white/70 hover:bg-slate-50 dark:hover:bg-white/5'
-                                }`}
-                            >
-                                <ArrowUp className="w-3.5 h-3.5" />
-                                Ordenar A → Z
-                            </button>
-                            <button
-                                onClick={() => { setSort({ column: columnKey, direction: 'desc' }); setOpenHeaderMenu(null) }}
-                                className={`w-full text-left px-3 py-2 rounded-lg text-xs flex items-center gap-2.5 transition-colors ${
-                                    sort.column === columnKey && sort.direction === 'desc'
-                                        ? 'bg-blue-50 dark:bg-blue-900/20 text-blue-700 dark:text-blue-400'
-                                        : 'text-slate-700 dark:text-white/70 hover:bg-slate-50 dark:hover:bg-white/5'
-                                }`}
-                            >
-                                <ArrowDown className="w-3.5 h-3.5" />
-                                Ordenar Z → A
-                            </button>
-                            {sort.column === columnKey && (
-                                <button
-                                    onClick={() => { setSort({ column: null, direction: 'asc' }); setOpenHeaderMenu(null) }}
-                                    className="w-full text-left px-3 py-2 rounded-lg text-xs flex items-center gap-2.5 text-red-500 hover:bg-red-50 dark:hover:bg-red-900/10 transition-colors"
-                                >
-                                    <X className="w-3.5 h-3.5" />
-                                    Remover ordenação
-                                </button>
-                            )}
-                        </div>
-
-                        {/* Search (only for Produto column) */}
-                        {showSearch && (
-                            <>
-                                <div className="h-px bg-slate-100 dark:bg-white/[0.06]" />
-                                <div className="p-2.5">
-                                    <div className="relative">
-                                        <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
-                                        <input
-                                            type="text"
-                                            placeholder="Buscar por nome ou SKU..."
-                                            value={filters.search}
-                                            onChange={(e) => setFilters(prev => ({ ...prev, search: e.target.value }))}
-                                            autoFocus
-                                            className="w-full pl-8 pr-3 py-1.5 text-xs border border-slate-200 dark:border-white/10 rounded-lg bg-slate-50 dark:bg-black text-slate-900 dark:text-white focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500/20 transition-all"
-                                        />
-                                    </div>
-                                    {filters.search && (
-                                        <button
-                                            onClick={() => setFilters(prev => ({ ...prev, search: '' }))}
-                                            className="mt-1.5 w-full text-left px-3 py-1.5 rounded-lg text-[11px] flex items-center gap-2 text-red-500 hover:bg-red-50 dark:hover:bg-red-900/10 transition-colors"
-                                        >
-                                            <X className="w-3 h-3" />
-                                            Limpar busca
-                                        </button>
-                                    )}
-                                </div>
-                            </>
-                        )}
-                    </div>
-                )}
-            </div>
-        )
-    }
 
     return (
         <div className="space-y-4">
-            <div className="border border-border bg-card rounded-lg overflow-hidden">
-                {/* ── Top Toolbar (Estilo Inventário) ── */}
-                <div className="px-4 py-3 border-b border-border flex flex-wrap items-center justify-between gap-3 bg-card">
-                    {/* Left: Search & Filter Chips */}
+            <div className="border-x border-t border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-[#131316] overflow-hidden">
+                {/* ── Top Toolbar ── */}
+                <div className="px-4 py-3 border-b border-zinc-200/80 dark:border-zinc-800/80 flex flex-wrap items-center justify-between gap-3 bg-white dark:bg-[#131316]">
+                    {/* Product search */}
                     <div className="flex flex-wrap items-center gap-3 flex-1 min-w-[240px]">
                         <div className="w-64 sm:w-80 relative">
-                            <input
+                            <Input
                                 type="text"
                                 placeholder="Filtrar produtos..."
-                                value={filters.search}
-                                onChange={(e) => setFilters(prev => ({ ...prev, search: e.target.value }))}
-                                className="h-8 pl-3 pr-8 text-xs bg-card border border-border rounded-lg placeholder:text-muted-foreground text-foreground shadow-none w-full outline-none focus:border-primary focus:ring-1 focus:ring-primary/20 transition-all"
+                                value={search}
+                                onChange={(e) => setSearch(e.target.value)}
+                                className="h-8 pl-3 pr-8 text-xs bg-white dark:bg-[#18181b] border border-zinc-200/80 dark:border-zinc-800 rounded-lg placeholder:text-muted-foreground text-foreground shadow-none w-full outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500/20 transition-all"
                             />
-                            {filters.search && (
-                                <button
-                                    onClick={() => setFilters(prev => ({ ...prev, search: '' }))}
+                            {search && (
+                                <BareButton
+                                    onClick={() => setSearch('')}
                                     className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground cursor-pointer"
                                 >
                                     <X className="w-3.5 h-3.5" />
-                                </button>
+                                </BareButton>
                             )}
                         </div>
 
-                        {/* Tag Filters */}
-                        {allTags.length > 0 && (
-                            <div className="flex items-center gap-1.5 flex-wrap">
-                                <Filter className="w-3.5 h-3.5 text-muted-foreground" />
-                                <div className="flex flex-wrap gap-1">
-                                    {allTags.map(tag => {
-                                        const active = filters.tags.includes(tag)
-                                return (
-                                    <TagBadgeButton
-                                        key={tag}
-                                        onClick={() => toggleTagFilter(tag)}
-                                        color={getTagColor(tag)}
-                                        className={cn(
-                                            "px-2.5 py-0.5 text-[11px]",
-                                            active && "font-semibold ring-1 ring-current/20",
-                                        )}
-                                    >
-                                        {getTagName(tag)}
-                                    </TagBadgeButton>
-                                        )
-                                    })}
-                                </div>
-                            </div>
-                        )}
-
-                        {/* Active filters indicator */}
-                        {hasActiveFilters && (
-                            <button
-                                onClick={() => setFilters({ tags: [], search: '' })}
-                                className="text-[11px] text-rose-600 hover:text-rose-700 flex items-center gap-1 transition-colors font-medium cursor-pointer"
+                        {search && (
+                            <BareButton
+                                onClick={() => setSearch('')}
+                                className="text-[11px] text-rose-600 dark:text-rose-400 hover:text-rose-700 flex items-center gap-1 transition-colors font-medium cursor-pointer"
                             >
                                 <X className="w-3 h-3" />
                                 Limpar filtros
-                            </button>
+                            </BareButton>
                         )}
                     </div>
 
                     {/* Right: Mode Toggle + Create Tag */}
                     <div className="flex items-center gap-2.5 shrink-0">
-                        {/* Calculation Mode Toggle */}
-                        <div className="flex h-8 items-center rounded-lg border border-border bg-muted/40 p-1">
-                            <button
-                                type="button"
-                                onClick={() => onCalculationModeChange('price')}
-                                className={cn(
-                                    "h-full px-2.5 text-xs font-medium rounded-md flex items-center justify-center transition-all cursor-pointer",
-                                    calculationMode === 'price'
-                                        ? "bg-card text-foreground font-semibold"
-                                        : "text-muted-foreground hover:text-foreground"
-                                    )}
-                            >
-                                Preço (R$)
-                            </button>
-                            <button
-                                type="button"
-                                onClick={() => onCalculationModeChange('margin')}
-                                className={cn(
-                                    "h-full px-2.5 text-xs font-medium rounded-md flex items-center justify-center transition-all cursor-pointer",
-                                    calculationMode === 'margin'
-                                        ? "bg-card text-foreground font-semibold"
-                                        : "text-muted-foreground hover:text-foreground"
-                                )}
-                            >
-                                Margem (%)
-                            </button>
-                        </div>
+                        <SegmentedControl
+                            size="sm"
+                            layoutId="luneta-calc-mode"
+                            value={calculationMode}
+                            onChange={(val) => onCalculationModeChange(val as 'price' | 'margin')}
+                            items={[
+                                { id: 'price', label: 'Preço (R$)' },
+                                { id: 'margin', label: 'Margem (%)' },
+                            ]}
+                        />
 
                         {/* Create Tag Dialog Button */}
                         <CreateTagDialog 
@@ -907,7 +709,7 @@ export function LunetaTable({
                                 <Button
                                     size="sm"
                                     variant="outline"
-                                    className="h-8 gap-1.5 px-3 text-xs font-medium bg-card border border-border text-foreground hover:bg-muted/40 rounded-lg cursor-pointer"
+                                    className="h-8 gap-1.5 px-3 text-xs font-medium rounded-lg cursor-pointer"
                                 >
                                     <Tag className="w-3.5 h-3.5 text-muted-foreground" />
                                     Nova Tag
@@ -917,54 +719,47 @@ export function LunetaTable({
                     </div>
                 </div>
 
-                {/* ── Operational Tip Banner ── */}
-                <div className="px-4 py-2.5 bg-muted/20 border-b border-border flex items-center gap-2.5 text-xs text-muted-foreground">
-                    <p className="text-[11px] sm:text-xs">
-                        <strong className="font-semibold text-foreground">Dica de Operação:</strong>{" "}
-                        Clique em qualquer linha da tabela para abrir o diagnóstico específico do produto e ver o histórico de alterações daquele SKU.
-                    </p>
-                </div>
-
-                {/* ── Column Headers (Estilo Inventário com ChevronsUpDown) ── */}
-                <div className="flex items-center justify-between px-4 py-3 bg-muted/15 border-b border-border text-xs font-medium text-slate-600 dark:text-slate-400 select-none">
-                    <div className="flex items-center gap-3.5 flex-1 min-w-0 pr-4">
+                {/* ── Column Headers ── */}
+                <div className="grid grid-cols-[minmax(0,1fr)_120px_112px_80px_144px_28px] px-4 py-2.5 bg-zinc-50/50 dark:bg-zinc-900/30 border-b border-zinc-200/80 dark:border-zinc-800/80 text-[11px] font-medium text-zinc-500 dark:text-zinc-400 select-none">
+                    <div className="flex items-center gap-3.5 min-w-0 pr-4 border-r border-border/70">
                         <div className="w-6 shrink-0" /> {/* spacer to match row chevron */}
-                        <button 
+                        <BareButton 
                             onClick={() => handleSort('product')}
-                            className="flex items-center gap-1 hover:text-slate-900 dark:hover:text-white transition-colors cursor-pointer font-medium"
+                            className="flex items-center gap-1 hover:text-foreground transition-colors cursor-pointer font-medium"
                         >
                             <span>Produto / SKU</span>
                             <SortArrow active={sort.column === 'product'} direction={sort.direction} />
-                        </button>
+                        </BareButton>
                     </div>
                     
-                    <div className="flex items-center justify-between md:justify-end gap-4 sm:gap-6 shrink-0 ml-[38px] md:ml-0">
-                        <button 
+                    <div className="contents">
+                        <div className="flex items-center border-r border-border/70 px-2">Tag</div>
+                        <BareButton 
                             onClick={() => handleSort('stock')}
-                            className="flex items-center justify-start gap-1 hover:text-slate-900 dark:hover:text-white transition-colors w-28 text-left cursor-pointer font-medium"
+                            className="flex items-center justify-start gap-1 hover:text-foreground transition-colors border-r border-border/70 px-3 text-left cursor-pointer font-medium"
                         >
                             <span>Estoque</span>
                             <SortArrow active={sort.column === 'stock'} direction={sort.direction} />
-                        </button>
-                        <button 
+                        </BareButton>
+                        <BareButton 
                             onClick={() => handleSort('volume')}
-                            className="flex items-center justify-start gap-1 hover:text-slate-900 dark:hover:text-white transition-colors w-16 text-left cursor-pointer font-medium"
+                            className="flex items-center justify-start gap-1 hover:text-foreground transition-colors border-r border-border/70 px-3 text-left cursor-pointer font-medium"
                         >
                             <span>Meta</span>
                             <SortArrow active={sort.column === 'volume'} direction={sort.direction} />
-                        </button>
-                        <button 
+                        </BareButton>
+                        <BareButton 
                             onClick={() => handleSort('progress')}
-                            className="w-28 sm:w-36 flex items-center justify-start gap-1 hover:text-slate-900 dark:hover:text-white transition-colors text-left cursor-pointer font-medium"
+                            className="flex items-center justify-start gap-1 hover:text-foreground transition-colors border-r border-border/70 px-3 text-left cursor-pointer font-medium"
                         >
                             <span>Progresso</span>
                             <SortArrow active={sort.column === 'progress'} direction={sort.direction} />
-                        </button>
-                        <div className="w-7 shrink-0" /> {/* spacer for row trash icon */}
+                        </BareButton>
+                        <div /> {/* spacer for row trash icon */}
                     </div>
                 </div>
 
-                <div className="divide-y divide-border/60">
+                <div className="divide-y divide-zinc-200/60 dark:divide-zinc-800/60">
                     {processedProducts.map((product, pi) => {
                         const isExpanded = expandedRows.includes(product.sku)
                         const volumes = distributeVolume(product.targetVolume, periods.length)
@@ -977,46 +772,50 @@ export function LunetaTable({
                                     product={product} 
                                     productIndex={pi}
                                     isExpanded={isExpanded}
-                                    isSelected={selectedSku === product.sku}
                                     onExpand={() => toggleRow(product.sku)}
-                                    onSelect={() => onSelectSku?.(selectedSku === product.sku ? null : product.sku)}
                                     onRemove={onRemoveProduct}
                                     onVolumeChange={onVolumeChange}
                                     totalRealVol={totalRealVol}
                                     onTagUpdate={onTagUpdate}
-                                    onTagClick={toggleTagFilter}
                                     allTags={allTags}
                                 />
                                 
                                 {isExpanded && (
                                     <div className={cn(
-                                        "border-t border-border p-3 sm:p-4 animate-in slide-in-from-top-2 duration-300",
-                                        selectedSku === product.sku ? "bg-purple-50/30 dark:bg-purple-950/20" : "bg-muted/10"
+                                        "border-t border-zinc-200/80 dark:border-zinc-800/80 pb-3 pt-0 sm:pb-4 animate-in slide-in-from-top-2 duration-300",
+                                        "bg-zinc-50/40 dark:bg-zinc-900/20"
                                     )}>
-                                        <div className="border border-border rounded-lg overflow-hidden bg-white">
-                                            <div className="overflow-x-auto">
-                                                <table className="w-full text-left text-xs whitespace-nowrap">
-                                                    <thead>
-                                                        <tr className="border-b border-border text-[10px] uppercase font-bold tracking-wider text-muted-foreground bg-muted/30">
-                                                            <th className="px-4 py-2.5">Período</th>
-                                                            <th className="px-2 py-2.5 text-center w-16">Vendas</th>
-                                                            <th className="px-2 py-2.5 text-center w-16">Meta</th>
+                                        <div className="overflow-x-auto">
+                                                <Table className="w-full min-w-[1230px] table-fixed border-collapse text-left text-xs whitespace-nowrap [&_th:not(:last-child)]:border-r [&_th:not(:last-child)]:border-border/70 [&_td:not(:last-child)]:border-r [&_td:not(:last-child)]:border-border/50">
+                                                    <TableHeader>
+                                                        <TableRow className="border-b border-zinc-200/80 dark:border-zinc-800/80 text-[11px] font-medium text-zinc-500 dark:text-zinc-400 bg-zinc-50/50 dark:bg-zinc-900/30">
+                                                            <TableHead className="px-4 py-2.5">Período</TableHead>
+                                                            <TableHead className="px-2 py-2.5 text-left w-16">Vendas</TableHead>
+                                                            <TableHead className="px-2 py-2.5 text-left w-16">Meta</TableHead>
                                                             {calculationMode === 'margin' ? (
                                                                 <>
-                                                                    <th className="px-4 py-2.5 text-center w-32">Margem Alvo</th>
-                                                                    <th className="px-4 py-2.5 text-center w-28">Gordura (%)</th>
-                                                                    <th className="px-4 py-2.5">Preço por Marketplace (R$)</th>
+                                                                    <TableHead className="px-4 py-2.5 text-left w-32">Margem Alvo</TableHead>
+                                                                    <TableHead className="px-4 py-2.5 text-left w-32">Queda tolerada (p.p.)</TableHead>
+                                                                    <TableHead className="w-20 px-3 py-2.5 text-left">Piso</TableHead>
                                                                 </>
                                                             ) : (
                                                                 <>
-                                                                    <th className="px-4 py-2.5 text-center w-32">Preço Alvo</th>
-                                                                    <th className="px-4 py-2.5 text-center w-28">Gordura (%)</th>
-                                                                    <th className="px-4 py-2.5">Margem por Marketplace (%)</th>
+                                                                    <TableHead className="px-4 py-2.5 text-left w-32">Preço Alvo</TableHead>
+                                                                    <TableHead className="px-4 py-2.5 text-left w-32">Queda tolerada (p.p.)</TableHead>
+                                                                    <TableHead className="w-20 px-3 py-2.5 text-left">Piso</TableHead>
                                                                 </>
                                                             )}
-                                                        </tr>
-                                                    </thead>
-                                                    <tbody className="divide-y divide-border/60">
+                                                            {marketplaces.map((marketplace) => (
+                                                                <TableHead key={marketplace.id} scope="col" className="w-[120px] px-2 py-2.5 text-left font-medium" title={`${calculationMode === 'margin' ? 'Preço' : 'Margem'} · ${marketplace.displayName}`}>
+                                                                    {marketplace.displayName}
+                                                                </TableHead>
+                                                            ))}
+                                                            <TableHead scope="col" className="w-[120px] px-2 py-2.5 text-left font-medium" title="Taxas e cálculo do TikTok ainda não configurados">
+                                                                <span className="text-foreground">TikTok</span>
+                                                            </TableHead>
+                                                        </TableRow>
+                                                    </TableHeader>
+                                                    <TableBody className="divide-y divide-zinc-200/60 dark:divide-zinc-800/60">
                                                         {periods.map((period, wi) => {
                                                             const isCurrent = period.number === currentPeriodNumber
                                                             const planVol = volumes[wi]
@@ -1041,28 +840,28 @@ export function LunetaTable({
                                                             const pPerf = perf?.periods.find(p => p.period === period.number)
 
                                                             return (
-                                                                <tr 
+                                                                <TableRow 
                                                                     key={period.number} 
                                                                     className={cn(
-                                                                        "hover:bg-muted/30 transition-colors",
-                                                                        isCurrent && "bg-blue-50/40 border-l-2 border-l-blue-600 font-semibold"
+                                                                        "hover:bg-zinc-50/70 dark:hover:bg-zinc-900/40 transition-colors",
+                                                                        isCurrent && "bg-indigo-500/8 dark:bg-indigo-500/12 font-medium"
                                                                     )}
                                                                 >
-                                                                    <td className="px-4 py-2.5">
+                                                                    <TableCell className="px-4 py-2.5">
                                                                         <div className="flex items-center gap-2">
                                                                             <span className="font-medium text-foreground">
-                                                                                {period.label.split(' - ')[0]} (P{period.number})
+                                                                                {period.label.replace(' - ', ' até ')} (P{period.number})
                                                                             </span>
                                                                             {isCurrent && (
-                                                                                <span className="text-[9px] uppercase px-1.5 py-0.2 rounded bg-blue-100 text-blue-700 font-bold">
+                                                                                <Badge variant="indigo" size="xs">
                                                                                     Atual
-                                                                                </span>
+                                                                                </Badge>
                                                                             )}
                                                                         </div>
-                                                                    </td>
-                                                                    <td className="px-2 py-2.5 text-center">
-                                                                        <div className="flex items-center justify-center gap-1.5">
-                                                                            <span className="font-mono font-bold text-foreground">{pPerf?.real_vol || 0}</span>
+                                                                    </TableCell>
+                                                                    <TableCell className="px-2 py-2.5 text-left">
+                                                                        <div className="flex items-center justify-start gap-1.5">
+                                                                            <span className="font-mono font-semibold tabular-nums text-foreground">{pPerf?.real_vol || 0}</span>
                                                                             {pPerf && (
                                                                                 <div 
                                                                                     className="w-1.5 h-1.5 rounded-full shrink-0" 
@@ -1070,119 +869,102 @@ export function LunetaTable({
                                                                                 />
                                                                             )}
                                                                         </div>
-                                                                    </td>
-                                                                    <td className="px-2 py-2.5 text-center font-mono font-medium text-muted-foreground">
+                                                                    </TableCell>
+                                                                    <TableCell className="px-2 py-2.5 text-left font-mono tabular-nums font-medium text-muted-foreground">
                                                                         {planVol} un
-                                                                    </td>
+                                                                    </TableCell>
                                                                     
                                                                     {calculationMode === 'margin' ? (
-                                                                        <td className="px-4 py-2">
-                                                                            <div className="relative flex items-center max-w-[100px] mx-auto">
-                                                                                <input 
+                                                                        <TableCell className="px-4 py-2">
+                                                                            <div className="relative flex items-center max-w-[100px]">
+                                                                                <Input 
                                                                                     type="number"
                                                                                     step="any"
                                                                                     value={targetMargin === 0 ? 0 : (targetMargin || '')}
                                                                                     onChange={(e) => onMarginChange(pi, wi, e.target.value === '' ? 0 : Number(e.target.value))}
-                                                                                    className="w-full font-mono text-foreground font-semibold bg-white border border-border hover:border-slate-300 rounded pr-6 pl-2 py-1.5 focus:outline-none focus:ring-1 focus:ring-primary transition-colors text-right"
+                                                                                    className="w-full font-mono tabular-nums text-foreground font-semibold bg-white dark:bg-[#18181b] border border-zinc-200/80 dark:border-zinc-800 hover:border-zinc-300 dark:hover:border-zinc-700 rounded pr-6 pl-2 py-1.5 focus:outline-none focus:ring-1 focus:ring-indigo-500/30 transition-colors text-left"
                                                                                 />
-                                                                                <span className="absolute right-2 text-[11px] font-bold text-muted-foreground pointer-events-none">%</span>
+                                                                                <span className="absolute right-2 text-[11px] font-semibold text-muted-foreground pointer-events-none">%</span>
                                                                             </div>
-                                                                        </td>
+                                                                        </TableCell>
                                                                     ) : (
-                                                                        <td className="px-4 py-2">
-                                                                            <div className="relative flex items-center max-w-[110px] mx-auto">
-                                                                                <span className="absolute left-2 text-[11px] font-bold text-muted-foreground pointer-events-none">R$</span>
-                                                                                <input 
+                                                                        <TableCell className="px-4 py-2">
+                                                                            <div className="relative flex items-center max-w-[110px]">
+                                                                                <span className="absolute left-2 text-[11px] font-semibold text-muted-foreground pointer-events-none">R$</span>
+                                                                                <Input 
                                                                                     type="number"
                                                                                     step="any"
                                                                                     value={targetPrice === 0 ? 0 : (targetPrice || '')}
                                                                                     onChange={(e) => onTargetPriceChange(pi, wi, e.target.value === '' ? 0 : Number(e.target.value))}
-                                                                                    className="w-full font-mono text-foreground font-semibold bg-white border border-border hover:border-slate-300 rounded pl-7 pr-2 py-1.5 focus:outline-none focus:ring-1 focus:ring-primary transition-colors text-right"
+                                                                                    className="w-full font-mono tabular-nums text-foreground font-semibold bg-white dark:bg-[#18181b] border border-zinc-200/80 dark:border-zinc-800 hover:border-zinc-300 dark:hover:border-zinc-700 rounded pl-7 pr-2 py-1.5 focus:outline-none focus:ring-1 focus:ring-indigo-500/30 transition-colors text-left"
                                                                                 />
                                                                             </div>
-                                                                        </td>
+                                                                        </TableCell>
                                                                     )}
                                                                     
-                                                                    <td className="px-4 py-2">
-                                                                        <div className="relative flex items-center max-w-[100px] mx-auto group">
-                                                                            <input 
-                                                                                type="number"
-                                                                                step="any"
-                                                                                value={targetSpendMargin === 0 && !product.isSuggestedSpendMargin?.[wi] ? '' : targetSpendMargin}
-                                                                                placeholder={product.isSuggestedSpendMargin?.[wi] ? String(targetSpendMargin) : "0"}
-                                                                                onChange={(e) => onSpendMarginChange(pi, wi, e.target.value === '' ? 0 : Number(e.target.value))}
-                                                                                className={cn(
-                                                                                    "w-full font-mono font-semibold bg-white border rounded pr-6 pl-2 py-1.5 focus:outline-none focus:ring-1 focus:ring-primary transition-colors text-right",
-                                                                                    product.isSuggestedSpendMargin?.[wi] 
-                                                                                        ? "text-purple-600 border-purple-200 bg-purple-50/20" 
-                                                                                        : "text-amber-600 border-border"
-                                                                                )}
-                                                                                title={product.isSuggestedSpendMargin?.[wi] ? `Sugestão baseada em Estratégia (${getProductStrategy(product.tags || [])}) e Estoque` : ''}
-                                                                            />
-                                                                            <div className="absolute right-2 flex items-center pointer-events-none">
-                                                                                {product.isSuggestedSpendMargin?.[wi] ? (
-                                                                                    <span className="text-[11px] font-bold text-purple-500" title="Sugestão Automática">✨</span>
-                                                                                ) : (
-                                                                                    <span className="text-[11px] font-bold text-amber-500/60">%</span>
-                                                                                )}
+                                                                    <TableCell className="px-3 py-2">
+                                                                        <div className="flex max-w-[120px] flex-col items-start gap-1">
+                                                                            <div className="relative w-full">
+                                                                                <Input
+                                                                                    type="number"
+                                                                                    step="any"
+                                                                                    value={targetSpendMargin === 0 && !product.isSuggestedSpendMargin?.[wi] ? '' : targetSpendMargin}
+                                                                                    placeholder={product.isSuggestedSpendMargin?.[wi] ? String(targetSpendMargin) : "0"}
+                                                                                    onChange={(e) => onSpendMarginChange(pi, wi, e.target.value === '' ? 0 : Number(e.target.value))}
+                                                                                    aria-label={`Queda tolerada da margem para ${period.label}`}
+                                                                                    className={cn(
+                                                                                        "w-full rounded border py-1.5 pl-2 pr-8 text-left font-mono font-semibold tabular-nums transition-colors focus:outline-none focus:ring-1 focus:ring-indigo-500/30",
+                                                                                        product.isSuggestedSpendMargin?.[wi]
+                                                                                            ? "text-indigo-600 dark:text-indigo-400 border-indigo-500/30 bg-indigo-500/5 dark:bg-indigo-500/10"
+                                                                                            : "text-amber-600 dark:text-amber-400 bg-white dark:bg-[#18181b] border-zinc-200/80 dark:border-zinc-800"
+                                                                                    )}
+                                                                                    title={`Redução tolerada sobre a margem alvo. Ex.: 20% alvo − 5 p.p. = piso de 15%.${product.isSuggestedSpendMargin?.[wi] ? ` Sugestão baseada em estratégia (${getProductStrategy(product.tags || [])}) e estoque.` : ''}`}
+                                                                                />
+                                                                                <span className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 text-[10px] font-semibold text-muted-foreground">p.p.</span>
                                                                             </div>
                                                                         </div>
-                                                                    </td>
+                                                                    </TableCell>
 
-                                                                    <td className="px-4 py-2">
-                                                                        {calculationMode === 'margin' ? (
-                                                                            <div className="flex items-center gap-1.5 flex-wrap">
-                                                                                {calculatedPrices.map(m => {
-                                                                                    const minPrice = calculatedMinPrices.find(mp => mp.id === m.id)?.price || 0
-                                                                                    return (
-                                                                                        <button 
-                                                                                            key={m.id} 
-                                                                                            type="button"
-                                                                                            onClick={() => setSimulatingPeriod({ productIndex: pi, periodIndex: wi, marketplaceId: m.id, productName: product.name, sku: product.sku, weekNumber: period.number, volumeGoal: planVol, currentMargin: targetMargin, cost: product.cost, taxCredit: product.taxCredit || 0 })}
-                                                                                            className="flex flex-col bg-white border border-border hover:border-blue-400 transition-all rounded-md overflow-hidden text-[11px] text-left cursor-pointer"
-                                                                                        >
-                                                                                            <div className="flex items-center gap-2 px-2.5 py-1 w-full justify-between">
-                                                                                                <span className={`font-semibold ${m.color}`}>{m.name}</span>
-                                                                                                <span className="font-mono font-bold text-foreground">
-                                                                                                    {fmt.format(m.price)}
-                                                                                                </span>
-                                                                                            </div>
-                                                                                            {targetSpendMargin > 0 && (
-                                                                                                <div className="flex items-center gap-1.5 w-full bg-muted/30 px-2 py-0.5 border-t border-border justify-between text-[10px]">
-                                                                                                    <span className="text-muted-foreground">Mín:</span>
-                                                                                                    <span className="font-mono font-semibold text-amber-600">
-                                                                                                        {fmt.format(minPrice)}
-                                                                                                    </span>
-                                                                                                </div>
+                                                                    <TableCell className="w-20 px-3 py-2 font-mono text-xs font-medium tabular-nums text-muted-foreground">
+                                                                        {targetMargin > 0 ? `${finalMinMargin.toFixed(1).replace('.', ',')}%` : '—'}
+                                                                    </TableCell>
+
+                                                                    {marketplaces.map((marketplace) => {
+                                                                        const price = calculatedPrices.find((item) => item.id === marketplace.id)
+                                                                        const minPrice = calculatedMinPrices.find((item) => item.id === marketplace.id)
+                                                                        const margin = calculatedMargins.find((item) => item.id === marketplace.id)
+                                                                        return (
+                                                                            <TableCell key={marketplace.id} className="w-[120px] p-0 align-middle">
+                                                                                <BareButton
+                                                                                    type="button"
+                                                                                    onClick={() => setSimulatingPeriod({ productIndex: pi, periodIndex: wi, marketplaceId: marketplace.id, productName: product.name, sku: product.sku, weekNumber: period.number, volumeGoal: planVol, currentMargin: targetMargin, cost: product.cost, taxCredit: product.taxCredit || 0 })}
+                                                                                    className="flex w-full h-full min-h-[44px] flex-col justify-center gap-0 px-2 py-1.5 text-left text-xs hover:bg-zinc-100/70 dark:hover:bg-zinc-800/50 transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-indigo-500"
+                                                                                    aria-label={`Simular ${marketplace.name}, ${period.label}`}
+                                                                                >
+                                                                                    {calculationMode === 'margin' ? (
+                                                                                        <>
+                                                                                            <span className="text-xs font-mono font-semibold tabular-nums text-foreground">{price ? fmt.format(price.price) : '—'}</span>
+                                                                                            {targetSpendMargin > 0 && minPrice && (
+                                                                                                <span className="text-[11px] text-muted-foreground">Mín. <span className="font-mono tabular-nums text-amber-600 dark:text-amber-400">{fmt.format(minPrice.price)}</span></span>
                                                                                             )}
-                                                                                        </button>
-                                                                                    )
-                                                                                })}
-                                                                            </div>
-                                                                        ) : (
-                                                                            <div className="flex items-center gap-1.5 flex-wrap">
-                                                                                {calculatedMargins.map(m => (
-                                                                                    <button 
-                                                                                        key={m.id} 
-                                                                                        type="button"
-                                                                                        onClick={() => setSimulatingPeriod({ productIndex: pi, periodIndex: wi, marketplaceId: m.id, productName: product.name, sku: product.sku, weekNumber: period.number, volumeGoal: planVol, currentMargin: targetMargin, cost: product.cost, taxCredit: product.taxCredit || 0 })}
-                                                                                        className="flex items-center gap-2 bg-white border border-border hover:border-blue-400 transition-all px-2.5 py-1 rounded-md text-[11px] text-left cursor-pointer"
-                                                                                    >
-                                                                                        <span className={`font-semibold ${m.color}`}>{m.name}</span>
-                                                                                        <span className={`font-mono font-bold ${m.marginPct < finalMinMargin ? 'text-rose-600' : 'text-foreground'}`}>
-                                                                                            {m.marginPct.toFixed(1)}%
+                                                                                        </>
+                                                                                    ) : (
+                                                                                        <span className={cn('font-mono font-semibold tabular-nums', margin && margin.marginPct < finalMinMargin ? 'text-rose-600 dark:text-rose-400' : 'text-foreground')}>
+                                                                                            {margin ? `${margin.marginPct.toFixed(1)}%` : '—'}
                                                                                         </span>
-                                                                                    </button>
-                                                                                ))}
-                                                                            </div>
-                                                                        )}
-                                                                    </td>
-                                                                </tr>
+                                                                                    )}
+                                                                                </BareButton>
+                                                                            </TableCell>
+                                                                        )
+                                                                    })}
+                                                                    <TableCell className="w-[120px] px-2 py-2 text-center text-[11px] text-muted-foreground" title="Aguardando configuração de taxas e regras do TikTok">
+                                                                        —
+                                                                    </TableCell>
+                                                                </TableRow>
                                                             )
                                                         })}
-                                                    </tbody>
-                                                </table>
-                                            </div>
+                                                    </TableBody>
+                                                </Table>
                                         </div>
                                     </div>
                                 )}

@@ -2,6 +2,7 @@
 
 import React from 'react'
 import { MonthlyRetrospectiveResponse } from '@/types/retrospective'
+import { Spinner } from '@/components/ui/spinner'
 import { RetrospectiveDeck } from './RetrospectiveDeck'
 
 interface MonthlyRetrospectiveModalProps {
@@ -28,9 +29,9 @@ export function MonthlyRetrospectiveModal({
 
       <div className="relative z-10 w-full max-w-5xl h-[88vh] max-h-[820px] flex flex-col items-center justify-center">
         {isLoading || !data ? (
-          <div className="flex flex-col items-center justify-center gap-3 p-12 bg-card rounded-2xl border border-border shadow-xl">
-            <div className="w-8 h-8 rounded-full border-2 border-primary border-t-transparent animate-spin" />
-            <p className="text-xs font-mono uppercase tracking-wider text-muted-foreground">
+          <div className="flex flex-col items-center justify-center gap-3 p-12 bg-white dark:bg-[#131316] rounded-xl border border-zinc-200/80 dark:border-zinc-800/80 shadow-xl">
+            <Spinner size="lg" variant="primary" />
+            <p className="text-xs text-muted-foreground">
               Preparando apresentação mensal...
             </p>
           </div>

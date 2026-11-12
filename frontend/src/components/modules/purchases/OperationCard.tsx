@@ -34,14 +34,13 @@ export function OperationCard({ operation, onDelete, onEdit }: OperationCardProp
         }
     };
 
-    const getStatusColor = (status: string) => {
+    const getStatusVariant = (status: string) => {
         switch (status.toLowerCase()) {
-            case 'planning': return 'bg-gray-500';
-            case 'pending': return 'bg-yellow-500';
-            case 'in_transit': return 'bg-blue-500';
-            case 'customs': return 'bg-orange-500';
-            case 'completed': return 'bg-green-500';
-            default: return 'bg-gray-500';
+            case 'pending': return 'warning' as const;
+            case 'in_transit': return 'info' as const;
+            case 'customs': return 'warning' as const;
+            case 'completed': return 'success' as const;
+            default: return 'secondary' as const;
         }
     };
 
@@ -55,31 +54,31 @@ export function OperationCard({ operation, onDelete, onEdit }: OperationCardProp
                 <div className="flex justify-between items-start">
                     <div className="flex-1">
                         <div className="flex flex-wrap items-center gap-2 mb-2">
-                            <Badge className={`${getStatusColor(operation.status)} text-white hover:${getStatusColor(operation.status)}`}>
+                            <Badge variant={getStatusVariant(operation.status)} size="sm" dot>
                                 {operation.status.replace('_', ' ').toUpperCase()}
                             </Badge>
                             {operation.approval_status === 'approved' ? (
-                                <Badge variant="outline" className="border-emerald-500/40 bg-emerald-50 text-emerald-700 dark:bg-emerald-950/30 dark:text-emerald-300">
+                                <Badge variant="success" size="sm" dot>
                                     ✓ Aprovada
                                 </Badge>
                             ) : operation.approval_status === 'in_review' ? (
-                                <Badge variant="outline" className="border-amber-500/40 bg-amber-50 text-amber-700 dark:bg-amber-950/30 dark:text-amber-300">
+                                <Badge variant="warning" size="sm" dot>
                                     ⏳ Em Revisão
                                 </Badge>
                             ) : operation.approval_status === 'changes_requested' ? (
-                                <Badge variant="outline" className="border-rose-500/40 bg-rose-50 text-rose-700 dark:bg-rose-950/30 dark:text-rose-300">
+                                <Badge variant="danger" size="sm" dot>
                                     ⚠ Ajustes Solicitados
                                 </Badge>
                             ) : (
-                                <Badge variant="outline" className="text-muted-foreground">
+                                <Badge variant="secondary" size="sm">
                                     Rascunho
                                 </Badge>
                             )}
                         </div>
-                        <CardTitle className="text-xl font-bold text-gray-800">
+                        <CardTitle className="text-xl font-semibold tracking-tight text-foreground">
                             {operation.name}
                         </CardTitle>
-                        <p className="text-sm text-gray-500 line-clamp-1">{operation.description || 'Sem descrição'}</p>
+                        <p className="text-sm text-muted-foreground line-clamp-1">{operation.description || 'Sem descrição'}</p>
                     </div>
 
                     <DropdownMenu>
@@ -90,13 +89,15 @@ export function OperationCard({ operation, onDelete, onEdit }: OperationCardProp
                         </DropdownMenuTrigger>
                         <DropdownMenuContent align="end">
                             <DropdownMenuItem onClick={(e) => { e.stopPropagation(); onEdit?.(operation); }}>
-                                <Edit className="mr-2 h-4 w-4" /> Editar
+                                <Edit className="size-4" />
+                                <span>Editar</span>
                             </DropdownMenuItem>
                             <DropdownMenuItem
-                                className="text-red-600 focus:text-red-600"
+                                variant="destructive"
                                 onClick={(e) => { e.stopPropagation(); onDelete?.(operation.id); }}
                             >
-                                <Trash2 className="mr-2 h-4 w-4" /> Excluir
+                                <Trash2 className="size-4" />
+                                <span>Excluir</span>
                             </DropdownMenuItem>
                         </DropdownMenuContent>
                     </DropdownMenu>
@@ -105,7 +106,7 @@ export function OperationCard({ operation, onDelete, onEdit }: OperationCardProp
             <CardContent onClick={() => router.push(`/compras/operacoes/${operation.id}`)}>
                 <div className="space-y-4">
                     <div className="flex items-center justify-between text-sm">
-                        <span className="text-gray-500 flex items-center gap-2">
+                        <span className="text-muted-foreground flex items-center gap-2">
                             <Truck className="w-4 h-4" /> Progresso
                         </span>
                         <span className="font-semibold">{getProgress(operation.status)}%</span>
@@ -114,13 +115,13 @@ export function OperationCard({ operation, onDelete, onEdit }: OperationCardProp
 
                     <div className="grid grid-cols-2 gap-4 pt-2">
                         <div className="flex flex-col">
-                            <span className="text-xs text-gray-500 flex items-center gap-1">
+                            <span className="text-xs text-muted-foreground flex items-center gap-1">
                                 <Package className="w-3 h-3" /> Containers
                             </span>
                             <span className="font-medium">{totalContainers}</span>
                         </div>
                         <div className="flex flex-col">
-                            <span className="text-xs text-gray-500 flex items-center gap-1">
+                            <span className="text-xs text-muted-foreground flex items-center gap-1">
                                 <DollarSign className="w-3 h-3" /> Valor Total
                             </span>
                             <span className="font-medium text-green-600">
@@ -128,7 +129,7 @@ export function OperationCard({ operation, onDelete, onEdit }: OperationCardProp
                             </span>
                         </div>
                         <div className="flex flex-col col-span-2">
-                            <span className="text-xs text-gray-500 flex items-center gap-1">
+                            <span className="text-xs text-muted-foreground flex items-center gap-1">
                                 <Calendar className="w-3 h-3" /> Criado em
                             </span>
                             <span className="font-medium">

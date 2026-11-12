@@ -1,5 +1,6 @@
 "use client"
 
+import { TableCell, TableRow } from "@/components/ui/table"
 import * as React from "react"
 import { motion, AnimatePresence, useReducedMotion } from "framer-motion"
 import { cn } from "@/lib/utils"
@@ -37,8 +38,8 @@ export function CollapsibleRow({
   }
 
   return (
-    <tr className={cn("border-0 p-0 m-0", className)}>
-      <td colSpan={colSpan} className="p-0 border-0 m-0">
+    <TableRow className={cn("border-0 p-0 m-0", className)}>
+      <TableCell colSpan={colSpan} className="p-0 border-0 m-0">
         <AnimatePresence
           initial={false}
           onExitComplete={() => setIsMounted(false)}
@@ -80,7 +81,7 @@ export function CollapsibleRow({
             </motion.div>
           )}
         </AnimatePresence>
-      </td>
-    </tr>
+      </TableCell>
+    </TableRow>
   )
 }

@@ -14,7 +14,8 @@ import {
     DropdownMenuSeparator,
     DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
-import { Button } from "@/components/ui/button"
+import { Badge } from "@/components/ui/badge"
+import { BareButton, Button } from "@/components/ui/button"
 import { VisibleChartsState } from "../types"
 
 interface ChartsVisibilityMenuProps {
@@ -40,35 +41,32 @@ export function ChartsVisibilityMenu({
             <DropdownMenuTrigger asChild>
                 <Button variant="outline" size={size} className="w-full sm:w-auto gap-1.5 px-3">
                     {visibleCount === 3 ? (
-                        <SlidersHorizontal className="w-3.5 h-3.5 text-primary" />
+                        <SlidersHorizontal className="w-3.5 h-3.5 text-muted-foreground" />
                     ) : (
                         <EyeOff className="w-3.5 h-3.5 text-amber-500" />
                     )}
-                    <span>Exibir Gráficos</span>
+                    <span>Exibição</span>
                     {visibleCount < 3 && (
-                        <span className="ml-0.5 rounded-full bg-amber-500/15 px-1.5 py-0.5 text-[10px] font-semibold text-amber-600 dark:text-amber-400">
+                        <Badge variant="amber" size="xs" className="ml-0.5 tabular-nums">
                             {visibleCount}/3
-                        </span>
+                        </Badge>
                     )}
                     <ChevronDown className="w-3.5 h-3.5 opacity-60 ml-0.5" />
                 </Button>
             </DropdownMenuTrigger>
-            <DropdownMenuContent
-                align="end"
-                className="w-64 p-2 bg-popover/95 backdrop-blur-sm border border-border/80 rounded-xl shadow-xl shadow-black/5 dark:shadow-black/30"
-            >
-                <div className="flex items-center justify-between px-2 py-1.5">
+            <DropdownMenuContent align="end" className="w-64">
+                <div className="flex items-center justify-between px-2.5 py-1.5">
                     <div className="flex items-center gap-1.5">
                         <SlidersHorizontal className="size-3.5 text-muted-foreground" />
-                        <span className="text-xs font-semibold text-foreground tracking-tight">
+                        <span className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400">
                             Exibição de Gráficos
                         </span>
                     </div>
-                    <span className="text-[10px] font-medium text-muted-foreground bg-muted px-2 py-0.5 rounded-full tabular-nums">
+                    <Badge variant="zinc" size="xs" className="tabular-nums">
                         {visibleCount} de 3
-                    </span>
+                    </Badge>
                 </div>
-                <DropdownMenuSeparator className="my-1.5 -mx-1" />
+                <DropdownMenuSeparator />
                 <div className="space-y-0.5">
                     <DropdownMenuCheckboxItem
                         checked={visibleCharts.trend}
@@ -76,10 +74,9 @@ export function ChartsVisibilityMenu({
                             onChange((prev) => ({ ...prev, trend: !!checked }))
                         }
                         onSelect={(e) => e.preventDefault()}
-                        className="flex items-center gap-2 px-2.5 py-2 text-xs font-medium cursor-pointer"
                     >
                         <TrendingUp className="size-3.5 text-muted-foreground shrink-0" />
-                        <span className="flex-1 text-foreground">Desempenho de Vendas</span>
+                        <span className="flex-1">Desempenho de Vendas</span>
                     </DropdownMenuCheckboxItem>
                     <DropdownMenuCheckboxItem
                         checked={visibleCharts.channels}
@@ -87,10 +84,9 @@ export function ChartsVisibilityMenu({
                             onChange((prev) => ({ ...prev, channels: !!checked }))
                         }
                         onSelect={(e) => e.preventDefault()}
-                        className="flex items-center gap-2 px-2.5 py-2 text-xs font-medium cursor-pointer"
                     >
                         <PieChart className="size-3.5 text-muted-foreground shrink-0" />
-                        <span className="flex-1 text-foreground">Canais</span>
+                        <span className="flex-1">Canais</span>
                     </DropdownMenuCheckboxItem>
                     <DropdownMenuCheckboxItem
                         checked={visibleCharts.location}
@@ -98,37 +94,36 @@ export function ChartsVisibilityMenu({
                             onChange((prev) => ({ ...prev, location: !!checked }))
                         }
                         onSelect={(e) => e.preventDefault()}
-                        className="flex items-center gap-2 px-2.5 py-2 text-xs font-medium cursor-pointer"
                     >
                         <MapPin className="size-3.5 text-muted-foreground shrink-0" />
-                        <span className="flex-1 text-foreground">Localização</span>
+                        <span className="flex-1">Localização</span>
                     </DropdownMenuCheckboxItem>
                 </div>
-                <DropdownMenuSeparator className="my-1.5 -mx-1" />
-                <div className="flex items-center gap-1 p-1 bg-muted/40 rounded-lg">
-                    <button
+                <DropdownMenuSeparator />
+                <div className="flex items-center gap-1 p-1 bg-zinc-100/70 dark:bg-zinc-900/60 border border-black/[0.06] dark:border-white/[0.08] rounded-lg">
+                    <BareButton
                         type="button"
                         onClick={(e) => {
                             e.preventDefault()
                             onSetAll(true)
                         }}
                         disabled={visibleCount === 3}
-                        className="flex-1 text-[11px] font-medium text-muted-foreground hover:text-foreground hover:bg-background/80 active:bg-background disabled:opacity-35 disabled:pointer-events-none py-1 px-2 rounded-md text-center transition-all cursor-pointer"
+                        className="flex-1 text-[11px] font-medium text-muted-foreground hover:text-foreground hover:bg-white dark:hover:bg-[#18181b] active:bg-white dark:active:bg-[#18181b] disabled:opacity-35 disabled:pointer-events-none py-1 px-2 rounded-md text-center transition-all cursor-pointer"
                     >
                         Mostrar todos
-                    </button>
-                    <div className="w-px h-3 bg-border/60" />
-                    <button
+                    </BareButton>
+                    <div className="w-px h-3 bg-zinc-200 dark:bg-zinc-800" />
+                    <BareButton
                         type="button"
                         onClick={(e) => {
                             e.preventDefault()
                             onSetAll(false)
                         }}
                         disabled={visibleCount === 0}
-                        className="flex-1 text-[11px] font-medium text-muted-foreground hover:text-destructive hover:bg-background/80 active:bg-background disabled:opacity-35 disabled:pointer-events-none py-1 px-2 rounded-md text-center transition-all cursor-pointer"
+                        className="flex-1 text-[11px] font-medium text-muted-foreground hover:text-rose-600 dark:hover:text-rose-400 hover:bg-white dark:hover:bg-[#18181b] active:bg-white dark:active:bg-[#18181b] disabled:opacity-35 disabled:pointer-events-none py-1 px-2 rounded-md text-center transition-all cursor-pointer"
                     >
                         Ocultar todos
-                    </button>
+                    </BareButton>
                 </div>
             </DropdownMenuContent>
         </DropdownMenu>

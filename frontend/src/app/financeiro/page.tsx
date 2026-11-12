@@ -7,7 +7,7 @@ import { useInventory, useInventorySyncStatus } from "@/hooks/use-inventory";
 import { useQuery } from "@tanstack/react-query";
 import { getOperations, ImportOperation } from "@/api/purchase";
 import { Eye, EyeOff, Plus, Pencil, ChevronRight, Ship, Store } from "lucide-react";
-import { format, parseISO, subMonths } from "date-fns";
+import { format, subMonths } from "date-fns";
 import { ptBR } from "date-fns/locale";
 
 import { PageShell } from "@/components/layout/page/PageShell";
@@ -21,10 +21,6 @@ import { formatCurrency, parsePtBrNumber } from "@/lib/utils";
 
 import { TreasuryAccountCard } from "@/components/modules/finance/TreasuryAccountCard";
 import { CashFlowChartCard, CashFlowPeriod } from "@/components/modules/finance/CashFlowChartCard";
-import {
-    FinanceRecentTransactionsTable,
-    RecentTransactionItem,
-} from "@/components/modules/finance/FinanceRecentTransactionsTable";
 import { ConsolidatedPositionCard } from "@/components/modules/finance/ConsolidatedPositionCard";
 import { ConsolidatedPositionDetailsDialog } from "@/components/modules/finance/ConsolidatedPositionDetailsDialog";
 import { EditAnimoshopPortfolioDialog } from "@/components/modules/finance/EditAnimoshopPortfolioDialog";
@@ -319,38 +315,6 @@ export default function FinanceDashboardPage() {
 
         const cashFlowData = Array.from(cashFlowMap.values());
 
-        const sortedPostings = [...postings].sort((a, b) => {
-            const dateA = new Date(a.due_date || a.created_at).getTime();
-            const dateB = new Date(b.due_date || b.created_at).getTime();
-            return (isNaN(dateB) ? 0 : dateB) - (isNaN(dateA) ? 0 : dateA);
-        });
-
-        const recentTransactions: RecentTransactionItem[] = sortedPostings.slice(0, 50).map((p) => {
-            const dateStr = p.due_date || p.created_at;
-            let formattedDate = "—";
-            if (dateStr) {
-                try {
-                    const parsed = parseISO(dateStr);
-                    if (!isNaN(parsed.getTime())) {
-                        formattedDate = format(parsed, "dd/MM/yyyy");
-                    }
-                } catch {
-                    formattedDate = dateStr;
-                }
-            }
-            return {
-                id: p.id,
-                type: p.type as "payable" | "receivable",
-                title: p.title,
-                beneficiary: p.beneficiary || "—",
-                category: p.category_name || "Geral",
-                date: formattedDate,
-                amount: p.amount,
-                status: p.status,
-                rawDate: dateStr,
-            };
-        });
-
         return {
             currentMonthIncome,
             prevMonthIncome,
@@ -361,7 +325,6 @@ export default function FinanceDashboardPage() {
             totalFutureReceivables,
             totalOverdueReceivables,
             cashFlowData,
-            recentTransactions,
         };
     }, [postings, selectedPeriod]);
 
@@ -374,7 +337,6 @@ export default function FinanceDashboardPage() {
         expenseDeltaPct: 0,
         totalFutureReceivables: 0,
         cashFlowData: [],
-        recentTransactions: [],
     };
 
     const {
@@ -386,7 +348,6 @@ export default function FinanceDashboardPage() {
         expenseDeltaPct,
         totalFutureReceivables,
         cashFlowData,
-        recentTransactions,
     } = currentStats;
 
     // Resolução dos dados da Operação Própria (Novoon CNPJ)
@@ -498,11 +459,9 @@ export default function FinanceDashboardPage() {
         return (
             <div className="min-h-dvh flex items-center justify-center p-4 sm:p-6">
                 <div className="flex flex-col items-center gap-3">
-                    <div className="w-10 h-10 rounded-xl bg-primary flex items-center justify-center text-primary-foreground font-bold text-sm shadow-2xs">
-                        <Spinner size="md" variant="inverted" />
-                    </div>
-                    <p className="text-xs font-semibold text-muted-foreground uppercase tracking-widest">
-                        Carregando painel financeiro & tesouraria...
+                    <Spinner size="lg" variant="primary" />
+                    <p className="text-xs font-medium text-muted-foreground">
+                        Carregando painel financeiro e tesouraria...
                     </p>
                 </div>
             </div>
@@ -510,6 +469,7 @@ export default function FinanceDashboardPage() {
     }
 
     if (isError && !stats) {
+        const apiError = error as { response?: { data?: { detail?: string } }; message?: string } | null;
         return (
             <div className="min-h-dvh flex items-center justify-center p-4 sm:p-6">
                 <div className="flex flex-col items-center gap-3 max-w-md text-center">
@@ -517,7 +477,7 @@ export default function FinanceDashboardPage() {
                         Não foi possível carregar os lançamentos financeiros.
                     </p>
                     <p className="text-xs text-muted-foreground">
-                        {(error as any)?.response?.data?.detail || (error as Error)?.message || "Erro de conexão com o servidor."}
+                        {apiError?.response?.data?.detail || apiError?.message || "Erro de conexão com o servidor."}
                     </p>
                     <Button variant="outline" size="sm" onClick={() => window.location.reload()}>
                         Tentar novamente
@@ -536,18 +496,18 @@ export default function FinanceDashboardPage() {
                 actions={
                     <div className="flex w-full items-center justify-end gap-2 flex-wrap sm:w-auto shrink-0">
                         {/* Seletor de Escopo Patrimonial */}
-                        <div className="w-full sm:w-[220px]">
+                        <div className="w-full sm:w-[210px]">
                             <Select
                                 value={patrimonioScope}
                                 onValueChange={(val: PatrimonioScope) => updateScopeAndPersist(val)}
                             >
-                                <SelectTrigger size="sm" className="h-8 text-xs font-semibold shadow-2xs">
+                                <SelectTrigger size="sm" className="h-8 text-xs font-medium shadow-2xs">
                                     <SelectValue placeholder="Selecione a operação" />
                                 </SelectTrigger>
                                 <SelectContent>
-                                    <SelectItem value="propria">🏢 Novoon Própria</SelectItem>
-                                    <SelectItem value="animoshop">🔄 Novoon na AnimoShop</SelectItem>
-                                    <SelectItem value="consolidado">🌐 Consolidado Global</SelectItem>
+                                    <SelectItem value="propria">Novoon Própria</SelectItem>
+                                    <SelectItem value="animoshop">Novoon na AnimoShop</SelectItem>
+                                    <SelectItem value="consolidado">Consolidado Global</SelectItem>
                                 </SelectContent>
                             </Select>
                         </div>
@@ -556,10 +516,10 @@ export default function FinanceDashboardPage() {
                             variant="outline"
                             size="action"
                             onClick={() => setIsAnimoshopModalOpen(true)}
-                            className="w-full sm:w-auto shadow-2xs border-purple-500/30 text-purple-600 dark:text-purple-400 hover:bg-purple-500/10 gap-1.5"
+                            className="w-full sm:w-auto shadow-2xs gap-1.5"
                             title="Ajustar dados da carteira alocada na AnimoShop"
                         >
-                            <Store className="w-3.5 h-3.5" />
+                            <Store className="w-3.5 h-3.5 text-indigo-500" />
                             <span>Carteira AnimoShop</span>
                         </Button>
 
@@ -567,9 +527,9 @@ export default function FinanceDashboardPage() {
                             variant="outline"
                             size="action"
                             onClick={() => setIsImportModalOpen(true)}
-                            className="w-full sm:w-auto shadow-2xs border-cyan-500/30 text-cyan-600 dark:text-cyan-400 hover:bg-cyan-500/10 gap-1.5"
+                            className="w-full sm:w-auto shadow-2xs gap-1.5"
                         >
-                            <Ship className="w-3.5 h-3.5" />
+                            <Ship className="w-3.5 h-3.5 text-muted-foreground" />
                             <span>Lançar Importação (SWIFT)</span>
                         </Button>
 
@@ -665,11 +625,6 @@ export default function FinanceDashboardPage() {
                         totalInflow={totalCashFlowInflow}
                     />
 
-                    {/* C. Tabela de Movimentações (Extrato Financeiro) */}
-                    <FinanceRecentTransactionsTable
-                        transactions={recentTransactions}
-                        showBalances={showBalances}
-                    />
                 </div>
 
                 {/* Coluna Lateral (~30% largura) */}

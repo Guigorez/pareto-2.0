@@ -25,8 +25,9 @@ import {
 import { CSS } from "@dnd-kit/utilities"
 import { GripVertical, Maximize2, Minimize2, Plus } from "lucide-react"
 
-import { Button } from "@/components/ui/button"
+import { BareButton, Button } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
+import { Badge } from "@/components/ui/badge"
 
 import type { TaskResponsibility, WorkItem, WorkItemStatus, WorkTag } from "./types"
 import { WorkItemCard, WorkItemCardView } from "./work-item-card"
@@ -84,7 +85,7 @@ function KanbanColumn({
         onClick={onToggle}
         data-collapsed="true"
         className={cn(
-          "flex w-[56px] min-w-[56px] shrink-0 grow-0 basis-[56px] cursor-pointer flex-col rounded-xl border border-border bg-muted/25 p-2 transition-all hover:bg-muted/40 min-h-[540px]",
+          "flex w-[56px] min-w-[56px] shrink-0 grow-0 basis-[56px] cursor-pointer flex-col rounded-xl border border-zinc-200/80 dark:border-zinc-800/80 bg-zinc-50/70 dark:bg-[#18181b] p-2 transition-all hover:bg-zinc-100/70 dark:hover:bg-zinc-900/60 min-h-[540px]",
           sortable.isOver && "border-primary/50 bg-primary/[0.05] ring-1 ring-primary/20",
           sortable.isDragging && "opacity-40 border-dashed border-primary/50",
         )}
@@ -92,7 +93,7 @@ function KanbanColumn({
         title={`Clique para expandir ${column.label}`}
       >
         <div className="[writing-mode:vertical-rl] rotate-180 flex flex-1 items-center gap-3 py-3 w-full mx-auto select-none">
-          <button
+          <BareButton
             type="button"
             className="cursor-grab text-muted-foreground/40 hover:text-foreground transition-colors p-0.5 rounded focus-visible:outline-none active:cursor-grabbing shrink-0"
             aria-label={`Mover coluna ${column.label}`}
@@ -101,17 +102,17 @@ function KanbanColumn({
             {...sortable.listeners}
           >
             <GripVertical className="size-3.5" />
-          </button>
+          </BareButton>
 
           <span className={cn("size-2 rounded-full shrink-0", column.dotClassName)} />
 
-          <h2 id={`column-title-${column.id}`} className="text-xs font-bold uppercase tracking-wider text-foreground whitespace-nowrap">
+          <h2 id={`column-title-${column.id}`} className="text-xs font-semibold text-foreground whitespace-nowrap">
             {column.label}
           </h2>
 
-          <span className="rounded-md border border-border bg-card px-1.5 py-0.5 font-mono text-[10px] tabular-nums text-muted-foreground">
+          <Badge variant="secondary" size="xs" className="tabular-nums">
             {items.length}
-          </span>
+          </Badge>
 
           <Button
             variant="ghost"
@@ -139,7 +140,7 @@ function KanbanColumn({
         transition: sortable.transition,
       }}
       className={cn(
-        "flex w-[300px] shrink-0 flex-col rounded-xl border border-border bg-muted/25 p-2.5 transition-colors min-h-[540px]",
+        "flex w-[300px] shrink-0 flex-col rounded-xl border border-zinc-200/80 dark:border-zinc-800/80 bg-zinc-50/70 dark:bg-[#18181b] p-2.5 transition-colors min-h-[540px]",
         sortable.isOver && "border-primary/50 bg-primary/[0.05] ring-1 ring-primary/20",
         sortable.isDragging && "opacity-40 border-dashed border-primary/50",
       )}
@@ -149,7 +150,7 @@ function KanbanColumn({
       <div className="mb-2.5 flex h-8 items-center justify-between px-1">
         <div className="flex items-center gap-2 min-w-0">
           {/* Handle de 6 pontinhos para mover a coluna/board de lugar */}
-          <button
+          <BareButton
             type="button"
             className="cursor-grab text-muted-foreground/40 hover:text-foreground transition-colors p-0.5 rounded focus-visible:outline-none active:cursor-grabbing shrink-0"
             aria-label={`Mover coluna ${column.label}`}
@@ -157,14 +158,14 @@ function KanbanColumn({
             {...sortable.listeners}
           >
             <GripVertical className="size-3.5" />
-          </button>
+          </BareButton>
 
-          <h2 id={`column-title-${column.id}`} className="text-xs font-bold uppercase tracking-wider text-foreground truncate">
+          <h2 id={`column-title-${column.id}`} className="text-xs font-semibold text-foreground truncate">
             {column.label}
           </h2>
-          <span className="rounded-md border border-border bg-card px-1.5 py-0.5 font-mono text-[10px] tabular-nums text-muted-foreground">
+          <Badge variant="secondary" size="xs" className="tabular-nums">
             {items.length}
-          </span>
+          </Badge>
         </div>
 
         <div className="flex items-center gap-0.5">
@@ -203,16 +204,16 @@ function KanbanColumn({
         </SortableContext>
 
         {canCreate ? (
-          <button
+          <BareButton
             type="button"
             onClick={() => onCreate(column.id)}
             className={cn(
-              "flex w-full items-center justify-center rounded-lg border border-dashed border-border bg-card/40 px-4 text-center text-xs font-medium text-muted-foreground transition-colors hover:border-primary/40 hover:bg-card hover:text-foreground cursor-pointer",
+              "flex w-full items-center justify-center rounded-lg border border-dashed border-zinc-200/80 dark:border-zinc-800/80 bg-white/70 dark:bg-[#131316]/70 px-4 text-center text-xs font-medium text-muted-foreground transition-colors hover:border-primary/40 hover:bg-white dark:hover:bg-[#131316] hover:text-foreground cursor-pointer",
               items.length === 0 ? "min-h-24" : "h-9",
             )}
           >
             <Plus className="mr-1.5 size-3.5" /> Adicionar trabalho
-          </button>
+          </BareButton>
         ) : null}
       </div>
     </section>

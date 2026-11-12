@@ -75,8 +75,8 @@ function EditAccountForm({
     return (
         <>
             <DialogHeader>
-                <DialogTitle className="text-base font-bold font-display text-foreground flex items-center gap-2">
-                    <Edit2 className="w-4 h-4 text-primary" />
+                <DialogTitle className="text-base font-semibold text-foreground flex items-center gap-2">
+                    <Edit2 className="w-4 h-4 text-indigo-500" />
                     <span>Editar {account.bankName}</span>
                 </DialogTitle>
             </DialogHeader>
@@ -89,14 +89,14 @@ function EditAccountForm({
                         value={formData.bankId}
                         onValueChange={(val) => setFormData({ ...formData, bankId: val })}
                     >
-                        <SelectTrigger id="editBankSelect" className="h-8 text-xs bg-background border-border shadow-2xs w-full rounded-lg">
+                        <SelectTrigger id="editBankSelect" className="h-8 text-xs bg-zinc-50/70 dark:bg-[#18181b] border-zinc-200/80 dark:border-zinc-800/80 shadow-2xs w-full rounded-lg">
                             <SelectValue placeholder="Selecione um banco..." />
                         </SelectTrigger>
-                        <SelectContent usePortal={false} className="bg-card border-border shadow-md rounded-lg">
+                        <SelectContent usePortal={false} className="bg-white dark:bg-[#18181b] border-zinc-200/80 dark:border-zinc-800/80 shadow-md rounded-lg">
                             {AVAILABLE_BANKS.map((bank) => (
                                 <SelectItem key={bank.id} value={bank.id} className="cursor-pointer text-xs">
                                     <div className="flex items-center gap-2">
-                                        <div className="w-4 h-4 rounded-full flex items-center justify-center font-bold text-[8px] bg-white p-[1px] shadow-xs">
+                                        <div className="w-4 h-4 rounded-full flex items-center justify-center font-bold text-[8px] bg-white p-px shadow-xs">
                                             {bank.logoUrl ? (
                                                 <Image
                                                     src={bank.logoUrl}
@@ -125,7 +125,7 @@ function EditAccountForm({
                     <Input
                         id="edit-accountNumber"
                         placeholder="•••• •••• •••• 1234"
-                        className="h-8 text-xs bg-background border-border shadow-2xs font-mono rounded-lg"
+                        className="h-8 text-xs bg-zinc-50/70 dark:bg-[#18181b] border-zinc-200/80 dark:border-zinc-800/80 shadow-2xs font-mono tabular-nums rounded-lg"
                         value={formData.accountNumber || ""}
                         onChange={(e) => setFormData({ ...formData, accountNumber: e.target.value })}
                     />
@@ -138,7 +138,7 @@ function EditAccountForm({
                     <Input
                         id="edit-description"
                         placeholder="Ex: Matriz, Filial RJ..."
-                        className="h-8 text-xs bg-background border-border shadow-2xs rounded-lg"
+                        className="h-8 text-xs bg-zinc-50/70 dark:bg-[#18181b] border-zinc-200/80 dark:border-zinc-800/80 shadow-2xs rounded-lg"
                         value={formData.description || ""}
                         onChange={(e) => setFormData({ ...formData, description: e.target.value })}
                     />
@@ -149,7 +149,7 @@ function EditAccountForm({
                 <Button
                     variant="ghost"
                     size="sm"
-                    className="h-8 text-xs text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 rounded-lg"
+                    className="text-rose-600 dark:text-rose-400 hover:bg-rose-500/10"
                     onClick={() => {
                         onClose();
                         onDelete(account);
@@ -161,14 +161,12 @@ function EditAccountForm({
                     <Button
                         variant="outline"
                         size="sm"
-                        className="h-8 text-xs bg-card border-border hover:bg-muted text-foreground rounded-lg"
                         onClick={onClose}
                     >
                         Cancelar
                     </Button>
                     <Button
                         size="sm"
-                        className="h-8 px-4 text-xs font-semibold bg-zinc-900 text-white hover:bg-zinc-800 dark:bg-white dark:text-zinc-950 shadow-2xs rounded-lg"
                         onClick={handleSave}
                         disabled={!formData.bankId}
                     >
@@ -191,7 +189,7 @@ export function EditAccountDialog({
 
     return (
         <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
-            <DialogContent className="bg-card border-border rounded-xl shadow-xl sm:max-w-[425px] text-foreground">
+            <DialogContent className="bg-white dark:bg-[#131316] border border-zinc-200/80 dark:border-zinc-800/80 rounded-xl shadow-xl sm:max-w-md text-foreground">
                 <EditAccountForm
                     key={account.id}
                     account={account}

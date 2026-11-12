@@ -91,8 +91,10 @@ export function UserProvider({ children }: { children: React.ReactNode }) {
   const { signOut } = clerk;
   
   const [dbUser, setDbUser] = useState<DbUser | null>(null);
+  const [resolvedUserId, setResolvedUserId] = useState<string | null>(null);
 
-  const isLoading = !isClerkLoaded;
+  // A Clerk session alone does not mean the workspace/profile is ready.
+  const isLoading = !isClerkLoaded || Boolean(user && resolvedUserId !== user.id);
 
   useEffect(() => {
     if (isClerkLoaded) {
@@ -250,6 +252,7 @@ export function UserProvider({ children }: { children: React.ReactNode }) {
       setCompanies([]);
       setDbUser(null);
       setActiveCompanySlug("");
+      setResolvedUserId(null);
       return;
     }
 
@@ -302,6 +305,10 @@ export function UserProvider({ children }: { children: React.ReactNode }) {
         }
       } catch (error) {
         if (!cancelled) console.error("Failed to fetch companies", error);
+      } finally {
+        // Failed requests also settle initialization so existing error states
+        // remain reachable instead of leaving the entrance blocked forever.
+        if (!cancelled) setResolvedUserId(clerkUserId);
       }
     };
 

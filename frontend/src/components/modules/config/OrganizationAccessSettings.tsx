@@ -1,5 +1,6 @@
 'use client'
 
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { useMemo, useState } from 'react'
 import {
   ArrowLeft,
@@ -11,17 +12,15 @@ import {
   Eye,
   GitBranch,
   KeyRound,
-  Loader2,
   LockKeyhole,
   Plus,
   RefreshCcw,
-  Search,
   ShieldCheck,
+  SlidersHorizontal,
   Trash2,
   UserPlus,
   UserRoundCog,
   Users,
-  WandSparkles,
   X,
 } from 'lucide-react'
 import { toast } from 'sonner'
@@ -49,13 +48,18 @@ import {
 } from '@/hooks/use-organization'
 import { cn } from '@/lib/utils'
 import { Badge } from '@/components/ui/badge'
-import { Button } from '@/components/ui/button'
+import { TagBadge } from '@/components/ui/tag-badge'
+import { BareButton, Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog'
+import { SearchInput } from '@/components/ui/search-input'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import { Spinner } from '@/components/ui/spinner'
+import { StatusBadge } from '@/components/ui/status-badge'
 import { KpiCard, KpiGrid } from '@/components/layout/page'
 import { ResponsibilityChecklistTemplateEditor } from './ResponsibilityChecklistTemplateEditor'
 import {
@@ -314,9 +318,9 @@ function ResponsibilityPresetPicker({
   if (!availablePresets.length) return null
 
   return (
-    <div className="space-y-3 rounded-xl border border-primary/20 bg-primary/[0.025] p-4">
+    <div className="space-y-3 rounded-xl border border-indigo-500/20 bg-indigo-500/[0.03] p-4">
       <div className="flex items-start gap-2">
-        <WandSparkles className="mt-0.5 size-4 shrink-0 text-primary" />
+        <SlidersHorizontal className="mt-0.5 size-4 shrink-0 text-indigo-600 dark:text-indigo-400" />
         <div>
           <p className="text-xs font-semibold">Começar por um modelo recomendado</p>
           <p className="mt-1 text-[11px] text-muted-foreground">Um clique preenche o nome e todas as ações reais desta atividade. Você ainda pode ajustar antes de salvar.</p>
@@ -325,7 +329,7 @@ function ResponsibilityPresetPicker({
       <div className="space-y-3">
         {Object.entries(groupedPresets).map(([group, presets]) => (
           <div key={group} className="space-y-1.5">
-            <p className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">{responsibilityPresetGroupLabels[group as ResponsibilityPreset['group']]}</p>
+            <p className="text-[11px] font-medium text-muted-foreground">{responsibilityPresetGroupLabels[group as ResponsibilityPreset['group']]}</p>
             <div className="flex flex-wrap gap-1.5">
               {presets?.map((preset) => (
                 <Button
@@ -438,50 +442,56 @@ function CapabilitySelector({
         </div>
         <Badge variant="secondary" className="w-fit text-[10px]">{displayCapabilities.some((row) => row.fixed) ? `Ver automático · ${selectedConfigurableCount} de ${configurableRows.length} configuráveis` : `${selectedConfigurableCount} de ${configurableRows.length} incluídas`}</Badge>
       </div>
-      {displayCapabilities.length > 0 && <div className="relative">
-        <Search className="pointer-events-none absolute left-3 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" />
-        <Input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Buscar ação..." aria-label="Buscar ação" className="h-8 pl-9 text-xs" />
-      </div>}
+      {displayCapabilities.length > 0 && (
+        <SearchInput
+          value={search}
+          onChange={(event) => setSearch(event.target.value)}
+          onClear={() => setSearch('')}
+          placeholder="Buscar ação..."
+          aria-label="Buscar ação"
+          size="sm"
+        />
+      )}
       {displayCapabilities.length > 0 ? (filteredCapabilities.length > 0 ? <div className="space-y-3">
         {Object.entries(grouped).map(([group, items]) => {
           const groupSelectedCount = items.filter(isRowChecked).length
           return (
-            <div key={group} className="overflow-hidden rounded-xl border border-border/70">
-              <div className="flex items-center justify-between gap-3 border-b border-border/70 bg-muted/20 px-3 py-2.5">
+            <div key={group} className="overflow-hidden rounded-xl border border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-[#131316]">
+              <div className="flex items-center justify-between gap-3 border-b border-zinc-200/80 dark:border-zinc-800/80 bg-zinc-50/70 dark:bg-[#18181b] px-3 py-2.5">
                 <p className="text-xs font-semibold">{capabilityResourceLabels[group] || group}</p>
-                <Badge variant="outline" className="text-[10px]">{groupSelectedCount}/{items.length}</Badge>
+                <Badge variant="outline" className="text-[10px] font-mono tabular-nums">{groupSelectedCount}/{items.length}</Badge>
               </div>
               <div className="overflow-x-auto">
-                <table className="w-full min-w-[560px] text-left text-xs">
-                  <thead className="border-b border-border/60 bg-card text-[10px] uppercase tracking-wide text-muted-foreground">
-                    <tr><th className="w-10 px-3 py-2" /><th className="px-3 py-2 font-semibold">Permissão</th><th className="w-44 px-3 py-2 font-semibold">Ação</th><th className="w-24 px-3 py-2 text-right font-semibold">Estado</th></tr>
-                  </thead>
-                  <tbody className="divide-y divide-border/60">
+                <Table className="w-full min-w-[560px] text-left text-xs">
+                  <TableHeader className="border-b border-zinc-200/80 dark:border-zinc-800/80 bg-zinc-50/70 dark:bg-zinc-900/40 text-[11px] font-medium text-zinc-500 dark:text-zinc-400">
+                    <TableRow><TableHead className="w-10 px-3 py-2" /><TableHead className="px-3 py-2 font-medium">Permissão</TableHead><TableHead className="w-44 px-3 py-2 font-medium">Ação</TableHead><TableHead className="w-24 px-3 py-2 text-right font-medium">Estado</TableHead></TableRow>
+                  </TableHeader>
+                  <TableBody className="divide-y divide-zinc-200/60 dark:divide-zinc-800/60">
                     {items.map((row) => {
                       const checked = isRowChecked(row)
                       return (
-                        <tr key={row.id} className={cn('transition-colors', checked && 'bg-primary/[0.035]')}>
-                          <td className="px-3 py-3 align-top">
-                            {row.fixed ? <span className="inline-flex size-5 items-center justify-center rounded-md bg-primary text-primary-foreground" aria-label="Sempre ativo"><CheckCircle2 className="size-3.5" /></span> : <Checkbox id={row.id} checked={checked} onCheckedChange={(value) => {
+                        <TableRow key={row.id} className={cn('transition-colors', checked && 'bg-indigo-500/[0.04]')}>
+                          <TableCell className="px-3 py-3 align-top">
+                            {row.fixed ? <span className="inline-flex size-5 items-center justify-center rounded-md bg-indigo-500 text-white" aria-label="Sempre ativo"><CheckCircle2 className="size-3.5" /></span> : <Checkbox id={row.id} checked={checked} onCheckedChange={(value) => {
                               const next = value === true
                                 ? [...new Set([...selected, ...row.capabilityIds])]
                                 : selected.filter((id) => !row.capabilityIds.includes(id))
                               onChange(next)
                             }} aria-label={`Selecionar ${row.title}`} />}
-                          </td>
-                          <td className="px-3 py-3 align-top"><label htmlFor={row.fixed ? undefined : row.id} className={cn('block', !row.fixed && 'cursor-pointer')}><span className="flex items-center gap-1.5 font-medium text-foreground">{row.title}{row.is_sensitive && <LockKeyhole className="size-3 shrink-0 text-amber-600" />}</span>{row.detail && <span className={cn('mt-1 block text-[10px]', row.fixed ? 'text-muted-foreground' : 'font-mono text-muted-foreground')}>{row.detail}</span>}</label></td>
-                          <td className="px-3 py-3 align-top"><Badge variant="outline" className="font-normal">{row.actionLabel}</Badge></td>
-                          <td className="px-3 py-3 text-right align-top"><span className={cn('text-[10px] font-medium', checked ? 'text-primary' : 'text-muted-foreground')}>{row.fixed ? 'Sempre ativo' : checked ? 'Incluída' : 'Disponível'}</span></td>
-                        </tr>
+                          </TableCell>
+                          <TableCell className="px-3 py-3 align-top"><label htmlFor={row.fixed ? undefined : row.id} className={cn('block', !row.fixed && 'cursor-pointer')}><span className="flex items-center gap-1.5 font-medium text-foreground">{row.title}{row.is_sensitive && <LockKeyhole className="size-3 shrink-0 text-amber-600 dark:text-amber-400" />}</span>{row.detail && <span className={cn('mt-1 block text-[10px]', row.fixed ? 'text-muted-foreground' : 'font-mono text-muted-foreground')}>{row.detail}</span>}</label></TableCell>
+                          <TableCell className="px-3 py-3 align-top"><Badge variant="outline" className="font-normal">{row.actionLabel}</Badge></TableCell>
+                          <TableCell className="px-3 py-3 text-right align-top"><span className={cn('text-[11px] font-medium', checked ? 'text-indigo-600 dark:text-indigo-400' : 'text-muted-foreground')}>{row.fixed ? 'Sempre ativo' : checked ? 'Incluída' : 'Disponível'}</span></TableCell>
+                        </TableRow>
                       )
                     })}
-                  </tbody>
-                </table>
+                  </TableBody>
+                </Table>
               </div>
             </div>
           )
         })}
-      </div> : <div className="rounded-lg border border-dashed border-border p-3 text-xs text-muted-foreground">Nenhuma permissão encontrada para esta busca.</div>) : <div className="rounded-lg border border-dashed border-border p-3 text-xs text-muted-foreground">Nenhuma capacidade está disponível para atribuição.</div>}
+      </div> : <div className="rounded-lg border border-dashed border-zinc-200/80 dark:border-zinc-800/80 p-3 text-xs text-muted-foreground">Nenhuma permissão encontrada para esta busca.</div>) : <div className="rounded-lg border border-dashed border-zinc-200/80 dark:border-zinc-800/80 p-3 text-xs text-muted-foreground">Nenhuma capacidade está disponível para atribuição.</div>}
       {capabilities.some((capability) => !capability.implemented) && (
         <p className="text-[11px] text-muted-foreground">
           Outras ações estão em planejamento e não aparecem aqui até serem implementadas.
@@ -493,10 +503,10 @@ function CapabilitySelector({
 
 function FormActions({ onCancel, pending }: { onCancel: () => void; pending: boolean }) {
   return (
-    <div className="flex justify-end gap-2 border-t border-border/70 pt-4">
+    <div className="flex justify-end gap-2 border-t border-zinc-200/80 dark:border-zinc-800/80 pt-4">
       <Button type="button" variant="ghost" size="sm" onClick={onCancel} disabled={pending}>Cancelar</Button>
       <Button type="submit" size="sm" disabled={pending} className="gap-1.5">
-        {pending ? <Loader2 className="size-3.5 animate-spin" /> : <CheckCircle2 className="size-3.5" />}
+        {pending ? <Spinner size="sm" variant="current" /> : <CheckCircle2 className="size-3.5" />}
         Salvar
       </Button>
     </div>
@@ -956,14 +966,14 @@ export function OrganizationAccessSettings() {
   }
 
   if (loading) {
-    return <div className="flex min-h-64 items-center justify-center"><Loader2 className="size-6 animate-spin text-muted-foreground" /></div>
+    return <div className="flex min-h-64 items-center justify-center"><Spinner size="lg" variant="muted" /></div>
   }
 
   if (error) {
     return (
-      <Card>
+      <Card className="rounded-xl border border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-[#131316] shadow-xs">
         <CardContent className="flex min-h-48 flex-col items-center justify-center gap-2 text-center">
-          <ShieldCheck className="size-7 text-amber-600" />
+          <ShieldCheck className="size-7 text-amber-600 dark:text-amber-400" />
           <p className="font-semibold">Não foi possível carregar a organização</p>
           <p className="max-w-md text-xs text-muted-foreground">Verifique sua permissão de Configuração ou aplique a migração do módulo de organização.</p>
         </CardContent>
@@ -973,15 +983,13 @@ export function OrganizationAccessSettings() {
 
   return (
     <div className="space-y-6">
-      <Card className="overflow-hidden">
-        <CardHeader className="border-b border-border/70 bg-gradient-to-br from-card to-muted/20">
+      <Card className="overflow-hidden rounded-xl border border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-[#131316] shadow-xs">
+        <CardHeader className="border-b border-zinc-200/80 dark:border-zinc-800/80 bg-zinc-50/70 dark:bg-[#18181b]">
           <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-start">
             <div>
               <div className="flex flex-wrap items-center gap-2">
                 <CardTitle className="text-xl">Organização & Acessos</CardTitle>
-                <Badge variant="secondary" className="gap-1 text-[10px] text-emerald-700">
-                  <span className="size-1.5 rounded-full bg-emerald-500" /> Base ativa
-                </Badge>
+                <StatusBadge status="active">Base ativa</StatusBadge>
               </div>
               <CardDescription className="mt-2 max-w-2xl">
                 Defina responsabilidades que podem ser distribuídas entre pessoas e equipes. O backend calcula as permissões; esta tela apenas administra o mapa.
@@ -989,10 +997,10 @@ export function OrganizationAccessSettings() {
             </div>
             <div className="flex flex-wrap items-center gap-2">
               <Button type="button" size="sm" variant="outline" className="h-8 gap-1.5 text-xs" onClick={openGuidedSetup}>
-                <WandSparkles className="size-3.5" /> Configuração guiada
+                <SlidersHorizontal className="size-3.5" /> Configuração guiada
               </Button>
-              <div className="flex h-8 items-center gap-2 rounded-lg border border-border bg-card px-3 text-xs text-muted-foreground">
-                <Clock3 className="size-3.5 text-primary" />
+              <div className="flex h-8 items-center gap-2 rounded-lg border border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-[#131316] px-3 text-xs text-muted-foreground">
+                <Clock3 className="size-3.5 text-indigo-600 dark:text-indigo-400" />
                 Alterações auditadas
               </div>
             </div>
@@ -1004,28 +1012,28 @@ export function OrganizationAccessSettings() {
               title="Pessoas"
               value={members.length}
               numericValue={members.length}
-              icon={<Users className="size-4 text-primary" />}
+              icon={<Users className="size-4 text-indigo-600 dark:text-indigo-400" />}
               subtitle="Membros cadastrados"
             />
             <KpiCard
               title="Funções"
               value={functions.length}
               numericValue={functions.length}
-              icon={<BriefcaseBusiness className="size-4 text-primary" />}
+              icon={<BriefcaseBusiness className="size-4 text-indigo-600 dark:text-indigo-400" />}
               subtitle="Papéis na organização"
             />
             <KpiCard
               title="Responsabilidades"
               value={responsibilities.length}
               numericValue={responsibilities.length}
-              icon={<UserRoundCog className="size-4 text-primary" />}
+              icon={<UserRoundCog className="size-4 text-indigo-600 dark:text-indigo-400" />}
               subtitle="Atividades mapeadas"
             />
             <KpiCard
               title="Capacidades ativas"
               value={implementedCapabilities.length}
               numericValue={implementedCapabilities.length}
-              icon={<KeyRound className="size-4 text-primary" />}
+              icon={<KeyRound className="size-4 text-indigo-600 dark:text-indigo-400" />}
               subtitle="Permissões no sistema"
             />
           </KpiGrid>
@@ -1033,11 +1041,11 @@ export function OrganizationAccessSettings() {
       </Card>
 
       {guidedSetupOpen && (
-        <Card className="overflow-hidden border-primary/30">
-          <CardHeader className="border-b border-border/70 bg-primary/[0.03]">
+        <Card className="overflow-hidden rounded-xl border border-indigo-500/30 bg-white dark:bg-[#131316] shadow-xs">
+          <CardHeader className="border-b border-zinc-200/80 dark:border-zinc-800/80 bg-indigo-500/[0.03]">
             <div className="flex items-start justify-between gap-4">
               <div>
-                <CardTitle className="flex items-center gap-2 text-base"><WandSparkles className="size-4 text-primary" /> Configuração guiada</CardTitle>
+                <CardTitle className="flex items-center gap-2 text-base"><SlidersHorizontal className="size-4 text-indigo-600 dark:text-indigo-400" /> Configuração guiada</CardTitle>
                 <CardDescription className="mt-1">Atribua o contexto de uma pessoa em poucos passos. Todas as etapas, exceto a pessoa, são opcionais.</CardDescription>
               </div>
               <Button type="button" variant="ghost" size="icon" className="size-8" onClick={resetGuidedSetup} aria-label="Fechar configuração guiada"><X className="size-4" /></Button>
@@ -1048,7 +1056,7 @@ export function OrganizationAccessSettings() {
                 const active = guidedStep === index
                 const complete = guidedStep > index
                 return (
-                  <div key={step.label} className={cn('flex items-center gap-2 rounded-lg border px-2.5 py-2 text-[11px]', active && 'border-primary/40 bg-primary/[0.06] text-primary', complete && 'border-emerald-200 bg-emerald-50/50 text-emerald-700 dark:border-emerald-900/50 dark:bg-emerald-950/10', !active && !complete && 'border-border/70 text-muted-foreground')}>
+                  <div key={step.label} className={cn('flex items-center gap-2 rounded-lg border px-2.5 py-2 text-[11px]', active && 'border-indigo-500/35 bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 font-medium', complete && 'border-emerald-500/25 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400', !active && !complete && 'border-zinc-200/80 dark:border-zinc-800/80 text-muted-foreground')}>
                     {complete ? <CheckCircle2 className="size-3.5 shrink-0" /> : <Icon className="size-3.5 shrink-0" />}
                     <span className="truncate">{step.label}</span>
                   </div>
@@ -1061,22 +1069,59 @@ export function OrganizationAccessSettings() {
               <div className="grid gap-4 sm:grid-cols-2">
                 <div className="space-y-2">
                   <Label htmlFor="guided-member">Pessoa</Label>
-                  <select id="guided-member" value={guidedDraft.memberId} onChange={(event) => setGuidedDraft((draft) => ({ ...draft, memberId: event.target.value }))} className="flex h-8 w-full rounded-lg border border-border bg-card px-3 text-xs text-foreground outline-none focus-visible:ring-1 focus-visible:ring-ring/30">
-                    <option value="">Selecione uma pessoa</option>
-                    {members.filter((member) => member.is_active).map((member) => <option key={member.id} value={member.id}>{member.full_name || member.email}</option>)}
-                  </select>
+                  <Select
+                    value={guidedDraft.memberId || '__none__'}
+                    onValueChange={(value) => setGuidedDraft((draft) => ({ ...draft, memberId: value === '__none__' ? '' : value }))}
+                  >
+                    <SelectTrigger id="guided-member" className="h-8 w-full text-xs">
+                      <SelectValue placeholder="Selecione uma pessoa" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="__none__" className="text-xs">Selecione uma pessoa</SelectItem>
+                      {members.filter((member) => member.is_active).map((member) => (
+                        <SelectItem key={member.id} value={member.id} className="text-xs">
+                          {member.full_name || member.email}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
                   <p className="text-[11px] text-muted-foreground">A configuração será aplicada somente a esta pessoa.</p>
                 </div>
                 <div className="space-y-2">
                   <Label htmlFor="guided-team">Equipe <span className="font-normal text-muted-foreground">(opcional)</span></Label>
                   <div className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_140px]">
-                    <select id="guided-team" value={guidedDraft.teamId} onChange={(event) => setGuidedDraft((draft) => ({ ...draft, teamId: event.target.value }))} className="flex h-8 w-full rounded-lg border border-border bg-card px-3 text-xs text-foreground outline-none focus-visible:ring-1 focus-visible:ring-ring/30">
-                      <option value="">Sem equipe agora</option>
-                      {teams.map((team) => <option key={team.id} value={team.id}>{team.name}</option>)}
-                    </select>
-                    <select aria-label="Função no time" value={guidedDraft.teamAuthority} onChange={(event) => setGuidedDraft((draft) => ({ ...draft, teamAuthority: event.target.value as GuidedSetupDraft['teamAuthority'] }))} disabled={!guidedDraft.teamId} className="flex h-8 w-full rounded-lg border border-border bg-card px-3 text-xs text-foreground outline-none disabled:cursor-not-allowed disabled:opacity-50 focus-visible:ring-1 focus-visible:ring-ring/30">
-                      {Object.entries(authorityLevelLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-                    </select>
+                    <Select
+                      value={guidedDraft.teamId || '__none__'}
+                      onValueChange={(value) => setGuidedDraft((draft) => ({ ...draft, teamId: value === '__none__' ? '' : value }))}
+                    >
+                      <SelectTrigger id="guided-team" className="h-8 w-full text-xs">
+                        <SelectValue placeholder="Sem equipe agora" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="__none__" className="text-xs">Sem equipe agora</SelectItem>
+                        {teams.map((team) => (
+                          <SelectItem key={team.id} value={String(team.id)} className="text-xs">
+                            {team.name}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                    <Select
+                      value={guidedDraft.teamAuthority}
+                      onValueChange={(value) => setGuidedDraft((draft) => ({ ...draft, teamAuthority: value as GuidedSetupDraft['teamAuthority'] }))}
+                      disabled={!guidedDraft.teamId}
+                    >
+                      <SelectTrigger aria-label="Função no time" className="h-8 w-full text-xs">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {Object.entries(authorityLevelLabels).map(([value, label]) => (
+                          <SelectItem key={value} value={value} className="text-xs">
+                            {label}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
                   </div>
                   <p className="text-[11px] text-muted-foreground">A função no time define os poderes de fluxo. As responsabilidades definem o que pode ser executado.</p>
                 </div>
@@ -1086,7 +1131,7 @@ export function OrganizationAccessSettings() {
             {guidedStep === 1 && (
               <div className="space-y-4">
                 <div><p className="text-sm font-semibold">Quais atividades essa pessoa executa?</p><p className="mt-1 text-xs text-muted-foreground">Selecione uma ou mais responsabilidades. Elas serão atribuídas como permanentes; coberturas temporárias continuam na aba “Coberturas”.</p></div>
-                {responsibilities.length > 0 ? <div className="grid gap-2 sm:grid-cols-2">{responsibilities.filter((item) => item.is_active).map((item) => <label key={item.id} className="flex cursor-pointer items-start gap-2 rounded-lg border border-border/70 p-3 text-xs transition-colors hover:bg-muted/30"><Checkbox checked={guidedDraft.responsibilityIds.includes(item.id)} onCheckedChange={(value) => setGuidedDraft((draft) => ({ ...draft, responsibilityIds: value === true ? [...new Set([...draft.responsibilityIds, item.id])] : draft.responsibilityIds.filter((id) => id !== item.id) }))} /><span><span className="block font-medium">{item.name}</span><span className="mt-1 block text-[11px] text-muted-foreground">{item.description || 'Sem descrição'}</span></span></label>)}</div> : <p className="rounded-lg border border-dashed border-border p-3 text-xs text-muted-foreground">Nenhuma responsabilidade foi criada no catálogo. Você pode pular esta etapa e criar uma na aba “Responsabilidades”.</p>}
+                {responsibilities.length > 0 ? <div className="grid gap-2 sm:grid-cols-2">{responsibilities.filter((item) => item.is_active).map((item) => <label key={item.id} className="flex cursor-pointer items-start gap-2 rounded-lg border border-zinc-200/80 dark:border-zinc-800/80 p-3 text-xs transition-colors hover:bg-zinc-50 dark:hover:bg-[#18181b]"><Checkbox checked={guidedDraft.responsibilityIds.includes(item.id)} onCheckedChange={(value) => setGuidedDraft((draft) => ({ ...draft, responsibilityIds: value === true ? [...new Set([...draft.responsibilityIds, item.id])] : draft.responsibilityIds.filter((id) => id !== item.id) }))} /><span><span className="block font-medium">{item.name}</span><span className="mt-1 block text-[11px] text-muted-foreground">{item.description || 'Sem descrição'}</span></span></label>)}</div> : <p className="rounded-lg border border-dashed border-zinc-200/80 dark:border-zinc-800/80 p-3 text-xs text-muted-foreground">Nenhuma responsabilidade foi criada no catálogo. Você pode pular esta etapa e criar uma na aba “Responsabilidades”.</p>}
               </div>
             )}
 
@@ -1094,17 +1139,17 @@ export function OrganizationAccessSettings() {
               <div className="space-y-4">
                 <div><p className="text-sm font-semibold">Confira antes de aplicar</p><p className="mt-1 text-xs text-muted-foreground">Nada será alterado até você clicar em “Aplicar configuração”.</p></div>
                 <div className="grid gap-3 sm:grid-cols-2">
-                  <div className="rounded-lg border border-border/70 bg-muted/15 p-3 text-xs"><p className="font-semibold">Pessoa</p><p className="mt-1 text-muted-foreground">{guidedMember?.full_name || guidedMember?.email || '—'}</p><p className="mt-2 font-semibold">Equipe</p><p className="mt-1 text-muted-foreground">{guidedTeam ? `${guidedTeam.name} · ${authorityLevelLabels[guidedDraft.teamAuthority]}` : 'Nenhuma alteração'}</p></div>
-                  <div className="rounded-lg border border-border/70 bg-muted/15 p-3 text-xs"><p className="font-semibold">Função no time</p><p className="mt-1 text-muted-foreground">{guidedTeam ? authorityLevelLabels[guidedDraft.teamAuthority] : 'Nenhuma alteração'}</p><p className="mt-2 font-semibold">Próximo passo</p><p className="mt-1 text-muted-foreground">A pessoa executará somente as responsabilidades selecionadas.</p></div>
+                  <div className="rounded-lg border border-zinc-200/80 dark:border-zinc-800/80 bg-zinc-50/70 dark:bg-[#18181b] p-3 text-xs"><p className="font-semibold">Pessoa</p><p className="mt-1 text-muted-foreground">{guidedMember?.full_name || guidedMember?.email || '—'}</p><p className="mt-2 font-semibold">Equipe</p><p className="mt-1 text-muted-foreground">{guidedTeam ? `${guidedTeam.name} · ${authorityLevelLabels[guidedDraft.teamAuthority]}` : 'Nenhuma alteração'}</p></div>
+                  <div className="rounded-lg border border-zinc-200/80 dark:border-zinc-800/80 bg-zinc-50/70 dark:bg-[#18181b] p-3 text-xs"><p className="font-semibold">Função no time</p><p className="mt-1 text-muted-foreground">{guidedTeam ? authorityLevelLabels[guidedDraft.teamAuthority] : 'Nenhuma alteração'}</p><p className="mt-2 font-semibold">Próximo passo</p><p className="mt-1 text-muted-foreground">A pessoa executará somente as responsabilidades selecionadas.</p></div>
                 </div>
-                <div className="rounded-lg border border-border/70 p-3 text-xs"><p className="font-semibold">Responsabilidades ({guidedResponsibilities.length})</p>{guidedResponsibilities.length ? <div className="mt-2 flex flex-wrap gap-1.5">{guidedResponsibilities.map((item) => <Badge key={item.id} variant="secondary">{item.name}</Badge>)}</div> : <p className="mt-1 text-muted-foreground">Nenhuma alteração</p>}</div>
+                <div className="rounded-lg border border-zinc-200/80 dark:border-zinc-800/80 p-3 text-xs"><p className="font-semibold">Responsabilidades (<span className="font-mono tabular-nums">{guidedResponsibilities.length}</span>)</p>{guidedResponsibilities.length ? <div className="mt-2 flex flex-wrap gap-1.5">{guidedResponsibilities.map((item) => <Badge key={item.id} variant="secondary">{item.name}</Badge>)}</div> : <p className="mt-1 text-muted-foreground">Nenhuma alteração</p>}</div>
                 <p className="text-[11px] text-muted-foreground">A função define o nível de autoridade dentro da equipe. As responsabilidades definem o que a pessoa pode executar.</p>
               </div>
             )}
 
-            <div className="flex items-center justify-between border-t border-border/70 pt-4">
+            <div className="flex items-center justify-between border-t border-zinc-200/80 dark:border-zinc-800/80 pt-4">
               <Button type="button" variant="ghost" size="sm" className="gap-1.5" onClick={() => setGuidedStep((step) => Math.max(step - 1, 0))} disabled={guidedStep === 0 || guidedPending}><ArrowLeft className="size-3.5" /> Voltar</Button>
-              {guidedStep === guidedSteps.length - 1 ? <Button type="button" size="sm" className="gap-1.5" onClick={handleGuidedApply} disabled={guidedPending || !guidedDraft.memberId}>{guidedPending ? <Loader2 className="size-3.5 animate-spin" /> : <CheckCircle2 className="size-3.5" />} Aplicar configuração</Button> : <Button type="button" size="sm" className="gap-1.5" onClick={handleGuidedNext} disabled={guidedPending}>{guidedStep === 0 && !guidedDraft.memberId ? 'Selecione uma pessoa' : 'Continuar'} <ArrowRight className="size-3.5" /></Button>}
+              {guidedStep === guidedSteps.length - 1 ? <Button type="button" size="sm" className="gap-1.5" onClick={handleGuidedApply} disabled={guidedPending || !guidedDraft.memberId}>{guidedPending ? <Spinner size="sm" variant="current" /> : <CheckCircle2 className="size-3.5" />} Aplicar configuração</Button> : <Button type="button" size="sm" className="gap-1.5" onClick={handleGuidedNext} disabled={guidedPending}>{guidedStep === 0 && !guidedDraft.memberId ? 'Selecione uma pessoa' : 'Continuar'} <ArrowRight className="size-3.5" /></Button>}
             </div>
           </CardContent>
         </Card>
@@ -1112,31 +1157,31 @@ export function OrganizationAccessSettings() {
 
       <Tabs defaultValue="people" className="space-y-4">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <TabsList className="h-8 p-1 bg-muted/30 border border-border/80 rounded-lg flex overflow-x-auto no-scrollbar">
+          <TabsList className="h-8 p-1 bg-zinc-100/80 dark:bg-[#18181b] border border-zinc-200/80 dark:border-zinc-800/80 rounded-lg flex overflow-x-auto no-scrollbar">
             <TabsTrigger value="people" className="gap-1.5 text-xs">
               <Users className="size-3.5" /> Pessoas
-              <span className="ml-1 px-1.5 py-0.2 rounded-full text-[10px] font-mono bg-muted text-muted-foreground">
+              <Badge variant="secondary" size="xs" className="ml-1 font-mono tabular-nums">
                 {members.length}
-              </span>
+              </Badge>
             </TabsTrigger>
             <TabsTrigger value="teams" className="gap-1.5 text-xs">
               <BriefcaseBusiness className="size-3.5" /> Equipes
-              <span className="ml-1 px-1.5 py-0.2 rounded-full text-[10px] font-mono bg-muted text-muted-foreground">
+              <Badge variant="secondary" size="xs" className="ml-1 font-mono tabular-nums">
                 {teams.length}
-              </span>
+              </Badge>
             </TabsTrigger>
             <TabsTrigger value="responsibilities" className="gap-1.5 text-xs">
               <UserRoundCog className="size-3.5" /> Responsabilidades
-              <span className="ml-1 px-1.5 py-0.2 rounded-full text-[10px] font-mono bg-muted text-muted-foreground">
+              <Badge variant="secondary" size="xs" className="ml-1 font-mono tabular-nums">
                 {responsibilities.length}
-              </span>
+              </Badge>
             </TabsTrigger>
             <TabsTrigger value="coverage" className="gap-1.5 text-xs">
               <Clock3 className="size-3.5" /> Coberturas
               {coveragePlans.length > 0 && (
-                <span className="ml-1 px-1.5 py-0.2 rounded-full text-[10px] font-mono bg-muted text-muted-foreground">
+                <Badge variant="secondary" size="xs" className="ml-1 font-mono tabular-nums">
                   {coveragePlans.length}
-                </span>
+                </Badge>
               )}
             </TabsTrigger>
           </TabsList>
@@ -1162,20 +1207,19 @@ export function OrganizationAccessSettings() {
                 Selecione uma pessoa para inspecionar equipes, autoridade e responsabilidades operacionais.
               </p>
             </div>
-            <div className="relative w-full sm:w-64 shrink-0">
-              <Search className="w-3.5 h-3.5 absolute left-2.5 top-1/2 -translate-y-1/2 text-muted-foreground/60" />
-              <Input
-                value={memberFilter}
-                onChange={(e) => setMemberFilter(e.target.value)}
-                placeholder="Buscar por nome, email ou cargo..."
-                className="h-8 pl-8 text-xs bg-muted/20 border-border/80"
-              />
-            </div>
+            <SearchInput
+              value={memberFilter}
+              onChange={(e) => setMemberFilter(e.target.value)}
+              onClear={() => setMemberFilter('')}
+              placeholder="Buscar por nome, email ou cargo..."
+              size="sm"
+              wrapperClassName="w-full sm:w-64 shrink-0"
+            />
           </div>
 
-          <Card className="rounded-xl border border-border bg-card overflow-hidden">
+          <Card className="rounded-xl border border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-[#131316] shadow-xs overflow-hidden">
             <CardContent className="p-0">
-              <div className="divide-y divide-border/60">
+              <div className="divide-y divide-zinc-200/70 dark:divide-zinc-800/70">
                 {members
                   .filter((m) => {
                     if (!memberFilter.trim()) return true
@@ -1200,12 +1244,12 @@ export function OrganizationAccessSettings() {
                         key={member.id}
                         className={cn(
                           'flex flex-col sm:flex-row sm:items-center gap-3 px-5 py-3.5 transition-colors',
-                          selected ? 'bg-primary/[0.04]' : 'hover:bg-muted/30',
+                          selected ? 'bg-indigo-500/[0.04]' : 'hover:bg-zinc-50/70 dark:hover:bg-zinc-900/40',
                         )}
                       >
                         <div className="flex items-center gap-3 min-w-0 flex-1">
                           <div className="relative shrink-0">
-                            <div className="flex size-9 items-center justify-center rounded-full bg-muted border border-border text-xs font-mono font-bold text-foreground overflow-hidden">
+                            <div className="flex size-9 items-center justify-center rounded-full bg-zinc-100 dark:bg-[#18181b] border border-zinc-200/80 dark:border-zinc-800/80 text-xs font-mono font-bold text-foreground overflow-hidden">
                               {member.avatar_base64 ? (
                                 <img
                                   src={member.avatar_base64}
@@ -1218,7 +1262,7 @@ export function OrganizationAccessSettings() {
                             </div>
                             {isUserOnline(member.id) && (
                               <span
-                                className="absolute -bottom-0.5 -right-0.5 size-2.5 rounded-full bg-emerald-500 ring-2 ring-card"
+                                className="absolute -bottom-0.5 -right-0.5 size-2.5 rounded-full bg-emerald-500 ring-2 ring-white dark:ring-[#131316]"
                                 title="Online agora"
                               />
                             )}
@@ -1229,20 +1273,13 @@ export function OrganizationAccessSettings() {
                                 {member.full_name || member.email}
                               </p>
                               {primaryFunctionName && (
-                                <Badge variant="outline" className="text-[10px] font-medium border-border bg-muted/30 text-foreground py-0 px-1.5 h-4">
+                                <Badge variant="outline" className="text-[10px] font-medium border-zinc-200/80 dark:border-zinc-800/80 bg-zinc-50/70 dark:bg-[#18181b] text-foreground py-0 px-1.5 h-4">
                                   {primaryFunctionName}
                                 </Badge>
                               )}
-                              {isUserOnline(member.id) ? (
-                                <span className="inline-flex items-center gap-1 px-1.5 py-0.2 rounded-full text-[9px] font-medium bg-emerald-500/10 text-emerald-600 border border-emerald-500/20">
-                                  <span className="size-1.5 rounded-full bg-emerald-500 animate-pulse" />
-                                  Online
-                                </span>
-                              ) : (
-                                <span className="inline-flex items-center px-1.5 py-0.2 rounded-full text-[9px] font-medium bg-muted text-muted-foreground border border-border/50">
-                                  Offline
-                                </span>
-                              )}
+                              <StatusBadge size="xs" status={isUserOnline(member.id) ? "online" : "neutral"}>
+                                {isUserOnline(member.id) ? "Online" : "Offline"}
+                              </StatusBadge>
                             </div>
                             <div className="flex flex-wrap items-center gap-1.5">
                               <span className="truncate text-[11px] text-muted-foreground mr-1">
@@ -1262,24 +1299,24 @@ export function OrganizationAccessSettings() {
                           </div>
                         </div>
 
-                        {/* Coluna de Access Scope (Badges estilo Imagem 8) */}
+                        {/* Coluna de Access Scope */}
                         <div className="flex items-center gap-1.5 flex-wrap max-w-xs shrink-0">
                           {memberResps.slice(0, 2).map((r) => {
                             const resp = responsibilities.find((item) => item.id === r.responsibility_id)
                             return (
-                              <span
+                              <TagBadge
                                 key={r.id}
-                                className="inline-flex items-center text-[10px] font-mono px-2 py-0.5 rounded-md bg-muted/40 text-foreground border border-border/70 truncate max-w-[130px]"
+                                className="max-w-[130px] truncate font-mono"
                                 title={resp?.name}
                               >
                                 {resp?.name || `Resp #${r.responsibility_id}`}
-                              </span>
+                              </TagBadge>
                             )
                           })}
                           {memberResps.length > 2 && (
-                            <span className="inline-flex items-center text-[10px] font-mono px-1.5 py-0.5 rounded-md bg-muted/40 text-muted-foreground border border-border/70">
+                            <Badge variant="secondary" size="xs" className="font-mono tabular-nums">
                               +{memberResps.length - 2}
-                            </span>
+                            </Badge>
                           )}
                           {memberResps.length === 0 && (
                             <span className="text-[11px] text-muted-foreground">Sem responsabilidades</span>
@@ -1307,28 +1344,28 @@ export function OrganizationAccessSettings() {
             </CardContent>
           </Card>
 
-          <Card className="border-primary/25 bg-primary/[0.02]">
+          <Card className="rounded-xl border border-indigo-500/25 bg-indigo-500/[0.025] shadow-xs">
             <CardHeader className="pb-3">
               <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-start">
                 <div>
-                  <CardTitle className="flex items-center gap-2 text-base"><WandSparkles className="size-4 text-primary" /> Matriz operacional sugerida</CardTitle>
+                  <CardTitle className="flex items-center gap-2 text-base"><SlidersHorizontal className="size-4 text-indigo-600 dark:text-indigo-400" /> Matriz operacional sugerida</CardTitle>
                   <CardDescription className="mt-1">Confere os nomes retornados pelo sistema e aplica equipes, autoridade e responsabilidades em lote. A ação é aditiva e auditada: nada existente será removido.</CardDescription>
                 </div>
                 <Button type="button" size="sm" className="shrink-0 gap-1.5" onClick={handleApplyPeopleMatrix} disabled={!matrixReady || matrixApplyPending}>
-                  {matrixApplyPending ? <Loader2 className="size-3.5 animate-spin" /> : matrixReady ? <CheckCircle2 className="size-3.5" /> : <ShieldCheck className="size-3.5" />}
+                  {matrixApplyPending ? <Spinner size="sm" variant="current" /> : matrixReady ? <CheckCircle2 className="size-3.5" /> : <ShieldCheck className="size-3.5" />}
                   {matrixApplyPending ? 'Aplicando...' : 'Aplicar matriz'}
                 </Button>
               </div>
             </CardHeader>
             <CardContent className="space-y-2">
               {missingStandardTeams.length > 0 && (
-                <div className="mb-3 flex flex-col justify-between gap-3 rounded-lg border border-dashed border-primary/35 bg-primary/[0.04] p-3 sm:flex-row sm:items-center">
+                <div className="mb-3 flex flex-col justify-between gap-3 rounded-lg border border-dashed border-indigo-500/35 bg-indigo-500/[0.04] p-3 sm:flex-row sm:items-center">
                   <div>
                     <p className="text-xs font-semibold">Equipes padrão ainda não cadastradas</p>
                     <p className="mt-1 text-[11px] text-muted-foreground">A matriz precisa destas equipes para associar cada pessoa ao contexto correto: {missingStandardTeams.map((team) => team.name).join(' · ')}.</p>
                   </div>
                   <Button type="button" size="sm" variant="outline" className="shrink-0 gap-1.5" onClick={handleCreateStandardTeams} disabled={createTeam.isPending}>
-                    {createTeam.isPending ? <Loader2 className="size-3.5 animate-spin" /> : <Plus className="size-3.5" />}
+                    {createTeam.isPending ? <Spinner size="sm" variant="current" /> : <Plus className="size-3.5" />}
                     {createTeam.isPending ? 'Criando equipes...' : 'Criar equipes padrão'}
                   </Button>
                 </div>
@@ -1340,33 +1377,33 @@ export function OrganizationAccessSettings() {
                   ? row.teamMatches.map((team) => team.candidates.length === 1 ? `${team.candidates[0].name} · ${authorityLevelLabels[team.recommendation.authority]}` : `Equipe ${team.teamKey} pendente`).join(' · ')
                   : 'Somente leitura / sem equipe'
                 return (
-                  <div key={row.recommendation.id} className="flex flex-col gap-2 rounded-lg border border-border/70 bg-card p-3 text-xs sm:flex-row sm:items-center sm:justify-between">
+                  <div key={row.recommendation.id} className="flex flex-col gap-2 rounded-lg border border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-[#131316] p-3 text-xs sm:flex-row sm:items-center sm:justify-between">
                     <div className="min-w-0">
                       <div className="flex flex-wrap items-center gap-2"><p className="font-semibold">{row.recommendation.label}</p><Badge variant={rowReady ? 'secondary' : 'outline'} className="text-[10px]">{member ? 'Pessoa encontrada' : 'Revisar correspondência'}</Badge></div>
                       <p className="mt-1 truncate text-[11px] text-muted-foreground">{member ? `${member.full_name || member.email} · ` : ''}{teamSummary}</p>
                       <p className="mt-1 text-[11px] text-muted-foreground">{row.recommendation.note}</p>
                     </div>
                     <div className="shrink-0 text-left text-[11px] text-muted-foreground sm:text-right">
-                      <p>{row.responsibilityMatches.length} responsabilidade(s)</p>
-                      <p className={cn('mt-1 font-medium', rowReady ? 'text-emerald-700' : 'text-amber-700')}>{rowReady ? 'Pronto para aplicar' : 'Pendente'}</p>
+                      <p className="font-mono tabular-nums">{row.responsibilityMatches.length} responsabilidade(s)</p>
+                      <p className={cn('mt-1 font-medium', rowReady ? 'text-emerald-600 dark:text-emerald-400' : 'text-amber-600 dark:text-amber-400')}>{rowReady ? 'Pronto para aplicar' : 'Pendente'}</p>
                     </div>
                   </div>
                 )
               })}
               {!matrixReady && matrixMissingItems.length > 0 && (
-                <p className="pt-1 text-[11px] text-amber-700">Para liberar a aplicação, resolva: {matrixMissingItems.slice(0, 4).join(' · ')}{matrixMissingItems.length > 4 ? ` · +${matrixMissingItems.length - 4}` : ''}</p>
+                <p className="pt-1 text-[11px] text-amber-600 dark:text-amber-400">Para liberar a aplicação, resolva: {matrixMissingItems.slice(0, 4).join(' · ')}{matrixMissingItems.length > 4 ? ` · +${matrixMissingItems.length - 4}` : ''}</p>
               )}
               <p className="pt-1 text-[11px] text-muted-foreground">Bruno, Diretoria e os dois Rodrigos não aparecem como atribuições: continuam sem acesso operacional e não serão alterados por este botão.</p>
             </CardContent>
           </Card>
 
           {selectedMember && (
-            <Card className="overflow-hidden">
-              <CardHeader className="border-b border-border/70 bg-muted/15">
+            <Card className="overflow-hidden rounded-xl border border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-[#131316] shadow-xs">
+              <CardHeader className="border-b border-zinc-200/80 dark:border-zinc-800/80 bg-zinc-50/70 dark:bg-[#18181b]">
                 <div className="flex items-start justify-between gap-4">
                   <div className="flex items-center gap-3">
                     <div className="relative shrink-0">
-                      <div className="flex size-10 items-center justify-center rounded-full bg-muted border border-border text-xs font-mono font-bold text-foreground overflow-hidden">
+                      <div className="flex size-10 items-center justify-center rounded-full bg-zinc-100 dark:bg-[#18181b] border border-zinc-200/80 dark:border-zinc-800/80 text-xs font-mono font-bold text-foreground overflow-hidden">
                         {selectedMember.avatar_base64 ? (
                           <img
                             src={selectedMember.avatar_base64}
@@ -1379,7 +1416,7 @@ export function OrganizationAccessSettings() {
                       </div>
                       {isUserOnline(selectedMember.id) && (
                         <span
-                          className="absolute -bottom-0.5 -right-0.5 size-3 rounded-full bg-emerald-500 ring-2 ring-card"
+                          className="absolute -bottom-0.5 -right-0.5 size-3 rounded-full bg-emerald-500 ring-2 ring-white dark:ring-[#131316]"
                           title="Online agora"
                         />
                       )}
@@ -1393,24 +1430,77 @@ export function OrganizationAccessSettings() {
                 </div>
               </CardHeader>
               <CardContent className="space-y-5 p-4 sm:p-6">
-                <form onSubmit={handleAssignUserTeam} className="space-y-3 rounded-xl border border-border/70 bg-muted/10 p-4">
-                  <div className="flex items-center gap-2"><Users className="size-4 text-primary" /><p className="text-sm font-semibold">Equipes da pessoa</p><span className="text-[11px] text-muted-foreground">(contexto de visibilidade)</span></div>
+                <form onSubmit={handleAssignUserTeam} className="space-y-3 rounded-xl border border-zinc-200/80 dark:border-zinc-800/80 bg-zinc-50/70 dark:bg-[#18181b] p-4">
+                  <div className="flex items-center gap-2"><Users className="size-4 text-indigo-600 dark:text-indigo-400" /><p className="text-sm font-semibold">Equipes da pessoa</p><span className="text-[11px] text-muted-foreground">(contexto de visibilidade)</span></div>
                   <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,160px)_minmax(0,1fr)_auto] sm:items-end">
-                    <div className="space-y-2"><Label htmlFor="assignment-team">Equipe</Label><select id="assignment-team" value={teamAssignmentDraft.team_id} onChange={(event) => setTeamAssignmentDraft((draft) => ({ ...draft, team_id: event.target.value }))} className="flex h-8 w-full rounded-lg border border-border bg-card px-3 text-xs text-foreground outline-none focus-visible:ring-1 focus-visible:ring-ring/30"><option value="">Selecione uma equipe</option>{teams.map((team) => <option key={team.id} value={team.id}>{team.name}</option>)}</select></div>
-                    <div className="space-y-2"><Label htmlFor="assignment-team-authority">Função no time</Label><select id="assignment-team-authority" value={teamAssignmentDraft.authority_level} onChange={(event) => setTeamAssignmentDraft((draft) => ({ ...draft, authority_level: event.target.value as AuthorityLevel }))} className="flex h-8 w-full rounded-lg border border-border bg-card px-3 py-1.5 text-xs text-foreground outline-none focus-visible:ring-1 focus-visible:ring-ring/30">{Object.entries(authorityLevelLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></div>
+                    <div className="space-y-2">
+                      <Label htmlFor="assignment-team">Equipe</Label>
+                      <Select
+                        value={teamAssignmentDraft.team_id || '__none__'}
+                        onValueChange={(value) => setTeamAssignmentDraft((draft) => ({ ...draft, team_id: value === '__none__' ? '' : value }))}
+                      >
+                        <SelectTrigger id="assignment-team" className="h-8 w-full text-xs">
+                          <SelectValue placeholder="Selecione uma equipe" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="__none__" className="text-xs">Selecione uma equipe</SelectItem>
+                          {teams.map((team) => (
+                            <SelectItem key={team.id} value={String(team.id)} className="text-xs">
+                              {team.name}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </div>
+                    <div className="space-y-2">
+                      <Label htmlFor="assignment-team-authority">Função no time</Label>
+                      <Select
+                        value={teamAssignmentDraft.authority_level}
+                        onValueChange={(value) => setTeamAssignmentDraft((draft) => ({ ...draft, authority_level: value as AuthorityLevel }))}
+                      >
+                        <SelectTrigger id="assignment-team-authority" className="h-8 w-full text-xs">
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {Object.entries(authorityLevelLabels).map(([value, label]) => (
+                            <SelectItem key={value} value={value} className="text-xs">
+                              {label}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </div>
                     <div className="space-y-2"><Label htmlFor="assignment-team-reason">Observação (opcional)</Label><Input id="assignment-team-reason" value={teamAssignmentDraft.reason} onChange={(event) => setTeamAssignmentDraft((draft) => ({ ...draft, reason: event.target.value }))} placeholder="Ex.: cobertura de férias" className="h-8 text-xs" /></div>
                     <Button type="submit" size="sm" className="gap-1.5 h-8" disabled={assignUserTeam.isPending || !teamAssignmentDraft.team_id}><Plus className="size-3.5" /> Vincular</Button>
                   </div>
                   <div className="flex flex-wrap gap-1.5">
-                    {selectedMemberTeamsQuery.data?.map((membership) => <Badge key={membership.id} variant="secondary" className="gap-1.5">{teams.find((team) => team.id === membership.team_id)?.name || `Equipe #${membership.team_id}`} · {membership.authority_level ? authorityLevelLabels[membership.authority_level] : 'Execução'}<button type="button" className="rounded-full text-muted-foreground transition-colors hover:text-destructive" onClick={() => handleRemoveUserTeam(membership.team_id)} disabled={removeUserTeam.isPending} aria-label="Remover vínculo de equipe"><Trash2 className="size-3" /></button></Badge>)}
+                    {selectedMemberTeamsQuery.data?.map((membership) => <Badge key={membership.id} variant="secondary" className="gap-1.5">{teams.find((team) => team.id === membership.team_id)?.name || `Equipe #${membership.team_id}`} · {membership.authority_level ? authorityLevelLabels[membership.authority_level] : 'Execução'}<BareButton type="button" className="rounded-full text-muted-foreground transition-colors hover:text-rose-600 dark:hover:text-rose-400" onClick={() => handleRemoveUserTeam(membership.team_id)} disabled={removeUserTeam.isPending} aria-label="Remover vínculo de equipe"><Trash2 className="size-3" /></BareButton></Badge>)}
                     {!selectedMemberTeamsQuery.data?.length && <span className="text-[11px] text-muted-foreground">Nenhuma equipe vinculada pelo módulo novo.</span>}
                   </div>
                 </form>
 
-                <form onSubmit={handleAssignUserFunction} className="space-y-3 rounded-xl border border-border/70 bg-muted/10 p-4">
-                  <div className="flex items-center gap-2"><BriefcaseBusiness className="size-4 text-primary" /><p className="text-sm font-semibold">Funções profissionais da pessoa</p><span className="text-[11px] text-muted-foreground">(descritivas)</span></div>
+                <form onSubmit={handleAssignUserFunction} className="space-y-3 rounded-xl border border-zinc-200/80 dark:border-zinc-800/80 bg-zinc-50/70 dark:bg-[#18181b] p-4">
+                  <div className="flex items-center gap-2"><BriefcaseBusiness className="size-4 text-indigo-600 dark:text-indigo-400" /><p className="text-sm font-semibold">Funções profissionais da pessoa</p><span className="text-[11px] text-muted-foreground">(descritivas)</span></div>
                   <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)_auto] sm:items-end">
-                    <div className="space-y-2"><Label htmlFor="assignment-function">Função</Label><select id="assignment-function" value={functionAssignmentDraft.function_id} onChange={(event) => setFunctionAssignmentDraft((draft) => ({ ...draft, function_id: event.target.value }))} className="flex h-8 w-full rounded-lg border border-border bg-card px-3 text-xs text-foreground outline-none focus-visible:ring-1 focus-visible:ring-ring/30"><option value="">Selecione uma função</option>{functions.filter((item) => item.is_active).map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></div>
+                    <div className="space-y-2">
+                      <Label htmlFor="assignment-function">Função</Label>
+                      <Select
+                        value={functionAssignmentDraft.function_id || '__none__'}
+                        onValueChange={(value) => setFunctionAssignmentDraft((draft) => ({ ...draft, function_id: value === '__none__' ? '' : value }))}
+                      >
+                        <SelectTrigger id="assignment-function" className="h-8 w-full text-xs">
+                          <SelectValue placeholder="Selecione uma função" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="__none__" className="text-xs">Selecione uma função</SelectItem>
+                          {functions.filter((item) => item.is_active).map((item) => (
+                            <SelectItem key={item.id} value={String(item.id)} className="text-xs">
+                              {item.name}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </div>
                     <label className="flex h-8 items-center gap-2 text-xs"><Checkbox checked={functionAssignmentDraft.is_primary} onCheckedChange={(value) => setFunctionAssignmentDraft((draft) => ({ ...draft, is_primary: value === true }))} /> Principal</label>
                     <div className="space-y-2"><Label htmlFor="assignment-function-reason">Observação (opcional)</Label><Input id="assignment-function-reason" value={functionAssignmentDraft.reason} onChange={(event) => setFunctionAssignmentDraft((draft) => ({ ...draft, reason: event.target.value }))} placeholder="Ex.: atua também em operação" className="h-8 text-xs" /></div>
                     <Button type="submit" size="sm" className="gap-1.5 h-8" disabled={assignUserFunction.isPending || !functionAssignmentDraft.function_id}><Plus className="size-3.5" /> Vincular</Button>
@@ -1418,20 +1508,55 @@ export function OrganizationAccessSettings() {
                   <div className="flex flex-wrap gap-1.5">{selectedMemberFunctionsQuery.data?.map((assignment) => <Badge key={assignment.id} variant={assignment.is_primary ? 'secondary' : 'outline'}>{functions.find((item) => item.id === assignment.function_id)?.name || `Função #${assignment.function_id}`}{assignment.is_primary ? ' · principal' : ''}</Badge>)}{!selectedMemberFunctionsQuery.data?.length && <span className="text-[11px] text-muted-foreground">Nenhuma função profissional vinculada.</span>}</div>
                 </form>
 
-                <form onSubmit={handleAssignResponsibility} className="space-y-3 rounded-xl border border-border/70 bg-muted/10 p-4">
-                    <div className="flex items-center gap-2"><GitBranch className="size-4 text-primary" /><p className="text-sm font-semibold">Atribuir responsabilidade</p></div>
-                    <div className="space-y-2"><Label htmlFor="assignment-responsibility">Responsabilidade</Label><select id="assignment-responsibility" value={responsibilityAssignmentDraft.responsibility_id} onChange={(event) => setResponsibilityAssignmentDraft((draft) => ({ ...draft, responsibility_id: event.target.value }))} className="flex h-8 w-full rounded-lg border border-border bg-card px-3 text-xs text-foreground outline-none focus-visible:ring-1 focus-visible:ring-ring/30"><option value="">Selecione uma responsabilidade</option>{responsibilities.filter((item) => item.is_active).map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></div>
-                    <div className="grid gap-3 sm:grid-cols-2"><div className="space-y-2"><Label htmlFor="assignment-kind">Tipo</Label><select id="assignment-kind" value={responsibilityAssignmentDraft.assignment_kind} onChange={(event) => setResponsibilityAssignmentDraft((draft) => ({ ...draft, assignment_kind: event.target.value as 'permanent' | 'temporary' }))} className="flex h-8 w-full rounded-lg border border-border bg-card px-3 text-xs text-foreground outline-none focus-visible:ring-1 focus-visible:ring-ring/30"><option value="permanent">Permanente</option><option value="temporary">Temporária</option></select></div><div className="space-y-2"><Label htmlFor="assignment-responsibility-end">Fim (opcional)</Label><Input id="assignment-responsibility-end" type="datetime-local" value={responsibilityAssignmentDraft.ends_at} onChange={(event) => setResponsibilityAssignmentDraft((draft) => ({ ...draft, ends_at: event.target.value }))} className="h-8 text-xs" /></div></div>
+                <form onSubmit={handleAssignResponsibility} className="space-y-3 rounded-xl border border-zinc-200/80 dark:border-zinc-800/80 bg-zinc-50/70 dark:bg-[#18181b] p-4">
+                    <div className="flex items-center gap-2"><GitBranch className="size-4 text-indigo-600 dark:text-indigo-400" /><p className="text-sm font-semibold">Atribuir responsabilidade</p></div>
+                    <div className="space-y-2">
+                      <Label htmlFor="assignment-responsibility">Responsabilidade</Label>
+                      <Select
+                        value={responsibilityAssignmentDraft.responsibility_id || '__none__'}
+                        onValueChange={(value) => setResponsibilityAssignmentDraft((draft) => ({ ...draft, responsibility_id: value === '__none__' ? '' : value }))}
+                      >
+                        <SelectTrigger id="assignment-responsibility" className="h-8 w-full text-xs">
+                          <SelectValue placeholder="Selecione uma responsabilidade" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="__none__" className="text-xs">Selecione uma responsabilidade</SelectItem>
+                          {responsibilities.filter((item) => item.is_active).map((item) => (
+                            <SelectItem key={item.id} value={String(item.id)} className="text-xs">
+                              {item.name}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </div>
+                    <div className="grid gap-3 sm:grid-cols-2">
+                      <div className="space-y-2">
+                        <Label htmlFor="assignment-kind">Tipo</Label>
+                        <Select
+                          value={responsibilityAssignmentDraft.assignment_kind}
+                          onValueChange={(value) => setResponsibilityAssignmentDraft((draft) => ({ ...draft, assignment_kind: value as 'permanent' | 'temporary' }))}
+                        >
+                          <SelectTrigger id="assignment-kind" className="h-8 w-full text-xs">
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="permanent" className="text-xs">Permanente</SelectItem>
+                            <SelectItem value="temporary" className="text-xs">Temporária</SelectItem>
+                          </SelectContent>
+                        </Select>
+                      </div>
+                      <div className="space-y-2"><Label htmlFor="assignment-responsibility-end">Fim (opcional)</Label><Input id="assignment-responsibility-end" type="datetime-local" value={responsibilityAssignmentDraft.ends_at} onChange={(event) => setResponsibilityAssignmentDraft((draft) => ({ ...draft, ends_at: event.target.value }))} className="h-8 text-xs" /></div>
+                    </div>
                     <div className="space-y-2"><Label htmlFor="assignment-responsibility-start">Início (opcional)</Label><Input id="assignment-responsibility-start" type="datetime-local" value={responsibilityAssignmentDraft.starts_at} onChange={(event) => setResponsibilityAssignmentDraft((draft) => ({ ...draft, starts_at: event.target.value }))} /></div>
                     <div className="space-y-2"><Label htmlFor="assignment-responsibility-reason">Motivo (opcional)</Label><Input id="assignment-responsibility-reason" value={responsibilityAssignmentDraft.reason} onChange={(event) => setResponsibilityAssignmentDraft((draft) => ({ ...draft, reason: event.target.value }))} placeholder="Ex.: responsabilidade principal" /></div>
                     <Button type="submit" size="sm" className="w-full gap-1.5" disabled={assignResponsibility.isPending || !responsibilityAssignmentDraft.responsibility_id}><Plus className="size-3.5" /> Atribuir responsabilidade</Button>
                 </form>
 
-                <div className="rounded-xl border border-border/70 bg-muted/15 p-4">
-                  <div className="mb-3 flex items-center justify-between gap-3"><div><p className="text-sm font-semibold">Acesso efetivo agora</p><p className="text-[11px] text-muted-foreground">Calculado pelo backend a partir dos vínculos ativos.</p></div><Button type="button" variant="ghost" size="sm" className="gap-1.5" onClick={() => selectedMemberAccessQuery.refetch()} disabled={selectedMemberAccessQuery.isFetching}><RefreshCcw className={cn('size-3.5', selectedMemberAccessQuery.isFetching && 'animate-spin')} /> Atualizar</Button></div>
-                  {selectedMemberAccessQuery.isLoading ? <div className="flex items-center gap-2 text-xs text-muted-foreground"><Loader2 className="size-3.5 animate-spin" /> Calculando...</div> : selectedMemberAccessQuery.isError ? <p className="text-xs text-amber-700">Não foi possível calcular o acesso desta pessoa.</p> : <>
+                <div className="card-surface-elevated rounded-xl border border-zinc-200/80 dark:border-zinc-800/80 bg-zinc-50/70 dark:bg-[#18181b] p-4">
+                  <div className="mb-3 flex items-center justify-between gap-3"><div><p className="text-sm font-semibold">Acesso efetivo agora</p><p className="text-[11px] text-muted-foreground">Calculado pelo backend a partir dos vínculos ativos.</p></div><Button type="button" variant="ghost" size="sm" className="gap-1.5" onClick={() => selectedMemberAccessQuery.refetch()} disabled={selectedMemberAccessQuery.isFetching}>{selectedMemberAccessQuery.isFetching ? <Spinner size="sm" variant="current" /> : <RefreshCcw className="size-3.5" />} Atualizar</Button></div>
+                  {selectedMemberAccessQuery.isLoading ? <div className="flex items-center gap-2 text-xs text-muted-foreground"><Spinner size="sm" variant="muted" /> Calculando...</div> : selectedMemberAccessQuery.isError ? <p className="text-xs text-amber-600 dark:text-amber-400">Não foi possível calcular o acesso desta pessoa.</p> : <>
                     <div className="flex flex-wrap gap-1.5">{Array.from(new Set(selectedMemberAccessQuery.data?.capabilities || [])).map((capability) => <Badge key={capability} variant="secondary" className="text-[10px]">{capabilityDisplayName(capability)}</Badge>)}{!selectedMemberAccessQuery.data?.capabilities.length && <span className="text-xs text-muted-foreground">Nenhuma capacidade nova atribuída.</span>}</div>
-                    {!!selectedMemberAccessQuery.data?.grants.length && <div className="mt-4 grid gap-2 sm:grid-cols-2">{selectedMemberAccessQuery.data.grants.map((grant, index) => <div key={`${grant.capability}-${grant.source_type}-${grant.source_id || index}`} className="flex items-start gap-2 rounded-lg border border-border/60 bg-card p-2.5 text-[11px]"><Eye className="mt-0.5 size-3.5 shrink-0 text-muted-foreground" /><span><span className="block font-semibold">{capabilityDisplayName(grant.capability)}</span><span className="text-muted-foreground">{grantSourceLabel(grant.source_type, grant.source_name)}</span></span></div>)}</div>}
+                    {!!selectedMemberAccessQuery.data?.grants.length && <div className="mt-4 grid gap-2 sm:grid-cols-2">{selectedMemberAccessQuery.data.grants.map((grant, index) => <div key={`${grant.capability}-${grant.source_type}-${grant.source_id || index}`} className="flex items-start gap-2 rounded-lg border border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-[#131316] p-2.5 text-[11px]"><Eye className="mt-0.5 size-3.5 shrink-0 text-muted-foreground" /><span><span className="block font-semibold">{capabilityDisplayName(grant.capability)}</span><span className="text-muted-foreground">{grantSourceLabel(grant.source_type, grant.source_name)}</span></span></div>)}</div>}
                   </>}
                 </div>
               </CardContent>
@@ -1449,15 +1574,14 @@ export function OrganizationAccessSettings() {
               </p>
             </div>
             <div className="flex items-center gap-2">
-              <div className="relative w-full sm:w-56 shrink-0">
-                <Search className="w-3.5 h-3.5 absolute left-2.5 top-1/2 -translate-y-1/2 text-muted-foreground/60" />
-                <Input
-                  value={teamFilter}
-                  onChange={(e) => setTeamFilter(e.target.value)}
-                  placeholder="Buscar equipe..."
-                  className="h-8 pl-8 text-xs bg-muted/20 border-border/80"
-                />
-              </div>
+              <SearchInput
+                value={teamFilter}
+                onChange={(e) => setTeamFilter(e.target.value)}
+                onClear={() => setTeamFilter('')}
+                placeholder="Buscar equipe..."
+                size="sm"
+                wrapperClassName="w-full sm:w-56 shrink-0"
+              />
               <Button
                 type="button"
                 size="sm"
@@ -1487,7 +1611,7 @@ export function OrganizationAccessSettings() {
                 return (
                   <Card
                     key={team.id}
-                    className="rounded-xl border border-border bg-card hover:border-foreground/30 transition-all p-5 space-y-4"
+                    className="rounded-xl border border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-[#131316] shadow-xs hover:border-zinc-300 dark:hover:border-zinc-700 transition-colors p-5 space-y-4"
                   >
                     <div className="flex items-start justify-between gap-3">
                       <div className="space-y-1">
@@ -1496,18 +1620,16 @@ export function OrganizationAccessSettings() {
                           {team.description || 'Equipe operacional e gestão de fluxos no Pareto ERP.'}
                         </p>
                       </div>
-                      <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-medium bg-emerald-500/10 text-emerald-600 border border-emerald-500/20 shrink-0">
-                        Ativo
-                      </span>
+                      <StatusBadge status="active" className="shrink-0">Ativo</StatusBadge>
                     </div>
 
-                    <div className="grid grid-cols-2 gap-3 pt-3 border-t border-border/60 text-xs">
+                    <div className="grid grid-cols-2 gap-3 pt-3 border-t border-zinc-200/80 dark:border-zinc-800/80 text-xs">
                       <div>
-                        <span className="text-[10px] font-mono text-muted-foreground uppercase block">
+                        <span className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400 block">
                           Liderança
                         </span>
                         <div className="flex items-center gap-1.5 mt-1 truncate">
-                          <div className="size-4 rounded-full bg-muted text-[9px] font-mono font-bold flex items-center justify-center shrink-0 border border-border overflow-hidden">
+                          <div className="size-4 rounded-full bg-zinc-100 dark:bg-[#18181b] text-[9px] font-mono font-bold flex items-center justify-center shrink-0 border border-zinc-200/80 dark:border-zinc-800/80 overflow-hidden">
                             {leader?.avatar_base64 ? (
                               <img
                                 src={leader.avatar_base64}
@@ -1527,7 +1649,7 @@ export function OrganizationAccessSettings() {
                       </div>
 
                       <div>
-                        <span className="text-[10px] font-mono text-muted-foreground uppercase block">
+                        <span className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400 block">
                           Integrantes
                         </span>
                         <div className="flex items-center gap-1 mt-1">
@@ -1535,7 +1657,7 @@ export function OrganizationAccessSettings() {
                             {teamMembers.slice(0, 3).map((tm, idx) => (
                               <div
                                 key={idx}
-                                className="inline-block size-5 rounded-full ring-1 ring-background bg-muted text-[9px] font-mono font-bold flex items-center justify-center text-foreground overflow-hidden"
+                                className="inline-block size-5 rounded-full ring-1 ring-white dark:ring-[#131316] bg-zinc-100 dark:bg-[#18181b] text-[9px] font-mono font-bold flex items-center justify-center text-foreground overflow-hidden"
                                 title={tm?.full_name ? tm.full_name : undefined}
                               >
                                 {tm?.avatar_base64 ? (
@@ -1551,11 +1673,11 @@ export function OrganizationAccessSettings() {
                             ))}
                           </div>
                           {teamMembers.length > 3 && (
-                            <span className="text-[10px] font-mono font-medium text-muted-foreground">
+                            <span className="text-[10px] font-mono tabular-nums font-medium text-muted-foreground">
                               +{teamMembers.length - 3}
                             </span>
                           )}
-                          <span className="text-[11px] text-muted-foreground ml-1">
+                          <span className="text-[11px] font-mono tabular-nums text-muted-foreground ml-1">
                             ({teamMembers.length})
                           </span>
                         </div>
@@ -1565,7 +1687,7 @@ export function OrganizationAccessSettings() {
                 )
               })}
             {teams.length === 0 && (
-              <div className="col-span-2 p-8 text-center text-xs text-muted-foreground border border-dashed border-border rounded-xl">
+              <div className="card-surface-elevated col-span-2 p-8 text-center text-xs text-muted-foreground border border-dashed border-zinc-200/80 dark:border-zinc-800/80 rounded-xl bg-zinc-50/70 dark:bg-[#18181b]">
                 Nenhuma equipe cadastrada ainda. Clique em &quot;Criar Equipe&quot; para começar.
               </div>
             )}
@@ -1575,14 +1697,14 @@ export function OrganizationAccessSettings() {
         <TabsContent value="functions" className="space-y-4">
           <div className="flex items-center justify-between gap-3">
             <div>
-              <h2 className="text-base font-bold">Funções profissionais</h2>
+              <h2 className="text-base font-semibold tracking-tight text-foreground">Funções profissionais</h2>
               <p className="text-xs text-muted-foreground">Contexto organizacional; função não concede acesso sozinha.</p>
             </div>
             <Button size="sm" className="gap-1.5" onClick={() => setFunctionFormOpen((open) => !open)}><Plus className="size-3.5" /> Nova função</Button>
           </div>
 
           {functionFormOpen && (
-            <Card>
+            <Card className="rounded-xl border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-[#131316] shadow-xs">
               <CardHeader><CardTitle className="text-sm">Criar função</CardTitle><CardDescription>Informe como essa atuação é conhecida na empresa. O identificador técnico é gerado automaticamente.</CardDescription></CardHeader>
               <CardContent>
                 <form onSubmit={handleCreateFunction} className="space-y-4">
@@ -1601,16 +1723,16 @@ export function OrganizationAccessSettings() {
               const assignedMembers = members.filter((m) => assignedUserIds.includes(m.id))
 
               return (
-                <Card key={item.id} className={cn(!item.is_active && 'opacity-60')}>
+                <Card key={item.id} className={cn('rounded-xl border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-[#131316] shadow-xs', !item.is_active && 'opacity-60')}>
                   <CardContent className="p-4 space-y-2.5">
                     <div className="flex items-center justify-between gap-3">
-                      <p className="font-semibold">{item.name}</p>
+                      <p className="font-semibold text-foreground">{item.name}</p>
                       <Badge variant={item.is_active ? 'secondary' : 'outline'}>{item.is_active ? 'Ativa' : 'Inativa'}</Badge>
                     </div>
-                    <div className="flex flex-wrap items-center gap-1.5 pt-2 border-t border-border/50 text-[11px]">
-                      <span className="text-muted-foreground mr-1">Colaboradores ({assignedMembers.length}):</span>
+                    <div className="flex flex-wrap items-center gap-1.5 pt-2 border-t border-zinc-200/80 dark:border-zinc-800/80 text-[11px]">
+                      <span className="text-muted-foreground mr-1 font-mono tabular-nums">Colaboradores ({assignedMembers.length}):</span>
                       {assignedMembers.map((m) => (
-                        <Badge key={m.id} variant="secondary" className="text-[10px] font-normal py-0 px-1.5 h-4.5">
+                        <Badge key={m.id} variant="secondary" className="text-[10px] font-normal py-0 px-1.5 h-5">
                           {m.full_name || m.email}
                         </Badge>
                       ))}
@@ -1622,32 +1744,38 @@ export function OrganizationAccessSettings() {
                 </Card>
               )
             })}
-            {functions.length === 0 && <Card className="md:col-span-2"><CardContent className="p-8 text-center text-xs text-muted-foreground">Nenhuma função criada ainda.</CardContent></Card>}
+            {functions.length === 0 && (
+              <Card className="md:col-span-2 rounded-xl border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-[#131316] shadow-xs">
+                <CardContent className="p-8 text-center text-xs text-muted-foreground">Nenhuma função criada ainda.</CardContent>
+              </Card>
+            )}
           </div>
         </TabsContent>
 
         <TabsContent value="responsibilities" className="space-y-4">
           <div className="flex items-center justify-between gap-3">
-            <div><h2 className="text-base font-bold">Responsabilidades redistribuíveis</h2><p className="text-xs text-muted-foreground">A unidade que pode ser compartilhada ou coberta durante ausências.</p></div>
+            <div><h2 className="text-base font-semibold tracking-tight text-foreground">Responsabilidades redistribuíveis</h2><p className="text-xs text-muted-foreground">A unidade que pode ser compartilhada ou coberta durante ausências.</p></div>
             <Button size="sm" className="gap-1.5" onClick={() => setResponsibilityFormOpen((open) => !open)}><Plus className="size-3.5" /> Nova responsabilidade</Button>
           </div>
 
-          <Card className="border-primary/25 bg-primary/[0.02]">
+          <Card className="rounded-xl border-indigo-500/25 bg-indigo-500/[0.025] shadow-xs">
             <CardContent className="flex flex-col gap-4 p-4 sm:flex-row sm:items-center sm:justify-between">
               <div className="flex min-w-0 items-start gap-3">
-                <div className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary"><WandSparkles className="size-4" /></div>
+                <div className="flex size-9 shrink-0 items-center justify-center rounded-lg border border-indigo-500/20 bg-indigo-500/10 text-indigo-600 dark:text-indigo-400">
+                  <SlidersHorizontal className="size-4" />
+                </div>
                 <div>
-                  <p className="text-sm font-semibold">Configuração rápida recomendada</p>
+                  <p className="text-sm font-semibold text-foreground">Configuração rápida recomendada</p>
                   <p className="mt-1 max-w-2xl text-[11px] text-muted-foreground">
                     Cria o catálogo operacional com as ações que o Pareto já protege hoje. Funções de supervisão, gerência e diretoria continuam concedendo seus poderes automaticamente pelo time.
                   </p>
                   <div className="mt-2 flex flex-wrap gap-1.5">
-                    <Badge variant="secondary">{availableResponsibilityPresets.length} modelos reais</Badge>
-                    <Badge variant={missingResponsibilityPresets.length ? 'outline' : 'secondary'}>{missingResponsibilityPresets.length ? `${missingResponsibilityPresets.length} pendentes` : 'Catálogo completo'}</Badge>
+                    <Badge variant="secondary" className="font-mono tabular-nums">{availableResponsibilityPresets.length} modelos reais</Badge>
+                    <Badge variant={missingResponsibilityPresets.length ? 'outline' : 'secondary'} className="font-mono tabular-nums">{missingResponsibilityPresets.length ? `${missingResponsibilityPresets.length} pendentes` : 'Catálogo completo'}</Badge>
                   </div>
                   {missingResponsibilityPresets.length > 0 && (
                     <details className="mt-2 text-[11px]">
-                      <summary className="cursor-pointer font-medium text-primary">Ver o que será criado</summary>
+                      <summary className="cursor-pointer font-medium text-indigo-600 dark:text-indigo-400">Ver o que será criado</summary>
                       <div className="mt-2 flex flex-wrap gap-1.5">
                         {missingResponsibilityPresets.map((preset) => <Badge key={preset.id} variant="outline" className="font-normal">{preset.name}</Badge>)}
                       </div>
@@ -1662,14 +1790,14 @@ export function OrganizationAccessSettings() {
                 onClick={handleCreateRecommendedCatalog}
                 disabled={recommendedCatalogPending || createResponsibility.isPending || missingResponsibilityPresets.length === 0}
               >
-                {recommendedCatalogPending ? <Loader2 className="size-3.5 animate-spin" /> : missingResponsibilityPresets.length ? <WandSparkles className="size-3.5" /> : <CheckCircle2 className="size-3.5" />}
+                {recommendedCatalogPending ? <Spinner size="sm" variant="current" /> : missingResponsibilityPresets.length ? <SlidersHorizontal className="size-3.5" /> : <CheckCircle2 className="size-3.5" />}
                 {missingResponsibilityPresets.length ? 'Criar catálogo recomendado' : 'Catálogo pronto'}
               </Button>
             </CardContent>
           </Card>
 
           {responsibilityFormOpen && (
-            <Card>
+            <Card className="rounded-xl border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-[#131316] shadow-xs">
               <CardHeader><CardTitle className="text-sm">Criar responsabilidade</CardTitle><CardDescription>Defina a atividade e associe somente as capacidades necessárias para executá-la. O identificador técnico é gerado automaticamente.</CardDescription></CardHeader>
               <CardContent>
                 <form onSubmit={handleCreateResponsibility} className="space-y-5">
@@ -1687,7 +1815,23 @@ export function OrganizationAccessSettings() {
                   />
                   <div className="grid gap-4 sm:grid-cols-2">
                     <div className="space-y-2"><Label htmlFor="responsibility-name">Nome</Label><Input id="responsibility-name" value={responsibilityDraft.name} onChange={(event) => { setSelectedResponsibilityPresetId(undefined); setResponsibilityDraft((draft) => ({ ...draft, name: event.target.value })) }} placeholder="Ex.: Gerar etiquetas" /></div>
-                    <div className="space-y-2"><Label htmlFor="responsibility-function">Função relacionada</Label><select id="responsibility-function" value={responsibilityDraft.function_id} onChange={(event) => setResponsibilityDraft((draft) => ({ ...draft, function_id: event.target.value }))} className="flex h-8 w-full rounded-lg border border-border bg-card px-3 text-xs text-foreground outline-none focus-visible:ring-1 focus-visible:ring-ring/30"><option value="">Nenhuma</option>{functions.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></div>
+                    <div className="space-y-2">
+                      <Label htmlFor="responsibility-function">Função relacionada</Label>
+                      <Select
+                        value={responsibilityDraft.function_id || '__none__'}
+                        onValueChange={(value) => setResponsibilityDraft((draft) => ({ ...draft, function_id: value === '__none__' ? '' : value }))}
+                      >
+                        <SelectTrigger id="responsibility-function" className="h-8 w-full text-xs">
+                          <SelectValue placeholder="Nenhuma" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="__none__">Nenhuma</SelectItem>
+                          {functions.map((item) => (
+                            <SelectItem key={item.id} value={String(item.id)}>{item.name}</SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </div>
                   </div>
                   <CapabilitySelector capabilities={capabilities} selected={responsibilityDraft.capability_ids} onChange={(capability_ids) => { setSelectedResponsibilityPresetId(undefined); setResponsibilityDraft((draft) => ({ ...draft, capability_ids })) }} />
                   <FormActions onCancel={() => { setResponsibilityFormOpen(false); setSelectedResponsibilityPresetId(undefined) }} pending={createResponsibility.isPending} />
@@ -1704,16 +1848,16 @@ export function OrganizationAccessSettings() {
               const assignedMembers = members.filter((m) => assignedUserIds.includes(m.id))
 
               return (
-                <Card key={item.id} className={cn(!item.is_active && 'opacity-60')}>
+                <Card key={item.id} className={cn('rounded-xl border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-[#131316] shadow-xs', !item.is_active && 'opacity-60')}>
                   <CardContent className="p-4 space-y-2.5">
                     <div className="flex items-center justify-between gap-3">
-                      <p className="font-semibold">{item.name}</p>
-                      <Badge variant="secondary">{item.capability_ids.length} permissões</Badge>
+                      <p className="font-semibold text-foreground">{item.name}</p>
+                      <Badge variant="secondary" className="font-mono tabular-nums">{item.capability_ids.length} permissões</Badge>
                     </div>
-                    <div className="flex flex-wrap items-center gap-1.5 pt-2 border-t border-border/50 text-[11px]">
-                      <span className="text-muted-foreground mr-1">Atribuída a ({assignedMembers.length}):</span>
+                    <div className="flex flex-wrap items-center gap-1.5 pt-2 border-t border-zinc-200/80 dark:border-zinc-800/80 text-[11px]">
+                      <span className="text-muted-foreground mr-1 font-mono tabular-nums">Atribuída a ({assignedMembers.length}):</span>
                       {assignedMembers.map((m) => (
-                        <Badge key={m.id} variant="outline" className="text-[10px] font-normal py-0 px-1.5 h-4.5 bg-muted/30">
+                        <Badge key={m.id} variant="outline" className="text-[10px] font-normal py-0 px-1.5 h-5 bg-zinc-50/70 dark:bg-[#18181b]">
                           {m.full_name || m.email}
                         </Badge>
                       ))}
@@ -1734,62 +1878,170 @@ export function OrganizationAccessSettings() {
                 </Card>
               )
             })}
-            {responsibilities.length === 0 && <Card className="md:col-span-2"><CardContent className="p-8 text-center text-xs text-muted-foreground">Nenhuma responsabilidade criada ainda.</CardContent></Card>}
+            {responsibilities.length === 0 && (
+              <Card className="md:col-span-2 rounded-xl border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-[#131316] shadow-xs">
+                <CardContent className="p-8 text-center text-xs text-muted-foreground">Nenhuma responsabilidade criada ainda.</CardContent>
+              </Card>
+            )}
           </div>
         </TabsContent>
 
         <TabsContent value="coverage" className="space-y-4">
-          <Card>
+          <Card className="rounded-xl border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-[#131316] shadow-xs">
             <CardHeader>
               <div className="flex items-start justify-between gap-4">
-                <div><CardTitle className="flex items-center gap-2 text-base"><Clock3 className="size-4 text-primary" /> Coberturas temporárias</CardTitle><CardDescription className="mt-1">Monte uma prévia de distribuição para férias, afastamentos ou picos e só ative depois da revisão.</CardDescription></div>
+                <div>
+                  <CardTitle className="flex items-center gap-2 text-base">
+                    <Clock3 className="size-4 text-indigo-600 dark:text-indigo-400" />
+                    Coberturas temporárias
+                  </CardTitle>
+                  <CardDescription className="mt-1">Monte uma prévia de distribuição para férias, afastamentos ou picos e só ative depois da revisão.</CardDescription>
+                </div>
                 <Badge variant="secondary" className="hidden gap-1 text-[10px] sm:inline-flex"><CalendarDays className="size-3" /> Expira automaticamente</Badge>
               </div>
             </CardHeader>
             <CardContent>
               <form onSubmit={handleCreateCoverage} className="space-y-5">
                 <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-                  <div className="space-y-2 lg:col-span-2"><Label htmlFor="coverage-absent">Pessoa ausente</Label><select id="coverage-absent" value={coverageDraft.absent_user_id} onChange={(event) => setCoverageDraft((draft) => ({ ...draft, absent_user_id: event.target.value }))} className="flex h-8 w-full rounded-lg border border-border bg-card px-3 text-xs text-foreground outline-none focus-visible:ring-1 focus-visible:ring-ring/30"><option value="">Selecione uma pessoa</option>{members.map((member) => <option key={member.id} value={member.id}>{member.full_name || member.email}</option>)}</select></div>
-                  <div className="space-y-2"><Label htmlFor="coverage-start">Início</Label><Input id="coverage-start" type="datetime-local" value={coverageDraft.starts_at} onChange={(event) => setCoverageDraft((draft) => ({ ...draft, starts_at: event.target.value }))} required className="h-8 text-xs" /></div>
-                  <div className="space-y-2"><Label htmlFor="coverage-end">Fim</Label><Input id="coverage-end" type="datetime-local" value={coverageDraft.ends_at} onChange={(event) => setCoverageDraft((draft) => ({ ...draft, ends_at: event.target.value }))} required className="h-8 text-xs" /></div>
+                  <div className="space-y-2 lg:col-span-2">
+                    <Label htmlFor="coverage-absent">Pessoa ausente</Label>
+                    <Select
+                      value={coverageDraft.absent_user_id || '__none__'}
+                      onValueChange={(value) => setCoverageDraft((draft) => ({ ...draft, absent_user_id: value === '__none__' ? '' : value }))}
+                    >
+                      <SelectTrigger id="coverage-absent" className="h-8 w-full text-xs">
+                        <SelectValue placeholder="Selecione uma pessoa" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="__none__">Selecione uma pessoa</SelectItem>
+                        {members.map((member) => (
+                          <SelectItem key={member.id} value={member.id}>{member.full_name || member.email}</SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <div className="space-y-2"><Label htmlFor="coverage-start">Início</Label><Input id="coverage-start" type="datetime-local" value={coverageDraft.starts_at} onChange={(event) => setCoverageDraft((draft) => ({ ...draft, starts_at: event.target.value }))} required className="h-8 text-xs font-mono tabular-nums" /></div>
+                  <div className="space-y-2"><Label htmlFor="coverage-end">Fim</Label><Input id="coverage-end" type="datetime-local" value={coverageDraft.ends_at} onChange={(event) => setCoverageDraft((draft) => ({ ...draft, ends_at: event.target.value }))} required className="h-8 text-xs font-mono tabular-nums" /></div>
                 </div>
                 <div className="space-y-2"><Label htmlFor="coverage-reason">Motivo (opcional)</Label><Input id="coverage-reason" value={coverageDraft.reason} onChange={(event) => setCoverageDraft((draft) => ({ ...draft, reason: event.target.value }))} placeholder="Ex.: férias do responsável por etiquetas" className="h-8 text-xs" /></div>
 
-                <div className="space-y-3 rounded-xl border border-border/70 bg-muted/10 p-4">
-                  <div className="flex flex-col justify-between gap-2 sm:flex-row sm:items-center"><div><p className="text-sm font-semibold">Distribuição de responsabilidades</p><p className="text-[11px] text-muted-foreground">Uma responsabilidade pode ser compartilhada entre várias pessoas.</p></div><Button type="button" variant="outline" size="sm" className="gap-1.5 h-8" onClick={addCoverageAssignment}><Plus className="size-3.5" /> Adicionar linha</Button></div>
+                <div className="card-surface-elevated space-y-3 rounded-xl border border-zinc-200/80 dark:border-zinc-800/80 bg-zinc-50/70 dark:bg-[#18181b] p-4">
+                  <div className="flex flex-col justify-between gap-2 sm:flex-row sm:items-center"><div><p className="text-sm font-semibold text-foreground">Distribuição de responsabilidades</p><p className="text-[11px] text-muted-foreground">Uma responsabilidade pode ser compartilhada entre várias pessoas.</p></div><Button type="button" variant="outline" size="sm" className="gap-1.5 h-8" onClick={addCoverageAssignment}><Plus className="size-3.5" /> Adicionar linha</Button></div>
                   {coverageDraft.assignments.map((assignment, index) => (
-                    <div key={`${index}-${assignment.responsibility_id}`} className="grid gap-3 rounded-lg border border-border/60 bg-card p-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_150px_auto] sm:items-end">
-                      <div className="space-y-2"><Label htmlFor={`coverage-responsibility-${index}`}>Responsabilidade</Label><select id={`coverage-responsibility-${index}`} value={assignment.responsibility_id} onChange={(event) => updateCoverageAssignment(index, { responsibility_id: event.target.value })} className="flex h-8 w-full rounded-lg border border-border bg-card px-3 text-xs text-foreground outline-none focus-visible:ring-1 focus-visible:ring-ring/30"><option value="">Selecione</option>{responsibilities.filter((item) => item.is_active).map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></div>
-                      <div className="space-y-2"><Label htmlFor={`coverage-target-${index}`}>Cobertura</Label><select id={`coverage-target-${index}`} value={assignment.target_user_id} onChange={(event) => updateCoverageAssignment(index, { target_user_id: event.target.value })} className="flex h-8 w-full rounded-lg border border-border bg-card px-3 text-xs text-foreground outline-none focus-visible:ring-1 focus-visible:ring-ring/30"><option value="">Selecione</option>{members.filter((member) => member.id !== coverageDraft.absent_user_id).map((member) => <option key={member.id} value={member.id}>{member.full_name || member.email}</option>)}</select></div>
-                      <div className="space-y-2"><Label htmlFor={`coverage-mode-${index}`}>Modo</Label><select id={`coverage-mode-${index}`} value={assignment.mode} onChange={(event) => updateCoverageAssignment(index, { mode: event.target.value as CoverageDraftAssignment['mode'] })} className="flex h-8 w-full rounded-lg border border-border bg-card px-3 text-xs text-foreground outline-none focus-visible:ring-1 focus-visible:ring-ring/30"><option value="share">Compartilhar</option><option value="replace">Substituir</option><option value="read_only">Somente ler</option></select></div>
-                      <Button type="button" variant="ghost" size="icon" className="size-8 text-muted-foreground hover:text-destructive" onClick={() => removeCoverageAssignment(index)} aria-label="Remover linha"><X className="size-4" /></Button>
+                    <div key={`${index}-${assignment.responsibility_id}`} className="grid gap-3 rounded-lg border border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-[#131316] p-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_150px_auto] sm:items-end">
+                      <div className="space-y-2">
+                        <Label htmlFor={`coverage-responsibility-${index}`}>Responsabilidade</Label>
+                        <Select
+                          value={assignment.responsibility_id || '__none__'}
+                          onValueChange={(value) => updateCoverageAssignment(index, { responsibility_id: value === '__none__' ? '' : value })}
+                        >
+                          <SelectTrigger id={`coverage-responsibility-${index}`} className="h-8 w-full text-xs">
+                            <SelectValue placeholder="Selecione" />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="__none__">Selecione</SelectItem>
+                            {responsibilities.filter((item) => item.is_active).map((item) => (
+                              <SelectItem key={item.id} value={String(item.id)}>{item.name}</SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                      </div>
+                      <div className="space-y-2">
+                        <Label htmlFor={`coverage-target-${index}`}>Cobertura</Label>
+                        <Select
+                          value={assignment.target_user_id || '__none__'}
+                          onValueChange={(value) => updateCoverageAssignment(index, { target_user_id: value === '__none__' ? '' : value })}
+                        >
+                          <SelectTrigger id={`coverage-target-${index}`} className="h-8 w-full text-xs">
+                            <SelectValue placeholder="Selecione" />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="__none__">Selecione</SelectItem>
+                            {members.filter((member) => member.id !== coverageDraft.absent_user_id).map((member) => (
+                              <SelectItem key={member.id} value={member.id}>{member.full_name || member.email}</SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                      </div>
+                      <div className="space-y-2">
+                        <Label htmlFor={`coverage-mode-${index}`}>Modo</Label>
+                        <Select
+                          value={assignment.mode}
+                          onValueChange={(value) => updateCoverageAssignment(index, { mode: value as CoverageDraftAssignment['mode'] })}
+                        >
+                          <SelectTrigger id={`coverage-mode-${index}`} className="h-8 w-full text-xs">
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="share">Compartilhar</SelectItem>
+                            <SelectItem value="replace">Substituir</SelectItem>
+                            <SelectItem value="read_only">Somente ler</SelectItem>
+                          </SelectContent>
+                        </Select>
+                      </div>
+                      <Button type="button" variant="ghost" size="icon" className="size-8 text-muted-foreground hover:text-rose-600 dark:hover:text-rose-400" onClick={() => removeCoverageAssignment(index)} aria-label="Remover linha"><X className="size-4" /></Button>
                     </div>
                   ))}
-                  {!coverageDraft.assignments.length && <div className="rounded-lg border border-dashed border-border p-5 text-center text-xs text-muted-foreground">Adicione pelo menos uma responsabilidade para gerar a prévia.</div>}
+                  {!coverageDraft.assignments.length && <div className="rounded-lg border border-dashed border-zinc-200/80 dark:border-zinc-800/80 p-5 text-center text-xs text-muted-foreground">Adicione pelo menos uma responsabilidade para gerar a prévia.</div>}
                 </div>
 
-                <div className="flex flex-col justify-end gap-2 sm:flex-row"><Button type="submit" className="gap-1.5" disabled={createCoverage.isPending || !coverageDraft.absent_user_id || !coverageDraft.assignments.length}>{createCoverage.isPending ? <Loader2 className="size-3.5 animate-spin" /> : <CheckCircle2 className="size-3.5" />} Criar prévia</Button></div>
+                <div className="flex flex-col justify-end gap-2 sm:flex-row"><Button type="submit" className="gap-1.5" disabled={createCoverage.isPending || !coverageDraft.absent_user_id || !coverageDraft.assignments.length}>{createCoverage.isPending ? <Spinner size="sm" variant="current" /> : <CheckCircle2 className="size-3.5" />} Criar prévia</Button></div>
               </form>
             </CardContent>
           </Card>
 
           {lastCoverage && (
-            <Card className="border-primary/30 bg-primary/[0.02]">
-              <CardHeader><CardTitle className="flex items-center gap-2 text-base"><ShieldCheck className="size-4 text-primary" /> Prévia pronta para revisão</CardTitle><CardDescription>Plano #{lastCoverage.id} · {formatDate(lastCoverage.starts_at)} até {formatDate(lastCoverage.ends_at)} · {lastCoverage.assignments.length} distribuição(ões)</CardDescription></CardHeader>
-              <CardContent className="space-y-3"><div className="space-y-2">{lastCoverage.assignments.map((assignment, index) => <div key={`${assignment.responsibility_id}-${assignment.target_user_id}-${index}`} className="flex flex-col gap-1 rounded-lg border border-border/60 bg-card p-3 text-xs sm:flex-row sm:items-center sm:justify-between"><span className="font-medium">{responsibilities.find((item) => item.id === assignment.responsibility_id)?.name || `Responsabilidade #${assignment.responsibility_id}`}</span><span className="text-muted-foreground">→ {members.find((member) => member.id === assignment.target_user_id)?.full_name || assignment.target_user_id} · {assignment.mode === 'share' ? 'Compartilhar' : assignment.mode === 'replace' ? 'Substituir' : 'Somente ler'}</span></div>)}</div><div className="flex flex-col justify-between gap-3 border-t border-border/70 pt-3 sm:flex-row sm:items-center"><span className="text-xs text-muted-foreground">Status: <strong className="text-foreground">{lastCoverage.status === 'active' ? 'Ativa' : 'Rascunho'}</strong></span><Button type="button" size="sm" className="gap-1.5" onClick={handleActivateCoverage} disabled={lastCoverage.status === 'active' || activateCoverage.isPending}>{activateCoverage.isPending && <Loader2 className="size-3.5 animate-spin" />}{lastCoverage.status === 'active' ? 'Cobertura ativa' : 'Ativar cobertura'}</Button></div></CardContent>
+            <Card className="rounded-xl border-indigo-500/25 bg-indigo-500/[0.025] shadow-xs">
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2 text-base">
+                  <ShieldCheck className="size-4 text-indigo-600 dark:text-indigo-400" />
+                  Prévia pronta para revisão
+                </CardTitle>
+                <CardDescription className="font-mono tabular-nums">Plano #{lastCoverage.id} · {formatDate(lastCoverage.starts_at)} até {formatDate(lastCoverage.ends_at)} · {lastCoverage.assignments.length} distribuição(ões)</CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-3">
+                <div className="space-y-2">
+                  {lastCoverage.assignments.map((assignment, index) => (
+                    <div key={`${assignment.responsibility_id}-${assignment.target_user_id}-${index}`} className="flex flex-col gap-1 rounded-lg border border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-[#131316] p-3 text-xs sm:flex-row sm:items-center sm:justify-between">
+                      <span className="font-medium text-foreground">{responsibilities.find((item) => item.id === assignment.responsibility_id)?.name || `Responsabilidade #${assignment.responsibility_id}`}</span>
+                      <span className="text-muted-foreground">→ {members.find((member) => member.id === assignment.target_user_id)?.full_name || assignment.target_user_id} · {assignment.mode === 'share' ? 'Compartilhar' : assignment.mode === 'replace' ? 'Substituir' : 'Somente ler'}</span>
+                    </div>
+                  ))}
+                </div>
+                <div className="flex flex-col justify-between gap-3 border-t border-zinc-200/80 dark:border-zinc-800/80 pt-3 sm:flex-row sm:items-center">
+                  <span className="text-xs text-muted-foreground">Status: <strong className="text-foreground">{lastCoverage.status === 'active' ? 'Ativa' : 'Rascunho'}</strong></span>
+                  <Button type="button" size="sm" className="gap-1.5" onClick={handleActivateCoverage} disabled={lastCoverage.status === 'active' || activateCoverage.isPending}>
+                    {activateCoverage.isPending && <Spinner size="sm" variant="current" />}
+                    {lastCoverage.status === 'active' ? 'Cobertura ativa' : 'Ativar cobertura'}
+                  </Button>
+                </div>
+              </CardContent>
             </Card>
           )}
 
-          <Card>
+          <Card className="rounded-xl border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-[#131316] shadow-xs">
             <CardHeader><CardTitle className="text-base">Histórico recente</CardTitle><CardDescription>Planos anteriores ficam registrados para consulta e auditoria.</CardDescription></CardHeader>
-            <CardContent className="p-0"><div className="divide-y divide-border/70">{coveragePlans.slice(0, 8).map((plan) => <div key={plan.id} className="flex flex-col gap-2 px-6 py-3 text-xs sm:flex-row sm:items-center sm:justify-between"><div><p className="font-semibold">{members.find((member) => member.id === plan.absent_user_id)?.full_name || plan.absent_user_id}</p><p className="text-[11px] text-muted-foreground">{formatDate(plan.starts_at)} até {formatDate(plan.ends_at)} · {plan.assignments.length} distribuição(ões)</p></div><Badge variant={plan.status === 'active' ? 'secondary' : 'outline'}>{plan.status === 'active' ? 'Ativa' : plan.status === 'draft' ? 'Rascunho' : plan.status}</Badge></div>)}{coveragePlans.length === 0 && <div className="p-8 text-center text-xs text-muted-foreground">Nenhum plano de cobertura registrado.</div>}</div></CardContent>
+            <CardContent className="p-0">
+              <div className="divide-y divide-zinc-200/80 dark:divide-zinc-800/80">
+                {coveragePlans.slice(0, 8).map((plan) => (
+                  <div key={plan.id} className="flex flex-col gap-2 px-6 py-3 text-xs sm:flex-row sm:items-center sm:justify-between">
+                    <div>
+                      <p className="font-semibold text-foreground">{members.find((member) => member.id === plan.absent_user_id)?.full_name || plan.absent_user_id}</p>
+                      <p className="text-[11px] font-mono tabular-nums text-muted-foreground">{formatDate(plan.starts_at)} até {formatDate(plan.ends_at)} · {plan.assignments.length} distribuição(ões)</p>
+                    </div>
+                    <Badge variant={plan.status === 'active' ? 'secondary' : 'outline'}>{plan.status === 'active' ? 'Ativa' : plan.status === 'draft' ? 'Rascunho' : plan.status}</Badge>
+                  </div>
+                ))}
+                {coveragePlans.length === 0 && <div className="p-8 text-center text-xs text-muted-foreground">Nenhum plano de cobertura registrado.</div>}
+              </div>
+            </CardContent>
           </Card>
         </TabsContent>
       </Tabs>
 
       {/* ── Dialog para Criar Nova Equipe ── */}
       <Dialog open={newTeamOpen} onOpenChange={setNewTeamOpen}>
-        <DialogContent className="sm:max-w-[425px] rounded-xl border-border bg-card p-5">
+        <DialogContent className="sm:max-w-md rounded-xl border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-[#131316] p-5">
           <DialogHeader>
             <DialogTitle className="text-sm font-semibold tracking-tight">Criar Nova Equipe</DialogTitle>
           </DialogHeader>
@@ -1803,7 +2055,7 @@ export function OrganizationAccessSettings() {
                 value={newTeamName}
                 onChange={(e) => setNewTeamName(e.target.value)}
                 placeholder="Ex: Comercial Sul"
-                className="h-8 text-xs bg-muted/20 border-border/80"
+                className="h-8 text-xs bg-zinc-50/70 dark:bg-[#18181b] border-zinc-200/80 dark:border-zinc-800/80"
                 required
               />
             </div>
@@ -1816,7 +2068,7 @@ export function OrganizationAccessSettings() {
                 value={newTeamDesc}
                 onChange={(e) => setNewTeamDesc(e.target.value)}
                 placeholder="Ex: Responsável pelas operações comerciais da região sul"
-                className="h-8 text-xs bg-muted/20 border-border/80"
+                className="h-8 text-xs bg-zinc-50/70 dark:bg-[#18181b] border-zinc-200/80 dark:border-zinc-800/80"
               />
             </div>
             <DialogFooter className="gap-2 pt-2">
@@ -1835,7 +2087,7 @@ export function OrganizationAccessSettings() {
                 disabled={creatingTeam || !newTeamName.trim()}
                 className="h-8 text-xs font-medium"
               >
-                {creatingTeam ? <Loader2 className="h-3.5 w-3.5 animate-spin mr-1.5" /> : <Plus className="h-3.5 w-3.5 mr-1.5" />}
+                {creatingTeam ? <Spinner size="sm" variant="current" className="mr-1.5" /> : <Plus className="h-3.5 w-3.5 mr-1.5" />}
                 Criar Equipe
               </Button>
             </DialogFooter>

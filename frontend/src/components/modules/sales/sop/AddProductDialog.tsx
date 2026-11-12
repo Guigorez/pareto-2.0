@@ -1,5 +1,6 @@
 "use client";
 
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { useState, useMemo } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -98,19 +99,19 @@ export function AddProductDialog({ isOpen, onClose, sheetId, onAdded }: AddProdu
 
   return (
     <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="max-w-3xl bg-card border-border transition-colors p-0 overflow-hidden flex flex-col h-[80vh] shadow-2xl">
-        <div className="p-5 pb-3 shrink-0 border-b border-border bg-muted/20">
+      <DialogContent className="max-w-3xl bg-white dark:bg-[#131316] border-zinc-200/80 dark:border-zinc-800/80 transition-colors p-0 overflow-hidden flex flex-col h-[80vh] shadow-xl">
+        <div className="p-5 pb-3.5 shrink-0 border-b border-zinc-200/80 dark:border-zinc-800/80 bg-zinc-50/50 dark:bg-zinc-900/30">
           <DialogHeader>
-            <DialogTitle className="text-foreground font-bold text-base flex items-center gap-2">
+            <DialogTitle className="text-zinc-950 dark:text-zinc-50 font-semibold text-base flex items-center gap-2">
               Adicionar Produtos à Família
             </DialogTitle>
           </DialogHeader>
 
           <div className="relative mt-3">
-            <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground pointer-events-none" />
+            <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-zinc-400 pointer-events-none" />
             <Input
               placeholder="Buscar por nome ou SKU do produto..."
-              className="pl-9 bg-background border-border text-xs h-9 text-foreground focus-visible:ring-1 focus-visible:ring-primary"
+              className="pl-9 bg-white dark:bg-[#131316] border-zinc-200/80 dark:border-zinc-800/80 text-xs h-9 text-zinc-950 dark:text-zinc-50"
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
               autoFocus
@@ -118,78 +119,78 @@ export function AddProductDialog({ isOpen, onClose, sheetId, onAdded }: AddProdu
           </div>
         </div>
 
-        <div className="flex-1 overflow-auto bg-card">
-          <table className="w-full text-left text-xs border-collapse">
-            <thead className="sticky top-0 bg-muted border-b border-border z-10 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
-              <tr>
-                <th className="py-2.5 px-4 w-12 text-center">
+        <div className="flex-1 overflow-auto bg-white dark:bg-[#131316]">
+          <Table className="w-full text-left text-xs border-collapse">
+            <TableHeader className="sticky top-0 bg-zinc-50/90 dark:bg-zinc-900/80 backdrop-blur-xs border-b border-zinc-200/80 dark:border-zinc-800/80 z-10 text-[11px] font-medium text-zinc-500 dark:text-zinc-400">
+              <TableRow>
+                <TableHead className="py-2.5 px-4 w-12 text-center">
                   <span className="sr-only">Selecionar</span>
-                </th>
-                <th className="py-2.5 px-3 w-32 font-medium">SKU</th>
-                <th className="py-2.5 px-3 font-medium">Produto</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-border/60">
+                </TableHead>
+                <TableHead className="py-2.5 px-3 w-32 font-medium">SKU</TableHead>
+                <TableHead className="py-2.5 px-3 font-medium">Produto</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody className="divide-y divide-zinc-200/70 dark:divide-zinc-800/70">
               {loadingProducts ? (
-                <tr>
-                  <td colSpan={3} className="py-16 text-center text-muted-foreground">
+                <TableRow>
+                  <TableCell colSpan={3} className="py-16 text-center text-zinc-500 dark:text-zinc-400">
                     <Loader2 className="w-6 h-6 animate-spin mx-auto mb-2 text-primary" />
                     <span className="text-xs font-medium">Carregando catálogo de produtos...</span>
-                  </td>
-                </tr>
+                  </TableCell>
+                </TableRow>
               ) : filteredProducts.length === 0 ? (
-                <tr>
-                  <td colSpan={3} className="py-16 text-center text-muted-foreground">
+                <TableRow>
+                  <TableCell colSpan={3} className="py-16 text-center text-zinc-500 dark:text-zinc-400">
                     <p className="text-xs font-medium">Nenhum produto disponível encontrado.</p>
-                  </td>
-                </tr>
+                  </TableCell>
+                </TableRow>
               ) : (
                 filteredProducts.map(p => {
                   const isSelected = selectedIds.has(p.material_id);
                   return (
-                    <tr 
+                    <TableRow 
                       key={p.material_id} 
                       className={cn(
-                        "hover:bg-muted/40 cursor-pointer transition-colors select-none",
-                        isSelected && "bg-primary/5 hover:bg-primary/10"
+                        "hover:bg-zinc-50/70 dark:hover:bg-zinc-900/40 cursor-pointer transition-colors select-none",
+                        isSelected && "bg-indigo-500/5 hover:bg-indigo-500/10"
                       )}
                       onClick={() => toggleSelection(p.material_id)}
                     >
-                      <td className="py-2 px-4 text-center">
+                      <TableCell className="py-2 px-4 text-center">
                         <div className={cn(
                           "w-4 h-4 rounded border flex items-center justify-center transition-colors mx-auto",
-                          isSelected ? "bg-primary border-primary text-primary-foreground" : "border-border bg-background"
+                          isSelected ? "bg-primary border-primary text-primary-foreground" : "border-zinc-300 dark:border-zinc-700 bg-white dark:bg-[#131316]"
                         )}>
                           {isSelected && <Check className="w-3 h-3 stroke-[3]" />}
                         </div>
-                      </td>
-                      <td className="py-2 px-3 text-xs font-mono text-muted-foreground">
+                      </TableCell>
+                      <TableCell className="py-2 px-3 text-xs font-mono tabular-nums text-zinc-500 dark:text-zinc-400">
                         {p.sku || '—'}
-                      </td>
-                      <td className="py-2 px-3 text-xs text-foreground font-medium">
+                      </TableCell>
+                      <TableCell className="py-2 px-3 text-xs text-zinc-950 dark:text-zinc-50 font-medium">
                         {p.product_name}
-                      </td>
-                    </tr>
+                      </TableCell>
+                    </TableRow>
                   );
                 })
               )}
-            </tbody>
-          </table>
+            </TableBody>
+          </Table>
         </div>
 
-        <div className="p-4 bg-muted/20 border-t border-border flex items-center justify-between shrink-0">
-          <div className="text-xs font-mono text-muted-foreground">
-            <strong className="text-foreground font-semibold">{selectedIds.size}</strong> produto(s) selecionado(s)
+        <div className="p-4 bg-zinc-50/50 dark:bg-zinc-900/30 border-t border-zinc-200/80 dark:border-zinc-800/80 flex items-center justify-between shrink-0">
+          <div className="text-xs font-mono tabular-nums text-zinc-500 dark:text-zinc-400">
+            <strong className="text-zinc-950 dark:text-zinc-50 font-semibold">{selectedIds.size}</strong> produto(s) selecionado(s)
           </div>
           <div className="flex items-center gap-2">
-            <Button variant="outline" size="sm" onClick={onClose} disabled={saving} className="text-xs border-border cursor-pointer">
+            <Button variant="outline" size="sm" onClick={onClose} disabled={saving} className="text-xs cursor-pointer">
               Cancelar
             </Button>
             <Button 
               size="sm"
               onClick={handleAdd} 
               disabled={selectedIds.size === 0 || saving}
-              className="text-xs bg-primary text-primary-foreground hover:bg-primary/90 cursor-pointer gap-1.5"
+              className="text-xs cursor-pointer gap-1.5"
             >
               {saving ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Check className="w-3.5 h-3.5" />}
               Adicionar {selectedIds.size > 0 ? `(${selectedIds.size})` : ''}

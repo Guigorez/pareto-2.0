@@ -1,192 +1,174 @@
-'use client'
+"use client";
 
-import { useState, useEffect } from "react"
-import { useSidebar } from "@/providers/SidebarProvider"
-import { useUserContext } from "@/context/UserContext"
-import { cn } from "@/lib/utils"
-import { 
-  PanelLeftClose, 
-  PanelLeftOpen, 
-  ChevronsUpDown,
-  User, 
-  LogOut, 
-  Settings, 
-} from "lucide-react"
-import { NotificationMenu } from "./NotificationMenu"
-import { SandboxMenu } from "./SandboxMenu"
-import { ThemeCustomizer } from "./ThemeCustomizer"
-import { MarketSourcingHeaderTicker } from "./MarketSourcingHeaderTicker"
-import { OnlineUsersPresence } from "./OnlineUsersPresence"
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
+import { BareButton } from "@/components/ui/button"
+import { useState, useEffect, useMemo } from "react";
+import Link from "next/link";
+import { usePathname, useSearchParams } from "next/navigation";
+import { useTheme } from "next-themes";
 import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuLabel,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu"
-import Link from "next/link"
+  ChevronRight,
+  Moon,
+  PanelLeft,
+  PanelLeftOpen,
+  Sun,
+} from "lucide-react";
 
-const getCompanyLogo = (slugOrName?: string) => {
-  const name = slugOrName?.toLowerCase() || '';
-  if (name.includes('animo')) return '/animoshop-logo.png';
-  if (name.includes('novoon')) return '/novooon-logo.png';
-  return '/novooon-logo.png';
-};
+import { useSidebar } from "@/providers/SidebarProvider";
+import { useUserContext } from "@/context/UserContext";
+import {
+  NAVIGATION_GROUPS,
+  filterBetaNavigation,
+  findActiveNavigationBreadcrumb,
+} from "@/config/navigation";
+import { cn } from "@/lib/utils";
+import { NotificationMenu } from "./NotificationMenu";
+import { MarketSourcingHeaderTicker } from "./MarketSourcingHeaderTicker";
+import { OnlineUsersPresence } from "./OnlineUsersPresence";
+import { UserAccountMenu } from "./UserAccountMenu";
+
+const IS_BETA = process.env.NEXT_PUBLIC_BETA_MODE === "true";
 
 export function Header() {
-  const { isCollapsed, toggleSidebar, setMobileOpen } = useSidebar()
-  const { currentUser, logout, companies, activeCompany, handleCompanySwitch } = useUserContext()
-  const [isScrolled, setIsScrolled] = useState(false)
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
+  const { isCollapsed, toggleSidebar, setMobileOpen } = useSidebar();
+  const { activeCompany } = useUserContext();
+  const { resolvedTheme, setTheme } = useTheme();
+  const [isScrolled, setIsScrolled] = useState(false);
 
   useEffect(() => {
     const handleScroll = () => {
-      setIsScrolled(window.scrollY > 6)
-    }
-    window.addEventListener("scroll", handleScroll, { passive: true })
-    handleScroll()
-    return () => window.removeEventListener("scroll", handleScroll)
-  }, [])
+      setIsScrolled(window.scrollY > 6);
+    };
+    window.addEventListener("scroll", handleScroll, { passive: true });
+    handleScroll();
+    return () => window.removeEventListener("scroll", handleScroll);
+  }, []);
+
+  const breadcrumb = useMemo(() => {
+    const groups = IS_BETA ? filterBetaNavigation(NAVIGATION_GROUPS) : NAVIGATION_GROUPS;
+    return findActiveNavigationBreadcrumb(groups, pathname, searchParams);
+  }, [pathname, searchParams]);
+
+  const showDesktopExpand = isCollapsed;
+  const activeCompanyName = activeCompany
+    ? activeCompany.trading_name || activeCompany.name || "Pareto"
+    : "Pareto";
 
   return (
     <header
       className={cn(
-        "sticky top-0 z-30 h-14 min-h-14 w-full shrink-0 px-3 sm:px-4 flex items-center justify-between border-b border-border transition-[background-color,box-shadow] duration-200 pt-[env(safe-area-inset-top)]",
+        "sticky top-0 z-30 h-14 min-h-14 w-full shrink-0 px-3 sm:px-5 flex items-center justify-between border-b border-black/[0.08] dark:border-white/[0.08] transition-[background-color,box-shadow] duration-200 pt-[env(safe-area-inset-top)]",
         isScrolled
-          ? "bg-card/95 backdrop-blur-md rounded-none"
-          : "bg-card rounded-t-xl"
+          ? "bg-white/95 dark:bg-[#09090b]/95 backdrop-blur-md"
+          : "bg-white dark:bg-[#09090b]",
       )}
     >
-      {/* Left side: Sidebar Toggle + Company Selector */}
-      <div className="flex items-center gap-2 sm:gap-2.5">
-        {/* Toggle Button for Desktop */}
-        <button
-          type="button"
-          onClick={toggleSidebar}
-          className="hidden md:flex h-9 w-9 items-center justify-center rounded-lg text-muted-foreground hover:text-foreground hover:bg-muted/60 transition-colors cursor-pointer"
-          title={isCollapsed ? "Expandir menu lateral" : "Recolher menu lateral"}
-          aria-label="Toggle Sidebar"
-        >
-          {isCollapsed ? (
-            <PanelLeftOpen className="h-4 w-4" />
-          ) : (
-            <PanelLeftClose className="h-4 w-4" />
-          )}
-        </button>
+      {/* Left side: Expand Trigger (when collapsed/mobile) + MoleUI Breadcrumb */}
+      <div className="flex items-center gap-1.5 sm:gap-2 min-w-0">
+        {/* Desktop Expand Button (shown when sidebar is collapsed) */}
+        {showDesktopExpand && (
+          <BareButton
+            type="button"
+            onClick={toggleSidebar}
+            className="hidden md:flex h-7 w-7 items-center justify-center rounded-md text-zinc-500 dark:text-zinc-400 hover:text-zinc-950 dark:hover:text-zinc-50 hover:bg-black/[0.05] dark:hover:bg-white/[0.06] transition-colors cursor-pointer shrink-0"
+            title="Expandir menu lateral"
+            aria-label="Expandir menu lateral"
+          >
+            <PanelLeftOpen className="size-4 stroke-[1.6]" />
+          </BareButton>
+        )}
 
-        {/* Toggle Button for Mobile */}
-        <button
+        {/* Mobile Drawer Toggle */}
+        <BareButton
           type="button"
           onClick={() => setMobileOpen(true)}
-          className="flex md:hidden h-11 w-11 items-center justify-center rounded-lg text-muted-foreground hover:text-foreground hover:bg-muted/60 transition-colors cursor-pointer"
+          className="flex md:hidden h-9 w-9 items-center justify-center rounded-lg text-zinc-500 dark:text-zinc-400 hover:text-zinc-950 dark:hover:text-zinc-50 hover:bg-black/[0.05] dark:hover:bg-white/[0.06] transition-colors cursor-pointer shrink-0"
           aria-label="Abrir menu"
         >
-          <PanelLeftOpen className="h-4 w-4" />
-        </button>
+          <PanelLeft className="size-4 stroke-[1.6]" />
+        </BareButton>
 
-        {/* Company Selector */}
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <button
-              className="flex items-center gap-2 rounded-lg hover:bg-muted/60 px-2 py-1.5 text-left border border-transparent hover:border-border/50 transition-all cursor-pointer group"
-              aria-label="Selecionar organização"
-            >
-              <Avatar className="w-5 h-5 rounded-full shrink-0">
-                <AvatarImage src={getCompanyLogo(activeCompany?.slug || activeCompany?.name)} />
-                <AvatarFallback className="rounded-full text-[10px]">CO</AvatarFallback>
-              </Avatar>
-              <span className="text-[13px] font-semibold truncate text-foreground leading-tight max-w-[140px] sm:max-w-[200px]">
-                {activeCompany ? (activeCompany.trading_name || activeCompany.name) : "Organização"}
+        {/* Contextual MoleUI Breadcrumb */}
+        <nav aria-label="Navegação estrutural" className="flex items-center gap-1.5 min-w-0">
+          <Link
+            href="/vendas"
+            className="hidden sm:inline text-[13px] font-normal text-zinc-500 dark:text-zinc-400 hover:text-zinc-950 dark:hover:text-zinc-50 transition-colors truncate max-w-[150px]"
+          >
+            {activeCompanyName}
+          </Link>
+          {breadcrumb && (
+            <ChevronRight
+              className="hidden sm:inline size-3.5 text-zinc-400 dark:text-zinc-600 shrink-0"
+              aria-hidden="true"
+            />
+          )}
+
+          {breadcrumb ? (
+            <>
+              {breadcrumb.section && breadcrumb.section !== breadcrumb.label && (
+                <>
+                  {breadcrumb.sectionHref ? (
+                    <Link
+                      href={breadcrumb.sectionHref}
+                      className="hidden lg:inline text-[13px] font-normal text-zinc-500 dark:text-zinc-400 hover:text-zinc-950 dark:hover:text-zinc-50 transition-colors truncate max-w-[170px]"
+                    >
+                      {breadcrumb.section}
+                    </Link>
+                  ) : (
+                    <span className="hidden lg:inline text-[13px] font-normal text-zinc-500 dark:text-zinc-400 truncate max-w-[170px]">
+                      {breadcrumb.section}
+                    </span>
+                  )}
+                  <ChevronRight
+                    className="hidden lg:inline size-3.5 text-zinc-400 dark:text-zinc-600 shrink-0"
+                    aria-hidden="true"
+                  />
+                </>
+              )}
+              <span className="text-[13px] font-medium text-zinc-950 dark:text-zinc-50 truncate max-w-[200px] sm:max-w-[280px]">
+                {breadcrumb.label}
               </span>
-              <ChevronsUpDown className="w-3.5 h-3.5 text-muted-foreground group-hover:text-foreground shrink-0" />
-            </button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="start" className="w-[200px]">
-            {companies?.map((company) => (
-              <DropdownMenuItem
-                key={company.id}
-                onClick={() => handleCompanySwitch(company.slug)}
-                className="flex items-center gap-2 cursor-pointer"
-              >
-                <Avatar className="w-5 h-5 rounded-full">
-                  <AvatarImage src={getCompanyLogo(company.slug || company.name)} />
-                  <AvatarFallback className="rounded-full text-[10px]">CO</AvatarFallback>
-                </Avatar>
-                <span className="truncate text-[13px]">{company.trading_name || company.name}</span>
-              </DropdownMenuItem>
-            ))}
-          </DropdownMenuContent>
-        </DropdownMenu>
+            </>
+          ) : (
+            <span className="text-[13px] font-medium text-zinc-950 dark:text-zinc-50 truncate sm:hidden">
+              {activeCompanyName}
+            </span>
+          )}
+        </nav>
       </div>
 
-      {/* Right side: Live Market Indicators + Actions + Sandbox + Notifications + Customizer + User */}
-      <div className="flex items-center gap-1.5 sm:gap-2">
-        {/* Live USD/BRL Quote & China Time Ticker (Opção 3 Fintech Clean) */}
+      {/* Right side: Compact Indicators + Presence + Theme Toggle + Notifications */}
+      <div className="flex items-center gap-1 sm:gap-1.5 shrink-0">
         <div className="hidden md:block">
           <MarketSourcingHeaderTicker />
         </div>
 
-        {/* Online Members (Teams-style Facepile) */}
         <OnlineUsersPresence />
 
-        <div className="hidden md:block h-4 w-px bg-border/60 mx-0.5" />
+        <div
+          className="h-3.5 w-px bg-black/[0.08] dark:bg-white/[0.08] mx-0.5"
+          aria-hidden="true"
+        />
 
-        {/* Sandbox Test Mode Trigger */}
-        <div className="hidden md:block">
-          <SandboxMenu />
-        </div>
+        <BareButton
+          type="button"
+          onClick={() => setTheme(resolvedTheme === "dark" ? "light" : "dark")}
+          className="flex h-9 w-9 md:h-8 md:w-8 items-center justify-center rounded-lg text-zinc-500 dark:text-zinc-400 hover:text-zinc-950 dark:hover:text-zinc-50 hover:bg-black/[0.05] dark:hover:bg-white/[0.06] transition-colors cursor-pointer shrink-0"
+          title="Alternar entre tema claro e escuro"
+          aria-label="Alternar entre tema claro e escuro"
+        >
+          <Sun className="hidden size-4 stroke-[1.6] dark:block" />
+          <Moon className="block size-4 stroke-[1.6] dark:hidden" />
+        </BareButton>
 
-        {/* Notifications */}
         <NotificationMenu />
 
-        {/* Advanced Theme Customizer */}
-        <div className="hidden md:block">
-          <ThemeCustomizer />
+        {/* User Profile Menu fallback for Mobile */}
+        <div className="flex md:hidden items-center">
+          <UserAccountMenu variant="header" />
         </div>
-
-        <div className="hidden md:block h-4 w-px bg-border/60 mx-0.5" />
-
-        {/* User Profile Menu */}
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <button aria-label="Abrir menu do usuário" className="flex h-11 w-11 items-center justify-center rounded-full p-0.5 hover:ring-2 hover:ring-border/60 transition-colors cursor-pointer">
-              <Avatar className="h-7 w-7 border border-border/40">
-                <AvatarImage src={currentUser?.avatar} className="object-cover" />
-                <AvatarFallback className="text-[11px] font-semibold bg-muted text-foreground">
-                  {currentUser?.name?.[0]?.toUpperCase() || 'U'}
-                </AvatarFallback>
-              </Avatar>
-            </button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end" className="w-56">
-            <DropdownMenuLabel className="font-normal">
-              <div className="flex flex-col space-y-1">
-                <p className="text-sm font-medium leading-none text-foreground">{currentUser?.name || 'Usuário'}</p>
-                <p className="text-xs leading-none text-muted-foreground truncate">{currentUser?.email}</p>
-              </div>
-            </DropdownMenuLabel>
-            <DropdownMenuSeparator />
-            <DropdownMenuItem asChild>
-              <Link href="/configuracoes?tab=perfil" className="flex items-center gap-2 cursor-pointer">
-                <User className="h-4 w-4" />
-                <span>Perfil</span>
-              </Link>
-            </DropdownMenuItem>
-            <DropdownMenuItem asChild>
-              <Link href="/configuracoes" className="flex items-center gap-2 cursor-pointer">
-                <Settings className="h-4 w-4" />
-                <span>Configurações</span>
-              </Link>
-            </DropdownMenuItem>
-            <DropdownMenuSeparator />
-            <DropdownMenuItem onClick={logout} className="flex items-center gap-2 text-rose-500 hover:text-rose-600 cursor-pointer">
-              <LogOut className="h-4 w-4" />
-              <span>Sair</span>
-            </DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenu>
       </div>
     </header>
-  )
+  );
 }

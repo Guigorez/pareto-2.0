@@ -73,20 +73,20 @@ export function OperationProductsGrid({ operation, selectedContainer, onAddProdu
     if (aggregatedItems.length === 0) {
         return (
             <section className="flex flex-col gap-4">
-                <h3 className="font-mono text-[10px] font-bold text-slate-500 uppercase tracking-widest px-1">
+                <h3 className="font-mono text-[10px] font-semibold text-muted-foreground uppercase tracking-widest px-1">
                     {selectedContainer && selectedContainer.id !== -1 ? `PRODUTOS DO ${selectedContainer.name}` : 'PRODUTOS (VISÃO GERAL)'}
                 </h3>
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 w-full mt-4">
                     {onAddProductClick && !isDefinitiveMode ? (
                         <div 
                             onClick={onAddProductClick}
-                            className="bg-slate-50 border-2 border-dashed border-slate-300 rounded-xl p-5 flex flex-col items-center justify-center gap-2 hover:border-slate-400 hover:bg-slate-100 transition-colors cursor-pointer min-h-[140px] text-slate-500 hover:text-slate-700"
+                            className="card-surface-elevated bg-muted/40 border-2 border-dashed border-zinc-300 dark:border-zinc-700 rounded-xl p-5 flex flex-col items-center justify-center gap-2 hover:border-zinc-400 dark:hover:border-zinc-600 hover:bg-muted/70 transition-colors cursor-pointer min-h-[140px] text-muted-foreground hover:text-foreground"
                         >
                             <span className="text-2xl font-light mb-1">+</span>
                             <span className="text-sm font-medium">Adicionar Produto</span>
                         </div>
                     ) : (
-                        <div className="col-span-full bg-white rounded-xl border border-dashed border-slate-200 p-8 text-center text-slate-400">
+                        <div className="card-surface-elevated col-span-full bg-card rounded-xl border border-dashed border-border p-8 text-center text-muted-foreground">
                             {isDefinitiveMode ? 'Carga consolidada no modo Preço Definitivo.' : 'Nenhum produto encontrado.'}
                         </div>
                     )}
@@ -98,7 +98,7 @@ export function OperationProductsGrid({ operation, selectedContainer, onAddProdu
     return (
         <section className="flex flex-col gap-4">
             <div className="flex items-center justify-between">
-                <h3 className="font-mono text-[10px] font-bold text-slate-500 uppercase tracking-widest px-1">
+                <h3 className="font-mono text-[10px] font-semibold text-muted-foreground uppercase tracking-widest px-1">
                     {selectedContainer && selectedContainer.id !== -1 ? `PRODUTOS DO ${selectedContainer.name}` : 'PRODUTOS (VISÃO GERAL)'}
                 </h3>
             </div>
@@ -109,14 +109,14 @@ export function OperationProductsGrid({ operation, selectedContainer, onAddProdu
                     const ocupacao = volume > 0 ? (volume / containerCapacity) * 100 : 0;
                     
                     return (
-                        <div key={index} className="bg-white border border-slate-200 rounded-xl p-5 flex flex-col gap-3 hover:border-slate-300 transition-all relative overflow-hidden group">
+                        <div key={index} className="card-surface-elevated bg-card border border-border rounded-xl p-5 flex flex-col gap-3 hover:border-zinc-300 dark:hover:border-zinc-700 transition-all relative overflow-hidden group">
                             {/* Product Image Full Background Effect */}
                             {item.photo_url && (
                                 <div className="absolute right-0 top-0 bottom-0 w-2/3 pointer-events-none overflow-hidden flex items-center justify-end z-0">
                                     <img 
                                         src={item.photo_url} 
                                         alt="" 
-                                        className="h-full w-full object-cover object-right opacity-35 group-hover:opacity-55 group-hover:scale-105 transition-all duration-300 filter mix-blend-multiply" 
+                                        className="h-full w-full object-cover object-right opacity-35 dark:opacity-20 group-hover:opacity-55 dark:group-hover:opacity-30 group-hover:scale-105 transition-all duration-300 filter mix-blend-multiply dark:mix-blend-normal" 
                                         style={{
                                             maskImage: 'linear-gradient(to right, transparent 0%, rgba(0,0,0,0.6) 30%, rgba(0,0,0,1) 100%)',
                                             WebkitMaskImage: 'linear-gradient(to right, transparent 0%, rgba(0,0,0,0.6) 30%, rgba(0,0,0,1) 100%)'
@@ -127,36 +127,37 @@ export function OperationProductsGrid({ operation, selectedContainer, onAddProdu
 
                             {/* Header: Title + Actions */}
                             <div className="flex items-start justify-between gap-3 relative z-10">
-                                <h4 className="text-base font-extrabold text-slate-950 leading-tight line-clamp-2 flex-1" title={item.product_name || 'Produto'}>
+                                <h4 className="text-base font-semibold tracking-tight text-foreground leading-tight line-clamp-2 flex-1" title={item.product_name || 'Produto'}>
                                     {item.product_name || 'Produto'}
                                 </h4>
                                 <DropdownMenu>
-                                    <DropdownMenuTrigger className="text-slate-600 hover:text-slate-950 hover:bg-slate-100 p-1.5 rounded-lg transition-colors -mt-1 -mr-1">
+                                    <DropdownMenuTrigger className="text-muted-foreground hover:text-foreground hover:bg-muted data-[state=open]:bg-muted data-[state=open]:text-foreground p-1.5 rounded-lg transition-colors -mt-1 -mr-1 cursor-pointer">
                                         <MoreHorizontal className="w-4 h-4" />
                                     </DropdownMenuTrigger>
                                     <DropdownMenuContent align="end">
-                                        <DropdownMenuItem onClick={() => onDetailProductClick && onDetailProductClick(item)} className="cursor-pointer">
-                                            <FileText className="w-4 h-4 mr-2" />
-                                            Detalhamento
+                                        <DropdownMenuItem onClick={() => onDetailProductClick && onDetailProductClick(item)}>
+                                            <FileText className="size-4" />
+                                            <span>Detalhamento</span>
                                         </DropdownMenuItem>
                                         {!isDefinitiveMode ? (
                                             <>
-                                                <DropdownMenuItem onClick={() => onEditProductClick && onEditProductClick(item)} className="cursor-pointer">
-                                                    <Edit2 className="w-4 h-4 mr-2" />
-                                                    Editar
+                                                <DropdownMenuItem onClick={() => onEditProductClick && onEditProductClick(item)}>
+                                                    <Edit2 className="size-4" />
+                                                    <span>Editar</span>
                                                 </DropdownMenuItem>
+                                                <DropdownMenuSeparator />
                                                 <DropdownMenuItem 
-                                                    onClick={() => onDeleteProductClick && onDeleteProductClick(item.product_name!)} 
-                                                    className="cursor-pointer text-red-600 focus:text-red-700"
+                                                    variant="destructive"
+                                                    onClick={() => onDeleteProductClick && onDeleteProductClick(item.product_name!)}
                                                 >
-                                                    <Trash2 className="w-4 h-4 mr-2" />
-                                                    Excluir
+                                                    <Trash2 className="size-4" />
+                                                    <span>Excluir</span>
                                                 </DropdownMenuItem>
                                             </>
                                         ) : (
                                             <>
                                                 <DropdownMenuSeparator />
-                                                <div className="px-2 py-1.5 text-[10px] text-muted-foreground flex items-center gap-1.5 bg-slate-50 rounded">
+                                                <div className="px-2 py-1.5 text-[10px] text-muted-foreground flex items-center gap-1.5 bg-muted rounded">
                                                     <Lock className="w-3 h-3 text-emerald-600 shrink-0" />
                                                     <span>Edição bloqueada no Preço Definitivo</span>
                                                 </div>
@@ -169,46 +170,46 @@ export function OperationProductsGrid({ operation, selectedContainer, onAddProdu
                             {/* Middle Row: Unidades - Volume - Ocupação */}
                             <div className="grid grid-cols-3 gap-4 items-center pt-1 relative z-10">
                                 <div className="flex flex-col">
-                                    <span className="text-[9px] font-mono font-bold text-slate-600 uppercase tracking-wider mb-0.5">Unidades</span>
-                                    <span className="text-xs font-bold text-slate-950">{item.quantity || 0} un</span>
+                                    <span className="text-[10px] font-mono font-semibold text-muted-foreground uppercase tracking-wider mb-0.5">Unidades</span>
+                                    <span className="text-xs font-bold text-foreground">{item.quantity || 0} un</span>
                                 </div>
                                 <div className="flex flex-col">
-                                    <span className="text-[9px] font-mono font-bold text-slate-600 uppercase tracking-wider mb-0.5">Volume</span>
-                                    <span className="text-xs font-bold text-slate-950">{volume.toFixed(2)} m³</span>
+                                    <span className="text-[10px] font-mono font-semibold text-muted-foreground uppercase tracking-wider mb-0.5">Volume</span>
+                                    <span className="text-xs font-bold text-foreground">{volume.toFixed(2)} m³</span>
                                 </div>
                                 <div className="flex flex-col">
-                                    <span className="text-[9px] font-mono font-bold text-slate-600 uppercase tracking-wider mb-0.5">Ocupação</span>
-                                    <span className="text-xs font-bold text-slate-950">{ocupacao.toFixed(0)}%</span>
+                                    <span className="text-[10px] font-mono font-semibold text-muted-foreground uppercase tracking-wider mb-0.5">Ocupação</span>
+                                    <span className="text-xs font-bold text-foreground">{ocupacao.toFixed(0)}%</span>
                                 </div>
                             </div>
 
                             {/* Bottom Row: MC % sem Difal - Preço Fob */}
-                            <div className="grid grid-cols-3 gap-4 items-start pt-3 border-t border-slate-200 relative z-10">
+                            <div className="grid grid-cols-3 gap-4 items-start pt-3 border-t border-border relative z-10">
                                 <div className="col-span-2 flex flex-col min-w-0">
-                                    <span className="text-[9px] font-mono font-bold text-slate-600 uppercase tracking-wider mb-0.5">MC % sem Difal</span>
-                                    <div className="text-xs text-slate-900">
+                                    <span className="text-[10px] font-mono font-semibold text-muted-foreground uppercase tracking-wider mb-0.5">MC % sem Difal</span>
+                                    <div className="text-xs text-foreground">
                                         {item.variants && item.variants.length > 0 ? (
-                                            <div className="flex items-center gap-1.5 flex-wrap text-xs font-bold text-slate-950">
+                                            <div className="flex items-center gap-1.5 flex-wrap text-xs font-bold text-foreground">
                                                 {[...item.variants].sort((a, b) => (a.voltage || '').localeCompare(b.voltage || '')).map((v, i) => (
                                                     <React.Fragment key={i}>
-                                                        <span className="font-mono text-slate-600 text-[10px]">{v.voltage || 'Std'}:</span>
-                                                        <span className="text-emerald-700">
+                                                        <span className="font-mono text-muted-foreground text-[10px]">{v.voltage || 'Std'}:</span>
+                                                        <span className="text-emerald-700 dark:text-emerald-400">
                                                             {v.margin_no_difal_percent !== undefined ? `${(v.margin_no_difal_percent * 100).toFixed(2)}%` : '-'}
                                                         </span>
-                                                        {i < item.variants!.length - 1 && <span className="text-slate-300">|</span>}
+                                                        {i < item.variants!.length - 1 && <span className="text-border">|</span>}
                                                     </React.Fragment>
                                                 ))}
                                             </div>
                                         ) : (
-                                            <span className="font-bold text-emerald-700">
+                                            <span className="font-bold text-emerald-700 dark:text-emerald-400">
                                                 <span>{item.mc_cbm_sem_difal_percent !== undefined ? `${(item.mc_cbm_sem_difal_percent * 100).toFixed(2)}%` : '-'}</span>
                                             </span>
                                         )}
                                     </div>
                                 </div>
                                 <div className="col-span-1 flex flex-col">
-                                    <span className="text-[9px] font-mono font-bold text-slate-600 uppercase tracking-wider mb-0.5">Preço Fob</span>
-                                    <span className="text-xs font-bold text-slate-950">${totalFob.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
+                                    <span className="text-[10px] font-mono font-semibold text-muted-foreground uppercase tracking-wider mb-0.5">Preço Fob</span>
+                                    <span className="text-xs font-bold text-foreground">${totalFob.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
                                 </div>
                             </div>
                         </div>
@@ -217,7 +218,7 @@ export function OperationProductsGrid({ operation, selectedContainer, onAddProdu
                 {onAddProductClick && !isDefinitiveMode && (
                     <div 
                         onClick={onAddProductClick}
-                        className="bg-slate-50 border-2 border-dashed border-slate-300 rounded-xl p-5 flex flex-col items-center justify-center gap-2 hover:border-slate-400 hover:bg-slate-100 transition-colors cursor-pointer min-h-[140px] text-slate-500 hover:text-slate-700"
+                        className="card-surface-elevated bg-muted/40 border-2 border-dashed border-zinc-300 dark:border-zinc-700 rounded-xl p-5 flex flex-col items-center justify-center gap-2 hover:border-zinc-400 dark:hover:border-zinc-600 hover:bg-muted/70 transition-colors cursor-pointer min-h-[140px] text-muted-foreground hover:text-foreground"
                     >
                         <span className="text-2xl font-light mb-1">+</span>
                         <span className="text-sm font-medium">Adicionar Produto</span>

@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from "react"
 import {
   Bell,
-  CalendarDays,
+  Bot,
   Calendar as CalendarIcon,
   Check,
   ChevronLeft,
@@ -14,11 +14,8 @@ import {
   Layers,
   Link2,
   ListTodo,
-  Loader2,
   Plus,
   RefreshCw,
-  Sparkles,
-  Users,
   UserPlus,
   Video,
   X,
@@ -40,11 +37,14 @@ import {
 import { ptBR } from "date-fns/locale"
 import { toast } from "sonner"
 
-import { Button } from "@/components/ui/button"
+import { BareButton, Button } from "@/components/ui/button"
+import { Badge } from "@/components/ui/badge"
+import { TagBadge } from "@/components/ui/tag-badge"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { SegmentedControl } from "@/components/ui/segmented-control"
+import { Spinner } from "@/components/ui/spinner"
 import { Switch } from "@/components/ui/switch"
 import { Textarea } from "@/components/ui/textarea"
 import { cn } from "@/lib/utils"
@@ -75,7 +75,7 @@ interface CategoryFilter {
 const DEFAULT_CATEGORIES: CategoryFilter[] = [
   { id: "meetings", label: "Reuniões (Teams & Meet)", dotClass: "bg-blue-500", enabled: true },
   { id: "tasks", label: "Prazos de Tarefas", dotClass: "bg-emerald-500", enabled: true },
-  { id: "product", label: "Produto & Operações", dotClass: "bg-purple-500", enabled: true },
+  { id: "product", label: "Produto & Operações", dotClass: "bg-indigo-500", enabled: true },
   { id: "marketing", label: "Marketing & Growth", dotClass: "bg-amber-500", enabled: true },
   { id: "finance", label: "Financeiro & Fiscal", dotClass: "bg-rose-500", enabled: true },
 ]
@@ -492,13 +492,13 @@ export default function CalendarWorkspace() {
         {/* ── COLUNA ESQUERDA: Timeline / Agenda ── */}
         <div className="space-y-4 min-w-0">
           {/* Toolbar de Controle da Linha do Tempo */}
-          <div className="flex flex-col gap-3 rounded-xl border border-border bg-card p-3 md:flex-row md:flex-wrap md:items-center md:justify-between md:p-3.5">
+          <div className="card-surface-elevated flex flex-col gap-3 rounded-xl border border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-[#131316] shadow-xs p-3 md:flex-row md:flex-wrap md:items-center md:justify-between md:p-3.5">
             {/* Navegação de Datas */}
             <div className="flex min-w-0 items-center gap-2">
               <span className="min-w-0 flex-1 truncate text-xs font-bold capitalize text-foreground md:min-w-44 md:flex-none">
                 {periodHeaderLabel}
               </span>
-              <div className="flex h-8 items-center gap-1 rounded-lg border border-border bg-card p-0.5">
+              <div className="flex h-8 items-center gap-1 rounded-lg border border-zinc-200/80 dark:border-zinc-800/80 bg-zinc-50/70 dark:bg-[#18181b] p-0.5">
                 <Button
                   variant="ghost"
                   size="icon-xs"
@@ -544,32 +544,32 @@ export default function CalendarWorkspace() {
 
           {/* ── VISÃO SEMANAL DE HORÁRIOS (TIMELINE GRID) ── */}
           {view === "week" ? (
-            <div className="overflow-x-auto rounded-xl border border-border bg-card">
+            <div className="overflow-x-auto rounded-xl border border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-[#131316] shadow-xs">
               {/* 1. Cabeçalho dos Dias da Semana */}
-              <div className="grid min-w-[760px] grid-cols-[64px_repeat(7,minmax(0,1fr))] border-b border-border bg-slate-50/70 dark:bg-muted/25">
-                <div className="flex items-center justify-center border-r border-border p-2.5 text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
+              <div className="grid min-w-[760px] grid-cols-[64px_repeat(7,minmax(0,1fr))] border-b border-zinc-200/80 dark:border-zinc-800/80 bg-zinc-50/70 dark:bg-[#18181b]">
+                <div className="flex items-center justify-center border-r border-zinc-200/80 dark:border-zinc-800/80 p-2.5 font-mono tabular-nums text-[11px] font-medium text-zinc-500 dark:text-zinc-400">
                   GMT-3
                 </div>
                 {weekDays.map((day) => {
                   const isToday = isSameDay(day, now)
                   const isSelected = dateKey(day) === selectedDate
                   return (
-                    <button
+                    <BareButton
                       key={dateKey(day)}
                       type="button"
                       onClick={() => setSelectedDate(dateKey(day))}
                       className={cn(
-                        "flex flex-col items-center justify-center border-r border-border last:border-r-0 py-2.5 px-1 text-center transition-colors cursor-pointer",
+                        "flex flex-col items-center justify-center border-r border-zinc-200/80 dark:border-zinc-800/80 last:border-r-0 py-2.5 px-1 text-center transition-colors cursor-pointer",
                         isSelected && "bg-primary/[0.04]",
                         isToday && "font-bold",
                       )}
                     >
-                      <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
+                      <span className="text-[11px] font-medium capitalize text-zinc-500 dark:text-zinc-400">
                         {format(day, "EEE", { locale: ptBR })}
                       </span>
                       <span
                         className={cn(
-                          "mt-0.5 flex size-6 items-center justify-center rounded-full text-xs",
+                          "mt-0.5 flex size-6 items-center justify-center rounded-full font-mono tabular-nums text-xs",
                           isToday
                             ? "bg-primary text-primary-foreground font-bold"
                             : "text-foreground font-semibold",
@@ -577,14 +577,14 @@ export default function CalendarWorkspace() {
                       >
                         {format(day, "d")}
                       </span>
-                    </button>
+                    </BareButton>
                   )
                 })}
               </div>
 
               {/* 2. Barra de Tarefas / Eventos "Dia Todo" (All Day) */}
-              <div className="grid min-w-[760px] grid-cols-[64px_repeat(7,minmax(0,1fr))] border-b border-border/80 bg-muted/15 min-h-10 divide-x divide-border">
-                <div className="flex items-center justify-end pr-2 text-[9px] font-bold uppercase tracking-wider text-muted-foreground">
+              <div className="grid min-w-[760px] grid-cols-[64px_repeat(7,minmax(0,1fr))] border-b border-zinc-200/80 dark:border-zinc-800/80 bg-zinc-50/40 dark:bg-[#18181b]/60 min-h-10 divide-x divide-zinc-200/80 dark:divide-zinc-800/80">
+                <div className="flex items-center justify-end pr-2 text-[10px] font-medium text-zinc-500 dark:text-zinc-400">
                   Dia todo
                 </div>
                 {weekDays.map((day) => {
@@ -598,12 +598,12 @@ export default function CalendarWorkspace() {
                             if (entry.task_id) handleOpenTaskEditor(entry.task_id)
                           }}
                           className={cn(
-                            "flex items-center gap-1.5 rounded-md border bg-card px-2 py-1 text-[10px] font-medium text-foreground hover:border-primary/40 cursor-pointer truncate",
-                            entry.kind === "deadline" ? "border-emerald-500/30" : "border-border",
+                            "flex items-center gap-1.5 rounded-md border bg-white dark:bg-[#131316] px-2 py-1 text-[10px] font-medium text-foreground hover:border-primary/40 cursor-pointer truncate",
+                            entry.kind === "deadline" ? "border-emerald-500/30" : "border-zinc-200/80 dark:border-zinc-800/80",
                           )}
                         >
                           <span className={cn("size-1.5 rounded-full shrink-0", entry.kind === "deadline" ? "bg-emerald-500" : "bg-primary")} />
-                          {entry.kind === "deadline" ? <span className="font-mono text-[9px] text-emerald-700 dark:text-emerald-300">Prazo</span> : null}
+                          {entry.kind === "deadline" ? <span className="font-mono text-[10px] text-emerald-700 dark:text-emerald-300">Prazo</span> : null}
                           <span className="truncate">{entry.title}</span>
                         </div>
                       ))}
@@ -620,9 +620,9 @@ export default function CalendarWorkspace() {
                     style={{ top: `${currentTopPixels}px` }}
                     className="absolute left-0 right-0 z-20 pointer-events-none flex items-center"
                   >
-                    <span className="rounded-full bg-primary px-1.5 py-0.5 font-mono text-[9px] font-bold text-primary-foreground">
+                    <Badge size="xs">
                       {format(now, "HH:mm")}
-                    </span>
+                    </Badge>
                     <div className="h-[2px] flex-1 bg-primary" />
                   </div>
                 ) : null}
@@ -698,12 +698,12 @@ export default function CalendarWorkspace() {
                               height: `${calculatedHeight}px`,
                             }}
                             className={cn(
-                              "group absolute inset-x-1 z-10 flex flex-col justify-between overflow-hidden rounded-xl border bg-card p-2 transition-all select-none",
+                              "group absolute inset-x-1 z-10 flex flex-col justify-between overflow-hidden rounded-xl border bg-white dark:bg-[#131316] p-2 transition-all select-none",
                               isActive
                                 ? "border-primary ring-2 ring-primary/30"
-                                : "border-border hover:border-primary/50",
-                              entry.kind === "planned_block" && !isActive && "border-violet-500/45 bg-violet-500/[0.04]",
-                              entry.kind === "planned_block" && isActive && "border-violet-500 ring-violet-500/30",
+                                : "border-zinc-200/80 dark:border-zinc-800/80 hover:border-primary/50",
+                              entry.kind === "planned_block" && !isActive && "border-indigo-500/40 bg-indigo-500/[0.04]",
+                              entry.kind === "planned_block" && isActive && "border-indigo-500 ring-indigo-500/30",
                               conflictIds.has(entry.id) && "border-rose-500/70 bg-rose-500/[0.05]",
                               isTeams && "border-indigo-500/40 bg-indigo-500/[0.025]",
                               isMeet && "border-blue-500/40 bg-blue-500/[0.02]",
@@ -722,7 +722,7 @@ export default function CalendarWorkspace() {
                               <div className="flex items-start gap-1.5 min-w-0">
                                 <div
                                   className={cn(
-                                    "flex size-5 shrink-0 items-center justify-center rounded-md border border-border bg-card mt-0.5",
+                                    "flex size-5 shrink-0 items-center justify-center rounded-md border border-zinc-200/80 dark:border-zinc-800/80 bg-zinc-50/70 dark:bg-[#18181b] mt-0.5",
                                     isTeams && "border-indigo-500/30 text-indigo-600 dark:text-indigo-400",
                                     isMeet && "border-blue-500/30 text-primary",
                                   )}
@@ -746,16 +746,16 @@ export default function CalendarWorkspace() {
                                         {entry.participants.slice(0, 2).map((p, idx) => (
                                           <div
                                             key={p.id || idx}
-                                            className="size-4 rounded-full border border-card bg-muted text-[7px] font-bold text-foreground flex items-center justify-center uppercase"
+                                            className="size-4 rounded-full ring-2 ring-white dark:ring-[#131316] bg-zinc-200 dark:bg-zinc-800 text-[8px] font-semibold text-foreground flex items-center justify-center"
                                             title={p.name}
                                           >
-                                            {p.name.charAt(0)}
+                                            {p.name.charAt(0).toUpperCase()}
                                           </div>
                                         ))}
                                       </div>
                                     )}
                                   </div>
-                                  <div className="flex items-center gap-1.5 flex-wrap mt-0.5 text-[9px] font-mono text-muted-foreground">
+                                  <div className="flex items-center gap-1.5 flex-wrap mt-0.5 text-[10px] font-mono tabular-nums text-muted-foreground">
                                     <span>{entryTimeRange(entry)}</span>
                                     {isTeams ? (
                                       <span className="inline-flex items-center gap-0.5 font-sans font-semibold text-indigo-600 dark:text-indigo-400">
@@ -770,19 +770,19 @@ export default function CalendarWorkspace() {
                                       <span className="font-sans text-muted-foreground">· Reunião</span>
                                     ) : null}
                                     {entry.kind === "planned_block" ? (
-                                      <span className="rounded bg-violet-500/10 px-1 py-0.2 font-sans font-semibold text-violet-700 dark:text-violet-300">
+                                      <Badge variant="info" size="xs">
                                         Bloco
-                                      </span>
+                                      </Badge>
                                     ) : null}
                                     {entry.kind === "deadline" ? (
-                                      <span className="rounded bg-emerald-500/10 px-1 py-0.2 font-sans font-semibold text-emerald-700 dark:text-emerald-300">
+                                      <Badge variant="success" size="xs">
                                         Prazo
-                                      </span>
+                                      </Badge>
                                     ) : null}
                                     {conflictIds.has(entry.id) ? (
-                                      <span className="rounded bg-rose-500/10 px-1 py-0.2 font-sans font-semibold text-rose-700 dark:text-rose-300">
+                                      <Badge variant="danger" size="xs">
                                         Conflito
-                                      </span>
+                                      </Badge>
                                     ) : null}
                                   </div>
                                 </div>
@@ -801,37 +801,18 @@ export default function CalendarWorkspace() {
                               {/* Tabs de Detalhes / Participantes (quando expandido) */}
                               {isActive && entry.participants?.length ? (
                                 <div className="space-y-1 border-t border-border pt-1">
-                                  <div className="flex rounded border border-border bg-muted/40 p-0.5">
-                                    <button
-                                      type="button"
-                                      onClick={(e) => {
-                                        e.stopPropagation()
-                                        setActiveCardTab("detail")
-                                      }}
-                                      className={cn(
-                                        "flex-1 rounded py-0.5 text-[9px] font-medium transition-colors cursor-pointer",
-                                        activeCardTab === "detail"
-                                          ? "bg-card text-foreground font-semibold"
-                                          : "text-muted-foreground",
-                                      )}
-                                    >
-                                      Detalhes
-                                    </button>
-                                    <button
-                                      type="button"
-                                      onClick={(e) => {
-                                        e.stopPropagation()
-                                        setActiveCardTab("participants")
-                                      }}
-                                      className={cn(
-                                        "flex-1 rounded py-0.5 text-[9px] font-medium transition-colors cursor-pointer",
-                                        activeCardTab === "participants"
-                                          ? "bg-card text-foreground font-semibold"
-                                          : "text-muted-foreground",
-                                      )}
-                                    >
-                                      Participantes ({entry.participants.length})
-                                    </button>
+                                  <div onClick={(event) => event.stopPropagation()}>
+                                    <SegmentedControl<"detail" | "participants">
+                                      size="xs"
+                                      fullWidth
+                                      aria-label="Detalhes do evento"
+                                      value={activeCardTab}
+                                      onChange={setActiveCardTab}
+                                      items={[
+                                        { id: "detail", label: "Detalhes" },
+                                        { id: "participants", label: `Participantes (${entry.participants.length})` },
+                                      ]}
+                                    />
                                   </div>
 
                                   {activeCardTab === "participants" ? (
@@ -839,7 +820,7 @@ export default function CalendarWorkspace() {
                                       {entry.participants.map((p) => (
                                         <div key={p.id} className="flex items-center justify-between text-[10px]">
                                           <span className="text-foreground font-medium truncate">{p.name}</span>
-                                          <span className="text-[9px] text-muted-foreground">
+                                          <span className="text-[10px] text-muted-foreground">
                                             {p.status === "confirmed" ? "Confirmado" : "Pendente"}
                                           </span>
                                         </div>
@@ -857,12 +838,7 @@ export default function CalendarWorkspace() {
                                     e.stopPropagation()
                                     window.open(entry.meet_url, "_blank")
                                   }}
-                                  className={cn(
-                                    "w-full h-6 text-[10px] font-semibold gap-1 cursor-pointer px-2 shrink-0",
-                                    isTeams
-                                      ? "bg-indigo-600 hover:bg-indigo-700 text-white"
-                                      : "bg-primary text-primary-foreground",
-                                  )}
+                                  className="w-full h-6 text-[10px] font-semibold gap-1 cursor-pointer px-2 shrink-0"
                                 >
                                   <Video className="size-3" />
                                   <span>{isTeams ? "Entrar no Teams" : "Entrar no Google Meet"}</span>
@@ -881,10 +857,10 @@ export default function CalendarWorkspace() {
 
           {/* ── VISÃO MENSAL (MONTH GRID) ── */}
           {view === "month" ? (
-            <div className="overflow-hidden rounded-xl border border-border bg-card">
-              <div className="grid grid-cols-7 border-b border-border bg-slate-50/70 dark:bg-muted/25">
+            <div className="overflow-hidden rounded-xl border border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-[#131316] shadow-xs">
+              <div className="grid grid-cols-7 border-b border-zinc-200/80 dark:border-zinc-800/80 bg-zinc-50/70 dark:bg-[#18181b]">
                 {WEEKDAYS_SHORT.map((wd) => (
-                  <div key={wd} className="px-2 py-2.5 text-center text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
+                  <div key={wd} className="px-2 py-2.5 text-center text-[11px] font-medium text-zinc-500 dark:text-zinc-400">
                     {wd}
                   </div>
                 ))}
@@ -897,20 +873,20 @@ export default function CalendarWorkspace() {
                   const isSelected = dateKey(day) === selectedDate
 
                   return (
-                    <button
+                    <BareButton
                       key={dateKey(day)}
                       type="button"
                       onClick={() => setSelectedDate(dateKey(day))}
                       className={cn(
-                        "min-h-20 border-b border-r border-border bg-card p-1.5 text-left align-top transition-colors hover:bg-muted/20 cursor-pointer md:min-h-28 md:p-2",
-                        !isCurrentMonth && "bg-muted/15 text-muted-foreground/60",
+                        "min-h-20 border-b border-r border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-[#131316] p-1.5 text-left align-top transition-colors hover:bg-zinc-50 dark:hover:bg-[#18181b] cursor-pointer md:min-h-28 md:p-2",
+                        !isCurrentMonth && "bg-zinc-50/60 dark:bg-[#18181b]/40 text-muted-foreground/60",
                         isSelected && "bg-primary/[0.03] ring-1 ring-inset ring-primary/40",
                       )}
                     >
                       <div className="mb-2 flex items-center justify-between">
                         <span
                           className={cn(
-                            "flex size-6 items-center justify-center rounded-full text-xs font-semibold",
+                            "flex size-6 items-center justify-center rounded-full font-mono tabular-nums text-xs font-semibold",
                             isToday && "bg-primary text-primary-foreground font-bold",
                             !isToday && isCurrentMonth && "text-foreground",
                             !isToday && !isCurrentMonth && "font-normal text-muted-foreground/60",
@@ -919,7 +895,7 @@ export default function CalendarWorkspace() {
                           {format(day, "d")}
                         </span>
                         {dayEntries.length > 0 ? (
-                          <span className="font-mono text-[9px] text-muted-foreground">
+                          <span className="font-mono tabular-nums text-[10px] text-muted-foreground">
                             {dayEntries.length}
                           </span>
                         ) : null}
@@ -938,19 +914,19 @@ export default function CalendarWorkspace() {
                                 setPreviewOpen(true)
                               }
                             }}
-                            className="truncate rounded-md border border-border bg-card px-1.5 py-0.5 text-[10px] font-medium text-foreground flex items-center gap-1 hover:border-primary/50 cursor-pointer transition-colors"
+                            className="truncate rounded-md border border-zinc-200/80 dark:border-zinc-800/80 bg-zinc-50/70 dark:bg-[#18181b] px-1.5 py-0.5 text-[10px] font-medium text-foreground flex items-center gap-1 hover:border-primary/50 cursor-pointer transition-colors"
                           >
                             <span className={cn("size-1.5 shrink-0 rounded-full", entry.platform === "microsoft_teams" ? "bg-indigo-500" : entry.meet_url ? "bg-blue-500" : "bg-emerald-500")} />
                             <span className="truncate">{entry.title}</span>
                           </div>
                         ))}
                         {dayEntries.length > 3 ? (
-                          <span className="block px-1 font-mono text-[9px] font-medium text-muted-foreground">
+                          <span className="block px-1 font-mono tabular-nums text-[10px] font-medium text-muted-foreground">
                             +{dayEntries.length - 3} mais
                           </span>
                         ) : null}
                       </div>
-                    </button>
+                    </BareButton>
                   )
                 })}
               </div>
@@ -959,9 +935,9 @@ export default function CalendarWorkspace() {
 
           {/* ── VISÃO DIÁRIA (DAY TIMELINE) ── */}
           {view === "day" ? (
-            <div className="overflow-hidden rounded-xl border border-border bg-card">
-              <div className="border-b border-border bg-slate-50/70 p-4 dark:bg-muted/25">
-                <h2 className="text-xs font-bold uppercase tracking-wider text-foreground">
+            <div className="overflow-hidden rounded-xl border border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-[#131316] shadow-xs">
+              <div className="border-b border-zinc-200/80 dark:border-zinc-800/80 bg-zinc-50/70 dark:bg-[#18181b] p-4">
+                <h2 className="text-sm font-semibold capitalize text-foreground">
                   {format(selectedDateObj, "EEEE, d 'de' MMMM 'de' yyyy", { locale: ptBR })}
                 </h2>
               </div>
@@ -982,14 +958,14 @@ export default function CalendarWorkspace() {
                           }
                         }}
                         className={cn(
-                          "flex items-start gap-2 rounded-xl border border-border bg-card p-3 hover:border-primary/40 transition-colors cursor-pointer md:gap-4 md:p-4",
-                          entry.kind === "planned_block" && "border-violet-500/40 bg-violet-500/[0.025]",
+                          "flex items-start gap-2 rounded-xl border border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-[#131316] p-3 hover:border-primary/40 transition-colors cursor-pointer md:gap-4 md:p-4",
+                          entry.kind === "planned_block" && "border-indigo-500/40 bg-indigo-500/[0.025]",
                           conflictIds.has(entry.id) && "border-rose-500/60 bg-rose-500/[0.04]",
                         )}
                       >
-                        <div className="flex size-10 shrink-0 items-center justify-center rounded-xl border border-border bg-muted/30">
+                        <div className="flex size-10 shrink-0 items-center justify-center rounded-xl border border-zinc-200/80 dark:border-zinc-800/80 bg-zinc-50/70 dark:bg-[#18181b]">
                           {isTeams ? (
-                            <Video className="size-5 text-indigo-600" />
+                            <Video className="size-5 text-indigo-600 dark:text-indigo-400" />
                           ) : entry.meet_url ? (
                             <Video className="size-5 text-primary" />
                           ) : (
@@ -998,15 +974,15 @@ export default function CalendarWorkspace() {
                         </div>
                         <div className="min-w-0 flex-1">
                           <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between sm:gap-2">
-                            <h3 className="min-w-0 text-sm font-bold text-foreground">{entry.title}</h3>
-                            <span className="shrink-0 font-mono text-xs font-semibold text-muted-foreground">
+                            <h3 className="min-w-0 text-sm font-semibold text-foreground">{entry.title}</h3>
+                            <span className="shrink-0 font-mono tabular-nums text-xs font-semibold text-muted-foreground">
                               {entryTimeRange(entry)}
                             </span>
                           </div>
                           <div className="mt-1 flex flex-wrap items-center gap-1">
-                            {entry.kind === "planned_block" ? <span className="rounded bg-violet-500/10 px-1.5 py-0.5 text-[9px] font-semibold text-violet-700 dark:text-violet-300">Bloco planejado</span> : null}
-                            {entry.kind === "deadline" ? <span className="rounded bg-emerald-500/10 px-1.5 py-0.5 text-[9px] font-semibold text-emerald-700 dark:text-emerald-300">Prazo</span> : null}
-                            {conflictIds.has(entry.id) ? <span className="rounded bg-rose-500/10 px-1.5 py-0.5 text-[9px] font-semibold text-rose-700 dark:text-rose-300">Conflito de agenda</span> : null}
+                            {entry.kind === "planned_block" ? <Badge variant="info" size="xs">Bloco planejado</Badge> : null}
+                            {entry.kind === "deadline" ? <Badge variant="success" size="xs">Prazo</Badge> : null}
+                            {conflictIds.has(entry.id) ? <Badge variant="danger" size="xs">Conflito de agenda</Badge> : null}
                           </div>
                           {entry.description ? (
                             <p className="mt-1 text-xs text-muted-foreground leading-relaxed">
@@ -1018,10 +994,7 @@ export default function CalendarWorkspace() {
                               <Button
                                 size="sm"
                                 onClick={() => window.open(entry.meet_url, "_blank")}
-                                className={cn(
-                                  "h-8 text-xs font-semibold gap-2 cursor-pointer",
-                                  isTeams ? "bg-indigo-600 hover:bg-indigo-700 text-white" : "",
-                                )}
+                                className="h-8 text-xs font-semibold gap-2 cursor-pointer"
                               >
                                 <Video className="size-4" /> {isTeams ? "Entrar no Microsoft Teams" : "Entrar no Google Meet"}
                               </Button>
@@ -1039,7 +1012,7 @@ export default function CalendarWorkspace() {
         {/* ── COLUNA DIREITA: Mini Calendário + Heads Up + Filtros ── */}
         <aside className="space-y-6">
           {/* Mini Calendário Mensal */}
-          <section className="rounded-xl border border-border bg-card p-4">
+          <section className="card-surface-elevated rounded-xl border border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-[#131316] shadow-xs p-4">
             <div className="mb-3 flex items-center justify-between">
               <span className="text-xs font-bold capitalize text-foreground">
                 {format(currentDate, "MMMM yyyy", { locale: ptBR })}
@@ -1095,7 +1068,7 @@ export default function CalendarWorkspace() {
                       const hasEvents = enrichedEntries.some((e) => entryRangeContains(e, day))
 
                       return (
-                        <button
+                        <BareButton
                           key={dateKey(day)}
                           type="button"
                           onClick={() => {
@@ -1103,7 +1076,7 @@ export default function CalendarWorkspace() {
                             setCurrentDate(day)
                           }}
                           className={cn(
-                            "relative flex size-7 items-center justify-center rounded-full text-xs transition-colors cursor-pointer mx-auto",
+                            "relative flex size-7 items-center justify-center rounded-full font-mono tabular-nums text-xs transition-colors cursor-pointer mx-auto",
                             isSelected && "bg-primary text-primary-foreground font-bold",
                             !isSelected && isToday && "border border-primary text-primary font-bold",
                             !isSelected && !isToday && isCurrent && hasEvents && "text-primary font-semibold hover:bg-muted/40",
@@ -1115,7 +1088,7 @@ export default function CalendarWorkspace() {
                           {hasEvents && !isSelected && (
                             <span className="absolute bottom-0.5 size-1 rounded-full bg-primary/70" />
                           )}
-                        </button>
+                        </BareButton>
                       )
                     })}
                   </div>
@@ -1125,12 +1098,12 @@ export default function CalendarWorkspace() {
           </section>
 
           {/* Heads Up! (Próximos Compromissos & Marcos) */}
-          <section className="rounded-xl border border-border bg-card p-4">
+          <section className="card-surface-elevated rounded-xl border border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-[#131316] shadow-xs p-4">
             <div className="mb-3 flex items-center justify-between">
-              <h2 className="text-xs font-bold uppercase tracking-wider text-foreground">Heads Up!</h2>
-              <span className="rounded-md border border-border bg-card px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground">
+              <h2 className="text-xs font-semibold text-foreground">Heads Up!</h2>
+              <Badge variant="secondary" size="xs" className="tabular-nums">
                 {upcomingHighlights.length}
-              </span>
+              </Badge>
             </div>
 
             <div className="space-y-2.5">
@@ -1139,15 +1112,15 @@ export default function CalendarWorkspace() {
                 return (
                   <div
                     key={entry.id}
-                    className="rounded-lg border border-border bg-card p-2.5 transition-colors hover:border-primary/40"
+                    className="rounded-lg border border-zinc-200/80 dark:border-zinc-800/80 bg-zinc-50/70 dark:bg-[#18181b] p-2.5 transition-colors hover:border-primary/40"
                   >
                     <div className="flex items-center justify-between gap-2">
                       <p className="truncate text-xs font-semibold text-foreground">{entry.title}</p>
-                      <span className="rounded-md border border-border bg-muted/40 px-1.5 py-0.5 text-[9px] font-medium text-foreground">
+                      <Badge variant="secondary" size="xs">
                         {isTeams ? "Teams" : entry.category === "meetings" ? "Reunião" : entry.category === "finance" ? "Financeiro" : "Produto"}
-                      </span>
+                      </Badge>
                     </div>
-                    <p className="mt-1 font-mono text-[10px] text-muted-foreground">
+                    <p className="mt-1 font-mono tabular-nums text-[10px] text-muted-foreground">
                       {format(parseISO(entry.start_at), "d 'de' MMM · HH:mm", { locale: ptBR })}
                     </p>
                   </div>
@@ -1157,9 +1130,9 @@ export default function CalendarWorkspace() {
           </section>
 
           {/* Categorias & Filtros com Toggles */}
-          <section className="rounded-xl border border-border bg-card p-4">
+          <section className="card-surface-elevated rounded-xl border border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-[#131316] shadow-xs p-4">
             <div className="mb-3.5">
-              <h2 className="text-xs font-bold uppercase tracking-wider text-foreground">Categorias</h2>
+              <h2 className="text-xs font-semibold text-foreground">Categorias</h2>
             </div>
 
             <div className="space-y-3">
@@ -1182,28 +1155,28 @@ export default function CalendarWorkspace() {
 
       {/* ── DIALOG DE NOVO EVENTO / REUNIÃO (TEAMS & GOOGLE MEET) ── */}
       <Dialog open={createEventOpen} onOpenChange={setCreateEventOpen}>
-        <DialogContent showCloseButton={false} className="w-full max-w-[440px] p-0 overflow-hidden border-border bg-card text-foreground rounded-2xl shadow-2xl gap-0">
+        <DialogContent showCloseButton={false} className="w-full sm:max-w-md p-0 overflow-hidden border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-[#131316] text-foreground rounded-2xl shadow-2xl gap-0">
           <DialogHeader className="sr-only">
             <DialogTitle>Novo Evento ou Reunião</DialogTitle>
             <DialogDescription>Agende um compromisso corporativo</DialogDescription>
           </DialogHeader>
 
           {/* 1. TOP HEADER (Icon + Inline Title + Subtitle + Attendee Stack + Close) */}
-          <div className="p-4 border-b border-border/50 bg-card">
+          <div className="p-4 border-b border-zinc-200/80 dark:border-zinc-800/80 bg-zinc-50 dark:bg-[#18181b]">
             <div className="flex items-center justify-between gap-3">
               <div className="flex items-center gap-3 min-w-0 flex-1">
                 {/* Platform Icon */}
                 <div
                   className={cn(
-                    "size-10 rounded-xl flex items-center justify-center shrink-0 border border-border/80 bg-muted/40 transition-colors",
+                    "size-10 rounded-xl flex items-center justify-center shrink-0 border border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-[#131316] transition-colors",
                     newEventPlatform === "microsoft_teams" && "border-indigo-500/30 bg-indigo-500/10",
                     newEventPlatform === "google_meet" && "border-blue-500/30 bg-blue-500/10",
                   )}
                 >
                   {newEventPlatform === "microsoft_teams" ? (
-                    <img src="/logos/microsoft-teams.svg" alt="Teams" className="size-5.5 object-contain" />
+                    <img src="/logos/microsoft-teams.svg" alt="Teams" className="size-5 object-contain" />
                   ) : newEventPlatform === "google_meet" ? (
-                    <img src="/logos/google-meet.svg" alt="Meet" className="size-5.5 object-contain" />
+                    <img src="/logos/google-meet.svg" alt="Meet" className="size-5 object-contain" />
                   ) : (
                     <CalendarIcon className="size-5 text-muted-foreground" />
                   )}
@@ -1218,7 +1191,7 @@ export default function CalendarWorkspace() {
                     className="h-6 border-none shadow-none text-sm font-bold p-0 focus-visible:ring-0 bg-transparent placeholder:text-muted-foreground/60 text-foreground"
                     autoFocus
                   />
-                  <p className="text-xs text-muted-foreground mt-0.5 capitalize">
+                  <p className="text-xs text-muted-foreground mt-0.5 capitalize font-mono tabular-nums">
                     {newEventDate ? format(parseISO(`${newEventDate}T12:00:00`), "dd MMM", { locale: ptBR }) : "Hoje"}, {newEventStartTime}
                   </p>
                 </div>
@@ -1230,14 +1203,14 @@ export default function CalendarWorkspace() {
                   {newEventParticipants.slice(0, 3).map((name, idx) => (
                     <div
                       key={idx}
-                      className="inline-flex size-6 items-center justify-center rounded-full border-2 border-card bg-muted text-[10px] font-bold text-foreground ring-1 ring-border/40 uppercase"
+                      className="inline-flex size-6 items-center justify-center rounded-full ring-2 ring-zinc-50 dark:ring-[#18181b] bg-zinc-200 dark:bg-zinc-800 text-[10px] font-semibold text-foreground"
                       title={name}
                     >
-                      {name.charAt(0)}
+                      {name.charAt(0).toUpperCase()}
                     </div>
                   ))}
                   {newEventParticipants.length > 3 && (
-                    <div className="inline-flex size-6 items-center justify-center rounded-full border-2 border-card bg-muted text-[9px] font-bold text-muted-foreground">
+                    <div className="inline-flex size-6 items-center justify-center rounded-full ring-2 ring-zinc-50 dark:ring-[#18181b] bg-zinc-200 dark:bg-zinc-800 text-[10px] font-semibold text-muted-foreground">
                       +{newEventParticipants.length - 3}
                     </div>
                   )}
@@ -1266,7 +1239,7 @@ export default function CalendarWorkspace() {
                 type="date"
                 value={newEventDate}
                 onChange={(e) => setNewEventDate(e.target.value)}
-                className="h-8 text-xs font-medium rounded-lg border border-border/80 bg-muted/30 px-2.5 py-1 w-auto font-sans cursor-pointer focus-visible:bg-card"
+                className="h-8 text-xs font-medium rounded-lg border border-zinc-200/80 dark:border-zinc-800/80 bg-zinc-50/70 dark:bg-[#18181b] px-2.5 py-1 w-auto font-sans cursor-pointer focus-visible:bg-white dark:focus-visible:bg-[#131316]"
               />
             </div>
 
@@ -1281,14 +1254,14 @@ export default function CalendarWorkspace() {
                   type="time"
                   value={newEventStartTime}
                   onChange={(e) => setNewEventStartTime(e.target.value)}
-                  className="h-8 w-24 px-2 font-mono text-xs rounded-lg border border-border/80 bg-muted/30 cursor-pointer focus-visible:bg-card"
+                  className="h-8 w-24 px-2 font-mono text-xs rounded-lg border border-zinc-200/80 dark:border-zinc-800/80 bg-zinc-50/70 dark:bg-[#18181b] cursor-pointer focus-visible:bg-white dark:focus-visible:bg-[#131316]"
                 />
                 <span className="text-muted-foreground text-xs font-sans">às</span>
                 <Input
                   type="time"
                   value={newEventEndTime}
                   onChange={(e) => setNewEventEndTime(e.target.value)}
-                  className="h-8 w-24 px-2 font-mono text-xs rounded-lg border border-border/80 bg-muted/30 cursor-pointer focus-visible:bg-card"
+                  className="h-8 w-24 px-2 font-mono text-xs rounded-lg border border-zinc-200/80 dark:border-zinc-800/80 bg-zinc-50/70 dark:bg-[#18181b] cursor-pointer focus-visible:bg-white dark:focus-visible:bg-[#131316]"
                 />
                 <span className="text-muted-foreground text-[11px] font-sans shrink-0">
                   ({createDurationText})
@@ -1302,39 +1275,17 @@ export default function CalendarWorkspace() {
                 <Link2 className="size-3.5" />
                 <span>Plataforma</span>
               </div>
-              <div className="inline-flex items-center gap-1 rounded-xl border border-border/80 bg-muted/40 p-1">
-                {[
-                  { key: "microsoft_teams" as VideoPlatform, label: "Teams", icon: "/logos/microsoft-teams.svg" },
-                  { key: "google_meet" as VideoPlatform, label: "Meet", icon: "/logos/google-meet.svg" },
-                  { key: "none" as VideoPlatform, label: "Presencial", icon: null },
-                ].map((item) => {
-                  const isSelected = newEventPlatform === item.key
-                  return (
-                    <button
-                      key={item.key}
-                      type="button"
-                      onClick={() => setNewEventPlatform(item.key)}
-                      className={cn(
-                        "inline-flex items-center gap-1.5 px-3 py-1.5 text-xs rounded-lg transition-all cursor-pointer",
-                        isSelected
-                          ? "bg-card text-foreground font-semibold border border-border/60"
-                          : "text-muted-foreground hover:text-foreground hover:bg-card/40 font-medium"
-                      )}
-                    >
-                      {item.icon ? (
-                        <img
-                          src={item.icon}
-                          alt={item.label}
-                          className={cn("size-3.5 object-contain transition-opacity", !isSelected && "opacity-70")}
-                        />
-                      ) : (
-                        <CalendarIcon className={cn("size-3.5 transition-colors", isSelected ? "text-foreground" : "text-muted-foreground")} />
-                      )}
-                      <span>{item.label}</span>
-                    </button>
-                  )
-                })}
-              </div>
+              <SegmentedControl<VideoPlatform>
+                size="xs"
+                aria-label="Plataforma da reunião"
+                value={newEventPlatform}
+                onChange={setNewEventPlatform}
+                items={[
+                  { id: "microsoft_teams", label: <><img src="/logos/microsoft-teams.svg" alt="" className="size-3.5 object-contain" />Teams</> },
+                  { id: "google_meet", label: <><img src="/logos/google-meet.svg" alt="" className="size-3.5 object-contain" />Meet</> },
+                  { id: "none", label: <><CalendarIcon className="size-3.5" />Presencial</> },
+                ]}
+              />
             </div>
 
             {/* Row 4: Notificação (Lateral) */}
@@ -1343,9 +1294,7 @@ export default function CalendarWorkspace() {
                 <Bell className="size-3.5" />
                 <span>Notificação</span>
               </div>
-              <div className="rounded-lg border border-border/80 bg-muted/30 px-2.5 py-1 text-xs font-medium text-foreground">
-                30 minutos antes
-              </div>
+              <Badge variant="secondary" size="sm">30 minutos antes</Badge>
             </div>
 
             {/* Row 5: Gravação (Lateral) */}
@@ -1359,9 +1308,9 @@ export default function CalendarWorkspace() {
                   {newEventRecording ? "On" : "Off"}
                 </span>
                 <Switch
+                  size="sm"
                   checked={newEventRecording}
                   onCheckedChange={setNewEventRecording}
-                  className="scale-85 data-[state=checked]:bg-emerald-500 cursor-pointer"
                 />
               </div>
             </div>
@@ -1369,7 +1318,7 @@ export default function CalendarWorkspace() {
             {/* Row 6: AI Notetaking (Lateral) */}
             <div className="flex items-center justify-between gap-3">
               <div className="flex items-center gap-2 text-muted-foreground font-medium shrink-0">
-                <Sparkles className="size-3.5 text-amber-500" />
+                <Bot className="size-3.5 text-indigo-600 dark:text-indigo-400" />
                 <span>AI Notetaking</span>
               </div>
               <div className="flex items-center gap-2">
@@ -1377,9 +1326,9 @@ export default function CalendarWorkspace() {
                   {newEventAiNotetaking ? "On" : "Off"}
                 </span>
                 <Switch
+                  size="sm"
                   checked={newEventAiNotetaking}
                   onCheckedChange={setNewEventAiNotetaking}
-                  className="scale-85 data-[state=checked]:bg-emerald-500 cursor-pointer"
                 />
               </div>
             </div>
@@ -1391,7 +1340,7 @@ export default function CalendarWorkspace() {
                 <span>Categoria</span>
               </div>
               <Select value={newEventCategory} onValueChange={setNewEventCategory}>
-                <SelectTrigger className="h-8 w-auto min-w-[150px] text-xs font-mono rounded-lg border-border/80 bg-muted/40">
+                <SelectTrigger className="h-8 w-auto min-w-[150px] text-xs font-mono rounded-lg border-zinc-200/80 dark:border-zinc-800/80 bg-zinc-50/70 dark:bg-[#18181b]">
                   <SelectValue placeholder="Selecione a categoria" />
                 </SelectTrigger>
                 <SelectContent>
@@ -1405,30 +1354,30 @@ export default function CalendarWorkspace() {
             </div>
 
             {/* Participantes */}
-            <div className="pt-2 border-t border-border/50 space-y-2">
+            <div className="pt-2 border-t border-zinc-200/80 dark:border-zinc-800/80 space-y-2">
               <p className="text-xs font-semibold text-foreground tracking-tight">
                 Participantes ({newEventParticipants.length})
               </p>
               <div className="flex items-center gap-1.5 flex-wrap">
                 {newEventParticipants.map((name) => (
-                  <div
+                  <TagBadge
                     key={name}
-                    className="inline-flex items-center gap-1.5 rounded-full border border-border bg-muted/30 pl-1 pr-1.5 py-0.5 text-xs font-medium text-foreground"
+                    className="inline-flex items-center gap-1.5"
                   >
-                    <div className="size-4.5 rounded-full bg-primary/15 text-primary flex items-center justify-center text-[9px] font-bold uppercase">
-                      {name.charAt(0)}
+                    <div className="size-4.5 rounded-full bg-indigo-500/15 text-indigo-600 dark:text-indigo-400 flex items-center justify-center text-[9px] font-semibold">
+                      {name.charAt(0).toUpperCase()}
                     </div>
                     <span className="text-[11px] truncate max-w-[110px]">{name}</span>
-                    <button
+                    <BareButton
                       type="button"
                       onClick={() => setNewEventParticipants(prev => prev.filter(n => n !== name))}
                       className="size-3.5 rounded-full hover:bg-muted text-muted-foreground hover:text-foreground flex items-center justify-center cursor-pointer"
                     >
                       <X className="size-2.5" />
-                    </button>
-                  </div>
+                    </BareButton>
+                  </TagBadge>
                 ))}
-                <button
+                <BareButton
                   type="button"
                   onClick={() => {
                     const promptName = prompt("Nome do participante ou email:")
@@ -1440,12 +1389,12 @@ export default function CalendarWorkspace() {
                   title="Adicionar participante"
                 >
                   <UserPlus className="size-3" />
-                </button>
+                </BareButton>
               </div>
             </div>
 
             {/* Pauta & Descrição */}
-            <div className="pt-2 border-t border-border/50 space-y-1.5">
+            <div className="pt-2 border-t border-zinc-200/80 dark:border-zinc-800/80 space-y-1.5">
               <label className="text-xs font-semibold text-foreground">Pauta & Descrição (Opcional)</label>
               <Textarea
                 value={newEventDescription}
@@ -1455,7 +1404,7 @@ export default function CalendarWorkspace() {
               />
             </div>
 
-            <DialogFooter className="pt-3 border-t border-border flex items-center justify-between">
+            <DialogFooter className="pt-3 border-t border-zinc-200/80 dark:border-zinc-800/80 flex items-center justify-between">
               <Button type="button" variant="outline" size="sm" onClick={() => setCreateEventOpen(false)} className="text-xs">
                 Cancelar
               </Button>
@@ -1469,7 +1418,7 @@ export default function CalendarWorkspace() {
 
       {/* ── DIALOG DE SINCRONIZAÇÃO (MICROSOFT TEAMS & GOOGLE WORKSPACE) ── */}
       <Dialog open={syncIntegrationsOpen} onOpenChange={setSyncIntegrationsOpen}>
-        <DialogContent className="max-w-lg border-border bg-card text-foreground">
+        <DialogContent className="max-w-lg border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-[#131316] text-foreground">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2 text-base font-semibold">
               <RefreshCw className="size-4 text-primary" /> Integrações de Videoconferência & Agenda
@@ -1481,13 +1430,13 @@ export default function CalendarWorkspace() {
 
           <div className="space-y-3.5 py-2">
             {/* Card Microsoft Teams / 365 */}
-            <div className="flex items-center justify-between rounded-xl border border-border bg-card p-4">
+            <div className="card-surface-elevated flex items-center justify-between rounded-xl border border-zinc-200/80 dark:border-zinc-800/80 bg-zinc-50/70 dark:bg-[#18181b] p-4">
               <div className="flex items-start gap-3">
                 <div className="flex size-9 items-center justify-center rounded-lg border border-indigo-500/30 bg-indigo-500/10 p-1.5">
                   <img src="/logos/microsoft-teams.svg" alt="Microsoft Teams" className="size-5 object-contain" />
                 </div>
                 <div>
-                  <h4 className="text-xs font-bold text-foreground">Microsoft 365 / Teams</h4>
+                  <h4 className="text-xs font-semibold text-foreground">Microsoft 365 / Teams</h4>
                   <p className="text-[11px] text-muted-foreground">Sincroniza reuniões do Teams e Outlook da AnimoShop</p>
                   {msStatus?.connected ? (
                     <span className="mt-1 inline-flex items-center gap-1 font-mono text-[10px] text-emerald-600 dark:text-emerald-400 font-semibold">
@@ -1506,13 +1455,10 @@ export default function CalendarWorkspace() {
                 size="sm"
                 onClick={handleSyncTeams}
                 disabled={isSyncingTeams}
-                className={cn(
-                  "gap-1.5 text-xs font-semibold border-border cursor-pointer",
-                  !msStatus?.connected && "bg-indigo-600 hover:bg-indigo-700 text-white",
-                )}
+                className="gap-1.5 text-xs font-semibold cursor-pointer"
               >
                 {isSyncingTeams ? (
-                  <Loader2 className="size-3.5 animate-spin" />
+                  <Spinner size="xs" variant="current" />
                 ) : msStatus?.connected ? (
                   <RefreshCw className="size-3.5" />
                 ) : (
@@ -1523,13 +1469,13 @@ export default function CalendarWorkspace() {
             </div>
 
             {/* Card Google Workspace / Meet */}
-            <div className="flex items-center justify-between rounded-xl border border-border bg-card p-4">
+            <div className="card-surface-elevated flex items-center justify-between rounded-xl border border-zinc-200/80 dark:border-zinc-800/80 bg-zinc-50/70 dark:bg-[#18181b] p-4">
               <div className="flex items-start gap-3">
                 <div className="flex size-9 items-center justify-center rounded-lg border border-blue-500/30 bg-blue-500/10 p-1.5">
                   <img src="/logos/google-meet.svg" alt="Google Meet" className="size-5 object-contain" />
                 </div>
                 <div>
-                  <h4 className="text-xs font-bold text-foreground">Google Workspace / Meet</h4>
+                  <h4 className="text-xs font-semibold text-foreground">Google Workspace / Meet</h4>
                   <p className="text-[11px] text-muted-foreground">Prepare a conexão com o Google Calendar e Google Meet</p>
                   <span className="mt-1 inline-flex items-center gap-1 font-mono text-[10px] text-amber-600 dark:text-amber-400 font-medium">
                     <CircleAlert className="size-3" /> Integração pendente
@@ -1544,15 +1490,15 @@ export default function CalendarWorkspace() {
                 disabled={isSyncingGoogle}
                 className="gap-1.5 text-xs font-semibold border-border cursor-pointer"
               >
-                {isSyncingGoogle ? <Loader2 className="size-3.5 animate-spin" /> : <RefreshCw className="size-3.5" />}
+                {isSyncingGoogle ? <Spinner size="xs" variant="current" /> : <RefreshCw className="size-3.5" />}
                 Atualizar calendário
               </Button>
             </div>
           </div>
 
-          <div className="rounded-lg bg-muted/40 p-2.5 text-[11px] text-muted-foreground border border-border flex items-center justify-between">
+          <div className="rounded-lg bg-zinc-50/70 dark:bg-[#18181b] p-2.5 text-[11px] text-muted-foreground border border-zinc-200/80 dark:border-zinc-800/80 flex items-center justify-between">
             <span>Última sincronização completa:</span>
-            <span className="font-mono font-medium text-foreground">{lastSyncTime}</span>
+            <span className="font-mono tabular-nums font-medium text-foreground">{lastSyncTime}</span>
           </div>
 
           <DialogFooter>

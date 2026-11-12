@@ -1,13 +1,14 @@
 "use client"
 
 import { useState } from "react"
-import { Loader2, Palette, Tag } from "lucide-react"
+import { Palette, Tag } from "lucide-react"
 import { toast } from "sonner"
 
-import { Button } from "@/components/ui/button"
+import { BareButton, Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
+import { Spinner } from "@/components/ui/spinner"
 
 import { useCreateWorkTag } from "./use-work-items"
 import type { WorkTag } from "./types"
@@ -61,7 +62,7 @@ export function TagCreator({ open, onOpenChange, onCreated }: TagCreatorProps) {
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-md border-border bg-card text-foreground">
+      <DialogContent className="max-w-md border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-[#131316] text-foreground">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2 text-base font-semibold">
             <Tag className="size-4 text-primary" /> Nova etiqueta
@@ -89,25 +90,25 @@ export function TagCreator({ open, onOpenChange, onCreated }: TagCreatorProps) {
             </Label>
             <div className="flex flex-wrap items-center gap-2.5">
               {TAG_COLOR_PRESETS.map((preset) => (
-                <button
+                <BareButton
                   key={preset}
                   type="button"
                   onClick={() => setColor(preset)}
-                  className="size-7 rounded-full border-2 border-card outline-none ring-offset-2 transition-transform hover:scale-110 focus-visible:ring-2 focus-visible:ring-ring"
+                  className="size-7 rounded-full border border-white dark:border-[#131316] outline-none ring-offset-2 transition-transform hover:scale-110 focus-visible:ring-2 focus-visible:ring-ring"
                   style={{ backgroundColor: preset, boxShadow: color === preset ? `0 0 0 2px ${preset}` : undefined }}
                   aria-label={`Selecionar cor ${preset}`}
                   aria-pressed={color === preset}
                 />
               ))}
-              <label className="relative flex size-7 cursor-pointer items-center justify-center overflow-hidden rounded-full border border-border bg-card">
-                <input
+              <label className="relative flex size-7 cursor-pointer items-center justify-center overflow-hidden rounded-full border border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-[#131316]">
+                <Input
                   type="color"
                   value={color}
                   onChange={(event) => setColor(event.target.value)}
                   className="absolute inset-0 size-full cursor-pointer opacity-0"
                   aria-label="Escolher outra cor"
                 />
-                <span className="size-5 rounded-full border border-border" style={{ backgroundColor: color }} />
+                <span className="size-5 rounded-full border border-zinc-200/80 dark:border-zinc-800/80" style={{ backgroundColor: color }} />
               </label>
             </div>
             <p className="text-[11px] text-muted-foreground">A cor será usada nos chips da etiqueta em todas as visualizações.</p>
@@ -116,7 +117,7 @@ export function TagCreator({ open, onOpenChange, onCreated }: TagCreatorProps) {
           <DialogFooter>
             <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>Cancelar</Button>
             <Button type="submit" disabled={!title.trim() || createMutation.isPending}>
-              {createMutation.isPending ? <Loader2 className="size-3.5 animate-spin" /> : <Tag className="size-3.5" />}
+              {createMutation.isPending ? <Spinner size="xs" variant="current" /> : <Tag className="size-3.5" />}
               Criar etiqueta
             </Button>
           </DialogFooter>

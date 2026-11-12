@@ -1,4 +1,4 @@
-import { Badge } from "@/components/ui/badge";
+import { BareButton } from "@/components/ui/button"
 import { cn } from "@/lib/utils";
 import { Check, Filter } from "lucide-react";
 
@@ -10,12 +10,10 @@ interface ModuleFilterProps {
 
 const getModuleColor = (module: string) => {
     switch (module.toLowerCase()) {
-        case 'vendas': return 'bg-slate-900 text-white dark:bg-slate-800 dark:text-slate-100 border-slate-900 dark:border-slate-700 hover:bg-slate-800';
-        case 'estoque': return 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800 hover:bg-emerald-200 dark:hover:bg-emerald-900/50';
-        case 'compras': return 'bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-300 border-amber-200 dark:border-amber-800 hover:bg-amber-200 dark:hover:bg-amber-900/50';
-        case 'sync': return 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300 border-slate-200 dark:border-slate-800 hover:bg-slate-200 dark:hover:bg-slate-800';
-        case 'crm': return 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300 border-slate-200 dark:border-slate-800 hover:bg-slate-200 dark:hover:bg-slate-800';
-        default: return 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-400 border-slate-200 dark:border-slate-800 hover:bg-slate-200 dark:hover:bg-slate-800';
+        case 'vendas': return 'bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 border-indigo-500/20 hover:bg-indigo-500/15';
+        case 'estoque': return 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20 hover:bg-emerald-500/15';
+        case 'compras': return 'bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/20 hover:bg-amber-500/15';
+        default: return 'bg-zinc-100 text-zinc-700 dark:bg-[#18181b] dark:text-zinc-300 border-zinc-200/80 dark:border-zinc-800/80 hover:bg-zinc-200/70 dark:hover:bg-zinc-800';
     }
 }
 
@@ -23,8 +21,8 @@ export function ModuleFilter({ availableModules, selectedModules, onToggleModule
     if (availableModules.length === 0) return null;
 
     return (
-        <div className="flex items-center gap-2 bg-white/80 dark:bg-slate-900/80 backdrop-blur-sm p-1.5 rounded-lg border">
-            <div className="flex items-center gap-1.5 px-2 py-0.5 border-r border-border mr-1">
+        <div className="flex items-center gap-2 bg-zinc-50/70 dark:bg-[#18181b] p-1 rounded-lg border border-zinc-200/80 dark:border-zinc-800/80">
+            <div className="flex items-center gap-1.5 px-2 py-0.5 border-r border-zinc-200/80 dark:border-zinc-800/80 mr-1">
                 <Filter className="w-3.5 h-3.5 text-muted-foreground" />
                 <span className="text-xs font-medium text-muted-foreground">Filtros</span>
             </div>
@@ -33,33 +31,22 @@ export function ModuleFilter({ availableModules, selectedModules, onToggleModule
                 {availableModules.map(module => {
                     const isSelected = selectedModules.includes(module);
                     return (
-                        <button
+                        <BareButton
                             key={module}
+                            type="button"
                             onClick={() => onToggleModule(module)}
                             className={cn(
-                                "flex items-center gap-1.5 text-[10px] font-medium px-2 py-1 rounded-full border transition-all",
+                                "flex items-center gap-1.5 text-[11px] font-medium px-2.5 py-0.5 rounded-full border transition-colors cursor-pointer",
                                 isSelected
                                     ? getModuleColor(module)
-                                    : "bg-transparent text-muted-foreground border-transparent hover:bg-muted"
+                                    : "bg-transparent text-muted-foreground border-transparent hover:bg-zinc-200/60 dark:hover:bg-zinc-800/60"
                             )}
                         >
                             {module}
                             {isSelected && <Check className="w-3 h-3" />}
-                        </button>
+                        </BareButton>
                     )
                 })}
-
-                {selectedModules.length < availableModules.length && (
-                    <button
-                        onClick={() => {
-                            // Select All logic would be external or here
-                            // For simplicity, user can just click them
-                        }}
-                        className="text-[10px] text-muted-foreground hover:text-foreground underline decoration-dotted ml-1"
-                    >
-
-                    </button>
-                )}
             </div>
         </div>
     );

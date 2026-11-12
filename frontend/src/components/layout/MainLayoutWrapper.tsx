@@ -1,5 +1,6 @@
 "use client";
 
+import { BareButton } from "@/components/ui/button"
 import { useState, useEffect } from "react";
 import { usePathname } from "next/navigation";
 import { useUserContext } from "@/context/UserContext";
@@ -9,7 +10,6 @@ import { MobileSidebar } from "@/components/layout/MobileSidebar";
 import { CommandPalette } from "@/components/CommandPalette";
 import { useSidebar } from "@/providers/SidebarProvider";
 import { useSandbox } from "@/providers/SandboxProvider";
-import { useThemeCustomizer } from "@/providers/ThemeCustomizerProvider";
 import { cn } from "@/lib/utils";
 import { X } from "lucide-react";
 import { GlobalFocusBar } from "@/features/work-management/global-focus-bar";
@@ -17,6 +17,8 @@ import { localDateKey } from "@/features/work-management/my-day-api";
 import { useMyDay } from "@/features/work-management/use-my-day";
 import { PERMISSIONS } from "@/config/permissions";
 import { useRBAC } from "@/hooks/useRBAC";
+import { Spinner } from "@/components/ui/spinner";
+import { StartupCurtain } from "@/components/layout/StartupCurtain";
 
 export default function MainLayoutWrapper({
   children,
@@ -27,7 +29,6 @@ export default function MainLayoutWrapper({
   const pathname = usePathname();
   const { isCollapsed } = useSidebar();
   const { isSandbox, setScenario, currentScenarioMeta } = useSandbox();
-  const { config } = useThemeCustomizer();
   const { hasPermission, isLoading: isRbacLoading } = useRBAC();
   const [mounted, setMounted] = useState(false);
   const focusDate = localDateKey();
@@ -36,13 +37,11 @@ export default function MainLayoutWrapper({
   // visible while the user navigates between modules. React Query shares this
   // exact cache entry with Meu Dia and the task widget.
   const isAuthRoute = pathname.startsWith("/login");
-  const isWidgetRoute = pathname.startsWith("/widget");
-  const isTechnicalRoute = pathname.startsWith("/technical");
   const canUseFocus = Boolean(
     currentUser && (currentUser.is_superuser || hasPermission(PERMISSIONS.PAGE_TASKS)),
   );
   const focusQuery = useMyDay(focusDate, {
-    enabled: mounted && !isLoading && Boolean(activeCompanySlug) && canUseFocus && !isAuthRoute && !isWidgetRoute && !isTechnicalRoute,
+    enabled: mounted && !isLoading && Boolean(activeCompanySlug) && canUseFocus && !isAuthRoute,
     refetchInterval: 30_000,
     refetchOnWindowFocus: true,
   });
@@ -52,113 +51,79 @@ export default function MainLayoutWrapper({
     setMounted(true);
   }, []);
 
-  if (!mounted || isLoading || (currentUser && !currentUser.is_superuser && isRbacLoading)) {
-    return (
-      <div className="min-h-dvh w-screen flex items-center justify-center bg-background">
-        <div className="flex flex-col items-center gap-4">
-          <div className="w-10 h-10 border-2 border-border border-t-foreground rounded-full animate-spin" />
-          <p className="text-sm font-medium text-muted-foreground">
-            Inicializando...
-          </p>
-        </div>
-      </div>
-    );
-  }
-
-  if (isAuthRoute || isWidgetRoute || isTechnicalRoute) {
+  if (isAuthRoute) {
     return <>{children}</>;
   }
 
-
-
-  const { contentLayout, sidebarVariant, sidebarCollapse } = config;
-  const isOffcanvas = sidebarCollapse === "offcanvas";
-
-  // Sidebar spacer width
-  const sidebarSpacerWidth = isOffcanvas
-    ? "w-0 hidden"
-    : isCollapsed
-    ? "w-[60px]"
-    : "w-60";
+  const isInitializing = !mounted || isLoading || Boolean(
+    currentUser && !currentUser.is_superuser && isRbacLoading,
+  );
+  const sidebarSpacerWidth = isCollapsed ? "w-[60px]" : "w-64";
 
   return (
-    <div
-      data-focus-active={focusActive ? "true" : "false"}
-      className={cn(
-        "pareto-focus-shell flex min-h-dvh bg-background w-full max-w-[100vw] transition-[background-color] duration-300",
-        sidebarVariant === "inset" && "p-0 md:p-3 gap-0 md:gap-2.5",
-        sidebarVariant === "sidebar" && "p-0 gap-0",
-        sidebarVariant === "floating" && "p-0 md:p-4 gap-0 md:gap-4"
-      )}
-    >
-      <Sidebar />
-      <div
-        className={cn(
-          "hidden md:block shrink-0 transition-all duration-300 pointer-events-none",
-          sidebarSpacerWidth
-        )}
-      />
-      <MobileSidebar />
-
-      <div
-        className={cn(
-          "flex-1 flex flex-col transition-[background-color,width] duration-300 min-w-0 relative min-h-dvh",
-          sidebarVariant === "inset" &&
-            "min-h-[calc(100dvh-1.5rem)] bg-card rounded-none md:rounded-xl border-0 md:border md:border-border",
-          sidebarVariant === "sidebar" &&
-            "min-h-dvh bg-background rounded-none border-none shadow-none",
-          sidebarVariant === "floating" &&
-            "min-h-[calc(100dvh-2rem)] bg-card rounded-none md:rounded-2xl shadow-xl border-0 md:border md:border-border/80"
-        )}
-      >
-        <Header />
-        <CommandPalette />
-
-        <GlobalFocusBar
-          date={focusDate}
-          state={focusQuery.data}
-          dataUpdatedAt={focusQuery.dataUpdatedAt}
-        />
-
-        {/* Sandbox Mode Banner */}
-        {isSandbox && (
-          <div className="mx-4 mt-3 flex items-center justify-between gap-3 rounded-lg border border-amber-200 dark:border-amber-800/50 bg-amber-50/80 dark:bg-amber-950/30 px-4 py-2 text-foreground">
-            <div className="flex items-center gap-2.5 min-w-0">
-              <div
-                className="w-2 h-2 rounded-full shrink-0"
-                style={{ backgroundColor: currentScenarioMeta.dotColor || '#f59e0b' }}
-              />
-              <span className="text-xs font-semibold text-amber-900 dark:text-amber-300">
-                Modo Teste: {currentScenarioMeta.label}
-              </span>
-              <span className="text-[11px] text-amber-700/80 dark:text-amber-400/80 hidden sm:inline truncate">
-                — {currentScenarioMeta.description}
-              </span>
-            </div>
-            <button
-              type="button"
-              onClick={() => setScenario('off')}
-              className="flex items-center gap-1.5 shrink-0 rounded-md border border-amber-300 dark:border-amber-700 bg-card hover:bg-amber-100 dark:hover:bg-amber-900/50 px-2 py-0.5 text-xs font-medium text-amber-800 dark:text-amber-300 transition-colors cursor-pointer"
-            >
-              <X className="h-3 w-3" />
-              <span>Desativar</span>
-            </button>
-          </div>
-        )}
-
-        <main className="app-main-content flex-1 overflow-x-clip">
+    <StartupCurtain ready={!isInitializing} collapsed={isCollapsed}>
+      {isInitializing ? (
+        <div className="min-h-dvh flex items-center justify-center bg-background">
+          <Spinner size="lg" label="Inicializando Pareto…" />
+        </div>
+      ) : (
+        <div
+          data-focus-active={focusActive ? "true" : "false"}
+          className="pareto-focus-shell flex min-h-dvh w-full max-w-[100vw] bg-white dark:bg-[#09090b] p-0 gap-0 transition-[background-color] duration-300"
+        >
+          <Sidebar />
           <div
             className={cn(
-              "mx-auto transition-all duration-300 w-full",
-              contentLayout === "centered"
-                ? "max-w-7xl"
-                : "min-w-full"
+              "hidden md:block shrink-0 transition-all duration-300 pointer-events-none",
+              sidebarSpacerWidth
             )}
-          >
-            {children}
+          />
+          <MobileSidebar />
+
+          <div className="flex-1 flex flex-col transition-[background-color,width] duration-200 min-w-0 relative min-h-dvh bg-white dark:bg-[#09090b] rounded-none border-none shadow-none">
+            <Header />
+            <CommandPalette />
+
+            <GlobalFocusBar
+              date={focusDate}
+              state={focusQuery.data}
+              dataUpdatedAt={focusQuery.dataUpdatedAt}
+            />
+
+            {/* Sandbox Mode Banner */}
+            {isSandbox && (
+              <div className="mx-4 mt-3 flex items-center justify-between gap-3 rounded-lg border border-amber-500/25 bg-amber-500/10 px-4 py-2 text-foreground">
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <div
+                    className="w-2 h-2 rounded-full shrink-0"
+                    style={{ backgroundColor: currentScenarioMeta.dotColor || '#f59e0b' }}
+                  />
+                  <span className="text-xs font-semibold text-amber-700 dark:text-amber-300">
+                    Modo Teste: {currentScenarioMeta.label}
+                  </span>
+                  <span className="text-[11px] text-amber-700/80 dark:text-amber-400/80 hidden sm:inline truncate">
+                    — {currentScenarioMeta.description}
+                  </span>
+                </div>
+                <BareButton
+                  type="button"
+                  onClick={() => setScenario('off')}
+                  className="flex items-center gap-1.5 shrink-0 rounded-md border border-amber-500/30 bg-white dark:bg-[#131316] hover:bg-amber-500/15 px-2 py-0.5 text-xs font-medium text-amber-700 dark:text-amber-300 transition-colors cursor-pointer"
+                >
+                  <X className="h-3 w-3" />
+                  <span>Desativar</span>
+                </BareButton>
+              </div>
+            )}
+
+            <main className="app-main-content flex-1 overflow-x-clip">
+              <div className="mx-auto transition-all duration-300 w-full min-w-full">
+                {children}
+              </div>
+            </main>
           </div>
-        </main>
-      </div>
-    </div>
+        </div>
+      )}
+    </StartupCurtain>
   );
 }

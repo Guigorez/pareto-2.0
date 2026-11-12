@@ -1,3 +1,4 @@
+import { BareButton } from "@/components/ui/button"
 import * as React from "react";
 import { cn } from "@/lib/utils";
 
@@ -9,7 +10,7 @@ export interface PillProps extends React.ButtonHTMLAttributes<HTMLButtonElement>
 const Pill = React.forwardRef<HTMLButtonElement, PillProps>(
   ({ icon, label, className, type = "button", ...props }, ref) => {
     return (
-      <button
+      <BareButton
         ref={ref}
         type={type}
         data-slot="pill"
@@ -25,7 +26,7 @@ const Pill = React.forwardRef<HTMLButtonElement, PillProps>(
           </span>
         )}
         <span>{label}</span>
-      </button>
+      </BareButton>
     );
   }
 );

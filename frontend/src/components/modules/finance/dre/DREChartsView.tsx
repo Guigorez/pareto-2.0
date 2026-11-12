@@ -18,6 +18,8 @@ interface DREChartsViewProps {
 }
 
 export function DREChartsView({ data, selectedMonth }: DREChartsViewProps) {
+  const revenueColor = "var(--chart-1)";
+  const profitColor = "var(--chart-2)";
   // Aggregate for all months or filter selected
   const activeRecords = useMemo(() => {
     if (selectedMonth === "all") return data;
@@ -116,7 +118,7 @@ export function DREChartsView({ data, selectedMonth }: DREChartsViewProps) {
         amount: -totals.ads,
         pct: (totals.ads / g) * 100,
         type: "negative",
-        color: "bg-purple-500",
+        color: "bg-indigo-500",
       },
       {
         label: "(-) Custos Fixos & LisaLog",
@@ -137,7 +139,7 @@ export function DREChartsView({ data, selectedMonth }: DREChartsViewProps) {
         amount: totals.netProfit,
         pct: (totals.netProfit / g) * 100,
         type: "result",
-        color: "bg-emerald-600",
+        color: "bg-emerald-500",
       },
     ];
   }, [totals]);
@@ -150,7 +152,7 @@ export function DREChartsView({ data, selectedMonth }: DREChartsViewProps) {
   return (
     <div className="space-y-6">
       {/* ── 1. CASCATA WATERFALL DE RESULTADOS ── */}
-      <div className="rounded-lg border border-border bg-card p-5 shadow-sm">
+      <div className="card-surface-elevated rounded-xl border border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-[#131316] p-5 shadow-xs">
         <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
           <div>
             <h3 className="text-sm font-semibold text-foreground flex items-center gap-2">
@@ -179,7 +181,7 @@ export function DREChartsView({ data, selectedMonth }: DREChartsViewProps) {
                 >
                   {step.label}
                 </span>
-                <div className="flex items-center gap-3 font-mono">
+                <div className="flex items-center gap-3 font-mono tabular-nums">
                   <span
                     className={
                       step.amount < 0
@@ -196,7 +198,7 @@ export function DREChartsView({ data, selectedMonth }: DREChartsViewProps) {
               </div>
 
               {/* Progress Bar */}
-              <div className="w-full h-2 rounded-full bg-muted/60 overflow-hidden">
+              <div className="w-full h-2 rounded-full bg-zinc-100 dark:bg-zinc-800/80 overflow-hidden">
                 <div
                   className={`h-full rounded-full transition-all ${step.color}`}
                   style={{ width: `${Math.min(Math.max(step.pct, 0), 100)}%` }}
@@ -210,7 +212,7 @@ export function DREChartsView({ data, selectedMonth }: DREChartsViewProps) {
       {/* ── 2. GRIDS LADO A LADO: EVOLUÇÃO MÊS A MÊS + INDICADORES BREAK-EVEN ── */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         {/* EVOLUÇÃO MÊS A MÊS */}
-        <div className="rounded-lg border border-border bg-card p-5 shadow-sm">
+        <div className="card-surface-elevated rounded-xl border border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-[#131316] p-5 shadow-xs">
           <div className="flex items-center justify-between mb-4">
             <div>
               <h3 className="text-sm font-semibold text-foreground flex items-center gap-2">
@@ -235,7 +237,7 @@ export function DREChartsView({ data, selectedMonth }: DREChartsViewProps) {
                     <span className="font-medium text-foreground w-20">
                       {m.monthName.split("/")[0].trim()}
                     </span>
-                    <div className="flex items-center gap-2 font-mono text-[11px]">
+                    <div className="flex items-center gap-2 font-mono tabular-nums text-[11px]">
                       <span className="text-muted-foreground">
                         Rec: {formatCurrency(m.grossRevenue)}
                       </span>
@@ -246,14 +248,14 @@ export function DREChartsView({ data, selectedMonth }: DREChartsViewProps) {
                     </div>
                   </div>
 
-                  <div className="w-full h-3 rounded bg-muted/40 overflow-hidden flex">
+                  <div className="w-full h-3 rounded bg-zinc-100 dark:bg-zinc-800/70 overflow-hidden flex">
                     <div
-                      className="h-full bg-blue-500/30 rounded-l"
-                      style={{ width: `${revWidth}%` }}
+                      className="h-full rounded-l"
+                      style={{ width: `${revWidth}%`, backgroundColor: revenueColor, opacity: 0.28 }}
                     >
                       <div
-                        className="h-full bg-emerald-500 rounded-l"
-                        style={{ width: `${Math.max(profitWidth, 2)}%` }}
+                        className="h-full rounded-l"
+                        style={{ width: `${Math.max(profitWidth, 2)}%`, backgroundColor: profitColor }}
                       />
                     </div>
                   </div>
@@ -264,7 +266,7 @@ export function DREChartsView({ data, selectedMonth }: DREChartsViewProps) {
         </div>
 
         {/* INDICADORES OPERACIONAIS E BREAK-EVEN */}
-        <div className="rounded-lg border border-border bg-card p-5 shadow-sm flex flex-col justify-between">
+        <div className="card-surface-elevated rounded-xl border border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-[#131316] p-5 shadow-xs flex flex-col justify-between">
           <div>
             <h3 className="text-sm font-semibold text-foreground flex items-center gap-2 mb-1">
               <Target className="w-4 h-4 text-indigo-500" />
@@ -275,9 +277,9 @@ export function DREChartsView({ data, selectedMonth }: DREChartsViewProps) {
             </p>
 
             <div className="grid grid-cols-2 gap-3 mb-4">
-              <div className="p-3 rounded-lg border border-border bg-muted/20">
+              <div className="card-surface-elevated p-3 rounded-xl border border-zinc-200/80 dark:border-zinc-800/80 bg-zinc-50/70 dark:bg-[#18181b]">
                 <div className="text-[11px] text-muted-foreground">Ponto de Equilíbrio (Break-even)</div>
-                <div className="text-base font-bold font-mono text-foreground mt-0.5">
+                <div className="text-base font-bold font-mono tabular-nums text-foreground mt-0.5">
                   {formatCurrency(totals.breakEvenRevenue)}
                 </div>
                 <div className="text-[10px] text-muted-foreground mt-0.5">
@@ -285,9 +287,9 @@ export function DREChartsView({ data, selectedMonth }: DREChartsViewProps) {
                 </div>
               </div>
 
-              <div className="p-3 rounded-lg border border-border bg-muted/20">
+              <div className="card-surface-elevated p-3 rounded-xl border border-zinc-200/80 dark:border-zinc-800/80 bg-zinc-50/70 dark:bg-[#18181b]">
                 <div className="text-[11px] text-muted-foreground">Margem de Segurança</div>
-                <div className="text-base font-bold font-mono text-emerald-600 dark:text-emerald-400 mt-0.5">
+                <div className="text-base font-bold font-mono tabular-nums text-emerald-600 dark:text-emerald-400 mt-0.5">
                   {totals.safetyMarginPct.toFixed(1)}%
                 </div>
                 <div className="text-[10px] text-muted-foreground mt-0.5">
@@ -295,9 +297,9 @@ export function DREChartsView({ data, selectedMonth }: DREChartsViewProps) {
                 </div>
               </div>
 
-              <div className="p-3 rounded-lg border border-border bg-muted/20">
+              <div className="card-surface-elevated p-3 rounded-xl border border-zinc-200/80 dark:border-zinc-800/80 bg-zinc-50/70 dark:bg-[#18181b]">
                 <div className="text-[11px] text-muted-foreground">Esforço de Marketing (Ads / Rec.)</div>
-                <div className="text-base font-bold font-mono text-purple-600 dark:text-purple-400 mt-0.5">
+                <div className="text-base font-bold font-mono tabular-nums text-indigo-600 dark:text-indigo-400 mt-0.5">
                   {totals.gross > 0 ? ((totals.ads / totals.gross) * 100).toFixed(1) : 0}%
                 </div>
                 <div className="text-[10px] text-muted-foreground mt-0.5">
@@ -305,9 +307,9 @@ export function DREChartsView({ data, selectedMonth }: DREChartsViewProps) {
                 </div>
               </div>
 
-              <div className="p-3 rounded-lg border border-border bg-muted/20">
+              <div className="card-surface-elevated p-3 rounded-xl border border-zinc-200/80 dark:border-zinc-800/80 bg-zinc-50/70 dark:bg-[#18181b]">
                 <div className="text-[11px] text-muted-foreground">Take-rate Marketplaces</div>
-                <div className="text-base font-bold font-mono text-amber-600 dark:text-amber-400 mt-0.5">
+                <div className="text-base font-bold font-mono tabular-nums text-amber-600 dark:text-amber-400 mt-0.5">
                   {totals.gross > 0 ? ((totals.comm / totals.gross) * 100).toFixed(1) : 0}%
                 </div>
                 <div className="text-[10px] text-muted-foreground mt-0.5">
@@ -317,7 +319,7 @@ export function DREChartsView({ data, selectedMonth }: DREChartsViewProps) {
             </div>
           </div>
 
-          <div className="p-3.5 rounded-lg border border-emerald-500/20 bg-emerald-50/40 dark:bg-emerald-950/20 text-xs flex items-start gap-2.5">
+          <div className="p-3.5 rounded-xl border border-emerald-500/20 bg-emerald-500/5 dark:bg-emerald-500/10 text-xs flex items-start gap-2.5">
             <ShieldCheck className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5" />
             <div>
               <span className="font-semibold text-emerald-800 dark:text-emerald-200">

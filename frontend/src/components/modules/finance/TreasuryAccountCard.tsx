@@ -4,7 +4,8 @@ import React from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { Plus, DollarSign, Edit2, Landmark, Ship } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { BareButton, Button } from "@/components/ui/button";
+import { StatusDot } from "@/components/ui/status-dot";
 import { cn } from "@/lib/utils";
 import type { BankAccount } from "@/types/finance";
 
@@ -58,12 +59,12 @@ export function TreasuryAccountCard({
   const accountAccentColor = currentAccount.color || "#3b82f6";
 
   return (
-    <div className="bg-card border border-border rounded-xl p-5 space-y-4">
+    <div className="card-surface-elevated rounded-xl border border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-[#131316] p-5 shadow-xs space-y-4">
       {/* ── 1. Header do Módulo ── */}
       <div className="flex items-center justify-between">
         <div>
-          <h3 className="font-bold text-sm text-foreground font-display flex items-center gap-2">
-            <Landmark className="w-4 h-4 text-primary" />
+          <h3 className="font-semibold text-sm text-foreground flex items-center gap-2">
+            <Landmark className="w-4 h-4 text-indigo-500" />
             <span>Tesouraria & Contas</span>
           </h3>
           <p className="text-[11px] text-muted-foreground mt-0.5">
@@ -75,7 +76,7 @@ export function TreasuryAccountCard({
           variant="outline"
           size="sm"
           onClick={onAddAccount}
-          className="h-8 px-2.5 text-xs font-semibold bg-background border-border hover:bg-muted text-foreground rounded-lg gap-1 cursor-pointer"
+          className="gap-1.5"
         >
           <Plus className="w-3.5 h-3.5" />
           <span>Nova Conta</span>
@@ -88,7 +89,7 @@ export function TreasuryAccountCard({
           {accounts.map((acc, idx) => {
             const isActive = activeAccountIdx === idx;
             return (
-              <button
+              <BareButton
                 key={acc.id}
                 type="button"
                 onClick={() => onSelectAccount(idx)}
@@ -114,7 +115,7 @@ export function TreasuryAccountCard({
                 >
                   {showBalances ? formatCurrency(acc.balance) : "••••"}
                 </span>
-              </button>
+              </BareButton>
             );
           })}
         </div>
@@ -134,7 +135,7 @@ export function TreasuryAccountCard({
         <div className="flex items-start justify-between gap-3 relative z-10">
           <div className="flex items-center gap-3">
             {/* Logo do Banco em container nítido */}
-            <div className="w-10 h-10 rounded-xl bg-white flex items-center justify-center p-2 border border-white/20 shrink-0">
+            <div className="card-surface-elevated w-10 h-10 rounded-xl bg-white flex items-center justify-center p-2 border border-white/20 shrink-0">
               {currentAccount.logoUrl ? (
                 <Image
                   src={currentAccount.logoUrl}
@@ -145,14 +146,14 @@ export function TreasuryAccountCard({
                   className="w-full h-full object-contain"
                 />
               ) : (
-                <span className="font-bold text-xs text-zinc-950 font-display">
+                <span className="font-bold font-mono text-xs text-zinc-950">
                   {currentAccount.logo || currentAccount.bankName.slice(0, 2).toUpperCase()}
                 </span>
               )}
             </div>
 
             <div className="min-w-0">
-              <h4 className="font-bold text-sm text-white tracking-tight leading-tight truncate">
+              <h4 className="font-semibold text-sm text-white tracking-tight leading-tight truncate">
                 {currentAccount.bankName}
               </h4>
               <p className="text-xs text-zinc-400 truncate mt-0.5">
@@ -167,7 +168,7 @@ export function TreasuryAccountCard({
               {formatAccountNumber(currentAccount.accountNumber)}
             </span>
             <div className="flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 text-[10px] font-semibold">
-              <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
+              <StatusDot variant="online" size="sm" />
               <span>Ativa</span>
             </div>
           </div>
@@ -176,7 +177,7 @@ export function TreasuryAccountCard({
         {/* Bloco Central: Saldo em Dinheiro & Proporção */}
         <div className="my-5 relative z-10 space-y-1.5">
           <div className="flex items-center justify-between text-[11px]">
-            <span className="uppercase tracking-wider font-semibold text-zinc-400">
+            <span className="font-medium text-zinc-400">
               Saldo em Conta
             </span>
             {totalBankBalance > 0 && (
@@ -186,7 +187,7 @@ export function TreasuryAccountCard({
             )}
           </div>
 
-          <div className="text-2xl sm:text-3xl font-bold font-display text-white tracking-tight tabular-nums">
+          <div className="text-2xl sm:text-3xl font-bold font-mono text-white tracking-tight tabular-nums">
             {showBalances ? formatCurrency(currentAccount.balance) : "R$ ••••••••"}
           </div>
 
@@ -231,9 +232,9 @@ export function TreasuryAccountCard({
               variant="ghost"
               size="sm"
               onClick={onLaunchImport}
-              className="h-8 text-xs font-medium bg-cyan-500/15 hover:bg-cyan-500/25 text-cyan-300 border border-cyan-500/30 rounded-lg gap-1.5 cursor-pointer transition-colors"
+              className="h-8 text-xs font-medium bg-indigo-500/15 hover:bg-indigo-500/25 text-indigo-300 border border-indigo-500/30 rounded-lg gap-1.5 cursor-pointer transition-colors"
             >
-              <Ship className="w-3.5 h-3.5 text-cyan-400 shrink-0" />
+              <Ship className="w-3.5 h-3.5 text-indigo-400 shrink-0" />
               <span>Importação</span>
             </Button>
           )}

@@ -26,8 +26,8 @@ export const ASSISTENCIA_COLUMNS: AssistenciaColumn[] = [
     label: "Em estoque",
     description: "Aguardando triagem e diagnóstico",
     tooltip: "Aguardando triagem inicial de entrada",
-    dotClassName: "bg-slate-500",
-    badgeClassName: "bg-slate-500/10 text-slate-700 dark:text-slate-300 border-slate-500/20",
+    dotClassName: "bg-zinc-500",
+    badgeClassName: "bg-zinc-500/10 text-zinc-700 dark:text-zinc-300 border-zinc-500/20",
     icon: Inbox,
     emptyTitle: "Nenhum atendimento em estoque",
     emptyDescription: "Novos itens recebidos aparecerão aqui.",
@@ -92,7 +92,7 @@ export const DEFAULT_TAG_PALETTE = [
   "#8b5cf6", // violet
   "#ec4899", // pink
   "#06b6d4", // cyan
-  "#64748b", // slate
+  "#71717a", // zinc
 ]
 
 export function isTicketOverdue(ticket: { due_date?: string | null; status: AssistenciaTicketStatus }): boolean {

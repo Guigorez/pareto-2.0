@@ -1,5 +1,6 @@
 'use client';
 
+import { Input } from "@/components/ui/input"
 import React, { useState } from 'react';
 import {
     Download,
@@ -13,7 +14,7 @@ import {
     REAL_OPERATION_CONTEXT,
 } from '../mock-data';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
-import { Button } from '@/components/ui/button';
+import { BareButton, Button } from "@/components/ui/button";
 import { cn } from '@/lib/utils';
 import { toast } from 'sonner';
 
@@ -155,7 +156,7 @@ export function VariationWarmPaper({
                                 {msg.reactions && msg.reactions.length > 0 && (
                                     <div className={cn("flex items-center gap-1 px-1", isMe && "justify-end")}>
                                         {msg.reactions.map((rx, idx) => (
-                                            <button
+                                            <BareButton
                                                 key={idx}
                                                 onClick={() => onReact(msg.id, rx.emoji)}
                                                 className={cn(
@@ -165,7 +166,7 @@ export function VariationWarmPaper({
                                             >
                                                 <span>{rx.emoji}</span>
                                                 <span>{rx.count}</span>
-                                            </button>
+                                            </BareButton>
                                         ))}
                                     </div>
                                 )}
@@ -177,16 +178,16 @@ export function VariationWarmPaper({
 
             {/* Input Bar */}
             <div className="p-3 border-t border-[#e2ddd0] dark:border-zinc-800 bg-[#ebe7dc] dark:bg-[#1a1b1e]">
-                <div className="flex items-center gap-2 bg-white dark:bg-zinc-800 rounded-xl border border-[#ded7c7] dark:border-zinc-700 px-3 py-1.5 focus-within:border-[#203a5e]">
-                    <button
+                <div className="card-surface-elevated flex items-center gap-2 bg-white dark:bg-zinc-800 rounded-xl border border-[#ded7c7] dark:border-zinc-700 px-3 py-1.5 focus-within:border-[#203a5e]">
+                    <BareButton
                         type="button"
                         onClick={() => toast.info('Anexar documento')}
                         className="text-stone-500 hover:text-stone-800 dark:hover:text-stone-200 transition-colors cursor-pointer"
                     >
                         <Paperclip className="h-3.5 w-3.5" />
-                    </button>
+                    </BareButton>
 
-                    <input
+                    <Input
                         type="text"
                         value={inputText}
                         onChange={(e) => setInputText(e.target.value)}

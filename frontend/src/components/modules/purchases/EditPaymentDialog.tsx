@@ -69,7 +69,7 @@ export function EditPaymentDialog({ open, onOpenChange, operation, onUpdate, def
 
     return (
         <Dialog open={open} onOpenChange={onOpenChange}>
-            <DialogContent className="sm:max-w-[800px]">
+            <DialogContent className="sm:max-w-3xl">
                 <DialogHeader>
                     <DialogTitle>Modelo de Pagamento</DialogTitle>
                     <DialogDescription>
@@ -81,8 +81,8 @@ export function EditPaymentDialog({ open, onOpenChange, operation, onUpdate, def
                     {/* PRIMEIRO PAGAMENTO */}
                     <div className="flex flex-col gap-4">
                         <div>
-                            <h4 className="text-[10px] font-bold text-slate-400 tracking-wider uppercase mb-2">Primeiro Pagamento</h4>
-                            <div className="text-2xl font-bold text-blue-600">
+                            <h4 className="text-[10px] font-semibold text-muted-foreground tracking-wider uppercase mb-2">Primeiro Pagamento</h4>
+                            <div className="text-2xl font-bold text-blue-600 dark:text-blue-400">
                                 US$ {p1_usd.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                             </div>
                         </div>
@@ -98,11 +98,11 @@ export function EditPaymentDialog({ open, onOpenChange, operation, onUpdate, def
                                     />
                                 </div>
                             </div>
-                            <span className="text-xs text-slate-500">% da PI</span>
+                            <span className="text-xs text-muted-foreground">% da PI</span>
                         </div>
                         
                         <div>
-                            <div className="text-xs text-slate-500 mb-1">Data Prevista</div>
+                            <div className="text-xs text-muted-foreground mb-1">Data Prevista</div>
                             <SmartSingleDatePicker value={dateP1} onChange={setDateP1} />
                         </div>
                     </div>
@@ -110,8 +110,8 @@ export function EditPaymentDialog({ open, onOpenChange, operation, onUpdate, def
                     {/* SEGUNDO PAGAMENTO */}
                     <div className="flex flex-col gap-4">
                         <div>
-                            <h4 className="text-[10px] font-bold text-slate-400 tracking-wider uppercase mb-2">Segundo Pagamento</h4>
-                            <div className="text-2xl font-bold text-amber-600">
+                            <h4 className="text-[10px] font-semibold text-muted-foreground tracking-wider uppercase mb-2">Segundo Pagamento</h4>
+                            <div className="text-2xl font-bold text-amber-600 dark:text-amber-400">
                                 US$ {p2_usd.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                             </div>
                         </div>
@@ -127,11 +127,11 @@ export function EditPaymentDialog({ open, onOpenChange, operation, onUpdate, def
                                     />
                                 </div>
                             </div>
-                            <span className="text-xs text-slate-500">% da PI + Mold</span>
+                            <span className="text-xs text-muted-foreground">% da PI + Mold</span>
                         </div>
                         
                         <div>
-                            <div className="text-xs text-slate-500 mb-1">Data Prevista</div>
+                            <div className="text-xs text-muted-foreground mb-1">Data Prevista</div>
                             <SmartSingleDatePicker value={dateP2} onChange={setDateP2} />
                         </div>
                     </div>
@@ -139,18 +139,18 @@ export function EditPaymentDialog({ open, onOpenChange, operation, onUpdate, def
                     {/* NACIONALIZACAO */}
                     <div className="flex flex-col gap-4">
                         <div>
-                            <h4 className="text-[10px] font-bold text-slate-400 tracking-wider uppercase mb-2">Nacionalização</h4>
-                            <div className="text-2xl font-bold text-emerald-600">
+                            <h4 className="text-[10px] font-semibold text-muted-foreground tracking-wider uppercase mb-2">Nacionalização</h4>
+                            <div className="text-2xl font-bold text-emerald-600 dark:text-emerald-400">
                                 Diferença
                             </div>
                         </div>
                         
                         <div className="flex items-center h-9">
-                            <span className="text-xs text-slate-500">Real/Pgto (Cálculo Backend)</span>
+                            <span className="text-xs text-muted-foreground">Real/Pgto (Cálculo Backend)</span>
                         </div>
                         
                         <div>
-                            <div className="text-xs text-slate-500 mb-1">Data Prevista</div>
+                            <div className="text-xs text-muted-foreground mb-1">Data Prevista</div>
                             <SmartSingleDatePicker value={dateNac} onChange={setDateNac} />
                         </div>
                     </div>

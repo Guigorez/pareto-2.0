@@ -23,7 +23,9 @@ import TableNode from './TableNode';
 import { ModuleFilter } from './ModuleFilter';
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import { RefreshCw, Download, AlertTriangle } from "lucide-react";
+import { Spinner } from "@/components/ui/spinner";
+import { StatusDot } from "@/components/ui/status-dot";
+import { RefreshCw, Download } from "lucide-react";
 import {
     Select,
     SelectContent,
@@ -197,13 +199,13 @@ const ExplorerCanvas = () => {
                     sourceHandle: sourceHandle,
                     targetHandle: targetHandle,
                     animated: true,
-                    style: { stroke: '#94a3b8', strokeWidth: 2 },
+                    style: { stroke: '#71717a', strokeWidth: 1.5 },
                     type: 'smoothstep',
                     markerEnd: {
                         type: MarkerType.ArrowClosed,
-                        width: 20,
-                        height: 20,
-                        color: '#94a3b8',
+                        width: 18,
+                        height: 18,
+                        color: '#71717a',
                     },
                     label: '' // Removed label to reduce noise
                 });
@@ -224,10 +226,10 @@ const ExplorerCanvas = () => {
 
     if (isLoading) {
         return (
-            <div className="w-full h-full flex items-center justify-center bg-slate-50 dark:bg-slate-950">
-                <div className="flex flex-col items-center gap-4">
-                    <div className="w-8 h-8 rounded-full border-2 border-primary border-t-transparent animate-spin"></div>
-                    <p className="text-sm text-muted-foreground animate-pulse">Carregando metadados do ERP...</p>
+            <div className="w-full h-full flex items-center justify-center bg-zinc-50 dark:bg-[#131316]">
+                <div className="flex flex-col items-center gap-3">
+                    <Spinner size="lg" variant="muted" />
+                    <p className="text-sm text-muted-foreground">Carregando metadados do ERP...</p>
                 </div>
             </div>
         );
@@ -235,25 +237,25 @@ const ExplorerCanvas = () => {
 
     if (error) {
         return (
-            <div className="w-full h-full flex items-center justify-center bg-slate-50 dark:bg-slate-950">
-                <div className="flex flex-col items-center gap-4 max-w-md text-center p-6 bg-white dark:bg-slate-900 rounded-xl border border-destructive/20">
-                    <div className="p-3 bg-red-100 dark:bg-red-900/20 rounded-full">
-                        <RefreshCw className="w-6 h-6 text-red-600 dark:text-red-400" />
+            <div className="w-full h-full flex items-center justify-center bg-zinc-50 dark:bg-[#131316]">
+                <div className="card-surface-elevated flex flex-col items-center gap-4 max-w-md text-center p-6 bg-white dark:bg-[#131316] rounded-xl border border-rose-500/20 shadow-xs">
+                    <div className="p-3 bg-rose-500/10 border border-rose-500/20 rounded-full">
+                        <RefreshCw className="w-6 h-6 text-rose-600 dark:text-rose-400" />
                     </div>
-                    <h3 className="text-lg font-semibold">Erro na Conexão</h3>
+                    <h3 className="text-lg font-semibold text-foreground">Erro na Conexão</h3>
                     <p className="text-sm text-muted-foreground">{error}</p>
-                    <p className="text-xs text-muted-foreground/70">Verifique se o backend está rodando e se as credenciais do banco estão corretas.</p>
-                    <Button onClick={fetchSchema} variant="outline">Tentar Novamente</Button>
+                    <p className="text-xs text-muted-foreground/80">Verifique se o backend está rodando e se as credenciais do banco estão corretas.</p>
+                    <Button onClick={fetchSchema} variant="outline" size="sm">Tentar Novamente</Button>
                 </div>
             </div>
         );
     }
 
     return (
-        <div className="w-full h-full relative group bg-slate-50/50 dark:bg-slate-950/50">
+        <div className="w-full h-full relative group bg-zinc-50/70 dark:bg-[#131316]">
             {/* Toolbar */}
             <div className="absolute top-4 left-4 right-4 z-10 flex flex-wrap items-center justify-between gap-4 pointer-events-none">
-                <div className="pointer-events-auto flex items-center gap-4 bg-white/80 dark:bg-slate-900/80 backdrop-blur-sm p-1.5 rounded-lg border">
+                <div className="card-surface-elevated pointer-events-auto flex items-center gap-3 bg-white/95 dark:bg-[#131316]/95 backdrop-blur-sm p-1.5 rounded-xl border border-zinc-200/80 dark:border-zinc-800/80 shadow-xs">
 
                     {/* Route Selector */}
                     <Select value={selectedRoute} onValueChange={setSelectedRoute}>
@@ -266,13 +268,13 @@ const ExplorerCanvas = () => {
                                     {name}
                                 </SelectItem>
                             ))}
-                            <SelectItem value="all" className="text-xs font-bold text-amber-600">
-                                ⚠️ Mostrar TUDO (Lento)
+                            <SelectItem value="all" className="text-xs font-medium text-amber-600 dark:text-amber-400">
+                                Mostrar tudo (lento)
                             </SelectItem>
                         </SelectContent>
                     </Select>
 
-                    <div className="h-4 w-px bg-border mx-2" />
+                    <div className="h-4 w-px bg-zinc-200/80 dark:bg-zinc-800/80 mx-1" />
 
                     <ModuleFilter
                         availableModules={availableModules}
@@ -283,18 +285,18 @@ const ExplorerCanvas = () => {
 
                 <div className="pointer-events-auto flex items-center gap-2">
                     {schema?.connection?.server && (
-                        <div className="hidden md:flex items-center gap-2 text-[10px] text-muted-foreground bg-white/80 dark:bg-slate-900/80 backdrop-blur-sm px-2.5 py-1.5 rounded-full border">
-                            <span className="w-2 h-2 rounded-full bg-green-500 animate-pulse"></span>
-                            <span className="font-semibold text-foreground">{schema.connection.server}</span>
-                            <span className="text-slate-400">/</span>
-                            <span>{schema.connection.database}</span>
+                        <div className="hidden md:flex items-center gap-2 text-[11px] text-muted-foreground bg-white/95 dark:bg-[#131316]/95 backdrop-blur-sm px-2.5 py-1.5 rounded-full border border-zinc-200/80 dark:border-zinc-800/80 shadow-xs">
+                            <StatusDot variant="online" ping={false} pulse={false} size="sm" />
+                            <span className="font-mono font-medium text-foreground">{schema.connection.server}</span>
+                            <span className="text-zinc-400">/</span>
+                            <span className="font-mono">{schema.connection.database}</span>
                         </div>
                     )}
-                    <Button variant="outline" size="sm" className="gap-2 bg-white dark:bg-slate-900" onClick={fetchSchema}>
+                    <Button variant="outline" size="sm" className="gap-2 bg-white dark:bg-[#131316] border-zinc-200/80 dark:border-zinc-800/80" onClick={fetchSchema}>
                         <RefreshCw className="w-3.5 h-3.5" />
                         <span className="hidden sm:inline">Refresh</span>
                     </Button>
-                    <Button variant="outline" size="sm" className="gap-2 bg-white dark:bg-slate-900">
+                    <Button variant="outline" size="sm" className="gap-2 bg-white dark:bg-[#131316] border-zinc-200/80 dark:border-zinc-800/80">
                         <Download className="w-3.5 h-3.5" />
                         <span className="hidden sm:inline">Export PNG</span>
                     </Button>
@@ -309,19 +311,15 @@ const ExplorerCanvas = () => {
                 onConnect={onConnect}
                 nodeTypes={nodeTypes}
                 fitView
-                className="bg-slate-50 dark:bg-slate-950"
+                className="bg-zinc-50 dark:bg-[#0d0d10]"
                 minZoom={0.1}
             >
-                <Controls className="bg-white dark:bg-slate-900 border-border" />
+                <Controls className="bg-white dark:bg-[#131316] border-zinc-200/80 dark:border-zinc-800/80" />
                 <MiniMap
-                    className="bg-white dark:bg-slate-900 border-border"
-                    nodeColor={(node) => {
-                        // Color minimap nodes by module?
-                        // Simple logic for now
-                        return '#e2e8f0';
-                    }}
+                    className="bg-white dark:bg-[#131316] border-zinc-200/80 dark:border-zinc-800/80"
+                    nodeColor={() => '#d4d4d8'}
                 />
-                <Background variant={BackgroundVariant.Dots} gap={24} size={1} color="#cbd5e1" />
+                <Background variant={BackgroundVariant.Dots} gap={24} size={1} color="#71717a" />
             </ReactFlow>
         </div>
     );

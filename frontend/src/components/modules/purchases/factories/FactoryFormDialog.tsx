@@ -127,7 +127,7 @@ export function FactoryFormDialog({ open, onOpenChange, factory }: FactoryFormDi
         <Dialog open={open} onOpenChange={onOpenChange}>
             <DialogContent className="max-w-3xl h-[85vh] p-0 overflow-hidden flex flex-col bg-card text-foreground border-border">
                 <DialogHeader className="p-6 pb-4 border-b border-border bg-muted/20">
-                    <DialogTitle className="text-base font-bold tracking-tight text-foreground font-display flex items-center gap-2">
+                    <DialogTitle className="text-base font-semibold tracking-tight text-foreground font-display flex items-center gap-2">
                         <Factory className="w-4 h-4 text-primary" />
                         <span>{isEdit ? `Editar Fábrica · ${factory?.name}` : 'Cadastrar Nova Fábrica de Produto'}</span>
                     </DialogTitle>

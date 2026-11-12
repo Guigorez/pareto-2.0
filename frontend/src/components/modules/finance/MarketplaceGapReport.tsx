@@ -1,14 +1,18 @@
-import { useState, useMemo } from "react";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
+import { useState } from "react";
 import { format, subDays } from "date-fns";
 import { ptBR } from "date-fns/locale";
 import { useQuery } from "@tanstack/react-query";
 import api from "@/services/api";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Button } from "@/components/ui/button";
+import { Spinner } from "@/components/ui/spinner";
+import { EmptyState } from "@/components/ui/empty-state";
+import { Badge } from "@/components/ui/badge";
 import { Calendar } from "@/components/ui/calendar";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { cn } from "@/lib/utils";
-import { CalendarIcon, Loader2, AlertCircle, ExternalLink, Download } from "lucide-react";
+import { CalendarIcon, AlertCircle, CheckCircle2, Download } from "lucide-react";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { MARKETPLACE_LABELS } from "@/types/marketplace";
 
@@ -84,9 +88,9 @@ export function MarketplaceGapReport() {
   return (
     <div className="space-y-6">
       {/* Filters */}
-      <div className="flex flex-col sm:flex-row gap-4 items-end bg-white p-4 rounded-xl border border-slate-200">
+      <div className="card-surface-elevated flex flex-col sm:flex-row gap-4 items-end bg-white dark:bg-[#131316] p-4 rounded-xl border border-zinc-200/80 dark:border-zinc-800/80 shadow-xs">
         <div className="space-y-1.5 w-full sm:w-auto">
-          <label className="text-xs font-semibold text-slate-500 uppercase tracking-wider">Marketplace</label>
+          <label className="text-xs font-medium text-zinc-500 dark:text-zinc-400">Marketplace</label>
           <Select value={marketplace} onValueChange={setMarketplace}>
             <SelectTrigger className="w-full sm:w-[200px]">
               <SelectValue placeholder="Selecione" />
@@ -100,7 +104,7 @@ export function MarketplaceGapReport() {
         </div>
 
         <div className="space-y-1.5 w-full sm:w-auto">
-          <label className="text-xs font-semibold text-slate-500 uppercase tracking-wider">Período</label>
+          <label className="text-xs font-medium text-zinc-500 dark:text-zinc-400">Período</label>
           <Popover>
             <PopoverTrigger asChild>
               <Button
@@ -127,7 +131,11 @@ export function MarketplaceGapReport() {
                 mode="range"
                 defaultMonth={date?.from}
                 selected={date}
-                onSelect={(d: any) => d && setDate(d)}
+                onSelect={(d) => {
+                  if (d?.from) {
+                    setDate({ from: d.from, to: d.to ?? d.from });
+                  }
+                }}
                 numberOfMonths={2}
                 locale={ptBR}
               />
@@ -137,7 +145,8 @@ export function MarketplaceGapReport() {
         
         <Button 
           variant="outline" 
-          className="ml-auto flex items-center gap-2"
+          size="sm"
+          className="ml-auto gap-2"
           onClick={handleExportCsv}
           disabled={!data || data.items.length === 0}
         >
@@ -148,8 +157,8 @@ export function MarketplaceGapReport() {
 
       {/* Content */}
       {isLoading ? (
-        <div className="flex h-64 items-center justify-center bg-white rounded-xl border border-slate-200">
-          <Loader2 className="h-8 w-8 text-slate-800 animate-spin" />
+        <div className="flex h-64 items-center justify-center bg-white dark:bg-[#131316] rounded-xl border border-zinc-200/80 dark:border-zinc-800/80 shadow-xs">
+          <Spinner size="lg" variant="primary" />
         </div>
       ) : error ? (
         <Alert variant="destructive">
@@ -160,72 +169,70 @@ export function MarketplaceGapReport() {
       ) : data ? (
         <div className="space-y-6">
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-            <div className="bg-white p-5 rounded-xl border border-slate-200 flex flex-col justify-center">
-              <p className="text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1">Total ERP</p>
-              <p className="text-3xl font-bold text-slate-800">{data.total_erp_sales}</p>
+            <div className="card-surface-elevated bg-white dark:bg-[#131316] p-5 rounded-xl border border-zinc-200/80 dark:border-zinc-800/80 shadow-xs flex flex-col justify-center">
+              <p className="text-xs font-medium text-zinc-500 dark:text-zinc-400 mb-1">Total ERP</p>
+              <p className="text-3xl font-bold font-mono tabular-nums text-foreground">{data.total_erp_sales}</p>
             </div>
-            <div className="bg-white p-5 rounded-xl border border-slate-200 flex flex-col justify-center">
-              <p className="text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1">Consolidados</p>
-              <p className="text-3xl font-bold text-emerald-600">{data.consolidated_sales}</p>
+            <div className="card-surface-elevated bg-white dark:bg-[#131316] p-5 rounded-xl border border-zinc-200/80 dark:border-zinc-800/80 shadow-xs flex flex-col justify-center">
+              <p className="text-xs font-medium text-zinc-500 dark:text-zinc-400 mb-1">Consolidados</p>
+              <p className="text-3xl font-bold font-mono tabular-nums text-emerald-600 dark:text-emerald-400">{data.consolidated_sales}</p>
             </div>
-            <div className="bg-white p-5 rounded-xl border border-rose-200 flex flex-col justify-center bg-rose-50/50">
-              <p className="text-xs font-semibold text-rose-500 uppercase tracking-wider mb-1">Gap (Faltantes)</p>
-              <p className="text-3xl font-bold text-rose-600">{data.gap_sales}</p>
+            <div className="bg-rose-500/5 p-5 rounded-xl border border-rose-500/20 shadow-xs flex flex-col justify-center">
+              <p className="text-xs font-medium text-rose-600 dark:text-rose-400 mb-1">Gap (Faltantes)</p>
+              <p className="text-3xl font-bold font-mono tabular-nums text-rose-600 dark:text-rose-400">{data.gap_sales}</p>
             </div>
           </div>
 
-          <div className="bg-white rounded-xl border border-slate-200 overflow-hidden">
-            <div className="p-4 border-b border-slate-200 bg-slate-50/50">
-              <h3 className="font-semibold text-slate-800">Pedidos Faltantes ({data.gap_sales})</h3>
-              <p className="text-sm text-slate-500">
+          <div className="bg-white dark:bg-[#131316] rounded-xl border border-zinc-200/80 dark:border-zinc-800/80 shadow-xs overflow-hidden">
+            <div className="p-4 border-b border-zinc-200/80 dark:border-zinc-800/80 bg-zinc-50/70 dark:bg-[#18181b]">
+              <h3 className="font-semibold text-sm text-foreground">Pedidos Faltantes ({data.gap_sales})</h3>
+              <p className="text-xs text-muted-foreground mt-0.5">
                 Estes pedidos existem no seu ERP dentro deste período, mas ainda não foram confirmados por nenhuma planilha de consolidação.
               </p>
             </div>
             
             {data.items.length === 0 ? (
-              <div className="p-12 text-center flex flex-col items-center text-slate-500">
-                <div className="w-16 h-16 bg-emerald-100 text-emerald-600 rounded-full flex items-center justify-center mb-4">
-                  <svg className="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" /></svg>
-                </div>
-                <h4 className="text-lg font-semibold text-slate-700 mb-1">Tudo certo!</h4>
-                <p>Nenhum pedido faltante encontrado para o período e marketplace selecionados.</p>
-              </div>
+              <EmptyState
+                icon={<CheckCircle2 className="h-6 w-6 text-emerald-500" />}
+                title="Tudo certo!"
+                description="Nenhum pedido faltante encontrado para o período e marketplace selecionados."
+              />
             ) : (
               <div className="overflow-x-auto">
-                <table className="w-full text-sm text-left">
-                  <thead className="text-xs text-slate-500 bg-slate-50 border-b border-slate-200 uppercase">
-                    <tr>
-                      <th className="px-6 py-3 font-semibold">Data ERP</th>
-                      <th className="px-6 py-3 font-semibold">Pedido ERP</th>
-                      <th className="px-6 py-3 font-semibold">Pedido MKP</th>
-                      <th className="px-6 py-3 font-semibold">Status ERP</th>
-                      <th className="px-6 py-3 font-semibold text-right">Valor</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-100">
+                <Table className="w-full text-xs text-left">
+                  <TableHeader className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400 bg-zinc-50/70 dark:bg-zinc-900/40 border-b border-zinc-200/80 dark:border-zinc-800/80">
+                    <TableRow>
+                      <TableHead className="px-6 py-3 font-medium">Data ERP</TableHead>
+                      <TableHead className="px-6 py-3 font-medium">Pedido ERP</TableHead>
+                      <TableHead className="px-6 py-3 font-medium">Pedido MKP</TableHead>
+                      <TableHead className="px-6 py-3 font-medium">Status ERP</TableHead>
+                      <TableHead className="px-6 py-3 font-medium text-right">Valor</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody className="divide-y divide-zinc-200/60 dark:divide-zinc-800/60">
                     {data.items.map((item) => (
-                      <tr key={item.sale_id} className="hover:bg-slate-50 transition-colors">
-                        <td className="px-6 py-4 whitespace-nowrap text-slate-600">
+                      <TableRow key={item.sale_id} className="hover:bg-zinc-50/70 dark:hover:bg-zinc-900/40 transition-colors">
+                        <TableCell className="px-6 py-3.5 whitespace-nowrap text-muted-foreground font-mono tabular-nums">
                           {format(new Date(item.issue_date), "dd/MM/yyyy")}
-                        </td>
-                        <td className="px-6 py-4 whitespace-nowrap font-medium text-slate-900">
+                        </TableCell>
+                        <TableCell className="px-6 py-3.5 whitespace-nowrap font-mono font-semibold text-foreground tabular-nums">
                           #{item.erp_order_id}
-                        </td>
-                        <td className="px-6 py-4 whitespace-nowrap text-slate-500 font-mono">
-                          {item.marketplace_order_id || <span className="text-slate-300">Sem ID Externo</span>}
-                        </td>
-                        <td className="px-6 py-4 whitespace-nowrap">
-                          <span className="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-slate-100 text-slate-700">
+                        </TableCell>
+                        <TableCell className="px-6 py-3.5 whitespace-nowrap text-muted-foreground font-mono tabular-nums">
+                          {item.marketplace_order_id || <span className="text-zinc-400 dark:text-zinc-600">Sem ID Externo</span>}
+                        </TableCell>
+                        <TableCell className="px-6 py-3.5 whitespace-nowrap">
+                          <Badge variant="neutral" size="xs">
                             {item.status}
-                          </span>
-                        </td>
-                        <td className="px-6 py-4 whitespace-nowrap text-right font-medium text-slate-900 tabular-nums">
+                          </Badge>
+                        </TableCell>
+                        <TableCell className="px-6 py-3.5 whitespace-nowrap text-right font-mono font-semibold text-foreground tabular-nums">
                           {formatCurrency(item.total_value)}
-                        </td>
-                      </tr>
+                        </TableCell>
+                      </TableRow>
                     ))}
-                  </tbody>
-                </table>
+                  </TableBody>
+                </Table>
               </div>
             )}
           </div>

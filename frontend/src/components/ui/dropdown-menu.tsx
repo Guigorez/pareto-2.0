@@ -1,4 +1,5 @@
 "use client"
+import { Input } from "@/components/ui/input"
 
 import * as React from "react"
 import { CheckIcon, ChevronRightIcon, CircleIcon } from "lucide-react"
@@ -44,7 +45,7 @@ function DropdownMenuContent({
       data-slot="dropdown-menu-content"
       sideOffset={sideOffset}
       className={cn(
-        "bg-popover text-popover-foreground data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 z-50 max-h-(--radix-dropdown-menu-content-available-height) min-w-[8rem] origin-(--radix-dropdown-menu-content-transform-origin) overflow-x-hidden overflow-y-auto rounded-2xl border border-border/80 p-1.5 shadow-2xl shadow-black/8 dark:shadow-black/40 outline-none",
+        "bg-popover text-popover-foreground data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 z-50 max-h-(--radix-dropdown-menu-content-available-height) min-w-[8rem] origin-(--radix-dropdown-menu-content-transform-origin) overflow-x-hidden overflow-y-auto rounded-xl border border-border p-1 shadow-lg shadow-black/[0.06] dark:shadow-black/30 outline-none",
         className
       )}
       {...props}
@@ -88,13 +89,13 @@ function DropdownMenuItem({
       data-variant={variant}
       data-selected={selected}
       className={cn(
-        "relative flex cursor-pointer items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-[13px] font-medium outline-hidden select-none transition-colors duration-100 ease-out",
-        "focus:bg-muted/70 focus:text-foreground text-foreground/90",
-        "data-[selected=true]:bg-muted data-[selected=true]:text-foreground data-[selected=true]:font-semibold",
-        "data-[variant=destructive]:text-rose-600 dark:data-[variant=destructive]:text-rose-400 data-[variant=destructive]:focus:bg-rose-500/10 dark:data-[variant=destructive]:focus:bg-rose-500/20 data-[variant=destructive]:focus:text-rose-600 dark:data-[variant=destructive]:focus:text-rose-400",
-        "data-[disabled]:pointer-events-none data-[disabled]:opacity-45",
+        "relative flex cursor-pointer items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-[13px] font-normal outline-hidden select-none transition-colors duration-100 ease-out",
+        "focus:bg-zinc-100/90 dark:focus:bg-white/[0.07] focus:text-zinc-950 dark:focus:text-zinc-50 text-zinc-800 dark:text-zinc-200",
+        "data-[selected=true]:bg-zinc-100 dark:data-[selected=true]:bg-white/[0.08] data-[selected=true]:text-zinc-950 dark:data-[selected=true]:text-zinc-50 data-[selected=true]:font-medium",
+        "data-[variant=destructive]:text-rose-600 dark:data-[variant=destructive]:text-rose-400 data-[variant=destructive]:focus:bg-rose-500/10 dark:data-[variant=destructive]:focus:bg-rose-500/15 data-[variant=destructive]:focus:text-rose-600 dark:data-[variant=destructive]:focus:text-rose-400",
+        "data-[disabled]:pointer-events-none data-[disabled]:opacity-40",
         "data-[inset]:pl-8",
-        "[&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 [&_svg:not([class*='text-'])]:text-muted-foreground/75",
+        "[&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 [&_svg:not([class*='text-'])]:text-zinc-500 dark:[&_svg:not([class*='text-'])]:text-zinc-400",
         "data-[variant=destructive]:*:[svg]:!text-rose-600 dark:data-[variant=destructive]:*:[svg]:!text-rose-400",
         className
       )}
@@ -113,16 +114,16 @@ function DropdownMenuCheckboxItem({
     <DropdownMenuPrimitive.CheckboxItem
       data-slot="dropdown-menu-checkbox-item"
       className={cn(
-        "group relative flex cursor-pointer items-center gap-2.5 rounded-lg py-1.5 pr-2.5 pl-8 text-[13px] font-medium outline-hidden select-none transition-colors duration-100 ease-out",
-        "focus:bg-muted/70 focus:text-foreground text-foreground/90 hover:bg-muted/50",
-        "data-[disabled]:pointer-events-none data-[disabled]:opacity-45",
+        "group relative flex cursor-pointer items-center gap-2.5 rounded-lg py-1.5 pr-2.5 pl-8 text-[13px] font-normal outline-hidden select-none transition-colors duration-100 ease-out",
+        "focus:bg-zinc-100/90 dark:focus:bg-white/[0.07] focus:text-zinc-950 dark:focus:text-zinc-50 text-zinc-800 dark:text-zinc-200 hover:bg-zinc-100/70 dark:hover:bg-white/[0.05]",
+        "data-[disabled]:pointer-events-none data-[disabled]:opacity-40",
         "[&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
         className
       )}
       checked={checked}
       {...props}
     >
-      <span className="pointer-events-none absolute left-2.5 flex size-4 items-center justify-center rounded-[4px] border border-border/80 bg-background transition-all duration-100 group-data-[state=checked]:border-primary group-data-[state=checked]:bg-primary group-data-[state=checked]:text-primary-foreground">
+      <span className="pointer-events-none absolute left-2.5 flex size-4 items-center justify-center rounded-sm border border-black/[0.16] dark:border-white/[0.20] bg-white dark:bg-transparent transition-all duration-100 group-data-[state=checked]:border-primary group-data-[state=checked]:bg-primary group-data-[state=checked]:text-primary-foreground">
         <DropdownMenuPrimitive.ItemIndicator className="flex items-center justify-center text-current">
           <CheckIcon className="size-3 text-primary-foreground stroke-[2.75]" />
         </DropdownMenuPrimitive.ItemIndicator>
@@ -152,15 +153,15 @@ function DropdownMenuRadioItem({
     <DropdownMenuPrimitive.RadioItem
       data-slot="dropdown-menu-radio-item"
       className={cn(
-        "group relative flex cursor-pointer items-center gap-2.5 rounded-lg py-1.5 pr-2.5 pl-8 text-[13px] font-medium outline-hidden select-none transition-colors duration-100 ease-out",
-        "focus:bg-muted/70 focus:text-foreground text-foreground/90 hover:bg-muted/50",
-        "data-[disabled]:pointer-events-none data-[disabled]:opacity-45",
+        "group relative flex cursor-pointer items-center gap-2.5 rounded-lg py-1.5 pr-2.5 pl-8 text-[13px] font-normal outline-hidden select-none transition-colors duration-100 ease-out",
+        "focus:bg-zinc-100/90 dark:focus:bg-white/[0.07] focus:text-zinc-950 dark:focus:text-zinc-50 text-zinc-800 dark:text-zinc-200 hover:bg-zinc-100/70 dark:hover:bg-white/[0.05]",
+        "data-[disabled]:pointer-events-none data-[disabled]:opacity-40",
         "[&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
         className
       )}
       {...props}
     >
-      <span className="pointer-events-none absolute left-2.5 flex size-4 items-center justify-center rounded-full border border-border/80 bg-background transition-all duration-100 group-data-[state=checked]:border-primary">
+      <span className="pointer-events-none absolute left-2.5 flex size-4 items-center justify-center rounded-full border border-black/[0.16] dark:border-white/[0.20] bg-white dark:bg-transparent transition-all duration-100 group-data-[state=checked]:border-primary">
         <DropdownMenuPrimitive.ItemIndicator className="flex items-center justify-center">
           <CircleIcon className="size-2 fill-primary text-primary" />
         </DropdownMenuPrimitive.ItemIndicator>
@@ -182,7 +183,7 @@ function DropdownMenuLabel({
       data-slot="dropdown-menu-label"
       data-inset={inset}
       className={cn(
-        "px-2.5 py-1.5 text-xs font-semibold uppercase tracking-wider text-muted-foreground/80 data-[inset]:pl-8",
+        "px-2.5 py-1.5 text-[11px] font-medium text-zinc-500 dark:text-zinc-400 data-[inset]:pl-8",
         className
       )}
       {...props}
@@ -197,7 +198,7 @@ function DropdownMenuSeparator({
   return (
     <DropdownMenuPrimitive.Separator
       data-slot="dropdown-menu-separator"
-      className={cn("bg-border/60 -mx-1.5 my-1.5 h-px", className)}
+      className={cn("bg-black/[0.06] dark:bg-white/[0.08] -mx-1 my-1 h-px", className)}
       {...props}
     />
   )
@@ -212,7 +213,7 @@ function DropdownMenuShortcut({
     <span
       data-slot="dropdown-menu-shortcut"
       className={cn(
-        "ml-auto pl-3 text-[11px] font-mono font-medium tracking-tight text-muted-foreground/60 flex items-center gap-0.5",
+        "ml-auto pl-3 text-[11px] font-sans font-normal tracking-wider text-zinc-400 dark:text-zinc-500 flex items-center gap-0.5",
         className
       )}
       {...props}
@@ -243,9 +244,9 @@ function DropdownMenuSearchInput({
   autoFocus?: boolean
 } & Omit<React.ComponentProps<"input">, "value" | "onChange" | "onKeyDown">) {
   return (
-    <div className="flex items-center gap-2 px-2.5 py-1.5 pb-2 border-b border-border/60 -mx-1.5 mb-1 text-muted-foreground">
+    <div className="flex items-center gap-2 px-2.5 py-1.5 pb-2 border-b border-black/[0.06] dark:border-white/[0.08] -mx-1 mb-1 text-muted-foreground">
       {Icon && <Icon className="size-3.5 shrink-0 text-muted-foreground/70" />}
-      <input
+      <Input
         type="text"
         placeholder={placeholder}
         value={value}
@@ -274,7 +275,7 @@ function DropdownMenuActionHeader({
   return (
     <div
       className={cn(
-        "flex items-center justify-between gap-2 px-2.5 py-1.5 pb-2 border-b border-border/60 -mx-1.5 mb-1 text-xs text-muted-foreground",
+        "flex items-center justify-between gap-2 px-2.5 py-1.5 pb-2 border-b border-black/[0.06] dark:border-white/[0.08] -mx-1 mb-1 text-xs text-muted-foreground",
         className
       )}
       {...props}
@@ -303,15 +304,15 @@ function DropdownMenuSubTrigger({
       data-slot="dropdown-menu-sub-trigger"
       data-inset={inset}
       className={cn(
-        "relative flex cursor-pointer items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-[13px] font-medium outline-hidden select-none transition-colors duration-100 ease-out",
-        "focus:bg-muted/70 focus:text-foreground text-foreground/90 data-[state=open]:bg-muted/70 data-[state=open]:text-foreground",
-        "data-[inset]:pl-8 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 [&_svg:not([class*='text-'])]:text-muted-foreground/75",
+        "relative flex cursor-pointer items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-[13px] font-normal outline-hidden select-none transition-colors duration-100 ease-out",
+        "focus:bg-zinc-100/90 dark:focus:bg-white/[0.07] focus:text-zinc-950 dark:focus:text-zinc-50 text-zinc-800 dark:text-zinc-200 data-[state=open]:bg-zinc-100/90 dark:data-[state=open]:bg-white/[0.07] data-[state=open]:text-zinc-950 dark:data-[state=open]:text-zinc-50",
+        "data-[inset]:pl-8 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 [&_svg:not([class*='text-'])]:text-zinc-500 dark:[&_svg:not([class*='text-'])]:text-zinc-400",
         className
       )}
       {...props}
     >
       {children}
-      <ChevronRightIcon className="ml-auto size-3.5 text-muted-foreground/60" />
+      <ChevronRightIcon className="ml-auto size-3.5 text-zinc-400 dark:text-zinc-500" />
     </DropdownMenuPrimitive.SubTrigger>
   )
 }
@@ -324,7 +325,7 @@ function DropdownMenuSubContent({
     <DropdownMenuPrimitive.SubContent
       data-slot="dropdown-menu-sub-content"
       className={cn(
-        "bg-popover text-popover-foreground data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 z-50 min-w-[10rem] origin-(--radix-dropdown-menu-content-transform-origin) overflow-hidden rounded-xl border border-border/80 p-1.5 shadow-2xl shadow-black/8 dark:shadow-black/40 outline-none",
+        "bg-popover text-popover-foreground data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 z-50 min-w-[10rem] origin-(--radix-dropdown-menu-content-transform-origin) overflow-hidden rounded-xl border border-border p-1 shadow-lg shadow-black/[0.06] dark:shadow-black/30 outline-none",
         className
       )}
       {...props}

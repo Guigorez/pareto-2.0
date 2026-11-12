@@ -1,18 +1,17 @@
 "use client"
 
-import { useState, useMemo, useRef, ElementType } from "react"
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
+import { useState, useMemo, ElementType } from "react"
+import Link from "next/link"
 import { ImportOperation } from "@/api/purchase"
 import { cn } from "@/lib/utils"
-import { TagBadge } from "@/components/ui/tag-badge"
-import { Button } from "@/components/ui/button"
+import { BareButton, Button } from "@/components/ui/button"
 import { SegmentedControl } from "@/components/ui/segmented-control"
 import { 
-    Calendar as CalendarIcon, 
     Ship, 
     CheckCircle2, 
-    Clock, 
-    ArrowUpRight,
-    Filter,
+    DollarSign,
+    CalendarDays,
     Plus,
     Factory,
     Box,
@@ -22,7 +21,9 @@ import {
     Landmark,
     Eye,
     EyeOff,
-    Archive
+    ChevronDown,
+    ChevronRight,
+    ArrowUpRight
 } from "lucide-react"
 
 interface PhaseDefinition {
@@ -46,10 +47,10 @@ const PHASES: PhaseDefinition[] = [
         fallbackDays: 7,
         icon: ClipboardList,
         colorHex: '#64748b',
-        bgClass: 'bg-slate-400/80 dark:bg-slate-500/80',
-        textClass: 'text-slate-900 dark:text-slate-100',
-        borderClass: 'border-slate-500',
-        dotClass: 'bg-slate-500'
+        bgClass: 'bg-zinc-400/80 dark:bg-zinc-500/80',
+        textClass: 'text-zinc-900 dark:text-zinc-100',
+        borderClass: 'border-zinc-500',
+        dotClass: 'bg-zinc-500'
     },
     { 
         id: 'negociacao', 
@@ -184,7 +185,6 @@ export function MultiOperationGantt({
 }: MultiOperationGanttProps) {
     const [timeScale, setTimeScale] = useState<'week' | 'month' | 'year' | 'full'>('month')
     const [showInactive, setShowInactive] = useState(false)
-    const containerRef = useRef<HTMLDivElement>(null)
 
     // Sequential tag map (#001, #002, #003...) with fallback to custom invoice_number
     const opSeqMap = useMemo(() => {
@@ -326,9 +326,9 @@ export function MultiOperationGantt({
             const gEnd = new Date(currentYear, 11, 31, 0, 0, 0, 0)
             tDays = Math.max(365, daysDiff(gEnd, gStart) + 1)
         } else {
-            gStart = addDays(earliestDate, -3)
-            const gEnd = addDays(latestDate, 4)
-            tDays = Math.max(30, daysDiff(gEnd, gStart))
+            gStart = earliestDate
+            const gEnd = addDays(latestDate, 1)
+            tDays = Math.max(1, daysDiff(gEnd, gStart))
         }
 
         return {
@@ -391,48 +391,34 @@ export function MultiOperationGantt({
         return ((diff + 0.5) / totalDays) * 100
     }, [globalStart, totalDays])
 
+    const hasVisibleToday = todayPct >= 0 && todayPct <= 100
+    const hasVisibleWeekend = dayColumns.some((day) => day.isWeekend)
+
     return (
-        <div className="bg-card text-foreground border border-border rounded-lg overflow-hidden font-sans">
+        <div className="card-surface-elevated rounded-xl border border-zinc-200/80 bg-white shadow-xs dark:border-zinc-800/80 dark:bg-[#131316] text-zinc-950 dark:text-zinc-50 overflow-hidden font-sans">
             
-            {/* ── Top Header Bar (Padrão Pareto 2.0: bg-slate-50/60 border-b border-border) ── */}
-            <div className="px-4 py-3 bg-muted/20 border-b border-border flex items-center justify-between flex-wrap gap-4">
-                <div className="flex items-center gap-3">
-                    <div className="w-8 h-8 rounded-md bg-card border border-border flex items-center justify-center text-muted-foreground">
-                        <CalendarIcon className="w-4 h-4" />
-                    </div>
-                    <div>
-                        <h2 className="text-sm font-semibold tracking-tight text-foreground font-display flex items-center gap-2">
-                            <span>Cronograma de Importação</span>
-                            {!showInactive && activeCount < totalCount && (
-                                <TagBadge color="#059669" className="font-mono">
-                                    Ativos em trânsito
-                                </TagBadge>
-                            )}
-                        </h2>
-                        <p className="text-[11px] text-muted-foreground font-mono">
-                            {parsedOps.length} {parsedOps.length === 1 ? 'operação exibida' : 'operações exibidas'} · {activeCount} ativas · {totalCount} no total
-                        </p>
-                    </div>
+            {/* ── Top Header Bar ── */}
+            <div className="px-4 py-3 sm:px-6 sm:py-3.5 border-b border-zinc-200/80 dark:border-zinc-800/80 flex items-center justify-between flex-wrap gap-3">
+                <div>
+                    <h2 className="text-sm font-semibold tracking-tight text-zinc-950 dark:text-zinc-50 flex items-center gap-2">
+                        <span>Cronograma de importação</span>
+                    </h2>
+                    <p className="text-xs text-zinc-500 dark:text-zinc-400 font-mono tabular-nums mt-0.5">
+                        {parsedOps.length} {parsedOps.length === 1 ? 'operação exibida' : 'operações exibidas'} · {activeCount} ativas · {totalCount} no total
+                    </p>
                 </div>
 
-                <div className="flex items-center gap-2.5 flex-wrap">
-                    
+                <div className="flex items-center gap-2 flex-wrap">
                     {/* Active vs All Inactive Switch */}
                     <Button
                         type="button"
-                        variant="outline"
+                        variant={showInactive ? "secondary" : "outline"}
                         size="sm"
                         onClick={() => setShowInactive(!showInactive)}
-                        className={cn(
-                            "h-8 px-3 border text-xs font-medium flex items-center gap-1.5 cursor-pointer transition-all",
-                            showInactive 
-                                ? "bg-primary/10 text-primary border-primary/30 font-semibold" 
-                                : "bg-card border-border hover:bg-muted text-muted-foreground hover:text-foreground"
-                        )}
                         title={showInactive ? "Mostrando todas as operações (inclui entregues)" : "Mostrando apenas operações ativas em trânsito"}
                     >
                         {showInactive ? <Eye className="w-3.5 h-3.5" /> : <EyeOff className="w-3.5 h-3.5" />}
-                        <span>{showInactive ? 'Ver Todos (com inativos)' : 'Apenas Ativos'}</span>
+                        <span>{showInactive ? 'Ver todos (com inativos)' : 'Apenas ativos'}</span>
                     </Button>
 
                     {/* Time Scale Segmented Controls */}
@@ -453,7 +439,6 @@ export function MultiOperationGantt({
                             type="button"
                             size="sm"
                             onClick={onAddOperation}
-                            className="h-8 px-3 rounded-lg bg-zinc-900 text-white hover:bg-zinc-800 dark:bg-white dark:text-zinc-950 dark:hover:bg-zinc-100 text-xs font-semibold flex items-center gap-1.5 cursor-pointer transition-colors"
                         >
                             <Plus className="w-3.5 h-3.5" />
                             <span>Nova Operação</span>
@@ -462,188 +447,132 @@ export function MultiOperationGantt({
                 </div>
             </div>
 
-            {/* ── Timeline Grid & Rows ── */}
-            <div ref={containerRef} className="w-full overflow-x-auto relative no-scrollbar min-w-[760px] select-none bg-card">
-                
-                {/* 1. Month Row (Tier 1 Header) */}
-                <div className="flex border-b border-border bg-muted/25 text-xs font-semibold font-display text-foreground select-none">
-                    {monthGroups.map((group, idx) => (
-                        <div
-                            key={idx}
-                            style={{ flex: `${group.count} 0 0%` }}
-                            className="py-1.5 px-3 border-r border-border text-left truncate flex items-center gap-1.5 bg-muted/20"
-                        >
-                            <CalendarIcon className="w-3 h-3 text-muted-foreground shrink-0" />
-                            <span className="truncate">{group.label}</span>
+            {/* Timeline: a fixed operation column and a scrollable calendar share one grid. */}
+            <div className="w-full overflow-x-auto">
+                <div className="min-w-[760px]" style={{ width: `max(100%, ${224 + totalDays * (totalDays > 100 ? 8 : 30)}px)` }}>
+                    <div className="flex border-b border-zinc-200 dark:border-zinc-800 bg-zinc-50/70 dark:bg-zinc-900/40">
+                        <div className="sticky left-0 z-20 w-56 shrink-0 border-r border-zinc-200 bg-zinc-50 px-4 py-2 text-xs font-medium text-zinc-500 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-400">
+                            Operação
                         </div>
-                    ))}
-                </div>
-
-                {/* 2. Day Column Headers (Tier 2 Header) */}
-                <div className="flex border-b border-border bg-muted/10">
-                    {dayColumns.map((day, idx) => (
-                        <div
-                            key={idx}
-                            className={cn(
-                                "flex-1 py-2 px-0.5 text-center border-r border-border/40 shrink-0 min-w-[28px] transition-colors",
-                                day.isWeekend ? "bg-muted/30" : "",
-                                day.isToday ? "bg-rose-500/10 text-rose-600 dark:text-rose-400 font-bold" : "text-muted-foreground"
-                            )}
-                        >
-                            <span className="block text-xs font-semibold font-mono">{day.dayNum}</span>
-                            <span className="block text-[9px] font-mono opacity-70 uppercase">{day.dayOfWeek}</span>
+                        <div className="flex min-w-0 flex-1">
+                            {monthGroups.map((group) => (
+                                <div key={group.monthKey} style={{ flex: `${group.count} 0 0%` }} className="overflow-hidden border-r border-zinc-200 px-3 py-2 text-xs font-medium text-zinc-700 dark:border-zinc-800 dark:text-zinc-300">
+                                    <span className="block truncate">{group.label}</span>
+                                </div>
+                            ))}
                         </div>
-                    ))}
-                </div>
-
-                {/* 3. Timeline Body (Chronologically Ordered Rows) */}
-                <div className="relative py-4 space-y-3.5 min-h-[160px]">
-                    
-                    {/* Background Vertical Gridlines */}
-                    <div className="absolute inset-0 flex pointer-events-none">
-                        {dayColumns.map((day, idx) => (
-                            <div
-                                key={idx}
-                                className={cn(
-                                    "flex-1 border-r border-border/30",
-                                    day.isWeekend && "bg-muted/10"
-                                )}
-                            />
-                        ))}
                     </div>
-
-                    {/* Today Vertical Line Indicator */}
-                    {todayPct >= 0 && todayPct <= 100 && (
-                        <div
-                            className="absolute top-0 bottom-0 w-px bg-rose-500 z-30 pointer-events-none"
-                            style={{ left: `${todayPct}%` }}
-                        >
-                            <div className="absolute -top-1.5 -left-1.5 w-3 h-3 rounded-full bg-rose-500 border-2 border-card" />
+                    <div className="flex border-b border-zinc-200 bg-zinc-50/30 dark:border-zinc-800 dark:bg-zinc-900/20">
+                        <div className="sticky left-0 z-20 w-56 shrink-0 border-r border-zinc-200 bg-zinc-50 dark:border-zinc-800 dark:bg-zinc-900" />
+                        <div className="flex min-w-0 flex-1">
+                            {dayColumns.map((day, idx) => (
+                                <div key={idx} className={cn(
+                                    "min-w-0 flex-1 border-r border-zinc-200/50 py-2 text-center dark:border-zinc-800/50",
+                                    day.isWeekend && "bg-zinc-100/60 dark:bg-zinc-900/40",
+                                    day.isToday ? "font-semibold text-amber-700 dark:text-amber-400" : "text-zinc-500 dark:text-zinc-400"
+                                )}>
+                                    <span className="block truncate font-mono text-[11px] tabular-nums">{totalDays > 100 && day.dayNum !== 1 && !day.isToday ? '' : day.dayNum}</span>
+                                    <span className="block text-[10px]">{totalDays > 100 ? '\u00a0' : day.dayOfWeek}</span>
+                                </div>
+                            ))}
                         </div>
-                    )}
-
-                    {/* Operation Rows (Chronological) */}
+                    </div>
                     {parsedOps.length === 0 ? (
-                        <div className="py-12 text-center text-xs text-muted-foreground relative z-10">
-                            Nenhuma operação ativa encontrada no período. Clique em <strong>&quot;Ver Todos&quot;</strong> para ver o histórico anual.
+                        <div className="px-4 py-12 text-center text-xs text-zinc-500 dark:text-zinc-400">
+                            Nenhuma operação ativa encontrada. Use <strong className="font-medium">Ver todos</strong> para consultar as demais operações.
                         </div>
                     ) : (
-                        parsedOps.map(({ operation, startDate, endDate, totalOpDays, phaseSegments, currentPhase, activeIdx, isInactive, progress, supplier }) => {
-                            const isSelected = selectedId === operation.id
-                            
-                            // Pure integer days calculation relative to globalStart
-                            const startDayOffset = daysDiff(startDate, globalStart)
-                            const leftPct = (startDayOffset / totalDays) * 100
-                            const widthPct = (totalOpDays / totalDays) * 100
-
-                            const ActiveIcon = currentPhase.icon
-                            const opTag = opSeqMap.get(operation.id) || (operation.invoice_number?.trim() || `#${operation.id.toString().padStart(3, '0')}`)
-
-                            return (
-                                <div key={operation.id} className="relative h-10.5 flex items-center z-20 group">
-                                    
-                                    {/* Operation Bar Container Snapped Exactly to Day Grid */}
-                                    <div
-                                        onClick={() => onSelectOperation?.(operation)}
-                                        style={{
-                                            left: `${leftPct}%`,
-                                            width: `${widthPct}%`
-                                        }}
-                                        className={cn(
-                                            "absolute h-10 rounded-lg border border-border/80 hover:border-border dark:border-border/60 overflow-hidden cursor-pointer shadow-xs hover:shadow-sm transition-all group/bar",
-                                            isInactive && "opacity-60 grayscale-30 hover:opacity-100 transition-opacity",
-                                            isSelected ? "ring-2 ring-primary/50" : ""
-                                        )}
-                                        title={`${operation.name} — ${currentPhase.label} (${progress}%)`}
-                                    >
-                                        {/* ── Background: 100% Calendar-Aligned Multi-Color Spectrum Track ── */}
-                                        <div className="absolute inset-0 flex w-full h-full pointer-events-none">
+                        <div className="relative">
+                            {parsedOps.map(({ operation, phaseSegments, currentPhase, isInactive }) => {
+                                const isSelected = selectedId === operation.id
+                                const opTag = opSeqMap.get(operation.id) || `#${operation.id.toString().padStart(3, '0')}`
+                                const items = operation.containers?.flatMap((container) => container.items ?? []) ?? []
+                                const quantity = items.reduce((total, item) => total + (item.quantity ?? 0), 0)
+                                const volume = items.reduce((total, item) => total + (item.total_cbm ?? 0), 0)
+                                const cif = operation.containers?.reduce((total, container) => total + (container.final_total_cost || container.total_cif || 0), 0) ?? 0
+                                const fob = operation.containers?.reduce((total, container) => total + (container.total_products_value || 0), 0) ?? 0
+                                const di = operation.containers?.reduce((total, container) => total + (container.total_di_taxes || 0), 0) ?? 0
+                                const handling = operation.containers?.reduce((total, container) => total + (container.total_handling || 0), 0) ?? 0
+                                const weight = items.reduce((total, item) => total + (item.total_gross_weight ?? 0), 0)
+                                const dateLabel = (value?: string | null) => value ? new Date(`${value.slice(0, 10)}T00:00:00`).toLocaleDateString('pt-BR') : 'A definir'
+                                return (
+                                    <div key={operation.id}>
+                                    <div className={cn(
+                                        "group flex h-16 w-full border-b border-zinc-300 text-left transition-colors dark:border-zinc-700 hover:bg-zinc-50 dark:border-zinc-800/80 dark:hover:bg-zinc-900/50",
+                                        isSelected && "bg-zinc-100/70 dark:bg-zinc-800/40"
+                                    )}>
+                                        <div className={cn("sticky left-0 z-20 flex w-56 shrink-0 items-center gap-2 border-r border-zinc-200 bg-white px-3 group-hover:bg-zinc-50 dark:border-zinc-800 dark:bg-[#131316] dark:group-hover:bg-zinc-900", isSelected && "bg-zinc-100 dark:bg-zinc-800")}>
+                                            <BareButton type="button" onClick={() => onSelectOperation?.(operation)} aria-expanded={isSelected} aria-label={`${isSelected ? 'Recolher' : 'Expandir'} detalhes de ${operation.name}`} className="rounded p-1 text-zinc-500 hover:bg-zinc-100 focus-visible:outline-2 focus-visible:outline-indigo-500 dark:hover:bg-zinc-800">
+                                                {isSelected ? <ChevronDown aria-hidden="true" className="h-3.5 w-3.5" /> : <ChevronRight aria-hidden="true" className="h-3.5 w-3.5" />}
+                                            </BareButton>
+                                            <span className="flex min-w-0 flex-1 flex-col justify-center">
+                                                <Link href={`/compras/planejamento?operationId=${operation.id}`} className="flex min-w-0 items-center gap-1 truncate text-xs font-semibold text-zinc-900 hover:underline dark:text-zinc-100"><span className="truncate">{operation.name}</span><ArrowUpRight aria-hidden="true" className="h-3 w-3 shrink-0 text-zinc-400" /></Link>
+                                                <span className="mt-1 truncate text-[11px] text-zinc-500 dark:text-zinc-400"><span className="font-mono">{opTag}</span> · {isInactive ? 'Concluído' : currentPhase.label}</span>
+                                            </span>
+                                        </div>
+                                        <BareButton type="button" onClick={() => onSelectOperation?.(operation)} aria-label={`${isSelected ? 'Recolher' : 'Expandir'} cronograma de ${operation.name}`} className="relative min-w-0 flex-1 overflow-hidden focus-visible:outline-2 focus-visible:outline-inset focus-visible:outline-indigo-500">
+                                            <div className="absolute inset-0 flex" aria-hidden="true">
+                                                {dayColumns.map((day, idx) => <div key={idx} className={cn("flex-1 border-r border-zinc-200/40 dark:border-zinc-800/50", day.isWeekend && "bg-zinc-100/40 dark:bg-zinc-900/20")} />)}
+                                            </div>
                                             {phaseSegments.map((seg) => {
+                                                const segmentStart = (daysDiff(seg.startDate, globalStart) / totalDays) * 100
+                                                const segmentEnd = (daysDiff(seg.endDate, globalStart) / totalDays) * 100
+                                                const visibleStart = Math.max(0, segmentStart)
+                                                const visibleEnd = Math.min(100, segmentEnd)
+                                                if (visibleEnd <= visibleStart) return null
                                                 return (
-                                                    <div
-                                                        key={seg.phase.id}
-                                                        style={{ flex: `${seg.widthPercent} 0 0%` }}
-                                                        className={cn(
-                                                            "h-full border-r border-black/15 dark:border-white/15 transition-all relative group/seg",
-                                                            seg.phase.bgClass
-                                                        )}
-                                                        title={`${seg.phase.label}: ${seg.startDate.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })} até ${seg.endDate.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })} (${seg.durationDays}d)`}
-                                                    >
-                                                        {/* Active stage pulse highlight */}
-                                                        {seg.isActive && !isInactive && (
-                                                            <div 
-                                                                className="absolute inset-0 bg-white/25 animate-pulse pointer-events-none"
-                                                            />
-                                                        )}
+                                                    <div key={seg.phase.id} title={`${seg.phase.label}: ${seg.startDate.toLocaleDateString('pt-BR')} até ${seg.endDate.toLocaleDateString('pt-BR')} (${seg.durationDays} dias)`} className="absolute top-4 flex h-8 items-center overflow-hidden rounded-md border px-2 text-[11px] font-medium" style={{ left: `${visibleStart}%`, width: `${visibleEnd - visibleStart}%`, backgroundColor: `color-mix(in srgb, ${seg.phase.colorHex} 14%, var(--background))`, borderColor: `color-mix(in srgb, ${seg.phase.colorHex} 42%, var(--background))`, color: seg.phase.colorHex }}>
+                                                        <span className="truncate">{seg.phase.label}</span>
                                                     </div>
                                                 )
                                             })}
-                                        </div>
-
-                                        {/* ── Foreground: Floating Content Layer ── */}
-                                        <div className="relative z-10 flex items-center justify-between px-3 h-full w-full text-foreground">
-                                            
-                                            {/* Left: Dynamic Icon, Tag & Name */}
-                                            <div className="flex items-center gap-2 min-w-0 pr-2">
-                                                <div className="w-6 h-6 rounded-md bg-white/95 dark:bg-zinc-900/95 border border-border/80 flex items-center justify-center shrink-0">
-                                                    <ActiveIcon 
-                                                        className="w-3.5 h-3.5"
-                                                        style={{ color: currentPhase.colorHex }}
-                                                    />
-                                                </div>
-                                                <TagBadge color="#64748b" className="font-mono font-semibold">
-                                                    {opTag}
-                                                </TagBadge>
-                                                <span className="font-semibold text-xs truncate font-display text-zinc-950 dark:text-white bg-white/60 dark:bg-zinc-950/60 px-1.5 py-0.5 rounded backdrop-blur-2xs">
-                                                    {operation.name}
-                                                </span>
-                                            </div>
-
-                                            {/* Right: Stage Badge, Progress & Factory */}
-                                            <div className="flex items-center gap-2 shrink-0">
-                                                {/* Active Stage Badge */}
-                                                <TagBadge color={currentPhase.colorHex} className="hidden sm:inline-flex font-semibold">
-                                                    <span 
-                                                        className="w-1.5 h-1.5 rounded-full" 
-                                                        style={{ backgroundColor: currentPhase.colorHex }}
-                                                    />
-                                                    <span className="truncate max-w-[85px]">
-                                                        {isInactive ? 'Concluído' : currentPhase.label}
-                                                    </span>
-                                                </TagBadge>
-
-                                                {/* Progress Pill */}
-                                                <TagBadge color="#059669" className="font-mono font-semibold">
-                                                    <CheckCircle2 className="w-3 h-3" />
-                                                    <span>{activeIdx + 1}/8</span>
-                                                </TagBadge>
-
-                                                {/* Supplier Tag */}
-                                                <TagBadge color="#64748b" className="hidden md:inline-flex max-w-[95px] truncate">
-                                                    <Factory className="w-3 h-3 shrink-0" />
-                                                    <span className="truncate">{supplier}</span>
-                                                </TagBadge>
-                                            </div>
-
-                                        </div>
+                                            {todayPct >= 0 && todayPct <= 100 && <div className="pointer-events-none absolute inset-y-0 z-10 w-px bg-amber-500" style={{ left: `${todayPct}%` }} />}
+                                        </BareButton>
                                     </div>
-
-                                </div>
-                            )
-                        })
+                                    {isSelected && (
+                                        <div className="border-b border-zinc-200 bg-zinc-50/70 p-4 dark:border-zinc-800 dark:bg-zinc-900/40 sm:p-5">
+                                            <div className="grid gap-3 md:grid-cols-3">
+                                                <section className="rounded-lg border border-zinc-200 bg-white p-3.5 dark:border-zinc-800 dark:bg-[#131316]">
+                                                    <h3 className="mb-2.5 flex items-center gap-1.5 text-xs font-medium text-zinc-600 dark:text-zinc-300"><DollarSign className="h-3.5 w-3.5" />Composição de custos</h3>
+                                                    <dl className="space-y-2 text-xs">
+                                                        {[["FOB Produtos", `$ ${fob.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} USD`], ["Custo CIF Projetado", `R$ ${cif.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`], ["Impostos DI Estimados", `R$ ${di.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`], ["Taxas Locais & Handling", `R$ ${handling.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`]].map(([label, value]) => <div key={label} className="flex justify-between gap-3 border-b border-zinc-100 pb-1.5 last:border-0 dark:border-zinc-800"><dt className="text-zinc-500 dark:text-zinc-400">{label}</dt><dd className="font-medium tabular-nums text-zinc-900 dark:text-zinc-100">{value}</dd></div>)}
+                                                    </dl>
+                                                </section>
+                                                <section className="rounded-lg border border-zinc-200 bg-white p-3.5 dark:border-zinc-800 dark:bg-[#131316]">
+                                                    <h3 className="mb-2.5 flex items-center gap-1.5 text-xs font-medium text-zinc-600 dark:text-zinc-300"><Box className="h-3.5 w-3.5" />Carga & cubagem</h3>
+                                                    <dl className="space-y-2 text-xs">
+                                                        {[["Contêineres", `${operation.containers?.length || 1}x ${operation.container_type || '40HQ'}`], ["Total de peças", `${quantity.toLocaleString('pt-BR')} unidades`], ["Volume total (CBM)", `${volume.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} m³`], ["Peso bruto (GW)", `${weight.toLocaleString('pt-BR', { maximumFractionDigits: 1 })} kg`]].map(([label, value]) => <div key={label} className="flex justify-between gap-3 border-b border-zinc-100 pb-1.5 last:border-0 dark:border-zinc-800"><dt className="text-zinc-500 dark:text-zinc-400">{label}</dt><dd className="font-medium tabular-nums text-zinc-900 dark:text-zinc-100">{value}</dd></div>)}
+                                                    </dl>
+                                                </section>
+                                                <section className="rounded-lg border border-zinc-200 bg-white p-3.5 dark:border-zinc-800 dark:bg-[#131316]">
+                                                    <h3 className="mb-2.5 flex items-center gap-1.5 text-xs font-medium text-zinc-600 dark:text-zinc-300"><CalendarDays className="h-3.5 w-3.5" />Prazos do cronograma</h3>
+                                                    <dl className="space-y-2 text-xs">
+                                                        {[["Fabricação", operation.date_fabricacao], ["Estufagem & Saldo", operation.date_estufagem], ["Embarque (ETD)", operation.date_embarcado], ["Chegada (ETA)", operation.date_aduana], ["Previsão CD", operation.date_entregue]].map(([label, date]) => <div key={label as string} className="flex justify-between gap-3 border-b border-zinc-100 pb-1.5 last:border-0 dark:border-zinc-800"><dt className="text-zinc-500 dark:text-zinc-400">{label}</dt><dd className="font-medium tabular-nums text-zinc-900 dark:text-zinc-100">{dateLabel(date as string | null | undefined)}</dd></div>)}
+                                                    </dl>
+                                                </section>
+                                            </div>
+                                            <section className="mt-3 overflow-hidden rounded-lg border border-zinc-200 bg-white dark:border-zinc-800 dark:bg-[#131316]">
+                                                <div className="flex items-center justify-between gap-3 border-b border-zinc-200 px-4 py-2.5 dark:border-zinc-800"><h3 className="flex items-center gap-1.5 text-xs font-medium text-zinc-900 dark:text-zinc-100"><Factory className="h-3.5 w-3.5 text-zinc-500" />Produtos do contêiner ({items.length} SKUs cadastrados)</h3><span className="text-[11px] tabular-nums text-zinc-500 dark:text-zinc-400">{quantity.toLocaleString('pt-BR')} peças · {volume.toLocaleString('pt-BR', { maximumFractionDigits: 2 })} m³</span></div>
+                                                <div className="overflow-x-auto"><Table className="w-full min-w-[760px] text-left text-xs"><TableHeader className="border-b border-zinc-200 bg-zinc-50 text-[11px] text-zinc-500 dark:border-zinc-800 dark:bg-zinc-900/40 dark:text-zinc-400"><TableRow><TableHead className="px-4 py-2">SKU / Modelo</TableHead><TableHead className="px-3 py-2">Descrição do produto</TableHead><TableHead className="px-3 py-2 text-right">Qtd (un)</TableHead><TableHead className="px-3 py-2 text-right">Caixas (CTN)</TableHead><TableHead className="px-3 py-2 text-right">FOB Unit (USD)</TableHead><TableHead className="px-3 py-2 text-right">Total FOB (USD)</TableHead><TableHead className="px-3 py-2 text-right">Volume (m³)</TableHead><TableHead className="px-4 py-2 text-right">Peso (kg)</TableHead></TableRow></TableHeader><TableBody className="divide-y divide-zinc-100 dark:divide-zinc-800">{items.length === 0 ? <TableRow><TableCell colSpan={8} className="px-4 py-5 text-center text-zinc-500 dark:text-zinc-400">Nenhum item cadastrado nesta operação.</TableCell></TableRow> : items.map((item, index) => <TableRow key={`${item.id}-${index}`} className="text-zinc-700 dark:text-zinc-300"><TableCell className="px-4 py-2 font-mono">{item.product_sku || '—'}</TableCell><TableCell className="px-3 py-2 font-medium">{item.product_name}</TableCell><TableCell className="px-3 py-2 text-right font-mono tabular-nums">{item.quantity.toLocaleString('pt-BR')}</TableCell><TableCell className="px-3 py-2 text-right font-mono tabular-nums">{(item.carton_quantity || item.quantity).toLocaleString('pt-BR')}</TableCell><TableCell className="px-3 py-2 text-right font-mono tabular-nums">$ {item.unit_fob.toFixed(2)}</TableCell><TableCell className="px-3 py-2 text-right font-mono tabular-nums">$ {(item.total_fob || item.quantity * item.unit_fob).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</TableCell><TableCell className="px-3 py-2 text-right font-mono tabular-nums">{(item.total_cbm || 0).toFixed(2)}</TableCell><TableCell className="px-4 py-2 text-right font-mono tabular-nums">{(item.total_gross_weight || 0).toFixed(1)}</TableCell></TableRow>)}</TableBody></Table></div>
+                                            </section>
+                                        </div>
+                                    )}
+                                    </div>
+                                )
+                            })}
+                        </div>
                     )}
                 </div>
-
             </div>
 
             {/* ── Bottom Timeline Legend Bar ── */}
-            <div className="px-4 py-2.5 bg-muted/10 border-t border-border flex items-center justify-between text-[11px] font-mono text-muted-foreground flex-wrap gap-3">
+            <div className="px-4 py-2.5 sm:px-6 bg-zinc-50/50 dark:bg-zinc-900/30 border-t border-zinc-200/80 dark:border-zinc-800/80 flex items-center justify-between text-[11px] text-zinc-500 dark:text-zinc-400 flex-wrap gap-3">
                 
                 {/* Multi-stage process legend */}
-                <div className="flex items-center gap-2.5 flex-wrap">
-                    <span className="text-[10px] font-semibold uppercase text-muted-foreground mr-1">Fases:</span>
+                <div className="flex items-center gap-3 flex-wrap">
+                    <span className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400">Fases:</span>
                     {PHASES.map((stg) => (
-                        <div key={stg.id} className="flex items-center gap-1 text-[10px]">
+                        <div key={stg.id} className="flex items-center gap-1.5 text-[11px]">
                             <span 
                                 className="w-2 h-2 rounded-full shrink-0" 
                                 style={{ backgroundColor: stg.colorHex }}
@@ -653,16 +582,12 @@ export function MultiOperationGantt({
                     ))}
                 </div>
 
-                <div className="flex items-center gap-4 text-[10px]">
-                    <span className="flex items-center gap-1.5">
-                        <span className="w-2 h-2 rounded-full bg-rose-500" />
-                        <span>Hoje</span>
-                    </span>
-                    <span className="flex items-center gap-1.5">
-                        <span className="w-2 h-2 rounded bg-muted/30 border border-border" />
-                        <span>Fim de Semana</span>
-                    </span>
-                </div>
+                {(hasVisibleToday || hasVisibleWeekend) && (
+                    <div className="flex items-center gap-4 text-[11px]">
+                        {hasVisibleToday && <span className="flex items-center gap-1.5"><span className="w-2 h-2 rounded-full bg-amber-500" /><span>Hoje</span></span>}
+                        {hasVisibleWeekend && <span className="flex items-center gap-1.5"><span className="w-2 h-2 rounded bg-zinc-200 dark:bg-zinc-800 border border-zinc-300 dark:border-zinc-700" /><span>Fim de semana</span></span>}
+                    </div>
+                )}
             </div>
 
         </div>

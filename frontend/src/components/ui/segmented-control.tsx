@@ -1,4 +1,5 @@
 "use client"
+import { BareButton } from "@/components/ui/button"
 
 import * as React from "react"
 import { motion, useReducedMotion } from "framer-motion"
@@ -10,6 +11,12 @@ export interface SegmentedItem<T extends string = string> {
   icon?: React.ComponentType<{ className?: string }>
   badge?: React.ReactNode
   disabled?: boolean
+  title?: string
+  selectedClassName?: string
+  inactiveClassName?: string
+  indicatorClassName?: string
+  action?: React.ReactNode
+  onDoubleClick?: React.MouseEventHandler<HTMLButtonElement>
 }
 
 export interface SegmentedControlProps<T extends string = string> {
@@ -22,17 +29,19 @@ export interface SegmentedControlProps<T extends string = string> {
   layoutId?: string
   disabled?: boolean
   fullWidth?: boolean
+  orientation?: "horizontal" | "vertical"
+  "aria-label"?: string
 }
 
 const sizeStyles = {
   xs: {
-    container: "h-7 p-0.5 rounded-lg text-[11px] gap-0.5",
-    item: "px-2 py-0.5 rounded-md text-[11px] gap-1",
+    container: "h-7 max-sm:h-11 p-0.5 rounded-lg text-[11px] gap-0.5",
+    item: "h-6 max-sm:h-10 px-2 py-0.5 rounded-md text-[11px] gap-1",
     icon: "size-3",
   },
   sm: {
-    container: "p-1 rounded-lg text-xs gap-1",
-    item: "px-2.5 py-1 rounded-md text-xs gap-1.5 md:h-7.5",
+    container: "h-8 max-sm:h-11 p-0.5 rounded-md text-xs gap-0",
+    item: "h-7 max-sm:h-10 px-3 rounded-md text-xs gap-1.5",
     icon: "size-3.5",
   },
   md: {
@@ -57,23 +66,28 @@ export function SegmentedControl<T extends string = string>({
   layoutId,
   disabled = false,
   fullWidth = false,
+  orientation = "horizontal",
+  "aria-label": ariaLabel,
 }: SegmentedControlProps<T>) {
   const generatedId = React.useId()
   const activeLayoutId = layoutId || `segmented-pill-${generatedId}`
   const shouldReduceMotion = useReducedMotion()
   const currentSize = sizeStyles[size] || sizeStyles.sm
+  const hasItemActions = items.some((item) => item.action)
 
   return (
     <div
-      role="tablist"
+      role={hasItemActions ? "group" : "tablist"}
       data-slot="segmented-control"
       data-size={size}
-      aria-orientation="horizontal"
+      aria-orientation={hasItemActions ? undefined : orientation}
+      aria-label={ariaLabel}
       className={cn(
-        "inline-flex items-center gap-1 rounded-lg border border-border bg-muted/40 p-1 text-muted-foreground select-none relative shadow-2xs",
+        "inline-flex items-center rounded-lg bg-zinc-100/80 dark:bg-zinc-800/70 text-zinc-600 dark:text-zinc-400 select-none relative",
         fullWidth ? "w-full" : "w-fit",
         disabled && "opacity-50 pointer-events-none",
         currentSize.container,
+        orientation === "vertical" && "h-auto flex-col",
         className
       )}
     >
@@ -83,49 +97,58 @@ export function SegmentedControl<T extends string = string>({
         const Icon = item.icon
 
         return (
-          <button
-            key={item.id}
-            role="tab"
-            type="button"
-            aria-selected={isSelected}
-            disabled={isItemDisabled}
-            onClick={() => {
-              if (!isItemDisabled && value !== item.id) {
-                onChange(item.id)
-              }
-            }}
-            className={cn(
-              "relative z-10 inline-flex items-center justify-center font-medium transition-colors cursor-pointer outline-hidden whitespace-nowrap rounded-md",
-              fullWidth && "flex-1",
-              isSelected
-                ? "text-foreground font-semibold"
-                : "text-muted-foreground hover:text-foreground",
-              isItemDisabled && "cursor-not-allowed opacity-50",
-              currentSize.item,
-              itemClassName
-            )}
-          >
-            {/* Pílula deslizante com física suave */}
-            {isSelected && (
-              <motion.div
-                layoutId={activeLayoutId}
-                transition={
-                  shouldReduceMotion
-                    ? { duration: 0 }
-                    : { type: "spring", stiffness: 450, damping: 35, mass: 0.8 }
+          <div key={item.id} role="presentation" className={cn("group relative inline-flex min-w-0 items-center rounded-md", fullWidth && "flex-1")}>
+            <BareButton
+              role={hasItemActions ? "button" : "tab"}
+              type="button"
+              aria-selected={hasItemActions ? undefined : isSelected}
+              aria-pressed={hasItemActions ? isSelected : undefined}
+              disabled={isItemDisabled}
+              title={item.title}
+              onDoubleClick={item.onDoubleClick}
+              onClick={() => {
+                if (!isItemDisabled && value !== item.id) {
+                  onChange(item.id)
                 }
-                className="absolute inset-0 z-[-1] rounded-[inherit] bg-card shadow-2xs"
-              />
-            )}
+              }}
+              className={cn(
+                "relative z-10 inline-flex min-w-0 items-center justify-center font-medium transition-colors cursor-pointer outline-hidden focus-visible:ring-2 focus-visible:ring-ring/40 whitespace-nowrap rounded-md",
+                fullWidth && "flex-1",
+                isSelected
+                  ? "text-foreground"
+                  : "text-muted-foreground hover:text-foreground",
+                isSelected && item.selectedClassName,
+                !isSelected && item.inactiveClassName,
+                isItemDisabled && "cursor-not-allowed opacity-50",
+                currentSize.item,
+                itemClassName
+              )}
+            >
+              {isSelected && (
+                <motion.div
+                  layoutId={activeLayoutId}
+                  transition={
+                    shouldReduceMotion
+                      ? { duration: 0 }
+                      : { type: "spring", stiffness: 450, damping: 35, mass: 0.8 }
+                  }
+                  className={cn(
+                    "absolute inset-0 z-[-1] rounded-[inherit] bg-white dark:bg-zinc-700 shadow-xs ring-1 ring-inset ring-zinc-200/80 dark:ring-zinc-600",
+                    item.indicatorClassName
+                  )}
+                />
+              )}
 
-            {Icon && <Icon className={cn("shrink-0", currentSize.icon)} />}
-            <span>{item.label}</span>
-            {item.badge && (
-              <span className="ml-1 inline-flex items-center justify-center">
-                {item.badge}
-              </span>
-            )}
-          </button>
+              {Icon && <Icon className={cn("shrink-0", currentSize.icon)} />}
+              <span className="min-w-0 truncate">{item.label}</span>
+              {item.badge && (
+                <span className="ml-1 inline-flex shrink-0 items-center justify-center">
+                  {item.badge}
+                </span>
+              )}
+            </BareButton>
+            {item.action ? <span className="relative z-20 inline-flex shrink-0 items-center">{item.action}</span> : null}
+          </div>
         )
       })}
     </div>

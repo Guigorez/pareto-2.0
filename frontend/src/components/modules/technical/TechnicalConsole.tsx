@@ -1,5 +1,8 @@
 "use client";
 
+import { Input } from "@/components/ui/input"
+import { BareButton } from "@/components/ui/button"
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import Link from "next/link";
 import {
   Activity,
@@ -12,7 +15,6 @@ import {
   ExternalLink,
   Gauge,
   HeartPulse,
-  LoaderCircle,
   RefreshCw,
   Search,
   Server,
@@ -20,6 +22,16 @@ import {
   TriangleAlert,
   XCircle,
 } from "lucide-react";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { Spinner } from "@/components/ui/spinner";
+import { SegmentedControl } from "@/components/ui/segmented-control";
+import { StatusBadge } from "@/components/ui/status-badge";
 import {
   useCallback,
   useEffect,
@@ -312,22 +324,6 @@ function Sparkline({
   );
 }
 
-function StatusBadge({ status }: { status: HealthStatus }) {
-  const meta = STATUS_META[status];
-  return (
-    <span
-      className={cn(
-        "inline-flex items-center gap-1.5 rounded-full border px-2 py-1 text-[11px] font-medium",
-        meta.background,
-        meta.text,
-      )}
-    >
-      <span className={cn("size-1.5 rounded-full", meta.dot)} />
-      {meta.label}
-    </span>
-  );
-}
-
 function MetricCard({
   label,
   value,
@@ -347,7 +343,7 @@ function MetricCard({
   return (
     <section className="min-w-[220px] flex-1 border-r border-white/[0.07] bg-[#11141a] px-4 py-3 last:border-r-0">
       <div className="flex items-center justify-between gap-3">
-        <div className="flex items-center gap-2 text-[11px] font-medium uppercase tracking-[0.12em] text-zinc-500">
+        <div className="flex items-center gap-2 text-[11px] font-medium text-zinc-400">
           <Icon className="size-3.5" />
           {label}
         </div>
@@ -539,7 +535,7 @@ export function TechnicalConsole() {
   if (isLoading) {
     return (
       <main className="flex min-h-dvh items-center justify-center bg-[#090b0f] text-zinc-400">
-        <LoaderCircle className="size-5 animate-spin" />
+        <Spinner size="md" variant="muted" />
         <span className="ml-2 text-sm">Validando acesso técnico…</span>
       </main>
     );
@@ -564,7 +560,7 @@ export function TechnicalConsole() {
           <div className="min-w-0">
             <div className="flex items-center gap-2">
               <h1 className="truncate text-sm font-semibold text-zinc-100">Central Técnica</h1>
-              <span className="hidden rounded border border-teal-300/20 bg-teal-300/10 px-1.5 py-0.5 font-mono text-[9px] uppercase tracking-wider text-teal-300 sm:inline">
+              <span className="hidden rounded border border-teal-300/20 bg-teal-300/10 px-1.5 py-0.5 font-mono text-[10px] font-medium text-teal-300 sm:inline">
                 Preview
               </span>
             </div>
@@ -578,18 +574,25 @@ export function TechnicalConsole() {
               <span className={cn("size-1.5 rounded-full", STATUS_META[overallStatus].dot)} />
               Estado geral: <strong className={STATUS_META[overallStatus].text}>{STATUS_META[overallStatus].label}</strong>
             </div>
-            <label className="sr-only" htmlFor="technical-refresh-interval">Intervalo de atualização</label>
-            <select
-              className="h-8 rounded-md border border-white/10 bg-[#11141a] px-2 text-[11px] text-zinc-300 outline-none focus:border-teal-300/40"
-              id="technical-refresh-interval"
-              onChange={(event) => setRefreshInterval(Number(event.target.value) as RefreshInterval)}
-              value={refreshInterval}
+            <Select
+              value={String(refreshInterval)}
+              onValueChange={(value) => setRefreshInterval(Number(value) as RefreshInterval)}
             >
-              <option value={0}>Manual</option>
-              <option value={60_000}>1 min</option>
-              <option value={300_000}>5 min</option>
-            </select>
-            <button
+              <SelectTrigger
+                id="technical-refresh-interval"
+                aria-label="Intervalo de atualização"
+                size="sm"
+                className="h-8 w-[96px] border-white/10 bg-[#11141a] text-[11px] text-zinc-300 focus-visible:border-teal-300/40"
+              >
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent className="border-white/10 bg-[#11141a] text-zinc-200">
+                <SelectItem value="0" className="text-xs">Manual</SelectItem>
+                <SelectItem value="60000" className="text-xs">1 min</SelectItem>
+                <SelectItem value="300000" className="text-xs">5 min</SelectItem>
+              </SelectContent>
+            </Select>
+            <BareButton
               className="inline-flex h-8 items-center gap-2 rounded-md border border-white/10 bg-white/[0.04] px-3 text-[11px] font-medium text-zinc-300 hover:bg-white/[0.08] disabled:cursor-wait disabled:opacity-60"
               disabled={isScanning}
               onClick={() => void runScan()}
@@ -597,7 +600,7 @@ export function TechnicalConsole() {
             >
               <RefreshCw className={cn("size-3.5", isScanning && "animate-spin")} />
               <span className="hidden sm:inline">{isScanning ? `Verificando ${scanProgress}/${MONITORED_ROUTES.length}` : "Verificar agora"}</span>
-            </button>
+            </BareButton>
           </div>
         </div>
       </header>
@@ -646,32 +649,23 @@ export function TechnicalConsole() {
 
       <section className="border-b border-white/[0.08] bg-[#0e1117]">
         <div className="flex flex-col gap-3 px-4 py-3 sm:flex-row sm:items-center sm:px-6">
-          <div className="flex items-center gap-1 rounded-md border border-white/[0.07] bg-[#090b0f] p-1">
-            {([
-              ["all", "Todas"],
-              ["attention", "Atenção"],
-              ["healthy", "Saudáveis"],
-            ] as const).map(([value, label]) => (
-              <button
-                aria-pressed={statusFilter === value}
-                className={cn(
-                  "h-7 rounded px-2.5 text-[11px] transition-colors",
-                  statusFilter === value
-                    ? "bg-white/[0.09] text-zinc-100"
-                    : "text-zinc-500 hover:text-zinc-300",
-                )}
-                key={value}
-                onClick={() => setStatusFilter(value)}
-                type="button"
-              >
-                {label}
-              </button>
-            ))}
-          </div>
+          <SegmentedControl<StatusFilter>
+            size="xs"
+            aria-label="Filtrar rotas por status"
+            value={statusFilter}
+            onChange={setStatusFilter}
+            className="border border-white/[0.07] bg-[#090b0f] text-zinc-500 shadow-none dark:bg-[#090b0f]"
+            itemClassName="px-2.5 text-[11px]"
+            items={[
+              { id: "all", label: "Todas", selectedClassName: "text-zinc-100 dark:text-zinc-100", indicatorClassName: "bg-white/[0.09] ring-white/[0.08] shadow-none dark:bg-white/[0.09] dark:ring-white/[0.08]" },
+              { id: "attention", label: "Atenção", selectedClassName: "text-zinc-100 dark:text-zinc-100", indicatorClassName: "bg-white/[0.09] ring-white/[0.08] shadow-none dark:bg-white/[0.09] dark:ring-white/[0.08]" },
+              { id: "healthy", label: "Saudáveis", selectedClassName: "text-zinc-100 dark:text-zinc-100", indicatorClassName: "bg-white/[0.09] ring-white/[0.08] shadow-none dark:bg-white/[0.09] dark:ring-white/[0.08]" },
+            ]}
+          />
           <div className="relative sm:ml-auto sm:w-72">
             <Search className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-zinc-600" />
             <label className="sr-only" htmlFor="technical-route-search">Buscar página</label>
-            <input
+            <Input
               className="h-9 w-full rounded-md border border-white/[0.08] bg-[#090b0f] pl-8 pr-3 text-xs text-zinc-200 placeholder:text-zinc-600 focus:border-teal-300/30 focus:outline-none"
               id="technical-route-search"
               onChange={(event) => setSearch(event.target.value)}
@@ -684,32 +678,32 @@ export function TechnicalConsole() {
       </section>
 
       <section className="overflow-x-auto border-b border-white/[0.08]">
-        <table className="w-full min-w-[980px] border-collapse text-left">
-          <thead className="bg-[#0c0f14] text-[10px] uppercase tracking-[0.12em] text-zinc-600">
-            <tr className="border-b border-white/[0.07]">
-              <th className="px-5 py-2.5 font-medium">Página</th>
-              <th className="px-4 py-2.5 font-medium">Estado</th>
-              <th className="px-4 py-2.5 text-right font-medium">TTFB</th>
-              <th className="px-4 py-2.5 font-medium">Histórico</th>
-              <th className="px-4 py-2.5 text-right font-medium">Falhas</th>
-              <th className="px-4 py-2.5 text-right font-medium">Amostras</th>
-              <th className="px-4 py-2.5 text-right font-medium">Última leitura</th>
-              <th className="w-10 px-3 py-2.5"><span className="sr-only">Detalhes</span></th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-white/[0.055]">
+        <Table className="w-full min-w-[980px] border-collapse text-left">
+          <TableHeader className="bg-[#0c0f14] text-[11px] text-zinc-400">
+            <TableRow className="border-b border-white/[0.07]">
+              <TableHead className="px-5 py-2.5 font-medium">Página</TableHead>
+              <TableHead className="px-4 py-2.5 font-medium">Estado</TableHead>
+              <TableHead className="px-4 py-2.5 text-right font-medium">TTFB</TableHead>
+              <TableHead className="px-4 py-2.5 font-medium">Histórico</TableHead>
+              <TableHead className="px-4 py-2.5 text-right font-medium">Falhas</TableHead>
+              <TableHead className="px-4 py-2.5 text-right font-medium">Amostras</TableHead>
+              <TableHead className="px-4 py-2.5 text-right font-medium">Última leitura</TableHead>
+              <TableHead className="w-10 px-3 py-2.5"><span className="sr-only">Detalhes</span></TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody className="divide-y divide-white/[0.055]">
             {visibleRows.map((row) => {
               const selectedRow = row.id === selected?.id;
               return (
-                <tr
+                <TableRow
                   className={cn(
                     "group bg-[#0f1218] transition-colors [content-visibility:auto] hover:bg-white/[0.035]",
                     selectedRow && "bg-teal-300/[0.07] hover:bg-teal-300/[0.08]",
                   )}
                   key={row.id}
                 >
-                  <td className={cn("border-l-2 px-5 py-3", selectedRow ? "border-teal-300" : "border-transparent")}>
-                    <button
+                  <TableCell className="px-5 py-3">
+                    <BareButton
                       className="flex w-full items-center gap-3 text-left"
                       onClick={() => setSelectedId(row.id)}
                       type="button"
@@ -721,31 +715,31 @@ export function TechnicalConsole() {
                         <span className="block truncate text-xs font-medium text-zinc-200">{row.label}</span>
                         <span className="mt-0.5 block truncate font-mono text-[10px] text-zinc-600">{row.href}</span>
                       </span>
-                    </button>
-                  </td>
-                  <td className="px-4 py-3"><StatusBadge status={row.status} /></td>
-                  <td className="px-4 py-3 text-right font-mono text-xs text-zinc-300">{formatDuration(row.latest?.durationMs)}</td>
-                  <td className="px-4 py-3"><Sparkline status={row.status} values={row.durations} /></td>
-                  <td className={cn("px-4 py-3 text-right font-mono text-xs", row.errorRate ? "text-rose-300" : "text-zinc-500")}>
+                    </BareButton>
+                  </TableCell>
+                  <TableCell className="px-4 py-3"><StatusBadge status={row.status}>{STATUS_META[row.status].label}</StatusBadge></TableCell>
+                  <TableCell className="px-4 py-3 text-right font-mono text-xs text-zinc-300">{formatDuration(row.latest?.durationMs)}</TableCell>
+                  <TableCell className="px-4 py-3"><Sparkline status={row.status} values={row.durations} /></TableCell>
+                  <TableCell className={cn("px-4 py-3 text-right font-mono text-xs", row.errorRate ? "text-rose-300" : "text-zinc-500")}>
                     {row.errorRate === null ? "—" : `${row.errorRate.toFixed(1)}%`}
-                  </td>
-                  <td className="px-4 py-3 text-right font-mono text-xs text-zinc-500">{row.history.length}</td>
-                  <td className="px-4 py-3 text-right font-mono text-[11px] text-zinc-500">{formatClock(row.latest?.checkedAt)}</td>
-                  <td className="px-3 py-3">
-                    <button
+                  </TableCell>
+                  <TableCell className="px-4 py-3 text-right font-mono text-xs text-zinc-500">{row.history.length}</TableCell>
+                  <TableCell className="px-4 py-3 text-right font-mono text-[11px] text-zinc-500">{formatClock(row.latest?.checkedAt)}</TableCell>
+                  <TableCell className="px-3 py-3">
+                    <BareButton
                       aria-label={`Ver detalhes de ${row.label}`}
                       className="flex size-7 items-center justify-center rounded text-zinc-600 group-hover:text-zinc-300"
                       onClick={() => setSelectedId(row.id)}
                       type="button"
                     >
                       <ChevronRight className="size-3.5" />
-                    </button>
-                  </td>
-                </tr>
+                    </BareButton>
+                  </TableCell>
+                </TableRow>
               );
             })}
-          </tbody>
-        </table>
+          </TableBody>
+        </Table>
         {visibleRows.length === 0 ? (
           <div className="flex h-40 items-center justify-center bg-[#0f1218] text-xs text-zinc-600">
             Nenhuma rota corresponde aos filtros atuais.
@@ -758,8 +752,8 @@ export function TechnicalConsole() {
           <div>
             <div className="flex items-center gap-2">
               <Server className="size-4 text-sky-300" />
-              <h2 className="text-xs font-semibold uppercase tracking-[0.12em] text-zinc-300">Servidor — rotas agregadas</h2>
-              <StatusBadge status={backendOverviewStatus} />
+              <h2 className="text-xs font-semibold text-zinc-200">Servidor — rotas agregadas</h2>
+              <StatusBadge status={backendOverviewStatus}>{STATUS_META[backendOverviewStatus].label}</StatusBadge>
             </div>
             <p className="mt-1 text-[11px] text-zinc-600">
               {backendOverview
@@ -776,36 +770,36 @@ export function TechnicalConsole() {
         {backendOverview ? (
           backendOverview.routes.length > 0 ? (
             <div className="overflow-x-auto">
-              <table className="w-full min-w-[760px] border-collapse text-left">
-                <thead className="bg-[#0f1218] text-[10px] uppercase tracking-[0.12em] text-zinc-600">
-                  <tr className="border-b border-white/[0.07]">
-                    <th className="px-5 py-2.5 font-medium">Endpoint</th>
-                    <th className="px-4 py-2.5 text-right font-medium">Amostras</th>
-                    <th className="px-4 py-2.5 text-right font-medium">p50</th>
-                    <th className="px-4 py-2.5 text-right font-medium">p95</th>
-                    <th className="px-4 py-2.5 text-right font-medium">5xx</th>
-                    <th className="px-4 py-2.5 text-right font-medium">Último status</th>
-                    <th className="px-4 py-2.5 text-right font-medium">Última leitura</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-white/[0.055]">
+              <Table className="w-full min-w-[760px] border-collapse text-left">
+                <TableHeader className="bg-[#0f1218] text-[11px] text-zinc-400">
+                  <TableRow className="border-b border-white/[0.07]">
+                    <TableHead className="px-5 py-2.5 font-medium">Endpoint</TableHead>
+                    <TableHead className="px-4 py-2.5 text-right font-medium">Amostras</TableHead>
+                    <TableHead className="px-4 py-2.5 text-right font-medium">p50</TableHead>
+                    <TableHead className="px-4 py-2.5 text-right font-medium">p95</TableHead>
+                    <TableHead className="px-4 py-2.5 text-right font-medium">5xx</TableHead>
+                    <TableHead className="px-4 py-2.5 text-right font-medium">Último status</TableHead>
+                    <TableHead className="px-4 py-2.5 text-right font-medium">Última leitura</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody className="divide-y divide-white/[0.055]">
                   {backendOverview.routes.slice(0, 12).map((route) => (
-                    <tr className="bg-[#0f1218]" key={`${route.method}:${route.path}`}>
-                      <td className="px-5 py-3">
-                        <span className="mr-2 rounded border border-sky-300/15 bg-sky-300/[0.06] px-1.5 py-0.5 font-mono text-[9px] text-sky-200">{route.method}</span>
+                    <TableRow className="bg-[#0f1218]" key={`${route.method}:${route.path}`}>
+                      <TableCell className="px-5 py-3">
+                        <span className="mr-2 rounded border border-sky-300/15 bg-sky-300/[0.06] px-1.5 py-0.5 font-mono text-[10px] text-sky-200">{route.method}</span>
                         <span className="font-mono text-[11px] text-zinc-300">{route.path}</span>
                         {route.client_errors > 0 ? <span className="ml-2 text-[10px] text-amber-300">{route.client_errors} 4xx</span> : null}
-                      </td>
-                      <td className="px-4 py-3 text-right font-mono text-xs text-zinc-400">{route.samples}</td>
-                      <td className="px-4 py-3 text-right font-mono text-xs text-zinc-400">{formatDuration(route.p50_ms)}</td>
-                      <td className={cn("px-4 py-3 text-right font-mono text-xs", (route.p95_ms ?? 0) >= 2_500 ? "text-rose-300" : (route.p95_ms ?? 0) >= 1_200 ? "text-amber-300" : "text-zinc-400")}>{formatDuration(route.p95_ms)}</td>
-                      <td className={cn("px-4 py-3 text-right font-mono text-xs", route.errors > 0 ? "text-rose-300" : "text-zinc-500")}>{route.errors} <span className="text-[10px]">({route.error_rate.toFixed(1)}%)</span></td>
-                      <td className="px-4 py-3 text-right font-mono text-xs text-zinc-500">{route.last_status}</td>
-                      <td className="px-4 py-3 text-right font-mono text-[11px] text-zinc-600">{formatIsoClock(route.last_seen)}</td>
-                    </tr>
+                      </TableCell>
+                      <TableCell className="px-4 py-3 text-right font-mono text-xs text-zinc-400">{route.samples}</TableCell>
+                      <TableCell className="px-4 py-3 text-right font-mono text-xs text-zinc-400">{formatDuration(route.p50_ms)}</TableCell>
+                      <TableCell className={cn("px-4 py-3 text-right font-mono text-xs", (route.p95_ms ?? 0) >= 2_500 ? "text-rose-300" : (route.p95_ms ?? 0) >= 1_200 ? "text-amber-300" : "text-zinc-400")}>{formatDuration(route.p95_ms)}</TableCell>
+                      <TableCell className={cn("px-4 py-3 text-right font-mono text-xs", route.errors > 0 ? "text-rose-300" : "text-zinc-500")}>{route.errors} <span className="text-[10px]">({route.error_rate.toFixed(1)}%)</span></TableCell>
+                      <TableCell className="px-4 py-3 text-right font-mono text-xs text-zinc-500">{route.last_status}</TableCell>
+                      <TableCell className="px-4 py-3 text-right font-mono text-[11px] text-zinc-600">{formatIsoClock(route.last_seen)}</TableCell>
+                    </TableRow>
                   ))}
-                </tbody>
-              </table>
+                </TableBody>
+              </Table>
               {backendOverview.routes.length > 12 ? <p className="border-t border-white/[0.07] px-5 py-3 text-[10px] text-zinc-600">Mostrando 12 das {backendOverview.routes.length} rotas mais lentas ou com mais erros.</p> : null}
             </div>
           ) : (
@@ -828,7 +822,7 @@ export function TechnicalConsole() {
                   <div className="min-w-0">
                     <div className="flex items-center gap-2">
                       <h2 className="truncate text-sm font-semibold text-zinc-100">{selected.label}</h2>
-                      <StatusBadge status={selected.status} />
+                      <StatusBadge status={selected.status}>{STATUS_META[selected.status].label}</StatusBadge>
                     </div>
                     <p className="mt-0.5 truncate font-mono text-[10px] text-zinc-600">{selected.href}</p>
                   </div>
@@ -850,8 +844,8 @@ export function TechnicalConsole() {
                   ["Falhas", selected.errorRate === null ? "—" : `${selected.errorRate.toFixed(1)}%`],
                 ].map(([label, value]) => (
                   <div className="px-4 py-4" key={label}>
-                    <p className="text-[10px] uppercase tracking-[0.12em] text-zinc-600">{label}</p>
-                    <p className="mt-1.5 font-mono text-base text-zinc-200">{value}</p>
+                    <p className="text-[11px] text-zinc-500">{label}</p>
+                    <p className="mt-1.5 font-mono text-base tabular-nums text-zinc-200">{value}</p>
                   </div>
                 ))}
               </div>
@@ -859,7 +853,7 @@ export function TechnicalConsole() {
               <div className="border-t border-white/[0.07] p-4">
                 <div className="flex items-center justify-between gap-4">
                   <div>
-                    <p className="text-[10px] uppercase tracking-[0.12em] text-zinc-600">Histórico da sessão</p>
+                    <p className="text-[11px] font-medium text-zinc-400">Histórico da sessão</p>
                     <p className="mt-1 text-[11px] text-zinc-500">Até {SAMPLE_LIMIT} verificações sintéticas, sem persistência no servidor.</p>
                   </div>
                   <span className="font-mono text-[10px] text-zinc-600">{selected.history.length} amostras</span>

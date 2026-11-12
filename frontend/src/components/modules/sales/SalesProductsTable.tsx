@@ -1,20 +1,25 @@
 'use client'
+import { BareButton } from "@/components/ui/button"
 
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { memo, Fragment, useEffect, useMemo, useState } from 'react'
 import { format } from 'date-fns'
 import { ptBR } from 'date-fns/locale'
-import { ChevronDown, ChevronUp, Loader2, X } from 'lucide-react'
+import Link from 'next/link'
+import { ChevronDown, ChevronUp, Clock3, X, SlidersHorizontal, Calculator, Target, ExternalLink } from 'lucide-react'
 
 import { useSyncStatus } from '@/hooks/use-sales'
 import { formatCurrencyWithCents, formatNumber, cn } from '@/lib/utils'
 import type { ProductPerformance } from '@/types/dashboard'
 import { SortArrow } from '@/components/ui/sort-arrow'
 import { Input } from '@/components/ui/input'
+import { Spinner } from '@/components/ui/spinner'
+import { EmptyState } from '@/components/ui/empty-state'
 import { MarginBadge } from '@/components/ui/margin-badge'
 import { DataTablePagination } from '@/components/ui/pagination'
 import { ProductChannelBreakdown } from '@/components/modules/sales/ProductChannelBreakdown'
 import { ProductThumbnail } from '@/components/ui/product-thumbnail'
-import { StatusDot } from '@/components/ui/status-dot'
+import styles from '@/features/sales-dashboard/sales-dashboard.module.css'
 
 type ProductSortKey = 'product_name' | 'total_revenue' | 'items' | 'acos' | 'tacos' | 'margin_percent'
 
@@ -31,10 +36,12 @@ interface SalesProductsTableProps {
     isUpdating?: boolean
     productSearch?: string
     onProductSearchChange?: (value: string) => void
+    hideSearch?: boolean
+    selectedChannels?: string[]
 }
 
 function getProductSortValue(product: ProductPerformance, key: ProductSortKey): string | number {
-    if (key === 'items') return product.items_sold || product.orders_count || 0
+    if (key === 'items') return product.items_sold ?? product.orders_count ?? 0
     return product[key] ?? 0
 }
 
@@ -49,11 +56,15 @@ function LastSyncBadge({ dataUpdatedAt }: { dataUpdatedAt: number }) {
 
     const syncInfo = useMemo(() => {
         let syncDate: Date | null = null
+        let isSourceSync = false
         if (syncData?.last_sync) {
             let value = syncData.last_sync.trim()
             if (value.includes('T') && !value.endsWith('Z') && !/[+-]\d{2}(:\d{2})?$/.test(value)) value += 'Z'
             const parsedDate = new Date(value)
-            if (!Number.isNaN(parsedDate.getTime())) syncDate = parsedDate
+            if (!Number.isNaN(parsedDate.getTime())) {
+                syncDate = parsedDate
+                isSourceSync = true
+            }
         }
         if (!syncDate && dataUpdatedAt) syncDate = new Date(dataUpdatedAt)
         if (!syncDate) return { text: 'Sincronizando...', tooltip: 'Obtendo dados de vendas do servidor...' }
@@ -72,14 +83,14 @@ function LastSyncBadge({ dataUpdatedAt }: { dataUpdatedAt: number }) {
         } else elapsedText = `há ${elapsedDays} ${elapsedDays === 1 ? 'dia' : 'dias'}`
 
         return {
-            text: `Atualizado ${elapsedText} (${format(syncDate, 'HH:mm', { locale: ptBR })})`,
-            tooltip: `Última sincronização com SQL Server: ${format(syncDate, "dd/MM/yyyy 'às' HH:mm", { locale: ptBR })}`,
+            text: `${isSourceSync ? 'Sincronizado' : 'Consultado'} ${elapsedText}`,
+            tooltip: `${isSourceSync ? 'Última sincronização da fonte' : 'Última consulta desta página; sincronização da fonte não informada'}: ${format(syncDate, "dd/MM/yyyy 'às' HH:mm", { locale: ptBR })}`,
         }
     }, [syncData, dataUpdatedAt, nowTick])
 
     return (
-        <div className="flex items-center gap-2 text-xs text-muted-foreground font-medium cursor-help select-none" title={syncInfo.tooltip}>
-            <StatusDot variant={syncData?.status === 'offline' ? 'warning' : 'online'} ping={syncData?.status !== 'offline'} size="sm" />
+        <div className="flex items-center gap-1.5 cursor-help select-none" title={syncInfo.tooltip}>
+            <Clock3 className="size-3" aria-hidden="true" />
             <span>{syncInfo.text}</span>
         </div>
     )
@@ -93,6 +104,8 @@ export const SalesProductsTable = memo(function SalesProductsTable({
     isUpdating = false,
     productSearch: controlledSearch,
     onProductSearchChange,
+    hideSearch = false,
+    selectedChannels,
 }: SalesProductsTableProps) {
     const [internalSearch, setInternalSearch] = useState('')
     const isControlled = controlledSearch !== undefined
@@ -170,23 +183,21 @@ export const SalesProductsTable = memo(function SalesProductsTable({
     }
 
     return (
-        <div id="products-table" className={cn("relative border border-border rounded-lg bg-card overflow-hidden min-w-0 w-full transition-colors duration-200", isUpdating && "border-primary/30 shadow-xs")}>
-            {isUpdating && (
-                <div className="absolute top-0 inset-x-0 h-0.5 bg-primary/10 overflow-hidden pointer-events-none z-10">
-                    <div className="w-full h-full bg-gradient-to-r from-transparent via-primary to-transparent animate-shimmer" />
+        <section id="products-table" className={`${styles.products} card-surface-elevated`} aria-label="Desempenho por produto" aria-busy={isUpdating}>
+            <div className={styles.tableHeading}>
+                <div>
+                    <div className="flex items-center gap-2">
+                        <h2 className={styles.panelTitle}>Produtos</h2>
+                        {isUpdating && <Spinner size="xs" />}
+                    </div>
                 </div>
-            )}
-            <div className="px-4 py-3 sm:px-6 sm:py-4 flex items-center justify-between gap-3 border-b border-border bg-muted/20">
-                <div className="flex items-center gap-2">
-                    <h3 className="text-sm font-semibold text-foreground tracking-tight">Produtos Vendidos</h3>
-                    {isUpdating && (
-                        <Loader2 className="w-3.5 h-3.5 animate-spin text-primary shrink-0 opacity-80" />
-                    )}
+                <div className={styles.tableMeta}>
+                    <span>{formatNumber(filteredAndSortedProducts.length)} {filteredAndSortedProducts.length === 1 ? 'produto' : 'produtos'}</span>
+                    <LastSyncBadge dataUpdatedAt={dataUpdatedAt} />
                 </div>
-                <LastSyncBadge dataUpdatedAt={dataUpdatedAt} />
             </div>
 
-            <div className="p-4 border-b border-border bg-card flex items-center justify-between gap-4">
+            {!hideSearch && <div className="p-4 border-b border-border flex items-center justify-between gap-4">
                 <div className="w-full max-w-xs sm:max-w-sm relative">
                     <Input
                         placeholder="Filtrar produtos..."
@@ -195,59 +206,60 @@ export const SalesProductsTable = memo(function SalesProductsTable({
                             setProductSearch(event.target.value)
                             setCurrentPage(1)
                         }}
-                        className="h-10 sm:h-8 pl-3 pr-8 text-xs bg-card border border-border rounded-lg placeholder:text-muted-foreground text-foreground shadow-none"
+                        className="h-10 sm:h-8 pl-3 pr-8 text-xs bg-zinc-50/50 dark:bg-[#18181b] border border-zinc-200/80 dark:border-zinc-800/80 rounded-lg placeholder:text-muted-foreground text-foreground shadow-none"
                     />
                     {productSearch && (
-                        <button
+                        <BareButton
                             type="button"
                             onClick={() => {
                                 setProductSearch('')
                                 setCurrentPage(1)
                             }}
-                            className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground p-0.5 rounded transition-colors"
+                            className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground p-0.5 rounded transition-colors cursor-pointer"
                             title="Limpar filtro"
                         >
                             <X className="w-3.5 h-3.5" />
-                        </button>
+                        </BareButton>
                     )}
                 </div>
-            </div>
+            </div>}
 
-            <div className={cn("hidden md:block w-full overflow-x-auto transition-opacity duration-200", isUpdating && "opacity-60")}>
-                <table className="w-full text-left border-collapse font-sans">
-                    <thead>
-                        <tr className="border-b border-border text-xs font-medium text-muted-foreground bg-card">
+            <div className="hidden md:block w-full overflow-x-auto">
+                <Table className={styles.productsTable}>
+                    <TableHeader>
+                        <TableRow className="border-b border-zinc-200/80 dark:border-zinc-800/80 text-[11px] font-medium text-zinc-500 dark:text-zinc-400 bg-zinc-50/50 dark:bg-zinc-900/30">
                             {([
                                 ['product_name', 'Produto', 'px-6'],
                                 ['total_revenue', 'Faturamento', 'px-4'],
                                 ['items', 'Itens', 'px-4'],
-                                ['acos', 'ACOS', 'px-4'],
-                                ['tacos', 'TACOS', 'px-4'],
+                                ['acos', 'Acos', 'px-4'],
+                                ['tacos', 'Tacos', 'px-4'],
                                 ['margin_percent', 'Margem', 'px-6'],
                             ] as const).map(([key, label, padding]) => (
-                                <th
+                                <TableHead
                                     key={key}
-                                    className={`${padding} py-3 font-medium text-xs text-muted-foreground hover:text-foreground transition-colors text-left cursor-pointer select-none group`}
-                                    onClick={() => handleSort(key)}
+                                    scope="col"
+                                    aria-sort={sortConfig.key === key ? (sortConfig.direction === 'asc' ? 'ascending' : 'descending') : 'none'}
+                                    className={padding}
                                 >
-                                    <div className="flex items-center gap-1">
+                                    <BareButton type="button" onClick={() => handleSort(key)}>
                                         <span>{label}</span>
                                         <SortArrow
                                             active={sortConfig.key === key}
                                             direction={sortConfig.direction}
                                         />
-                                    </div>
-                                </th>
+                                    </BareButton>
+                                </TableHead>
                             ))}
-                        </tr>
-                    </thead>
-                    <tbody className="[&_tr:last-child]:border-b-0">
+                        </TableRow>
+                    </TableHeader>
+                    <TableBody className="divide-y divide-zinc-200/60 dark:divide-zinc-800/60">
                         {filteredAndSortedProducts.length === 0 ? (
-                            <tr>
-                                <td colSpan={6} className="px-6 py-10 text-center text-xs text-muted-foreground">
-                                    Nenhum produto encontrado.
-                                </td>
-                            </tr>
+                            <TableRow>
+                                <TableCell colSpan={6} className="p-6">
+                                    <EmptyState size="sm" title="Nenhum produto encontrado" />
+                                </TableCell>
+                            </TableRow>
                         ) : (
                             paginatedProducts.map((product, index) => {
                                 const isExpanded = expandedSku === product.product_sku
@@ -256,82 +268,90 @@ export const SalesProductsTable = memo(function SalesProductsTable({
 
                                 return (
                                     <Fragment key={product.product_sku || index}>
-                                        <tr
+                                        <TableRow
                                             onClick={() => setExpandedSku(isExpanded ? null : (product.product_sku || null))}
                                             className={cn(
-                                                "border-b border-border hover:bg-muted/40 transition-colors cursor-pointer group",
-                                                isExpanded && "bg-muted/20"
+                                                "hover:bg-zinc-50/80 dark:hover:bg-zinc-900/40 transition-colors cursor-pointer group",
+                                                isExpanded && "bg-zinc-50/60 dark:bg-zinc-900/30"
                                             )}
                                         >
-                                            <td className="px-6 py-3.5 text-left">
+                                            <TableCell className="px-6 py-3.5 text-left">
                                                 <div className="flex items-center gap-3">
-                                                    <button
+                                                    <BareButton
                                                         type="button"
                                                         onClick={(e) => {
                                                             e.stopPropagation()
                                                             setExpandedSku(isExpanded ? null : (product.product_sku || null))
                                                         }}
                                                         className={cn(
-                                                            "w-6 h-6 rounded-md border border-border flex items-center justify-center shrink-0 transition-colors cursor-pointer",
+                                                            "w-6 h-6 rounded-md border border-zinc-200/80 dark:border-zinc-800/80 flex items-center justify-center shrink-0 transition-colors cursor-pointer",
                                                             isExpanded
-                                                                ? "bg-muted text-foreground"
-                                                                : "bg-muted/30 text-muted-foreground hover:bg-muted hover:text-foreground"
+                                                                ? "bg-zinc-100 dark:bg-zinc-800 text-foreground"
+                                                                : "bg-zinc-50/50 dark:bg-[#18181b] text-muted-foreground hover:bg-zinc-100 dark:hover:bg-zinc-800 hover:text-foreground"
                                                         )}
                                                         aria-label={isExpanded ? "Recolher canais" : "Expandir canais"}
+                                                        aria-expanded={isExpanded}
                                                     >
                                                         {isExpanded ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
-                                                    </button>
+                                                    </BareButton>
                                                     <ProductThumbnail
                                                         src={imageUrl}
                                                         alt={product.product_name}
                                                         size="sm"
                                                     />
-                                                    <div className="min-w-0 max-w-[280px]">
-                                                        <p className="text-xs font-semibold text-foreground truncate">{product.product_name}</p>
-                                                        <p className="text-[11px] font-mono text-muted-foreground">{product.product_sku || `SKU-${startIndex + index + 1}`}</p>
+                                                    <div className="flex min-w-0 flex-1 items-baseline gap-2">
+                                                        <p className="table-product-name min-w-0 truncate text-foreground" title={product.product_name}>{product.product_name}</p>
+                                                        <Link
+                                                            href={`/vendas/inventario/${encodeURIComponent(product.product_sku || '')}`}
+                                                            onClick={(e) => e.stopPropagation()}
+                                                            className="shrink-0 text-[11px] font-mono text-muted-foreground hover:text-primary hover:underline transition-colors"
+                                                            title="Ver detalhes de inventário e estoque deste SKU"
+                                                        >
+                                                            {product.product_sku || 'SKU não informado'}
+                                                        </Link>
                                                     </div>
                                                 </div>
-                                            </td>
-                                            <td className="px-4 py-3.5 text-left font-bold text-xs text-foreground tabular-nums">
+                                            </TableCell>
+                                            <TableCell className="px-4 py-3.5 text-right font-normal text-xs text-foreground tabular-nums">
                                                 {formatCurrencyWithCents(product.total_revenue)}
-                                            </td>
-                                            <td className="px-4 py-3.5 text-left">
-                                                <p className="text-xs font-medium text-foreground tabular-nums">{formatNumber(product.items_sold || product.orders_count)}</p>
-                                                <p className="text-[10px] text-muted-foreground tabular-nums">{formatNumber(product.orders_count)} ped.</p>
-                                            </td>
-                                            <td className="px-4 py-3.5 text-left text-xs text-muted-foreground tabular-nums">
+                                            </TableCell>
+                                            <TableCell className="px-4 py-3.5 text-left">
+                                                <p className="text-xs font-normal text-foreground tabular-nums">{formatNumber(product.items_sold ?? product.orders_count)}</p>
+                                                <p className="text-[11px] text-muted-foreground tabular-nums">{formatNumber(product.orders_count)} ped.</p>
+                                            </TableCell>
+                                            <TableCell className="px-4 py-3.5 text-left text-xs text-muted-foreground tabular-nums">
                                                 {product.acos ? `${product.acos.toFixed(1)}%` : '0.0%'}
-                                            </td>
-                                            <td className="px-4 py-3.5 text-left text-xs text-muted-foreground tabular-nums">
+                                            </TableCell>
+                                            <TableCell className="px-4 py-3.5 text-left text-xs text-muted-foreground tabular-nums">
                                                 {product.tacos ? `${product.tacos.toFixed(1)}%` : '0.0%'}
-                                            </td>
-                                            <td className="px-6 py-3.5 text-left">
+                                            </TableCell>
+                                            <TableCell className="px-6 py-3.5 text-left">
                                                 <MarginBadge value={margin} />
-                                            </td>
-                                        </tr>
+                                            </TableCell>
+                                        </TableRow>
                                         {isExpanded && (
                                             <ProductChannelBreakdown
                                                 sku={product.product_sku || ''}
                                                 productName={product.product_name}
-                                                imageUrl={imageUrl}
                                                 startDate={startDate}
                                                 endDate={endDate}
+                                                selectedChannels={selectedChannels}
                                             />
                                         )}
                                     </Fragment>
                                 )
                             })
                         )}
-                    </tbody>
-                </table>
+                    </TableBody>
+                </Table>
             </div>
 
             {/* Mobile summary cards keep the primary sales signals visible without
                 forcing a six-column table into a narrow viewport. */}
-            <div className={cn("md:hidden divide-y divide-border transition-opacity duration-200", isUpdating && "opacity-60")}>
+            <div className="md:hidden divide-y divide-border">
                 {filteredAndSortedProducts.length === 0 ? (
-                    <div className="px-4 py-10 text-center text-sm text-muted-foreground">
-                        Nenhum produto encontrado.
+                    <div className="p-4">
+                        <EmptyState size="sm" title="Nenhum produto encontrado" />
                     </div>
                 ) : (
                     paginatedProducts.map((product, index) => {
@@ -341,7 +361,7 @@ export const SalesProductsTable = memo(function SalesProductsTable({
 
                         return (
                             <div key={product.product_sku || index} className="px-4 py-4">
-                                <button
+                                <BareButton
                                     type="button"
                                     aria-expanded={isExpanded}
                                     aria-label={`${isExpanded ? 'Recolher' : 'Abrir'} detalhes de ${product.product_name}`}
@@ -357,41 +377,69 @@ export const SalesProductsTable = memo(function SalesProductsTable({
                                     <div className="min-w-0 flex-1">
                                         <div className="flex items-start justify-between gap-3">
                                             <div className="min-w-0">
-                                                <p className="truncate text-sm font-semibold text-foreground">{product.product_name}</p>
-                                                <p className="mt-0.5 truncate text-xs font-mono text-muted-foreground">{product.product_sku || `SKU-${startIndex + index + 1}`}</p>
+                                                <p className="table-product-name truncate text-foreground">{product.product_name}</p>
+                                                <p className="mt-0.5 truncate text-xs text-muted-foreground">{product.product_sku || 'SKU não informado'}</p>
                                             </div>
                                             <MarginBadge value={margin} />
                                         </div>
                                     </div>
-                                </button>
+                                </BareButton>
                                 <div className="ml-14 mt-3 grid grid-cols-2 gap-x-4 gap-y-2 text-xs">
                                     <div>
-                                        <span className="block text-muted-foreground">Faturamento</span>
-                                        <span className="font-semibold tabular-nums text-foreground">{formatCurrencyWithCents(product.total_revenue)}</span>
+                                        <span className="block text-[11px] text-muted-foreground">Faturamento</span>
+                                        <span className="font-normal tabular-nums text-foreground">{formatCurrencyWithCents(product.total_revenue)}</span>
                                     </div>
                                     <div>
-                                        <span className="block text-muted-foreground">Itens</span>
-                                        <span className="font-semibold tabular-nums text-foreground">{formatNumber(product.items_sold || product.orders_count)}</span>
-                                        <span className="ml-1 text-muted-foreground">({formatNumber(product.orders_count)} ped.)</span>
+                                        <span className="block text-[11px] text-muted-foreground">Itens</span>
+                                        <span className="font-normal tabular-nums text-foreground">{formatNumber(product.items_sold ?? product.orders_count)}</span>
+                                        <span className="ml-1 text-[11px] text-muted-foreground">({formatNumber(product.orders_count)} ped.)</span>
                                     </div>
                                     <div>
-                                        <span className="block text-muted-foreground">ACOS</span>
-                                        <span className="font-medium tabular-nums text-foreground">{product.acos ? `${product.acos.toFixed(1)}%` : '0.0%'}</span>
+                                        <span className="block text-[11px] text-muted-foreground">Acos</span>
+                                        <span className="font-normal tabular-nums text-foreground">{product.acos ? `${product.acos.toFixed(1)}%` : '0.0%'}</span>
                                     </div>
                                     <div>
-                                        <span className="block text-muted-foreground">TACOS</span>
-                                        <span className="font-medium tabular-nums text-foreground">{product.tacos ? `${product.tacos.toFixed(1)}%` : '0.0%'}</span>
+                                        <span className="block text-[11px] text-muted-foreground">Tacos</span>
+                                        <span className="font-normal tabular-nums text-foreground">{product.tacos ? `${product.tacos.toFixed(1)}%` : '0.0%'}</span>
                                     </div>
+                                </div>
+
+                                {/* Contextual Navigation Shortcuts */}
+                                <div className="ml-14 mt-3 pt-2.5 border-t border-border/60 flex items-center gap-2 flex-wrap text-xs">
+                                    <Link
+                                        href={`/vendas/inventario/${encodeURIComponent(product.product_sku || '')}`}
+                                        className="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-zinc-100/80 dark:bg-zinc-800/60 hover:bg-zinc-200/80 dark:hover:bg-zinc-700/80 text-[11px] font-medium text-foreground transition-colors"
+                                        title="Ver estoque, lead time e pedidos em trânsito deste SKU"
+                                    >
+                                        <SlidersHorizontal className="size-3 text-muted-foreground" />
+                                        <span>Estoque</span>
+                                    </Link>
+                                    <Link
+                                        href={`/vendas/viabilidade-margem?sku=${encodeURIComponent(product.product_sku || '')}`}
+                                        className="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-zinc-100/80 dark:bg-zinc-800/60 hover:bg-zinc-200/80 dark:hover:bg-zinc-700/80 text-[11px] font-medium text-foreground transition-colors"
+                                        title="Simular preço, comissões e margem para este produto"
+                                    >
+                                        <Calculator className="size-3 text-muted-foreground" />
+                                        <span>Simulador</span>
+                                    </Link>
+                                    <Link
+                                        href={`/vendas/luneta`}
+                                        className="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-zinc-100/80 dark:bg-zinc-800/60 hover:bg-zinc-200/80 dark:hover:bg-zinc-700/80 text-[11px] font-medium text-foreground transition-colors"
+                                        title="Conferir ritmo de metas e preço mínimo tolerado na Luneta"
+                                    >
+                                        <Target className="size-3 text-muted-foreground" />
+                                        <span>Metas (Luneta)</span>
+                                    </Link>
                                 </div>
                                 {isExpanded && (
                                     <div className="ml-14 mt-3 space-y-2">
                                         <ProductChannelBreakdown
                                             sku={product.product_sku || ''}
                                             productName={product.product_name}
-                                            imageUrl={imageUrl}
                                             startDate={startDate}
                                             endDate={endDate}
                                             renderMode="cards"
+                                            selectedChannels={selectedChannels}
                                         />
                                     </div>
                                 )}
@@ -401,7 +449,7 @@ export const SalesProductsTable = memo(function SalesProductsTable({
                 )}
             </div>
 
-            <div className="border-t border-border px-4 py-3 sm:px-6 bg-card">
+            <div className={styles.tablePagination}>
                 <DataTablePagination
                     currentPage={safeCurrentPage}
                     totalPages={totalPages}
@@ -416,6 +464,6 @@ export const SalesProductsTable = memo(function SalesProductsTable({
                     itemLabel="produtos"
                 />
             </div>
-        </div>
+        </section>
     )
 })

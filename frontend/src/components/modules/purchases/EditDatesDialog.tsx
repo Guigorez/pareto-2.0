@@ -1,9 +1,13 @@
 'use client';
 
+import { Checkbox } from "@/components/ui/checkbox"
+import { Input } from "@/components/ui/input"
+import { Slider } from "@/components/ui/slider"
 import React, { useState, useEffect, useMemo } from 'react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import { Label } from '@/components/ui/label';
-import { Button } from '@/components/ui/button';
+import { BareButton, Button } from "@/components/ui/button";
+import { Badge } from '@/components/ui/badge';
 import { ImportOperation, updateOperation } from '@/api/purchase';
 import { toast } from 'sonner';
 import { 
@@ -394,7 +398,7 @@ export function EditDatesDialog({
 
     return (
         <Dialog open={open} onOpenChange={onOpenChange}>
-            <DialogContent className="sm:max-w-[700px] h-[90vh] max-h-[90vh] flex flex-col p-0 overflow-hidden bg-card text-foreground border border-border rounded-xl shadow-2xl font-sans">
+            <DialogContent className="sm:max-w-2xl h-[90vh] max-h-[90vh] flex flex-col p-0 overflow-hidden bg-card text-foreground border border-border rounded-xl shadow-2xl font-sans">
                 
                 {/* ── 1. Dialog Header ── */}
                 <div className="px-6 pt-5 pb-4 border-b border-border/60 bg-card shrink-0">
@@ -419,14 +423,14 @@ export function EditDatesDialog({
                 <div className="p-6 space-y-6 flex-1 min-h-0 overflow-y-auto">
                     
                     {/* ── Live Interactive Gantt Ribbon Preview ── */}
-                    <div className="bg-muted/30 border border-border rounded-xl p-4 space-y-3">
+                    <div className="card-surface-elevated bg-muted/30 border border-border rounded-xl p-4 space-y-3">
                         
                         <div className="flex items-center justify-between flex-wrap gap-2 text-xs">
                             <div className="flex items-center gap-2">
                                 <span className="font-semibold text-foreground">Timeline Projetada:</span>
-                                <span className="font-mono font-bold text-foreground bg-card px-2 py-0.5 rounded border border-border">
+                                <Badge variant="outline" size="sm" className="font-mono">
                                     {totalDays} dias corridos
-                                </span>
+                                </Badge>
                             </div>
 
                             <div className="flex items-center gap-2 text-[11px] font-mono text-muted-foreground">
@@ -462,27 +466,27 @@ export function EditDatesDialog({
                                 Presets rápidos:
                             </span>
                             <div className="flex items-center gap-1.5">
-                                <button
+                                <BareButton
                                     type="button"
                                     onClick={() => applyPreset('standard')}
                                     className="px-2.5 py-1 rounded-md text-[11px] font-medium bg-card border border-border hover:bg-muted text-foreground transition-all cursor-pointer"
                                 >
                                     🚢 Padrão China (45d + 45d)
-                                </button>
-                                <button
+                                </BareButton>
+                                <BareButton
                                     type="button"
                                     onClick={() => applyPreset('fast')}
                                     className="px-2.5 py-1 rounded-md text-[11px] font-medium bg-card border border-border hover:bg-muted text-foreground transition-all cursor-pointer"
                                 >
                                     ⚡ Fast-track (20d + 35d)
-                                </button>
-                                <button
+                                </BareButton>
+                                <BareButton
                                     type="button"
                                     onClick={() => applyPreset('spot')}
                                     className="px-2.5 py-1 rounded-md text-[11px] font-medium bg-card border border-border hover:bg-muted text-foreground transition-all cursor-pointer"
                                 >
                                     📦 Carga Pronta Spot
-                                </button>
+                                </BareButton>
                             </div>
                         </div>
 
@@ -499,7 +503,7 @@ export function EditDatesDialog({
                                 <p className="text-[11px] text-muted-foreground">Define o ponto zero do cronograma</p>
                             </div>
                         </div>
-                        <input
+                        <Input
                             type="date"
                             value={startDate}
                             onChange={(e) => setStartDate(e.target.value)}
@@ -545,42 +549,41 @@ export function EditDatesDialog({
 
                                             {/* Calculated Date Range Badge */}
                                             <div className="flex items-center gap-2 shrink-0">
-                                                <span className="text-[11px] font-mono text-muted-foreground bg-muted/40 px-2 py-0.5 rounded border border-border/60">
+                                                <Badge variant="secondary" size="sm" className="font-mono">
                                                     {formatDisplayDate(seg.startDate)} ➔ {formatDisplayDate(seg.endDate)}
-                                                </span>
+                                                </Badge>
 
                                                 {/* Steppers */}
                                                 <div className="flex items-center gap-1 bg-muted/30 p-0.5 rounded-lg border border-border">
-                                                    <button
+                                                    <BareButton
                                                         type="button"
                                                         onClick={() => handleDurationChange(seg.config.id, -1)}
                                                         className="w-6 h-6 rounded bg-card hover:bg-muted border border-border flex items-center justify-center text-xs font-bold text-foreground cursor-pointer"
                                                     >
                                                         <Minus className="w-3 h-3" />
-                                                    </button>
+                                                    </BareButton>
                                                     <span className="w-12 text-center text-xs font-mono font-bold text-foreground">
                                                         {dur}d
                                                     </span>
-                                                    <button
+                                                    <BareButton
                                                         type="button"
                                                         onClick={() => handleDurationChange(seg.config.id, 1)}
                                                         className="w-6 h-6 rounded bg-card hover:bg-muted border border-border flex items-center justify-center text-xs font-bold text-foreground cursor-pointer"
                                                     >
                                                         <Plus className="w-3 h-3" />
-                                                    </button>
+                                                    </BareButton>
                                                 </div>
                                             </div>
                                         </div>
 
                                         {/* Slider Range Track */}
                                         <div className="flex items-center gap-3 pt-1">
-                                            <input
-                                                type="range"
+                                            <Slider
                                                 min={seg.config.minDays}
                                                 max={seg.config.maxDays}
-                                                value={dur}
-                                                onChange={(e) => handleSliderChange(seg.config.id, parseInt(e.target.value, 10))}
-                                                className="w-full h-1.5 bg-muted rounded-lg appearance-none cursor-pointer accent-zinc-900 dark:accent-white"
+                                                value={[dur]}
+                                                onValueChange={(values) => handleSliderChange(seg.config.id, values[0] ?? seg.config.minDays)}
+                                                className="w-full"
                                             />
                                             <span className="text-[10px] font-mono text-muted-foreground shrink-0 w-8 text-right">
                                                 {dur} dias
@@ -593,7 +596,7 @@ export function EditDatesDialog({
                     </div>
 
                     {/* ── Financial Milestones Synchronization ── */}
-                    <div className="space-y-3 bg-muted/20 border border-border p-4 rounded-xl">
+                    <div className="card-surface-elevated space-y-3 bg-muted/20 border border-border p-4 rounded-xl">
                         <div className="flex items-center justify-between">
                             <div className="flex items-center gap-2">
                                 <DollarSign className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
@@ -603,11 +606,9 @@ export function EditDatesDialog({
                                 </div>
                             </div>
                             <label className="flex items-center gap-1.5 text-xs text-muted-foreground cursor-pointer">
-                                <input
-                                    type="checkbox"
+                                <Checkbox
                                     checked={syncFinancial}
-                                    onChange={(e) => setSyncFinancial(e.target.checked)}
-                                    className="rounded border-border"
+                                    onCheckedChange={(checked) => setSyncFinancial(checked === true)}
                                 />
                                 <span>Auto-sincronizar</span>
                             </label>
@@ -616,7 +617,7 @@ export function EditDatesDialog({
                         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-1">
                             <div className="space-y-1">
                                 <Label className="text-[11px] font-medium text-muted-foreground">1º Pagamento (Sinal PI)</Label>
-                                <input
+                                <Input
                                     type="date"
                                     value={dateP1}
                                     onChange={(e) => setDateP1(e.target.value)}
@@ -627,7 +628,7 @@ export function EditDatesDialog({
 
                             <div className="space-y-1">
                                 <Label className="text-[11px] font-medium text-muted-foreground">2º Pagamento (Saldo FOB)</Label>
-                                <input
+                                <Input
                                     type="date"
                                     value={dateP2}
                                     onChange={(e) => setDateP2(e.target.value)}
@@ -638,7 +639,7 @@ export function EditDatesDialog({
 
                             <div className="space-y-1">
                                 <Label className="text-[11px] font-medium text-muted-foreground">Nacionalização / Impostos</Label>
-                                <input
+                                <Input
                                     type="date"
                                     value={dateNac}
                                     onChange={(e) => setDateNac(e.target.value)}

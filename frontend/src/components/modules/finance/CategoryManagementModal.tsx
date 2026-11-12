@@ -24,7 +24,8 @@ import {
     useDeleteCategory,
 } from "@/hooks/use-finance";
 import { FinancialCategory } from "@/types/finance";
-import { Loader2, Plus, Edit2, Trash2, Tag } from "lucide-react";
+import { Plus, Edit2, Trash2, Tag } from "lucide-react";
+import { Spinner } from "@/components/ui/spinner";
 import { toast } from "sonner";
 import { ConfirmDialog } from "@/components/common/ConfirmDialog";
 
@@ -111,10 +112,10 @@ export function CategoryManagementModal({ isOpen, onOpenChange, initialMode = "l
 
     return (
         <Dialog open={isOpen} onOpenChange={onOpenChange}>
-            <DialogContent className="sm:max-w-[540px] max-h-[85vh] flex flex-col p-0 overflow-hidden bg-card border-border rounded-xl shadow-xl text-foreground">
-                <DialogHeader className="p-5 border-b border-border flex-shrink-0">
-                    <DialogTitle className="flex items-center gap-2 text-base font-bold font-display text-foreground">
-                        <Tag className="w-4 h-4 text-primary" />
+            <DialogContent className="sm:max-w-xl max-h-[85vh] flex flex-col p-0 overflow-hidden bg-white dark:bg-[#131316] border border-zinc-200/80 dark:border-zinc-800/80 rounded-xl shadow-xl text-foreground">
+                <DialogHeader className="p-5 border-b border-zinc-200/80 dark:border-zinc-800/80 flex-shrink-0">
+                    <DialogTitle className="flex items-center gap-2 text-base font-semibold text-foreground">
+                        <Tag className="w-4 h-4 text-indigo-500" />
                         <span>Gestão de Categorias Financeiras</span>
                     </DialogTitle>
                     <DialogDescription className="text-xs text-muted-foreground">
@@ -125,8 +126,8 @@ export function CategoryManagementModal({ isOpen, onOpenChange, initialMode = "l
                 <div className="flex-1 overflow-y-auto p-5 flex flex-col gap-4">
                     {/* Form Area */}
                     {isFormOpen ? (
-                        <div className="bg-muted/30 p-4 rounded-xl border border-border space-y-3">
-                            <h3 className="font-bold text-xs uppercase tracking-wider text-foreground">
+                        <div className="card-surface-elevated bg-zinc-50/70 dark:bg-[#18181b] p-4 rounded-xl border border-zinc-200/80 dark:border-zinc-800/80 space-y-3">
+                            <h3 className="font-semibold text-xs text-foreground">
                                 {editingCategory ? "Editar Categoria" : "Nova Categoria"}
                             </h3>
                             <div className="flex gap-3 items-end">
@@ -136,7 +137,7 @@ export function CategoryManagementModal({ isOpen, onOpenChange, initialMode = "l
                                         value={name}
                                         onChange={(e) => setName(e.target.value)}
                                         placeholder="Ex: Água, Luz, Internet, Fornecedores..."
-                                        className="h-8 text-xs bg-background border-border"
+                                        className="h-8 text-xs bg-white dark:bg-[#131316] border-zinc-200/80 dark:border-zinc-800/80"
                                     />
                                 </div>
                                 <div className="space-y-1.5 w-[70px]">
@@ -145,21 +146,21 @@ export function CategoryManagementModal({ isOpen, onOpenChange, initialMode = "l
                                         type="color"
                                         value={color}
                                         onChange={(e) => setColor(e.target.value)}
-                                        className="h-8 p-1 bg-background border-border cursor-pointer"
+                                        className="h-8 p-1 bg-white dark:bg-[#131316] border-zinc-200/80 dark:border-zinc-800/80 cursor-pointer"
                                     />
                                 </div>
                             </div>
-                            <div className="flex justify-end gap-2 pt-2 border-t border-border/60">
-                                <Button variant="outline" onClick={resetForm} size="sm" className="h-8 text-xs bg-card border-border hover:bg-muted text-foreground">
+                            <div className="flex justify-end gap-2 pt-2 border-t border-zinc-200/60 dark:border-zinc-800/60">
+                                <Button variant="outline" onClick={resetForm} size="sm">
                                     Cancelar
                                 </Button>
                                 <Button 
                                     onClick={handleSave} 
                                     size="sm" 
                                     disabled={isCreating || isUpdating}
-                                    className="h-8 px-4 font-semibold bg-zinc-900 text-white hover:bg-zinc-800 dark:bg-white dark:text-zinc-950"
+                                    className="gap-1.5"
                                 >
-                                    {(isCreating || isUpdating) && <Loader2 className="w-3.5 h-3.5 mr-1.5 animate-spin" />}
+                                    {(isCreating || isUpdating) && <Spinner size="xs" variant="inverted" />}
                                     Salvar Categoria
                                 </Button>
                             </div>
@@ -169,7 +170,7 @@ export function CategoryManagementModal({ isOpen, onOpenChange, initialMode = "l
                             <Button 
                                 onClick={() => setIsFormOpen(true)} 
                                 size="sm" 
-                                className="h-8 px-3 font-semibold bg-zinc-900 text-white hover:bg-zinc-800 dark:bg-white dark:text-zinc-950 rounded-lg gap-1.5 cursor-pointer"
+                                className="gap-1.5"
                             >
                                 <Plus className="w-3.5 h-3.5" />
                                 <span>Adicionar Categoria</span>
@@ -178,20 +179,22 @@ export function CategoryManagementModal({ isOpen, onOpenChange, initialMode = "l
                     )}
 
                     {/* List Area */}
-                    <div className="border border-border rounded-xl overflow-hidden bg-card">
+                    <div className="border border-zinc-200/80 dark:border-zinc-800/80 rounded-xl overflow-hidden bg-white dark:bg-[#131316]">
                         <Table className="text-xs">
-                            <TableHeader className="bg-muted/40 text-muted-foreground font-bold uppercase tracking-wider text-[10px] border-b border-border">
+                            <TableHeader className="bg-zinc-50/70 dark:bg-zinc-900/40 text-zinc-500 dark:text-zinc-400 font-medium text-[11px] border-b border-zinc-200/80 dark:border-zinc-800/80">
                                 <TableRow className="hover:bg-transparent border-none">
                                     <TableHead className="w-[40px] px-3"></TableHead>
-                                    <TableHead className="px-3 py-2.5 font-semibold">Nome</TableHead>
-                                    <TableHead className="w-[90px] px-3 py-2.5 text-center font-semibold">Ações</TableHead>
+                                    <TableHead className="px-3 py-2.5 font-medium">Nome</TableHead>
+                                    <TableHead className="w-[90px] px-3 py-2.5 text-center font-medium">Ações</TableHead>
                                 </TableRow>
                             </TableHeader>
-                            <TableBody className="divide-y divide-border">
+                            <TableBody className="divide-y divide-zinc-200/60 dark:divide-zinc-800/60">
                                 {isLoading ? (
                                     <TableRow>
                                         <TableCell colSpan={3} className="h-24 text-center">
-                                            <Loader2 className="w-5 h-5 animate-spin mx-auto text-muted-foreground" />
+                                            <div className="flex justify-center">
+                                                <Spinner size="md" variant="primary" />
+                                            </div>
                                         </TableCell>
                                     </TableRow>
                                 ) : categories.length === 0 ? (

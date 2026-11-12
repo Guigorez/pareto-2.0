@@ -1,7 +1,8 @@
 'use client'
 
 import React, { useState } from 'react'
-import { Clock, Moon, SunMedium, Sparkles, TrendingUp } from 'lucide-react'
+import { Activity, Clock, Lightbulb, Moon, SunMedium, TrendingUp } from 'lucide-react'
+import { Badge } from '@/components/ui/badge'
 import { HeatmapData, HeatmapCell } from '@/types/retrospective'
 
 interface SalesHeatmapProps {
@@ -45,13 +46,13 @@ export function SalesHeatmap({ data, compact = false }: SalesHeatmapProps) {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
           <div className="flex items-center gap-2">
-            <h3 className="text-base sm:text-lg font-bold text-foreground flex items-center gap-2">
-              <Clock className="w-5 h-5 text-emerald-500" />
+            <h3 className="text-base sm:text-lg font-semibold text-foreground flex items-center gap-2">
+              <Clock className="w-4 h-4 text-emerald-500" />
               Ritmo de Vendas por Horário (GitHub-Style)
             </h3>
-            <span className="text-[11px] font-mono px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
+            <Badge variant="emerald" size="xs" className="font-mono">
               7 dias × 24 horas
-            </span>
+            </Badge>
           </div>
           <p className="text-xs text-muted-foreground mt-0.5">
             Densidade e concentração de pedidos ao longo do mês para calibrar Ads e SAC.
@@ -121,7 +122,7 @@ export function SalesHeatmap({ data, compact = false }: SalesHeatmapProps) {
       </div>
 
       {/* Floating or Embedded Tooltip Display */}
-      <div className="min-h-[46px] rounded-lg bg-card/60 dark:bg-zinc-900/60 border border-border/50 p-2.5 flex items-center justify-between flex-wrap gap-2 text-xs">
+      <div className="card-surface-elevated min-h-[46px] rounded-xl bg-zinc-50/70 dark:bg-[#18181b] border border-zinc-200/80 dark:border-zinc-800/80 p-2.5 flex items-center justify-between flex-wrap gap-2 text-xs">
         {hoveredCell ? (
           <div className="flex items-center gap-3">
             <span className="font-semibold text-foreground flex items-center gap-1.5">
@@ -129,24 +130,24 @@ export function SalesHeatmap({ data, compact = false }: SalesHeatmapProps) {
               {hoveredCell.weekday_name} — {hoveredCell.hour_label}
             </span>
             <span className="text-muted-foreground">•</span>
-            <span className="font-bold text-emerald-600 dark:text-emerald-400">
+            <span className="font-semibold text-emerald-600 dark:text-emerald-400 tabular-nums">
               {hoveredCell.orders_count}{' '}
               {hoveredCell.orders_count === 1 ? 'pedido' : 'pedidos'}
             </span>
             <span className="text-muted-foreground">•</span>
-            <span className="text-foreground font-mono">
+            <span className="text-foreground font-mono tabular-nums">
               {formatBrl(hoveredCell.revenue)}
             </span>
           </div>
         ) : (
           <div className="text-muted-foreground flex items-center gap-1.5 italic">
-            <Sparkles className="w-3.5 h-3.5 text-emerald-500" />
+            <Activity className="w-3.5 h-3.5 text-emerald-500" />
             Passe o mouse sobre os blocos para inspecionar os pedidos e faturamento de cada horário.
           </div>
         )}
 
         {data.peak_slot && (
-          <div className="text-[11px] text-muted-foreground font-medium">
+          <div className="text-[11px] text-muted-foreground font-medium tabular-nums">
             Pico recorde:{' '}
             <strong className="text-foreground">
               {data.peak_slot.weekday_name} às {data.peak_slot.hour}h
@@ -160,18 +161,18 @@ export function SalesHeatmap({ data, compact = false }: SalesHeatmapProps) {
       {!compact && (
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-1">
           {/* Peak Slot Card */}
-          <div className="p-3.5 rounded-xl border border-border bg-card/40 flex flex-col justify-between gap-2">
+          <div className="card-surface-elevated p-3.5 rounded-xl border border-zinc-200/80 dark:border-zinc-800/80 bg-zinc-50/50 dark:bg-[#18181b] flex flex-col justify-between gap-2">
             <div className="flex items-center justify-between text-muted-foreground">
               <span className="text-xs font-medium">Horário de Ouro</span>
               <TrendingUp className="w-4 h-4 text-emerald-500" />
             </div>
             <div>
-              <p className="text-lg font-bold text-foreground">
+              <p className="text-lg font-semibold font-mono tabular-nums text-foreground">
                 {data.peak_slot
                   ? `${data.peak_slot.weekday_name.split('-')[0]}, ${data.peak_slot.hour}h`
                   : 'N/A'}
               </p>
-              <p className="text-[11px] text-muted-foreground mt-0.5">
+              <p className="text-[11px] text-muted-foreground tabular-nums mt-0.5">
                 {data.peak_slot
                   ? `${data.peak_slot.orders} pedidos acumulados no slot`
                   : 'Sem dados suficientes'}
@@ -180,13 +181,13 @@ export function SalesHeatmap({ data, compact = false }: SalesHeatmapProps) {
           </div>
 
           {/* Night Sales Card */}
-          <div className="p-3.5 rounded-xl border border-border bg-card/40 flex flex-col justify-between gap-2">
+          <div className="card-surface-elevated p-3.5 rounded-xl border border-zinc-200/80 dark:border-zinc-800/80 bg-zinc-50/50 dark:bg-[#18181b] flex flex-col justify-between gap-2">
             <div className="flex items-center justify-between text-muted-foreground">
               <span className="text-xs font-medium">Vendas Noturnas</span>
               <Moon className="w-4 h-4 text-indigo-400" />
             </div>
             <div>
-              <p className="text-lg font-bold text-foreground">
+              <p className="text-lg font-semibold font-mono tabular-nums text-foreground">
                 {data.night_orders_pct}%
               </p>
               <p className="text-[11px] text-muted-foreground mt-0.5">
@@ -196,13 +197,13 @@ export function SalesHeatmap({ data, compact = false }: SalesHeatmapProps) {
           </div>
 
           {/* Weekend Sales Card */}
-          <div className="p-3.5 rounded-xl border border-border bg-card/40 flex flex-col justify-between gap-2">
+          <div className="card-surface-elevated p-3.5 rounded-xl border border-zinc-200/80 dark:border-zinc-800/80 bg-zinc-50/50 dark:bg-[#18181b] flex flex-col justify-between gap-2">
             <div className="flex items-center justify-between text-muted-foreground">
               <span className="text-xs font-medium">Fim de Semana</span>
               <SunMedium className="w-4 h-4 text-amber-500" />
             </div>
             <div>
-              <p className="text-lg font-bold text-foreground">
+              <p className="text-lg font-semibold font-mono tabular-nums text-foreground">
                 {data.weekend_orders_pct}%
               </p>
               <p className="text-[11px] text-muted-foreground mt-0.5">
@@ -216,7 +217,7 @@ export function SalesHeatmap({ data, compact = false }: SalesHeatmapProps) {
       {/* Dayparting Insight Banner */}
       {data.dayparting_insight && (
         <div className="p-3.5 rounded-xl bg-emerald-500/10 dark:bg-emerald-950/30 border border-emerald-500/20 flex items-start gap-3">
-          <Sparkles className="w-4 h-4 text-emerald-500 shrink-0 mt-0.5" />
+          <Lightbulb className="w-4 h-4 text-emerald-500 shrink-0 mt-0.5" />
           <div className="text-xs leading-relaxed text-foreground">
             <strong className="text-emerald-600 dark:text-emerald-400 font-semibold block mb-0.5">
               Recomendação de Dayparting para Tráfego & Atendimento

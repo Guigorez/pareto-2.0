@@ -3,18 +3,14 @@
 import React, { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { ImportOperation, PurchaseOrder, getOperation, updateOperation, createOrder, getOrders, submitOperationForReview, decideOperationReview } from '@/api/purchase';
-import { ShieldCheck, Send, CheckCircle, AlertTriangle, RotateCcw, Clock, Lock, FileText } from 'lucide-react';
+import { ShieldCheck, Send, CheckCircle, AlertTriangle, RotateCcw, Loader2 } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Textarea } from '@/components/ui/textarea';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Loader2, Plus, Link as LinkIcon, Edit, TrainFrontTunnel } from 'lucide-react';
 import { toast } from 'sonner';
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter } from '@/components/ui/dialog';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
 import { EditContainerDialog } from './EditContainerDialog';
 import { OperationFinanceiro } from './OperationFinanceiro';
 import { OperationPrecoDefinitivo } from './OperationPrecoDefinitivo';
@@ -196,42 +192,40 @@ export default function OperationDetail({ operationId, initialTab = 'premissas' 
         }
     }
 
-    if (loading) return <div className="flex justify-center p-8"><Loader2 className="animate-spin h-8 w-8 text-primary" /></div>;
-    if (!operation) return <div className="p-8">Operação não encontrada.</div>;
+    if (loading) return <div className="flex justify-center p-8"><Loader2 className="animate-spin h-6 w-6 text-zinc-500 dark:text-zinc-400" /></div>;
+    if (!operation) return <div className="p-8 text-xs text-zinc-500 dark:text-zinc-400">Operação não encontrada.</div>;
 
     const approvalStatus = operation.approval_status || 'draft';
 
     return (
         <div className="space-y-6">
             {/* ── Barra de Governança & Aprovação de Procurement ── */}
-            <div className="rounded-xl border border-border bg-card p-4 space-y-3">
+            <div className="card-surface-elevated rounded-xl border border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-[#131316] p-4 shadow-xs space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-3">
-                    <div className="flex items-center gap-2.5">
-                        <div className="flex size-9 items-center justify-center rounded-lg bg-primary/10 text-primary">
-                            <ShieldCheck className="size-5" />
-                        </div>
+                    <div className="flex items-start gap-2.5">
+                        <ShieldCheck className="size-4 text-zinc-500 dark:text-zinc-400 mt-0.5 shrink-0" />
                         <div>
-                            <div className="flex items-center gap-2">
-                                <span className="text-xs font-semibold text-foreground">Governança de Compras / Importação</span>
+                            <div className="flex items-center gap-2 flex-wrap">
+                                <span className="text-xs font-semibold text-zinc-900 dark:text-zinc-100">Governança de Compras / Importação</span>
                                 {approvalStatus === 'approved' ? (
-                                    <Badge className="bg-emerald-600 hover:bg-emerald-600 text-white gap-1 text-[11px]">
-                                        <CheckCircle className="size-3" /> Aprovada para Produção / Embarque
+                                    <Badge variant="emerald" size="xs" dot>
+                                        Aprovada para Produção / Embarque
                                     </Badge>
                                 ) : approvalStatus === 'in_review' ? (
-                                    <Badge className="bg-amber-500 hover:bg-amber-500 text-white gap-1 text-[11px]">
-                                        <Clock className="size-3" /> Em Revisão (Aguardando Carlos)
+                                    <Badge variant="amber" size="xs" dot>
+                                        Em Revisão (Aguardando Carlos)
                                     </Badge>
                                 ) : approvalStatus === 'changes_requested' ? (
-                                    <Badge className="bg-rose-600 hover:bg-rose-600 text-white gap-1 text-[11px]">
-                                        <AlertTriangle className="size-3" /> Ajustes Solicitados
+                                    <Badge variant="rose" size="xs" dot>
+                                        Ajustes Solicitados
                                     </Badge>
                                 ) : (
-                                    <Badge variant="outline" className="text-muted-foreground text-[11px]">
+                                    <Badge variant="zinc" size="xs">
                                         Rascunho / Planejamento
                                     </Badge>
                                 )}
                             </div>
-                            <p className="text-[11px] text-muted-foreground mt-0.5">
+                            <p className="text-[11px] text-zinc-500 dark:text-zinc-400 mt-0.5">
                                 {approvalStatus === 'approved'
                                     ? `Aprovada por ${operation.reviewed_by || 'Supervisor'} em ${operation.reviewed_at ? new Date(operation.reviewed_at).toLocaleDateString('pt-BR') : 'data recente'}.`
                                     : approvalStatus === 'in_review'
@@ -249,7 +243,7 @@ export default function OperationDetail({ operationId, initialTab = 'premissas' 
                             <Button
                                 size="sm"
                                 onClick={() => setIsSubmitModalOpen(true)}
-                                className="h-8 gap-1.5 bg-blue-600 hover:bg-blue-700 text-white text-xs font-medium shadow-xs cursor-pointer"
+                                className="h-8 gap-1.5 text-xs font-medium cursor-pointer"
                             >
                                 <Send className="size-3.5" /> Enviar para Aprovação
                             </Button>
@@ -263,7 +257,7 @@ export default function OperationDetail({ operationId, initialTab = 'premissas' 
                                         setDecisionType('approve');
                                         setIsDecisionModalOpen(true);
                                     }}
-                                    className="h-8 gap-1.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs"
+                                    className="h-8 gap-1.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-medium cursor-pointer"
                                 >
                                     <CheckCircle className="size-3.5" /> Aprovar Operação
                                 </Button>
@@ -274,7 +268,7 @@ export default function OperationDetail({ operationId, initialTab = 'premissas' 
                                         setDecisionType('changes_requested');
                                         setIsDecisionModalOpen(true);
                                     }}
-                                    className="h-8 gap-1.5 text-rose-600 border-rose-200 hover:bg-rose-50 text-xs"
+                                    className="h-8 gap-1.5 text-rose-600 dark:text-rose-400 border-rose-500/30 hover:bg-rose-500/10 text-xs cursor-pointer"
                                 >
                                     <AlertTriangle className="size-3.5" /> Solicitar Ajustes
                                 </Button>
@@ -289,7 +283,7 @@ export default function OperationDetail({ operationId, initialTab = 'premissas' 
                                     setDecisionType('reopen');
                                     setIsDecisionModalOpen(true);
                                 }}
-                                className="h-8 gap-1.5 text-muted-foreground text-xs"
+                                className="h-8 gap-1.5 text-zinc-600 dark:text-zinc-400 text-xs cursor-pointer"
                             >
                                 <RotateCcw className="size-3.5" /> Reabrir Operação
                             </Button>
@@ -299,34 +293,34 @@ export default function OperationDetail({ operationId, initialTab = 'premissas' 
 
                 {/* Notas de revisão / Parecer */}
                 {(operation.submission_notes || operation.review_notes) && (
-                    <div className="rounded-lg border border-border/60 bg-muted/20 p-2.5 text-xs text-muted-foreground space-y-1">
+                    <div className="rounded-lg border border-zinc-200/70 dark:border-zinc-800/70 bg-zinc-50/70 dark:bg-zinc-900/50 p-2.5 text-xs text-zinc-600 dark:text-zinc-400 space-y-1">
                         {operation.submission_notes && (
-                            <p><strong className="text-foreground">Obs. do Solicitante:</strong> {operation.submission_notes}</p>
+                            <p><strong className="text-zinc-900 dark:text-zinc-100">Obs. do Solicitante:</strong> {operation.submission_notes}</p>
                         )}
                         {operation.review_notes && (
-                            <p><strong className="text-foreground">Parecer da Supervisão:</strong> {operation.review_notes}</p>
+                            <p><strong className="text-zinc-900 dark:text-zinc-100">Parecer da Supervisão:</strong> {operation.review_notes}</p>
                         )}
                     </div>
                 )}
 
                 {/* Snapshot de Valores Aprovados */}
                 {approvalStatus === 'approved' && operation.approved_total_landed_cost != null && (
-                    <div className="grid grid-cols-2 md:grid-cols-4 gap-2 pt-1 border-t border-border/60 text-xs">
+                    <div className="grid grid-cols-2 md:grid-cols-4 gap-3 pt-2.5 border-t border-zinc-200/70 dark:border-zinc-800/70 text-xs">
                         <div>
-                            <span className="text-[10px] text-muted-foreground uppercase">Dólar Aprovado</span>
-                            <p className="font-mono font-semibold text-foreground">R$ {operation.approved_exchange_rate?.toFixed(2)}</p>
+                            <span className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400">Dólar Aprovado</span>
+                            <p className="font-mono tabular-nums font-semibold text-zinc-900 dark:text-zinc-100 mt-0.5">R$ {operation.approved_exchange_rate?.toFixed(2)}</p>
                         </div>
                         <div>
-                            <span className="text-[10px] text-muted-foreground uppercase">FOB Aprovado</span>
-                            <p className="font-mono font-semibold text-foreground">US$ {operation.approved_total_fob?.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}</p>
+                            <span className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400">FOB Aprovado</span>
+                            <p className="font-mono tabular-nums font-semibold text-zinc-900 dark:text-zinc-100 mt-0.5">US$ {operation.approved_total_fob?.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}</p>
                         </div>
                         <div>
-                            <span className="text-[10px] text-muted-foreground uppercase">CIF Aprovado</span>
-                            <p className="font-mono font-semibold text-foreground">R$ {operation.approved_total_cif?.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}</p>
+                            <span className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400">CIF Aprovado</span>
+                            <p className="font-mono tabular-nums font-semibold text-zinc-900 dark:text-zinc-100 mt-0.5">R$ {operation.approved_total_cif?.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}</p>
                         </div>
                         <div>
-                            <span className="text-[10px] text-muted-foreground uppercase">Custo Posto CD Aprovado</span>
-                            <p className="font-mono font-semibold text-emerald-600 dark:text-emerald-400">R$ {operation.approved_total_landed_cost?.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}</p>
+                            <span className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400">Custo Posto CD Aprovado</span>
+                            <p className="font-mono tabular-nums font-semibold text-emerald-600 dark:text-emerald-400 mt-0.5">R$ {operation.approved_total_landed_cost?.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}</p>
                         </div>
                     </div>
                 )}
@@ -379,16 +373,16 @@ export default function OperationDetail({ operationId, initialTab = 'premissas' 
             <Dialog open={isSubmitModalOpen} onOpenChange={setIsSubmitModalOpen}>
                 <DialogContent>
                     <DialogHeader>
-                        <DialogTitle className="flex items-center gap-2">
-                            <Send className="size-4 text-blue-600" /> Enviar Operação para Aprovação
+                        <DialogTitle className="flex items-center gap-2 text-base font-semibold">
+                            <Send className="size-4 text-zinc-500 dark:text-zinc-400" /> Enviar Operação para Aprovação
                         </DialogTitle>
                     </DialogHeader>
                     <div className="space-y-3 py-2 text-xs">
-                        <p className="text-muted-foreground">
+                        <p className="text-zinc-500 dark:text-zinc-400">
                             As premissas atuais serão salvas e enviadas para a supervisão de Procurement (Carlos) para validação de custos, fornecedores e câmbio.
                         </p>
-                        <div className="space-y-1">
-                            <Label className="text-xs">Observações / Contexto da Cotação (Opcional)</Label>
+                        <div className="space-y-1.5">
+                            <Label className="text-xs font-medium">Observações / Contexto da Cotação (Opcional)</Label>
                             <Textarea
                                 placeholder="Detalhes de negociação com a fábrica, prazos acordados, etc..."
                                 value={submitNotes}
@@ -399,7 +393,7 @@ export default function OperationDetail({ operationId, initialTab = 'premissas' 
                     </div>
                     <DialogFooter>
                         <Button variant="outline" size="sm" onClick={() => setIsSubmitModalOpen(false)}>Cancelar</Button>
-                        <Button size="sm" onClick={handleSubmitReview} disabled={isSubmittingReview} className="bg-blue-600 hover:bg-blue-700 text-white cursor-pointer">
+                        <Button size="sm" onClick={handleSubmitReview} disabled={isSubmittingReview} className="cursor-pointer">
                             {isSubmittingReview ? <Loader2 className="size-3 animate-spin mr-1" /> : null}
                             Confirmar Envio
                         </Button>
@@ -411,22 +405,22 @@ export default function OperationDetail({ operationId, initialTab = 'premissas' 
             <Dialog open={isDecisionModalOpen} onOpenChange={setIsDecisionModalOpen}>
                 <DialogContent>
                     <DialogHeader>
-                        <DialogTitle className="flex items-center gap-2">
-                            {decisionType === 'approve' && <><CheckCircle className="size-4 text-emerald-600" /> Aprovar Operação de Compra</>}
-                            {decisionType === 'changes_requested' && <><AlertTriangle className="size-4 text-rose-600" /> Solicitar Ajustes na Operação</>}
-                            {decisionType === 'reopen' && <><RotateCcw className="size-4 text-muted-foreground" /> Reabrir Operação</>}
+                        <DialogTitle className="flex items-center gap-2 text-base font-semibold">
+                            {decisionType === 'approve' && <><CheckCircle className="size-4 text-emerald-600 dark:text-emerald-400" /> Aprovar Operação de Compra</>}
+                            {decisionType === 'changes_requested' && <><AlertTriangle className="size-4 text-rose-600 dark:text-rose-400" /> Solicitar Ajustes na Operação</>}
+                            {decisionType === 'reopen' && <><RotateCcw className="size-4 text-zinc-500 dark:text-zinc-400" /> Reabrir Operação</>}
                         </DialogTitle>
                     </DialogHeader>
                     <div className="space-y-3 py-2 text-xs">
-                        <p className="text-muted-foreground">
+                        <p className="text-zinc-500 dark:text-zinc-400">
                             {decisionType === 'approve'
                                 ? 'Ao aprovar, os valores e custos atuais serão congelados em snapshot e a operação ficará autorizada para produção e pagamento.'
                                 : decisionType === 'changes_requested'
                                 ? 'Indique quais correções em frete, itens, impostos ou taxas a equipe deve providenciar.'
                                 : 'A reabertura retornará a operação para o status de Rascunho, permitindo novos ajustes.'}
                         </p>
-                        <div className="space-y-1">
-                            <Label className="text-xs">Parecer Técnico / Observações</Label>
+                        <div className="space-y-1.5">
+                            <Label className="text-xs font-medium">Parecer Técnico / Observações</Label>
                             <Textarea
                                 placeholder="Insira seu parecer formal aqui..."
                                 value={decisionNotes}
@@ -557,7 +551,7 @@ export const OperationInput = ({
 
     return (
         <div className="space-y-1.5">
-            {label && <Label className="text-[11px] font-semibold text-slate-500">{label}</Label>}
+            {label && <Label className="text-xs font-medium text-zinc-600 dark:text-zinc-400">{label}</Label>}
             <Input
                 type="text" // Using text type to avoid native number input quirks with clearing/formatting
                 value={localValue}
@@ -565,7 +559,7 @@ export const OperationInput = ({
                 onChange={handleTextChange}
                 onFocus={() => setIsFocused(true)}
                 onBlur={handleBlur}
-                className="font-mono tabular-nums text-xs border-slate-200 h-8 focus-visible:ring-1 focus-visible:ring-slate-300 focus-visible:border-slate-300 transition-all"
+                className="font-mono tabular-nums text-xs h-8"
             />
         </div>
     );

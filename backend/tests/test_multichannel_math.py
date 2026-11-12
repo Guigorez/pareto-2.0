@@ -66,7 +66,7 @@ def test_multichannel_math_calculation():
     calculate_operation_math([item], op, {}, 5.30)
 
     assert item.channel_metrics is not None
-    assert set(item.channel_metrics.keys()) == {"shopee", "mercado_livre", "amazon", "magalu", "site", "ponderado"}
+    assert set(item.channel_metrics.keys()) == {"shopee", "mercado_livre", "amazon", "magalu", "site", "tiktok", "ponderado"}
 
     shopee = item.channel_metrics["shopee"]
     assert shopee["commission_rate"] == 0.14
@@ -107,6 +107,14 @@ def test_multichannel_math_calculation():
     assert site["fixed_cost"] == 0.0
     assert site["commission_cost"] == round(530.0 * 0.05, 2)
     assert site["freight_cost"] == 0.0
+
+    tiktok = item.channel_metrics["tiktok"]
+    assert tiktok["commission_rate"] == 0.0
+    assert tiktok["coupon_rate"] == 0.0
+    assert tiktok["freight_rate"] == 0.0
+    assert tiktok["fixed_cost"] == 0.0
+    assert tiktok["commission_cost"] == 0.0
+    assert tiktok["freight_cost"] == 0.0
 
     ponderado = item.channel_metrics["ponderado"]
     assert pytest.approx(ponderado["commission_rate"], rel=1e-3) == 0.1445
@@ -159,6 +167,12 @@ def test_dynamic_price_tier_commission_rules():
         "marketplace_MAGALU_freight": "12",
         "marketplace_MAGALU_fixed_cost": "0.0",
         "marketplace_MAGALU_share": "5",
+        "marketplace_TIKTOK_commission": "12",
+        "marketplace_TIKTOK_freight": "7",
+        "marketplace_TIKTOK_commission_rules": json.dumps([
+            {"id": "tiktok-up-to-50", "minPrice": None, "maxPrice": 50, "percent": 10, "fixedFee": 10, "pixSubsidyPercent": 0},
+            {"id": "tiktok-over-50", "minPrice": 50.01, "maxPrice": None, "percent": 6, "fixedFee": 6, "pixSubsidyPercent": 0},
+        ]),
     }
 
     # Case A: Item priced at R$ 60.00 (Rule 1: 20% comm, 5% pix subsidy/coupon, R$ 4.00 fixo)
@@ -167,6 +181,31 @@ def test_dynamic_price_tier_commission_rules():
         voltage_mode="single", variants=[]
     )
     calculate_operation_math([item_low], None, configs, 5.0)
+
+    tiktok = item_low.channel_metrics["tiktok"]
+    assert tiktok["commission_rate"] == 0.06
+    assert tiktok["freight_rate"] == 0.07
+    assert tiktok["fixed_cost"] == 6.0
+    assert tiktok["commission_cost"] == round(60.0 * 0.06, 2)
+    assert tiktok["freight_cost"] == round(60.0 * 0.07, 2)
+
+    item_under_50 = SimpleNamespace(
+        id=13, product_name="TikTok baixo", quantity=1, unit_fob=5.0, sale_price=50.0,
+        voltage_mode="single", variants=[]
+    )
+    calculate_operation_math([item_under_50], None, configs, 5.0)
+    tiktok_under_50 = item_under_50.channel_metrics["tiktok"]
+    assert tiktok_under_50["commission_rate"] == 0.10
+    assert tiktok_under_50["fixed_cost"] == 10.0
+
+    item_over_50 = SimpleNamespace(
+        id=14, product_name="TikTok alto", quantity=1, unit_fob=5.0, sale_price=50.01,
+        voltage_mode="single", variants=[]
+    )
+    calculate_operation_math([item_over_50], None, configs, 5.0)
+    tiktok_over_50 = item_over_50.channel_metrics["tiktok"]
+    assert tiktok_over_50["commission_rate"] == 0.06
+    assert tiktok_over_50["fixed_cost"] == 6.0
 
     shopee_low = item_low.channel_metrics["shopee"]
     assert pytest.approx(shopee_low["commission_rate"], rel=1e-3) == 0.20 # 20% comissão (Col 73)

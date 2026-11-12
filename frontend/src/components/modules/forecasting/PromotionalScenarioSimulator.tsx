@@ -1,14 +1,21 @@
 'use client';
 
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import React, { useState } from 'react';
 import {
   Tag,
-  Sparkles,
+  Play,
+  Loader2,
   AlertCircle,
   CheckCircle2,
+  ArrowRight,
+  TrendingUp,
+  AlertTriangle,
 } from 'lucide-react';
-import { Button } from '@/components/ui/button';
+import { BareButton, Button } from "@/components/ui/button";
 import { Input } from '@/components/ui/input';
+import { Badge } from '@/components/ui/badge';
+import { KpiCard, KpiGrid, DataTableShell } from '@/components/layout/page';
 import { toast } from 'sonner';
 import {
   PromotionalScenarioRequest,
@@ -83,50 +90,50 @@ export function PromotionalScenarioSimulator() {
   return (
     <div className="space-y-6">
       {/* ── Formulário de Parâmetros Promocionais ── */}
-      <div className="bg-card p-4 rounded-lg border border-border space-y-4">
-        <div className="flex items-center justify-between flex-wrap gap-2 border-b border-border/60 pb-3">
+      <div className="card-surface-elevated rounded-xl border border-zinc-200/80 bg-white p-4 sm:p-5 shadow-xs dark:border-zinc-800/80 dark:bg-[#131316] space-y-4">
+        <div className="flex items-center justify-between flex-wrap gap-2 border-b border-zinc-200/80 dark:border-zinc-800/80 pb-3">
           <div className="flex items-center gap-2">
-            <Tag className="w-4 h-4 text-primary" />
-            <h3 className="text-xs font-bold uppercase tracking-wider text-foreground">
-              Simulador What-If: Campanhas, Descontos & Margem
+            <Tag className="w-4 h-4 text-zinc-500 dark:text-zinc-400" />
+            <h3 className="text-sm font-semibold text-zinc-950 dark:text-zinc-50">
+              Simulador What-If: Campanhas, descontos e margem
             </h3>
           </div>
-          <span className="text-[11px] font-mono text-muted-foreground">
-            Gate 6: Avaliação Causal de Margem Líquida e Risco de Ruptura
+          <span className="text-[11px] font-mono text-zinc-500 dark:text-zinc-400">
+            Gate 6: avaliação causal de margem líquida e risco de ruptura
           </span>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4 text-xs">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 text-xs">
           {/* SKU */}
-          <div>
-            <label className="text-[11px] font-medium text-muted-foreground block mb-1">
-              SKU do Produto
+          <div className="space-y-1.5">
+            <label className="text-[11px] font-medium text-zinc-600 dark:text-zinc-400 block">
+              SKU do produto
             </label>
             <Input
               value={sku}
               onChange={(e) => setSku(e.target.value.trim())}
               placeholder="Ex: 5000"
-              className="h-8.5 text-xs font-mono font-bold"
+              className="h-9 text-xs font-mono font-semibold"
             />
           </div>
 
           {/* Nome da Campanha */}
-          <div>
-            <label className="text-[11px] font-medium text-muted-foreground block mb-1">
-              Nome da Campanha
+          <div className="space-y-1.5">
+            <label className="text-[11px] font-medium text-zinc-600 dark:text-zinc-400 block">
+              Nome da campanha
             </label>
             <Input
               value={promoName}
               onChange={(e) => setPromoName(e.target.value)}
               placeholder="Ex: Black Friday"
-              className="h-8.5 text-xs"
+              className="h-9 text-xs"
             />
           </div>
 
           {/* Início (Semana) & Duração */}
-          <div>
-            <label className="text-[11px] font-medium text-muted-foreground block mb-1">
-              Início (Semana) / Duração
+          <div className="space-y-1.5">
+            <label className="text-[11px] font-medium text-zinc-600 dark:text-zinc-400 block">
+              Início (semana) e duração
             </label>
             <div className="flex items-center gap-1.5">
               <Input
@@ -135,27 +142,27 @@ export function PromotionalScenarioSimulator() {
                 max={10}
                 value={periodStart}
                 onChange={(e) => setPeriodStart(parseInt(e.target.value) || 0)}
-                className="h-8.5 text-xs font-mono"
+                className="h-9 text-xs font-mono tabular-nums"
                 title="Semana de início (0 a 11)"
               />
-              <span className="text-muted-foreground text-xs">a</span>
+              <span className="text-zinc-500 dark:text-zinc-400 text-xs">a</span>
               <Input
                 type="number"
                 min={1}
                 max={6}
                 value={durationPeriods}
                 onChange={(e) => setDurationPeriods(parseInt(e.target.value) || 1)}
-                className="h-8.5 text-xs font-mono"
+                className="h-9 text-xs font-mono tabular-nums"
                 title="Duração em semanas"
               />
-              <span className="text-muted-foreground text-xs">sem</span>
+              <span className="text-zinc-500 dark:text-zinc-400 text-xs">sem</span>
             </div>
           </div>
 
           {/* Uplift Esperado & Desconto % */}
-          <div>
-            <label className="text-[11px] font-medium text-muted-foreground block mb-1">
-              Uplift (Fator) / Desconto %
+          <div className="space-y-1.5">
+            <label className="text-[11px] font-medium text-zinc-600 dark:text-zinc-400 block">
+              Uplift (fator) / Desconto %
             </label>
             <div className="flex items-center gap-1.5">
               <Input
@@ -165,59 +172,59 @@ export function PromotionalScenarioSimulator() {
                 max={5.0}
                 value={expectedLift}
                 onChange={(e) => setExpectedLift(parseFloat(e.target.value) || 1.0)}
-                className="h-8.5 text-xs font-mono"
+                className="h-9 text-xs font-mono tabular-nums"
                 title="Multiplicador de volume (ex: 2.0x)"
               />
-              <span className="text-muted-foreground text-xs">x</span>
+              <span className="text-zinc-500 dark:text-zinc-400 text-xs">x</span>
               <Input
                 type="number"
                 min={0}
                 max={60}
                 value={discountPct}
                 onChange={(e) => setDiscountPct(parseFloat(e.target.value) || 0)}
-                className="h-8.5 text-xs font-mono"
+                className="h-9 text-xs font-mono tabular-nums"
                 title="Desconto concedido em %"
               />
-              <span className="text-muted-foreground text-xs">%</span>
+              <span className="text-zinc-500 dark:text-zinc-400 text-xs">%</span>
             </div>
           </div>
 
           {/* Estoque Atual */}
-          <div>
-            <label className="text-[11px] font-medium text-muted-foreground block mb-1">
-              Estoque Físico Disponível
+          <div className="space-y-1.5">
+            <label className="text-[11px] font-medium text-zinc-600 dark:text-zinc-400 block">
+              Estoque físico disponível
             </label>
             <Input
               type="number"
               value={currentStock}
               onChange={(e) => setCurrentStock(parseFloat(e.target.value) || 0)}
-              className="h-8.5 text-xs font-mono"
+              className="h-9 text-xs font-mono tabular-nums"
             />
           </div>
 
           {/* Preço de Custo */}
-          <div>
-            <label className="text-[11px] font-medium text-muted-foreground block mb-1">
-              Custo Unitário (R$)
+          <div className="space-y-1.5">
+            <label className="text-[11px] font-medium text-zinc-600 dark:text-zinc-400 block">
+              Custo unitário (R$)
             </label>
             <Input
               type="number"
               value={costPrice}
               onChange={(e) => setCostPrice(parseFloat(e.target.value) || 0)}
-              className="h-8.5 text-xs font-mono"
+              className="h-9 text-xs font-mono tabular-nums"
             />
           </div>
 
           {/* Preço de Venda Base */}
-          <div>
-            <label className="text-[11px] font-medium text-muted-foreground block mb-1">
-              Preço de Venda Base (R$)
+          <div className="space-y-1.5">
+            <label className="text-[11px] font-medium text-zinc-600 dark:text-zinc-400 block">
+              Preço de venda base (R$)
             </label>
             <Input
               type="number"
               value={sellingPrice}
               onChange={(e) => setSellingPrice(parseFloat(e.target.value) || 0)}
-              className="h-8.5 text-xs font-mono"
+              className="h-9 text-xs font-mono tabular-nums"
             />
           </div>
 
@@ -227,9 +234,13 @@ export function PromotionalScenarioSimulator() {
               size="sm"
               disabled={isSimulating || !sku}
               onClick={() => handleSimulate()}
-              className="w-full h-8.5 text-xs font-bold gap-1.5 cursor-pointer bg-zinc-900 text-white hover:bg-zinc-800 dark:bg-white dark:text-zinc-950"
+              className="w-full h-9"
             >
-              <Sparkles className="w-3.5 h-3.5 text-amber-400" />
+              {isSimulating ? (
+                <Loader2 className="w-3.5 h-3.5 animate-spin" />
+              ) : (
+                <Play className="w-3.5 h-3.5" />
+              )}
               <span>{isSimulating ? 'Simulando...' : 'Simular Campanha'}</span>
             </Button>
           </div>
@@ -237,9 +248,9 @@ export function PromotionalScenarioSimulator() {
 
         {/* Quick SKU pills */}
         <div className="flex items-center gap-1.5 flex-wrap pt-1">
-          <span className="text-[10px] text-muted-foreground font-medium mr-1">SKUs Piloto:</span>
+          <span className="text-[11px] text-zinc-500 dark:text-zinc-400 font-medium mr-1">SKUs piloto:</span>
           {POPULAR_SKUS.map((sampleSku) => (
-            <button
+            <BareButton
               key={sampleSku}
               type="button"
               onClick={() => {
@@ -247,28 +258,28 @@ export function PromotionalScenarioSimulator() {
                 handleSimulate(sampleSku);
               }}
               className={cn(
-                'px-2 py-0.5 rounded text-[10px] font-mono transition-all cursor-pointer border',
+                'px-2 py-0.5 rounded-md text-[11px] font-mono transition-colors cursor-pointer border',
                 sku === sampleSku
-                  ? 'bg-primary/15 text-primary border-primary/30 font-bold'
-                  : 'bg-muted/30 text-muted-foreground border-border hover:text-foreground'
+                  ? 'bg-zinc-900 text-white border-zinc-900 dark:bg-zinc-100 dark:text-zinc-950 dark:border-zinc-100 font-semibold'
+                  : 'bg-zinc-50 text-zinc-600 border-zinc-200/80 hover:text-zinc-950 dark:bg-zinc-900/50 dark:text-zinc-400 dark:border-zinc-800/80 dark:hover:text-zinc-100'
               )}
             >
               {sampleSku}
-            </button>
+            </BareButton>
           ))}
         </div>
       </div>
 
       {/* ── Resultado da Simulação What-If ── */}
       {result && (
-        <div className="space-y-4">
+        <div className="space-y-5">
           {/* Card de Alerta de Ruptura */}
           {result.stockout_risk_flag ? (
-            <div className="flex items-start gap-3 p-4 rounded-lg bg-rose-500/10 border border-rose-500/30 text-rose-900 dark:text-rose-200">
-              <AlertCircle className="w-5 h-5 text-rose-600 mt-0.5 shrink-0" />
+            <div className="flex items-start gap-3 p-4 rounded-xl bg-rose-500/10 border border-rose-500/25 text-rose-900 dark:text-rose-200">
+              <AlertCircle className="w-5 h-5 text-rose-600 dark:text-rose-400 mt-0.5 shrink-0" />
               <div className="text-xs space-y-1">
-                <span className="font-bold text-sm">
-                  Alerta Crítico: Risco de Ruptura na Semana {(result.stockout_week_index ?? 0) + 1}!
+                <span className="font-semibold text-sm block">
+                  Alerta crítico: risco de ruptura na semana {(result.stockout_week_index ?? 0) + 1}
                 </span>
                 <p className="text-rose-800/90 dark:text-rose-300/90 leading-relaxed">
                   A aceleração promocional de <strong>{result.incremental_demand_units} unidades adicionais</strong> esgotará o estoque físico antes do término da campanha. Para viabilizar este evento sem romper o canal, é necessária reposição antecipada de <strong>{result.incremental_order_units} unidades</strong> (+{result.incremental_cbm} m³ de contêiner).
@@ -276,163 +287,156 @@ export function PromotionalScenarioSimulator() {
               </div>
             </div>
           ) : (
-            <div className="flex items-center gap-3 p-3.5 rounded-lg bg-emerald-500/10 border border-emerald-500/30 text-emerald-900 dark:text-emerald-200 text-xs">
-              <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+            <div className="flex items-center gap-3 p-3.5 rounded-xl bg-emerald-500/10 border border-emerald-500/25 text-emerald-900 dark:text-emerald-200 text-xs">
+              <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
               <span>
-                <strong>Estoque Suficiente:</strong> O volume atual de {currentStock} unidades absorve a campanha de {result.promo_total_demand.toFixed(0)} un sem risco de ruptura no horizonte.
+                <strong>Estoque suficiente:</strong> O volume atual de {currentStock} unidades absorve a campanha de {result.promo_total_demand.toFixed(0)} un sem risco de ruptura no horizonte.
               </span>
             </div>
           )}
 
           {/* Grid de Impacto Financeiro & Margem */}
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
-            <div className="bg-card p-3 rounded-lg border border-border">
-              <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
-                Demanda Incremental
-              </span>
-              <div className="text-sm font-bold font-mono text-primary mt-1">
-                +{result.incremental_demand_units} un ({result.demand_increase_pct > 0 ? `+${result.demand_increase_pct}%` : '0%'})
-              </div>
-              <span className="text-[10px] text-muted-foreground">
-                Base: {result.base_total_demand} un ➔ Promo: {result.promo_total_demand} un
-              </span>
-            </div>
+          <KpiGrid className="mb-0" cols={4}>
+            <KpiCard
+              title="Demanda incremental"
+              value={`+${result.incremental_demand_units} un`}
+              animateValue={false}
+              badge={
+                <Badge variant="indigo" size="xs">
+                  {result.demand_increase_pct > 0 ? `+${result.demand_increase_pct}%` : '0%'}
+                </Badge>
+              }
+              subtitle={
+                <span className="inline-flex items-center gap-1">
+                  <span>Base: {result.base_total_demand} un</span>
+                  <ArrowRight className="w-3 h-3" />
+                  <span>Promo: {result.promo_total_demand} un</span>
+                </span>
+              }
+            />
 
-            <div className="bg-card p-3 rounded-lg border border-border">
-              <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
-                Receita Projetada
-              </span>
-              <div className="text-sm font-bold font-mono text-foreground mt-1">
-                {fmtBrl(result.estimated_revenue_promo)}
-              </div>
-              <span className="text-[10px] text-muted-foreground">
-                Base sem promo: {fmtBrl(result.estimated_revenue_base)}
-              </span>
-            </div>
+            <KpiCard
+              title="Receita projetada"
+              value={fmtBrl(result.estimated_revenue_promo)}
+              subtitle={`Base sem promo: ${fmtBrl(result.estimated_revenue_base)}`}
+            />
 
-            <div className="bg-card p-3 rounded-lg border border-border">
-              <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
-                Impacto na Margem Líquida
-              </span>
-              <div
-                className={cn(
-                  'text-sm font-extrabold font-mono mt-1',
-                  result.margin_impact >= 0 ? 'text-emerald-600' : 'text-rose-600'
-                )}
-              >
-                {result.margin_impact >= 0 ? `+${fmtBrl(result.margin_impact)}` : fmtBrl(result.margin_impact)}
-              </div>
-              <span className="text-[10px] text-muted-foreground">
-                {result.margin_impact >= 0 ? '✓ Campanha lucrativa' : '⚠ Queima destrutiva de margem'}
-              </span>
-            </div>
+            <KpiCard
+              title="Impacto na margem líquida"
+              value={result.margin_impact >= 0 ? `+${fmtBrl(result.margin_impact)}` : fmtBrl(result.margin_impact)}
+              subtitle={
+                <span
+                  className={cn(
+                    'inline-flex items-center gap-1 font-medium',
+                    result.margin_impact >= 0
+                      ? 'text-emerald-600 dark:text-emerald-400'
+                      : 'text-rose-600 dark:text-rose-400'
+                  )}
+                >
+                  {result.margin_impact >= 0 ? (
+                    <>
+                      <TrendingUp className="w-3 h-3" />
+                      <span>Campanha lucrativa</span>
+                    </>
+                  ) : (
+                    <>
+                      <AlertTriangle className="w-3 h-3" />
+                      <span>Queima destrutiva de margem</span>
+                    </>
+                  )}
+                </span>
+              }
+            />
 
-            <div className="bg-card p-3 rounded-lg border border-border">
-              <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
-                Reposição Extra / CBM
-              </span>
-              <div className="text-sm font-bold font-mono text-foreground mt-1">
-                +{result.incremental_order_units} un
-              </div>
-              <span className="text-[10px] text-muted-foreground font-mono">
-                +{result.incremental_cbm} m³ · {fmtBrl(result.incremental_order_value)}
-              </span>
-            </div>
-          </div>
+            <KpiCard
+              title="Reposição extra / CBM"
+              value={`+${result.incremental_order_units} un`}
+              subtitle={`+${result.incremental_cbm} m³ · ${fmtBrl(result.incremental_order_value)}`}
+            />
+          </KpiGrid>
 
           {/* Linha do Tempo Semana a Semana */}
-          <div className="bg-card border border-border rounded-lg overflow-hidden">
-            <div className="p-3 bg-muted/20 border-b border-border flex items-center justify-between">
-              <span className="text-xs font-bold uppercase tracking-wider text-foreground">
-                Cronograma de Demanda, Preço e Saldo de Estoque
-              </span>
-              <span className="text-xs text-muted-foreground font-mono">
-                {result.timeline.length} semanas avaliadas
-              </span>
-            </div>
-
+          <DataTableShell
+            title="Cronograma de demanda, preço e saldo de estoque"
+            count={<Badge variant="zinc" size="xs">{result.timeline.length} semanas</Badge>}
+          >
             <div className="overflow-x-auto">
-              <table className="w-full text-left text-xs border-collapse">
-                <thead>
-                  <tr className="border-b border-border bg-muted/10 font-semibold text-muted-foreground">
-                    <th className="py-2.5 px-3">Semana</th>
-                    <th className="py-2.5 px-3 text-right">Demanda Base</th>
-                    <th className="py-2.5 px-3 text-right">Demanda Promo</th>
-                    <th className="py-2.5 px-3 text-right">Lift</th>
-                    <th className="py-2.5 px-3 text-right">Preço Efetivo</th>
-                    <th className="py-2.5 px-3 text-right">Estoque Projetado</th>
-                    <th className="py-2.5 px-3 text-center">Status</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-border/60 font-mono">
+              <Table className="w-full text-left text-xs border-collapse">
+                <TableHeader>
+                  <TableRow className="border-b border-zinc-200/80 dark:border-zinc-800/80 bg-zinc-50/50 dark:bg-zinc-900/30 text-[11px] font-medium text-zinc-500 dark:text-zinc-400">
+                    <TableHead className="py-2.5 px-4">Semana</TableHead>
+                    <TableHead className="py-2.5 px-3 text-right">Demanda base</TableHead>
+                    <TableHead className="py-2.5 px-3 text-right">Demanda promo</TableHead>
+                    <TableHead className="py-2.5 px-3 text-right">Lift</TableHead>
+                    <TableHead className="py-2.5 px-3 text-right">Preço efetivo</TableHead>
+                    <TableHead className="py-2.5 px-3 text-right">Estoque projetado</TableHead>
+                    <TableHead className="py-2.5 px-4 text-center">Status</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody className="divide-y divide-zinc-200/70 dark:divide-zinc-800/70 font-mono tabular-nums">
                   {result.timeline.map((item) => {
                     const discount = item.has_active_promotion ? discountPct / 100 : 0;
                     const effectivePrice = sellingPrice * (1 - discount);
 
                     return (
-                      <tr
+                      <TableRow
                         key={item.period_index}
                         className={cn(
-                          'hover:bg-muted/10 transition-colors',
-                          item.has_active_promotion && 'bg-primary/[0.03]',
-                          item.is_stockout && 'bg-rose-500/[0.04]'
+                          'hover:bg-zinc-50/70 dark:hover:bg-zinc-900/40 transition-colors',
+                          item.has_active_promotion && 'bg-indigo-500/[0.02]',
+                          item.is_stockout && 'bg-rose-500/[0.03]'
                         )}
                       >
-                        <td className="py-2.5 px-3 font-semibold text-foreground">
+                        <TableCell className="py-2.5 px-4 font-sans font-medium text-zinc-950 dark:text-zinc-50">
                           Semana {item.period_index + 1}
-                        </td>
-                        <td className="py-2.5 px-3 text-right text-muted-foreground">
+                        </TableCell>
+                        <TableCell className="py-2.5 px-3 text-right text-zinc-500 dark:text-zinc-400">
                           {item.base_demand.toFixed(1)} un
-                        </td>
-                        <td className="py-2.5 px-3 text-right font-bold text-foreground">
+                        </TableCell>
+                        <TableCell className="py-2.5 px-3 text-right font-semibold text-zinc-950 dark:text-zinc-50">
                           {item.promo_demand.toFixed(1)} un
-                        </td>
-                        <td className="py-2.5 px-3 text-right">
-                          <span
-                            className={cn(
-                              'px-1.5 py-0.5 rounded text-[10px] font-bold',
-                              item.has_active_promotion
-                                ? 'bg-primary/15 text-primary'
-                                : 'text-muted-foreground'
-                            )}
-                          >
+                        </TableCell>
+                        <TableCell className="py-2.5 px-3 text-right">
+                          <Badge variant={item.has_active_promotion ? 'indigo' : 'zinc'} size="xs">
                             {item.lift_factor.toFixed(1)}x
-                          </span>
-                        </td>
-                        <td className="py-2.5 px-3 text-right text-muted-foreground">
+                          </Badge>
+                        </TableCell>
+                        <TableCell className="py-2.5 px-3 text-right text-zinc-600 dark:text-zinc-400">
                           {fmtBrl(effectivePrice)}
-                        </td>
-                        <td className="py-2.5 px-3 text-right font-bold">
+                        </TableCell>
+                        <TableCell className="py-2.5 px-3 text-right font-semibold">
                           <span
                             className={cn(
                               item.projected_ending_stock <= 0
-                                ? 'text-rose-600 font-extrabold'
-                                : 'text-foreground'
+                                ? 'text-rose-600 dark:text-rose-400'
+                                : 'text-zinc-950 dark:text-zinc-50'
                             )}
                           >
                             {item.projected_ending_stock.toFixed(0)} un
                           </span>
-                        </td>
-                        <td className="py-2.5 px-3 text-center">
+                        </TableCell>
+                        <TableCell className="py-2.5 px-4 text-center">
                           {item.is_stockout ? (
-                            <span className="px-2 py-0.5 rounded text-[10px] font-extrabold bg-rose-500/20 text-rose-700 dark:text-rose-400">
-                              RUPTURA
-                            </span>
+                            <Badge variant="rose" size="xs" dot>
+                              Ruptura
+                            </Badge>
                           ) : item.has_active_promotion ? (
-                            <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-amber-500/20 text-amber-800 dark:text-amber-300">
-                              PROMO ATIVA
-                            </span>
+                            <Badge variant="amber" size="xs" dot>
+                              Promo ativa
+                            </Badge>
                           ) : (
-                            <span className="text-[10px] text-muted-foreground">Regular</span>
+                            <Badge variant="zinc" size="xs">
+                              Regular
+                            </Badge>
                           )}
-                        </td>
-                      </tr>
+                        </TableCell>
+                      </TableRow>
                     );
                   })}
-                </tbody>
-              </table>
+                </TableBody>
+              </Table>
             </div>
-          </div>
+          </DataTableShell>
         </div>
       )}
     </div>

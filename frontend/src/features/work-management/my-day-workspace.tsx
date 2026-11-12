@@ -14,7 +14,6 @@ import {
   CircleAlert,
   Clock3,
   GripVertical,
-  Loader2,
   Play,
   Plus,
   RotateCcw,
@@ -34,13 +33,15 @@ import { SortableContext, arrayMove, sortableKeyboardCoordinates, useSortable, v
 import { CSS } from "@dnd-kit/utilities"
 import { toast } from "sonner"
 
-import { Button } from "@/components/ui/button"
+import { BareButton, Button } from "@/components/ui/button"
+import { Badge } from "@/components/ui/badge"
 import { Input } from "@/components/ui/input"
+import { Spinner } from "@/components/ui/spinner"
 import { Textarea } from "@/components/ui/textarea"
 import { cn } from "@/lib/utils"
 
 import type { WorkItem } from "./types"
-import { PRIORITY_META, formatDueDate, isOverdue } from "./work-config"
+import { PRIORITY_BADGE_VARIANT, PRIORITY_META, formatDueDate, isOverdue } from "./work-config"
 import { TasksHeader } from "./tasks-header"
 import { WorkItemEditor } from "./work-item-editor"
 import {
@@ -111,15 +112,15 @@ function SortableCommitment({ commitment, active, onStart, onComplete, onRemove,
       ref={sortable.setNodeRef}
       style={{ transform: CSS.Transform.toString(sortable.transform), transition: sortable.transition }}
       className={cn(
-        "group flex flex-col items-stretch gap-3 rounded-xl border bg-card p-3 transition-all duration-150",
+        "group flex flex-col items-stretch gap-3 rounded-xl border bg-white dark:bg-[#131316] shadow-xs p-3 transition-all duration-150",
         active
           ? "border-primary/50 bg-primary/[0.03] ring-1 ring-primary/20"
-          : "border-border hover:border-primary/40",
+          : "border-zinc-200/80 dark:border-zinc-800/80 hover:border-zinc-300 dark:hover:border-zinc-700",
         sortable.isDragging && "z-10 opacity-70 shadow-xl border-primary/50 scale-[1.02] rotate-[1deg]",
       )}
     >
       <div className="flex w-full min-w-0 items-center gap-3">
-      <button
+      <BareButton
         type="button"
         className="cursor-grab rounded p-0.5 text-muted-foreground/40 transition-colors hover:text-foreground active:cursor-grabbing shrink-0"
         aria-label={`Reordenar ${task.title}`}
@@ -127,42 +128,39 @@ function SortableCommitment({ commitment, active, onStart, onComplete, onRemove,
         {...sortable.listeners}
       >
         <GripVertical className="size-4" />
-      </button>
+      </BareButton>
 
-      <button
+      <BareButton
         type="button"
         onClick={() => onComplete(task.id)}
         disabled={busy}
         className={cn(
-          "flex size-5 shrink-0 items-center justify-center rounded-full border border-border bg-card transition-colors cursor-pointer hover:border-primary",
+          "flex size-5 shrink-0 items-center justify-center rounded-full border border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-[#131316] transition-colors cursor-pointer hover:border-primary",
           active && "border-primary bg-primary/10 text-primary",
         )}
         aria-label={`Concluir ${task.title}`}
       >
         {active ? <span className="size-2 rounded-full bg-primary" /> : null}
-      </button>
+      </BareButton>
 
-      <button type="button" onClick={() => onOpen(task)} className="min-w-0 flex-1 text-left cursor-pointer">
+      <BareButton type="button" onClick={() => onOpen(task)} className="min-w-0 flex-1 text-left cursor-pointer">
         <span className="block truncate text-xs font-semibold text-foreground group-hover:text-primary transition-colors">
           {task.title}
         </span>
         <span className="mt-1 flex flex-wrap items-center gap-2 text-[10px] text-muted-foreground">
-          <span className="inline-flex items-center gap-1.5 rounded-md border border-border bg-card px-2 py-0.5 font-medium text-foreground">
-            <span className={cn("size-1.5 shrink-0 rounded-full", priority.dotClassName)} />
-            <span>{priority.label}</span>
-          </span>
+          <Badge variant={PRIORITY_BADGE_VARIANT[task.priority]} size="xs" dot>{priority.label}</Badge>
           {task.due_date ? (
-            <span className={cn("inline-flex items-center gap-1 font-mono", overdue && "font-semibold text-rose-600 dark:text-rose-400")}>
+            <span className={cn("inline-flex items-center gap-1 font-mono tabular-nums", overdue && "font-semibold text-rose-600 dark:text-rose-400")}>
               <CalendarDays className="size-3" /> {overdue ? "Atrasada" : formatDueDate(task.due_date)}
             </span>
           ) : null}
           {scheduleStartLabel ? (
-            <span className="inline-flex items-center gap-1 font-mono text-violet-700 dark:text-violet-300">
+            <span className="inline-flex items-center gap-1 font-mono tabular-nums text-indigo-600 dark:text-indigo-400">
               <CalendarClock className="size-3" /> {scheduleStartLabel}{scheduleEndLabel ? `–${scheduleEndLabel}` : ""}
             </span>
           ) : null}
         </span>
-      </button>
+      </BareButton>
 
       <div className="flex shrink-0 items-center gap-1">
         <Button
@@ -365,20 +363,20 @@ export default function MyDayWorkspace() {
         statusLabel="EXECUÇÃO PESSOAL"
         actions={
           <div className="flex w-full flex-wrap items-center justify-end gap-2 md:w-auto">
-            <div className="flex h-8 min-w-0 flex-1 items-center gap-1 rounded-lg border border-border bg-card px-1.5 py-0.5 md:flex-none">
+            <div className="flex h-8 min-w-0 flex-1 items-center gap-1 rounded-lg border border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-[#131316] px-1.5 py-0.5 md:flex-none">
               <Button variant="ghost" size="icon-xs" onClick={() => setDate((value) => shiftDate(value, -1))} aria-label="Dia anterior" className="size-7">
                 <ChevronLeft className="size-3.5" />
               </Button>
               <div className="min-w-0 flex-1 px-1 text-center md:min-w-36 md:flex-none leading-tight">
                 <p className="text-xs font-semibold capitalize text-foreground leading-none">{dateIsToday ? "Hoje" : formatLongDate(date)}</p>
-                <p className="font-mono text-[9px] text-muted-foreground leading-none mt-0.5">{date}</p>
+                <p className="font-mono text-[10px] tabular-nums text-muted-foreground leading-none mt-0.5">{date}</p>
               </div>
               <Button variant="ghost" size="icon-xs" onClick={() => setDate((value) => shiftDate(value, 1))} aria-label="Próximo dia" className="size-7">
                 <ChevronRight className="size-3.5" />
               </Button>
             </div>
             {!dateIsToday ? (
-              <Button variant="outline" size="sm" onClick={() => setDate(localDateKey())} className="gap-1 text-xs cursor-pointer border-border h-8">
+              <Button variant="outline" size="sm" onClick={() => setDate(localDateKey())} className="gap-1 text-xs cursor-pointer border-zinc-200/80 dark:border-zinc-800/80 h-8">
                 <RotateCcw className="size-3" /> Hoje
               </Button>
             ) : null}
@@ -400,21 +398,21 @@ export default function MyDayWorkspace() {
 
       {stateQuery.isLoading ? (
         <div className="flex min-h-[420px] items-center justify-center text-xs text-muted-foreground">
-          <Loader2 className="mr-2 size-4 animate-spin" /> Carregando compromissos do dia...
+          <Spinner size="sm" variant="muted" className="mr-2" /> Carregando compromissos do dia...
         </div>
       ) : (
         <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_360px] md:gap-6">
           <div className="space-y-6">
             {/* Active Focus Session Banner */}
-            {!state?.active_session ? <section className="rounded-xl border border-border bg-card p-4 transition-colors md:p-5">
+            {!state?.active_session ? <section className="card-surface-elevated rounded-xl border border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-[#131316] shadow-xs p-4 transition-colors md:p-5">
               <div className="flex flex-col justify-between gap-5 sm:flex-row sm:items-center">
                 <div className="flex items-start gap-3.5">
-                  <div className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-muted text-muted-foreground">
+                  <div className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-zinc-100 dark:bg-zinc-900 text-muted-foreground">
                     <Target className="size-5" />
                   </div>
                   <div>
-                    <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">Em Foco Agora</p>
-                    <h2 className="mt-0.5 font-display text-lg font-bold text-foreground">Nenhum foco ativo no momento</h2>
+                    <p className="text-[11px] font-medium text-muted-foreground">Em foco agora</p>
+                    <h2 className="mt-0.5 text-base font-semibold text-foreground tracking-tight">Nenhum foco ativo no momento</h2>
                     <p className="mt-1 text-xs text-muted-foreground">
                       Selecione uma das prioridades protegidas abaixo para iniciar o Modo Foco em todo o Pareto.
                     </p>
@@ -426,10 +424,10 @@ export default function MyDayWorkspace() {
             {/* Protected Commitments (Max 3) */}
             <section className="space-y-3">
               <div className="mb-3 flex items-center justify-between gap-2">
-                <h2 className="text-xs font-bold uppercase tracking-wider text-foreground">Compromissos do Dia</h2>
-                <span className="rounded-md border border-border bg-card px-1.5 py-0.5 font-mono text-[10px] tabular-nums text-muted-foreground">
+                <h2 className="text-xs font-semibold text-foreground">Compromissos do Dia</h2>
+                <Badge variant="secondary" size="xs" className="tabular-nums">
                   {commitments.length} de 3
-                </span>
+                </Badge>
               </div>
               {commitments.length > 0 ? (
                 <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
@@ -452,7 +450,7 @@ export default function MyDayWorkspace() {
                   </SortableContext>
                 </DndContext>
               ) : (
-                <div className="rounded-xl border border-dashed border-border bg-card px-5 py-12 text-center">
+                <div className="card-surface-elevated rounded-xl border border-dashed border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-[#131316] px-5 py-12 text-center">
                   <Target className="mx-auto mb-3 size-7 text-muted-foreground/60" />
                   <p className="text-sm font-medium text-foreground">Seu dia está aberto.</p>
                   <p className="mt-1 text-xs text-muted-foreground">
@@ -466,23 +464,23 @@ export default function MyDayWorkspace() {
             {completed.length > 0 ? (
               <section className="space-y-3">
                 <div className="mb-3 flex items-center justify-between gap-2">
-                  <h2 className="text-xs font-bold uppercase tracking-wider text-foreground">Concluídas Hoje</h2>
-                  <span className="rounded-md border border-border bg-card px-1.5 py-0.5 font-mono text-[10px] tabular-nums text-muted-foreground">
+                  <h2 className="text-xs font-semibold text-foreground">Concluídas Hoje</h2>
+                  <Badge variant="secondary" size="xs" className="tabular-nums">
                     {completed.length}
-                  </span>
+                  </Badge>
                 </div>
                 <div className="space-y-2">
                   {completed.map((item) => (
                     <div
                       key={item.task_id}
-                      className="flex min-h-14 items-center gap-3 rounded-xl border border-border bg-card px-3 py-3 md:px-4"
+                      className="card-surface-elevated flex min-h-14 items-center gap-3 rounded-xl border border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-[#131316] shadow-xs px-3 py-3 md:px-4"
                     >
                       <CheckCircle2 className="size-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
                       <span className="min-w-0 flex-1 truncate text-xs text-muted-foreground line-through">
                         {item.task.title}
                       </span>
                       {item.task.due_date ? (
-                        <span className="font-mono text-[10px] text-muted-foreground">
+                        <span className="font-mono tabular-nums text-[10px] text-muted-foreground">
                           {formatDueDate(item.task.due_date)}
                         </span>
                       ) : null}
@@ -496,25 +494,25 @@ export default function MyDayWorkspace() {
             {blocked.length > 0 ? (
               <section className="space-y-3">
                 <div className="mb-3 flex items-center justify-between gap-2">
-                  <h2 className="text-xs font-bold uppercase tracking-wider text-foreground">Bloqueios e Impedimentos</h2>
-                  <span className="rounded-md border border-border bg-card px-1.5 py-0.5 font-mono text-[10px] tabular-nums text-muted-foreground">
+                  <h2 className="text-xs font-semibold text-foreground">Bloqueios e Impedimentos</h2>
+                  <Badge variant="secondary" size="xs" className="tabular-nums">
                     {blocked.length}
-                  </span>
+                  </Badge>
                 </div>
                 <div className="space-y-2">
                   {blocked.slice(0, 4).map((item) => (
-                    <button
+                    <BareButton
                       type="button"
                       key={item.id}
                       onClick={() => openEditor(item)}
-                      className="flex min-h-14 w-full items-center gap-3 rounded-xl border border-border bg-card px-3 py-3 text-left transition-colors hover:border-rose-400 dark:hover:border-rose-800 cursor-pointer md:px-4"
+                      className="flex min-h-14 w-full items-center gap-3 rounded-xl border border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-[#131316] shadow-xs px-3 py-3 text-left transition-colors hover:border-rose-400 dark:hover:border-rose-800 cursor-pointer md:px-4"
                     >
                       <CircleAlert className="size-4 shrink-0 text-rose-600 dark:text-rose-400" />
                       <span className="min-w-0 flex-1 truncate text-xs font-semibold text-foreground">
                         {item.title}
                       </span>
                       <ArrowLeft className="size-3.5 rotate-180 text-muted-foreground" />
-                    </button>
+                    </BareButton>
                   ))}
                 </div>
               </section>
@@ -524,9 +522,9 @@ export default function MyDayWorkspace() {
           {/* Sidebar Panel: Quick Capture & Candidates */}
           <aside className="space-y-6">
             {/* Quick Capture */}
-            <section className="rounded-xl border border-border bg-card p-4">
+            <section className="card-surface-elevated rounded-xl border border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-[#131316] shadow-xs p-4">
               <div className="mb-3">
-                <h2 className="text-xs font-bold uppercase tracking-wider text-foreground">Tarefa Rápida</h2>
+                <h2 className="text-xs font-semibold text-foreground">Tarefa Rápida</h2>
               </div>
               <form onSubmit={handleQuickCapture} className="space-y-3">
                 <Input
@@ -534,13 +532,13 @@ export default function MyDayWorkspace() {
                   onChange={(event) => setCaptureTitle(event.target.value)}
                   placeholder="Ex.: Revisar orçamento de frete"
                   aria-label="Título da nova tarefa"
-                  className="h-8 text-xs border-border bg-card"
+                  className="h-8 text-xs border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-[#131316]"
                 />
                 <Textarea
                   value={captureDescription}
                   onChange={(event) => setCaptureDescription(event.target.value)}
                   placeholder="Contexto opcional (links, requisitos)..."
-                  className="min-h-20 resize-none text-xs border-border bg-card md:min-h-16"
+                  className="min-h-20 resize-none text-xs border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-[#131316] md:min-h-16"
                 />
                 <Button
                   type="submit"
@@ -555,16 +553,16 @@ export default function MyDayWorkspace() {
             </section>
 
             {/* Candidates Pool */}
-            <section className="rounded-xl border border-border bg-card p-4">
+            <section className="card-surface-elevated rounded-xl border border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-[#131316] shadow-xs p-4">
               <div className="mb-3 flex items-center justify-between gap-2">
-                <h2 className="text-xs font-bold uppercase tracking-wider text-foreground">Tarefas Pendentes</h2>
-                <span className="rounded-md border border-border bg-card px-1.5 py-0.5 font-mono text-[10px] tabular-nums text-muted-foreground">
+                <h2 className="text-xs font-semibold text-foreground">Tarefas Pendentes</h2>
+                <Badge variant="secondary" size="xs" className="tabular-nums">
                   {candidatesQuery.data?.length ?? 0}
-                </span>
+                </Badge>
               </div>
               {candidatesQuery.isLoading ? (
                 <div className="flex items-center justify-center py-8 text-xs text-muted-foreground">
-                  <Loader2 className="mr-2 size-4 animate-spin" /> Buscando demandas...
+                  <Spinner size="sm" variant="muted" className="mr-2" /> Buscando demandas...
                 </div>
               ) : candidatesQuery.data && candidatesQuery.data.length > 0 ? (
                 <div className="space-y-2">
@@ -574,17 +572,14 @@ export default function MyDayWorkspace() {
                     return (
                       <div
                         key={item.id}
-                        className="flex items-center gap-2.5 rounded-lg border border-border bg-card p-2.5 transition-colors hover:border-primary/40"
+                        className="flex items-center gap-2.5 rounded-lg border border-zinc-200/80 dark:border-zinc-800/80 bg-zinc-50/70 dark:bg-[#18181b] p-2.5 transition-colors hover:border-zinc-300 dark:hover:border-zinc-700"
                       >
                         <div className="min-w-0 flex-1">
                           <p className="truncate text-xs font-semibold text-foreground">{item.title}</p>
                           <p className="mt-1 flex items-center gap-2 text-[10px] text-muted-foreground">
-                            <span className="inline-flex items-center gap-1.5 rounded-md border border-border bg-card px-2 py-0.5 font-medium text-foreground">
-                              <span className={cn("size-1.5 shrink-0 rounded-full", priority.dotClassName)} />
-                              <span>{priority.label}</span>
-                            </span>
+                            <Badge variant={PRIORITY_BADGE_VARIANT[item.priority]} size="xs" dot>{priority.label}</Badge>
                             {item.due_date ? (
-                              <span className="font-mono">{formatDueDate(item.due_date)}</span>
+                              <span className="font-mono tabular-nums">{formatDueDate(item.due_date)}</span>
                             ) : null}
                           </p>
                         </div>

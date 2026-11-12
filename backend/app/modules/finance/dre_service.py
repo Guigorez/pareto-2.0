@@ -91,6 +91,7 @@ MARKETPLACE_CHANNEL_TOKENS = (
     "VIA VAREJO",
     "SITE",
     "TRAY",
+    "TIKTOK",
 )
 
 

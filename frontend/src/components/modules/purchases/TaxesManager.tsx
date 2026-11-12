@@ -1,5 +1,6 @@
 'use client';
 
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import React, { useState, useEffect, useId } from 'react';
 import { 
     Search, Plus, Edit2, Trash2, Scale, 
@@ -11,8 +12,8 @@ import {
 } from '@/api/purchase';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
+import { Badge } from '@/components/ui/badge';
 import { DataTableShell } from '@/components/layout/page';
-import { TagBadge } from '@/components/ui/tag-badge';
 import { toast } from 'sonner';
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import { useUserContext } from '@/context/UserContext';
@@ -130,9 +131,9 @@ export default function TaxesManager() {
 
             setIsDialogOpen(false);
             loadData();
-        } catch (err: any) {
+        } catch (err: unknown) {
             console.error("Erro ao salvar NCM:", err);
-            const detailMsg = err?.response?.data?.detail;
+            const detailMsg = (err as { response?: { data?: { detail?: unknown } } })?.response?.data?.detail;
             toast.error(typeof detailMsg === "string" ? detailMsg : "Erro ao salvar NCM.");
         }
     };
@@ -196,19 +197,19 @@ export default function TaxesManager() {
     return (
         <div className="space-y-6">
             {/* Card Superior: Referência SISCOMEX & Mini-Simulador */}
-            <div className="rounded-xl border border-border bg-card p-5">
+            <div className="card-surface-elevated rounded-xl border border-zinc-200/80 bg-white shadow-xs dark:border-zinc-800/80 dark:bg-[#131316] p-5">
                 <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
                     <div className="space-y-1.5 max-w-xl">
-                        <div className="flex items-center gap-2">
-                            <Scale className="size-4 text-primary" />
-                            <h2 className="text-sm font-semibold tracking-tight text-foreground">
+                        <div className="flex items-center gap-2 flex-wrap">
+                            <Scale className="size-4 text-zinc-500 dark:text-zinc-400" />
+                            <h2 className="text-sm font-semibold tracking-tight text-zinc-950 dark:text-zinc-50">
                                 Taxa de Utilização SISCOMEX
                             </h2>
-                            <span className="rounded bg-muted px-2 py-0.5 text-[10px] font-mono text-muted-foreground">
+                            <Badge variant="zinc" size="xs" className="font-mono">
                                 Portaria ME nº 4.131/2021
-                            </span>
+                            </Badge>
                         </div>
-                        <p className="text-xs text-muted-foreground leading-relaxed">
+                        <p className="text-xs text-zinc-500 dark:text-zinc-400 leading-relaxed">
                             A taxa é cobrada pelo governo por Declaração de Importação (DI/Duimp) e calculada 
                             automaticamente pelo número de adições (NCMs únicos). O Pareto rateia essa despesa no 
                             custo landed de cada item da operação.
@@ -216,10 +217,10 @@ export default function TaxesManager() {
                     </div>
 
                     {/* Mini-Simulador Interativo */}
-                    <div className="flex flex-wrap items-center gap-3 rounded-lg border border-border/80 bg-muted/20 p-3">
+                    <div className="card-surface-elevated flex flex-wrap items-center gap-3 rounded-xl border border-zinc-200/80 dark:border-zinc-800/80 bg-zinc-50/70 dark:bg-zinc-900/40 p-3">
                         <div className="flex items-center gap-2">
-                            <Calculator className="size-4 text-muted-foreground" />
-                            <label htmlFor={simInputId} className="text-xs font-medium text-foreground">
+                            <Calculator className="size-4 text-zinc-500 dark:text-zinc-400" />
+                            <label htmlFor={simInputId} className="text-xs font-medium text-zinc-700 dark:text-zinc-300">
                                 Simular adições na DI:
                             </label>
                             <Input
@@ -233,11 +234,11 @@ export default function TaxesManager() {
                             />
                         </div>
 
-                        <ArrowRight className="size-3.5 text-muted-foreground hidden sm:block" />
+                        <ArrowRight className="size-3.5 text-zinc-400 dark:text-zinc-500 hidden sm:block" />
 
-                        <div className="flex items-center gap-2 bg-background px-3 py-1.5 rounded-md border border-border">
-                            <span className="text-[11px] text-muted-foreground">Taxa estimada:</span>
-                            <span className="font-mono text-xs font-bold text-foreground">
+                        <div className="flex items-center gap-2 bg-white dark:bg-[#131316] px-3 py-1.5 rounded-lg border border-zinc-200/80 dark:border-zinc-800/80">
+                            <span className="text-[11px] text-zinc-500 dark:text-zinc-400">Taxa estimada:</span>
+                            <span className="font-mono tabular-nums text-xs font-semibold text-zinc-950 dark:text-zinc-50">
                                 {fmtBrl(calculatedSiscomex)}
                             </span>
                         </div>
@@ -247,9 +248,9 @@ export default function TaxesManager() {
                             variant="ghost"
                             size="sm"
                             onClick={() => setIsLegalModalOpen(true)}
-                            className="h-8 text-xs text-muted-foreground hover:text-foreground"
+                            className="text-zinc-600 dark:text-zinc-400 hover:text-zinc-950 dark:hover:text-zinc-50"
                         >
-                            <FileText className="size-3.5 mr-1" />
+                            <FileText className="size-3.5" />
                             Ver faixas legais
                         </Button>
                     </div>
@@ -260,19 +261,30 @@ export default function TaxesManager() {
             <DataTableShell
                 title={
                     <span className="flex items-center gap-2">
-                        <Scale className="size-4 text-muted-foreground" />
-                        Alíquotas de Importação por NCM
+                        <Scale className="size-4 text-zinc-500 dark:text-zinc-400" />
+                        Alíquotas de importação por NCM
                     </span>
                 }
                 count={
-                    <TagBadge color="#64748b" className="font-mono font-medium">
+                    <Badge variant="zinc" size="xs" className="font-mono">
                         {loading ? 'Carregando...' : `${ncms.length} NCMs cadastrados`}
-                    </TagBadge>
+                    </Badge>
+                }
+                isLoading={loading}
+                loadingRows={6}
+                loadingCols={9}
+                isEmpty={!loading && filteredNcms.length === 0}
+                emptyIcon={<Search />}
+                emptyTitle="Nenhum NCM encontrado"
+                emptyDescription={
+                    search
+                        ? `Nenhum NCM encontrado para "${search}".`
+                        : "Comece cadastrando um código NCM para gerenciar as alíquotas."
                 }
                 toolbar={
                     <div className="flex w-full flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                         <div className="relative w-full sm:max-w-sm">
-                            <Search className="pointer-events-none absolute left-3 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" />
+                            <Search className="pointer-events-none absolute left-3 top-1/2 size-3.5 -translate-y-1/2 text-zinc-400 dark:text-zinc-500" />
                             <Input
                                 id={searchInputId}
                                 type="search"
@@ -287,160 +299,138 @@ export default function TaxesManager() {
                                     variant="ghost"
                                     size="icon-xs"
                                     onClick={() => setSearch('')}
-                                    className="absolute right-1 top-1/2 -translate-y-1/2 text-muted-foreground"
+                                    className="absolute right-1 top-1/2 -translate-y-1/2 text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-100"
                                     aria-label="Limpar busca"
                                 >
                                     <X />
                                 </Button>
                             )}
                         </div>
-                        <Button type="button" size="sm" onClick={openAdd} className="h-8 w-full sm:w-auto">
-                            <Plus className="size-3.5 mr-1.5" />
+                        <Button type="button" size="sm" onClick={openAdd} className="w-full sm:w-auto">
+                            <Plus className="size-3.5" />
                             Novo NCM
                         </Button>
                     </div>
                 }
             >
-                <div className="w-full overflow-x-auto">
-                    <table className="w-full text-left border-collapse">
-                        <thead>
-                            <tr className="border-b border-border bg-muted/20 text-[10px] font-semibold uppercase tracking-[0.12em] text-muted-foreground">
-                                <th className="py-3 px-4">Código NCM</th>
-                                <th className="py-3 px-4">Descrição Comercial</th>
-                                <th className="py-3 px-3 text-right">II</th>
-                                <th className="py-3 px-3 text-right">IPI</th>
-                                <th className="py-3 px-3 text-right">PIS</th>
-                                <th className="py-3 px-3 text-right">COFINS</th>
-                                <th className="py-3 px-3 text-right">ICMS</th>
-                                <th className="py-3 px-3 text-right">Carga Fed.</th>
-                                <th className="py-3 px-4 text-center">Ações</th>
-                            </tr>
-                        </thead>
-                        <tbody className="divide-y divide-border text-xs">
-                            {loading ? (
-                                <tr>
-                                    <td colSpan={9} className="py-16 text-center">
-                                        <div className="flex flex-col items-center gap-2">
-                                            <div className="size-5 animate-spin rounded-full border-2 border-muted border-t-muted-foreground" />
-                                            <span className="font-mono text-xs text-muted-foreground">Carregando alíquotas...</span>
+                <Table className="w-full text-left border-collapse">
+                    <TableHeader>
+                        <TableRow className="border-b border-zinc-200/80 dark:border-zinc-800/80 bg-zinc-50/50 dark:bg-zinc-900/30 text-[11px] font-medium text-zinc-500 dark:text-zinc-400">
+                            <TableHead className="py-3 px-4">Código NCM</TableHead>
+                            <TableHead className="py-3 px-4">Descrição comercial</TableHead>
+                            <TableHead className="py-3 px-3 text-right">II</TableHead>
+                            <TableHead className="py-3 px-3 text-right">IPI</TableHead>
+                            <TableHead className="py-3 px-3 text-right">PIS</TableHead>
+                            <TableHead className="py-3 px-3 text-right">COFINS</TableHead>
+                            <TableHead className="py-3 px-3 text-right">ICMS</TableHead>
+                            <TableHead className="py-3 px-3 text-right">Carga fed.</TableHead>
+                            <TableHead className="py-3 px-4 text-center">Ações</TableHead>
+                        </TableRow>
+                    </TableHeader>
+                    <TableBody className="divide-y divide-zinc-200/70 dark:divide-zinc-800/70 text-xs">
+                        {filteredNcms.map(ncm => {
+                            const federalTaxSum = (ncm.ii_rate + ncm.ipi_rate + ncm.pis_rate + ncm.cofins_rate) * 100;
+                            return (
+                                <TableRow key={ncm.id} className="group hover:bg-zinc-50/70 dark:hover:bg-zinc-900/40 transition-colors">
+                                    <TableCell className="py-3 px-4">
+                                        <Badge variant="zinc" size="xs" className="font-mono">
+                                            {ncm.ncm_code}
+                                        </Badge>
+                                    </TableCell>
+                                    <TableCell className="py-3 px-4 font-medium text-zinc-950 dark:text-zinc-50">
+                                        {ncm.description || '—'}
+                                    </TableCell>
+                                    <TableCell className="py-3 px-3 text-right font-mono tabular-nums text-zinc-600 dark:text-zinc-400">
+                                        {(ncm.ii_rate * 100).toFixed(2)}%
+                                    </TableCell>
+                                    <TableCell className="py-3 px-3 text-right font-mono tabular-nums text-zinc-600 dark:text-zinc-400">
+                                        {(ncm.ipi_rate * 100).toFixed(2)}%
+                                    </TableCell>
+                                    <TableCell className="py-3 px-3 text-right font-mono tabular-nums text-zinc-600 dark:text-zinc-400">
+                                        {(ncm.pis_rate * 100).toFixed(2)}%
+                                    </TableCell>
+                                    <TableCell className="py-3 px-3 text-right font-mono tabular-nums text-zinc-600 dark:text-zinc-400">
+                                        {(ncm.cofins_rate * 100).toFixed(2)}%
+                                    </TableCell>
+                                    <TableCell className="py-3 px-3 text-right font-mono tabular-nums font-medium text-zinc-950 dark:text-zinc-50">
+                                        {(ncm.icms_rate * 100).toFixed(2)}%
+                                    </TableCell>
+                                    <TableCell className="py-3 px-3 text-right font-mono tabular-nums text-zinc-600 dark:text-zinc-400">
+                                        <Badge variant="outline" size="xs" className="font-mono">
+                                            {federalTaxSum.toFixed(2)}%
+                                        </Badge>
+                                    </TableCell>
+                                    <TableCell className="py-3 px-4 text-center">
+                                        <div className="flex items-center justify-center gap-1">
+                                            <Button
+                                                type="button"
+                                                variant="ghost"
+                                                size="icon-sm"
+                                                onClick={() => openEdit(ncm)}
+                                                className="text-zinc-500 hover:text-zinc-950 dark:text-zinc-400 dark:hover:text-zinc-50"
+                                                title="Editar alíquotas"
+                                            >
+                                                <Edit2 className="size-3.5" />
+                                            </Button>
+                                            <Button
+                                                type="button"
+                                                variant="ghost"
+                                                size="icon-sm"
+                                                onClick={() => openDeleteNcm(ncm.ncm_code)}
+                                                className="text-zinc-500 hover:bg-rose-500/10 hover:text-rose-600"
+                                                title="Excluir NCM"
+                                            >
+                                                <Trash2 className="size-3.5" />
+                                            </Button>
                                         </div>
-                                    </td>
-                                </tr>
-                            ) : filteredNcms.length === 0 ? (
-                                <tr>
-                                    <td colSpan={9} className="py-16 text-center text-muted-foreground">
-                                        <div className="flex flex-col items-center gap-2">
-                                            <Search className="size-6 text-muted-foreground/30" />
-                                            <span>Nenhum NCM encontrado para &ldquo;{search}&rdquo;.</span>
-                                        </div>
-                                    </td>
-                                </tr>
-                            ) : (
-                                filteredNcms.map(ncm => {
-                                    const federalTaxSum = (ncm.ii_rate + ncm.ipi_rate + ncm.pis_rate + ncm.cofins_rate) * 100;
-                                    return (
-                                        <tr key={ncm.id} className="group hover:bg-muted/30 transition-colors">
-                                            <td className="py-3 px-4">
-                                                <TagBadge color="#475569" className="font-mono font-medium">
-                                                    {ncm.ncm_code}
-                                                </TagBadge>
-                                            </td>
-                                            <td className="py-3 px-4 font-medium text-foreground">
-                                                {ncm.description || '—'}
-                                            </td>
-                                            <td className="py-3 px-3 text-right font-mono tabular-nums text-muted-foreground">
-                                                {(ncm.ii_rate * 100).toFixed(2)}%
-                                            </td>
-                                            <td className="py-3 px-3 text-right font-mono tabular-nums text-muted-foreground">
-                                                {(ncm.ipi_rate * 100).toFixed(2)}%
-                                            </td>
-                                            <td className="py-3 px-3 text-right font-mono tabular-nums text-muted-foreground">
-                                                {(ncm.pis_rate * 100).toFixed(2)}%
-                                            </td>
-                                            <td className="py-3 px-3 text-right font-mono tabular-nums text-muted-foreground">
-                                                {(ncm.cofins_rate * 100).toFixed(2)}%
-                                            </td>
-                                            <td className="py-3 px-3 text-right font-mono tabular-nums font-semibold text-foreground">
-                                                {(ncm.icms_rate * 100).toFixed(2)}%
-                                            </td>
-                                            <td className="py-3 px-3 text-right font-mono tabular-nums text-muted-foreground">
-                                                <span className="rounded bg-muted/60 px-1.5 py-0.5 text-[11px]">
-                                                    {federalTaxSum.toFixed(2)}%
-                                                </span>
-                                            </td>
-                                            <td className="py-3 px-4 text-center">
-                                                <div className="flex items-center justify-center gap-1">
-                                                    <Button
-                                                        type="button"
-                                                        variant="ghost"
-                                                        size="sm"
-                                                        onClick={() => openEdit(ncm)}
-                                                        className="h-8 w-8 p-0 text-muted-foreground hover:text-foreground"
-                                                        title="Editar alíquotas"
-                                                    >
-                                                        <Edit2 className="size-3.5" />
-                                                    </Button>
-                                                    <Button
-                                                        type="button"
-                                                        variant="ghost"
-                                                        size="sm"
-                                                        onClick={() => openDeleteNcm(ncm.ncm_code)}
-                                                        className="h-8 w-8 p-0 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
-                                                        title="Excluir NCM"
-                                                    >
-                                                        <Trash2 className="size-3.5" />
-                                                    </Button>
-                                                </div>
-                                            </td>
-                                        </tr>
-                                    );
-                                })
-                            )}
-                        </tbody>
-                    </table>
-                </div>
+                                    </TableCell>
+                                </TableRow>
+                            );
+                        })}
+                    </TableBody>
+                </Table>
             </DataTableShell>
 
             {/* Modal: Tabela de Faixas Legais da Portaria ME nº 4.131/2021 */}
             <Dialog open={isLegalModalOpen} onOpenChange={setIsLegalModalOpen}>
-                <DialogContent className="w-full max-w-lg overflow-hidden gap-0 rounded-xl border-border bg-card p-0 shadow-xl">
+                <DialogContent className="w-full max-w-lg overflow-hidden gap-0 rounded-xl border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-[#131316] p-0 shadow-xl">
                     <DialogTitle className="sr-only">Escala Oficial Taxa Siscomex</DialogTitle>
                     <DialogDescription className="sr-only">Tabela de faixas oficiais da Portaria ME 4.131/2021</DialogDescription>
                     
-                    <div className="p-6 border-b border-border">
+                    <div className="p-6 border-b border-zinc-200/80 dark:border-zinc-800/80">
                         <div className="flex items-center gap-2">
-                            <Scale className="size-4 text-primary" />
-                            <h2 className="text-sm font-semibold tracking-tight text-foreground">
-                                Tabela Oficial da Taxa SISCOMEX
+                            <Scale className="size-4 text-zinc-500 dark:text-zinc-400" />
+                            <h2 className="text-sm font-semibold tracking-tight text-zinc-950 dark:text-zinc-50">
+                                Tabela oficial da taxa SISCOMEX
                             </h2>
                         </div>
-                        <p className="mt-1 text-xs text-muted-foreground">
+                        <p className="mt-1 text-xs text-zinc-500 dark:text-zinc-400">
                             Critérios de cálculo estabelecidos pela Portaria ME nº 4.131/2021 para registro de DI/Duimp.
                         </p>
                     </div>
 
                     <div className="p-6 space-y-4 max-h-[60vh] overflow-y-auto">
-                        <table className="w-full text-xs text-left border-collapse">
-                            <thead>
-                                <tr className="border-b border-border bg-muted/20 text-[10px] uppercase font-semibold text-muted-foreground">
-                                    <th className="py-2.5 px-3">Faixa de Adições</th>
-                                    <th className="py-2.5 px-3">Valor / Acréscimo</th>
-                                    <th className="py-2.5 px-3">Observação</th>
-                                </tr>
-                            </thead>
-                            <tbody className="divide-y divide-border">
+                        <Table className="w-full text-xs text-left border-collapse">
+                            <TableHeader>
+                                <TableRow className="border-b border-zinc-200/80 dark:border-zinc-800/80 bg-zinc-50/50 dark:bg-zinc-900/30 text-[11px] font-medium text-zinc-500 dark:text-zinc-400">
+                                    <TableHead className="py-2.5 px-3">Faixa de adições</TableHead>
+                                    <TableHead className="py-2.5 px-3">Valor / acréscimo</TableHead>
+                                    <TableHead className="py-2.5 px-3">Observação</TableHead>
+                                </TableRow>
+                            </TableHeader>
+                            <TableBody className="divide-y divide-zinc-200/70 dark:divide-zinc-800/70">
                                 {SISCOMEX_LEGAL_TIERS.map((tier, idx) => (
-                                    <tr key={idx} className="hover:bg-muted/10">
-                                        <td className="py-2.5 px-3 font-medium text-foreground">{tier.tier}</td>
-                                        <td className="py-2.5 px-3 font-mono text-foreground font-semibold">{tier.fee}</td>
-                                        <td className="py-2.5 px-3 text-muted-foreground text-[11px]">{tier.rule}</td>
-                                    </tr>
+                                    <TableRow key={idx} className="hover:bg-zinc-50/70 dark:hover:bg-zinc-900/40">
+                                        <TableCell className="py-2.5 px-3 font-medium text-zinc-950 dark:text-zinc-50">{tier.tier}</TableCell>
+                                        <TableCell className="py-2.5 px-3 font-mono tabular-nums text-zinc-950 dark:text-zinc-50 font-medium">{tier.fee}</TableCell>
+                                        <TableCell className="py-2.5 px-3 text-zinc-500 dark:text-zinc-400 text-[11px]">{tier.rule}</TableCell>
+                                    </TableRow>
                                 ))}
-                            </tbody>
-                        </table>
+                            </TableBody>
+                        </Table>
 
-                        <div className="rounded-lg border border-border bg-muted/20 p-3.5 text-xs text-muted-foreground leading-relaxed flex items-start gap-2.5">
-                            <Info className="size-4 shrink-0 text-muted-foreground mt-0.5" />
+                        <div className="rounded-lg border border-zinc-200/80 dark:border-zinc-800/80 bg-zinc-50/60 dark:bg-zinc-900/40 p-3.5 text-xs text-zinc-600 dark:text-zinc-400 leading-relaxed flex items-start gap-2.5">
+                            <Info className="size-4 shrink-0 text-zinc-400 dark:text-zinc-500 mt-0.5" />
                             <span>
                                 No Pareto, o valor exato é recalculado dinamicamente para cada operação com base na 
                                 contagem de itens/adições ativas, garantindo apuração precisa do custo unitário.
@@ -448,7 +438,7 @@ export default function TaxesManager() {
                         </div>
                     </div>
 
-                    <div className="border-t border-border p-4 flex justify-end">
+                    <div className="border-t border-zinc-200/80 dark:border-zinc-800/80 p-4 flex justify-end">
                         <Button
                             type="button"
                             variant="outline"
@@ -463,7 +453,7 @@ export default function TaxesManager() {
 
             {/* Modal: Cadastro / Edição de NCM */}
             <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
-                <DialogContent className="w-full max-w-[460px] overflow-hidden gap-0 rounded-xl border-border bg-card p-0 shadow-xl">
+                <DialogContent className="w-full max-w-md overflow-hidden gap-0 rounded-xl border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-[#131316] p-0 shadow-xl">
                     <DialogTitle className="sr-only">
                         {editingNcm ? 'Editar NCM e Alíquotas' : 'Novo Registro NCM'}
                     </DialogTitle>
@@ -472,20 +462,20 @@ export default function TaxesManager() {
                     </DialogDescription>
                     
                     <div className="px-6 pt-6 pb-4">
-                        <h2 className="text-sm font-semibold tracking-tight text-foreground">
+                        <h2 className="text-sm font-semibold tracking-tight text-zinc-950 dark:text-zinc-50">
                             {editingNcm ? 'Editar NCM e Alíquotas' : 'Novo Registro NCM'}
                         </h2>
-                        <p className="mt-1 text-xs text-muted-foreground">
+                        <p className="mt-1 text-xs text-zinc-500 dark:text-zinc-400">
                             {editingNcm ? `Ajustando código e alíquotas para ${editingNcm.ncm_code}` : 'Configure o código e as alíquotas padrão para um novo NCM.'}
                         </p>
                     </div>
 
-                    <div className="border-t border-border" />
+                    <div className="border-t border-zinc-200/80 dark:border-zinc-800/80" />
 
                     <div className="px-6 py-5 space-y-4">
                         <div className="grid grid-cols-2 gap-4">
                             <div>
-                                <label htmlFor={ncmCodeInputId} className="mb-1.5 block text-[10px] font-semibold uppercase tracking-[0.12em] text-muted-foreground">
+                                <label htmlFor={ncmCodeInputId} className="mb-1.5 block text-xs font-medium text-zinc-600 dark:text-zinc-400">
                                     Código NCM *
                                 </label>
                                 <Input
@@ -497,8 +487,8 @@ export default function TaxesManager() {
                                 />
                             </div>
                             <div>
-                                <label htmlFor={ncmDescInputId} className="mb-1.5 block text-[10px] font-semibold uppercase tracking-[0.12em] text-muted-foreground">
-                                    Descrição Curta
+                                <label htmlFor={ncmDescInputId} className="mb-1.5 block text-xs font-medium text-zinc-600 dark:text-zinc-400">
+                                    Descrição curta
                                 </label>
                                 <Input
                                     id={ncmDescInputId}
@@ -512,7 +502,7 @@ export default function TaxesManager() {
 
                         <div className="grid grid-cols-3 gap-3 pt-2">
                             <div>
-                                <label htmlFor={ncmIiInputId} className="mb-1.5 block text-[10px] font-semibold uppercase tracking-[0.12em] text-muted-foreground">
+                                <label htmlFor={ncmIiInputId} className="mb-1.5 block text-xs font-medium text-zinc-600 dark:text-zinc-400">
                                     II (%)
                                 </label>
                                 <Input 
@@ -526,7 +516,7 @@ export default function TaxesManager() {
                                 />
                             </div>
                             <div>
-                                <label htmlFor={ncmIpiInputId} className="mb-1.5 block text-[10px] font-semibold uppercase tracking-[0.12em] text-muted-foreground">
+                                <label htmlFor={ncmIpiInputId} className="mb-1.5 block text-xs font-medium text-zinc-600 dark:text-zinc-400">
                                     IPI (%)
                                 </label>
                                 <Input 
@@ -540,7 +530,7 @@ export default function TaxesManager() {
                                 />
                             </div>
                             <div>
-                                <label htmlFor={ncmPisInputId} className="mb-1.5 block text-[10px] font-semibold uppercase tracking-[0.12em] text-muted-foreground">
+                                <label htmlFor={ncmPisInputId} className="mb-1.5 block text-xs font-medium text-zinc-600 dark:text-zinc-400">
                                     PIS (%)
                                 </label>
                                 <Input 
@@ -554,7 +544,7 @@ export default function TaxesManager() {
                                 />
                             </div>
                             <div>
-                                <label htmlFor={ncmCofinsInputId} className="mb-1.5 block text-[10px] font-semibold uppercase tracking-[0.12em] text-muted-foreground">
+                                <label htmlFor={ncmCofinsInputId} className="mb-1.5 block text-xs font-medium text-zinc-600 dark:text-zinc-400">
                                     COFINS (%)
                                 </label>
                                 <Input 
@@ -568,7 +558,7 @@ export default function TaxesManager() {
                                 />
                             </div>
                             <div className="col-span-2">
-                                <label htmlFor={ncmIcmsInputId} className="mb-1.5 block text-[10px] font-semibold uppercase tracking-[0.12em] text-foreground">
+                                <label htmlFor={ncmIcmsInputId} className="mb-1.5 block text-xs font-medium text-zinc-950 dark:text-zinc-50">
                                     ICMS (%)
                                 </label>
                                 <Input 
@@ -578,16 +568,16 @@ export default function TaxesManager() {
                                     value={Number(formData.icms_rate) === 0 ? '' : formData.icms_rate} 
                                     placeholder="0"
                                     onChange={e => setFormData({ ...formData, icms_rate: e.target.value })} 
-                                    className="font-mono text-xs font-semibold"
+                                    className="font-mono text-xs font-medium"
                                 />
                             </div>
                         </div>
                     </div>
 
-                    <div className="border-t border-border px-6 py-4 flex items-center justify-end gap-2 bg-muted/10">
+                    <div className="border-t border-zinc-200/80 dark:border-zinc-800/80 px-6 py-4 flex items-center justify-end gap-2 bg-zinc-50/50 dark:bg-zinc-900/30">
                         <Button
                             type="button"
-                            variant="ghost"
+                            variant="outline"
                             size="sm"
                             onClick={() => setIsDialogOpen(false)}
                         >
@@ -600,12 +590,12 @@ export default function TaxesManager() {
                         >
                             {editingNcm ? (
                                 <>
-                                    <Save className="size-3.5 mr-1.5" />
+                                    <Save className="size-3.5" />
                                     Salvar Alterações
                                 </>
                             ) : (
                                 <>
-                                    <Plus className="size-3.5 mr-1.5" />
+                                    <Plus className="size-3.5" />
                                     Cadastrar NCM
                                 </>
                             )}
@@ -616,24 +606,24 @@ export default function TaxesManager() {
 
             {/* Modal: Exclusão de NCM */}
             <Dialog open={isDeleteDialogOpen} onOpenChange={setIsDeleteDialogOpen}>
-                <DialogContent className="w-full max-w-[400px] overflow-hidden gap-0 rounded-xl border-border bg-card p-0 shadow-xl">
+                <DialogContent className="w-full max-w-sm overflow-hidden gap-0 rounded-xl border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-[#131316] p-0 shadow-xl">
                     <DialogTitle className="sr-only">Confirmar Exclusão</DialogTitle>
                     <DialogDescription className="sr-only">Confirmar exclusão do NCM {ncmToDelete}</DialogDescription>
                     
                     <div className="px-6 pt-6 pb-4">
-                        <h2 className="text-sm font-semibold tracking-tight text-foreground">
+                        <h2 className="text-sm font-semibold tracking-tight text-zinc-950 dark:text-zinc-50">
                             Excluir NCM
                         </h2>
-                        <p className="mt-1.5 text-xs text-muted-foreground leading-relaxed">
-                            Tem certeza que deseja excluir o NCM <span className="font-mono font-semibold text-foreground">{ncmToDelete}</span>? 
+                        <p className="mt-1.5 text-xs text-zinc-500 dark:text-zinc-400 leading-relaxed">
+                            Tem certeza que deseja excluir o NCM <span className="font-mono font-medium text-zinc-950 dark:text-zinc-50">{ncmToDelete}</span>? 
                             Essa ação removerá os parâmetros fiscais padrão deste código.
                         </p>
                     </div>
 
-                    <div className="border-t border-border px-6 py-4 flex items-center justify-end gap-2 bg-muted/10">
+                    <div className="border-t border-zinc-200/80 dark:border-zinc-800/80 px-6 py-4 flex items-center justify-end gap-2 bg-zinc-50/50 dark:bg-zinc-900/30">
                         <Button
                             type="button"
-                            variant="ghost"
+                            variant="outline"
                             size="sm"
                             onClick={() => setIsDeleteDialogOpen(false)}
                         >
@@ -645,7 +635,7 @@ export default function TaxesManager() {
                             size="sm"
                             onClick={handleConfirmDelete}
                         >
-                            <Trash2 className="size-3.5 mr-1.5" />
+                            <Trash2 className="size-3.5" />
                             Excluir Registro
                         </Button>
                     </div>

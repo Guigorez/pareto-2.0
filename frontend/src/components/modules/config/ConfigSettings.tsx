@@ -2,8 +2,9 @@
 import { useTranslation } from '@/hooks/use-translation';
 
 import { useState, useEffect } from 'react'
-import { Save, Loader2, Info, ChevronDown, Plus, Trash2, RefreshCw } from 'lucide-react'
+import { Save, Info, ChevronDown, Plus, Trash2, RefreshCw } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { Spinner } from '@/components/ui/spinner'
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
 import { Label } from '@/components/ui/label'
@@ -32,6 +33,29 @@ function createEmptyCommissionRule(): MarketplaceCommissionRule {
   }
 }
 
+const TIKTOK_DEFAULT_CONFIG: Record<string, string> = {
+  marketplace_TIKTOK_commission: "10",
+  marketplace_TIKTOK_freight: "6",
+  marketplace_TIKTOK_commission_rules: JSON.stringify([
+    {
+      id: "tiktok-up-to-50",
+      minPrice: null,
+      maxPrice: 50,
+      percent: 10,
+      fixedFee: 10,
+      pixSubsidyPercent: 0,
+    },
+    {
+      id: "tiktok-over-50",
+      minPrice: 50.01,
+      maxPrice: null,
+      percent: 6,
+      fixedFee: 6,
+      pixSubsidyPercent: 0,
+    },
+  ]),
+}
+
 export function ConfigSettings() {
   const { t } = useTranslation()
   const { data: configs, isLoading } = useAppConfigs()
@@ -43,16 +67,20 @@ export function ConfigSettings() {
   const [localConfigs, setLocalConfigs] = useState<Record<string, string>>({})
   const [expandedAdvancedMarketplaces, setExpandedAdvancedMarketplaces] = useState<Record<string, boolean>>({
     SHOPEE: true,
+    TIKTOK: true,
   })
   const [isRecalculating, setIsRecalculating] = useState(false)
 
-  const targetMarketplaces = ["SHOPEE", "MAGALU", "ML", "AMAZON", "SITE"]
+  const targetMarketplaces = ["SHOPEE", "MAGALU", "ML", "AMAZON", "SITE", "TIKTOK"]
 
   useEffect(() => {
     if (configs) {
       const configMap: Record<string, string> = {}
       configs.forEach(c => {
         configMap[c.key] = c.value
+      })
+      Object.entries(TIKTOK_DEFAULT_CONFIG).forEach(([key, value]) => {
+        if (configMap[key] === undefined) configMap[key] = value
       })
       setLocalConfigs(configMap)
     }
@@ -207,7 +235,7 @@ export function ConfigSettings() {
   if (isLoading) {
     return (
       <div className="flex items-center justify-center p-12">
-        <Loader2 className="h-8 w-8 animate-spin text-slate-400 dark:text-white/40" />
+        <Spinner size="lg" variant="muted" />
       </div>
     )
   }
@@ -225,7 +253,7 @@ export function ConfigSettings() {
 
   return (
     <div className="grid gap-6 md:grid-cols-2">
-      <Card className="rounded-xl border border-border bg-card">
+      <Card className="rounded-xl border border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-[#131316] shadow-xs">
         <CardHeader className="pb-4">
           <div className="flex items-center justify-between">
             <CardTitle className="text-sm font-semibold text-foreground">{t('settingsModules.config.globalConfigs')}</CardTitle>
@@ -244,7 +272,7 @@ export function ConfigSettings() {
         </CardHeader>
         <CardContent className="pt-0 space-y-4">
           {isAutoCalculate && (
-            <div className="flex items-center justify-between p-3 rounded-lg bg-muted/20 border border-border">
+            <div className="flex items-center justify-between p-3 rounded-lg bg-zinc-50/70 dark:bg-[#18181b] border border-zinc-200/80 dark:border-zinc-800/80">
               <div className="space-y-0.5">
                 <p className="text-xs font-semibold text-foreground">{t('settingsModules.config.weightedAvgActive')}</p>
                 <p className="text-[11px] text-muted-foreground">{t('settingsModules.config.autoUpdateDesc')}</p>
@@ -252,11 +280,11 @@ export function ConfigSettings() {
               <Button 
                 size="sm" 
                 variant="outline" 
-                className="h-8 text-xs border-border"
+                className="h-8 text-xs gap-1.5"
                 onClick={handleRecalculate}
                 disabled={isRecalculating}
               >
-                {isRecalculating ? <Loader2 className="h-3.5 w-3.5 animate-spin mr-1.5" /> : <RefreshCw className="h-3.5 w-3.5 mr-1.5" />}
+                {isRecalculating ? <Spinner size="sm" variant="current" /> : <RefreshCw className="h-3.5 w-3.5" />}
                 {t('settingsModules.config.recalculateNow')}
               </Button>
             </div>
@@ -304,7 +332,7 @@ export function ConfigSettings() {
         </CardContent>
       </Card>
 
-      <Card className="rounded-xl border border-border bg-card">
+      <Card className="rounded-xl border border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-[#131316] shadow-xs">
         <CardHeader className="pb-4">
           <CardTitle className="text-sm font-semibold text-foreground">{t('settingsModules.config.marketplaceRates')}</CardTitle>
           <CardDescription className="text-xs text-muted-foreground mt-0.5">
@@ -316,17 +344,17 @@ export function ConfigSettings() {
             const comKey = `marketplace_${mkt}_commission`
             const frKey = `marketplace_${mkt}_freight`
             const rules = getMarketplaceRules(mkt)
-            const hasAdvancedRules = mkt === 'SHOPEE'
+            const hasAdvancedRules = mkt === 'SHOPEE' || mkt === 'TIKTOK'
             const isExpanded = expandedAdvancedMarketplaces[mkt] ?? false
 
             return (
-              <div key={mkt} className="space-y-3 rounded-lg border border-border bg-muted/10 p-3.5">
+              <div key={mkt} className="space-y-3 rounded-lg border border-zinc-200/80 dark:border-zinc-800/80 bg-zinc-50/70 dark:bg-[#18181b] p-3.5">
                 <div className="flex items-center justify-between">
                   <span className="text-xs font-semibold text-foreground font-mono">{mkt}</span>
                   <Button
                     size="sm"
                     variant="outline"
-                    className="h-8 text-xs border-border"
+                    className="h-8 text-xs"
                     onClick={() => handleSaveMarketplace(mkt)}
                     disabled={updateConfigsBatch.isPending}
                   >
@@ -373,7 +401,7 @@ export function ConfigSettings() {
 
                 {hasAdvancedRules && (
                   <>
-                    <div className="overflow-hidden rounded-lg border border-border bg-card">
+                    <div className="overflow-hidden rounded-lg border border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-[#131316]">
                       <div
                         role="button"
                         tabIndex={0}
@@ -384,7 +412,7 @@ export function ConfigSettings() {
                             toggleAdvancedMarketplace(mkt)
                           }
                         }}
-                        className="flex w-full items-center justify-between px-3 py-2 text-left transition-colors hover:bg-muted/20 cursor-pointer outline-none"
+                        className="flex w-full items-center justify-between px-3 py-2 text-left transition-colors hover:bg-zinc-50 dark:hover:bg-zinc-900/40 cursor-pointer outline-none"
                       >
                         <div>
                           <p className="text-xs font-semibold text-foreground">{t('settingsModules.config.commissionsPlus')}</p>
@@ -397,7 +425,7 @@ export function ConfigSettings() {
                             type="button"
                             size="sm"
                             variant="outline"
-                            className="h-8 text-xs border-border"
+                            className="h-8 text-xs"
                             onClick={(e) => {
                               e.stopPropagation()
                               addMarketplaceRule(mkt)
@@ -411,24 +439,24 @@ export function ConfigSettings() {
                       </div>
 
                       {isExpanded && (
-                        <div className="space-y-3 border-t border-border bg-muted/10 p-3">
+                        <div className="space-y-3 border-t border-zinc-200/80 dark:border-zinc-800/80 bg-zinc-50/70 dark:bg-[#18181b] p-3">
                           {rules.length === 0 && (
-                            <div className="rounded-md border border-dashed border-border bg-card px-3 py-4 text-xs text-muted-foreground text-center">
+                            <div className="rounded-md border border-dashed border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-[#131316] px-3 py-4 text-xs text-muted-foreground text-center">
                               {t('settingsModules.config.noRules')}
                             </div>
                           )}
 
                           {rules.map((rule, index) => (
-                            <div key={rule.id} className="space-y-3 rounded-lg border border-border bg-card p-3">
+                            <div key={rule.id} className="space-y-3 rounded-lg border border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-[#131316] p-3">
                               <div className="flex items-center justify-between">
-                                <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground font-mono">
+                                <p className="text-xs font-medium text-muted-foreground font-mono tabular-nums">
                                   {t('settingsModules.config.rule', { index: index + 1 })}
                                 </p>
                                 <Button
                                   type="button"
                                   size="sm"
                                   variant="ghost"
-                                  className="h-8 w-8 p-0 text-muted-foreground hover:text-rose-600"
+                                  className="h-8 w-8 p-0 text-muted-foreground hover:text-rose-600 dark:hover:text-rose-400"
                                   onClick={() => removeMarketplaceRule(mkt, rule.id)}
                                 >
                                   <Trash2 className="h-3.5 w-3.5" />
@@ -512,7 +540,7 @@ export function ConfigSettings() {
         </CardContent>
       </Card>
 
-      <Card className="md:col-span-2 rounded-xl border border-border bg-card">
+      <Card className="md:col-span-2 rounded-xl border border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-[#131316] shadow-xs">
         <CardHeader className="pb-4">
           <div className="flex items-center justify-between">
             <div>
@@ -525,7 +553,7 @@ export function ConfigSettings() {
             </div>
             <Button
               size="sm"
-              className="h-8"
+              className="h-8 gap-1.5"
               onClick={() => {
                 handleSave('whatsapp_posting_template_transferencia');
                 handleSave('whatsapp_posting_template_pix');
@@ -533,7 +561,7 @@ export function ConfigSettings() {
               }}
               disabled={updateConfig.isPending}
             >
-              <Save className="h-3.5 w-3.5 mr-1.5" />
+              {updateConfig.isPending ? <Spinner size="sm" variant="current" /> : <Save className="h-3.5 w-3.5" />}
               Salvar Modelos
             </Button>
           </div>
@@ -574,7 +602,7 @@ export function ConfigSettings() {
                 />
               </TabsContent>
             </Tabs>
-            <div className="bg-muted/15 border border-border rounded-lg p-3.5">
+            <div className="bg-zinc-50/70 dark:bg-[#18181b] border border-zinc-200/80 dark:border-zinc-800/80 rounded-lg p-3.5">
               <p className="text-xs font-semibold text-foreground mb-2">{t('settingsModules.config.dictionary')}</p>
               <ul className="text-[11px] text-muted-foreground space-y-1.5 list-none mb-2 grid grid-cols-1 md:grid-cols-2 gap-x-4">
                 <li><code className="font-mono font-semibold text-foreground">{"{{title}}"}</code> - {t('settingsModules.config.dictTitle')}</li>
@@ -587,7 +615,7 @@ export function ConfigSettings() {
                 <li><code className="font-mono font-semibold text-foreground">{"{{bank}}"}</code>, <code className="font-mono font-semibold text-foreground">{"{{agency}}"}</code>, <code className="font-mono font-semibold text-foreground">{"{{account}}"}</code> - Banco, Agência e Conta</li>
                 <li><code className="font-mono font-semibold text-foreground">{"{{observation}}"}</code> - {t('settingsModules.config.dictObservation')}</li>
               </ul>
-              <p className="text-[11px] text-muted-foreground border-t border-border pt-2">{t('settingsModules.config.dictTip')}</p>
+              <p className="text-[11px] text-muted-foreground border-t border-zinc-200/80 dark:border-zinc-800/80 pt-2">{t('settingsModules.config.dictTip')}</p>
             </div>
           </div>
         </CardContent>

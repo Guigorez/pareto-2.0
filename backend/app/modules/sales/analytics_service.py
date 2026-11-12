@@ -4,7 +4,7 @@ import unicodedata
 from collections import OrderedDict, defaultdict
 from datetime import date, timedelta
 from threading import Lock
-from typing import Any, Dict, List, Optional, Tuple, Union
+from typing import Any, Dict, List, Optional, Sequence, Tuple, Union
 
 from sqlalchemy import and_, func, text
 from sqlmodel import Session, select
@@ -13,9 +13,12 @@ from app.modules.config.models import AppConfig
 from app.modules.sales.models import Sale, SaleItem
 from app.modules.sales.product_filters import is_excluded_product_name
 from app.modules.sales.schemas import (
+    ChannelComparisonItem,
     ElasticityPoint,
     ElasticityResponse,
     ElasticitySummary,
+    PeriodComparisonResponse,
+    ProductComparisonItem,
     ProductPerformance,
     ProductTrendItem,
     ProductTrendPoint,
@@ -535,7 +538,8 @@ class AnalyticsService:
                 
                 # We calculate the real total using the Sale's total_value distributed proportionally
                 revenue_ratio = (item_totals[idx] / items_revenue_sum) if items_revenue_sum > 0 else 0
-                total = getattr(sale, "total_value", 0.0) * revenue_ratio
+                base_total = getattr(sale, "_original_total_value", None) if getattr(sale, "_is_product_filtered", False) else getattr(sale, "total_value", 0.0)
+                total = base_total * revenue_ratio
                 
                 qty = float(item.get("quantity") or 0) if use_raw else float(item.quantity or 0)
                 item_real_commission = None if use_raw else getattr(item, "real_commission", None)
@@ -558,6 +562,7 @@ class AnalyticsService:
                 cost_price = inv_costs.get(code)
                 if cost_price is None:
                     cost_price = item_cost_fallback
+                cost_price = float(cost_price or 0.0)
                 total_cost = cost_price * qty
 
                 unit_price = total / qty if qty > 0 else 0.0
@@ -649,14 +654,20 @@ class AnalyticsService:
                 for channel_name in _product_channels:
                     ch_spent = ads_by_key.get(_primary_mat, {}).get(channel_name, 0.0)
                     active_members = group_channel_active_members[_primary_mat][channel_name]
-                    ads_total += ch_spent / max(active_members, 1)
+                    ch_ads = ch_spent / max(active_members, 1)
+                    ads_total += ch_ads
+                    if search_tokens:
+                        ch_clean = channel_name.replace(" ANIMO SHOP", "").strip()
+                        channel_totals[ch_clean]["ads_total"] += ch_ads
             else:
                 # No group: direct lookup by material_id/SKU
                 lookup_key = str(key)
-                ads_total = sum(
-                    ads_by_key.get(lookup_key, {}).get(channel_name, 0.0)
-                    for channel_name in _product_channels
-                )
+                for channel_name in _product_channels:
+                    ch_ads = ads_by_key.get(lookup_key, {}).get(channel_name, 0.0)
+                    ads_total += ch_ads
+                    if search_tokens:
+                        ch_clean = channel_name.replace(" ANIMO SHOP", "").strip()
+                        channel_totals[ch_clean]["ads_total"] += ch_ads
             
             # Real Margin calculation: CMV + deductions + real ads spend
             real_profit = revenue - cost - deductions - ads_total + tax_credit_total
@@ -686,12 +697,16 @@ class AnalyticsService:
         # Sort by Revenue Descending
         results.sort(key=lambda x: x["total_revenue"], reverse=True)
 
-        for (mat_id, ch_name), spent in ads_lookup.items():
-            ch_name_clean = ch_name.replace(" ANIMO SHOP", "").strip()
-            channel_totals[ch_name_clean]["ads_total"] += spent
+        if search_tokens:
+            total_ads = sum(r["_ads_total"] for r in results)
+        else:
+            for (mat_id, ch_name), spent in ads_lookup.items():
+                ch_name_clean = ch_name.replace(" ANIMO SHOP", "").strip()
+                channel_totals[ch_name_clean]["ads_total"] += spent
+            total_ads = sum(ads_lookup.values())
 
         total_revenue_overall = sum(r["total_revenue"] for r in results)
-        total_cost_overall = sum(r["_cost"] + r["_deductions"] - r["_tax_credit"] for r in results) + sum(ads_lookup.values())
+        total_cost_overall = sum(r["_cost"] + r["_deductions"] - r["_tax_credit"] for r in results) + total_ads
 
         AnalyticsService._set_cached(cache_key, (results[:top_n], float(total_revenue_overall), float(total_cost_overall), dict(channel_totals)))
         return [ProductPerformance(**p) for p in results[:top_n]], float(total_revenue_overall), float(total_cost_overall), dict(channel_totals)
@@ -699,7 +714,13 @@ class AnalyticsService:
 
     @staticmethod
     def get_product_channel_breakdown(
-        session: Session, sku: str, start_date: date, end_date: date, company_id: int
+        session: Session,
+        sku: str,
+        start_date: date,
+        end_date: date,
+        company_id: int,
+        channel: Optional[str] = None,
+        channels: Optional[Union[str, List[str]]] = None,
     ) -> List[dict]:
 
         configs = AnalyticsService._get_financial_configs(session, company_id)
@@ -751,6 +772,36 @@ class AnalyticsService:
         )
 
         sales = session.execute(query).scalars().all()
+
+        parsed_channels: List[str] = []
+        if channel and channel.strip():
+            parsed_channels.extend([c.strip() for c in channel.split(",") if c.strip()])
+        if channels:
+            if isinstance(channels, str):
+                parsed_channels.extend([c.strip() for c in channels.split(",") if c.strip()])
+            elif isinstance(channels, (list, tuple, set)):
+                for c in channels:
+                    if isinstance(c, str):
+                        parsed_channels.extend([sub_c.strip() for sub_c in c.split(",") if sub_c.strip()])
+        seen_ch = set()
+        deduped_ch = []
+        for c in parsed_channels:
+            norm = c.upper()
+            if norm and norm not in seen_ch:
+                seen_ch.add(norm)
+                deduped_ch.append(c)
+
+        active_channels = [
+            c for c in deduped_ch
+            if _normalize_search_text(c.replace(" ANIMO SHOP", "").strip()) not in ("todos", "all", "todos os canais")
+        ]
+
+        if active_channels:
+            norm_targets = [_normalize_search_text(c.replace(" ANIMO SHOP", "").strip()) for c in active_channels]
+            sales = [
+                s for s in sales
+                if any(nt in _normalize_search_text((s.channel or "").replace(" ANIMO SHOP", "").strip()) for nt in norm_targets)
+            ]
 
         # Bulk-fetch SaleItem rows for all sales
         sale_ids = [s.id for s in sales if s.id is not None]
@@ -1628,3 +1679,212 @@ class AnalyticsService:
             }
             for row in rows
         ]
+
+    @classmethod
+    def compare_periods(
+        cls,
+        session: Session,
+        company_id: int,
+        current_sales: Sequence[Sale],
+        previous_sales: Sequence[Sale],
+        current_top_products: List[Dict[str, Any]],
+        previous_top_products: List[Dict[str, Any]],
+        current_period_meta: Optional[Dict[str, Any]] = None,
+        previous_period_meta: Optional[Dict[str, Any]] = None,
+    ) -> PeriodComparisonResponse:
+        """
+        Reconciled period comparison for channels and products.
+        Correctly handles base zero (entradas/novos), churned items (saidas),
+        and guarantees mathematical reconciliation between individual deltas and totals.
+        """
+        current_rev = round(sum(s.total_value for s in current_sales), 2)
+        previous_rev = round(sum(s.total_value for s in previous_sales), 2)
+        total_revenue_delta = round(current_rev - previous_rev, 2)
+        total_revenue_growth_percent = (
+            round((current_rev - previous_rev) / previous_rev * 100, 2)
+            if previous_rev > 0
+            else None
+        )
+
+        # 1. Channels Comparison
+        curr_chan: Dict[str, Dict[str, Any]] = defaultdict(lambda: {"revenue": 0.0, "orders": 0})
+        for sale in current_sales:
+            ch_name = (sale.channel or "OUTROS").strip().upper()
+            curr_chan[ch_name]["revenue"] += sale.total_value
+            curr_chan[ch_name]["orders"] += 1
+
+        prev_chan: Dict[str, Dict[str, Any]] = defaultdict(lambda: {"revenue": 0.0, "orders": 0})
+        for sale in previous_sales:
+            ch_name = (sale.channel or "OUTROS").strip().upper()
+            prev_chan[ch_name]["revenue"] += sale.total_value
+            prev_chan[ch_name]["orders"] += 1
+
+        all_channels = sorted(set(curr_chan.keys()) | set(prev_chan.keys()))
+        channels_comparison: List[ChannelComparisonItem] = []
+        for ch in all_channels:
+            c_r = round(curr_chan[ch]["revenue"], 2)
+            p_r = round(prev_chan[ch]["revenue"], 2)
+            c_o = curr_chan[ch]["orders"]
+            p_o = prev_chan[ch]["orders"]
+            r_delta = round(c_r - p_r, 2)
+            o_delta = c_o - p_o
+            growth_pct = round((c_r - p_r) / p_r * 100, 2) if p_r > 0 else None
+            contrib_pct = (
+                round(r_delta / total_revenue_delta * 100, 2)
+                if total_revenue_delta != 0
+                else (100.0 if r_delta > 0 else 0.0)
+            )
+
+            if p_r == 0 and c_r > 0:
+                st = "entrada"
+                is_n = True
+                is_c = False
+            elif p_r > 0 and c_r == 0:
+                st = "saida"
+                is_n = False
+                is_c = True
+            elif c_r > p_r:
+                st = "crescimento"
+                is_n = False
+                is_c = False
+            elif c_r < p_r:
+                st = "queda"
+                is_n = False
+                is_c = False
+            else:
+                st = "estavel"
+                is_n = False
+                is_c = False
+
+            channels_comparison.append(
+                ChannelComparisonItem(
+                    channel=ch,
+                    current_revenue=c_r,
+                    previous_revenue=p_r,
+                    current_orders=c_o,
+                    previous_orders=p_o,
+                    revenue_delta=r_delta,
+                    orders_delta=o_delta,
+                    growth_percent=growth_pct,
+                    contribution_percent=contrib_pct,
+                    status=st,
+                    is_new=is_n,
+                    is_churned=is_c,
+                )
+            )
+
+        channels_comparison.sort(key=lambda x: (x.current_revenue, x.previous_revenue), reverse=True)
+
+        # 2. Products Comparison
+        curr_prod: Dict[str, Dict[str, Any]] = {}
+        for p in current_top_products:
+            sku = str(p.get("product_sku") or p.get("code") or p.get("sku") or "").strip().upper()
+            if sku:
+                curr_prod[sku] = {
+                    "name": p.get("product_name") or p.get("name") or sku,
+                    "revenue": float(p.get("total_revenue") or p.get("revenue") or 0.0),
+                    "volume": float(p.get("items_sold") or p.get("total_volume") or p.get("volume") or p.get("quantity") or 0.0),
+                }
+
+        prev_prod: Dict[str, Dict[str, Any]] = {}
+        for p in previous_top_products:
+            sku = str(p.get("product_sku") or p.get("code") or p.get("sku") or "").strip().upper()
+            if sku:
+                prev_prod[sku] = {
+                    "name": p.get("product_name") or p.get("name") or sku,
+                    "revenue": float(p.get("total_revenue") or p.get("revenue") or 0.0),
+                    "volume": float(p.get("items_sold") or p.get("total_volume") or p.get("volume") or p.get("quantity") or 0.0),
+                }
+
+        all_skus = set(curr_prod.keys()) | set(prev_prod.keys())
+        tot_curr_items_rev = sum(item["revenue"] for item in curr_prod.values())
+        tot_prev_items_rev = sum(item["revenue"] for item in prev_prod.values())
+        tot_items_rev_delta = round(tot_curr_items_rev - tot_prev_items_rev, 2)
+
+        products_comparison: List[ProductComparisonItem] = []
+        entries_count = 0
+        exits_count = 0
+
+        for sku in all_skus:
+            c_info = curr_prod.get(sku, {"name": "", "revenue": 0.0, "volume": 0.0})
+            p_info = prev_prod.get(sku, {"name": "", "revenue": 0.0, "volume": 0.0})
+            p_name = c_info["name"] or p_info["name"] or sku
+            c_r = round(c_info["revenue"], 2)
+            p_r = round(p_info["revenue"], 2)
+            c_v = round(c_info["volume"], 2)
+            p_v = round(p_info["volume"], 2)
+            r_delta = round(c_r - p_r, 2)
+            v_delta = round(c_v - p_v, 2)
+            growth_pct = round((c_r - p_r) / p_r * 100, 2) if p_r > 0 else None
+            contrib_pct = (
+                round(r_delta / tot_items_rev_delta * 100, 2)
+                if tot_items_rev_delta != 0
+                else (100.0 if r_delta > 0 else 0.0)
+            )
+
+            if p_r == 0 and c_r > 0:
+                st = "entrada"
+                is_n = True
+                is_c = False
+                entries_count += 1
+            elif p_r > 0 and c_r == 0:
+                st = "saida"
+                is_n = False
+                is_c = True
+                exits_count += 1
+            elif c_r > p_r:
+                st = "crescimento"
+                is_n = False
+                is_c = False
+            elif c_r < p_r:
+                st = "queda"
+                is_n = False
+                is_c = False
+            else:
+                st = "estavel"
+                is_n = False
+                is_c = False
+
+            products_comparison.append(
+                ProductComparisonItem(
+                    sku=sku,
+                    name=p_name,
+                    current_revenue=c_r,
+                    previous_revenue=p_r,
+                    current_volume=c_v,
+                    previous_volume=p_v,
+                    revenue_delta=r_delta,
+                    volume_delta=v_delta,
+                    growth_percent=growth_pct,
+                    contribution_percent=contrib_pct,
+                    status=st,
+                    is_new=is_n,
+                    is_churned=is_c,
+                )
+            )
+
+        products_comparison.sort(key=lambda x: abs(x.revenue_delta), reverse=True)
+
+        sum_chan_deltas = round(sum(ch.revenue_delta for ch in channels_comparison), 2)
+        sum_prod_deltas = round(sum(pr.revenue_delta for pr in products_comparison), 2)
+
+        reconciliation = {
+            "channels_reconciled": bool(abs(sum_chan_deltas - total_revenue_delta) < 0.05),
+            "products_items_reconciled": bool(abs(sum_prod_deltas - tot_items_rev_delta) < 0.05),
+            "total_revenue_delta": total_revenue_delta,
+            "sum_channel_deltas": sum_chan_deltas,
+            "sum_product_deltas": sum_prod_deltas,
+            "total_items_revenue_delta": tot_items_rev_delta,
+        }
+
+        return PeriodComparisonResponse(
+            current_period=current_period_meta or {"revenue": current_rev, "orders": len(current_sales)},
+            previous_period=previous_period_meta or {"revenue": previous_rev, "orders": len(previous_sales)},
+            total_revenue_delta=total_revenue_delta,
+            total_revenue_growth_percent=total_revenue_growth_percent,
+            products_comparison=products_comparison,
+            channels_comparison=channels_comparison,
+            reconciliation=reconciliation,
+            entries_count=entries_count,
+            exits_count=exits_count,
+        )

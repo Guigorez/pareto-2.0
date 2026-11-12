@@ -1,5 +1,6 @@
 'use client';
 
+import { Input } from "@/components/ui/input"
 import React, { useState } from 'react';
 import {
     Download,
@@ -13,7 +14,7 @@ import {
     REAL_OPERATION_CONTEXT,
 } from '../mock-data';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
-import { Button } from '@/components/ui/button';
+import { BareButton, Button } from "@/components/ui/button";
 import { cn } from '@/lib/utils';
 import { toast } from 'sonner';
 
@@ -49,7 +50,7 @@ export function VariationTimeline({
             <header className="px-4 py-3 border-b border-border/50 bg-background flex items-center justify-between">
                 <div className="flex items-center gap-2 min-w-0">
                     <span className="h-2 w-2 rounded-full bg-emerald-500 shrink-0" />
-                    <h3 className="text-xs font-bold text-foreground tracking-tight truncate">
+                    <h3 className="text-xs font-semibold text-foreground tracking-tight truncate">
                         Notas da Operação · {REAL_OPERATION_CONTEXT.name}
                     </h3>
                 </div>
@@ -151,7 +152,7 @@ export function VariationTimeline({
                                 {msg.reactions && msg.reactions.length > 0 && (
                                     <div className={cn("flex items-center gap-1 px-1", isMe && "justify-end")}>
                                         {msg.reactions.map((rx, idx) => (
-                                            <button
+                                            <BareButton
                                                 key={idx}
                                                 onClick={() => onReact(msg.id, rx.emoji)}
                                                 className={cn(
@@ -163,7 +164,7 @@ export function VariationTimeline({
                                             >
                                                 <span>{rx.emoji}</span>
                                                 <span>{rx.count}</span>
-                                            </button>
+                                            </BareButton>
                                         ))}
                                     </div>
                                 )}
@@ -175,8 +176,8 @@ export function VariationTimeline({
 
             {/* Bottom Input Box - Matching Reference Photo */}
             <div className="p-3.5 border-t border-border/50 bg-background">
-                <div className="relative rounded-2xl border border-border/80 focus-within:border-primary/60 focus-within:ring-2 focus-within:ring-primary/15 bg-card transition-all p-1.5">
-                    <input
+                <div className="card-surface-elevated relative rounded-2xl border border-border/80 focus-within:border-primary/60 focus-within:ring-2 focus-within:ring-primary/15 bg-card transition-all p-1.5">
+                    <Input
                         type="text"
                         value={inputText}
                         onChange={(e) => setInputText(e.target.value)}
@@ -186,14 +187,14 @@ export function VariationTimeline({
                     />
 
                     <div className="flex items-center justify-between px-2 pt-1 border-t border-border/30">
-                        <button
+                        <BareButton
                             type="button"
                             onClick={() => toast.info('Anexar fatura ou documento')}
                             className="p-1 rounded-md text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
                             title="Anexar arquivo"
                         >
                             <Paperclip className="h-3.5 w-3.5" />
-                        </button>
+                        </BareButton>
 
                         <Button
                             size="sm"

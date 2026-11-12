@@ -1,8 +1,10 @@
 'use client'
 
 import React, { useMemo } from 'react'
-import { AlertTriangle, Ship, PackageX } from 'lucide-react'
+import { Ship, PackageX } from 'lucide-react'
 import { useInventory } from '@/hooks/use-inventory'
+import { StatusDot } from '@/components/ui/status-dot'
+import { Badge } from '@/components/ui/badge'
 import { WidgetShell } from '../WidgetShell'
 import { WidgetSkeleton } from '../WidgetSkeleton'
 import { WidgetErrorCard } from '../WidgetErrorCard'
@@ -59,10 +61,11 @@ export function PurchasesWidget({
                     {/* Header Alert summary */}
                     <div className="flex items-center justify-between">
                         <div className="flex items-center gap-2">
-                            <span
-                                className={`flex h-2 w-2 rounded-full ${
-                                    ruptureCount > 0 ? 'bg-rose-500 animate-pulse' : 'bg-emerald-500'
-                                }`}
+                            <StatusDot
+                                variant={ruptureCount > 0 ? 'critical' : 'online'}
+                                size="sm"
+                                ping={false}
+                                pulse={false}
                             />
                             <span className="text-xs font-semibold text-foreground">
                                 {ruptureCount > 0
@@ -71,7 +74,7 @@ export function PurchasesWidget({
                             </span>
                         </div>
 
-                        <span className="text-[10px] font-mono text-muted-foreground">
+                        <span className="text-[10px] font-mono tabular-nums text-muted-foreground">
                             Amostra: {inventoryData?.length ?? 0} SKUs
                         </span>
                     </div>
@@ -82,7 +85,7 @@ export function PurchasesWidget({
                             {stockAlerts.slice(0, 3).map((item, idx) => (
                                 <div
                                     key={item.material_id ?? idx}
-                                    className="flex items-center justify-between p-2.5 rounded-lg border border-rose-200/60 dark:border-rose-900/40 bg-rose-50/30 dark:bg-rose-950/20 text-xs"
+                                    className="flex items-center justify-between p-2.5 rounded-xl border border-rose-500/20 bg-rose-500/5 text-xs"
                                 >
                                     <div className="flex flex-col min-w-0 pr-2">
                                         <span className="font-medium text-foreground truncate">
@@ -95,20 +98,20 @@ export function PurchasesWidget({
                                         )}
                                     </div>
                                     <div className="flex items-center gap-1.5 shrink-0">
-                                        <span className="text-[10px] font-mono font-bold px-1.5 py-0.5 rounded bg-rose-100 dark:bg-rose-900/60 text-rose-700 dark:text-rose-300">
+                                        <Badge variant="danger" size="xs" className="font-mono">
                                             Estoque: 0
-                                        </span>
+                                        </Badge>
                                     </div>
                                 </div>
                             ))}
                             {ruptureCount > 3 && (
-                                <p className="text-[11px] text-muted-foreground text-center pt-0.5">
+                                <p className="text-[11px] text-muted-foreground text-center pt-0.5 font-mono tabular-nums">
                                     + {ruptureCount - 3} outros itens demandam recompra urgente
                                 </p>
                             )}
                         </div>
                     ) : (
-                        <div className="p-4 rounded-lg border border-dashed border-border flex flex-col items-center justify-center text-center">
+                        <div className="p-4 rounded-xl border border-dashed border-zinc-200/80 dark:border-zinc-800/80 flex flex-col items-center justify-center text-center">
                             <PackageX className="h-6 w-6 text-muted-foreground/40 mb-1" />
                             <p className="text-xs text-muted-foreground">
                                 Todos os produtos consultados possuem saldo de estoque regular.
@@ -117,7 +120,7 @@ export function PurchasesWidget({
                     )}
 
                     {/* Active Maritime Shipments / Imports Box */}
-                    <div className="flex items-center justify-between p-2.5 rounded-lg border border-border/80 bg-muted/20 text-xs">
+                    <div className="card-surface-elevated flex items-center justify-between p-2.5 rounded-xl border border-zinc-200/80 dark:border-zinc-800/80 bg-zinc-50/70 dark:bg-[#18181b] text-xs">
                         <div className="flex items-center gap-2">
                             <Ship className="h-4 w-4 text-amber-500" />
                             <span className="text-muted-foreground">Contêineres e COMEX:</span>

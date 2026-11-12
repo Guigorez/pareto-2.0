@@ -3,7 +3,7 @@
 import { useState } from "react"
 import { Plus, Tag, Trash2 } from "lucide-react"
 
-import { Button } from "@/components/ui/button"
+import { BareButton, Button } from "@/components/ui/button"
 import {
   Dialog,
   DialogContent,
@@ -46,7 +46,7 @@ export function TagManagerDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-md bg-card border-border p-4 sm:p-6 gap-4">
+      <DialogContent className="sm:max-w-md bg-white dark:bg-[#131316] border-zinc-200/80 dark:border-zinc-800/80 p-4 sm:p-6 gap-4">
         <DialogHeader className="pr-8">
           <DialogTitle className="flex items-center gap-2 text-sm font-semibold">
             <Tag className="size-4 text-primary" />
@@ -58,7 +58,7 @@ export function TagManagerDialog({
         </DialogHeader>
 
         {/* Formulário de Criação */}
-        <form onSubmit={handleCreate} className="space-y-3 rounded-lg border border-border bg-muted/20 p-4">
+        <form onSubmit={handleCreate} className="space-y-3 rounded-xl border border-zinc-200/80 dark:border-zinc-800/80 bg-zinc-50/70 dark:bg-[#18181b] p-4">
           <div className="space-y-1.5">
             <Label htmlFor="tag-name" className="text-xs">
               Nova etiqueta
@@ -69,7 +69,7 @@ export function TagManagerDialog({
                 value={newTagName}
                 onChange={(e) => setNewTagName(e.target.value)}
                 placeholder="Ex: Troca Imediata, Defeito de Lote..."
-                className="h-8 text-xs bg-card"
+                className="h-8 text-xs bg-white dark:bg-[#131316]"
               />
               <Button type="submit" size="sm" className="gap-1">
                 <Plus className="size-3.5" /> Adicionar
@@ -82,16 +82,16 @@ export function TagManagerDialog({
             <span className="text-[11px] text-muted-foreground">Cor da etiqueta:</span>
             <div className="flex flex-wrap items-center gap-2 pt-1">
               {DEFAULT_TAG_PALETTE.map((color) => (
-                <button
+                <BareButton
                   key={color}
                   type="button"
                   onClick={() => setSelectedColor(color)}
                   aria-pressed={selectedColor === color}
                   className={cn(
-                    "size-5 rounded-full border-2 transition-transform cursor-pointer",
+                    "size-5 rounded-full transition-transform cursor-pointer",
                     selectedColor === color
-                      ? "scale-125 border-foreground ring-2 ring-primary/20"
-                      : "border-transparent hover:scale-110",
+                      ? "scale-125 ring-2 ring-offset-2 ring-foreground ring-offset-zinc-50 dark:ring-offset-[#18181b]"
+                      : "hover:scale-110",
                   )}
                   style={{ backgroundColor: color }}
                   aria-label={`Selecionar cor ${color}`}
@@ -111,7 +111,7 @@ export function TagManagerDialog({
               tags.map((tag) => (
                 <div
                   key={tag.name}
-                  className="flex items-center justify-between rounded-lg border border-border bg-card px-2.5 py-1.5 text-xs"
+                  className="flex items-center justify-between rounded-lg border border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-[#131316] px-2.5 py-1.5 text-xs"
                 >
                   <div className="flex min-w-0 items-center">
                     <TagBadge color={tag.color} className="max-w-[240px] truncate">

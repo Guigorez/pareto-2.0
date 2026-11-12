@@ -1,5 +1,6 @@
 "use client"
 
+import { TableCell } from "@/components/ui/table"
 import * as React from "react"
 import {
   ChevronDownIcon,
@@ -177,11 +178,11 @@ function Calendar({
         DayButton: CalendarDayButton,
         WeekNumber: ({ children, ...props }) => {
           return (
-            <td {...props}>
+            <TableCell {...props}>
               <div className="flex size-(--cell-size) items-center justify-center text-center">
                 {children}
               </div>
-            </td>
+            </TableCell>
           )
         },
         ...components,

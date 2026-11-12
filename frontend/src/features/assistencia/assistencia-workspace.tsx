@@ -8,17 +8,13 @@ import {
   FilterX,
   Kanban,
   LayoutList,
-  Loader2,
-  Package,
-  Plus,
-  Search,
   Table2,
-  Wrench,
 } from "lucide-react"
 
 import { PageShell } from "@/components/layout/page"
 import { Button } from "@/components/ui/button"
-import { Input } from "@/components/ui/input"
+import { SearchInput } from "@/components/ui/search-input"
+import { Spinner } from "@/components/ui/spinner"
 import { TagBadge } from "@/components/ui/tag-badge"
 import {
   Select,
@@ -230,20 +226,18 @@ export default function AssistenciaWorkspace() {
       />
 
       {/* ── 2. Toolbar de Filtros, Busca e Seletor de Visualização (Padrão Pareto 2.0) ── */}
-      <div data-slot="table-toolbar" className="flex flex-col gap-3 rounded-lg border border-border bg-card p-4 md:flex-row md:flex-wrap md:items-center md:justify-between md:p-4">
+      <div data-slot="table-toolbar" className="card-surface-elevated flex flex-col gap-3 rounded-xl border border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-[#131316] shadow-xs p-3.5 md:flex-row md:flex-wrap md:items-center md:justify-between md:p-4">
         <div className="flex min-w-0 flex-1 flex-col gap-2.5 md:flex-row md:flex-wrap md:items-center">
           {/* Busca textual */}
-          <div className="relative w-full md:w-72">
-            <Search className="pointer-events-none absolute left-3 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground/60" />
-            <Input
-              size="sm"
-              value={filters.search}
-              onChange={(e) => updateFilter("search", e.target.value)}
-              placeholder="Buscar SKU, produto, cliente, pedido..."
-              aria-label="Buscar atendimento"
-              className="w-full h-8 rounded-md border border-border bg-card pl-9 text-xs text-foreground outline-none transition-colors focus:border-ring focus:ring-1 focus:ring-ring/30 placeholder:text-muted-foreground/50"
-            />
-          </div>
+          <SearchInput
+            size="sm"
+            value={filters.search}
+            onChange={(e) => updateFilter("search", e.target.value)}
+            onClear={() => updateFilter("search", "")}
+            placeholder="Buscar SKU, produto, cliente, pedido..."
+            aria-label="Buscar atendimento"
+            className="w-full md:w-72"
+          />
 
           {/* Filtro de Etapa (Desktop) */}
           <div className="hidden md:block">
@@ -251,7 +245,7 @@ export default function AssistenciaWorkspace() {
               value={filters.status}
               onValueChange={(val) => updateFilter("status", val as AssistenciaFilters["status"])}
             >
-              <SelectTrigger size="sm" className="w-38 h-8 rounded-md border border-border bg-card px-3 text-xs text-foreground">
+              <SelectTrigger size="sm" className="w-38 h-8 rounded-md border border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-[#131316] px-3 text-xs text-foreground">
                 <SelectValue placeholder="Todas as etapas">
                   {filters.status === "all" ? (
                     "Todas as etapas"
@@ -290,7 +284,7 @@ export default function AssistenciaWorkspace() {
               value={filters.technician}
               onValueChange={(val) => updateFilter("technician", val)}
             >
-              <SelectTrigger size="sm" className="w-38 h-8 rounded-md border border-border bg-card px-3 text-xs text-foreground">
+              <SelectTrigger size="sm" className="w-38 h-8 rounded-md border border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-[#131316] px-3 text-xs text-foreground">
                 <SelectValue placeholder="Técnico">
                   {filters.technician === "all" ? "Todos os técnicos" : filters.technician}
                 </SelectValue>
@@ -312,7 +306,7 @@ export default function AssistenciaWorkspace() {
               value={filters.tag}
               onValueChange={(val) => updateFilter("tag", val)}
             >
-              <SelectTrigger size="sm" className="w-36 h-8 rounded-md border border-border bg-card px-3 text-xs text-foreground">
+              <SelectTrigger size="sm" className="w-36 h-8 rounded-md border border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-[#131316] px-3 text-xs text-foreground">
                 <SelectValue placeholder="Etiquetas">
                   {filters.tag === "all" ? "Todas etiquetas" : filters.tag}
                 </SelectValue>
@@ -402,8 +396,8 @@ export default function AssistenciaWorkspace() {
 
       {/* ── 3. Área de Visualização Ativa ── */}
       {isLoading ? (
-        <div className="flex flex-col items-center justify-center rounded-xl border border-border bg-card p-16 text-center">
-          <Loader2 className="size-8 text-primary animate-spin mb-3" />
+        <div className="card-surface-elevated flex flex-col items-center justify-center rounded-xl border border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-[#131316] shadow-xs p-16 text-center">
+          <Spinner size="lg" variant="primary" className="mb-3" />
           <p className="text-xs font-medium text-foreground">Carregando atendimentos de assistência...</p>
           <p className="text-[11px] text-muted-foreground mt-1">Sincronizando com o banco de dados</p>
         </div>
@@ -456,9 +450,9 @@ export default function AssistenciaWorkspace() {
 
       {/* ── 6. Sheet de Filtros Mobile ── */}
       <Sheet open={mobileFiltersOpen} onOpenChange={setMobileFiltersOpen}>
-        <SheetContent side="bottom" className="max-h-[88dvh] rounded-t-xl border-t border-border bg-card p-4 gap-4">
+        <SheetContent side="bottom" className="max-h-[88dvh] rounded-t-xl border-t border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-[#131316] p-4 gap-4">
           <SheetHeader className="p-0 pr-11 text-left">
-            <SheetTitle className="text-base font-bold">Filtrar Atendimentos</SheetTitle>
+            <SheetTitle className="text-base font-semibold">Filtrar Atendimentos</SheetTitle>
           </SheetHeader>
 
           <div className="space-y-3">

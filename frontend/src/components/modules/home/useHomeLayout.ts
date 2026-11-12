@@ -2,7 +2,9 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { arrayMove } from '@dnd-kit/sortable'
+import { useQuery } from '@tanstack/react-query'
 import api from '@/services/api'
+import { useUserContext } from '@/context/UserContext'
 import { toast } from 'sonner'
 import {
     cloneDefaultLayout,
@@ -129,6 +131,7 @@ export function serializeLayoutPreference(widgets: WidgetConfig[]): string {
 }
 
 export function useHomeLayout() {
+    const { activeCompanySlug, currentUser } = useUserContext()
     const [layout, setLayout] = useState<WidgetConfig[]>(() => {
         if (typeof window !== 'undefined') {
             const raw = localStorage.getItem(STORAGE_KEY)
@@ -140,7 +143,6 @@ export function useHomeLayout() {
 
     const [preset, setPreset] = useState<string>('default')
     const [isSyncing, setIsSyncing] = useState<boolean>(false)
-    const isInitialMount = useRef(true)
 
     // Check if layout differs from default
     const isCustomized = useMemo(() => {
@@ -160,37 +162,37 @@ export function useHomeLayout() {
         return false
     }, [layout])
 
-    // Load backend preferences on mount
+    // Keep initial preferences in the query cache so the entrance can wait for
+    // the remote layout and any widgets it mounts, as well as widget data.
+    const preferences = useQuery({
+        queryKey: ['home_preferences', activeCompanySlug, currentUser?.id],
+        queryFn: async () => {
+            const { data } = await api.get<HomePreferencesResponse>('/home/preferences')
+            return data
+        },
+        retry: false,
+        staleTime: 0,
+    })
+
     useEffect(() => {
-        let active = true
+        const data = preferences.data
+        if (!data || !Array.isArray(data.widgets) || data.widgets.length === 0) return
 
-        const fetchRemotePreferences = async () => {
-            try {
-                const { data } = await api.get<HomePreferencesResponse>('/home/preferences')
-                if (!active || !data) return
+        setPreset(data.preset || 'custom')
 
-                if (Array.isArray(data.widgets) && data.widgets.length > 0) {
-                    setPreset(data.preset || 'custom')
-
-                    // If local storage was empty or fallback was used, adopt remote configuration
-                    const localRaw = typeof window !== 'undefined' ? localStorage.getItem(STORAGE_KEY) : null
-                    if (!localRaw) {
-                        setLayout(data.widgets)
-                        localStorage.setItem(STORAGE_KEY, serializeLayoutPreference(data.widgets))
-                    }
-                }
-            } catch (err) {
-                // Silently fallback to local storage / default preset
-                console.debug('[useHomeLayout] Could not fetch remote preferences, using local.', err)
-            }
+        // Preserve the existing local preference precedence.
+        const localRaw = typeof window !== 'undefined' ? localStorage.getItem(STORAGE_KEY) : null
+        if (!localRaw) {
+            setLayout(data.widgets)
+            localStorage.setItem(STORAGE_KEY, serializeLayoutPreference(data.widgets))
         }
+    }, [preferences.data])
 
-        void fetchRemotePreferences()
-
-        return () => {
-            active = false
+    useEffect(() => {
+        if (preferences.error) {
+            console.debug('[useHomeLayout] Could not fetch remote preferences, using local.', preferences.error)
         }
-    }, [])
+    }, [preferences.error])
 
     // Sync changes to backend (debounced)
     const syncTimeoutRef = useRef<NodeJS.Timeout | null>(null)

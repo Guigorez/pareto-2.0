@@ -28,6 +28,7 @@ interface KpiCardProps {
     icon?: React.ReactNode
     isLoading?: boolean
     isUpdating?: boolean
+    density?: "standard" | "compact"
     className?: string
     onClick?: () => void
 }
@@ -112,6 +113,7 @@ export function KpiCard({
     icon,
     isLoading = false,
     isUpdating = false,
+    density = "standard",
     className,
     onClick,
 }: KpiCardProps) {
@@ -177,7 +179,7 @@ export function KpiCard({
                 <Badge variant={variant} size="xs" className="gap-1 font-semibold">
                     <IconComp className="size-3" />
                     <span>{trend.value}</span>
-                    {trend.label && <span className="text-[9px] opacity-75">{trend.label}</span>}
+                    {trend.label && <span className="text-[10px] font-normal opacity-80">{trend.label}</span>}
                 </Badge>
             )
         }
@@ -189,16 +191,17 @@ export function KpiCard({
             <div
                 data-slot="kpi-card"
                 className={cn(
-                    "min-w-0 flex flex-col justify-between bg-card border border-border rounded-lg overflow-hidden",
+                    "min-w-0 flex flex-col justify-between space-y-2",
+                    density === "compact" ? "p-3.5 sm:p-4" : "p-4 sm:p-5",
                     className
                 )}
             >
-                <div className="px-3 py-2 sm:px-4 sm:py-2.5 bg-muted/20 border-b border-border flex items-center justify-between gap-1 shrink-0">
+                <div className="flex items-center justify-between gap-1 shrink-0">
                     <Skeleton className="h-3.5 w-24 rounded" />
                     <Skeleton className="h-4 w-12 rounded-full" />
                 </div>
-                <div className="p-3 sm:p-4 flex-1 flex flex-col justify-between space-y-2">
-                    <Skeleton className="h-7 w-32 rounded" />
+                <div className="flex-1 flex flex-col justify-between space-y-2 mt-2">
+                    <Skeleton className="h-8 w-32 rounded" />
                     <Skeleton className="h-3 w-40 rounded" />
                 </div>
             </div>
@@ -210,9 +213,10 @@ export function KpiCard({
             data-slot="kpi-card"
             onClick={onClick}
             className={cn(
-                "min-w-0 flex flex-col justify-between bg-card border border-border rounded-lg overflow-hidden relative transition-colors duration-200",
-                isUpdating && "border-primary/30 shadow-xs",
-                onClick && "cursor-pointer hover:border-primary/40 active:scale-[0.99] transition-all duration-150 select-none",
+                "min-w-0 flex flex-col justify-between relative transition-colors duration-200",
+                density === "compact" ? "p-3.5 sm:p-4" : "p-4 sm:p-5",
+                isUpdating && "opacity-80",
+                onClick && "cursor-pointer hover:bg-zinc-50/50 dark:hover:bg-zinc-900/30 rounded-lg active:scale-[0.99] transition-all duration-150 select-none",
                 className
             )}
         >
@@ -221,10 +225,10 @@ export function KpiCard({
                     <div className="w-full h-full bg-gradient-to-r from-transparent via-primary to-transparent animate-shimmer" />
                 </div>
             )}
-            <div className="px-3 py-2 sm:px-4 sm:py-2.5 bg-muted/20 border-b border-border flex items-start justify-between gap-1 shrink-0">
+            <div className="flex items-center justify-between gap-1.5 shrink-0 mb-1">
                 <div className="flex items-center gap-1.5 min-w-0">
-                    {icon && <span className="text-muted-foreground size-3.5 shrink-0 flex items-center justify-center">{icon}</span>}
-                    <span className="text-[11px] sm:text-xs leading-tight font-medium text-muted-foreground truncate">
+                    {icon && <span className="text-zinc-400 dark:text-zinc-500 size-3.5 shrink-0 flex items-center justify-center">{icon}</span>}
+                    <span className="text-xs font-medium text-zinc-500 dark:text-zinc-400 truncate">
                         {title}
                     </span>
                     {isUpdating && (
@@ -234,12 +238,18 @@ export function KpiCard({
                 {renderedBadge && <div className="flex shrink-0 items-center">{renderedBadge}</div>}
             </div>
 
-            <div className={cn("p-3 sm:p-4 flex-1 flex flex-col justify-between transition-opacity duration-200", isUpdating && "opacity-60")}>
-                <div className="text-lg sm:text-2xl font-bold tracking-tight text-foreground font-display tabular-nums break-words">
+            <div className={cn("flex-1 flex flex-col justify-between transition-opacity duration-200 mt-1", isUpdating && "opacity-60")}>
+                <div className={cn(
+                    "font-semibold tabular-nums tracking-tight text-zinc-950 dark:text-zinc-50 break-words",
+                    density === "compact" ? "text-2xl font-sans" : "text-2xl sm:text-3xl font-mono",
+                )}>
                     {displayValue}
                 </div>
                 {subtitle && (
-                    <p className="text-[11px] text-muted-foreground mt-1.5 font-mono">
+                    <p className={cn(
+                        "text-[11px] text-zinc-500 dark:text-zinc-400 mt-1.5",
+                        density === "compact" ? "font-sans" : "font-mono",
+                    )}>
                         {subtitle}
                     </p>
                 )}
@@ -258,14 +268,17 @@ export function KpiGrid({ children, className, cols = 4 }: KpiGridProps) {
     const gridColsClass = 
         cols === 2 ? "grid-cols-1 sm:grid-cols-2" :
         cols === 3 ? "grid-cols-1 sm:grid-cols-2 lg:grid-cols-3" :
-        "grid-cols-2 sm:grid-cols-2 lg:grid-cols-4"
+        "grid-cols-2 lg:grid-cols-4"
 
     return (
-        <div data-slot="kpi-grid" className={cn(
-            "grid gap-2 sm:gap-3.5 w-full items-stretch mb-5 sm:mb-6",
-            gridColsClass,
-            className
-        )}>
+        <div
+            data-slot="kpi-grid"
+            className={cn(
+                "card-surface-elevated grid divide-y divide-zinc-200/80 rounded-xl border border-zinc-200/80 bg-white shadow-xs dark:divide-zinc-800/80 dark:border-zinc-800/80 dark:bg-[#131316] md:divide-x md:divide-y-0 w-full items-stretch mb-5 sm:mb-6",
+                gridColsClass,
+                className
+            )}
+        >
             {children}
         </div>
     )
