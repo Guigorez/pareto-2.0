@@ -105,7 +105,7 @@ jobs:
                   --memory "0.5Gi" \
                   --replica-timeout 180 \
                   --replica-retry-limit 1 \
-                  --env-vars "CRON_SECRET=secretref:cron-secret" "TARGET_URL=$TARGET_URL" >/dev/null
+                  --set-env-vars "CRON_SECRET=secretref:cron-secret" "TARGET_URL=$TARGET_URL" >/dev/null
               else
                 echo "Creating scheduled job: $JOB_NAME ($CRON_EXPR)"
                 az containerapp job create \
