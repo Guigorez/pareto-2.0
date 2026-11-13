@@ -32,7 +32,6 @@ async def _session(*tables, include_user: bool = False):
                     "emailVerified" BOOLEAN,
                     "createdAt" DATETIME,
                     "updatedAt" DATETIME,
-                    role_id INTEGER,
                     image TEXT,
                     nickname TEXT
                 )

@@ -79,11 +79,6 @@ def require_capability_sync(
         raise HTTPException(status_code=401, detail="Identidade do usuário não fornecida.")
 
     role_name = str(user.get("role") or "").strip().lower()
-    if not role_name and user.get("role_id"):
-        from app.modules.auth.models import Role
-
-        role = session.get(Role, user["role_id"])
-        role_name = str(role.name if role else "").strip().lower()
     if user.get("is_superuser"):
         return {"id": actor_id, "role": role_name or "admin"}
 

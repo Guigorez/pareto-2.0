@@ -20,24 +20,9 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from sqlmodel import SQLModel
 
-from app.modules.auth.models import *
-from app.modules.config.models import *
-from app.modules.finance.models import *
-from app.modules.finance.marketplace.models import *
-from app.modules.inventory.models import *
-from app.modules.forecasting.models import *
-from app.modules.purchase.models import *
-from app.modules.refunds.models import *
-from app.modules.sales.models import *
-from app.modules.tasks.models import *
-from app.modules.tasks.focus_models import *
-from app.modules.tasks.workflow_models import *
-from app.modules.organization.models import *
-from app.modules.audit.models import *
-from app.modules.mercado_livre.models import *
-from app.modules.rma.models import *
-from app.modules.home.models import *
-from app.core.company import Company, UserCompany
+from app.core.database import register_sqlmodel_metadata
+
+register_sqlmodel_metadata()
 
 target_metadata = SQLModel.metadata
 
@@ -62,7 +47,7 @@ def get_sync_url():
     return url
 
 def include_object(object, name, type_, reflected, compare_to):
-    if type_ == "table" and name in ("user", "session", "account", "verification"):
+    if type_ == "table" and name in ("user", "account"):
         return False
     return True
 

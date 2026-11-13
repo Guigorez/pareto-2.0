@@ -95,7 +95,7 @@ class TaskFocusPlan(SQLModel, table=True):
     id: Optional[int] = Field(default=None, primary_key=True)
     company_id: int = Field(foreign_key="companies.id", index=True)
     task_id: int = Field(
-        sa_column=Column(Integer, ForeignKey("tasks.id", ondelete="CASCADE"), index=True, nullable=False)
+        sa_column=Column(Integer, ForeignKey("tasks.id", ondelete="CASCADE"), nullable=False)
     )
     objective: str = Field(sa_column=Column(Text, nullable=False))
     next_action: Optional[str] = Field(default=None, sa_column=Column(Text, nullable=True))

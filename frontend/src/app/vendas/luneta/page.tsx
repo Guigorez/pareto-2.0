@@ -230,7 +230,7 @@ export default function GoalsPage() {
         return [...new Set(opts)].sort()
     }, [cycles])
 
-    const [calculationMode, setCalculationMode] = useState<'margin' | 'price'>('margin')
+    const [calculationMode, setCalculationMode] = useState<'margin' | 'price'>('price')
     const initializationRef = useRef<string | null>(null)
 
     useEffect(() => {

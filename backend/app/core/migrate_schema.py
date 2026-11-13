@@ -61,6 +61,8 @@ async def run_schema_sync() -> None:
                 ("product_profiles", "is_hidden", "BOOLEAN DEFAULT FALSE"),
                 ("product_profiles", "cost_price", "DOUBLE PRECISION"),
                 ("product_profiles", "shopee_product_id", "VARCHAR(255)"),
+                ("product_profiles", "tiktok_product_id", "VARCHAR(255)"),
+                ("ads_product_groups", "tiktok_product_id", "VARCHAR(255)"),
                 ("purchase_item_variant", "margin_no_difal", "DOUBLE PRECISION DEFAULT 0.0"),
                 ("purchase_item_variant", "margin_no_difal_percent", "DOUBLE PRECISION DEFAULT 0.0"),
                 ("purchase_item_variant", "sku", "TEXT"),

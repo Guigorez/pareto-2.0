@@ -37,9 +37,6 @@ class MemberCreate(BaseModel):
     full_name: str
     role_id: Optional[int] = None
 
-class MemberRoleUpdate(BaseModel):
-    role_id: Optional[int] = None
-
 class MemberUpdate(BaseModel):
     full_name: Optional[str] = None
     nickname: Optional[str] = None
@@ -52,7 +49,6 @@ async def ensure_columns():
     from app.core.database import async_engine
     async with async_engine.connect() as conn:
         try:
-            await conn.execute(text('ALTER TABLE "user" ADD COLUMN IF NOT EXISTS role_id INTEGER REFERENCES roles(id)'))
             await conn.execute(text('ALTER TABLE "user" ADD COLUMN IF NOT EXISTS nickname TEXT'))
             await conn.commit()
         except Exception as e:
@@ -82,7 +78,7 @@ async def get_me(
 async def list_members(db: AsyncSession = Depends(get_db), _: dict = Depends(RequirePermission(PermissionsRegistry.PAGE_SYSTEM_SETTINGS, "can_view"))):
     # Using raw SQL because 'user' is managed by Better Auth
     query = text("""
-        SELECT id, email, name as full_name, nickname, TRUE as is_active, FALSE as is_superuser, role_id, image as avatar_base64
+        SELECT id, email, name as full_name, nickname, COALESCE(is_active, TRUE) as is_active, FALSE as is_superuser, NULL as role_id, image as avatar_base64
         FROM "user"
     """)
     result = await db.execute(query)
@@ -115,9 +111,9 @@ async def create_member(
     now = utcnow()
     
     insert_query = text("""
-        INSERT INTO "user" (id, name, email, "emailVerified", "createdAt", "updatedAt", role_id)
-        VALUES (:id, :name, :email, :emailVerified, :createdAt, :updatedAt, :role_id)
-        RETURNING id, email, name, role_id, image
+        INSERT INTO "user" (id, name, email, "emailVerified", "createdAt", "updatedAt")
+        VALUES (:id, :name, :email, :emailVerified, :createdAt, :updatedAt)
+        RETURNING id, email, name, image
     """)
     
     result = await db.execute(insert_query, {
@@ -127,7 +123,6 @@ async def create_member(
         "emailVerified": False,
         "createdAt": now,
         "updatedAt": now,
-        "role_id": payload.role_id
     })
     record_audit_event(
         db,
@@ -142,7 +137,6 @@ async def create_member(
         changes={
             "email": str(payload.email),
             "name": payload.full_name,
-            "role_id": payload.role_id,
         },
         metadata={"route": "legacy_members"},
     )
@@ -156,53 +150,9 @@ async def create_member(
         full_name=d["name"],
         is_active=True,
         is_superuser=False,
-        role_id=d["role_id"],
+        role_id=None,
         avatar_base64=d["image"]
     )
-
-@router.put("/{user_id}/role")
-async def assign_role(
-    user_id: str,
-    payload: MemberRoleUpdate,
-    request: Request,
-    db: AsyncSession = Depends(get_db),
-    current_user: dict = Depends(RequirePermission(PermissionsRegistry.PAGE_SYSTEM_SETTINGS, "can_edit")),
-):
-    if payload.role_id == 1 and not current_user.get("is_superuser"):
-        raise HTTPException(status_code=403, detail="Apenas administradores podem promover usuários a administrador.")
-    previous_result = await db.execute(
-        text('SELECT id, email, role_id FROM "user" WHERE id = :user_id'),
-        {"user_id": user_id},
-    )
-    previous = previous_result.mappings().first()
-    if previous is None:
-        raise HTTPException(status_code=404, detail="Membro não encontrado")
-
-    update_query = text("""
-        UPDATE "user"
-        SET role_id = :role_id, "updatedAt" = :updatedAt
-        WHERE id = :user_id
-    """)
-    await db.execute(update_query, {
-        "role_id": payload.role_id,
-        "updatedAt": utcnow(),
-        "user_id": user_id
-    })
-    record_audit_event(
-        db,
-        company_id=_active_company_id(request),
-        actor_type="user",
-        actor_id=current_user.get("id"),
-        actor_name_snapshot=current_user.get("name"),
-        action="member.role_changed",
-        entity_type="member",
-        entity_id=user_id,
-        entity_label_snapshot=previous["email"],
-        changes={"role_id": {"before": previous["role_id"], "after": payload.role_id}},
-        metadata={"route": "legacy_members"},
-    )
-    await db.commit()
-    return {"message": "Role updated"}
 
 @router.put("/{user_id}")
 async def update_member(
@@ -295,16 +245,13 @@ async def delete_member(
     if user_id == "user_2sZ9R09B3tq3HhT9sUa3lC22xXx": # Just an example if you want to hardcode the primary admin
         raise HTTPException(status_code=403, detail="The root administrator cannot be deleted.")
     previous_result = await db.execute(
-        text('SELECT id, email, name, role_id FROM "user" WHERE id = :user_id'),
+        text('SELECT id, email, name FROM "user" WHERE id = :user_id'),
         {"user_id": user_id},
     )
     previous = previous_result.mappings().first()
     if previous is None:
         raise HTTPException(status_code=404, detail="Membro não encontrado")
-    # Delete the user. Better Auth might depend on this table so cascading is important.
-    # The session table uses foreign keys.
     await db.execute(text('DELETE FROM team_members WHERE user_id = :user_id'), {"user_id": user_id})
-    await db.execute(text('DELETE FROM "session" WHERE "userId" = :user_id'), {"user_id": user_id})
     await db.execute(text('DELETE FROM "account" WHERE "userId" = :user_id'), {"user_id": user_id})
     await db.execute(text('DELETE FROM user_companies WHERE user_id = :user_id'), {"user_id": user_id})
     await db.execute(text('DELETE FROM "user" WHERE id = :user_id'), {"user_id": user_id})
@@ -321,7 +268,6 @@ async def delete_member(
         changes={
             "email": previous["email"],
             "name": previous["name"],
-            "role_id": previous["role_id"],
         },
         metadata={"route": "legacy_members"},
     )

@@ -90,12 +90,6 @@ async def resolve_task_actor(request: Request, db: AsyncSession) -> dict:
         raise HTTPException(status_code=401, detail="Identidade do usuário não fornecida.")
 
     role_name = user.get("role")
-    role_id = user.get("role_id")
-    if not role_name and role_id:
-        from app.modules.auth.models import Role
-
-        role_result = await db.execute(select(Role.name).where(Role.id == role_id))
-        role_name = role_result.scalar_one_or_none()
 
     normalized_role = str(role_name or "user").strip().lower()
     if user.get("is_superuser"):
