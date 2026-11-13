@@ -570,6 +570,59 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/bot-query/luneta/cycles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read Bot Luneta Cycles */
+        get: operations["read_bot_luneta_cycles_api_v1_bot_query_luneta_cycles_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/bot-query/luneta/{year}/{month}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read Bot Luneta Period */
+        get: operations["read_bot_luneta_period_api_v1_bot_query_luneta__year___month__get"];
+        put?: never;
+        /** Save Bot Luneta Goal */
+        post: operations["save_bot_luneta_goal_api_v1_bot_query_luneta__year___month__post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/bot-query/luneta/{year}/{month}/logs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read Bot Luneta Logs */
+        get: operations["read_bot_luneta_logs_api_v1_bot_query_luneta__year___month__logs_get"];
+        put?: never;
+        /** Create Bot Luneta Log */
+        post: operations["create_bot_luneta_log_api_v1_bot_query_luneta__year___month__logs_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/bot-query/tasks": {
         parameters: {
             query?: never;
@@ -7065,6 +7118,53 @@ export interface components {
             submit_task_for_approval: boolean;
             /** Title */
             title: string;
+        };
+        /** BotLunetaGoalSaveRequest */
+        BotLunetaGoalSaveRequest: {
+            /** Products */
+            products?: components["schemas"]["BotLunetaProductInput"][];
+            /**
+             * Status
+             * @default draft
+             * @enum {string}
+             */
+            status: "draft" | "active" | "completed";
+        };
+        /** BotLunetaLogCreateRequest */
+        BotLunetaLogCreateRequest: {
+            /**
+             * Action Type
+             * @default note
+             */
+            action_type: string;
+            /** Description */
+            description: string;
+            /** New Value */
+            new_value?: string | null;
+            /** Old Value */
+            old_value?: string | null;
+            /** Product Name */
+            product_name?: string | null;
+            /** Sku */
+            sku?: string | null;
+            /** Week Number */
+            week_number?: number | null;
+        };
+        /** BotLunetaProductInput */
+        BotLunetaProductInput: {
+            /** Product Code */
+            product_code: string;
+            /** Product Name */
+            product_name?: string | null;
+            /**
+             * Target Volume
+             * @default 0
+             */
+            target_volume: number;
+            /** Weekly Config */
+            weekly_config?: {
+                [key: string]: unknown;
+            }[];
         };
         /** BotTaskCreateRequest */
         BotTaskCreateRequest: {
@@ -17370,6 +17470,171 @@ export interface operations {
                 };
                 content: {
                     "application/json": unknown;
+                };
+            };
+        };
+    };
+    read_bot_luneta_cycles_api_v1_bot_query_luneta_cycles_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+        };
+    };
+    read_bot_luneta_period_api_v1_bot_query_luneta__year___month__get: {
+        parameters: {
+            query?: {
+                sku?: string | null;
+                include_context?: boolean;
+                include_ai_insights?: boolean;
+                include_sop_preview?: boolean;
+                sheet_id?: number | null;
+            };
+            header?: never;
+            path: {
+                year: number;
+                month: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    save_bot_luneta_goal_api_v1_bot_query_luneta__year___month__post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                year: number;
+                month: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BotLunetaGoalSaveRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_bot_luneta_logs_api_v1_bot_query_luneta__year___month__logs_get: {
+        parameters: {
+            query?: {
+                sku?: string | null;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                year: number;
+                month: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_bot_luneta_log_api_v1_bot_query_luneta__year___month__logs_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                year: number;
+                month: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BotLunetaLogCreateRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

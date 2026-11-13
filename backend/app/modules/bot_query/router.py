@@ -1,7 +1,7 @@
 from datetime import date
-from typing import Literal
+from typing import Any, Literal
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Request
+from fastapi import APIRouter, Depends, HTTPException, Path, Query, Request
 from pydantic import BaseModel, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -11,14 +11,19 @@ from app.modules.bot_query.service import (
     MAX_INVENTORY_ROWS,
     MAX_LIST_ROWS,
     MAX_PERIOD_DAYS,
+    create_company_luneta_log,
     create_company_task,
+    get_company_luneta_period,
     list_authorized_companies,
     list_company_cases,
+    list_company_luneta_cycles,
+    list_company_luneta_logs,
     list_company_tasks,
     open_or_update_company_case,
     query_company,
     register_task_evidence_and_review,
     resolve_company_case,
+    save_company_luneta_goal,
     update_company_task,
 )
 from app.modules.tasks import service as tasks_service
@@ -75,6 +80,28 @@ class BotCaseUpsertRequest(BaseModel):
 
 class BotCaseResolveRequest(BaseModel):
     resolution_evidence: str = Field(min_length=5, max_length=5000)
+
+
+class BotLunetaProductInput(BaseModel):
+    product_code: str = Field(min_length=1, max_length=120)
+    product_name: str | None = Field(default=None, max_length=255)
+    target_volume: int = Field(default=0, ge=0)
+    weekly_config: list[dict[str, Any]] = Field(default_factory=list, max_length=12)
+
+
+class BotLunetaGoalSaveRequest(BaseModel):
+    status: Literal["draft", "active", "completed"] = "draft"
+    products: list[BotLunetaProductInput] = Field(default_factory=list, max_length=500)
+
+
+class BotLunetaLogCreateRequest(BaseModel):
+    sku: str | None = Field(default=None, max_length=120)
+    product_name: str | None = Field(default=None, max_length=255)
+    week_number: int | None = Field(default=None, ge=1, le=53)
+    action_type: str = Field(default="note", min_length=1, max_length=64)
+    old_value: str | None = Field(default=None, max_length=255)
+    new_value: str | None = Field(default=None, max_length=255)
+    description: str = Field(min_length=1, max_length=2000)
 
 
 def _validate_oauth_scopes(request: Request, *, require_write: bool = False) -> None:
@@ -345,5 +372,119 @@ async def resolve_bot_case(
         raise HTTPException(status_code=404, detail=str(exc))
     except RuntimeError as exc:
         raise HTTPException(status_code=409, detail=str(exc))
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+
+
+@router.get("/luneta/cycles")
+async def read_bot_luneta_cycles(
+    request: Request,
+    db: AsyncSession = Depends(get_tenant_db),
+):
+    company_id, _ = await _resolve_mcp_actor(request, db, require_write=False)
+    return await list_company_luneta_cycles(db, company_id=company_id)
+
+
+@router.get("/luneta/{year}/{month}")
+async def read_bot_luneta_period(
+    request: Request,
+    year: int = Path(..., ge=2020, le=2100),
+    month: int = Path(..., ge=1, le=12),
+    sku: str | None = Query(None, max_length=120),
+    include_context: bool = Query(False),
+    include_ai_insights: bool = Query(True),
+    include_sop_preview: bool = Query(False),
+    sheet_id: int | None = Query(None, ge=1),
+    db: AsyncSession = Depends(get_tenant_db),
+):
+    company_id, _ = await _resolve_mcp_actor(request, db, require_write=False)
+    try:
+        return await get_company_luneta_period(
+            db,
+            company_id=company_id,
+            year=year,
+            month=month,
+            sku=sku,
+            include_context=include_context,
+            include_ai_insights=include_ai_insights,
+            include_sop_preview=include_sop_preview,
+            sheet_id=sheet_id,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+
+
+@router.post("/luneta/{year}/{month}")
+async def save_bot_luneta_goal(
+    request: Request,
+    payload: BotLunetaGoalSaveRequest,
+    year: int = Path(..., ge=2020, le=2100),
+    month: int = Path(..., ge=1, le=12),
+    db: AsyncSession = Depends(get_tenant_db),
+):
+    company_id, actor = await _resolve_mcp_actor(request, db, require_write=True)
+    try:
+        return await save_company_luneta_goal(
+            db,
+            company_id=company_id,
+            actor=actor,
+            year=year,
+            month=month,
+            products=[item.model_dump() for item in payload.products],
+            status=payload.status,
+            request_id=getattr(request.state, "request_id", None),
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+
+
+@router.get("/luneta/{year}/{month}/logs")
+async def read_bot_luneta_logs(
+    request: Request,
+    year: int = Path(..., ge=2020, le=2100),
+    month: int = Path(..., ge=1, le=12),
+    sku: str | None = Query(None, max_length=120),
+    limit: int = Query(50, ge=1, le=MAX_LIST_ROWS),
+    db: AsyncSession = Depends(get_tenant_db),
+):
+    company_id, _ = await _resolve_mcp_actor(request, db, require_write=False)
+    try:
+        return await list_company_luneta_logs(
+            db,
+            company_id=company_id,
+            year=year,
+            month=month,
+            sku=sku,
+            limit=limit,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+
+
+@router.post("/luneta/{year}/{month}/logs", status_code=201)
+async def create_bot_luneta_log(
+    request: Request,
+    payload: BotLunetaLogCreateRequest,
+    year: int = Path(..., ge=2020, le=2100),
+    month: int = Path(..., ge=1, le=12),
+    db: AsyncSession = Depends(get_tenant_db),
+):
+    company_id, actor = await _resolve_mcp_actor(request, db, require_write=True)
+    try:
+        return await create_company_luneta_log(
+            db,
+            company_id=company_id,
+            actor=actor,
+            year=year,
+            month=month,
+            description=payload.description,
+            action_type=payload.action_type,
+            sku=payload.sku,
+            product_name=payload.product_name,
+            week_number=payload.week_number,
+            old_value=payload.old_value,
+            new_value=payload.new_value,
+            request_id=getattr(request.state, "request_id", None),
+        )
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc))

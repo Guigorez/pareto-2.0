@@ -388,6 +388,11 @@ async def test_uvicorn_stdio_mcp_integration_uses_real_auth_and_capabilities(tmp
                     "pareto_task_register_evidence_and_review",
                     "pareto_case_open_or_update",
                     "pareto_case_resolve",
+                    "pareto_luneta_cycles_list",
+                    "pareto_luneta_period_get",
+                    "pareto_luneta_logs_list",
+                    "pareto_luneta_goal_save",
+                    "pareto_luneta_log_create",
                 ]
                 result = await client.call_tool("pareto_query", {"start_date": "2026-01-01", "end_date": "2026-01-31"})
                 assert result.structured_content == expected
@@ -456,6 +461,11 @@ async def test_uvicorn_stdio_mcp_integration_uses_real_auth_and_capabilities(tmp
                             "pareto_task_register_evidence_and_review",
                             "pareto_case_open_or_update",
                             "pareto_case_resolve",
+                            "pareto_luneta_cycles_list",
+                            "pareto_luneta_period_get",
+                            "pareto_luneta_logs_list",
+                            "pareto_luneta_goal_save",
+                            "pareto_luneta_log_create",
                         ]
                         result = await client.call_tool("pareto_query", {
                             "start_date": "2026-01-01", "end_date": "2026-01-31",
@@ -1335,6 +1345,318 @@ async def test_integrated_main_app_mcp_single_endpoint_multi_company_and_discove
                     (1, "Auto company AnimoShop"),
                     (2, "Tarefa Novoon via MCP único"),
                 }
+    finally:
+        await engine.dispose()
+        auth_middleware._user_auth_cache.clear()
+        auth_middleware._company_auth_cache.clear()
+
+
+@pytest.mark.asyncio
+async def test_luneta_mcp_tools_isolation_scope_and_audit(tmp_path, monkeypatch):
+    import json
+    import time
+    from contextlib import AsyncExitStack, asynccontextmanager
+    from types import SimpleNamespace
+
+    import httpx
+    import jwt
+    from cryptography.hazmat.primitives.asymmetric import rsa
+    from fastapi import FastAPI
+    from mcp import ClientSession
+    from mcp.client.streamable_http import streamable_http_client
+    from sqlalchemy import select, text
+    from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
+
+    from app.core import auth_middleware, database
+    from app.core.company import Company, UserCompany
+    from app.main import configure_integrated_mcp
+    from app.modules.audit.models import AuditEvent
+    from app.modules.auth.models import Team, TeamCompany, TeamMember
+    from app.modules.bot_query.router import router as bot_query_router
+    from app.modules.config.models import AppConfig
+    from app.modules.guilhermina.models import GuilherminaReport
+    from app.modules.inventory.models import Inventory, ProductProfile
+    from app.modules.organization.models import (
+        AccessCapability,
+        AccessRole,
+        AccessRoleCapability,
+        CoverageAssignment,
+        CoveragePlan,
+        OperationalResponsibility,
+        OrganizationTeamMembership,
+        ResponsibilityCapability,
+        UserAccessRoleAssignment,
+        UserResponsibilityAssignment,
+    )
+    from app.modules.sales.models import (
+        DailySummary,
+        GoalActivityLog,
+        GoalProduct,
+        SOPSheet,
+        SOPSheetProduct,
+        SOPTarget,
+        Sale,
+        SaleItem,
+        SmartGoal,
+    )
+
+    db_path = tmp_path / "synthetic-luneta.sqlite3"
+    engine = create_async_engine(f"sqlite+aiosqlite:///{db_path.as_posix()}")
+    sessions = async_sessionmaker(engine, expire_on_commit=False)
+    monkeypatch.setattr(database, "async_session_factory", sessions)
+    monkeypatch.setattr(auth_middleware, "SessionLocal", sessions)
+    monkeypatch.setattr(auth_middleware.settings, "ENV", "test")
+
+    signing_key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+    monkeypatch.setattr(
+        auth_middleware,
+        "_get_signing_key_resilient",
+        lambda _token: SimpleNamespace(key=signing_key.public_key()),
+    )
+    auth_middleware._user_auth_cache.clear()
+    auth_middleware._company_auth_cache.clear()
+
+    tables = [
+        Company,
+        UserCompany,
+        Team,
+        TeamCompany,
+        TeamMember,
+        AccessCapability,
+        AccessRole,
+        AccessRoleCapability,
+        UserAccessRoleAssignment,
+        CoverageAssignment,
+        CoveragePlan,
+        OperationalResponsibility,
+        OrganizationTeamMembership,
+        ResponsibilityCapability,
+        UserResponsibilityAssignment,
+        AuditEvent,
+        AppConfig,
+        Inventory,
+        ProductProfile,
+        DailySummary,
+        Sale,
+        SaleItem,
+        SmartGoal,
+        GoalProduct,
+        GoalActivityLog,
+        SOPSheet,
+        SOPSheetProduct,
+        SOPTarget,
+        GuilherminaReport,
+    ]
+    async with engine.begin() as conn:
+        for model in tables:
+            await conn.run_sync(lambda sync, table=model.__table__: table.create(sync, checkfirst=True))
+        await conn.execute(
+            text('CREATE TABLE "user" (id TEXT PRIMARY KEY, name TEXT, nickname TEXT, image TEXT, email TEXT)')
+        )
+        await conn.execute(
+            text('CREATE TABLE "account" ("accountId" TEXT, "providerId" TEXT, "userId" TEXT)')
+        )
+        await conn.execute(
+            text(
+                'INSERT INTO "user" VALUES '
+                '(\'user-animo\',\'Animo User\',NULL,NULL,\'animo@example.test\'),'
+                '(\'user-novoon\',\'Novoon User\',NULL,NULL,\'novoon@example.test\')'
+            )
+        )
+        await conn.execute(
+            text(
+                'INSERT INTO "account" VALUES '
+                '(\'clerk-animo\',\'clerk\',\'user-animo\'),'
+                '(\'clerk-novoon\',\'clerk\',\'user-novoon\')'
+            )
+        )
+
+    origin = "https://pareto.luneta.test"
+    mcp_url = f"{origin}/mcp"
+    client_id = "openbot-luneta-client"
+    monkeypatch.setenv("PARETO_MCP_HTTP_ENABLED", "true")
+    monkeypatch.setenv("PARETO_MCP_HTTP_RESOURCE_URL", mcp_url)
+    monkeypatch.setenv("PARETO_MCP_OAUTH_CLIENT_ID", client_id)
+
+    async with sessions() as db:
+        db.add_all([
+            Company(id=1, name="AnimoShop", slug="animoshop", schema_name="public", erp_server="local", erp_database="db", erp_user="u", erp_password="p", is_active=True),
+            Company(id=2, name="Novoon", slug="novoon", schema_name="public", erp_server="local", erp_database="db", erp_user="u", erp_password="p", is_active=True),
+            UserCompany(user_id="user-animo", company_id=1, role="admin", is_default=True),
+            UserCompany(user_id="user-novoon", company_id=2, role="admin", is_default=True),
+            Inventory(id=1, company_id=1, material_id=101, product_name="Cadeira Gamer", sku="CAD-101", quantity=50, reserved=0, cost_price=200.0),
+            Sale(
+                id=1,
+                company_id=1,
+                erp_order_id=1,
+                issue_date=date(2026, 2, 10),
+                total_value=800.0,
+                channel="MERCADO LIVRE",
+                status="PAID",
+                items=json.dumps([{"code": "101", "name": "Cadeira Gamer", "quantity": 2, "price": 400.0}]),
+            ),
+            SaleItem(id=1, sale_id=1, company_id=1, code="101", name="Cadeira Gamer", quantity=2, price=400.0, cost=200.0),
+            Sale(
+                id=2,
+                company_id=1,
+                erp_order_id=2,
+                issue_date=date(2026, 3, 5),
+                total_value=2250.0,
+                channel="MERCADO LIVRE",
+                status="PAID",
+                items=json.dumps([{"code": "101", "name": "Cadeira Gamer", "quantity": 5, "price": 450.0}]),
+            ),
+            SaleItem(id=2, sale_id=2, company_id=1, code="101", name="Cadeira Gamer", quantity=5, price=450.0, cost=200.0),
+            DailySummary(id=1, company_id=1, summary_date=date(2026, 3, 5), total_revenue=2250.0, total_orders=1, total_items=5, gross_profit=1250.0, canceled_revenue=0.0, canceled_count=0),
+            SmartGoal(id=99, company_id=2, year=2026, month=3, target_revenue=9999.0, target_items=99, status="active"),
+            SOPSheet(id=1, company_id=1, name="Principal", start_year=2026, start_month=1, end_year=2026, end_month=12, display_order=0),
+            SOPSheetProduct(id=1, sheet_id=1, material_id=101, initial_stock=50, display_order=0),
+            SOPTarget(id=1, company_id=1, material_id=101, year=2026, month=3, target_qty=20, target_price=460.0),
+        ])
+        await db.commit()
+
+    @asynccontextmanager
+    async def integrated_lifespan(target_app: FastAPI):
+        async with AsyncExitStack() as stack:
+            mcp_subapp = getattr(target_app.state, "mcp_subapp", None)
+            if mcp_subapp is not None:
+                await stack.enter_async_context(mcp_subapp.router.lifespan_context(mcp_subapp))
+            yield
+
+    app = FastAPI(lifespan=integrated_lifespan)
+    app.add_middleware(auth_middleware.CompanyMiddleware)
+    app.include_router(bot_query_router)
+    configure_integrated_mcp(app)
+
+    def make_token(subject: str, *, scope: str) -> str:
+        claims = {
+            "sub": subject,
+            "iss": auth_middleware.CLERK_ISSUER,
+            "exp": int(time.time()) + 300,
+            "client_id": client_id,
+            "scope": scope,
+            "aud": mcp_url,
+        }
+        return jwt.encode(claims, signing_key, algorithm="RS256", headers={"kid": "synthetic"})
+
+    asgi_transport = httpx.ASGITransport(app=app)
+    try:
+        async with integrated_lifespan(app):
+            # 1. Read-only OAuth token can read cycles/period, but is blocked from writing Luneta goals or logs
+            async with httpx.AsyncClient(
+                transport=asgi_transport,
+                headers={"Authorization": f"Bearer {make_token('clerk-animo', scope='pareto:read')}"},
+            ) as ro_client:
+                async with streamable_http_client(mcp_url, http_client=ro_client) as (read_stream, write_stream):
+                    async with ClientSession(read_stream, write_stream) as client:
+                        await client.initialize()
+                        denied_save = await client.call_tool(
+                            "pareto_luneta_goal_save",
+                            {"year": 2026, "month": 3, "products": [{"product_code": "CAD-101", "target_volume": 10}]},
+                        )
+                        assert denied_save.structured_content["error_code"] == "insufficient_scope"
+
+                        denied_log = await client.call_tool(
+                            "pareto_luneta_log_create",
+                            {"year": 2026, "month": 3, "description": "Sem scope write"},
+                        )
+                        assert denied_log.structured_content["error_code"] == "insufficient_scope"
+
+                        # Tenant isolation: Animo user must not read Novoon cycles
+                        denied_novoon = await client.call_tool("pareto_luneta_cycles_list", {"company_slug": "novoon"})
+                        assert denied_novoon.structured_content["status_code"] == 403
+
+            # 2. Read+Write OAuth token saves goal, inspects period + SKU filter + SOP preview + context, and creates log
+            async with httpx.AsyncClient(
+                transport=asgi_transport,
+                headers={"Authorization": f"Bearer {make_token('clerk-animo', scope='pareto:read pareto:write')}"},
+            ) as rw_client:
+                async with streamable_http_client(mcp_url, http_client=rw_client) as (read_stream, write_stream):
+                    async with ClientSession(read_stream, write_stream) as client:
+                        await client.initialize()
+
+                        saved = await client.call_tool(
+                            "pareto_luneta_goal_save",
+                            {
+                                "year": 2026,
+                                "month": 3,
+                                "status": "active",
+                                "products": [
+                                    {
+                                        "product_code": "CAD-101",
+                                        "product_name": "Cadeira Gamer",
+                                        "target_volume": 15,
+                                        "weekly_config": [
+                                            {"period": 1, "volume": 10, "price": 450.0},
+                                            {"period": 2, "volume": 5, "price": 460.0},
+                                        ],
+                                    },
+                                    {
+                                        "product_code": "MESA-02",
+                                        "product_name": "Mesa Office",
+                                        "target_volume": 4,
+                                        "weekly_config": [{"period": 1, "volume": 4, "price": 300.0}],
+                                    },
+                                ],
+                            },
+                        )
+                        assert saved.structured_content["period"] == "2026-03"
+                        assert saved.structured_content["goal"]["status"] == "active"
+                        assert saved.structured_content["goal"]["target_items"] == 19
+                        assert saved.structured_content["read_only"] is False
+
+                        cycles = await client.call_tool("pareto_luneta_cycles_list", {})
+                        assert [c["period"] for c in cycles.structured_content["cycles"]] == ["2026-03"]
+                        assert cycles.structured_content["cycles"][0]["actual_revenue"] == 2250.0
+
+                        period_filtered = await client.call_tool(
+                            "pareto_luneta_period_get",
+                            {
+                                "year": 2026,
+                                "month": 3,
+                                "sku": "cad-101",
+                                "include_context": True,
+                                "include_ai_insights": True,
+                                "include_sop_preview": True,
+                            },
+                        )
+                        body = period_filtered.structured_content
+                        assert body["goal"]["status"] == "active"
+                        assert [p["product_code"] for p in body["products"]] == ["CAD-101"]
+                        assert [p["product_code"] for p in body["performance"]["products"]] == ["CAD-101"]
+                        assert [p["product_code"] for p in body["context"]["products"]] == ["CAD-101"]
+                        assert body["sop_preview"]["products"][0]["sop_target_volume"] == 20
+                        assert list(body["ai_insights"]["micro"].keys()) == ["CAD-101"]
+
+                        log_created = await client.call_tool(
+                            "pareto_luneta_log_create",
+                            {
+                                "year": 2026,
+                                "month": 3,
+                                "sku": "CAD-101",
+                                "product_name": "Cadeira Gamer",
+                                "week_number": 1,
+                                "action_type": "note",
+                                "description": "Ajuste tático validado via MCP.",
+                            },
+                        )
+                        assert log_created.structured_content["log"]["sku"] == "CAD-101"
+
+                        logs = await client.call_tool(
+                            "pareto_luneta_logs_list",
+                            {"year": 2026, "month": 3, "sku": "CAD-101"},
+                        )
+                        descriptions = [item["description"] for item in logs.structured_content["logs"]]
+                        assert "Ajuste tático validado via MCP." in descriptions
+
+            async with sessions() as db:
+                audits = (await db.execute(select(AuditEvent).where(AuditEvent.company_id == 1))).scalars().all()
+                assert {(a.actor_type, a.source_client, a.action) for a in audits} == {
+                    ("agent", "mcp", "mcp.luneta.goal_saved"),
+                    ("agent", "mcp", "mcp.luneta.log_created"),
+                }
+                novoon_logs = (await db.execute(select(GoalActivityLog).where(GoalActivityLog.company_id == 2))).scalars().all()
+                assert novoon_logs == []
     finally:
         await engine.dispose()
         auth_middleware._user_auth_cache.clear()

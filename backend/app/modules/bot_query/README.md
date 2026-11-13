@@ -31,6 +31,11 @@ O módulo `app.modules.bot_query` expõe endpoints dedicados sob `/api/v1/bot-qu
   - `GET /api/v1/bot-query/cases`: lista `OperationalCase` da empresa.
   - `POST /api/v1/bot-query/cases`: abre ou atualiza `OperationalCase` deduplicado por `(company_id, category, cause_identifier)` com `Task` vinculada.
   - `POST /api/v1/bot-query/cases/{case_id}/resolve`: encerra `OperationalCase` e tarefa vinculada com evidência obrigatória, bloqueando se houver aprovação humana pendente.
+  - `GET /api/v1/bot-query/luneta/cycles`: lista os ciclos mensais de metas (`/vendas/luneta`) da empresa.
+  - `GET /api/v1/bot-query/luneta/{year}/{month}`: retorna metas, períodos semanais, performance por SKU, progresso e insights da Luneta (com filtros/opções `sku`, `include_context`, `include_ai_insights`, `include_sop_preview`, `sheet_id`).
+  - `POST /api/v1/bot-query/luneta/{year}/{month}`: salva ou atualiza metas mensais e volumes/preços semanais na Luneta, gravando `GoalActivityLog` e `AuditEvent`.
+  - `GET /api/v1/bot-query/luneta/{year}/{month}/logs`: lista o histórico de alterações/notas da Luneta.
+  - `POST /api/v1/bot-query/luneta/{year}/{month}/logs`: cria nota ou registro manual no histórico da Luneta, gravando `AuditEvent`.
 
 ## Ferramentas MCP expostas
 
@@ -39,6 +44,9 @@ O módulo `app.modules.bot_query` expõe endpoints dedicados sob `/api/v1/bot-qu
 - `pareto_query`: consulta métricas de Ads, vendas e inventário (`company_slug` opcional).
 - `pareto_tasks_list`: lista tarefas da empresa (`company_slug` opcional).
 - `pareto_cases_list`: lista casos operacionais da empresa (`company_slug` opcional).
+- `pareto_luneta_cycles_list`: lista ciclos mensais de metas `/vendas/luneta` (`company_slug` opcional).
+- `pareto_luneta_period_get`: consulta metas, semanas, performance por SKU, progresso e recomendações táticas da `/vendas/luneta` (`company_slug` opcional).
+- `pareto_luneta_logs_list`: lista logs de alterações e notas de um ciclo `/vendas/luneta` (`company_slug` opcional).
 
 ### Escrita (`read_only_hint=False`, `pareto:write` em tokens OAuth)
 - `pareto_task_create`: cria tarefa e opcionalmente submete para aprovação humana (`company_slug` opcional).
@@ -46,6 +54,8 @@ O módulo `app.modules.bot_query` expõe endpoints dedicados sob `/api/v1/bot-qu
 - `pareto_task_register_evidence_and_review`: registra evidência e/ou envia para revisão humana (`company_slug` opcional).
 - `pareto_case_open_or_update`: abre ou atualiza caso operacional deduplicado com tarefa vinculada (`company_slug` opcional).
 - `pareto_case_resolve`: resolve caso operacional com evidência factual (respeitando trava HITL; `company_slug` opcional).
+- `pareto_luneta_goal_save`: cria ou atualiza meta mensal e `weekly_config` por SKU em `/vendas/luneta` (`company_slug` opcional).
+- `pareto_luneta_log_create`: registra nota/evento manual no log de atividades de `/vendas/luneta` (`company_slug` opcional).
 
 ## Deploy em produção no Azure (integrado em `app.main:app`)
 

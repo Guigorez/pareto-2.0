@@ -2985,6 +2985,155 @@
         "title": "BotCaseUpsertRequest",
         "type": "object"
       },
+      "BotLunetaGoalSaveRequest": {
+        "properties": {
+          "products": {
+            "items": {
+              "$ref": "#/components/schemas/BotLunetaProductInput"
+            },
+            "maxItems": 500,
+            "title": "Products",
+            "type": "array"
+          },
+          "status": {
+            "default": "draft",
+            "enum": [
+              "draft",
+              "active",
+              "completed"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "title": "BotLunetaGoalSaveRequest",
+        "type": "object"
+      },
+      "BotLunetaLogCreateRequest": {
+        "properties": {
+          "action_type": {
+            "default": "note",
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Action Type",
+            "type": "string"
+          },
+          "description": {
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Description",
+            "type": "string"
+          },
+          "new_value": {
+            "anyOf": [
+              {
+                "maxLength": 255,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "New Value"
+          },
+          "old_value": {
+            "anyOf": [
+              {
+                "maxLength": 255,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Old Value"
+          },
+          "product_name": {
+            "anyOf": [
+              {
+                "maxLength": 255,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Product Name"
+          },
+          "sku": {
+            "anyOf": [
+              {
+                "maxLength": 120,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sku"
+          },
+          "week_number": {
+            "anyOf": [
+              {
+                "maximum": 53.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Week Number"
+          }
+        },
+        "required": [
+          "description"
+        ],
+        "title": "BotLunetaLogCreateRequest",
+        "type": "object"
+      },
+      "BotLunetaProductInput": {
+        "properties": {
+          "product_code": {
+            "maxLength": 120,
+            "minLength": 1,
+            "title": "Product Code",
+            "type": "string"
+          },
+          "product_name": {
+            "anyOf": [
+              {
+                "maxLength": 255,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Product Name"
+          },
+          "target_volume": {
+            "default": 0,
+            "minimum": 0.0,
+            "title": "Target Volume",
+            "type": "integer"
+          },
+          "weekly_config": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "maxItems": 12,
+            "title": "Weekly Config",
+            "type": "array"
+          }
+        },
+        "required": [
+          "product_code"
+        ],
+        "title": "BotLunetaProductInput",
+        "type": "object"
+      },
       "BotTaskCreateRequest": {
         "properties": {
           "assignee_ids": {
@@ -27963,6 +28112,346 @@
           }
         },
         "summary": "Read Bot Companies",
+        "tags": [
+          "Bot query"
+        ]
+      }
+    },
+    "/api/v1/bot-query/luneta/cycles": {
+      "get": {
+        "operationId": "read_bot_luneta_cycles_api_v1_bot_query_luneta_cycles_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Read Bot Luneta Cycles",
+        "tags": [
+          "Bot query"
+        ]
+      }
+    },
+    "/api/v1/bot-query/luneta/{year}/{month}": {
+      "get": {
+        "operationId": "read_bot_luneta_period_api_v1_bot_query_luneta__year___month__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "year",
+            "required": true,
+            "schema": {
+              "maximum": 2100,
+              "minimum": 2020,
+              "title": "Year",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "month",
+            "required": true,
+            "schema": {
+              "maximum": 12,
+              "minimum": 1,
+              "title": "Month",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "sku",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 120,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Sku"
+            }
+          },
+          {
+            "in": "query",
+            "name": "include_context",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Include Context",
+              "type": "boolean"
+            }
+          },
+          {
+            "in": "query",
+            "name": "include_ai_insights",
+            "required": false,
+            "schema": {
+              "default": true,
+              "title": "Include Ai Insights",
+              "type": "boolean"
+            }
+          },
+          {
+            "in": "query",
+            "name": "include_sop_preview",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Include Sop Preview",
+              "type": "boolean"
+            }
+          },
+          {
+            "in": "query",
+            "name": "sheet_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Sheet Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Read Bot Luneta Period",
+        "tags": [
+          "Bot query"
+        ]
+      },
+      "post": {
+        "operationId": "save_bot_luneta_goal_api_v1_bot_query_luneta__year___month__post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "year",
+            "required": true,
+            "schema": {
+              "maximum": 2100,
+              "minimum": 2020,
+              "title": "Year",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "month",
+            "required": true,
+            "schema": {
+              "maximum": 12,
+              "minimum": 1,
+              "title": "Month",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BotLunetaGoalSaveRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Save Bot Luneta Goal",
+        "tags": [
+          "Bot query"
+        ]
+      }
+    },
+    "/api/v1/bot-query/luneta/{year}/{month}/logs": {
+      "get": {
+        "operationId": "read_bot_luneta_logs_api_v1_bot_query_luneta__year___month__logs_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "year",
+            "required": true,
+            "schema": {
+              "maximum": 2100,
+              "minimum": 2020,
+              "title": "Year",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "month",
+            "required": true,
+            "schema": {
+              "maximum": 12,
+              "minimum": 1,
+              "title": "Month",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "sku",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 120,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Sku"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Read Bot Luneta Logs",
+        "tags": [
+          "Bot query"
+        ]
+      },
+      "post": {
+        "operationId": "create_bot_luneta_log_api_v1_bot_query_luneta__year___month__logs_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "year",
+            "required": true,
+            "schema": {
+              "maximum": 2100,
+              "minimum": 2020,
+              "title": "Year",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "month",
+            "required": true,
+            "schema": {
+              "maximum": 12,
+              "minimum": 1,
+              "title": "Month",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BotLunetaLogCreateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create Bot Luneta Log",
         "tags": [
           "Bot query"
         ]
