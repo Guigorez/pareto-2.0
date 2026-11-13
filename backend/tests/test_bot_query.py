@@ -91,6 +91,17 @@ async def test_clerk_verifier_accepts_only_expected_oauth_client_id(monkeypatch)
     assert rejected is None
     assert rejected_aud is None
 
+    dynamic_verifier = ClerkReadTokenVerifier(resource_url, "*", allow_dynamic_clients=True)
+    assert (await dynamic_verifier.verify_token(make_token("dcr-client-1", aud=None))) is not None
+    assert (
+        await dynamic_verifier.verify_token(
+            make_token("https://client.example.test/oauth.json", aud="https://client.example.test/oauth.json")
+        )
+    ) is not None
+    assert (
+        await dynamic_verifier.verify_token(make_token("dcr-client-1", aud="https://wrong.example.test/mcp"))
+    ) is None
+
 
 @pytest.mark.asyncio
 async def test_query_is_company_scoped_read_only_and_reports_metric_bases():
@@ -1206,10 +1217,11 @@ async def test_integrated_main_app_mcp_single_endpoint_multi_company_and_discove
 
     origin = "https://api.pareto.test"
     mcp_url = f"{origin}/mcp"
-    client_id = "openbot-public-client"
+    dcr_client_id = "dcr-openbot-dynamic"
+    cimd_client_id = "https://openbot.example.test/client-metadata.json"
     monkeypatch.setenv("PARETO_MCP_HTTP_ENABLED", "true")
     monkeypatch.setenv("PARETO_MCP_HTTP_RESOURCE_URL", mcp_url)
-    monkeypatch.setenv("PARETO_MCP_OAUTH_CLIENT_ID", client_id)
+    monkeypatch.setenv("PARETO_MCP_OAUTH_CLIENT_ID", "*")
 
     @asynccontextmanager
     async def integrated_lifespan(target_app: FastAPI):
@@ -1234,7 +1246,7 @@ async def test_integrated_main_app_mcp_single_endpoint_multi_company_and_discove
     subapp = configure_integrated_mcp(app)
     assert subapp is not None
 
-    def make_public_oauth_token(subject: str, *, aud: str | None = None) -> str:
+    def make_public_oauth_token(subject: str, *, client_id: str = dcr_client_id, aud: str | None = None) -> str:
         claims = {
             "sub": subject,
             "iss": auth_middleware.CLERK_ISSUER,
@@ -1255,11 +1267,20 @@ async def test_integrated_main_app_mcp_single_endpoint_multi_company_and_discove
                 meta = await raw.get("/.well-known/oauth-protected-resource/mcp")
                 assert meta.status_code == 200
                 assert meta.json()["resource"] == mcp_url
+                assert meta.json()["scopes_supported"] == ["pareto:read", "pareto:write", "offline_access"]
 
-            # Multi-company user without x-company-slug: pareto_companies_list works, ambiguous write asks selection
+                # Wrong aud is still rejected even when dynamic clients are allowed
+                bad_aud_resp = await raw.post(
+                    "/mcp",
+                    json={"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"protocolVersion": "2025-03-26", "capabilities": {}, "clientInfo": {"name": "t", "version": "1"}}},
+                    headers={"Authorization": f"Bearer {make_public_oauth_token('clerk-multi', aud='https://other.example/mcp')}"},
+                )
+                assert bad_aud_resp.status_code == 401
+
+            # Multi-company user without x-company-slug (DCR client): pareto_companies_list works, ambiguous write asks selection
             async with httpx.AsyncClient(
                 transport=asgi_transport,
-                headers={"Authorization": f"Bearer {make_public_oauth_token('clerk-multi')}"},
+                headers={"Authorization": f"Bearer {make_public_oauth_token('clerk-multi', client_id=dcr_client_id)}"},
             ) as http_client:
                 async with streamable_http_client(mcp_url, http_client=http_client) as (read_stream, write_stream):
                     async with ClientSession(read_stream, write_stream) as client:
@@ -1282,10 +1303,10 @@ async def test_integrated_main_app_mcp_single_endpoint_multi_company_and_discove
                         assert "task" in created_novoon.structured_content, created_novoon.structured_content
                         assert created_novoon.structured_content["task"]["title"] == "Tarefa Novoon via MCP único"
 
-            # Single-company user with aud=client_id: auto-selects animoshop with no company_slug header or arg
+            # Single-company user with CIMD client and aud=client_id: auto-selects animoshop with no company_slug header or arg
             async with httpx.AsyncClient(
                 transport=asgi_transport,
-                headers={"Authorization": f"Bearer {make_public_oauth_token('clerk-single', aud=client_id)}"},
+                headers={"Authorization": f"Bearer {make_public_oauth_token('clerk-single', client_id=cimd_client_id, aud=cimd_client_id)}"},
             ) as http_client:
                 async with streamable_http_client(mcp_url, http_client=http_client) as (read_stream, write_stream):
                     async with ClientSession(read_stream, write_stream) as client:

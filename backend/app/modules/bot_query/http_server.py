@@ -7,7 +7,9 @@ import os
 from urllib.parse import urlsplit
 
 import httpx
+from mcp.server.auth.routes import build_resource_metadata_url, create_protected_resource_routes
 from mcp.server.transport_security import TransportSecuritySettings
+from pydantic import AnyHttpUrl
 
 from app.modules.bot_query.http_auth import ExplicitCompanySlugMiddleware
 from app.modules.bot_query.mcp_server import create_http_server, validate_api_base_url
@@ -16,12 +18,17 @@ HTTP_ENABLED_ENV = "PARETO_MCP_HTTP_ENABLED"
 API_BASE_URL_ENV = "PARETO_API_BASE_URL"
 RESOURCE_URL_ENV = "PARETO_MCP_HTTP_RESOURCE_URL"
 OAUTH_CLIENT_ID_ENV = "PARETO_MCP_OAUTH_CLIENT_ID"
+ALLOW_DYNAMIC_CLIENTS_ENV = "PARETO_MCP_OAUTH_ALLOW_DYNAMIC_CLIENTS"
 HOST_ENV = "PARETO_MCP_HTTP_HOST"
 PORT_ENV = "PARETO_MCP_HTTP_PORT"
 
 
 def _http_enabled() -> bool:
     return os.environ.get(HTTP_ENABLED_ENV, "").strip().lower() in {"1", "true", "yes"}
+
+
+def _allow_dynamic_clients() -> bool:
+    return os.environ.get(ALLOW_DYNAMIC_CLIENTS_ENV, "").strip().lower() in {"1", "true", "yes"}
 
 
 def _is_loopback_host(host: str | None) -> bool:
@@ -77,7 +84,8 @@ def build_http_mcp_app(
     if not _http_enabled():
         raise RuntimeError("Streamable HTTP MCP is disabled")
     expected_client_id = os.environ.get(OAUTH_CLIENT_ID_ENV, "").strip()
-    if not expected_client_id:
+    allow_dynamic = _allow_dynamic_clients() or expected_client_id == "*"
+    if not expected_client_id and not allow_dynamic:
         raise RuntimeError(f"Set {OAUTH_CLIENT_ID_ENV} to enable Streamable HTTP MCP")
     raw_api_url = (api_base_url or os.environ.get(API_BASE_URL_ENV, "")).strip()
     if not raw_api_url and transport is not None:
@@ -103,6 +111,7 @@ def build_http_mcp_app(
         api_url,
         resource_url=resource_url,
         expected_client_id=expected_client_id,
+        allow_dynamic_clients=allow_dynamic,
         transport=transport,
     ).streamable_http_app(
         streamable_http_path="/mcp",
@@ -111,6 +120,21 @@ def build_http_mcp_app(
         max_sessions=1000,
         transport_security=build_transport_security(resource_url),
     )
+
+    from app.core.auth_middleware import CLERK_ISSUER
+
+    metadata_path = urlsplit(str(build_resource_metadata_url(AnyHttpUrl(resource_url)))).path
+    app.router.routes[:] = [
+        route for route in app.router.routes if getattr(route, "path", None) != metadata_path
+    ]
+    app.router.routes.extend(
+        create_protected_resource_routes(
+            resource_url=AnyHttpUrl(resource_url),
+            authorization_servers=[AnyHttpUrl(CLERK_ISSUER)],
+            scopes_supported=["pareto:read", "pareto:write", "offline_access"],
+        )
+    )
+
     app.add_middleware(ExplicitCompanySlugMiddleware)
     return app
 

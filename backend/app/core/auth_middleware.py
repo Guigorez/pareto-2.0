@@ -164,7 +164,12 @@ class CompanyMiddleware(BaseHTTPMiddleware):
                 oauth_client_id = raw_client_id.strip()
 
                 expected_client_id = os.environ.get("PARETO_MCP_OAUTH_CLIENT_ID", "").strip()
-                if expected_client_id and oauth_client_id != expected_client_id:
+                allow_dynamic_clients = (
+                    os.environ.get("PARETO_MCP_OAUTH_ALLOW_DYNAMIC_CLIENTS", "").strip().lower()
+                    in {"1", "true", "yes"}
+                    or expected_client_id == "*"
+                )
+                if not allow_dynamic_clients and expected_client_id and oauth_client_id != expected_client_id:
                     return JSONResponse(
                         status_code=401,
                         content={"detail": "Nao autorizado. client_id OAuth nao corresponde ao esperado."},
@@ -173,11 +178,11 @@ class CompanyMiddleware(BaseHTTPMiddleware):
                 expected_resource = os.environ.get("PARETO_MCP_HTTP_RESOURCE_URL", "").strip().rstrip("/")
                 if expected_resource:
                     aud = payload.get("aud")
-                    allowed_audiences = {expected_resource}
-                    if expected_client_id:
+                    allowed_audiences = {expected_resource, oauth_client_id}
+                    if expected_client_id and expected_client_id != "*":
                         allowed_audiences.add(expected_client_id)
                     if aud is None:
-                        aud_matches = bool(expected_client_id)
+                        aud_matches = bool(expected_client_id) or allow_dynamic_clients
                     else:
                         aud_matches = (
                             isinstance(aud, str) and aud.rstrip("/") in allowed_audiences

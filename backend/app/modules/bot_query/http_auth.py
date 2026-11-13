@@ -12,9 +12,16 @@ WRITE_SCOPE = "pareto:write"
 class ClerkReadTokenVerifier(TokenVerifier):
     """Accept only signed, unexpired Clerk JWTs carrying the bot-query scope."""
 
-    def __init__(self, resource_url: str, expected_client_id: str):
+    def __init__(
+        self,
+        resource_url: str,
+        expected_client_id: str = "",
+        *,
+        allow_dynamic_clients: bool = False,
+    ):
         self.resource_url = resource_url.rstrip("/")
-        self.expected_client_id = expected_client_id
+        self.expected_client_id = expected_client_id.strip()
+        self.allow_dynamic_clients = allow_dynamic_clients or self.expected_client_id == "*"
 
     async def verify_token(self, token: str) -> AccessToken | None:
         # Reuse the key resolver and issuer configured for CompanyMiddleware.
@@ -40,22 +47,25 @@ class ClerkReadTokenVerifier(TokenVerifier):
             scopes = scope_claim.split() if isinstance(scope_claim, str) else (
                 scope_claim if isinstance(scope_claim, list) else []
             )
+            client_id_clean = client_id.strip() if isinstance(client_id, str) else ""
+            client_ok = bool(client_id_clean) and (
+                self.allow_dynamic_clients
+                or (bool(self.expected_client_id) and client_id_clean == self.expected_client_id)
+            )
             if (
                 claims.get("iss") != CLERK_ISSUER
                 or not isinstance(subject, str)
                 or not subject
-                or not isinstance(client_id, str)
-                or not client_id
-                or client_id != self.expected_client_id
+                or not client_ok
                 or READ_SCOPE not in scopes
             ):
                 return None
 
-            # Public Clerk OAuth applications cannot set a static audience_uri and may
-            # omit `aud` or emit `aud=client_id` unless RFC 8707 `resource` is sent.
+            # Clerk OAuth applications registered via DCR/CIMD or public apps may omit `aud`
+            # or emit `aud=client_id` unless RFC 8707 `resource` is sent.
             aud = claims.get("aud")
             if aud is not None:
-                allowed = {self.resource_url, self.expected_client_id}
+                allowed = {self.resource_url, client_id_clean}
                 aud_matches = (
                     isinstance(aud, str) and aud.rstrip("/") in allowed
                 ) or (
@@ -67,7 +77,7 @@ class ClerkReadTokenVerifier(TokenVerifier):
 
             return AccessToken(
                 token=token,
-                client_id=client_id,
+                client_id=client_id_clean,
                 subject=subject,
                 scopes=[str(scope) for scope in scopes],
                 expires_at=int(claims["exp"]),

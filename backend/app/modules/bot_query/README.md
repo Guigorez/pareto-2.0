@@ -54,14 +54,14 @@ O endpoint `/mcp` e o metadata `/.well-known/oauth-protected-resource/mcp` são 
 ### Variáveis de ambiente no Azure (Container App / App Service)
 - `PARETO_MCP_HTTP_ENABLED=true`
 - `PARETO_MCP_HTTP_RESOURCE_URL=https://<seu-dominio-backend>/mcp`
-- `PARETO_MCP_OAUTH_CLIENT_ID=<Client ID do app OAuth no Clerk>`
+- `PARETO_MCP_OAUTH_CLIENT_ID=*` *(ou defina `PARETO_MCP_OAUTH_ALLOW_DYNAMIC_CLIENTS=true` para aceitar clientes DCR/CIMD emitidos pelo Clerk; mantenha um Client ID específico apenas se quiser restringir a um único app pré-registrado)*
 
 ### Configuração no Clerk + OpenBot
-1. **Clerk (OAuth Application pré-registrada)**:
-   - Cliente OAuth público com PKCE (`pkce_required = true`), redirect URI do cliente MCP (ex.: OpenBot) autorizada e scopes `pareto:read`, `pareto:write` e `offline_access`.
+1. **Clerk (`instance/oauth_application_settings`)**:
+   - Ative **Dynamic Client Registration (DCR)** e **Client ID Metadata Documents (CIMD)**, com **`pkce_required = true`** e **`oauth_jwt_access_tokens = true`**, e `default_scopes` / `dynamic_client_allowed_scopes` incluindo `pareto:read` e `pareto:write`.
 2. **OpenBot / cliente Streamable HTTP**:
-   - URL do servidor: `https://<seu-dominio-backend>/mcp` (1 único servidor para todas as empresas; não é necessário enviar header `x-company-slug`).
-   - App de login: OAuth do cliente cadastrado no Clerk; cada um dos ~10 usuários faz login com sua própria conta Clerk/Pareto.
+   - URL do servidor: `https://<seu-dominio-backend>/mcp` (1 único servidor para todas as empresas; sem necessidade de header `x-company-slug` ou App de login manual).
+   - Cada um dos ~10 usuários faz login com sua própria conta Clerk/Pareto.
 
 ## Execução local opcional (`http_server` standalone ou `stdio`)
 

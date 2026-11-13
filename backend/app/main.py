@@ -296,6 +296,7 @@ def configure_integrated_mcp(target_app: FastAPI):
     from app.modules.bot_query.http_server import (
         OAUTH_CLIENT_ID_ENV,
         RESOURCE_URL_ENV,
+        _allow_dynamic_clients,
         _http_enabled,
         build_http_mcp_app,
     )
@@ -304,10 +305,8 @@ def configure_integrated_mcp(target_app: FastAPI):
         target_app.state.mcp_subapp = None
         return None
 
-    if (
-        not os.environ.get(OAUTH_CLIENT_ID_ENV, "").strip()
-        or not os.environ.get(RESOURCE_URL_ENV, "").strip()
-    ):
+    has_client_rule = bool(os.environ.get(OAUTH_CLIENT_ID_ENV, "").strip()) or _allow_dynamic_clients()
+    if not has_client_rule or not os.environ.get(RESOURCE_URL_ENV, "").strip():
         logger.warning(
             "mcp.http.skipped_missing_env",
             required=[OAUTH_CLIENT_ID_ENV, RESOURCE_URL_ENV],

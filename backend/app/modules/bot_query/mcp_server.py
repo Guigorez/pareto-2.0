@@ -675,7 +675,8 @@ def create_http_server(
     api_base_url: str,
     *,
     resource_url: str,
-    expected_client_id: str,
+    expected_client_id: str = "",
+    allow_dynamic_clients: bool = False,
     transport: httpx.AsyncBaseTransport | None = None,
 ) -> MCPServer:
     """Create a Streamable HTTP adapter that forwards each caller's OAuth token."""
@@ -687,7 +688,11 @@ def create_http_server(
     server = MCPServer(
         name="Pareto bot query",
         version="1.0.0",
-        token_verifier=ClerkReadTokenVerifier(resource_url, expected_client_id),
+        token_verifier=ClerkReadTokenVerifier(
+            resource_url,
+            expected_client_id,
+            allow_dynamic_clients=allow_dynamic_clients,
+        ),
         auth=AuthSettings(
             issuer_url=CLERK_ISSUER,
             resource_server_url=resource_url,
