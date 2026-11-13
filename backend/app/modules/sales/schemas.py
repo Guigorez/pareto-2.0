@@ -626,6 +626,7 @@ class AdsProductGroupBase(BaseModel):
     status: str = "active"
     notes: Optional[str] = None
     shopee_product_id: Optional[str] = None
+    tiktok_product_id: Optional[str] = None
 
 
 class AdsProductGroupCreate(AdsProductGroupBase):
@@ -639,6 +640,7 @@ class AdsProductGroupUpdate(BaseModel):
     status: Optional[str] = None
     notes: Optional[str] = None
     shopee_product_id: Optional[str] = None
+    tiktok_product_id: Optional[str] = None
 
 
 class AdsProductGroupResponse(AdsProductGroupBase):
@@ -798,6 +800,7 @@ class ShopeeUploadSummary(BaseModel):
     has_regressive_collision: bool = False
     regressive_collision_skus: List[str] = []
     before_after_preview: List[Dict[str, Any]] = []
+    date_source: Optional[str] = None
 
 
 class ShopeeUploadPreviewResponse(BaseModel):
@@ -821,6 +824,67 @@ class ShopeeUploadConfirmResponse(BaseModel):
     total_spent: float
     total_gmv: float
     unmapped_products: List[ShopeeUploadPreviewUnmappedItem] = []
+    overlap_notes: List[str] = []
+    updated_skus: List[str] = []
+    inserted_skus: List[str] = []
+
+
+class TikTokUploadPreviewMatchItem(BaseModel):
+    tiktok_product_id: str
+    ad_name: str
+    product_sku: str
+    group_id: Optional[int] = None
+    spent: float = 0.0
+    gmv: float = 0.0
+    impressions: int = 0
+    clicks: int = 0
+    orders: int = 0
+    items_sold: int = 0
+    add_to_cart: int = 0
+    category: str = "DIARIO"
+    status: Optional[str] = None
+    platform_roas: Optional[float] = None
+    has_manual_collision: bool = False
+    has_divergent_collision: bool = False
+    action: str = "insert"
+    provenance_status: Optional[str] = None
+    before_metrics: Optional[Dict[str, Any]] = None
+    after_metrics: Optional[Dict[str, Any]] = None
+    diff_metrics: Optional[Dict[str, Any]] = None
+
+
+class TikTokUploadPreviewUnmappedItem(BaseModel):
+    tiktok_product_id: str
+    name: str
+    spent: float = 0.0
+    gmv: float = 0.0
+    orders: int = 0
+    impressions: int = 0
+    clicks: int = 0
+    reason: str = "TikTok ID não mapeado no catálogo ou ProductProfile"
+
+
+class TikTokUploadPreviewResponse(BaseModel):
+    success: bool = True
+    summary: ShopeeUploadSummary
+    matches: List[TikTokUploadPreviewMatchItem] = []
+    unmapped_products: List[TikTokUploadPreviewUnmappedItem] = []
+    aggregate_rows: List[ShopeeUploadPreviewAggregateItem] = []
+    replace_policy_options: List[str] = ["upsert"]
+
+
+class TikTokUploadConfirmResponse(BaseModel):
+    success: bool = True
+    period: str
+    report_type: str
+    inserted_count: int
+    updated_count: int = 0
+    skipped_count: int = 0
+    no_changes: bool = False
+    replace_policy: str = "upsert"
+    total_spent: float
+    total_gmv: float
+    unmapped_products: List[TikTokUploadPreviewUnmappedItem] = []
     overlap_notes: List[str] = []
     updated_skus: List[str] = []
     inserted_skus: List[str] = []

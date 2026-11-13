@@ -10,7 +10,8 @@ export interface ShopeeAdsMetricSet {
 
 export interface ShopeeAdsBeforeAfterItem {
   product_sku: string;
-  shopee_product_id: string;
+  shopee_product_id?: string;
+  tiktok_product_id?: string;
   ad_name: string;
   action:
     | "update"
@@ -32,6 +33,7 @@ export interface ShopeeUploadSummary {
   report_type: string;
   period_start?: string | null;
   period_end?: string | null;
+  date_source?: string | null;
   is_multi_day?: boolean;
   date_valid?: boolean;
   date_error?: string | null;

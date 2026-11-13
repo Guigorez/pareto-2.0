@@ -70,6 +70,7 @@ def _profile_audit_snapshot(profile: Optional[ProductProfile]) -> Optional[dict]
         "cost_price": profile.cost_price,
         "tax_credit": profile.tax_credit,
         "shopee_product_id": profile.shopee_product_id,
+        "tiktok_product_id": profile.tiktok_product_id,
         "is_hidden": profile.is_hidden,
     }
 

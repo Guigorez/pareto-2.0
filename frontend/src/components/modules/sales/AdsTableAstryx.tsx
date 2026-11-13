@@ -42,6 +42,7 @@ export type AdsSortField =
   | "category"
   | "budget"
   | "spent"
+  | "ads_revenue"
   | "ads"
   | "total"
   | "acos_week"
@@ -56,6 +57,7 @@ export interface AdsItem extends Record<string, unknown> {
   decision: "Escalar" | "Aumentar" | "Manter" | "Reduzir" | "Pausar" | string;
   budget: number;
   spent: number;
+  ads_revenue?: number;
   usage: number;
   ads: number;
   total: number;
@@ -98,6 +100,7 @@ export interface AdsTableAstryxProps {
   onSelectWeek?: (date: Date) => void;
   onExportExcel: () => void;
   onImportCsv: () => void;
+  onImportTikTok?: () => void;
   onNewPlan: () => void;
   onBatchDelete: () => void;
   onToggleExpand?: (id: string) => void;
@@ -115,6 +118,7 @@ export default function AdsTableAstryx({
   onSelectWeek,
   onExportExcel,
   onImportCsv,
+  onImportTikTok,
   onNewPlan,
   onBatchDelete,
   onToggleExpand,
@@ -243,6 +247,7 @@ export default function AdsTableAstryx({
             decision: "",
             budget: 0,
             spent: 0,
+            ads_revenue: 0,
             usage: 0,
             ads: 0,
             total: 0,
@@ -477,14 +482,37 @@ export default function AdsTableAstryx({
           >
             Ação
           </Button>
-          <Button
-            size="sm"
-            variant="outline"
-            onClick={onImportCsv}
-            className="cursor-pointer"
-          >
-            Importar
-          </Button>
+          {onImportTikTok ? (
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  className="gap-1.5 cursor-pointer"
+                >
+                  Importar
+                  <ChevronDown className="w-3.5 h-3.5 opacity-60" />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="w-48">
+                <DropdownMenuItem onClick={onImportCsv} className="text-xs cursor-pointer">
+                  Shopee Ads (.csv / .xlsx)
+                </DropdownMenuItem>
+                <DropdownMenuItem onClick={onImportTikTok} className="text-xs cursor-pointer">
+                  TikTok Ads (.csv / .xlsx)
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          ) : (
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={onImportCsv}
+              className="cursor-pointer"
+            >
+              Importar
+            </Button>
+          )}
           <Button
             size="sm"
             variant="outline"
@@ -508,7 +536,7 @@ export default function AdsTableAstryx({
 
       {/* Main Table */}
       <div className="w-full overflow-x-auto">
-        <Table className="w-full min-w-[1076px] border-collapse text-left text-xs [&_th:not(:last-child)]:border-r [&_th:not(:last-child)]:border-border/70 [&_td:not(:last-child)]:border-r [&_td:not(:last-child)]:border-border/50">
+        <Table className="w-full min-w-[1180px] border-collapse text-left text-xs [&_th:not(:last-child)]:border-r [&_th:not(:last-child)]:border-border/70 [&_td:not(:last-child)]:border-r [&_td:not(:last-child)]:border-border/50">
           <TableHeader>
             <TableRow className="border-b border-border bg-muted/30 text-[11px] font-medium text-muted-foreground">
               <TableHead
@@ -557,6 +585,15 @@ export default function AdsTableAstryx({
                 </div>
               </TableHead>
               <TableHead
+                className="w-[105px] cursor-pointer select-none whitespace-nowrap px-2 py-3.5 text-left transition-colors hover:text-foreground"
+                onClick={() => handleSort("ads_revenue")}
+              >
+                <div className="flex items-center justify-start gap-1">
+                  <span>Receita Ads</span>
+                  <SortArrow active={sortField === "ads_revenue"} direction={sortDirection} />
+                </div>
+              </TableHead>
+              <TableHead
                 className="w-[100px] cursor-pointer select-none whitespace-nowrap px-2 py-3.5 text-left transition-colors hover:text-foreground"
                 onClick={() => handleSort("ads")}
               >
@@ -600,7 +637,7 @@ export default function AdsTableAstryx({
               if (item.isDailyRowContainer && renderExpandedRow) {
                 return (
                   <TableRow key={item.id || idx}>
-                    <TableCell colSpan={10} className="border-r-0 p-0">
+                    <TableCell colSpan={11} className="border-r-0 p-0">
                       {renderExpandedRow(item)}
                     </TableCell>
                   </TableRow>
@@ -702,6 +739,18 @@ export default function AdsTableAstryx({
                   <TableCell className="px-2 py-2 text-left font-mono text-xs font-normal tabular-nums text-foreground">
                     <span className="text-muted-foreground font-normal mr-1">R$</span>
                     {new Intl.NumberFormat('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(item.spent as number)}
+                  </TableCell>
+
+                  {/* Receita Ads */}
+                  <TableCell className="px-2 py-2 text-left font-mono text-xs font-normal tabular-nums text-foreground">
+                    {item.isDailyRow ? (
+                      "--"
+                    ) : (
+                      <>
+                        <span className="text-muted-foreground font-normal mr-1">R$</span>
+                        {new Intl.NumberFormat('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(Number(item.ads_revenue || 0))}
+                      </>
+                    )}
                   </TableCell>
 
                   {/* Pedidos Ads */}

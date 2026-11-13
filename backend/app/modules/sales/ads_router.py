@@ -26,6 +26,8 @@ from app.modules.sales.schemas import (
     AdsProductGroupUpdate,
     ShopeeUploadPreviewResponse,
     ShopeeUploadConfirmResponse,
+    TikTokUploadPreviewResponse,
+    TikTokUploadConfirmResponse,
 )
 from app.modules.sales.ads_service import AdsService
 from app.modules.sales.ads_group_service import AdsGroupService
@@ -52,6 +54,7 @@ def _group_audit_snapshot(group) -> Optional[dict]:
         "allocation_rule": group.allocation_rule,
         "status": group.status,
         "shopee_product_id": group.shopee_product_id,
+        "tiktok_product_id": group.tiktok_product_id,
     }
 
 
@@ -82,33 +85,25 @@ def _spend_entry_summary(entries) -> dict:
     }
 
 
-@router.post(
-    "/upload/shopee/preview",
-    summary="Prévia de Upload Shopee Ads (Dry-run sem escrita)",
-    response_model=ShopeeUploadPreviewResponse,
-)
-async def preview_shopee_upload(
-    request: Request,
-    file: UploadFile = File(...),
-    session: Session = Depends(get_tenant_db_sync),
-):
-    require_capability_sync(request, session, "marketing.ads_import", allow_any_active_team=True)
-    company_id = request.state.company["id"]
-    filename = file.filename or "upload"
+def _validate_ads_upload_extension(filename: str) -> str:
     ext = ("." + filename.split(".")[-1].lower()) if "." in filename else ""
     if ext not in {".csv", ".xlsx"}:
-        raise HTTPException(400, "Arquivo deve ser CSV ou XLSX (.xlsx) exportado da Shopee. Formato binário legacado .xls não é suportado.")
-
-    content = await file.read()
-    try:
-        result = AdsUploadService.preview_shopee_file(
-            session=session,
-            company_id=company_id,
-            content=content,
-            filename=filename,
+        raise HTTPException(
+            400,
+            "Arquivo deve ser CSV ou XLSX (.xlsx). Formato binário legado .xls não é suportado.",
         )
-    except ValueError as e:
-        raise HTTPException(status_code=400, detail=str(e))
+    return ext
+
+
+def _record_ads_preview_audit(
+    request: Request,
+    session: Session,
+    company_id: int,
+    filename: str,
+    ext: str,
+    provider: str,
+    result: dict,
+) -> None:
     record_audit_event_sync(
         session,
         company_id=company_id,
@@ -122,37 +117,21 @@ async def preview_shopee_upload(
             "unmapped_count": result["summary"]["unmapped_rows_count"],
             "report_type": result["summary"]["report_type"],
         },
-        metadata={"filename": filename, "format": ext.lstrip("."), "provider": "shopee"},
+        metadata={"filename": filename, "format": ext.lstrip("."), "provider": provider},
         **_audit_sync_context(request),
     )
-    return result
 
 
-@router.post("/upload/shopee", summary="Upload Shopee Ads (CSV ou XLSX)")
-async def upload_shopee_file(
+def _record_ads_upload_audit(
     request: Request,
-    file: UploadFile = File(...),
-    replace_policy: str = Query("upsert"),
-    session: Session = Depends(get_tenant_db_sync),
-):
-    require_capability_sync(request, session, "marketing.ads_import", allow_any_active_team=True)
-    company_id = request.state.company["id"]
-    filename = file.filename or "upload"
-    ext = ("." + filename.split(".")[-1].lower()) if "." in filename else ""
-    if ext not in {".csv", ".xlsx"}:
-        raise HTTPException(400, "Arquivo deve ser CSV ou XLSX (.xlsx) exportado da Shopee. Formato binário legacado .xls não é suportado.")
-
-    content = await file.read()
-    try:
-        result = AdsUploadService.process_shopee_file(
-            session=session,
-            company_id=company_id,
-            content=content,
-            filename=filename,
-            replace_policy=replace_policy,
-        )
-    except ValueError as e:
-        raise HTTPException(status_code=400, detail=str(e))
+    session: Session,
+    company_id: int,
+    filename: str,
+    ext: str,
+    provider: str,
+    replace_policy: str,
+    result: dict,
+) -> None:
     record_audit_event_sync(
         session,
         company_id=company_id,
@@ -166,9 +145,128 @@ async def upload_shopee_file(
             "replace_policy": replace_policy,
             "report_type": result.get("report_type"),
         },
-        metadata={"filename": filename, "format": ext.lstrip("."), "provider": "shopee"},
+        metadata={"filename": filename, "format": ext.lstrip("."), "provider": provider},
         **_audit_sync_context(request),
     )
+
+
+@router.post(
+    "/upload/shopee/preview",
+    summary="Prévia de Upload Shopee Ads (Dry-run sem escrita)",
+    response_model=ShopeeUploadPreviewResponse,
+)
+async def preview_shopee_upload(
+    request: Request,
+    file: UploadFile = File(...),
+    session: Session = Depends(get_tenant_db_sync),
+):
+    require_capability_sync(request, session, "marketing.ads_import", allow_any_active_team=True)
+    company_id = request.state.company["id"]
+    filename = file.filename or "upload"
+    ext = _validate_ads_upload_extension(filename)
+
+    content = await file.read()
+    try:
+        result = AdsUploadService.preview_shopee_file(
+            session=session,
+            company_id=company_id,
+            content=content,
+            filename=filename,
+        )
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    _record_ads_preview_audit(request, session, company_id, filename, ext, "shopee", result)
+    return result
+
+
+@router.post("/upload/shopee", summary="Upload Shopee Ads (CSV ou XLSX)")
+async def upload_shopee_file(
+    request: Request,
+    file: UploadFile = File(...),
+    replace_policy: str = Query("upsert"),
+    session: Session = Depends(get_tenant_db_sync),
+):
+    require_capability_sync(request, session, "marketing.ads_import", allow_any_active_team=True)
+    company_id = request.state.company["id"]
+    filename = file.filename or "upload"
+    ext = _validate_ads_upload_extension(filename)
+
+    content = await file.read()
+    try:
+        result = AdsUploadService.process_shopee_file(
+            session=session,
+            company_id=company_id,
+            content=content,
+            filename=filename,
+            replace_policy=replace_policy,
+        )
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    _record_ads_upload_audit(request, session, company_id, filename, ext, "shopee", replace_policy, result)
+    return result
+
+
+@router.post(
+    "/upload/tiktok/preview",
+    summary="Prévia de Upload TikTok Ads (Dry-run sem escrita)",
+    response_model=TikTokUploadPreviewResponse,
+)
+async def preview_tiktok_upload(
+    request: Request,
+    file: UploadFile = File(...),
+    spend_date: Optional[date] = Query(None, description="Data manual opcional caso o nome do arquivo não contenha data"),
+    session: Session = Depends(get_tenant_db_sync),
+):
+    require_capability_sync(request, session, "marketing.ads_import", allow_any_active_team=True)
+    company_id = request.state.company["id"]
+    filename = file.filename or "tiktok_upload.xlsx"
+    ext = _validate_ads_upload_extension(filename)
+
+    content = await file.read()
+    try:
+        result = AdsUploadService.preview_tiktok_file(
+            session=session,
+            company_id=company_id,
+            content=content,
+            filename=filename,
+            spend_date=spend_date,
+        )
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    _record_ads_preview_audit(request, session, company_id, filename, ext, "tiktok", result)
+    return result
+
+
+@router.post(
+    "/upload/tiktok",
+    summary="Upload TikTok Ads (CSV ou XLSX)",
+    response_model=TikTokUploadConfirmResponse,
+)
+async def upload_tiktok_file(
+    request: Request,
+    file: UploadFile = File(...),
+    spend_date: Optional[date] = Query(None, description="Data manual opcional caso o nome do arquivo não contenha data"),
+    replace_policy: str = Query("upsert"),
+    session: Session = Depends(get_tenant_db_sync),
+):
+    require_capability_sync(request, session, "marketing.ads_import", allow_any_active_team=True)
+    company_id = request.state.company["id"]
+    filename = file.filename or "tiktok_upload.xlsx"
+    ext = _validate_ads_upload_extension(filename)
+
+    content = await file.read()
+    try:
+        result = AdsUploadService.process_tiktok_file(
+            session=session,
+            company_id=company_id,
+            content=content,
+            filename=filename,
+            spend_date=spend_date,
+            replace_policy=replace_policy,
+        )
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    _record_ads_upload_audit(request, session, company_id, filename, ext, "tiktok", replace_policy, result)
     return result
 
 

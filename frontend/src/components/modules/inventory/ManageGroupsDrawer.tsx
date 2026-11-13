@@ -17,6 +17,31 @@ interface Props {
     onOpenChange: (open: boolean) => void;
 }
 
+function extractApiErrorMessage(err: unknown, fallback: string): string {
+    const axiosErr = err as { response?: { data?: { detail?: string; message?: string } }; message?: string }
+    return axiosErr?.response?.data?.detail || axiosErr?.response?.data?.message || axiosErr?.message || fallback
+}
+
+function buildGroupCode(name: string, existingGroups: Array<{ code: string }>): string {
+    const base =
+        name
+            .trim()
+            .normalize('NFD')
+            .replace(/[\u0300-\u036f]/g, '')
+            .replace(/[^a-zA-Z0-9]+/g, '_')
+            .replace(/^_+|_+$/g, '')
+            .toUpperCase() || `GROUP_${Date.now()}`
+
+    const usedCodes = new Set(existingGroups.map((g) => g.code.trim().toUpperCase()))
+    if (!usedCodes.has(base)) return base
+
+    let suffix = 2
+    while (usedCodes.has(`${base}_${suffix}`)) {
+        suffix += 1
+    }
+    return `${base}_${suffix}`
+}
+
 export function ManageGroupsDrawer({ open, onOpenChange }: Props) {
     const { data: groups = [] } = useProductGroups()
     const { data: catalog = [] } = useProductProfileCatalog('', true)
@@ -55,56 +80,105 @@ export function ManageGroupsDrawer({ open, onOpenChange }: Props) {
     )
 
     const handleCreateGroup = async () => {
-        if (!newGroupName.trim()) {
+        const trimmedName = newGroupName.trim()
+        if (!trimmedName) {
             toast.error('Informe o nome do grupo')
             return
         }
-        const internalCode = newGroupName.trim().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-zA-Z0-9]+/g, '_').replace(/^_+|_+$/g, '').toUpperCase()
-        const created = await createGroupMutation.mutateAsync({
-            code: internalCode || `GROUP_${Date.now()}`,
-            name: newGroupName.trim(),
+
+        const existingByName = groups.find(
+            (g) => g.name.trim().toLowerCase() === trimmedName.toLowerCase()
+        )
+        if (existingByName) {
+            setNewGroupName('')
+            setSelectedGroupId(existingByName.id)
+            toast.info(`O grupo "${existingByName.name}" já existe e foi aberto.`)
+            return
+        }
+
+        const basePayload = {
+            name: trimmedName,
             channel: 'GLOBAL',
-            allocation_rule: 'equal_split',
+            allocation_rule: 'equal_split' as const,
             status: 'active',
-        })
-        setNewGroupName('')
-        setSelectedGroupId(created.id)
-        toast.success('Grupo comercial criado')
+        }
+        const candidateCode = buildGroupCode(trimmedName, groups)
+
+        try {
+            let created
+            try {
+                created = await createGroupMutation.mutateAsync({
+                    ...basePayload,
+                    code: candidateCode,
+                })
+            } catch (err) {
+                const detail = extractApiErrorMessage(err, '')
+                if (!detail.toLowerCase().includes('esse codigo nesse canal')) {
+                    throw err
+                }
+                const fallbackCode = `${candidateCode}_${Date.now().toString(36).slice(-4).toUpperCase()}`
+                created = await createGroupMutation.mutateAsync({
+                    ...basePayload,
+                    code: fallbackCode,
+                })
+            }
+            setNewGroupName('')
+            setSelectedGroupId(created.id)
+            toast.success('Grupo comercial criado')
+        } catch (err) {
+            toast.error(extractApiErrorMessage(err, 'Erro ao criar grupo comercial'))
+        }
     }
 
     const handleAddSkuToGroup = async (sku: string) => {
         if (!selectedGroupId) return
-        await addGroupItemMutation.mutateAsync({
-            groupId: selectedGroupId,
-            payload: { product_sku: sku, is_primary: selectedGroupItems.length === 0 },
-        })
-        setGroupSearchOpen(false)
-        toast.success('SKU vinculado ao grupo')
+        try {
+            await addGroupItemMutation.mutateAsync({
+                groupId: selectedGroupId,
+                payload: { product_sku: sku, is_primary: selectedGroupItems.length === 0 },
+            })
+            setGroupSearchOpen(false)
+            toast.success('SKU vinculado ao grupo')
+        } catch (err) {
+            toast.error(extractApiErrorMessage(err, 'Erro ao vincular SKU ao grupo'))
+        }
     }
 
     const handleSetPrimary = async (itemId: number) => {
         if (!selectedGroupId) return
-        await updateGroupItemMutation.mutateAsync({
-            groupId: selectedGroupId,
-            itemId,
-            payload: { is_primary: true },
-        })
-        toast.success('SKU principal atualizado')
+        try {
+            await updateGroupItemMutation.mutateAsync({
+                groupId: selectedGroupId,
+                itemId,
+                payload: { is_primary: true },
+            })
+            toast.success('SKU principal atualizado')
+        } catch (err) {
+            toast.error(extractApiErrorMessage(err, 'Erro ao definir SKU principal'))
+        }
     }
 
     const handleRemoveItem = async (itemId: number) => {
         if (!selectedGroupId) return
-        await deleteGroupItemMutation.mutateAsync({ groupId: selectedGroupId, itemId })
-        toast.success('SKU removido do grupo')
+        try {
+            await deleteGroupItemMutation.mutateAsync({ groupId: selectedGroupId, itemId })
+            toast.success('SKU removido do grupo')
+        } catch (err) {
+            toast.error(extractApiErrorMessage(err, 'Erro ao remover SKU do grupo'))
+        }
     }
 
     const handleDeleteGroup = async () => {
         if (!selectedGroupId) return
         if (!confirm('Tem certeza que deseja excluir este grupo?')) return
-        await deleteGroupMutation.mutateAsync(selectedGroupId)
-        setIsEditingName(false)
-        setSelectedGroupId(null)
-        toast.success('Grupo excluído com sucesso')
+        try {
+            await deleteGroupMutation.mutateAsync(selectedGroupId)
+            setIsEditingName(false)
+            setSelectedGroupId(null)
+            toast.success('Grupo excluído com sucesso')
+        } catch (err) {
+            toast.error(extractApiErrorMessage(err, 'Erro ao excluir grupo'))
+        }
     }
 
     const handleSaveName = async () => {
@@ -113,12 +187,16 @@ export function ManageGroupsDrawer({ open, onOpenChange }: Props) {
             toast.error('Informe o novo nome')
             return
         }
-        await updateGroupMutation.mutateAsync({
-            groupId: selectedGroupId,
-            payload: { name: editName.trim() }
-        })
-        setIsEditingName(false)
-        toast.success('Nome atualizado')
+        try {
+            await updateGroupMutation.mutateAsync({
+                groupId: selectedGroupId,
+                payload: { name: editName.trim() }
+            })
+            setIsEditingName(false)
+            toast.success('Nome atualizado')
+        } catch (err) {
+            toast.error(extractApiErrorMessage(err, 'Erro ao atualizar nome do grupo'))
+        }
     }
 
     return (
@@ -225,33 +303,66 @@ export function ManageGroupsDrawer({ open, onOpenChange }: Props) {
                         </>
                     ) : (
                         <div className="space-y-6 animate-in slide-in-from-right-4 duration-300">
-                            <div className="card-surface-elevated bg-zinc-50/50 dark:bg-[#18181b] p-4 rounded-xl border border-zinc-200/80 dark:border-zinc-800/80">
-                                <Label className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400 mb-2 block">ID Produto Shopee (Ads)</Label>
-                                <div className="flex gap-2">
-                                    <Input
-                                        id={`shopee-id-${selectedGroupId}`}
-                                        key={`shopee-id-${selectedGroupId}`}
-                                        placeholder="Ex: 22598098387"
-                                        defaultValue={selectedGroup?.shopee_product_id || ''}
-                                        className="h-8 text-xs bg-white dark:bg-[#131316] font-mono"
-                                    />
-                                    <Button 
-                                        variant="outline" 
-                                        size="sm" 
-                                        className="h-8 text-xs cursor-pointer"
-                                        onClick={() => {
-                                            const val = (document.getElementById(`shopee-id-${selectedGroupId}`) as HTMLInputElement)?.value
-                                            updateGroupMutation.mutate({
-                                                groupId: selectedGroupId,
-                                                payload: { shopee_product_id: val || null }
-                                            }, {
-                                                onSuccess: () => toast.success('ID salvo!')
-                                            })
-                                        }}
-                                        disabled={updateGroupMutation.isPending}
-                                    >
-                                        Salvar
-                                    </Button>
+                            <div className="card-surface-elevated bg-zinc-50/50 dark:bg-[#18181b] p-4 rounded-xl border border-zinc-200/80 dark:border-zinc-800/80 space-y-4">
+                                <div>
+                                    <Label className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400 mb-2 block">ID Produto Shopee (Ads)</Label>
+                                    <div className="flex gap-2">
+                                        <Input
+                                            id={`shopee-id-${selectedGroupId}`}
+                                            key={`shopee-id-${selectedGroupId}-${selectedGroup?.shopee_product_id || ''}`}
+                                            placeholder="Ex: 22598098387"
+                                            defaultValue={selectedGroup?.shopee_product_id || ''}
+                                            className="h-8 text-xs bg-white dark:bg-[#131316] font-mono"
+                                        />
+                                        <Button 
+                                            variant="outline" 
+                                            size="sm" 
+                                            className="h-8 text-xs cursor-pointer"
+                                            onClick={() => {
+                                                const val = (document.getElementById(`shopee-id-${selectedGroupId}`) as HTMLInputElement)?.value
+                                                updateGroupMutation.mutate({
+                                                    groupId: selectedGroupId,
+                                                    payload: { shopee_product_id: val || null }
+                                                }, {
+                                                    onSuccess: () => toast.success('ID Shopee salvo!'),
+                                                    onError: (err) => toast.error(extractApiErrorMessage(err, 'Erro ao salvar ID Shopee')),
+                                                })
+                                            }}
+                                            disabled={updateGroupMutation.isPending}
+                                        >
+                                            Salvar
+                                        </Button>
+                                    </div>
+                                </div>
+                                <div>
+                                    <Label className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400 mb-2 block">ID Produto TikTok (Ads)</Label>
+                                    <div className="flex gap-2">
+                                        <Input
+                                            id={`tiktok-id-${selectedGroupId}`}
+                                            key={`tiktok-id-${selectedGroupId}-${selectedGroup?.tiktok_product_id || ''}`}
+                                            placeholder="Ex: 1738256861360391805"
+                                            defaultValue={selectedGroup?.tiktok_product_id || ''}
+                                            className="h-8 text-xs bg-white dark:bg-[#131316] font-mono"
+                                        />
+                                        <Button 
+                                            variant="outline" 
+                                            size="sm" 
+                                            className="h-8 text-xs cursor-pointer"
+                                            onClick={() => {
+                                                const val = (document.getElementById(`tiktok-id-${selectedGroupId}`) as HTMLInputElement)?.value
+                                                updateGroupMutation.mutate({
+                                                    groupId: selectedGroupId,
+                                                    payload: { tiktok_product_id: val || null }
+                                                }, {
+                                                    onSuccess: () => toast.success('ID TikTok salvo!'),
+                                                    onError: (err) => toast.error(extractApiErrorMessage(err, 'Erro ao salvar ID TikTok')),
+                                                })
+                                            }}
+                                            disabled={updateGroupMutation.isPending}
+                                        >
+                                            Salvar
+                                        </Button>
+                                    </div>
                                 </div>
                             </div>
 

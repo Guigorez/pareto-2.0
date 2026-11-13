@@ -43,10 +43,20 @@ def sale(order, sku, revenue, *, quantity=1, status="APPROVED", channel="SHOPEE"
     )
 
 
-def ad(sku, *, spent=100, revenue=800, group=None, category="DIARIO", channel="SHOPEE", day=MONDAY):
+def ad(
+    sku,
+    *,
+    spent=100,
+    revenue=800,
+    orders_with_ads=2,
+    group=None,
+    category="DIARIO",
+    channel="SHOPEE",
+    day=MONDAY,
+):
     return AdSpend(
         company_id=1, product_sku=sku, channel=channel, marketplace=channel,
-        spend_date=day, spent=spent, revenue=revenue, orders_with_ads=2,
+        spend_date=day, spent=spent, revenue=revenue, orders_with_ads=orders_with_ads,
         items_sold=2, ads_group_id=group, ads_category=category,
     )
 
@@ -64,12 +74,22 @@ def variants(db):
     ])
 
 
-def test_grid_acos_uses_reported_revenue_even_when_erp_revenue_differs(session):
-    session.add_all([sale(1, "A", 1000, quantity=10), ad("A")])
+def test_grid_and_dashboard_acos_anchor_revenue_in_erp_orders(session):
+    # Even if Shopee GMV reports R$ 1.800 (e.g. cross-sell orders), ACOS anchors on ERP valid orders
+    # so Receita Ads <= ERP revenue and TACOS <= ACOS is guaranteed, while raw AdSpend.revenue is kept.
+    session.add_all([
+        sale(1, "A", 600, quantity=6),
+        sale(2, "A", 400, quantity=4),
+        ad("A", spent=100, revenue=1800, orders_with_ads=1),
+    ])
     session.commit()
     row = AdsService.get_weekly_grid(session, 1, MONDAY)[0]
     dashboard = AdsService.get_dashboard(session, 1, MONDAY, MONDAY)
-    assert row.days[0].acos == row.weekly_acos == dashboard.acos == 12.5
+    assert row.days[0].revenue == row.weekly_revenue == 500.0
+    assert row.days[0].acos == row.weekly_acos == dashboard.acos == 20.0
+    assert row.days[0].tacos == row.weekly_tacos == dashboard.tacos == 10.0
+    assert row.weekly_tacos <= row.weekly_acos
+    assert row.days[0].sources[0].revenue == 1800.0
     assert row.days[0].total_sales_revenue == row.weekly_total_sales_revenue == 1000
 
 
@@ -91,10 +111,10 @@ def test_both_voltages_are_one_product_and_revenue_is_counted_once(session, cate
     assert set(row.member_skus) == {"127V", "220V"}
     assert row.product_sku == "127V"
     assert row.weekly_spent == 200
-    assert row.weekly_revenue == 1600
+    assert row.weekly_revenue == 2000.0
     assert row.weekly_total_sales_revenue == 2000
-    assert row.weekly_acos == 12.5
-    assert row.weekly_tacos == 10
+    assert row.weekly_acos == 10.0
+    assert row.weekly_tacos == 10.0
     assert {s.product_sku for s in row.days[0].sources} == {"127V", "220V"}
     filtered = AdsService.get_weekly_grid(session, 1, MONDAY, product_sku="220V")
     assert len(filtered) == 1
@@ -129,24 +149,39 @@ def test_cancelled_sales_and_other_tenants_or_channels_do_not_change_product_tac
     assert dashboard.total_sales_revenue == 5000  # whole operation, valid sales only
 
 
-def test_no_reported_revenue_does_not_fall_back_to_erp_estimation(session):
-    session.add_all([ad("A", revenue=0), sale(1, "A", 1000)])
+def test_zero_ads_orders_yields_zero_ads_revenue_and_hides_acos(session):
+    session.add_all([ad("A", revenue=800, orders_with_ads=0), sale(1, "A", 1000)])
     session.commit()
     row = AdsService.get_weekly_grid(session, 1, MONDAY)[0]
+    assert row.weekly_revenue == 0.0
     assert row.weekly_acos is None
     assert row.days[0].acos is None
     assert row.weekly_tacos == 10
 
 
-def test_shift_between_ad_day_and_invoice_day_does_not_rewrite_attributed_revenue(session):
+def test_zero_reported_sheet_revenue_still_estimates_from_erp_when_orders_with_ads_present(session):
+    session.add_all([ad("A", revenue=0, orders_with_ads=1), sale(1, "A", 1000)])
+    session.commit()
+    row = AdsService.get_weekly_grid(session, 1, MONDAY)[0]
+    assert row.weekly_revenue == 1000.0
+    assert row.days[0].acos == row.weekly_acos == 10.0
+    assert row.weekly_tacos == 10.0
+
+
+def test_shift_between_ad_day_and_invoice_day_reconciles_weekly_spillover(session):
     session.add_all([
-        ad("A", revenue=800), sale(1, "A", 1000, day=MONDAY + timedelta(days=1)),
+        ad("A", revenue=800, orders_with_ads=1),
+        sale(1, "A", 1000, day=MONDAY + timedelta(days=1)),
     ])
     session.commit()
     row = AdsService.get_weekly_grid(session, 1, MONDAY)[0]
-    assert row.days[0].acos == row.weekly_acos == 12.5
+    dashboard = AdsService.get_dashboard(session, 1, MONDAY, MONDAY + timedelta(days=1))
+    assert row.days[0].revenue == 0.0
+    assert row.days[0].acos is None
     assert row.days[0].tacos is None
-    assert row.weekly_tacos == 10
+    assert row.weekly_revenue == 1000.0
+    assert row.weekly_acos == dashboard.acos == 10.0
+    assert row.weekly_tacos == dashboard.tacos == 10.0
 
 
 def test_voltage_order_with_two_skus_is_one_order(session):
@@ -211,7 +246,9 @@ def test_edit_one_voltage_preserves_the_other_source_and_group_totals(session, m
     )])
     row = AdsService.get_weekly_grid(session, 1, MONDAY)[0]
     assert row.weekly_spent == 150
-    assert row.weekly_revenue == 1600
+    # Raw uploaded revenues stay preserved per voltage source, while calculated revenue is ERP-anchored
+    assert row.weekly_revenue == 0.0
+    assert sum(s.revenue for s in row.days[0].sources) == 1600
     assert {s.product_sku: s.spent for s in row.days[0].sources} == {"127V": 100, "220V": 50}
 
 
@@ -232,3 +269,71 @@ def test_deleting_a_daily_voltage_group_without_primary_removes_both_sources(ses
     session.add_all([ad("127V", group=1), ad("220V", group=1)])
     session.commit()
     assert AdsService.delete_weekly(session, 1, "127V", "SHOPEE", MONDAY, ads_group_id=1) == 2
+
+
+def test_grid_and_dashboard_acos_discount_erp_cancellations_proportionally(session):
+    # Stale Shopee Ads sheet recorded 5 orders (R$ 500 GMV, R$ 50 spent -> 10% ACOS),
+    # while ERP now has 4 valid orders (R$ 400) and 1 cancelled order (R$ 100).
+    session.add_all([
+        ad("A", spent=50, revenue=500, orders_with_ads=5),
+        sale(1, "A", 100),
+        sale(2, "A", 100),
+        sale(3, "A", 100),
+        sale(4, "A", 100),
+        sale(5, "A", 100, status="CANCELLED"),
+    ])
+    session.commit()
+    row = AdsService.get_weekly_grid(session, 1, MONDAY)[0]
+    dashboard = AdsService.get_dashboard(session, 1, MONDAY, MONDAY)
+    assert row.days[0].revenue == 400.0
+    assert row.weekly_revenue == 400.0
+    assert row.days[0].acos == row.weekly_acos == dashboard.acos == 12.5
+    assert row.days[0].tacos == row.weekly_tacos == 12.5
+
+
+def test_acos_cancellation_retention_falls_back_to_order_ratio_when_cancelled_total_is_zero(session):
+    session.add_all([
+        ad("A", spent=50, revenue=500, orders_with_ads=5),
+        sale(1, "A", 100),
+        sale(2, "A", 100),
+        sale(3, "A", 100),
+        sale(4, "A", 100),
+        Sale(
+            company_id=1, erp_order_id=5, issue_date=MONDAY,
+            total_value=0, channel="SHOPEE", status="CANCELLED", items_count=1,
+            items=json.dumps([{"code": "A", "name": "A", "quantity": 1, "price": 0, "total": 0}]),
+        ),
+    ])
+    session.commit()
+    row = AdsService.get_weekly_grid(session, 1, MONDAY)[0]
+    assert row.days[0].revenue == 400.0
+    assert row.days[0].acos == row.weekly_acos == 12.5
+
+
+def test_all_cancelled_orders_zeroes_retained_ads_revenue_and_hides_acos(session):
+    session.add_all([
+        ad("A", spent=50, revenue=500),
+        sale(1, "A", 250, status="CANCELLED"),
+        sale(2, "A", 250, status="REFUNDED"),
+    ])
+    session.commit()
+    row = AdsService.get_weekly_grid(session, 1, MONDAY)[0]
+    dashboard = AdsService.get_dashboard(session, 1, MONDAY, MONDAY)
+    assert row.days[0].revenue == 0.0
+    assert row.days[0].acos is None
+    assert row.weekly_acos is None
+    assert dashboard.acos is None
+
+
+def test_cancellations_in_other_channel_or_tenant_do_not_discount_shopee_acos(session):
+    session.add_all([
+        ad("A", spent=100, revenue=800, channel="SHOPEE"),
+        sale(1, "A", 1000, channel="SHOPEE"),
+        sale(2, "A", 1000, channel="AMAZON", status="CANCELLED"),
+        sale(3, "A", 1000, channel="SHOPEE", company=2, status="CANCELLED"),
+    ])
+    session.commit()
+    row = AdsService.get_weekly_grid(session, 1, MONDAY)[0]
+    dashboard = AdsService.get_dashboard(session, 1, MONDAY, MONDAY)
+    assert row.days[0].revenue == 1000.0
+    assert row.days[0].acos == row.weekly_acos == dashboard.acos == 10.0

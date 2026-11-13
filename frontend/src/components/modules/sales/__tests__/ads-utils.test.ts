@@ -50,4 +50,19 @@ describe("ADS consolidated product metrics", () => {
     expect(getRowId(fryer)).not.toBe(getRowId(mixer));
     expect(groupAdsProducts([fryer, mixer])).toHaveLength(2);
   });
+
+  it("consolidates Shopee campaign and TikTok daily rows for the same product SKU", () => {
+    const shopee = { ...row("SHOPEE", 50, 500, 1000), ads_group_id: 34, ads_category: "CAMPANHA" };
+    const tiktokFromGroup = { ...row("TIKTOK", 40, 400, 500), ads_group_id: 14, ads_category: "DIARIO" };
+    const tiktokFromSku = { ...row("TIKTOK", 10, 100, 500), ads_group_id: null, ads_category: "DIARIO" };
+
+    const merged = groupAdsProducts([shopee, tiktokFromGroup]);
+    expect(merged).toHaveLength(1);
+    expect(merged[0].marketplaces.map((m) => m.channel)).toEqual(["SHOPEE", "TIKTOK"]);
+    expect(merged[0].weekly_spent).toBe(90);
+    expect(merged[0].weekly_acos).toBe(10);
+    expect(merged[0].weekly_tacos).toBe(6);
+
+    expect(groupAdsProducts([shopee, tiktokFromSku])).toHaveLength(1);
+  });
 });

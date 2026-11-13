@@ -23,7 +23,11 @@ from app.modules.sales.schemas import (
     AdSpendDailyGrid,
 )
 from app.modules.sales.analytics_service import AnalyticsService
-from app.modules.sales.margin_engine import is_valid_sale_status, normalize_channel_for_config
+from app.modules.sales.margin_engine import (
+    is_sale_status_valid,
+    is_valid_sale_status,
+    normalize_channel_for_config,
+)
 
 
 class AdsService:
@@ -51,6 +55,101 @@ class AdsService:
 
         attributed_share = min(orders_with_ads, total_orders) / total_orders
         return round(total_revenue * attributed_share, 2)
+
+    @staticmethod
+    def _reconcile_ads_revenue(
+        daily_points: List[Tuple[float, int, int]],
+    ) -> Tuple[List[float], float]:
+        """Compute ERP-anchored daily and spillover-reconciled period Ads revenue."""
+        daily_ads_revenues: List[float] = []
+        total_ads_revenue = 0.0
+        total_revenue = 0.0
+        total_orders = 0
+        total_orders_with_ads = 0
+        matched_daily_orders = 0
+
+        for day_revenue, valid_orders, orders_with_ads in daily_points:
+            day_ads_rev = AdsService._estimate_ads_revenue(
+                day_revenue, valid_orders, orders_with_ads
+            )
+            daily_ads_revenues.append(day_ads_rev)
+            total_ads_revenue += day_ads_rev
+            total_revenue += day_revenue
+            total_orders += valid_orders
+            total_orders_with_ads += orders_with_ads
+            if day_revenue > 0 and valid_orders > 0 and orders_with_ads > 0:
+                matched_daily_orders += min(orders_with_ads, valid_orders)
+
+        effective_ads_orders = min(total_orders_with_ads, total_orders)
+        if (
+            effective_ads_orders > matched_daily_orders
+            and total_orders > matched_daily_orders
+            and total_revenue > total_ads_revenue
+        ):
+            spillover_orders = effective_ads_orders - matched_daily_orders
+            remaining_orders = total_orders - matched_daily_orders
+            remaining_revenue = total_revenue - total_ads_revenue
+            total_ads_revenue = round(
+                total_ads_revenue + (remaining_revenue * (spillover_orders / remaining_orders)),
+                2,
+            )
+
+        return daily_ads_revenues, round(total_ads_revenue, 2)
+
+    @staticmethod
+    def _normalize_sale_date(issue_date: Union[date, datetime, str]) -> date:
+        if isinstance(issue_date, datetime):
+            return issue_date.date()
+        if isinstance(issue_date, str):
+            return date.fromisoformat(issue_date[:10])
+        return issue_date
+
+    @staticmethod
+    def _load_spend_product_context(session: Session, company_id: int, records: List[AdSpend]):
+        spend_skus = sorted({r.product_sku.strip() for r in records if r.product_sku})
+        campaign_ids = {r.ads_group_id for r in records if r.ads_category == "CAMPANHA" and r.ads_group_id}
+        products_by_sku = AdsService._product_groups_by_sku(session, company_id, spend_skus, campaign_ids)
+        group_ids = sorted({r.ads_group_id for r in records if r.ads_group_id is not None})
+        group_context = AdsService._load_ads_group_context(session, company_id, group_ids)
+        return products_by_sku, group_context
+
+    @staticmethod
+    def _resolve_record_product(
+        record: AdSpend,
+        products_by_sku: Dict[str, Dict],
+        group_context: Dict[int, Dict],
+    ):
+        clean_sku = record.product_sku.strip()
+        row_mkt = (
+            AdsService._normalize_marketplace(record.marketplace)
+            or AdsService._normalize_marketplace(record.channel)
+            or "GLOBAL"
+        )
+        product = products_by_sku.get(clean_sku)
+        effective_group_id = record.ads_group_id or (product["id"] if product else None)
+        explicit_group = group_context.get(effective_group_id)
+        if record.ads_category != "CAMPANHA" and explicit_group and not str(explicit_group["code"]).startswith("CAMP-"):
+            product = explicit_group
+        members = sorted(set(product["member_skus"])) if product and product["member_skus"] else [clean_sku]
+        return clean_sku, row_mkt, product, effective_group_id, members
+
+    @staticmethod
+    def _material_id_to_sku_map(session: Session, company_id: int, skus: List[str]) -> Dict[str, str]:
+        if not skus:
+            return {}
+        from app.modules.inventory.models import Inventory
+
+        inv_rows = session.execute(
+            select(func.trim(Inventory.sku), Inventory.material_id).where(
+                Inventory.company_id == company_id,
+                func.trim(Inventory.sku).in_(skus),
+            )
+        ).all()
+        return {
+            str(mat_id): inv_sku
+            for inv_sku, mat_id in inv_rows
+            if mat_id is not None and inv_sku
+        }
 
     @staticmethod
     def _load_ads_group_context(
@@ -495,26 +594,69 @@ class AdsService:
         configs = AnalyticsService._get_financial_configs(session, company_id)
         inv_costs = AnalyticsService._get_inventory_costs(session, company_id)
 
-        sales_query = select(Sale).where(
-            Sale.company_id == company_id,
-            Sale.issue_date >= start_date,
-            Sale.issue_date <= end_date,
-            is_valid_sale_status(),
-        )
-        sales = session.execute(sales_query).scalars().all()
+        sales = session.execute(
+            select(Sale).where(
+                Sale.company_id == company_id,
+                Sale.issue_date >= start_date,
+                Sale.issue_date <= end_date,
+            )
+        ).scalars().all()
 
-        # Aggregate: total revenue, total cost, total orders
+        # Aggregate: total revenue, total cost, total orders (valid sales only)
+        # plus per-(sku, marketplace, date) valid maps for ERP-anchored Ads revenue.
         total_revenue = 0.0
         total_cost_no_ads = 0.0
         total_orders = set()
+
+        has_ads_activity = any(int(r.orders_with_ads or 0) > 0 for r in spend_records)
+        spend_groups: Dict[Tuple, Dict] = {}
+        tracked_member_skus: List[str] = []
+        mat_id_to_sku: Dict[str, str] = {}
+        if has_ads_activity and sales:
+            products_by_sku, group_context = AdsService._load_spend_product_context(
+                session, company_id, spend_records
+            )
+            for r in spend_records:
+                _, row_mkt, _, _, members = AdsService._resolve_record_product(
+                    r, products_by_sku, group_context
+                )
+                s_date = AdsService._normalize_sale_date(r.spend_date)
+                g_key = (tuple(members), row_mkt)
+                if g_key not in spend_groups:
+                    spend_groups[g_key] = defaultdict(int)
+                spend_groups[g_key][s_date] += int(r.orders_with_ads or 0)
+            tracked_member_skus = sorted({sku for members, _ in spend_groups for sku in members})
+            mat_id_to_sku = AdsService._material_id_to_sku_map(session, company_id, tracked_member_skus)
+
+        valid_sku_orders = defaultdict(set)
+        valid_sku_revenue = defaultdict(float)
+
         for sale in sales:
+            is_valid = is_sale_status_valid(sale.status)
+            items = AnalyticsService._parse_sale_items(sale)
+
+            if tracked_member_skus and is_valid:
+                sale_mkt = AdsService._normalize_marketplace(sale.channel) or "GLOBAL"
+                sale_date = AdsService._normalize_sale_date(sale.issue_date)
+                for item in items:
+                    code = str(item.get("code") or "").strip()
+                    qty = float(item.get("quantity") or 0)
+                    total_val = float(item.get("total") or 0) or (float(item.get("price") or 0) * qty)
+                    sku_match = code if code in tracked_member_skus else mat_id_to_sku.get(code)
+                    if sku_match:
+                        k = (sku_match, sale_mkt, sale_date)
+                        valid_sku_orders[k].add(sale.id)
+                        valid_sku_revenue[k] += total_val
+
+            if not is_valid:
+                continue
+
             total_orders.add(sale.id)
             raw_ch = (sale.channel or "Outros").replace(" ANIMO SHOP", "").strip().upper()
             channel_name = raw_ch if raw_ch else "OUTROS"
             comm_rate = float(configs.get(f"marketplace_{channel_name}_commission", configs.get("commission_percent", 0.0))) / 100.0
             freight_rate = float(configs.get(f"marketplace_{channel_name}_freight", configs.get("freight_percent", 0.0))) / 100.0
 
-            items = AnalyticsService._parse_sale_items(sale)
             sale_total_val = sum(float(i.get("total") or 0) or (float(i.get("price") or 0) * float(i.get("quantity") or 0)) for i in items)
             for item in items:
                 total_val = float(item.get("total") or 0) or (float(item.get("price") or 0) * float(item.get("quantity") or 0))
@@ -537,16 +679,37 @@ class AdsService:
                 total_revenue += total_val
                 total_cost_no_ads += item_cost + deductions_no_ads
 
-        shopee_reported_revenue = sum(r.revenue for r in spend_records)
+        if spend_groups:
+            shopee_reported_revenue = 0.0
+            for (members, row_mkt), ads_orders_by_date in spend_groups.items():
+                sale_dates = {
+                    dt
+                    for m_sku in members
+                    for (sku_k, mkt_k, dt) in valid_sku_orders
+                    if sku_k == m_sku and mkt_k == row_mkt
+                }
+                all_dates = sorted(set(ads_orders_by_date.keys()) | sale_dates)
+                daily_points = [
+                    (
+                        sum(valid_sku_revenue[(m_sku, row_mkt, d)] for m_sku in members),
+                        len(set().union(*(valid_sku_orders[(m_sku, row_mkt, d)] for m_sku in members))),
+                        ads_orders_by_date.get(d, 0),
+                    )
+                    for d in all_dates
+                ]
+                _, period_ads_rev = AdsService._reconcile_ads_revenue(daily_points)
+                shopee_reported_revenue += period_ads_rev
+        else:
+            shopee_reported_revenue = 0.0
         orders_count = len(total_orders)
         budget_utilization = (total_spent / total_budget * 100) if total_budget > 0 else 0
 
-        # Bases distintas para ACOS e TACOS conforme especificação técnica:
-        # ACOS: custos de Ads sobre a receita gerada diretamente por Ads (informada pela Shopee).
-        #       Se a receita direta for zero/ausente, o indicador é None (indisponível), nunca 0.0.
+        # Bases distintas para ACOS e TACOS:
+        # ACOS: custos de Ads sobre a receita atribuída pelos pedidos Ads dentro do faturamento válido do ERP.
+        #       Se a receita atribuída for zero/ausente, o indicador é None (indisponível), nunca 0.0.
         # TACOS: custos de Ads sobre o faturamento total da loja (vendas gerais do ERP).
         #        Se o faturamento for zero/ausente, o indicador é None (indisponível), nunca 0.0.
-        # ROAS: Receita de Ads dividida pelo gasto de Ads (Shopee direct). Se não houver gasto, None.
+        # ROAS: Receita de Ads (ancorada no ERP) dividida pelo gasto de Ads. Se não houver gasto, None.
         acos = round(total_spent / shopee_reported_revenue * 100, 1) if shopee_reported_revenue > 0 else None
         tacos = round(total_spent / total_revenue * 100, 1) if total_revenue > 0 else None
         roas = round(shopee_reported_revenue / total_spent, 2) if total_spent > 0 and shopee_reported_revenue > 0 else None
@@ -568,7 +731,7 @@ class AdsService:
         planned_vs_realized_percent = round((total_spent / planned_budget * 100), 1) if planned_budget and planned_budget > 0 else None
 
         kpi_metadata = {
-            "acos_base": "Receita informada diretamente pelo Shopee Ads" if shopee_reported_revenue > 0 else "Indisponível (sem receita direta informada no período)",
+            "acos_base": "Receita atribuída pelos pedidos Ads no faturamento válido do ERP" if shopee_reported_revenue > 0 else "Indisponível (sem receita de Ads atribuída no ERP para o período)",
             "tacos_base": "Receita total de vendas do período (ERP)" if total_revenue > 0 else "Indisponível (sem faturamento no período)",
             "shopee_reported_revenue": round(shopee_reported_revenue, 2),
             "total_sales_revenue": round(total_revenue, 2),
@@ -810,23 +973,16 @@ class AdsService:
         records = session.execute(query).scalars().all()
         from app.modules.inventory.models import Inventory
 
-        tracked_skus = sorted({record.product_sku.strip() for record in records if record.product_sku})
-        campaign_ids = {r.ads_group_id for r in records if r.ads_category == "CAMPANHA" and r.ads_group_id}
-        products_by_sku = AdsService._product_groups_by_sku(session, company_id, tracked_skus, campaign_ids)
-        group_ids = sorted({record.ads_group_id for record in records if record.ads_group_id is not None})
-        group_context = AdsService._load_ads_group_context(session, company_id, group_ids)
+        products_by_sku, group_context = AdsService._load_spend_product_context(
+            session, company_id, records
+        )
 
         grouped: Dict[Tuple, Dict] = {}
         for record in records:
-            clean_sku = record.product_sku.strip()
             ads_cat = record.ads_category
-            row_marketplace = AdsService._normalize_marketplace(record.marketplace) or AdsService._normalize_marketplace(record.channel) or "GLOBAL"
-            product = products_by_sku.get(clean_sku)
-            effective_group_id = record.ads_group_id or (product["id"] if product else None)
-            explicit_group = group_context.get(effective_group_id)
-            if ads_cat != "CAMPANHA" and explicit_group and not str(explicit_group["code"]).startswith("CAMP-"):
-                product = explicit_group
-            members = sorted(set(product["member_skus"])) if product and product["member_skus"] else [clean_sku]
+            clean_sku, row_marketplace, product, effective_group_id, members = AdsService._resolve_record_product(
+                record, products_by_sku, group_context
+            )
             primary = str(product["primary_sku"] or clean_sku) if product else clean_sku
             # Two voltage SKUs in one campaign form one product row; unrelated
             # products in the same store campaign must remain separate.
@@ -858,17 +1014,7 @@ class AdsService:
             }
         )
 
-        mat_id_to_sku: Dict[str, str] = {}
-        if all_member_skus:
-            inv_rows = session.execute(
-                select(func.trim(Inventory.sku), Inventory.material_id).where(
-                    Inventory.company_id == company_id,
-                    func.trim(Inventory.sku).in_(all_member_skus)
-                )
-            ).all()
-            for inv_sku, mat_id in inv_rows:
-                if mat_id is not None and inv_sku:
-                    mat_id_to_sku[str(mat_id)] = inv_sku
+        mat_id_to_sku = AdsService._material_id_to_sku_map(session, company_id, all_member_skus)
 
         real_sales_map = defaultdict(lambda: defaultdict(set))
         from collections import Counter
@@ -879,14 +1025,12 @@ class AdsService:
                 Sale.company_id == company_id,
                 Sale.issue_date >= week_start,
                 Sale.issue_date <= week_end,
-                is_valid_sale_status(),
             )
         ).scalars().all()
         for sale in sales:
             try:
-                actual_date = sale.issue_date.date() if hasattr(sale.issue_date, 'date') else sale.issue_date
-                if isinstance(actual_date, str):
-                    actual_date = date.fromisoformat(actual_date[:10])
+                is_valid = is_sale_status_valid(sale.status)
+                actual_date = AdsService._normalize_sale_date(sale.issue_date)
 
                 sale_marketplace = AdsService._normalize_marketplace(sale.channel) or "GLOBAL"
                 items = AnalyticsService._parse_sale_items(sale)
@@ -905,14 +1049,16 @@ class AdsService:
                     if sku_match:
                         skus_in_sale.add(sku_match)
                         qty = float(item.get("quantity") or 0) or 1.0
-                        real_items_map[(sku_match, sale_marketplace)][actual_date] += int(qty)
                         item_total = float(item.get("total") or 0) or (
                             float(item.get("price") or 0) * qty
                         )
-                        revenue_map[(sku_match, sale_marketplace)][actual_date] += item_total
+                        if is_valid:
+                            real_items_map[(sku_match, sale_marketplace)][actual_date] += int(qty)
+                            revenue_map[(sku_match, sale_marketplace)][actual_date] += item_total
 
                 for sale_sku in skus_in_sale:
-                    real_sales_map[(sale_sku, sale_marketplace)][actual_date].add(sale.id)
+                    if is_valid:
+                        real_sales_map[(sale_sku, sale_marketplace)][actual_date].add(sale.id)
             except Exception:
                 continue
 
@@ -1002,16 +1148,22 @@ class AdsService:
                 merged_days[d_key]["add_to_cart"] += (r.add_to_cart or 0)
 
             total_items = 0
+            day_inputs = []
             for i in range(7):
                 d = week_start + timedelta(days=i)
                 m = merged_days.get(d, {"budget": 0.0, "spent": 0.0, "orders_with_ads": 0, "total_orders": 0, "impressions": 0, "clicks": 0, "revenue": 0.0, "items_sold": 0, "add_to_cart": 0})
                 real_total = len(set().union(*(real_sales_map[(sku_member, row_marketplace)][d] for sku_member in member_skus)))
                 real_total_items = sum(real_items_map[(sku_member, row_marketplace)][d] for sku_member in member_skus)
                 day_revenue = sum(revenue_map[(sku_member, row_marketplace)][d] for sku_member in member_skus)
+                day_inputs.append((d, m, real_total, real_total_items, day_revenue))
 
-                # ACOS uses the attributed revenue reported by the ad platform.
-                # ERP invoicing dates/units cannot establish ad attribution.
-                day_ads_revenue = m["revenue"]
+            # ACOS uses ERP valid revenue proportional to orders_with_ads (Option 1),
+            # with weekly spillover reconciliation so Ads revenue never exceeds ERP revenue.
+            daily_ads_revenues, total_ads_revenue = AdsService._reconcile_ads_revenue(
+                [(day_revenue, real_total, m["orders_with_ads"]) for _, m, real_total, _, day_revenue in day_inputs]
+            )
+
+            for (d, m, real_total, real_total_items, day_revenue), day_ads_revenue in zip(day_inputs, daily_ads_revenues):
                 day_acos = (m["spent"] / day_ads_revenue * 100) if day_ads_revenue > 0 else None
                 day_tacos = (m["spent"] / day_revenue * 100) if day_revenue > 0 else None
 
@@ -1024,7 +1176,7 @@ class AdsService:
                     total_items=real_total_items,
                     impressions=m["impressions"],
                     clicks=m["clicks"],
-                    revenue=m["revenue"],
+                    revenue=day_ads_revenue,
                     total_sales_revenue=day_revenue,
                     sources=[{
                         "product_sku": r.product_sku.strip(),
@@ -1042,16 +1194,15 @@ class AdsService:
                 total_budget += grid_day.budget
                 total_spent += grid_day.spent
                 total_revenue += day_revenue
-                total_ads_revenue += day_ads_revenue
                 total_orders_with_ads += grid_day.orders_with_ads
                 total_orders += grid_day.total_orders
                 total_items += grid_day.total_items
                 total_impressions += grid_day.impressions
                 total_clicks += grid_day.clicks
-                total_revenue_funnel += grid_day.revenue
                 total_items_sold += grid_day.items_sold
                 weekly_add_to_cart += grid_day.add_to_cart
 
+            total_revenue_funnel = total_ads_revenue
             weekly_acos = (total_spent / total_ads_revenue * 100) if total_ads_revenue > 0 else None
             weekly_tacos = (total_spent / total_revenue * 100) if total_revenue > 0 else None
             

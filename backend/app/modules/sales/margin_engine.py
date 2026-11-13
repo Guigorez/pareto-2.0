@@ -21,6 +21,11 @@ CHANNEL_CONFIG_MAP: Dict[str, str] = {
     "SITE NOVO ON": "SITE",
     "SITE NOVOON": "SITE",
     "TRAY": "SITE",
+    "TIK TOK": "TIKTOK",
+    "TIKTOK SHOP": "TIKTOK",
+    "TIK TOK SHOP": "TIKTOK",
+    "TIKTOK ANIMO SHOP": "TIKTOK",
+    "TIKTOK NOVOON": "TIKTOK",
 }
 
 EXCLUDED_SALE_STATUSES = (
@@ -40,18 +45,30 @@ EXCLUDED_SALE_STATUSES = (
     "TO_CONFIRM",
 )
 
+EXCLUDED_SALE_STATUS_TOKENS = (
+    "CANCEL",
+    "REFUND",
+    "REEMBOLS",
+    "RETURN",
+    "DEVOLV",
+    "ESTORN",
+)
+
+
+def is_sale_status_valid(status: Optional[str]) -> bool:
+    """Return True when a sale status is not cancelled, refunded, or returned."""
+    normalized = (status or "").strip().upper()
+    if normalized in EXCLUDED_SALE_STATUSES:
+        return False
+    return not any(token in normalized for token in EXCLUDED_SALE_STATUS_TOKENS)
+
 
 def is_valid_sale_status():
     """Returns SQLAlchemy condition to exclude cancelled, refunded, returned or invalid sales."""
     normalized_status = func.upper(func.trim(func.coalesce(Sale.status, "")))
     return and_(
         normalized_status.notin_(EXCLUDED_SALE_STATUSES),
-        normalized_status.not_like("%CANCEL%"),
-        normalized_status.not_like("%REFUND%"),
-        normalized_status.not_like("%REEMBOLS%"),
-        normalized_status.not_like("%RETURN%"),
-        normalized_status.not_like("%DEVOLV%"),
-        normalized_status.not_like("%ESTORN%"),
+        *(normalized_status.not_like(f"%{token}%") for token in EXCLUDED_SALE_STATUS_TOKENS),
     )
 
 
@@ -61,7 +78,14 @@ _is_valid_sale_status = is_valid_sale_status
 
 def normalize_channel_for_config(raw_channel: str) -> str:
     """Return the config-key version of a channel name.
-    E.g. 'MERCADO LIVRE' -> 'ML', 'SHOPEE' -> 'SHOPEE' (passthrough)."""
+    E.g. 'MERCADO LIVRE' -> 'ML', 'TIKTOK NOVOON' -> 'TIKTOK', 'SHOPEE' -> 'SHOPEE'."""
+    if not raw_channel:
+        return raw_channel
+    clean = raw_channel.strip().upper()
+    if clean in CHANNEL_CONFIG_MAP:
+        return CHANNEL_CONFIG_MAP[clean]
+    if clean.startswith("TIKTOK") or clean.startswith("TIK TOK"):
+        return "TIKTOK"
     return CHANNEL_CONFIG_MAP.get(raw_channel, raw_channel)
 
 

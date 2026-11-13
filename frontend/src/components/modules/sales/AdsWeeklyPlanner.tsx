@@ -16,6 +16,7 @@ import { DAYS_SHORT, type GroupedProductRow, getAcosDisplay, getMonday, formatDa
 import api from '@/services/api'
 import AdsTableAstryx from './AdsTableAstryx';
 import { ShopeeAdsImportDialog } from '@/components/modules/marketing/ShopeeAdsImportDialog';
+import { TikTokAdsImportDialog } from '@/components/modules/marketing/TikTokAdsImportDialog';
 import { ProductRowExpanded } from './ProductRow';
 import type { AdsItem } from './AdsTableAstryx';
 
@@ -24,6 +25,7 @@ import { useQueryClient } from '@tanstack/react-query'
 export function AdsWeeklyPlanner() {
   const queryClient = useQueryClient()
   const [shopeeImportOpen, setShopeeImportOpen] = useState(false)
+  const [tiktokImportOpen, setTiktokImportOpen] = useState(false)
   const mounted = true // This planner is loaded with ssr: false.
   const [currentMonday, setCurrentMonday] = useState(() => getMonday(new Date()))
   const [selectedProduct, setSelectedProduct] = useState('')
@@ -150,6 +152,7 @@ export function AdsWeeklyPlanner() {
           decision: 'Manter',
           budget: gp.weekly_budget || 0,
           spent: gp.weekly_spent || 0,
+          ads_revenue: gp._adsRevenue || 0,
           usage: gp.weekly_budget > 0 ? ((gp.weekly_spent || 0) / gp.weekly_budget) * 100 : 0,
           ads: gp.total_orders_with_ads || 0,
           total: gp.total_orders || 0,
@@ -169,6 +172,7 @@ export function AdsWeeklyPlanner() {
             decision: '',
             budget: 0,
             spent: 0,
+            ads_revenue: 0,
             usage: 0,
             ads: 0,
             total: 0,
@@ -343,19 +347,20 @@ export function AdsWeeklyPlanner() {
   }
 
   const handleAddMarketplaceToGroup = useCallback(async (group: GroupedProductRow, mkt: string) => {
-    const isGroup = group.id.startsWith('group-')
-    const groupId = isGroup ? group.id.replace('group-', '') : null
-    
+    const preferredGroupId =
+      group.marketplaces.find((m) => m.ads_category !== 'CAMPANHA' && m.ads_group_id)?.ads_group_id ??
+      null
+
     if (group.marketplaces.some(m => (m.marketplace ?? m.channel) === mkt)) {
       return toast.error('Marketplace ja existe nesse produto')
     }
 
     await upsertDailyMutation.mutateAsync([{ 
-      ads_group_id: groupId ? parseInt(groupId, 10) : null, 
+      ads_group_id: preferredGroupId, 
       product_sku: group.product_sku.trim(), 
       channel: mkt, 
       marketplace: mkt, 
-      ads_category: group.marketplaces[0]?.ads_category || 'DIARIO', 
+      ads_category: 'DIARIO', 
       spend_date: weekStartStr, 
       budget: null, 
       spent: null, 
@@ -968,6 +973,7 @@ export function AdsWeeklyPlanner() {
       onPreviousWeek={() => setCurrentMonday((prev) => { const next = new Date(prev); next.setDate(next.getDate() - 7); return next })}
       onExportExcel={() => handleExportExcel(false)}
       onImportCsv={() => setShopeeImportOpen(true)}
+      onImportTikTok={() => setTiktokImportOpen(true)}
       onNewPlan={() => { if (isAdding) resetPlanForm(); else setIsAdding(true) }}
       onBatchDelete={handleBatchDelete}
       isDeleting={isDeleting}
@@ -1001,6 +1007,11 @@ export function AdsWeeklyPlanner() {
     <ShopeeAdsImportDialog
       open={shopeeImportOpen}
       onOpenChange={setShopeeImportOpen}
+    />
+
+    <TikTokAdsImportDialog
+      open={tiktokImportOpen}
+      onOpenChange={setTiktokImportOpen}
     />
 
       <AlertDialog open={alertState.open} onOpenChange={(open) => setAlertState(prev => ({ ...prev, open }))}>

@@ -310,7 +310,7 @@ class AdsUploadService:
         return start_date, end_date, is_multi_day, period_str, date_error, header_row, data_rows, report_type
 
     @staticmethod
-    def _parse_row_metrics(row_dict: Dict[str, Any]) -> Dict[str, Any]:
+    def _parse_row_metrics(row_dict: Dict[str, Any], provider: str = "SHOPEE") -> Dict[str, Any]:
         """Extrai valores numéricos de forma robusta e defensiva."""
         columns = [(AdsUploadService._normalize_label(k), str(v).strip())
                    for k, v in row_dict.items() if k]
@@ -343,18 +343,46 @@ class AdsUploadService:
             return selected[0][1]
 
         excluded = ("taxa", "custo", "rate", "cost")
-        despesas_str = select_metric([(k,v) for k,v in columns if k in ("despesas", "custo", "investimento")], "0")
-        impressoes_str = select_metric([(k,v) for k,v in columns if k == "impressoes"], "0")
-        cliques_str = select_metric([(k,v) for k,v in columns if k == "cliques"], "0")
-        itens_vendidos_str = select_metric([(k,v) for k,v in columns if "itens vendidos" in k or "items sold" in k], "0")
-        conversoes_str = select_metric([(k,v) for k,v in columns
-            if ("convers" in k or "pedido" in k) and not any(x in k for x in excluded)])
-        receita_str = select_metric([(k,v) for k,v in columns
-            if ("receita" in k or "gmv" in k or "vendas" in k) and not any(x in k for x in excluded)], "0")
-        add_to_cart_str = select_metric([(k,v) for k,v in columns
-            if "carrinho" in k and not any(x in k for x in ("taxa", "custo", "rate"))], "0")
-        acos_str = select_metric([(k,v) for k,v in columns if re.search(r"\bacos\b", k)])
-        roas_str = select_metric([(k,v) for k,v in columns if re.search(r"\broas\b", k)])
+        if provider == "TIKTOK":
+            despesas_str = select_metric(
+                [(k, v) for k, v in columns if k in ("despesas", "custo", "investimento", "cost", "ad cost")],
+                "0",
+            )
+            impressoes_str = select_metric([(k, v) for k, v in columns if k in ("impressoes", "impressions")], "0")
+            cliques_str = select_metric([(k, v) for k, v in columns if k in ("cliques", "clicks")], "0")
+            itens_vendidos_str = select_metric(
+                [(k, v) for k, v in columns if "itens vendidos" in k or "items sold" in k],
+                "0",
+            )
+            conversoes_str = select_metric(
+                [(k, v) for k, v in columns
+                 if ("convers" in k or "pedido" in k or "order" in k) and not any(x in k for x in excluded)]
+            )
+            receita_str = select_metric(
+                [(k, v) for k, v in columns
+                 if ("receita" in k or "gmv" in k or "vendas" in k or "revenue" in k) and not any(x in k for x in excluded)],
+                "0",
+            )
+            add_to_cart_str = select_metric(
+                [(k, v) for k, v in columns
+                 if ("carrinho" in k or "add to cart" in k) and not any(x in k for x in ("taxa", "custo", "rate", "cost"))],
+                "0",
+            )
+            acos_str = select_metric([(k, v) for k, v in columns if re.search(r"\bacos\b", k)])
+            roas_str = select_metric([(k, v) for k, v in columns if re.search(r"\b(roas|roi)\b", k)])
+        else:
+            despesas_str = select_metric([(k,v) for k,v in columns if k in ("despesas", "custo", "investimento")], "0")
+            impressoes_str = select_metric([(k,v) for k,v in columns if k == "impressoes"], "0")
+            cliques_str = select_metric([(k,v) for k,v in columns if k == "cliques"], "0")
+            itens_vendidos_str = select_metric([(k,v) for k,v in columns if "itens vendidos" in k or "items sold" in k], "0")
+            conversoes_str = select_metric([(k,v) for k,v in columns
+                if ("convers" in k or "pedido" in k) and not any(x in k for x in excluded)])
+            receita_str = select_metric([(k,v) for k,v in columns
+                if ("receita" in k or "gmv" in k or "vendas" in k) and not any(x in k for x in excluded)], "0")
+            add_to_cart_str = select_metric([(k,v) for k,v in columns
+                if "carrinho" in k and not any(x in k for x in ("taxa", "custo", "rate"))], "0")
+            acos_str = select_metric([(k,v) for k,v in columns if re.search(r"\bacos\b", k)])
+            roas_str = select_metric([(k,v) for k,v in columns if re.search(r"\broas\b", k)])
 
         despesas = AdsUploadService.safe_float(despesas_str)
         receita = AdsUploadService.safe_float(receita_str)
@@ -371,7 +399,7 @@ class AdsUploadService:
         parsed_acos = AdsUploadService.safe_float(acos_str) if acos_str and acos_str != "-" else None
         parsed_roas = AdsUploadService.safe_float(roas_str) if roas_str and roas_str != "-" else None
 
-        return {
+        result = {
             "spent": despesas,
             "revenue": receita,
             "impressions": impressoes,
@@ -382,6 +410,9 @@ class AdsUploadService:
             "shopee_acos": parsed_acos,
             "shopee_roas": parsed_roas,
         }
+        if provider == "TIKTOK":
+            result["platform_roas"] = parsed_roas
+        return result
 
     @staticmethod
     def _is_paused_without_activity(item: Dict[str, Any]) -> bool:
@@ -409,76 +440,190 @@ class AdsUploadService:
         return True
 
     @staticmethod
-    def _inspect_and_classify_file(
+    def _extract_tiktok_date_from_filename(
+        filename: str,
+    ) -> Tuple[Optional[date], Optional[date], bool, Optional[str]]:
+        """Extrai data única ou intervalo de datas a partir do nome do arquivo do TikTok Ads."""
+        clean_name = (filename or "").strip()
+        if not clean_name:
+            return None, None, False, None
+
+        candidates: List[date] = []
+
+        # 1. Padrão ISO delimitado: YYYY-MM-DD / YYYY/MM/DD / YYYY_MM_DD / YYYY.MM.DD
+        for y, m, d in re.findall(
+            r"(?<!\d)(20\d{2})[-_/.](0[1-9]|1[0-2])[-_/.](0[1-9]|[12]\d|3[01])(?!\d)",
+            clean_name,
+        ):
+            try:
+                candidates.append(date(int(y), int(m), int(d)))
+            except ValueError:
+                continue
+
+        # 2. Padrão brasileiro delimitado: DD-MM-YYYY / DD/MM/YYYY / DD_MM_YYYY / DD.MM.YYYY
+        if not candidates:
+            for d, m, y in re.findall(
+                r"(?<!\d)(0[1-9]|[12]\d|3[01])[-_/.](0[1-9]|1[0-2])[-_/.](20\d{2})(?!\d)",
+                clean_name,
+            ):
+                try:
+                    candidates.append(date(int(y), int(m), int(d)))
+                except ValueError:
+                    continue
+
+        # 3. Padrão compacto YYYYMMDD com bordas não numéricas (não confunde com IDs de campanha)
+        if not candidates:
+            for y, m, d in re.findall(
+                r"(?<!\d)(20\d{2})(0[1-9]|1[0-2])(0[1-9]|[12]\d|3[01])(?!\d)",
+                clean_name,
+            ):
+                try:
+                    candidates.append(date(int(y), int(m), int(d)))
+                except ValueError:
+                    continue
+
+        if not candidates:
+            return None, None, False, None
+
+        start_date = candidates[0]
+        end_date = candidates[-1] if len(candidates) > 1 else candidates[0]
+        is_multi_day = start_date != end_date
+        date_error = None
+        if is_multi_day:
+            if start_date > end_date:
+                start_date, end_date = end_date, start_date
+            date_error = (
+                f"Período agregado de múltiplos dias ({start_date.strftime('%d/%m/%Y')} a {end_date.strftime('%d/%m/%Y')}) "
+                "detectado no nome do arquivo. Exporte relatórios com granularidade de um único dia."
+            )
+        return start_date, end_date, is_multi_day, date_error
+
+    @staticmethod
+    def _parse_tiktok_table(
+        raw_rows: List[List[str]],
+    ) -> Tuple[Optional[str], List[str], List[List[str]]]:
+        """Identifica o cabeçalho da planilha TikTok Ads e retorna (period_str, header_row, data_rows)."""
+        period_str: Optional[str] = None
+        header_row: Optional[List[str]] = None
+        header_index: Optional[int] = None
+
+        for idx, row in enumerate(raw_rows):
+            if not row:
+                continue
+            first_col_clean = str(row[0] or "").strip().lstrip("\ufeff")
+            first_col_norm = AdsUploadService._normalize_label(first_col_clean)
+
+            if (
+                first_col_norm.startswith("periodo")
+                or first_col_norm.startswith("period")
+                or first_col_norm.startswith("data")
+            ):
+                if len(row) > 1 and str(row[1] or "").strip():
+                    period_str = str(row[1]).strip()
+                elif ":" in first_col_clean:
+                    period_str = first_col_clean.split(":", 1)[1].strip()
+
+            normalized_cols = {
+                AdsUploadService._normalize_label(str(col))
+                for col in row
+                if col is not None and str(col).strip()
+            }
+            has_product_id = any(
+                c in {"id do produto", "id de produto", "product id", "id do item"}
+                or "id do produto" in c
+                for c in normalized_cols
+            )
+            has_name = any(
+                c in {"nome do produto", "product name", "nome do item"}
+                or "nome do produto" in c
+                for c in normalized_cols
+            )
+            if has_product_id and has_name:
+                header_row = [str(c).strip().lstrip("\ufeff") for c in row if c is not None]
+                header_index = idx
+                break
+
+        if not header_row or header_index is None:
+            raise HTTPException(
+                status_code=400,
+                detail="Cabeçalho da tabela TikTok não encontrado (esperado 'Nome do produto' e 'ID do produto').",
+            )
+
+        return period_str, header_row, raw_rows[header_index + 1 :]
+
+    @staticmethod
+    def _resolve_catalog_mappings(
         session: Session,
         company_id: int,
-        content: bytes,
-        filename: str = ""
-    ) -> Dict[str, Any]:
-        """
-        Análise técnica e conciliação de sobreposição dos dados sem alteração em banco.
-        Núcleo compartilhado entre prévia (dry-run) e confirmação.
-        """
-        raw_rows = AdsUploadService._extract_raw_rows(content, filename)
-        if not raw_rows:
-            raise HTTPException(status_code=400, detail="Arquivo vazio ou sem dados legíveis.")
-
-        start_date, end_date, is_multi_day, period_str, date_error, header_row, data_rows, report_type = (
-            AdsUploadService._parse_metadata_and_header(raw_rows)
-        )
-
+        channel: str,
+        profile_field: str,
+        group_field: str,
+        auto_prefix: str,
+    ) -> Tuple[Dict[str, str], Dict[str, int], Dict[str, int]]:
+        """Carrega mapeamentos de ID externo -> SKU e grupos existentes para Shopee ou TikTok."""
         from app.modules.inventory.models import ProductProfile
-        from app.modules.sales.models import AdSpend, AdsProductGroup, AdsProductGroupItem
+        from app.modules.sales.models import AdsProductGroup, AdsProductGroupItem
 
-        # Carrega catálogo e mapeamentos
+        profile_col = getattr(ProductProfile, profile_field)
+        group_col = getattr(AdsProductGroup, group_field)
+
         profiles = session.query(ProductProfile).filter(
             ProductProfile.company_id == company_id,
-            ProductProfile.shopee_product_id.isnot(None),
+            profile_col.isnot(None),
         ).all()
-        shopee_to_sku: Dict[str, str] = {
-            p.shopee_product_id.strip(): p.product_sku
-            for p in profiles
-            if p.shopee_product_id and p.shopee_product_id.strip()
-        }
+        ext_to_sku: Dict[str, str] = {}
+        for p in profiles:
+            ext_val = (getattr(p, profile_field) or "").strip()
+            if ext_val:
+                ext_to_sku[ext_val] = p.product_sku
 
-        # Carrega grupos existentes para esses SKUs
-        skus = list(shopee_to_sku.values())
+        skus = list(ext_to_sku.values())
         sku_to_group: Dict[str, int] = {}
         if skus:
             items = session.query(AdsProductGroupItem).filter(
                 AdsProductGroupItem.company_id == company_id,
                 AdsProductGroupItem.product_sku.in_(skus),
             ).all()
+            camp_group_ids: Set[int] = set()
+            if channel == "TIKTOK" and items:
+                group_ids = {item.group_id for item in items}
+                camp_group_ids = {
+                    g.id
+                    for g in session.query(AdsProductGroup).filter(
+                        AdsProductGroup.company_id == company_id,
+                        AdsProductGroup.id.in_(group_ids),
+                    ).all()
+                    if (g.code or "").startswith("CAMP-")
+                }
+
             for item in items:
+                if item.group_id in camp_group_ids:
+                    continue
                 if item.product_sku not in sku_to_group or item.is_primary:
                     sku_to_group[item.product_sku] = item.group_id
 
-        # Mapeia tambem grupos com codigo SHP-{s_id} pre-existentes
-        for s_id, p_sku in shopee_to_sku.items():
+        for ext_id, p_sku in ext_to_sku.items():
             if p_sku not in sku_to_group:
-                shp_grp = session.query(AdsProductGroup).filter(
+                existing_grp = session.query(AdsProductGroup).filter(
                     AdsProductGroup.company_id == company_id,
-                    AdsProductGroup.code == f"SHP-{s_id}",
-                    AdsProductGroup.channel == "SHOPEE",
+                    AdsProductGroup.code == f"{auto_prefix}-{ext_id}",
+                    AdsProductGroup.channel == channel,
                 ).first()
-                if shp_grp:
-                    sku_to_group[p_sku] = shp_grp.id
+                if existing_grp:
+                    sku_to_group[p_sku] = existing_grp.id
 
-        # Mapeamento legado via grupo Shopee -> itens do grupo -> SKU.
-        # O ProductProfile é a fonte prioritária; o catálogo legado só resolve
-        # IDs que ainda não tenham um SKU associado por ele.
         groups = session.query(AdsProductGroup).filter(
             AdsProductGroup.company_id == company_id,
-            AdsProductGroup.channel.in_(("SHOPEE", "GLOBAL")),
-            AdsProductGroup.shopee_product_id.isnot(None),
+            AdsProductGroup.channel.in_((channel, "GLOBAL")),
+            group_col.isnot(None),
         ).all()
-        profile_shopee_ids = set(shopee_to_sku)
+        profile_ext_ids = set(ext_to_sku)
         unresolved_group_ids = {
             g.id
             for g in groups
             if g.id is not None
-            and g.shopee_product_id
-            and g.shopee_product_id.strip() not in profile_shopee_ids
+            and getattr(g, group_field)
+            and getattr(g, group_field).strip() not in profile_ext_ids
         }
         legacy_items = []
         if unresolved_group_ids:
@@ -487,11 +632,11 @@ class AdsUploadService:
                 AdsProductGroupItem.group_id.in_(unresolved_group_ids),
             ).all()
 
-        groups_by_shopee_id: Dict[str, List[Any]] = {}
+        groups_by_ext_id: Dict[str, List[Any]] = {}
         for group in groups:
-            shopee_id = (group.shopee_product_id or "").strip()
-            if shopee_id and shopee_id not in profile_shopee_ids:
-                groups_by_shopee_id.setdefault(shopee_id, []).append(group)
+            ext_id = (getattr(group, group_field) or "").strip()
+            if ext_id and ext_id not in profile_ext_ids:
+                groups_by_ext_id.setdefault(ext_id, []).append(group)
 
         items_by_group_id: Dict[int, Set[str]] = {}
         primary_skus_by_group_id: Dict[int, Set[str]] = {}
@@ -503,11 +648,8 @@ class AdsUploadService:
             if item.is_primary is True:
                 primary_skus_by_group_id.setdefault(item.group_id, set()).add(sku)
 
-        shopee_to_group_legacy: Dict[str, int] = {}
-        for shopee_id, candidate_groups in groups_by_shopee_id.items():
-            # One Shopee listing can represent both voltage SKUs in one catalog
-            # product. Resolve its representative SKU without splitting or
-            # duplicating the listing's spend/revenue across the variants.
+        ext_to_group_legacy: Dict[str, int] = {}
+        for ext_id, candidate_groups in groups_by_ext_id.items():
             if len(candidate_groups) != 1:
                 continue
             candidate_group = candidate_groups[0]
@@ -515,16 +657,41 @@ class AdsUploadService:
             primary_skus = primary_skus_by_group_id.get(candidate_group.id, set())
             if not candidate_skus or len(primary_skus) > 1:
                 continue
-            # Older groups may not have a primary. A stable representative is
-            # only an identity for the group total, not a voltage allocation.
             product_sku = next(iter(primary_skus)) if primary_skus else min(candidate_skus)
-            shopee_to_sku[shopee_id] = product_sku
+            ext_to_sku[ext_id] = product_sku
             sku_to_group[product_sku] = candidate_group.id
-            shopee_to_group_legacy[shopee_id] = candidate_group.id
+            ext_to_group_legacy[ext_id] = candidate_group.id
 
-        # Processamento e classificação das linhas
-        aggregate_rows: List[Dict[str, Any]] = []
-        raw_item_records: List[Dict[str, Any]] = []
+        return ext_to_sku, sku_to_group, ext_to_group_legacy
+
+    @staticmethod
+    def _classify_and_build_inspection(
+        *,
+        session: Session,
+        company_id: int,
+        channel: str,
+        id_key: str,
+        group_field: str,
+        auto_prefix: str,
+        unmapped_reason: str,
+        content: bytes,
+        filename: str,
+        raw_rows: List[List[str]],
+        raw_item_records: List[Dict[str, Any]],
+        aggregate_rows: List[Dict[str, Any]],
+        start_date: Optional[date],
+        end_date: Optional[date],
+        is_multi_day: bool,
+        date_error: Optional[str],
+        report_type: str,
+        ext_to_sku: Dict[str, str],
+        sku_to_group: Dict[str, int],
+        ext_to_group_legacy: Dict[str, int],
+        date_source: Optional[str] = None,
+    ) -> Dict[str, Any]:
+        """Núcleo compartilhado de conciliação, detecção de colisões e montagem da prévia."""
+        from app.modules.sales.models import AdSpend
+
         overlap_notes: List[str] = []
         overlap_risk_detected = False
 
@@ -532,68 +699,13 @@ class AdsUploadService:
             overlap_notes.append(date_error)
             overlap_risk_detected = True
 
-        for row in data_rows:
-            if not row or not any(row):
-                continue
-
-            row_dict = dict(zip(header_row, row))
-            shopee_id = str(row_dict.get("ID do produto") or "").strip()
-            ad_name = str(row_dict.get("Nome do Anúncio") or row_dict.get("Nome do Produto") or "").strip()
-            status_val = str(row_dict.get("Status") or "").strip()
-
-            metrics = AdsUploadService._parse_row_metrics(row_dict)
-
-            # Classifica se é linha totalizadora de campanha
-            is_aggregate_row = (
-                not shopee_id
-                or shopee_id == "-"
-                or "gmv max da loja" in ad_name.lower()
-            )
-
-            if is_aggregate_row:
-                aggregate_rows.append({
-                    "name": ad_name or "Campanha Agregada",
-                    "shopee_product_id": shopee_id or "-",
-                    "spent": metrics["spent"],
-                    "gmv": metrics["revenue"],
-                    "impressions": metrics["impressions"],
-                    "clicks": metrics["clicks"],
-                    "orders": metrics["orders"],
-                    "status": status_val,
-                    "row_dict": row_dict,
-                })
-            else:
-                # Linha de item individual
-                # Ignora linhas totalmente zeradas
-                if (
-                    metrics["spent"] == 0
-                    and metrics["revenue"] == 0
-                    and metrics["orders"] == 0
-                    and metrics["items_sold"] == 0
-                    and metrics["impressions"] == 0
-                    and metrics["clicks"] == 0
-                    and metrics["add_to_cart"] == 0
-                ):
-                    continue
-
-                raw_item_records.append({
-                    "shopee_id": shopee_id,
-                    "name": ad_name or f"Shopee ID {shopee_id}",
-                    "status": status_val,
-                    "metrics": metrics,
-                    "row_dict": row_dict,
-                })
-
-        # Conciliação de Sobreposição (Anti-Duplicação) e Reconciliação Centesimal:
-        # Se existem itens detalhados E linha agregada (padrão GMV Max), a linha agregada
-        # é o resumo da campanha. Nunca deve ser somada em duplicidade com os itens!
+        # Conciliação de Sobreposição (Anti-Duplicação) e Reconciliação Centesimal
         aggregate_items_output: List[Dict[str, Any]] = []
         if aggregate_rows and raw_item_records:
             overlap_risk_detected = True
             for agg in aggregate_rows:
-                # Verificação de precisão matemática e arredondamento entre itens e linha agregada
-                cent_diff_spent = round(abs(agg['spent'] - sum(it['metrics']['spent'] for it in raw_item_records)), 2)
-                rounding_msg = f" (diferença de precisão/arredondamento Shopee: R$ {cent_diff_spent:.2f})" if cent_diff_spent > 0 else ""
+                cent_diff_spent = round(abs(agg["spent"] - sum(it["metrics"]["spent"] for it in raw_item_records)), 2)
+                rounding_msg = f" (diferença de precisão/arredondamento: R$ {cent_diff_spent:.2f})" if cent_diff_spent > 0 else ""
                 overlap_notes.append(
                     f"Linha totalizadora '{agg['name']}' (ID: -) isolada com sucesso: "
                     f"Despesas R$ {agg['spent']:.2f} e GMV R$ {agg['gmv']:.2f} preservados "
@@ -611,11 +723,10 @@ class AdsUploadService:
                     "excluded_from_spend_to_prevent_duplication": True,
                 })
         elif aggregate_rows and not raw_item_records:
-            # Planilha contém apenas o agregado (ex: CPC export com resumo de GMV Max isolado)
             for agg in aggregate_rows:
                 overlap_notes.append(
                     f"Linha agregada '{agg['name']}' (ID: -) identificada no relatório sem detalhamento de SKU. "
-                    "Para alocação por SKU no Pareto, importe também o arquivo detalhado de GMV Max."
+                    "Para alocação por SKU no Pareto, importe também o arquivo detalhado por produto."
                 )
                 aggregate_items_output.append({
                     "name": agg["name"],
@@ -635,7 +746,7 @@ class AdsUploadService:
         if start_date:
             existing_records = session.query(AdSpend).filter(
                 AdSpend.company_id == company_id,
-                AdSpend.channel == "SHOPEE",
+                AdSpend.channel == channel,
                 AdSpend.spend_date == start_date,
             ).all()
             for rec in existing_records:
@@ -662,7 +773,6 @@ class AdsUploadService:
                     break
         campaign_code = f"CAMP-{campaign_name[:30].strip()}"
 
-        # Mapeamento de SKUs e Grupos dos Itens
         matched_items: List[Dict[str, Any]] = []
         unmapped_items: List[Dict[str, Any]] = []
         before_after_preview: List[Dict[str, Any]] = []
@@ -685,7 +795,7 @@ class AdsUploadService:
         current_category = "CAMPANHA" if report_type == "GMV_MAX" else "DIARIO"
 
         for it in raw_item_records:
-            s_id = it["shopee_id"]
+            ext_id = it["external_id"]
             m = it["metrics"]
 
             total_item_spent += m["spent"]
@@ -694,24 +804,27 @@ class AdsUploadService:
             total_item_clicks += m["clicks"]
             total_item_orders += m["orders"]
 
-            product_sku: Optional[str] = shopee_to_sku.get(s_id)
+            product_sku: Optional[str] = ext_to_sku.get(ext_id)
             group_id: Optional[int] = sku_to_group.get(product_sku) if product_sku else None
 
             if not product_sku or not group_id:
-                legacy_grp = shopee_to_group_legacy.get(s_id)
+                legacy_grp = ext_to_group_legacy.get(ext_id)
                 if legacy_grp:
                     group_id = group_id or legacy_grp
 
             if not product_sku:
-                unmapped_items.append({
-                    "shopee_product_id": s_id,
+                unmapped_entry: Dict[str, Any] = {
+                    id_key: ext_id,
                     "name": it["name"],
                     "spent": m["spent"],
                     "gmv": m["revenue"],
                     "impressions": m["impressions"],
                     "clicks": m["clicks"],
-                    "reason": "Shopee ID não mapeado no ProductProfile ou catálogo de SKU",
-                })
+                    "reason": unmapped_reason,
+                }
+                if channel == "TIKTOK":
+                    unmapped_entry["orders"] = m["orders"]
+                unmapped_items.append(unmapped_entry)
                 continue
 
             inc_spent = round(float(m["spent"] or 0.0), 2)
@@ -771,7 +884,6 @@ class AdsUploadService:
                     "add_to_cart": inc_cart - ex_cart,
                 }
 
-                # 1. Registro Manual: prioridade absoluta
                 if ex_category == "MANUAL":
                     action = "collision_manual"
                     provenance_status = "manual"
@@ -788,7 +900,6 @@ class AdsUploadService:
                     after_metrics = before_metrics
                     diff_metrics = {field: 0 for field in before_metrics}
                 else:
-                    # 2. Identidade Estrita (todas as métricas idênticas -> idempotente)
                     is_strictly_identical = (
                         current_category == ex_category
                         and inc_spent == ex_spent
@@ -805,14 +916,12 @@ class AdsUploadService:
                         provenance_status = "identical_match"
                         identical_skus.append(product_sku)
                     else:
-                        # 3. Categorias divergentes -> conflito entre relatórios (ex: GMV Max vs CPC)
                         if current_category != ex_category:
                             action = "collision_divergent"
                             provenance_status = "divergent_report"
                             is_divergent_collision = True
                             divergent_collision_skus.append(product_sku)
                         else:
-                            # 4. Mesma categoria, mas telemetria diferente -> verificar proveniência
                             ex_group = existing_groups_map.get(existing_spend.ads_group_id) if existing_spend.ads_group_id else None
                             is_proven_origin = False
 
@@ -820,21 +929,21 @@ class AdsUploadService:
                                 if ex_group and (ex_group.code == campaign_code or ex_group.name == campaign_name):
                                     is_proven_origin = True
                             else:
+                                ex_group_ext = (getattr(ex_group, group_field, None) or "").strip() if ex_group else ""
                                 if ex_group and (
-                                    ex_group.code == f"SHP-{s_id}"
-                                    or (ex_group.shopee_product_id and ex_group.shopee_product_id.strip() == s_id)
+                                    ex_group.code == f"{auto_prefix}-{ext_id}"
+                                    or ex_group_ext == ext_id
+                                    or (channel == "TIKTOK" and group_id is not None and ex_group.id == group_id)
                                 ):
                                     is_proven_origin = True
 
                             if not is_proven_origin:
-                                # Origem ambígua: mesma categoria porém sem vínculo comprovável de grupo
                                 action = "collision_ambiguous"
                                 provenance_status = "ambiguous_origin"
                                 is_divergent_collision = True
                                 ambiguous_collision_skus.append(product_sku)
                                 divergent_collision_skus.append(product_sku)
                             else:
-                                # Origem comprovada: verificar se é progressão válida ou regressão
                                 is_non_decreasing = (
                                     inc_spent >= ex_spent - 0.01
                                     and inc_rev >= ex_rev - 0.01
@@ -867,7 +976,7 @@ class AdsUploadService:
 
                 before_after_preview.append({
                     "product_sku": product_sku,
-                    "shopee_product_id": s_id,
+                    id_key: ext_id,
                     "ad_name": it["name"],
                     "action": action,
                     "provenance": provenance_status,
@@ -878,8 +987,8 @@ class AdsUploadService:
             else:
                 inserted_skus.append(product_sku)
 
-            matched_items.append({
-                "shopee_product_id": s_id,
+            matched_entry: Dict[str, Any] = {
+                id_key: ext_id,
                 "ad_name": it["name"],
                 "product_sku": product_sku,
                 "group_id": group_id,
@@ -892,8 +1001,6 @@ class AdsUploadService:
                 "add_to_cart": m["add_to_cart"],
                 "category": current_category,
                 "status": it["status"],
-                "shopee_acos": m["shopee_acos"],
-                "shopee_roas": m["shopee_roas"],
                 "has_manual_collision": is_manual_collision,
                 "has_divergent_collision": is_divergent_collision,
                 "action": action,
@@ -901,16 +1008,22 @@ class AdsUploadService:
                 "before_metrics": before_metrics,
                 "after_metrics": after_metrics,
                 "diff_metrics": diff_metrics,
-            })
+            }
+            if channel == "TIKTOK":
+                matched_entry["platform_roas"] = m.get("platform_roas")
+            else:
+                matched_entry["shopee_acos"] = m["shopee_acos"]
+                matched_entry["shopee_roas"] = m["shopee_roas"]
 
-        # Se não houver itens mas houver agregados, soma os agregados na prévia
+            matched_items.append(matched_entry)
+
         final_spent = round(total_item_spent if raw_item_records else sum(a["spent"] for a in aggregate_rows), 2)
         final_gmv = round(total_item_gmv if raw_item_records else sum(a["gmv"] for a in aggregate_rows), 2)
         final_impr = total_item_impressions if raw_item_records else sum(a["impressions"] for a in aggregate_rows)
         final_clicks = total_item_clicks if raw_item_records else sum(a["clicks"] for a in aggregate_rows)
         final_orders = total_item_orders if raw_item_records else sum(a["orders"] for a in aggregate_rows)
 
-        fmt = "xlsx" if (filename.lower().endswith(".xlsx") or content.startswith(b"PK")) else "csv"
+        fmt = "xlsx" if (filename.lower().endswith(".xlsx") or content.startswith(b"PK  ")) else "csv"
 
         has_manual_collision = len(manual_collision_skus) > 0
         if has_manual_collision:
@@ -974,46 +1087,50 @@ class AdsUploadService:
             and importable_count > 0
         )
 
+        summary_dict: Dict[str, Any] = {
+            "filename": filename or "upload",
+            "format": fmt,
+            "report_type": report_type,
+            "period_start": start_date.isoformat() if start_date else None,
+            "period_end": end_date.isoformat() if end_date else None,
+            "is_multi_day": is_multi_day,
+            "date_valid": date_valid,
+            "date_error": date_error,
+            "can_import": can_import,
+            "total_file_rows": len(raw_rows),
+            "valid_data_rows": len(raw_item_records) + len(aggregate_rows),
+            "matched_rows_count": len(matched_items),
+            "ignored_rows_count": ignored_count,
+            "ignored_skus": sorted(set(ignored_skus)),
+            "importable_rows_count": importable_count,
+            "no_changes": no_changes,
+            "unmapped_rows_count": len(unmapped_items),
+            "aggregate_rows_count": len(aggregate_rows),
+            "total_spent": final_spent,
+            "total_gmv": final_gmv,
+            "total_impressions": final_impr,
+            "total_clicks": final_clicks,
+            "total_orders": final_orders,
+            "overlap_risk_detected": overlap_risk_detected,
+            "overlap_notes": overlap_notes,
+            "has_manual_collision": has_manual_collision,
+            "manual_collision_skus": sorted(set(manual_collision_skus)),
+            "has_divergent_collision": has_divergent_collision,
+            "divergent_collision_skus": sorted(set(divergent_collision_skus)),
+            "has_updates": has_updates,
+            "updated_rows_count": len(updated_skus),
+            "identical_rows_count": len(identical_skus),
+            "has_ambiguous_collision": has_ambiguous_collision,
+            "ambiguous_collision_skus": sorted(set(ambiguous_collision_skus)),
+            "has_regressive_collision": has_regressive_collision,
+            "regressive_collision_skus": sorted(set(regressive_collision_skus)),
+            "before_after_preview": before_after_preview,
+        }
+        if date_source is not None:
+            summary_dict["date_source"] = date_source
+
         return {
-            "summary": {
-                "filename": filename or "upload",
-                "format": fmt,
-                "report_type": report_type,
-                "period_start": start_date.isoformat() if start_date else None,
-                "period_end": end_date.isoformat() if end_date else None,
-                "is_multi_day": is_multi_day,
-                "date_valid": date_valid,
-                "date_error": date_error,
-                "can_import": can_import,
-                "total_file_rows": len(raw_rows),
-                "valid_data_rows": len(raw_item_records) + len(aggregate_rows),
-                "matched_rows_count": len(matched_items),
-                "ignored_rows_count": ignored_count,
-                "ignored_skus": sorted(set(ignored_skus)),
-                "importable_rows_count": importable_count,
-                "no_changes": no_changes,
-                "unmapped_rows_count": len(unmapped_items),
-                "aggregate_rows_count": len(aggregate_rows),
-                "total_spent": final_spent,
-                "total_gmv": final_gmv,
-                "total_impressions": final_impr,
-                "total_clicks": final_clicks,
-                "total_orders": final_orders,
-                "overlap_risk_detected": overlap_risk_detected,
-                "overlap_notes": overlap_notes,
-                "has_manual_collision": has_manual_collision,
-                "manual_collision_skus": sorted(set(manual_collision_skus)),
-                "has_divergent_collision": has_divergent_collision,
-                "divergent_collision_skus": sorted(set(divergent_collision_skus)),
-                "has_updates": has_updates,
-                "updated_rows_count": len(updated_skus),
-                "identical_rows_count": len(identical_skus),
-                "has_ambiguous_collision": has_ambiguous_collision,
-                "ambiguous_collision_skus": sorted(set(ambiguous_collision_skus)),
-                "has_regressive_collision": has_regressive_collision,
-                "regressive_collision_skus": sorted(set(regressive_collision_skus)),
-                "before_after_preview": before_after_preview,
-            },
+            "summary": summary_dict,
             "matches": matched_items,
             "unmapped_products": unmapped_items,
             "aggregate_rows": aggregate_items_output,
@@ -1034,11 +1151,522 @@ class AdsUploadService:
             "before_after_preview": before_after_preview,
             "raw_item_records": raw_item_records,
             "report_type": report_type,
-            "shopee_to_sku": shopee_to_sku,
+            "ext_to_sku": ext_to_sku,
             "sku_to_group": sku_to_group,
-            "shopee_to_group_legacy": shopee_to_group_legacy,
+            "ext_to_group_legacy": ext_to_group_legacy,
             "aggregate_rows_data": aggregate_rows,
         }
+
+    @staticmethod
+    def _inspect_and_classify_tiktok_file(
+        session: Session,
+        company_id: int,
+        content: bytes,
+        filename: str = "",
+        spend_date: Optional[date] = None,
+    ) -> Dict[str, Any]:
+        """Análise técnica e conciliação de relatórios TikTok Ads sem escrita."""
+        raw_rows = AdsUploadService._extract_raw_rows(content, filename)
+        if not raw_rows:
+            raise HTTPException(status_code=400, detail="Arquivo vazio ou sem dados legíveis.")
+
+        period_str, header_row, data_rows = AdsUploadService._parse_tiktok_table(raw_rows)
+        fn_start, fn_end, fn_multi, fn_error = AdsUploadService._extract_tiktok_date_from_filename(filename)
+
+        date_source = "missing"
+        if fn_multi and fn_start and fn_end:
+            start_date, end_date, is_multi_day, date_error = fn_start, fn_end, True, fn_error
+            date_source = "filename"
+        elif spend_date is not None:
+            start_date, end_date, is_multi_day, date_error = spend_date, spend_date, False, None
+            date_source = "manual"
+        elif fn_start is not None:
+            start_date, end_date, is_multi_day, date_error = fn_start, fn_end, False, None
+            date_source = "filename"
+        elif period_str:
+            p_start, p_end, p_multi, p_error = AdsUploadService._extract_tiktok_date_from_filename(period_str)
+            start_date, end_date, is_multi_day = p_start, p_end, p_multi
+            date_error = p_error
+            date_source = "metadata" if p_start else "missing"
+            if not p_start and not date_error:
+                date_error = "Data não identificada no arquivo nem no nome da planilha. Informe a data manualmente."
+        else:
+            start_date = None
+            end_date = None
+            is_multi_day = False
+            date_error = "Data não identificada no nome do arquivo. Selecione a data dos dados manualmente."
+
+        tiktok_to_sku, sku_to_group, tiktok_to_group_legacy = AdsUploadService._resolve_catalog_mappings(
+            session=session,
+            company_id=company_id,
+            channel="TIKTOK",
+            profile_field="tiktok_product_id",
+            group_field="tiktok_product_id",
+            auto_prefix="TT",
+        )
+
+        id_col = next(
+            (
+                c for c in header_row
+                if AdsUploadService._normalize_label(c) in {"id do produto", "id de produto", "product id", "id do item"}
+                or "id do produto" in AdsUploadService._normalize_label(c)
+            ),
+            "ID do produto",
+        )
+        name_col = next(
+            (
+                c for c in header_row
+                if AdsUploadService._normalize_label(c) in {"nome do produto", "product name", "nome do item"}
+                or "nome do produto" in AdsUploadService._normalize_label(c)
+            ),
+            "Nome do produto",
+        )
+        status_col = next(
+            (c for c in header_row if AdsUploadService._normalize_label(c) in {"status", "situacao"}),
+            None,
+        )
+
+        aggregate_rows: List[Dict[str, Any]] = []
+        raw_item_records: List[Dict[str, Any]] = []
+        records_by_ext_id: Dict[str, Dict[str, Any]] = {}
+
+        for row in data_rows:
+            if not row or not any(row):
+                continue
+
+            row_dict = dict(zip(header_row, row))
+            tiktok_id = str(row_dict.get(id_col) or "").strip()
+            ad_name = str(row_dict.get(name_col) or "").strip()
+            status_val = str(row_dict.get(status_col) or "").strip() if status_col else ""
+
+            metrics = AdsUploadService._parse_row_metrics(row_dict, provider="TIKTOK")
+            is_aggregate_row = (
+                not tiktok_id
+                or tiktok_id == "-"
+                or ad_name.lower() in {"total", "resumo", "summary"}
+            )
+
+            if is_aggregate_row:
+                aggregate_rows.append({
+                    "name": ad_name or "Resumo TikTok Ads",
+                    "shopee_product_id": tiktok_id or "-",
+                    "spent": metrics["spent"],
+                    "gmv": metrics["revenue"],
+                    "impressions": metrics["impressions"],
+                    "clicks": metrics["clicks"],
+                    "orders": metrics["orders"],
+                    "status": status_val,
+                    "row_dict": row_dict,
+                })
+                continue
+
+            if (
+                metrics["spent"] == 0
+                and metrics["revenue"] == 0
+                and metrics["orders"] == 0
+                and metrics["items_sold"] == 0
+                and metrics["impressions"] == 0
+                and metrics["clicks"] == 0
+                and metrics["add_to_cart"] == 0
+            ):
+                continue
+
+            existing_rec = records_by_ext_id.get(tiktok_id)
+            if existing_rec is not None:
+                ex_m = existing_rec["metrics"]
+                for key in ("spent", "revenue"):
+                    ex_m[key] = round(ex_m[key] + metrics[key], 2)
+                for key in ("impressions", "clicks", "items_sold", "orders", "add_to_cart"):
+                    ex_m[key] += metrics[key]
+            else:
+                rec = {
+                    "external_id": tiktok_id,
+                    "tiktok_id": tiktok_id,
+                    "name": ad_name or f"TikTok ID {tiktok_id}",
+                    "status": status_val,
+                    "metrics": metrics,
+                    "row_dict": row_dict,
+                }
+                records_by_ext_id[tiktok_id] = rec
+                raw_item_records.append(rec)
+
+        return AdsUploadService._classify_and_build_inspection(
+            session=session,
+            company_id=company_id,
+            channel="TIKTOK",
+            id_key="tiktok_product_id",
+            group_field="tiktok_product_id",
+            auto_prefix="TT",
+            unmapped_reason="TikTok ID não mapeado no ProductProfile ou catálogo de SKU",
+            content=content,
+            filename=filename,
+            raw_rows=raw_rows,
+            raw_item_records=raw_item_records,
+            aggregate_rows=aggregate_rows,
+            start_date=start_date,
+            end_date=end_date,
+            is_multi_day=is_multi_day,
+            date_error=date_error,
+            report_type="TIKTOK_PRODUCT",
+            ext_to_sku=tiktok_to_sku,
+            sku_to_group=sku_to_group,
+            ext_to_group_legacy=tiktok_to_group_legacy,
+            date_source=date_source,
+        )
+
+    @staticmethod
+    def _confirm_inspection_upload(
+        *,
+        session: Session,
+        company_id: int,
+        inspection: Dict[str, Any],
+        channel: str,
+        id_key: str,
+        group_field: str,
+        auto_prefix: str,
+    ) -> Dict[str, Any]:
+        """Executa a gravação segura e atômica no banco a partir de uma inspeção classificada."""
+        target_date: Optional[date] = inspection.get("target_date")
+        date_error: Optional[str] = inspection.get("date_error")
+        is_multi_day: bool = inspection["summary"].get("is_multi_day", False)
+
+        if not target_date or date_error or is_multi_day:
+            reason = date_error or "Data do relatório ausente ou inválida."
+            raise ValueError(f"Gravação bloqueada: {reason}")
+
+        if not inspection["matches"]:
+            raise ValueError(
+                "Gravação bloqueada: nenhum SKU do relatório está mapeado no catálogo. "
+                "Nenhum registro ou grupo foi alterado."
+            )
+
+        if inspection.get("has_manual_collision"):
+            col_skus = ", ".join(inspection.get("manual_collision_skus", []))
+            raise ValueError(
+                f"Gravação bloqueada: Colisão detectada com registros manuais pré-existentes para os SKUs: {col_skus}. "
+                "Nenhum registro ou grupo foi alterado para preservar a integridade dos lançamentos manuais."
+            )
+
+        if inspection.get("has_divergent_collision"):
+            div_skus = ", ".join(sorted(set(inspection.get("divergent_collision_skus", []))))
+            detail = ""
+            if inspection.get("has_regressive_collision"):
+                detail = " (Sobrescrita regressiva / perda de telemetria)"
+            elif inspection.get("has_ambiguous_collision"):
+                detail = " (Origem ambígua / vínculo não comprovável)"
+            raise ValueError(
+                f"Gravação bloqueada: Colisão de telemetria concorrente detectada para os SKUs: {div_skus}{detail}. "
+                "Nenhum registro ou grupo foi alterado para impedir sobrescrita destrutiva entre relatórios concorrentes (last-write-wins)."
+            )
+
+        applicable_matches = [
+            item for item in inspection["matches"]
+            if item["action"] != "ignore_paused_without_activity"
+        ]
+        if not applicable_matches:
+            if not inspection["summary"]["no_changes"]:
+                raise ValueError("Nenhuma linha nova pode ser importada. Revise os IDs sem vínculo no catálogo.")
+            return {
+                "success": True,
+                "period": target_date.isoformat(),
+                "report_type": inspection["report_type"],
+                "replace_policy": "upsert",
+                "inserted_count": 0,
+                "updated_count": 0,
+                "skipped_count": inspection["summary"]["ignored_rows_count"],
+                "total_spent": 0.0,
+                "total_gmv": 0.0,
+                "no_changes": True,
+                "unmapped_products": [],
+                "overlap_notes": inspection["summary"]["overlap_notes"],
+                "updated_skus": [],
+                "inserted_skus": [],
+            }
+
+        report_type: str = inspection["report_type"]
+        is_campaign = (report_type == "GMV_MAX")
+        applicable_ids = {item[id_key] for item in applicable_matches}
+        raw_items = [item for item in inspection["raw_item_records"] if item["external_id"] in applicable_ids]
+        ext_to_sku = inspection["ext_to_sku"]
+        sku_to_group = inspection["sku_to_group"]
+
+        from app.modules.sales.models import AdsProductGroup, AdsProductGroupItem
+
+        effective_replace_policy = "upsert"
+
+        try:
+            campaign_group_id: Optional[int] = None
+            campaign_group_items_cache: Set[str] = set()
+
+            if is_campaign:
+                campaign_name = "GMV Max da Loja"
+                for agg in inspection["aggregate_rows_data"]:
+                    candidate = agg.get("name")
+                    if candidate:
+                        campaign_name = candidate
+                        break
+
+                campaign_code = f"CAMP-{campaign_name[:30].strip()}"
+                existing_group = session.query(AdsProductGroup).filter(
+                    AdsProductGroup.company_id == company_id,
+                    AdsProductGroup.code == campaign_code,
+                    AdsProductGroup.channel == channel,
+                ).first()
+
+                if existing_group:
+                    campaign_group_id = existing_group.id
+                    existing_items = session.query(AdsProductGroupItem).filter(
+                        AdsProductGroupItem.group_id == campaign_group_id
+                    ).all()
+                    campaign_group_items_cache = {item.product_sku.strip() for item in existing_items}
+                else:
+                    new_campaign_group = AdsProductGroup(
+                        company_id=company_id,
+                        code=campaign_code,
+                        name=campaign_name,
+                        channel=channel,
+                        marketplace=channel,
+                        status="active",
+                    )
+                    session.add(new_campaign_group)
+                    session.flush()
+                    campaign_group_id = new_campaign_group.id
+
+            new_groups_to_create: Dict[str, AdsProductGroup] = {}
+            new_group_items_to_create: List[AdsProductGroupItem] = []
+
+            if not is_campaign:
+                for it in raw_items:
+                    ext_id = it["external_id"]
+                    if ext_id in ext_to_sku:
+                        p_sku = ext_to_sku[ext_id]
+                        if p_sku not in sku_to_group and p_sku not in new_groups_to_create:
+                            existing_grp = session.query(AdsProductGroup).filter(
+                                AdsProductGroup.company_id == company_id,
+                                AdsProductGroup.code == f"{auto_prefix}-{ext_id}",
+                                AdsProductGroup.channel == channel,
+                            ).first()
+                            if existing_grp:
+                                sku_to_group[p_sku] = existing_grp.id
+                            else:
+                                group_name = it["name"]
+                                if len(group_name) > 100:
+                                    group_name = group_name[:97] + "..."
+                                group_kwargs: Dict[str, Any] = {
+                                    "company_id": company_id,
+                                    "code": f"{auto_prefix}-{ext_id}",
+                                    "name": group_name,
+                                    "channel": channel,
+                                    "marketplace": channel,
+                                    "status": "active",
+                                    group_field: ext_id,
+                                }
+                                new_grp = AdsProductGroup(**group_kwargs)
+                                session.add(new_grp)
+                                new_groups_to_create[p_sku] = new_grp
+
+                if new_groups_to_create:
+                    session.flush()
+                    for p_sku, grp in new_groups_to_create.items():
+                        sku_to_group[p_sku] = grp.id
+                        session.add(
+                            AdsProductGroupItem(
+                                company_id=company_id,
+                                group_id=grp.id,
+                                product_sku=p_sku,
+                                is_primary=True,
+                                allocation_weight=1.0,
+                            )
+                        )
+                    session.flush()
+            else:
+                for it in raw_items:
+                    ext_id = it["external_id"]
+                    if ext_id in ext_to_sku:
+                        p_sku = ext_to_sku[ext_id]
+                        if p_sku not in campaign_group_items_cache:
+                            new_group_items_to_create.append(
+                                AdsProductGroupItem(
+                                    company_id=company_id,
+                                    group_id=campaign_group_id,
+                                    product_sku=p_sku,
+                                    is_primary=False,
+                                    allocation_weight=1.0,
+                                )
+                            )
+                            campaign_group_items_cache.add(p_sku)
+                if new_group_items_to_create:
+                    session.add_all(new_group_items_to_create)
+                    session.flush()
+
+            ad_spends: List[AdSpendCreate] = []
+            inserted_count = 0
+            updated_count = 0
+            skipped_count = inspection["summary"]["ignored_rows_count"]
+
+            for match in applicable_matches:
+                p_sku = match["product_sku"]
+                g_id = campaign_group_id if is_campaign else (sku_to_group.get(p_sku) or match.get("group_id"))
+                match["group_id"] = g_id
+                row_category = "CAMPANHA" if is_campaign else "DIARIO"
+                action = match.get("action", "insert")
+
+                if action == "update":
+                    updated_count += 1
+                elif action == "identical":
+                    skipped_count += 1
+
+                inserted_count += 1
+
+                ad_spends.append(
+                    AdSpendCreate(
+                        ads_group_id=g_id,
+                        product_sku=match["product_sku"],
+                        channel=channel,
+                        spend_date=target_date,
+                        budget=None,
+                        spent=match["spent"],
+                        revenue=match["gmv"],
+                        orders_with_ads=match["orders"],
+                        items_sold=match["items_sold"],
+                        impressions=match["impressions"],
+                        clicks=match["clicks"],
+                        add_to_cart=match["add_to_cart"],
+                        marketplace=channel,
+                        ads_category=row_category,
+                    )
+                )
+
+            if ad_spends:
+                AdsService.upsert_batch(session, company_id, ad_spends)
+
+            return {
+                "success": True,
+                "period": target_date.isoformat(),
+                "report_type": report_type,
+                "inserted_count": inserted_count,
+                "updated_count": updated_count,
+                "skipped_count": skipped_count,
+                "deleted_count": 0,
+                "replace_policy": effective_replace_policy,
+                "total_spent": inspection["summary"]["total_spent"],
+                "total_gmv": inspection["summary"]["total_gmv"],
+                "unmapped_products": inspection["unmapped_products"],
+                "overlap_notes": inspection["summary"]["overlap_notes"],
+                "updated_skus": sorted(set(inspection.get("updated_skus", []))),
+                "inserted_skus": sorted(set(inspection.get("inserted_skus", []))),
+            }
+        except Exception:
+            session.rollback()
+            raise
+
+    @staticmethod
+    def _inspect_and_classify_file(
+        session: Session,
+        company_id: int,
+        content: bytes,
+        filename: str = ""
+    ) -> Dict[str, Any]:
+        """
+        Análise técnica e conciliação de sobreposição dos dados sem alteração em banco.
+        Núcleo compartilhado entre prévia (dry-run) e confirmação.
+        """
+        raw_rows = AdsUploadService._extract_raw_rows(content, filename)
+        if not raw_rows:
+            raise HTTPException(status_code=400, detail="Arquivo vazio ou sem dados legíveis.")
+
+        start_date, end_date, is_multi_day, period_str, date_error, header_row, data_rows, report_type = (
+            AdsUploadService._parse_metadata_and_header(raw_rows)
+        )
+
+        shopee_to_sku, sku_to_group, shopee_to_group_legacy = AdsUploadService._resolve_catalog_mappings(
+            session=session,
+            company_id=company_id,
+            channel="SHOPEE",
+            profile_field="shopee_product_id",
+            group_field="shopee_product_id",
+            auto_prefix="SHP",
+        )
+
+        # Processamento e classificação das linhas
+        aggregate_rows: List[Dict[str, Any]] = []
+        raw_item_records: List[Dict[str, Any]] = []
+
+        for row in data_rows:
+            if not row or not any(row):
+                continue
+
+            row_dict = dict(zip(header_row, row))
+            shopee_id = str(row_dict.get("ID do produto") or "").strip()
+            ad_name = str(row_dict.get("Nome do Anúncio") or row_dict.get("Nome do Produto") or "").strip()
+            status_val = str(row_dict.get("Status") or "").strip()
+
+            metrics = AdsUploadService._parse_row_metrics(row_dict)
+
+            # Classifica se é linha totalizadora de campanha
+            is_aggregate_row = (
+                not shopee_id
+                or shopee_id == "-"
+                or "gmv max da loja" in ad_name.lower()
+            )
+
+            if is_aggregate_row:
+                aggregate_rows.append({
+                    "name": ad_name or "Campanha Agregada",
+                    "shopee_product_id": shopee_id or "-",
+                    "spent": metrics["spent"],
+                    "gmv": metrics["revenue"],
+                    "impressions": metrics["impressions"],
+                    "clicks": metrics["clicks"],
+                    "orders": metrics["orders"],
+                    "status": status_val,
+                    "row_dict": row_dict,
+                })
+            else:
+                # Linha de item individual
+                # Ignora linhas totalmente zeradas
+                if (
+                    metrics["spent"] == 0
+                    and metrics["revenue"] == 0
+                    and metrics["orders"] == 0
+                    and metrics["items_sold"] == 0
+                    and metrics["impressions"] == 0
+                    and metrics["clicks"] == 0
+                    and metrics["add_to_cart"] == 0
+                ):
+                    continue
+
+                raw_item_records.append({
+                    "external_id": shopee_id,
+                    "shopee_id": shopee_id,
+                    "name": ad_name or f"Shopee ID {shopee_id}",
+                    "status": status_val,
+                    "metrics": metrics,
+                    "row_dict": row_dict,
+                })
+
+        return AdsUploadService._classify_and_build_inspection(
+            session=session,
+            company_id=company_id,
+            channel="SHOPEE",
+            id_key="shopee_product_id",
+            group_field="shopee_product_id",
+            auto_prefix="SHP",
+            unmapped_reason="Shopee ID não mapeado no ProductProfile ou catálogo de SKU",
+            content=content,
+            filename=filename,
+            raw_rows=raw_rows,
+            raw_item_records=raw_item_records,
+            aggregate_rows=aggregate_rows,
+            start_date=start_date,
+            end_date=end_date,
+            is_multi_day=is_multi_day,
+            date_error=date_error,
+            report_type=report_type,
+            ext_to_sku=shopee_to_sku,
+            sku_to_group=sku_to_group,
+            ext_to_group_legacy=shopee_to_group_legacy,
+        )
 
     @staticmethod
     def preview_shopee_file(
@@ -1084,237 +1712,15 @@ class AdsUploadService:
             content=content,
             filename=filename
         )
-
-        target_date: Optional[datetime.date] = inspection.get("target_date")
-        date_error: Optional[str] = inspection.get("date_error")
-        is_multi_day: bool = inspection["summary"].get("is_multi_day", False)
-
-        # Bloqueio seguro: rejeita gravação se data for inválida/ausente, se for relatório multidia agregado
-        # ou se houver colisão não resolvida com registros manuais pré-existentes.
-        if not target_date or date_error or is_multi_day:
-            reason = date_error or "Data do relatório ausente ou inválida."
-            raise ValueError(f"Gravação bloqueada: {reason}")
-
-        if not inspection["matches"]:
-            raise ValueError(
-                "Gravação bloqueada: nenhum SKU do relatório está mapeado no catálogo. "
-                "Nenhum registro ou grupo foi alterado."
-            )
-
-        if inspection.get("has_manual_collision"):
-            col_skus = ", ".join(inspection.get("manual_collision_skus", []))
-            raise ValueError(
-                f"Gravação bloqueada: Colisão detectada com registros manuais pré-existentes para os SKUs: {col_skus}. "
-                "Nenhum registro ou grupo foi alterado para preservar a integridade dos lançamentos manuais."
-            )
-
-        if inspection.get("has_divergent_collision"):
-            div_skus = ", ".join(sorted(set(inspection.get("divergent_collision_skus", []))))
-            detail = ""
-            if inspection.get("has_regressive_collision"):
-                detail = " (Sobrescrita regressiva / perda de telemetria)"
-            elif inspection.get("has_ambiguous_collision"):
-                detail = " (Origem ambígua / vínculo não comprovável)"
-            raise ValueError(
-                f"Gravação bloqueada: Colisão de telemetria concorrente detectada para os SKUs: {div_skus}{detail}. "
-                "Nenhum registro ou grupo foi alterado para impedir sobrescrita destrutiva entre relatórios concorrentes (last-write-wins)."
-            )
-
-        applicable_matches = [
-            item for item in inspection["matches"]
-            if item["action"] != "ignore_paused_without_activity"
-        ]
-        if not applicable_matches:
-            if not inspection["summary"]["no_changes"]:
-                raise ValueError("Nenhuma linha nova pode ser importada. Revise os IDs sem vínculo no catálogo.")
-            return {
-                "success": True, "period": target_date.isoformat(),
-                "report_type": inspection["report_type"], "replace_policy": "upsert",
-                "inserted_count": 0, "updated_count": 0,
-                "skipped_count": inspection["summary"]["ignored_rows_count"],
-                "total_spent": 0.0, "total_gmv": 0.0, "no_changes": True,
-                "unmapped_products": [], "overlap_notes": inspection["summary"]["overlap_notes"],
-                "updated_skus": [], "inserted_skus": [],
-            }
-
-        report_type: str = inspection["report_type"]
-        is_campaign = (report_type == "GMV_MAX")
-        applicable_ids = {item["shopee_product_id"] for item in applicable_matches}
-        raw_items = [item for item in inspection["raw_item_records"] if item["shopee_id"] in applicable_ids]
-        shopee_to_sku = inspection["shopee_to_sku"]
-        sku_to_group = inspection["sku_to_group"]
-
-        from app.modules.sales.models import AdSpend, AdsProductGroup, AdsProductGroupItem
-
-        deleted_count = 0
-        effective_replace_policy = "upsert"
-
-        try:
-            # Gerenciamento de Grupo de Campanha para GMV Max
-            campaign_group_id: Optional[int] = None
-            campaign_group_items_cache: Set[str] = set()
-
-            if is_campaign:
-                campaign_name = "GMV Max da Loja"
-                for agg in inspection["aggregate_rows_data"]:
-                    candidate = agg.get("name")
-                    if candidate:
-                        campaign_name = candidate
-                        break
-
-                campaign_code = f"CAMP-{campaign_name[:30].strip()}"
-                existing_group = session.query(AdsProductGroup).filter(
-                    AdsProductGroup.company_id == company_id,
-                    AdsProductGroup.code == campaign_code,
-                    AdsProductGroup.channel == "SHOPEE",
-                ).first()
-
-                if existing_group:
-                    campaign_group_id = existing_group.id
-                    existing_items = session.query(AdsProductGroupItem).filter(
-                        AdsProductGroupItem.group_id == campaign_group_id
-                    ).all()
-                    campaign_group_items_cache = {item.product_sku.strip() for item in existing_items}
-                else:
-                    new_campaign_group = AdsProductGroup(
-                        company_id=company_id,
-                        code=campaign_code,
-                        name=campaign_name,
-                        channel="SHOPEE",
-                        marketplace="SHOPEE",
-                        status="active",
-                    )
-                    session.add(new_campaign_group)
-                    session.flush()
-                    campaign_group_id = new_campaign_group.id
-
-            # Resolução de novos grupos para CPC individual
-            new_groups_to_create: Dict[str, AdsProductGroup] = {}
-            new_group_items_to_create: List[AdsProductGroupItem] = []
-
-            if not is_campaign:
-                for it in raw_items:
-                    s_id = it["shopee_id"]
-                    if s_id in shopee_to_sku:
-                        p_sku = shopee_to_sku[s_id]
-                        if p_sku not in sku_to_group and p_sku not in new_groups_to_create:
-                            existing_shp = session.query(AdsProductGroup).filter(
-                                AdsProductGroup.company_id == company_id,
-                                AdsProductGroup.code == f"SHP-{s_id}",
-                                AdsProductGroup.channel == "SHOPEE",
-                            ).first()
-                            if existing_shp:
-                                sku_to_group[p_sku] = existing_shp.id
-                            else:
-                                group_name = it["name"]
-                                if len(group_name) > 100:
-                                    group_name = group_name[:97] + "..."
-                                new_grp = AdsProductGroup(
-                                    company_id=company_id,
-                                    code=f"SHP-{s_id}",
-                                    name=group_name,
-                                    channel="SHOPEE",
-                                    marketplace="SHOPEE",
-                                    shopee_product_id=s_id,
-                                    status="active",
-                                )
-                                session.add(new_grp)
-                                new_groups_to_create[p_sku] = new_grp
-
-                if new_groups_to_create:
-                    session.flush()
-                    for p_sku, grp in new_groups_to_create.items():
-                        sku_to_group[p_sku] = grp.id
-                        new_item = AdsProductGroupItem(
-                            company_id=company_id,
-                            group_id=grp.id,
-                            product_sku=p_sku,
-                            is_primary=True,
-                            allocation_weight=1.0,
-                        )
-                        session.add(new_item)
-                    session.flush()
-            else:
-                for it in raw_items:
-                    s_id = it["shopee_id"]
-                    if s_id in shopee_to_sku:
-                        p_sku = shopee_to_sku[s_id]
-                        if p_sku not in campaign_group_items_cache:
-                            new_group_items_to_create.append(
-                                AdsProductGroupItem(
-                                    company_id=company_id,
-                                    group_id=campaign_group_id,
-                                    product_sku=p_sku,
-                                    is_primary=False,
-                                    allocation_weight=1.0,
-                                )
-                            )
-                            campaign_group_items_cache.add(p_sku)
-                if new_group_items_to_create:
-                    session.add_all(new_group_items_to_create)
-                    session.flush()
-
-            # Construção dos registros AdSpend
-            ad_spends: List[AdSpendCreate] = []
-            inserted_count = 0
-            updated_count = 0
-            skipped_count = inspection["summary"]["ignored_rows_count"]
-
-            for match in applicable_matches:
-                p_sku = match["product_sku"]
-                g_id = campaign_group_id if is_campaign else (sku_to_group.get(p_sku) or match.get("group_id"))
-                match["group_id"] = g_id
-                row_category = "CAMPANHA" if is_campaign else "DIARIO"
-                action = match.get("action", "insert")
-
-                if action == "update":
-                    updated_count += 1
-                elif action == "identical":
-                    skipped_count += 1
-
-                inserted_count += 1
-
-                ad_spends.append(
-                    AdSpendCreate(
-                        ads_group_id=g_id,
-                        product_sku=match["product_sku"],
-                        channel="SHOPEE",
-                        spend_date=target_date,
-                        budget=None,  # Preserva orçamento planejado manual/existente
-                        spent=match["spent"],
-                        revenue=match["gmv"],
-                        orders_with_ads=match["orders"],
-                        items_sold=match["items_sold"],
-                        impressions=match["impressions"],
-                        clicks=match["clicks"],
-                        add_to_cart=match["add_to_cart"],
-                        marketplace="SHOPEE",
-                        ads_category=row_category,
-                    )
-                )
-
-            if ad_spends:
-                AdsService.upsert_batch(session, company_id, ad_spends)
-
-            return {
-                "success": True,
-                "period": target_date.isoformat(),
-                "report_type": report_type,
-                "inserted_count": inserted_count,
-                "updated_count": updated_count,
-                "skipped_count": skipped_count,
-                "deleted_count": 0,
-                "replace_policy": effective_replace_policy,
-                "total_spent": inspection["summary"]["total_spent"],
-                "total_gmv": inspection["summary"]["total_gmv"],
-                "unmapped_products": inspection["unmapped_products"],
-                "overlap_notes": inspection["summary"]["overlap_notes"],
-                "updated_skus": sorted(set(inspection.get("updated_skus", []))),
-                "inserted_skus": sorted(set(inspection.get("inserted_skus", []))),
-            }
-        except Exception:
-            session.rollback()
-            raise
+        return AdsUploadService._confirm_inspection_upload(
+            session=session,
+            company_id=company_id,
+            inspection=inspection,
+            channel="SHOPEE",
+            id_key="shopee_product_id",
+            group_field="shopee_product_id",
+            auto_prefix="SHP",
+        )
 
     @staticmethod
     async def process_shopee_csv(
@@ -1330,5 +1736,78 @@ class AdsUploadService:
             company_id=company_id,
             content=content,
             filename=file.filename or "upload.csv",
+            replace_policy=replace_policy,
+        )
+
+    @staticmethod
+    def preview_tiktok_file(
+        session: Session,
+        company_id: int,
+        content: bytes,
+        filename: str = "",
+        spend_date: Optional[date] = None,
+    ) -> Dict[str, Any]:
+        """Gera prévia completa do relatório TikTok Ads sem escrita em banco de dados."""
+        inspection = AdsUploadService._inspect_and_classify_tiktok_file(
+            session=session,
+            company_id=company_id,
+            content=content,
+            filename=filename,
+            spend_date=spend_date,
+        )
+
+        return {
+            "success": True,
+            "summary": inspection["summary"],
+            "matches": inspection["matches"],
+            "unmapped_products": inspection["unmapped_products"],
+            "aggregate_rows": inspection["aggregate_rows"],
+            "updated_skus": sorted(set(inspection.get("updated_skus", []))),
+            "replace_policy_options": ["upsert"],
+        }
+
+    @staticmethod
+    def process_tiktok_file(
+        session: Session,
+        company_id: int,
+        content: bytes,
+        filename: str = "",
+        spend_date: Optional[date] = None,
+        replace_policy: str = "upsert",
+    ) -> Dict[str, Any]:
+        """Executa a ingestão segura e atômica dos registros TikTok Ads no banco via upsert."""
+        inspection = AdsUploadService._inspect_and_classify_tiktok_file(
+            session=session,
+            company_id=company_id,
+            content=content,
+            filename=filename,
+            spend_date=spend_date,
+        )
+        return AdsUploadService._confirm_inspection_upload(
+            session=session,
+            company_id=company_id,
+            inspection=inspection,
+            channel="TIKTOK",
+            id_key="tiktok_product_id",
+            group_field="tiktok_product_id",
+            auto_prefix="TT",
+        )
+
+    @staticmethod
+    async def process_tiktok_csv(
+        session: Session,
+        company_id: int,
+        file: UploadFile,
+        spend_date: Optional[date] = None,
+        replace_policy: str = "upsert",
+    ) -> Dict[str, Any]:
+        """Versão assíncrona de ingestão para arquivos .csv e .xlsx do TikTok Ads."""
+        content = await file.read()
+        return AdsUploadService.process_tiktok_file(
+            session=session,
+            company_id=company_id,
+            content=content,
+            filename=file.filename or "tiktok_upload.xlsx",
+            spend_date=spend_date,
             replace_policy=replace_policy,
         )

@@ -9,7 +9,6 @@ import {
   Pencil,
   Trash2,
   Store,
-  Plus,
 } from "lucide-react";
 import { BareButton, Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -21,7 +20,6 @@ import type { ProductProfileCatalogItem } from "@/hooks/use-product-profile";
 
 import {
   DAYS_SHORT,
-  MARKETPLACE_OPTIONS,
   type GroupedProductRow,
   formatCurrency,
   formatPct,
@@ -257,12 +255,8 @@ export const ProductRowExpanded = React.memo(function ProductRowExpanded(
     isDeleting,
     selectedForDelete,
     activeMarketplace,
-    addingMktGroupId,
     onSelectMarketplace,
     onToggleDeleteSelection,
-    onDeleteSingle,
-    onAddMarketplace,
-    onSetAddingMktGroupId,
     onSaveDailyField,
   } = props;
 
@@ -271,33 +265,35 @@ export const ProductRowExpanded = React.memo(function ProductRowExpanded(
   return (
     <div className="border-t border-border bg-background px-3 py-2 sm:px-4">
       <div className="overflow-x-auto">
-        <Table className="w-full min-w-[895px] table-fixed border-collapse text-left text-xs">
+        <Table className="w-full min-w-[1025px] table-fixed border-collapse text-left text-xs">
           <colgroup>
-            <col className="w-[140px]" />
+            <col className="w-[175px]" />
             <col className="w-[75px]" />
             <col className="w-[60px]" />
             <col className="w-[60px]" />
-            <col className="w-[90px]" />
             <col className="w-[80px]" />
-            <col className="w-[85px]" />
-            <col className="w-[85px]" />
-            <col className="w-[65px]" />
-            <col className="w-[65px]" />
             <col className="w-[90px]" />
+            <col className="w-[95px]" />
+            <col className="w-[90px]" />
+            <col className="w-[85px]" />
+            <col className="w-[85px]" />
+            <col className="w-[65px]" />
+            <col className="w-[65px]" />
           </colgroup>
           <TableHeader>
             <TableRow className="border-b border-border/70 text-[10px] font-medium text-muted-foreground">
               <TableHead className="px-3 py-2">Marketplace</TableHead>
               <TableHead className="px-3 py-2">Dia</TableHead>
-              <TableHead className="px-3 py-2">ACOS</TableHead>
-              <TableHead className="px-3 py-2">TACOS</TableHead>
-              <TableHead className="px-1 py-2">Investimento</TableHead>
+              <TableHead className="px-3 py-2">Acos</TableHead>
+              <TableHead className="px-3 py-2">Tacos</TableHead>
               <TableHead className="px-3 py-2">Total pedidos</TableHead>
+              <TableHead className="px-1 py-2">Pedidos Ads</TableHead>
+              <TableHead className="px-3 py-2">Receita Ads</TableHead>
+              <TableHead className="px-1 py-2">Investimento</TableHead>
               <TableHead className="px-1 py-2">Despesas</TableHead>
               <TableHead className="px-1 py-2">Impressões</TableHead>
               <TableHead className="px-1 py-2">Cliques</TableHead>
               <TableHead className="px-1 py-2">Carrinho</TableHead>
-              <TableHead className="px-1 py-2">Pedidos Ads</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody className="divide-y divide-border/60">
@@ -309,7 +305,6 @@ export const ProductRowExpanded = React.memo(function ProductRowExpanded(
               const isSelected = selectedForDelete.has(rowId);
               const visibleDayCount = isCollapsed ? 1 : m.days.length;
               const marketplaceRowSpan = Math.max(1, visibleDayCount);
-              const addMarketplaceKey = `${group.id}:${mktId}`;
 
               const marketplaceCell = (
                 <TableCell rowSpan={marketplaceRowSpan} className="align-top border-r border-border/60 px-3 py-2">
@@ -337,31 +332,13 @@ export const ProductRowExpanded = React.memo(function ProductRowExpanded(
                           <span className="truncate">{formatMarketplaceLabel(mktId)}</span>
                           <ChevronDown className={cn("size-3 shrink-0 text-muted-foreground transition-transform", !isCollapsed && "rotate-180")} />
                         </BareButton>
-                        <BareButton type="button" onClick={() => onDeleteSingle(m)} aria-label={`Excluir marketplace ${formatMarketplaceLabel(mktId)}`} title="Excluir Marketplace" className="ml-auto shrink-0 rounded p-1 text-muted-foreground/70 transition-colors hover:bg-rose-500/10 hover:text-rose-600 dark:hover:text-rose-400">
-                          <Trash2 className="size-3.5" />
-                        </BareButton>
                       </div>
-                    </div>
-                    <div>
-                      <BareButton type="button" onClick={() => onSetAddingMktGroupId(addingMktGroupId === addMarketplaceKey ? null : addMarketplaceKey)} className="inline-flex h-7 items-center gap-1.5 whitespace-nowrap rounded-md px-1.5 text-[10px] font-medium text-muted-foreground transition-colors hover:bg-muted/40 hover:text-foreground">
-                        <Plus className="size-3.5" />
-                        <span>Adicionar marketplace</span>
-                      </BareButton>
-                      {addingMktGroupId === addMarketplaceKey && (
-                        <div className="mt-1 rounded-lg border border-border bg-popover p-1.5 text-popover-foreground shadow-sm" onClick={(event) => event.stopPropagation()}>
-                          <div className="mb-1 flex items-center justify-between border-b border-border px-1.5 py-1 text-[10px] font-medium text-muted-foreground">
-                            Escolher canal
-                            <BareButton type="button" className="hover:text-foreground" onClick={() => onSetAddingMktGroupId(null)}>×</BareButton>
-                          </div>
-                          <div className="flex flex-col gap-0.5">
-                            {MARKETPLACE_OPTIONS.filter((option) => !group.marketplaces.some((marketplace) => (marketplace.marketplace ?? marketplace.channel) === option.value)).map((option) => (
-                              <BareButton key={option.value} type="button" onClick={() => { void onAddMarketplace(group, option.value); onSetAddingMktGroupId(null); }} className="rounded-md px-1.5 py-1 text-left text-[10px] transition-colors hover:bg-muted">
-                                {option.label}
-                              </BareButton>
-                            ))}
-                          </div>
-                        </div>
-                      )}
+                      <span
+                        className="mt-1 block pl-5 font-mono text-[11px] font-normal text-muted-foreground tabular-nums"
+                        title="Receita semanal gerada pelos anúncios neste marketplace"
+                      >
+                        Receita Ads: {formatCurrency(m.weekly_revenue ?? 0)}
+                      </span>
                     </div>
                   </div>
                 </TableCell>
@@ -369,15 +346,15 @@ export const ProductRowExpanded = React.memo(function ProductRowExpanded(
 
               if (isCollapsed || m.days.length === 0) {
                 return (
-                  <TableRow key={mktId} className="hover:bg-muted/20">
+                  <TableRow key={rowId} className="hover:bg-muted/20">
                     {marketplaceCell}
-                    <TableCell colSpan={10} className="px-3 py-2 text-muted-foreground">{m.days.length} dias recolhidos</TableCell>
+                    <TableCell colSpan={11} className="px-3 py-2 text-muted-foreground">{m.days.length} dias recolhidos</TableCell>
                   </TableRow>
                 );
               }
 
               return (
-                <React.Fragment key={mktId}>
+                <React.Fragment key={rowId}>
                   {m.days.map((day: AdSpendDailyGrid, dayIndex: number) => {
                     const sources = day.sources?.length ? day.sources : [{ ...day, product_sku: m.product_sku }];
                     const renderEditableMetric = (field: Exclude<keyof AdSpendDailySource, "product_sku">, label: string, type: "spent" | "orders") => (
@@ -405,13 +382,14 @@ export const ProductRowExpanded = React.memo(function ProductRowExpanded(
                           <TableCell className="border-r border-border/40 px-3 py-2 font-medium text-foreground">{DAYS_SHORT[dayIndex]} <span className="ml-1 font-mono text-[11px] font-normal tabular-nums text-muted-foreground">{formatDateLabel(day.date)}</span></TableCell>
                           <TableCell className="border-r border-border/40 px-3 py-2 font-mono tabular-nums text-foreground">{formatOptionalPct(day.acos) || "--"}</TableCell>
                           <TableCell className="border-r border-border/40 px-3 py-2 font-mono tabular-nums text-foreground">{formatOptionalPct(day.tacos) || "--"}</TableCell>
-                          <TableCell className="border-r border-border/40 px-1 py-1">{renderEditableMetric("budget", "Investimento", "spent")}</TableCell>
                           <TableCell className="border-r border-border/40 px-3 py-2 font-mono tabular-nums text-foreground" title="Total de pedidos válidos no ERP">{day.total_orders ?? 0}</TableCell>
+                          <TableCell className="border-r border-border/40 px-1 py-1">{renderEditableMetric("orders_with_ads", "Pedidos Ads", "orders")}</TableCell>
+                          <TableCell className="border-r border-border/40 px-3 py-2 font-mono tabular-nums text-foreground" title="Receita gerada pelos anúncios (ajustada por cancelamentos no ERP)">{formatCurrency(day.revenue ?? 0)}</TableCell>
+                          <TableCell className="border-r border-border/40 px-1 py-1">{renderEditableMetric("budget", "Investimento", "spent")}</TableCell>
                           <TableCell className="border-r border-border/40 px-1 py-1">{renderEditableMetric("spent", "Despesas", "spent")}</TableCell>
                           <TableCell className="border-r border-border/40 px-1 py-1">{renderEditableMetric("impressions", "Impressões", "orders")}</TableCell>
                           <TableCell className="border-r border-border/40 px-1 py-1">{renderEditableMetric("clicks", "Cliques", "orders")}</TableCell>
-                          <TableCell className="border-r border-border/40 px-1 py-1">{renderEditableMetric("add_to_cart", "Carrinho", "orders")}</TableCell>
-                          <TableCell className="px-1 py-1">{renderEditableMetric("orders_with_ads", "Pedidos Ads", "orders")}</TableCell>
+                          <TableCell className="px-1 py-1">{renderEditableMetric("add_to_cart", "Carrinho", "orders")}</TableCell>
                         </TableRow>
                       </React.Fragment>
                     );

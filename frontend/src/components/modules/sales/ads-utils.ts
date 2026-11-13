@@ -6,6 +6,7 @@ export const MARKETPLACE_OPTIONS = [
   { value: 'ML', label: 'Mercado Livre' },
   { value: 'AMAZON', label: 'Amazon' },
   { value: 'SHOPEE', label: 'Shopee' },
+  { value: 'TIKTOK', label: 'TikTok' },
   { value: 'MAGALU', label: 'Magalu' },
   { value: 'SITE', label: 'Site' },
 ]
@@ -54,9 +55,7 @@ export const getRowId = (row: AdSpendWeeklyGrid) =>
     : `sku-${row.product_sku.trim()}-${row.marketplace ?? row.channel}`
 
 export const getProductGroupKey = (row: AdSpendWeeklyGrid) =>
-  row.ads_group_id
-    ? `group-${row.ads_group_id}-sku-${row.product_sku.trim()}`
-    : `sku-${row.product_sku.trim()}`
+  `sku-${row.product_sku.trim()}`
 
 export const getDailyKey = (row: AdSpendWeeklyGrid, day: string) =>
   `${row.ads_group_id ?? row.product_sku.trim()}-${row.marketplace ?? row.channel}-${day}`
