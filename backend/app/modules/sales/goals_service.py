@@ -11,6 +11,27 @@ from app.modules.sales.schemas import SOPPreviewResponse, SOPProductPreviewItem
 
 class GoalsService:
     @staticmethod
+    def _get_goal_sale_items(sale: Any, sale_items_map: Dict[int, List[Any]]) -> List[Dict[str, Any]]:
+        """Use normalized sale items when available, with legacy JSON as fallback."""
+        from app.modules.sales.analytics_service import AnalyticsService
+
+        normalized_items = sale_items_map.get(sale.id or 0, [])
+        if normalized_items:
+            return [
+                {
+                    "code": item.code,
+                    "name": item.name,
+                    "quantity": item.quantity,
+                    "price": item.price,
+                    "total": float(item.price or 0) * float(item.quantity or 0),
+                    "cost_price": item.cost,
+                }
+                for item in normalized_items
+            ]
+
+        return AnalyticsService._parse_sale_items(sale)
+
+    @staticmethod
     def get_goal_by_period(session: Session, year: int, month: int, company_id: int) -> Optional[SmartGoal]:
         statement = select(SmartGoal).where(SmartGoal.company_id == company_id, SmartGoal.year == year, SmartGoal.month == month)
         return session.exec(statement).first()
@@ -332,6 +353,8 @@ class GoalsService:
             end_date = date(year, month, last_day)
 
         sales = AnalyticsService.get_sales_by_period(session, start_date, end_date, company_id)
+        sale_ids = [sale.id for sale in sales if sale.id is not None]
+        sale_items_map = AnalyticsService._get_sale_items_map(session, sale_ids, company_id)
         # Initialize periods dict mapped by period number
         evolution_dict = {
             p["number"]: {
@@ -383,7 +406,7 @@ class GoalsService:
             
             order_fixed = float(configs.get("logistics_fixed_per_order", 0.0))
             item_fixed = float(configs.get("logistics_fixed_per_item", 0.0))
-            items = AnalyticsService._parse_sale_items(sale)
+            items = GoalsService._get_goal_sale_items(sale, sale_items_map)
             sale_total_val = sum((float(i.get("total") or 0) or (float(i.get("price") or 0) * float(i.get("quantity") or 0))) for i in items)
             sale_qty = 0
             for item in items:
@@ -579,6 +602,8 @@ class GoalsService:
             end_date = date(year, month, last_day)
 
         sales = AnalyticsService.get_sales_by_period(session, start_date, end_date, company_id)
+        sale_ids = [sale.id for sale in sales if sale.id is not None]
+        sale_items_map = AnalyticsService._get_sale_items_map(session, sale_ids, company_id)
 
         # Structure: {(code, period): {"vol": 0, "rev": 0.0, "margin": 0.0}}
         sale_agg = defaultdict(lambda: {"vol": 0, "rev": 0.0, "margin": 0.0})
@@ -589,7 +614,7 @@ class GoalsService:
             if status_clean in ['cancelado', 'cancelada', 'devolvido', 'estornado']:
                 continue
                 
-            items = AnalyticsService._parse_sale_items(sale)
+            items = GoalsService._get_goal_sale_items(sale, sale_items_map)
             sale_date = sale.issue_date.date() if hasattr(sale.issue_date, 'date') and callable(sale.issue_date.date) else sale.issue_date
             period_num = get_period_number(sale_date)
             

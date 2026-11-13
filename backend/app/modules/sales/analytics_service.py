@@ -46,6 +46,16 @@ def _normalize_search_text(text: str) -> str:
 
 
 class AnalyticsService:
+    @staticmethod
+    def _allocate_order_revenue(sale: Sale, item_ratio: float) -> float:
+        """Allocate the ERP order total, which already includes buyer-paid freight."""
+        order_total = (
+            getattr(sale, "_original_total_value", None)
+            if getattr(sale, "_is_product_filtered", False)
+            else sale.total_value
+        )
+        return float(order_total or 0.0) * item_ratio
+
     # Cache em memória (TTL default: 5 min, customizável por entrada)
     _cache: OrderedDict[str, Tuple[float, Any, float]] = OrderedDict()
     _cache_lock = Lock()
@@ -538,8 +548,7 @@ class AnalyticsService:
                 
                 # We calculate the real total using the Sale's total_value distributed proportionally
                 revenue_ratio = (item_totals[idx] / items_revenue_sum) if items_revenue_sum > 0 else 0
-                base_total = getattr(sale, "_original_total_value", None) if getattr(sale, "_is_product_filtered", False) else getattr(sale, "total_value", 0.0)
-                total = base_total * revenue_ratio
+                total = AnalyticsService._allocate_order_revenue(sale, revenue_ratio)
                 
                 qty = float(item.get("quantity") or 0) if use_raw else float(item.quantity or 0)
                 item_real_commission = None if use_raw else getattr(item, "real_commission", None)
@@ -863,7 +872,8 @@ class AnalyticsService:
                     item_real_commission_val = item.real_commission  # type: ignore[union-attr]
                     item_cost_fb = float(item.cost or 0)  # type: ignore[union-attr]
 
-                total = item_totals_local[idx]
+                revenue_ratio = item_totals_local[idx] / items_revenue_sum
+                total = AnalyticsService._allocate_order_revenue(sale, revenue_ratio)
 
                 cost_price = inv_costs.get(code)
                 if cost_price is None:
@@ -875,7 +885,6 @@ class AnalyticsService:
                     commission_amount = abs(float(item_real_commission_val))
                 else:
                     commission_amount = AnalyticsService._resolve_item_commission(unit_price, qty, channel_name, configs)
-                revenue_ratio = (total / items_revenue_sum) if items_revenue_sum > 0 else 0
                 
                 if use_raw:
                     item_freight = total * freight_rate

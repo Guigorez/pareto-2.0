@@ -1,0 +1,1324 @@
+from datetime import date
+
+import pytest
+from sqlalchemy import event, text
+from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
+from app.modules.inventory.models import Inventory
+from app.modules.sales.models import AdSpend, Sale, SaleItem
+from app.modules.finance.marketplace.models import MarketplaceSalesUpload
+from app.modules.bot_query.service import query_company
+
+
+def test_mcp_configuration_fails_closed_without_credentials(monkeypatch):
+    from app.modules.bot_query.mcp_server import (
+        API_BASE_URL_ENV,
+        BEARER_TOKEN_ENV,
+        COMPANY_SLUG_ENV,
+        config_from_environment,
+    )
+
+    for variable in (API_BASE_URL_ENV, BEARER_TOKEN_ENV, COMPANY_SLUG_ENV):
+        monkeypatch.delenv(variable, raising=False)
+    with pytest.raises(RuntimeError) as error:
+        config_from_environment()
+    message = str(error.value)
+    assert API_BASE_URL_ENV in message
+    assert BEARER_TOKEN_ENV in message
+    assert COMPANY_SLUG_ENV not in message
+
+    monkeypatch.setenv(API_BASE_URL_ENV, "http://127.0.0.1:8000")
+    monkeypatch.setenv(BEARER_TOKEN_ENV, "synthetic-bearer")
+    cfg = config_from_environment()
+    assert cfg.company_slug == ""
+
+
+def test_http_mcp_configuration_requires_expected_oauth_client_id(monkeypatch):
+    from app.modules.bot_query.http_server import (
+        API_BASE_URL_ENV, HTTP_ENABLED_ENV, OAUTH_CLIENT_ID_ENV, RESOURCE_URL_ENV,
+        create_http_app,
+    )
+
+    monkeypatch.setenv(HTTP_ENABLED_ENV, "true")
+    monkeypatch.setenv(API_BASE_URL_ENV, "http://127.0.0.1:8000")
+    monkeypatch.setenv(RESOURCE_URL_ENV, "http://127.0.0.1:8001/mcp")
+    for value in (None, "", "   "):
+        if value is None:
+            monkeypatch.delenv(OAUTH_CLIENT_ID_ENV, raising=False)
+        else:
+            monkeypatch.setenv(OAUTH_CLIENT_ID_ENV, value)
+        with pytest.raises(RuntimeError, match=OAUTH_CLIENT_ID_ENV):
+            create_http_app()
+
+
+@pytest.mark.asyncio
+async def test_clerk_verifier_accepts_only_expected_oauth_client_id(monkeypatch):
+    import time
+    from types import SimpleNamespace
+
+    import jwt
+    from cryptography.hazmat.primitives.asymmetric import rsa
+    import app.core.auth_middleware as auth_middleware
+    from app.modules.bot_query.http_auth import ClerkReadTokenVerifier
+
+    signing_key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+    monkeypatch.setattr(auth_middleware, "_get_signing_key_resilient", lambda _token: SimpleNamespace(key=signing_key.public_key()))
+    resource_url = "https://mcp.example.test/mcp"
+
+    def make_token(client_id, *, aud=resource_url):
+        claims = {
+            "sub": "synthetic-user", "iss": auth_middleware.CLERK_ISSUER,
+            "exp": int(time.time()) + 300,
+            "client_id": client_id, "scope": "pareto:read",
+        }
+        if aud is not None:
+            claims["aud"] = aud
+        return jwt.encode(claims, signing_key, algorithm="RS256")
+
+    verifier = ClerkReadTokenVerifier(resource_url, "synthetic-expected-client")
+    accepted = await verifier.verify_token(make_token("synthetic-expected-client"))
+    accepted_no_aud = await verifier.verify_token(make_token("synthetic-expected-client", aud=None))
+    accepted_client_aud = await verifier.verify_token(
+        make_token("synthetic-expected-client", aud="synthetic-expected-client")
+    )
+    rejected = await verifier.verify_token(make_token("synthetic-other-client"))
+    rejected_aud = await verifier.verify_token(
+        make_token("synthetic-expected-client", aud="https://other.example.test/mcp")
+    )
+    assert accepted is not None
+    assert accepted.client_id == "synthetic-expected-client"
+    assert accepted_no_aud is not None
+    assert accepted_client_aud is not None
+    assert rejected is None
+    assert rejected_aud is None
+
+
+@pytest.mark.asyncio
+async def test_query_is_company_scoped_read_only_and_reports_metric_bases():
+    engine = create_async_engine("sqlite+aiosqlite:///:memory:")
+    statements = []
+    @event.listens_for(engine.sync_engine, "before_cursor_execute")
+    def capture_sql(conn, cursor, statement, parameters, context, executemany):
+        statements.append(statement.lstrip().split(None, 1)[0].upper())
+    tables = [Inventory.__table__, Sale.__table__, MarketplaceSalesUpload.__table__, SaleItem.__table__, AdSpend.__table__]
+    async with engine.begin() as conn:
+        for table in tables:
+            await conn.run_sync(table.create)
+    sessions = async_sessionmaker(engine, expire_on_commit=False)
+    async with sessions() as db:
+        db.add_all([
+            Sale(id=11, company_id=1, erp_order_id=11, issue_date=date(2026, 1, 10), total_value=150, channel=" shop ", status="PAID"),
+            Sale(id=22, company_id=2, erp_order_id=22, issue_date=date(2026, 1, 10), total_value=900, channel="SHOP", status="PAID"),
+            SaleItem(id=1, sale_id=11, company_id=1, code="1", quantity=2, price=50),
+            SaleItem(id=2, sale_id=22, company_id=2, code="1", quantity=9, price=100),
+            SaleItem(id=3, sale_id=22, company_id=1, code="2", quantity=9, price=100),
+            SaleItem(id=4, sale_id=11, company_id=2, code="2", quantity=9, price=100),
+            AdSpend(id=1, company_id=1, product_sku="SKU-1", channel=" Shop ", spend_date=date(2026, 1, 10), spent=10, revenue=50),
+            AdSpend(id=2, company_id=2, product_sku="SKU-1", channel="SHOP", spend_date=date(2026, 1, 10), spent=80, revenue=300),
+            Inventory(id=1, company_id=1, material_id=1, product_name="Item", sku="SKU-1", quantity=4, reserved=1),
+            Inventory(id=2, company_id=2, material_id=1, product_name="Other", sku="SKU-1", quantity=99, reserved=0),
+        ])
+        await db.commit()
+        statements.clear()
+        before = {table.name: await db.scalar(text(f"SELECT COUNT(*) FROM {table.name}")) for table in tables}
+        result = await query_company(db, company_id=1, start_date=date(2026, 1, 1), end_date=date(2026, 1, 31), channel=" sHoP ", sku="SKU-1")
+        after = {table.name: await db.scalar(text(f"SELECT COUNT(*) FROM {table.name}")) for table in tables}
+    await engine.dispose()
+    assert before == after
+    assert set(statements) == {"SELECT"}
+    assert result["ads"]["spend"] == 10
+    assert result["ads"]["attributed_revenue"] == 50
+    assert result["ads"]["acos_percent"] == 20
+    assert result["sales"]["revenue"] == 100
+    assert result["sales"]["tacos_percent"] == 10
+    assert result["sales"]["sku_item_revenue"] == 100
+    assert "exact mapped material_id" in result["sales"]["revenue_basis"]
+    assert "SUM(SaleItem.quantity * SaleItem.price)" in result["sales"]["tacos_basis"]
+    assert result["inventory"]["rows"][0]["quantity"] == 4
+
+
+@pytest.mark.asyncio
+async def test_query_distinguishes_empty_zero_denominator_unlinked_and_truncation():
+    engine = create_async_engine("sqlite+aiosqlite:///:memory:")
+    tables = [Inventory.__table__, Sale.__table__, MarketplaceSalesUpload.__table__, SaleItem.__table__, AdSpend.__table__]
+    async with engine.begin() as conn:
+        for table in tables:
+            await conn.run_sync(table.create)
+    sessions = async_sessionmaker(engine, expire_on_commit=False)
+    async with sessions() as db:
+        db.add_all([
+            Inventory(id=1, company_id=3, material_id=1, product_name="A", sku="A", quantity=0, reserved=0),
+            Inventory(id=2, company_id=3, material_id=2, product_name="B", sku="B", quantity=1, reserved=0),
+            Inventory(id=3, company_id=3, material_id=3, product_name="C", sku="B", quantity=1, reserved=0),
+            AdSpend(id=1, company_id=3, product_sku="A", channel="SHOP", spend_date=date(2026, 1, 2), spent=0, revenue=0),
+        ])
+        await db.commit()
+        result = await query_company(db, company_id=3, start_date=date(2026, 1, 1), end_date=date(2026, 1, 31), sku="MISSING", inventory_limit=1)
+        truncated = await query_company(db, company_id=3, start_date=date(2026, 1, 1), end_date=date(2026, 1, 31), inventory_limit=1)
+        ambiguous = await query_company(db, company_id=3, start_date=date(2026, 1, 1), end_date=date(2026, 1, 31), sku="B")
+    await engine.dispose()
+    assert result["ads"]["acos_percent"] is None
+    assert result["sales"]["tacos_percent"] is None
+    assert result["sales"]["status"] == "unavailable"
+    assert result["sales"]["sku_link_status"] == "missing_inventory_mapping"
+    assert result["sales"]["revenue"] is None
+    assert result["sales"]["sku_item_revenue"] is None
+    assert result["inventory"]["status"] == "unavailable"
+    assert ambiguous["sales"]["sku_link_status"] == "ambiguous_inventory_mapping"
+    assert ambiguous["sales"]["revenue"] is None
+    assert ambiguous["sales"]["sku_item_revenue"] is None
+    assert ambiguous["sales"]["tacos_percent"] is None
+    assert ambiguous["inventory"]["rows"] == []
+    assert ambiguous["inventory"]["status"] == "unavailable"
+    assert result["inventory"]["truncated"] is False
+    assert truncated["inventory"]["status"] == "truncated"
+    assert truncated["inventory"]["truncated"] is True
+
+
+def test_api_base_url_accepts_secure_and_loopback_destinations():
+    from app.modules.bot_query.mcp_server import MCPConfig
+
+    for url in ("http://127.0.0.1:8000", "http://[::1]:8000", "http://localhost:8000", "https://api.example.test"):
+        assert MCPConfig("company", "secret", url).api_base_url == url
+
+
+@pytest.mark.parametrize("url", [
+    "http://api.example.test", "ftp://localhost", "https:///missing-host",
+    "https://user:password@example.test", "https://example.test/path",
+    "https://example.test?secret=token", "https://example.test?",
+    "https://example.test#fragment", "https://example.test#",
+    "https://example.test:bad", "http://127.0.0.1:99999",
+])
+def test_api_base_url_rejects_unsafe_urls_without_echoing_secrets(url):
+    from app.modules.bot_query.mcp_server import MCPConfig
+
+    with pytest.raises(ValueError) as error:
+        MCPConfig("company", "private-token-marker", url)
+    assert url not in str(error.value)
+    assert "private-token-marker" not in str(error.value)
+
+
+@pytest.mark.asyncio
+async def test_mcp_request_failure_does_not_expose_sensitive_details(caplog):
+    import httpx
+    from mcp import Client
+    from app.modules.bot_query.mcp_server import MCPConfig, create_server
+
+    async def fail(request):
+        raise httpx.ConnectError("exception-marker", request=request)
+
+    api_url, token = "https://private-url-marker.test", "private-token-marker"
+    async with Client(create_server(
+        MCPConfig("company", token, api_url), transport=httpx.MockTransport(fail)
+    )) as client:
+        result = await client.call_tool("pareto_query", {
+            "start_date": "2026-01-01", "end_date": "2026-01-02"
+        })
+    assert result.structured_content == {"error": "Pareto API request failed"}
+    for marker in (api_url, token, "exception-marker"):
+        assert marker not in str(result.structured_content)
+        assert marker not in caplog.text
+
+
+@pytest.mark.asyncio
+async def test_uvicorn_stdio_mcp_integration_uses_real_auth_and_capabilities(tmp_path, monkeypatch):
+    import asyncio
+    import os
+    import socket
+    import sys
+    import time
+    from pathlib import Path
+    from types import SimpleNamespace
+
+    import httpx
+    import jwt
+    import uvicorn
+    from cryptography.hazmat.primitives.asymmetric import rsa
+    from fastapi import FastAPI
+    from mcp import ClientSession
+    from mcp.client.stdio import StdioServerParameters, stdio_client
+    from sqlalchemy import text
+    from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
+
+    from app.core.company import Company, UserCompany
+    import app.core.auth_middleware as auth_middleware
+    from app.core.auth_middleware import CompanyMiddleware
+    from app.modules.auth.models import Team, TeamCompany, TeamMember
+    from app.modules.bot_query.router import router
+    from app.modules.finance.marketplace.models import MarketplaceSalesUpload
+    from app.modules.inventory.models import Inventory
+    from app.modules.organization.models import (
+        AccessCapability,
+        AccessRole,
+        AccessRoleCapability,
+        CoverageAssignment,
+        CoveragePlan,
+        OperationalResponsibility,
+        OrganizationTeamMembership,
+        ResponsibilityCapability,
+        UserAccessRoleAssignment,
+        UserResponsibilityAssignment,
+    )
+    from app.modules.sales.models import AdSpend, Sale, SaleItem
+    from app.core import database
+
+    db_path = tmp_path / "synthetic-api.sqlite3"
+    engine = create_async_engine(f"sqlite+aiosqlite:///{db_path.as_posix()}")
+    sessions = async_sessionmaker(engine, expire_on_commit=False)
+    monkeypatch.setattr(database, "async_session_factory", sessions)
+    monkeypatch.setattr(auth_middleware, "SessionLocal", sessions)
+    monkeypatch.setattr(auth_middleware.settings, "ENV", "test")
+    signing_key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+    public_key = signing_key.public_key()
+    monkeypatch.setattr(auth_middleware, "_get_signing_key_resilient", lambda _token: SimpleNamespace(key=public_key))
+    auth_middleware._user_auth_cache.clear()
+    auth_middleware._company_auth_cache.clear()
+
+    tables = [Company, UserCompany, Team, TeamCompany, TeamMember, AccessCapability,
+              AccessRole, AccessRoleCapability, UserAccessRoleAssignment,
+              CoverageAssignment, CoveragePlan, OperationalResponsibility,
+              OrganizationTeamMembership, ResponsibilityCapability,
+              UserResponsibilityAssignment, Inventory, Sale, SaleItem, AdSpend,
+              MarketplaceSalesUpload]
+    async with engine.begin() as connection:
+        for model in tables:
+            await connection.run_sync(lambda sync, table=model.__table__: table.create(sync, checkfirst=True))
+        await connection.execute(text('CREATE TABLE "user" (id TEXT PRIMARY KEY, name TEXT, nickname TEXT, image TEXT, email TEXT)'))
+        await connection.execute(text('CREATE TABLE "account" ("accountId" TEXT, "providerId" TEXT, "userId" TEXT)'))
+        await connection.execute(text('INSERT INTO "user" VALUES (\'user-allowed\',\'Allowed\',NULL,NULL,\'allowed@example.test\'),(\'user-no-cap\',\'No capability\',NULL,NULL,\'no-cap@example.test\')'))
+        await connection.execute(text('INSERT INTO "account" VALUES (\'clerk-allowed\',\'clerk\',\'user-allowed\'),(\'clerk-no-cap\',\'clerk\',\'user-no-cap\')'))
+    async with sessions() as db:
+        db.add_all([
+            Company(id=1, slug="company-1", name="Synthetic One", erp_server="local", erp_database="synthetic", erp_user="none", erp_password="none", schema_name="public"),
+            Company(id=2, slug="company-2", name="Synthetic Two", erp_server="local", erp_database="synthetic", erp_user="none", erp_password="none", schema_name="public"),
+            UserCompany(user_id="user-allowed", company_id=1, role="user"),
+            UserCompany(user_id="user-no-cap", company_id=1, role="user"),
+            AccessCapability(id=1, key="sales.view", resource="sales", action="view"),
+            AccessCapability(id=2, key="marketing.view", resource="marketing", action="view"),
+            AccessCapability(id=3, key="inventory.view", resource="inventory", action="view"),
+            AccessCapability(id=4, key="mcp.access", resource="mcp", action="access", is_sensitive=True),
+            AccessRole(id=1, company_id=1, slug="reader", name="Reader", default_scope="company"),
+            AccessRoleCapability(id=1, role_id=1, capability_id=1),
+            AccessRoleCapability(id=2, role_id=1, capability_id=2),
+            AccessRoleCapability(id=3, role_id=1, capability_id=3),
+            AccessRoleCapability(id=4, role_id=1, capability_id=4),
+            AccessRole(id=2, company_id=1, slug="erp-no-mcp", name="ERP Without MCP", default_scope="company"),
+            AccessRoleCapability(id=5, role_id=2, capability_id=1),
+            AccessRoleCapability(id=6, role_id=2, capability_id=2),
+            AccessRoleCapability(id=7, role_id=2, capability_id=3),
+            UserAccessRoleAssignment(company_id=1, user_id="user-allowed", role_id=1),
+            UserAccessRoleAssignment(company_id=1, user_id="user-no-cap", role_id=2),
+            Sale(id=1, company_id=1, erp_order_id=1, issue_date=date(2026,1,10), total_value=125, channel="SHOP", status="PAID"),
+            Sale(id=2, company_id=2, erp_order_id=2, issue_date=date(2026,1,10), total_value=999, channel="SHOP", status="PAID"),
+            AdSpend(id=1, company_id=1, product_sku="SKU-1", channel="SHOP", spend_date=date(2026,1,10), spent=10, revenue=50),
+            AdSpend(id=2, company_id=2, product_sku="SKU-2", channel="SHOP", spend_date=date(2026,1,10), spent=90, revenue=300),
+            Inventory(id=1, company_id=1, material_id=1, product_name="Synthetic one", sku="SKU-1", quantity=4, reserved=1),
+            Inventory(id=2, company_id=2, material_id=2, product_name="Synthetic two", sku="SKU-2", quantity=99, reserved=0),
+        ])
+        await db.commit()
+
+    app = FastAPI()
+    app.add_middleware(CompanyMiddleware)
+    app.include_router(router)
+    sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    sock.bind(("127.0.0.1", 0))
+    sock.listen(128)
+    port = sock.getsockname()[1]
+    server = uvicorn.Server(uvicorn.Config(app, log_level="error", lifespan="off", timeout_graceful_shutdown=3))
+    server_task = asyncio.create_task(server.serve(sockets=[sock]))
+    try:
+        deadline = time.monotonic() + 10
+        while not server.started and time.monotonic() < deadline:
+            await asyncio.sleep(0.02)
+        assert server.started, "test API did not start before deadline"
+        base_url = f"http://127.0.0.1:{port}"
+        def make_token(subject, key=signing_key, scope=None, expires_at=None, aud=None):
+            claims = {"sub": subject, "iss": auth_middleware.CLERK_ISSUER, "exp": expires_at or int(time.time()) + 300}
+            if aud is not None:
+                claims["aud"] = aud
+            if scope is not None:
+                claims["scope"] = scope
+                claims["client_id"] = "openmausbot-test-client"
+            return jwt.encode(claims, key, algorithm="RS256", headers={"kid": "synthetic"})
+        path = "/api/v1/bot-query?start_date=2026-01-01&end_date=2026-01-31"
+        headers = {"Authorization": f"Bearer {make_token('clerk-allowed')}", "x-company-slug": "company-1"}
+        async with httpx.AsyncClient(base_url=base_url, timeout=3) as api:
+            response = await api.get(path, headers=headers)
+            assert response.status_code == 200, response.text
+            expected = response.json()
+            assert expected["company_id"] == 1
+            assert expected["sales"]["revenue"] == 125
+            assert [row["sku"] for row in expected["inventory"]["rows"]] == ["SKU-1"]
+            assert (await api.get(path, headers={**headers, "Authorization": f"Bearer {make_token('clerk-allowed', rsa.generate_private_key(public_exponent=65537, key_size=2048))}"})).status_code == 401
+            assert (await api.get(path, headers={"x-company-slug": "company-1"})).status_code == 401
+            assert (await api.get(path, headers={**headers, "x-company-slug": "company-2"})).status_code == 403
+            no_caps = {"Authorization": f"Bearer {make_token('clerk-no-cap')}", "x-company-slug": "company-1"}
+            assert (await api.get(path, headers=no_caps)).status_code == 200
+            companies_resp = await api.get(
+                "/api/v1/bot-query/companies",
+                headers={"Authorization": f"Bearer {make_token('clerk-no-cap')}"},
+            )
+            assert companies_resp.status_code == 200
+            assert [c["slug"] for c in companies_resp.json()["companies"]] == ["company-1"]
+
+        child_env = os.environ.copy()
+        child_env.update({"PARETO_MCP_COMPANY_SLUG": "company-1", "PARETO_MCP_BEARER_TOKEN": make_token("clerk-allowed"), "PARETO_API_BASE_URL": base_url})
+        parameters = StdioServerParameters(command=sys.executable, args=["-m", "app.modules.bot_query.mcp_server"], env=child_env, cwd=str(Path(__file__).resolve().parents[1]))
+        async with stdio_client(parameters) as (read_stream, write_stream):
+            async with ClientSession(read_stream, write_stream) as client:
+                await client.initialize()
+                tools = await client.list_tools()
+                assert [tool.name for tool in tools.tools] == [
+                    "pareto_companies_list",
+                    "pareto_query",
+                    "pareto_tasks_list",
+                    "pareto_cases_list",
+                    "pareto_task_create",
+                    "pareto_task_update",
+                    "pareto_task_register_evidence_and_review",
+                    "pareto_case_open_or_update",
+                    "pareto_case_resolve",
+                ]
+                result = await client.call_tool("pareto_query", {"start_date": "2026-01-01", "end_date": "2026-01-31"})
+                assert result.structured_content == expected
+
+        from mcp.client.streamable_http import create_mcp_http_client, streamable_http_client
+
+        mcp_sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+        mcp_sock.bind(("127.0.0.1", 0))
+        mcp_sock.listen(128)
+        mcp_port = mcp_sock.getsockname()[1]
+        monkeypatch.setenv("PARETO_MCP_HTTP_ENABLED", "true")
+        monkeypatch.setenv("PARETO_API_BASE_URL", base_url)
+        monkeypatch.setenv("PARETO_MCP_HTTP_RESOURCE_URL", f"http://127.0.0.1:{mcp_port}/mcp")
+        monkeypatch.setenv("PARETO_MCP_OAUTH_CLIENT_ID", "openmausbot-test-client")
+        from app.modules.bot_query.http_server import create_http_app
+
+        mcp_app = create_http_app()
+        mcp_server = uvicorn.Server(uvicorn.Config(mcp_app, log_level="error", timeout_graceful_shutdown=3))
+        mcp_task = asyncio.create_task(mcp_server.serve(sockets=[mcp_sock]))
+        try:
+            deadline = time.monotonic() + 10
+            while not mcp_server.started and time.monotonic() < deadline:
+                await asyncio.sleep(0.02)
+            assert mcp_server.started, "test MCP HTTP server did not start before deadline"
+            mcp_url = f"http://127.0.0.1:{mcp_port}/mcp"
+            resource_url = mcp_url
+            async with httpx.AsyncClient(timeout=3) as raw:
+                initialize = {"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {
+                    "protocolVersion": "2025-03-26", "capabilities": {},
+                    "clientInfo": {"name": "local-test", "version": "1"},
+                }}
+                assert (await raw.post(mcp_url, json=initialize, headers={"x-company-slug": "company-1"})).status_code == 401
+                assert (await raw.post(mcp_url, json=initialize, headers={
+                    "Authorization": f"Bearer {make_token('clerk-allowed', rsa.generate_private_key(public_exponent=65537, key_size=2048), scope='pareto:read')}",
+                    "x-company-slug": "company-1",
+                })).status_code == 401
+                assert (await raw.post(mcp_url, json=initialize, headers={
+                    "Authorization": f"Bearer {make_token('clerk-allowed')}",
+                    "x-company-slug": "company-1",
+                })).status_code == 401
+                assert (await raw.post(mcp_url, json=initialize, headers={
+                    "Authorization": f"Bearer {make_token('clerk-allowed', scope='pareto:read', expires_at=int(time.time()) - 1)}",
+                    "x-company-slug": "company-1",
+                })).status_code == 401
+                assert (await raw.post(mcp_url, json=initialize, headers={
+                    "Authorization": f"Bearer {make_token('clerk-allowed', scope='pareto:read', aud='https://wrong.example/mcp')}",
+                    "x-company-slug": "company-1",
+                })).status_code == 401
+
+            auth_headers = {
+                "Authorization": f"Bearer {make_token('clerk-allowed', scope='pareto:read', aud=resource_url)}",
+                "x-company-slug": "company-1",
+            }
+            async with create_mcp_http_client(headers=auth_headers) as http_client:
+                async with streamable_http_client(mcp_url, http_client=http_client) as (read_stream, write_stream):
+                    async with ClientSession(read_stream, write_stream) as client:
+                        await client.initialize()
+                        tools = await client.list_tools()
+                        assert [tool.name for tool in tools.tools] == [
+                            "pareto_companies_list",
+                            "pareto_query",
+                            "pareto_tasks_list",
+                            "pareto_cases_list",
+                            "pareto_task_create",
+                            "pareto_task_update",
+                            "pareto_task_register_evidence_and_review",
+                            "pareto_case_open_or_update",
+                            "pareto_case_resolve",
+                        ]
+                        result = await client.call_tool("pareto_query", {
+                            "start_date": "2026-01-01", "end_date": "2026-01-31",
+                        })
+                        assert result.structured_content == expected
+
+            # Without x-company-slug header & public OAuth token without aud: auto-selects single authorized company
+            async with create_mcp_http_client(headers={
+                "Authorization": f"Bearer {make_token('clerk-no-cap', scope='pareto:read')}",
+            }) as http_client:
+                async with streamable_http_client(mcp_url, http_client=http_client) as (read_stream, write_stream):
+                    async with ClientSession(read_stream, write_stream) as client:
+                        await client.initialize()
+                        allowed_no_cap = await client.call_tool("pareto_query", {
+                            "start_date": "2026-01-01", "end_date": "2026-01-31",
+                        })
+                        assert allowed_no_cap.structured_content == expected
+                        denied_other_company = await client.call_tool("pareto_query", {
+                            "start_date": "2026-01-01", "end_date": "2026-01-31",
+                            "company_slug": "company-2",
+                        })
+                        assert denied_other_company.structured_content == {"error": "Pareto API request failed"}
+
+            async with create_mcp_http_client(headers={
+                "Authorization": f"Bearer {make_token('clerk-allowed', scope='pareto:read', aud=resource_url)}",
+                "x-company-slug": "company-2",
+            }) as http_client:
+                async with streamable_http_client(mcp_url, http_client=http_client) as (read_stream, write_stream):
+                    async with ClientSession(read_stream, write_stream) as client:
+                        await client.initialize()
+                        denied = await client.call_tool("pareto_query", {
+                            "start_date": "2026-01-01", "end_date": "2026-01-31",
+                        })
+                        assert denied.structured_content == {"error": "Pareto API request failed"}
+        finally:
+            mcp_server.should_exit = True
+            try:
+                await asyncio.wait_for(mcp_task, timeout=5)
+            except asyncio.TimeoutError:
+                mcp_task.cancel()
+                await asyncio.gather(mcp_task, return_exceptions=True)
+            mcp_sock.close()
+    finally:
+        server.should_exit = True
+        try:
+            await asyncio.wait_for(server_task, timeout=5)
+        except asyncio.TimeoutError:
+            server_task.cancel()
+            await asyncio.gather(server_task, return_exceptions=True)
+        sock.close()
+        await engine.dispose()
+        auth_middleware._user_auth_cache.clear()
+        auth_middleware._company_auth_cache.clear()
+
+
+def test_implemented_capabilities_include_bot_query_and_operations():
+    from app.modules.organization.capabilities import is_capability_implemented
+
+    for key in (
+        "sales.view",
+        "marketing.view",
+        "inventory.view",
+        "operations.view",
+        "operations.manage",
+    ):
+        assert is_capability_implemented(key) is True
+
+
+@pytest.mark.asyncio
+async def test_oauth_discovery_without_auth_and_slug_returns_401_www_authenticate(monkeypatch):
+    import asyncio
+    import socket
+    import time
+
+    import httpx
+    import uvicorn
+
+    monkeypatch.setenv("PARETO_MCP_HTTP_ENABLED", "true")
+    monkeypatch.setenv("PARETO_API_BASE_URL", "http://127.0.0.1:8000")
+    monkeypatch.setenv("PARETO_MCP_OAUTH_CLIENT_ID", "openmausbot-test-client")
+
+    sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    sock.bind(("127.0.0.1", 0))
+    sock.listen(128)
+    port = sock.getsockname()[1]
+    monkeypatch.setenv("PARETO_MCP_HTTP_RESOURCE_URL", f"http://127.0.0.1:{port}/mcp")
+
+    from app.modules.bot_query.http_server import create_http_app
+
+    mcp_app = create_http_app()
+    mcp_server = uvicorn.Server(uvicorn.Config(mcp_app, log_level="error", timeout_graceful_shutdown=3))
+    mcp_task = asyncio.create_task(mcp_server.serve(sockets=[sock]))
+    try:
+        deadline = time.monotonic() + 10
+        while not mcp_server.started and time.monotonic() < deadline:
+            await asyncio.sleep(0.02)
+        assert mcp_server.started
+        async with httpx.AsyncClient(timeout=3) as client:
+            resp = await client.post(
+                f"http://127.0.0.1:{port}/mcp",
+                json={
+                    "jsonrpc": "2.0",
+                    "id": 1,
+                    "method": "initialize",
+                    "params": {
+                        "protocolVersion": "2025-03-26",
+                        "capabilities": {},
+                        "clientInfo": {"name": "discovery-test", "version": "1"},
+                    },
+                },
+            )
+            assert resp.status_code == 401
+            assert "www-authenticate" in {k.lower() for k in resp.headers.keys()}
+    finally:
+        mcp_server.should_exit = True
+        try:
+            await asyncio.wait_for(mcp_task, timeout=5)
+        except asyncio.TimeoutError:
+            mcp_task.cancel()
+            await asyncio.gather(mcp_task, return_exceptions=True)
+        sock.close()
+
+
+@pytest.mark.asyncio
+async def test_oauth_token_isolation_scopes_and_mcp_hybrid_writes(tmp_path, monkeypatch):
+    import asyncio
+    import socket
+    import time
+    from types import SimpleNamespace
+
+    import httpx
+    import jwt
+    import uvicorn
+    from cryptography.hazmat.primitives.asymmetric import rsa
+    from fastapi import FastAPI
+    from mcp import ClientSession
+    from mcp.client.streamable_http import create_mcp_http_client, streamable_http_client
+    from sqlalchemy import select, text
+    from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
+
+    from app.core import database
+    import app.core.auth_middleware as auth_middleware
+    from app.core.auth_middleware import CompanyMiddleware
+    from app.core.company import Company, UserCompany
+    from app.modules.audit.models import AuditEvent
+    from app.modules.auth.models import Team, TeamCompany, TeamMember
+    from app.modules.bot_query.router import router as bot_query_router
+    from app.modules.organization.models import (
+        AccessCapability,
+        AccessRole,
+        AccessRoleCapability,
+        CoverageAssignment,
+        CoveragePlan,
+        OperationalResponsibility,
+        OrganizationTeamMembership,
+        ResponsibilityCapability,
+        UserAccessRoleAssignment,
+        UserResponsibilityAssignment,
+    )
+    from app.modules.tasks.focus_models import TaskActivity
+    from app.modules.tasks.models import (
+        Task,
+        TaskAssignee,
+        TaskBoard,
+        TaskChecklistItem,
+        TaskChecklistTemplate,
+        TaskChecklistTemplateItem,
+        TaskDependency,
+        TaskResourceLink,
+    )
+    from app.modules.tasks.router import router as tasks_router
+    from app.modules.tasks.workflow_models import ApprovalDecision, ApprovalRequest
+    from app.modules.workflow.models import DecisionInvalidation, OperationalCase, OperationalEvent
+
+    db_path = tmp_path / "synthetic-write.sqlite3"
+    engine = create_async_engine(f"sqlite+aiosqlite:///{db_path.as_posix()}")
+    sessions = async_sessionmaker(engine, expire_on_commit=False)
+    monkeypatch.setattr(database, "async_session_factory", sessions)
+    monkeypatch.setattr(auth_middleware, "SessionLocal", sessions)
+    monkeypatch.setattr(auth_middleware.settings, "ENV", "test")
+
+    signing_key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+    public_key = signing_key.public_key()
+    monkeypatch.setattr(auth_middleware, "_get_signing_key_resilient", lambda _token: SimpleNamespace(key=public_key))
+    auth_middleware._user_auth_cache.clear()
+    auth_middleware._company_auth_cache.clear()
+
+    tables = [
+        Company,
+        UserCompany,
+        Team,
+        TeamCompany,
+        TeamMember,
+        AccessCapability,
+        AccessRole,
+        AccessRoleCapability,
+        UserAccessRoleAssignment,
+        CoverageAssignment,
+        CoveragePlan,
+        OperationalResponsibility,
+        OrganizationTeamMembership,
+        ResponsibilityCapability,
+        UserResponsibilityAssignment,
+        TaskBoard,
+        Task,
+        TaskAssignee,
+        TaskChecklistTemplate,
+        TaskChecklistTemplateItem,
+        TaskChecklistItem,
+        TaskDependency,
+        TaskResourceLink,
+        TaskActivity,
+        ApprovalRequest,
+        ApprovalDecision,
+        OperationalCase,
+        OperationalEvent,
+        DecisionInvalidation,
+        AuditEvent,
+    ]
+    async with engine.begin() as connection:
+        for model in tables:
+            await connection.run_sync(lambda sync, table=model.__table__: table.create(sync, checkfirst=True))
+        await connection.execute(
+            text('CREATE TABLE "user" (id TEXT PRIMARY KEY, name TEXT, nickname TEXT, image TEXT, email TEXT)')
+        )
+        await connection.execute(
+            text('CREATE TABLE "account" ("accountId" TEXT, "providerId" TEXT, "userId" TEXT)')
+        )
+        await connection.execute(
+            text(
+                'INSERT INTO "user" VALUES '
+                '(\'user-matt\',\'Matt Bot\',NULL,NULL,\'matt@example.test\'),'
+                '(\'user-human\',\'Guilherme\',NULL,NULL,\'gui@example.test\')'
+            )
+        )
+        await connection.execute(
+            text(
+                'INSERT INTO "account" VALUES '
+                '(\'clerk-matt\',\'clerk\',\'user-matt\'),'
+                '(\'clerk-human-no-mcp\',\'clerk\',\'user-human\')'
+            )
+        )
+
+    async with sessions() as db:
+        db.add_all([
+            Company(
+                id=1,
+                slug="company-1",
+                name="Synthetic One",
+                erp_server="local",
+                erp_database="synthetic",
+                erp_user="none",
+                erp_password="none",
+                schema_name="public",
+            ),
+            UserCompany(user_id="user-matt", company_id=1, role="user"),
+            UserCompany(user_id="user-human", company_id=1, role="user"),
+            AccessCapability(id=1, key="tasks.create", resource="tasks", action="create"),
+            AccessCapability(id=2, key="tasks.edit", resource="tasks", action="edit"),
+            AccessCapability(id=3, key="tasks.assign", resource="tasks", action="assign"),
+            AccessCapability(id=4, key="operations.view", resource="operations", action="view"),
+            AccessCapability(id=5, key="operations.manage", resource="operations", action="manage"),
+            AccessCapability(id=6, key="mcp.access", resource="mcp", action="access", is_sensitive=True),
+            AccessRole(id=1, company_id=1, slug="bot-operator", name="Bot Operator", default_scope="company"),
+            AccessRoleCapability(id=1, role_id=1, capability_id=1),
+            AccessRoleCapability(id=2, role_id=1, capability_id=2),
+            AccessRoleCapability(id=3, role_id=1, capability_id=3),
+            AccessRoleCapability(id=4, role_id=1, capability_id=4),
+            AccessRoleCapability(id=5, role_id=1, capability_id=5),
+            AccessRoleCapability(id=6, role_id=1, capability_id=6),
+            AccessRole(id=2, company_id=1, slug="erp-operator", name="ERP Operator", default_scope="company"),
+            AccessRoleCapability(id=7, role_id=2, capability_id=1),
+            AccessRoleCapability(id=8, role_id=2, capability_id=2),
+            AccessRoleCapability(id=9, role_id=2, capability_id=3),
+            AccessRoleCapability(id=10, role_id=2, capability_id=4),
+            AccessRoleCapability(id=11, role_id=2, capability_id=5),
+            UserAccessRoleAssignment(company_id=1, user_id="user-matt", role_id=1),
+            UserAccessRoleAssignment(company_id=1, user_id="user-human", role_id=2),
+        ])
+        await db.commit()
+
+    app = FastAPI()
+    app.add_middleware(CompanyMiddleware)
+    app.include_router(bot_query_router)
+    app.include_router(tasks_router, prefix="/api/v1/tasks")
+
+    api_sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    api_sock.bind(("127.0.0.1", 0))
+    api_sock.listen(128)
+    api_port = api_sock.getsockname()[1]
+    api_server = uvicorn.Server(uvicorn.Config(app, log_level="error", lifespan="off", timeout_graceful_shutdown=3))
+    api_task = asyncio.create_task(api_server.serve(sockets=[api_sock]))
+
+    mcp_sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    mcp_sock.bind(("127.0.0.1", 0))
+    mcp_sock.listen(128)
+    mcp_port = mcp_sock.getsockname()[1]
+    mcp_url = f"http://127.0.0.1:{mcp_port}/mcp"
+
+    try:
+        deadline = time.monotonic() + 10
+        while not api_server.started and time.monotonic() < deadline:
+            await asyncio.sleep(0.02)
+        assert api_server.started
+        base_url = f"http://127.0.0.1:{api_port}"
+
+        monkeypatch.setenv("PARETO_MCP_HTTP_ENABLED", "true")
+        monkeypatch.setenv("PARETO_API_BASE_URL", base_url)
+        monkeypatch.setenv("PARETO_MCP_HTTP_RESOURCE_URL", mcp_url)
+        monkeypatch.setenv("PARETO_MCP_OAUTH_CLIENT_ID", "openmausbot-test-client")
+
+        from app.modules.bot_query.http_server import create_http_app
+
+        mcp_app = create_http_app()
+        mcp_server = uvicorn.Server(uvicorn.Config(mcp_app, log_level="error", timeout_graceful_shutdown=3))
+        mcp_task = asyncio.create_task(mcp_server.serve(sockets=[mcp_sock]))
+        try:
+            deadline = time.monotonic() + 10
+            while not mcp_server.started and time.monotonic() < deadline:
+                await asyncio.sleep(0.02)
+            assert mcp_server.started
+
+            def make_oauth_token(
+                scope: str,
+                *,
+                subject: str = "clerk-matt",
+                client_id: str = "openmausbot-test-client",
+                aud: str = mcp_url,
+            ) -> str:
+                return jwt.encode(
+                    {
+                        "sub": subject,
+                        "iss": auth_middleware.CLERK_ISSUER,
+                        "exp": int(time.time()) + 300,
+                        "aud": aud,
+                        "client_id": client_id,
+                        "scope": scope,
+                    },
+                    signing_key,
+                    algorithm="RS256",
+                    headers={"kid": "synthetic"},
+                )
+
+            read_only_token = make_oauth_token("pareto:read")
+            read_write_token = make_oauth_token("pareto:read pareto:write")
+            human_without_mcp_token = make_oauth_token("pareto:read pareto:write", subject="clerk-human-no-mcp")
+
+            # 1. CompanyMiddleware isolation & scope enforcement on REST API (open access within authorized companies)
+            async with httpx.AsyncClient(base_url=base_url, timeout=3) as api:
+                # Authorized Clerk company member without mcp.access has full bot-query access inside company-1
+                resp_human_tasks = await api.get(
+                    "/api/v1/bot-query/tasks",
+                    headers={"Authorization": f"Bearer {human_without_mcp_token}", "x-company-slug": "company-1"},
+                )
+                assert resp_human_tasks.status_code == 200
+                resp_human_create = await api.post(
+                    "/api/v1/bot-query/tasks",
+                    json={"title": "Allowed for company member without mcp.access"},
+                    headers={"Authorization": f"Bearer {human_without_mcp_token}", "x-company-slug": "company-1"},
+                )
+                assert resp_human_create.status_code == 201, resp_human_create.text
+
+                # OAuth token blocked outside /api/v1/bot-query*
+                resp_other = await api.get(
+                    "/api/v1/tasks/tasks",
+                    headers={"Authorization": f"Bearer {read_write_token}", "x-company-slug": "company-1"},
+                )
+                assert resp_other.status_code == 403
+                resp_human_other = await api.get(
+                    "/api/v1/tasks/tasks",
+                    headers={"Authorization": f"Bearer {human_without_mcp_token}", "x-company-slug": "company-1"},
+                )
+                assert resp_human_other.status_code == 403
+
+                # Read-only OAuth token blocked on write bot-query endpoint
+                resp_write_denied = await api.post(
+                    "/api/v1/bot-query/tasks",
+                    json={"title": "Should fail"},
+                    headers={"Authorization": f"Bearer {read_only_token}", "x-company-slug": "company-1"},
+                )
+                assert resp_write_denied.status_code == 403
+
+                # Missing x-company-slug rejected with 400
+                resp_no_slug = await api.get(
+                    "/api/v1/bot-query/tasks",
+                    headers={"Authorization": f"Bearer {read_only_token}"},
+                )
+                assert resp_no_slug.status_code == 400
+
+                # Wrong client_id and wrong audience rejected with 401
+                resp_bad_client = await api.get(
+                    "/api/v1/bot-query/tasks",
+                    headers={
+                        "Authorization": f"Bearer {make_oauth_token('pareto:read', client_id='other-client')}",
+                        "x-company-slug": "company-1",
+                    },
+                )
+                assert resp_bad_client.status_code == 401
+                resp_bad_aud = await api.get(
+                    "/api/v1/bot-query/tasks",
+                    headers={
+                        "Authorization": f"Bearer {make_oauth_token('pareto:read', aud='https://other.example/mcp')}",
+                        "x-company-slug": "company-1",
+                    },
+                )
+                assert resp_bad_aud.status_code == 401
+
+                # Direct write works with pareto:write
+                resp_direct_create = await api.post(
+                    "/api/v1/bot-query/tasks",
+                    json={"title": "Direct API task"},
+                    headers={"Authorization": f"Bearer {read_write_token}", "x-company-slug": "company-1"},
+                )
+                assert resp_direct_create.status_code == 201, resp_direct_create.text
+
+            # 2. Read-only MCP session blocks write tools cleanly before calling API
+            async with create_mcp_http_client(
+                headers={"Authorization": f"Bearer {read_only_token}", "x-company-slug": "company-1"}
+            ) as http_client:
+                async with streamable_http_client(mcp_url, http_client=http_client) as (read_stream, write_stream):
+                    async with ClientSession(read_stream, write_stream) as client:
+                        await client.initialize()
+                        denied_write = await client.call_tool("pareto_task_create", {"title": "Blocked"})
+                        assert denied_write.structured_content["error_code"] == "insufficient_scope"
+
+            # 3. Full Read + Write Hybrid HITL workflow via Streamable HTTP MCP
+            async with create_mcp_http_client(
+                headers={"Authorization": f"Bearer {read_write_token}", "x-company-slug": "company-1"}
+            ) as http_client:
+                async with streamable_http_client(mcp_url, http_client=http_client) as (read_stream, write_stream):
+                    async with ClientSession(read_stream, write_stream) as client:
+                        await client.initialize()
+
+                        created = await client.call_tool(
+                            "pareto_task_create",
+                            {
+                                "title": "Revisar margem SKU-1",
+                                "description": "Validar repasse de frete",
+                                "priority": "high",
+                                "assignee_ids": ["user-human"],
+                                "checklist_items": ["Conferir custo", "Validar margem"],
+                                "requires_evidence": True,
+                            },
+                        )
+                        created_task = created.structured_content["task"]
+                        task_id = created_task["id"]
+                        assert created_task["title"] == "Revisar margem SKU-1"
+                        assert created_task["assignees"][0]["id"] == "user-human"
+                        assert len(created_task["subtasks"]) == 2
+
+                        listed_tasks = await client.call_tool("pareto_tasks_list", {"include_checklist": True})
+                        assert any(t["id"] == task_id for t in listed_tasks.structured_content["tasks"])
+
+                        updated = await client.call_tool(
+                            "pareto_task_update",
+                            {
+                                "task_id": task_id,
+                                "status": "in_progress",
+                                "comment": "Simulação concluída pelo agente Matt.",
+                                "expected_version": created_task["version"],
+                            },
+                        )
+                        updated_task = updated.structured_content["task"]
+                        assert updated_task["status"] == "in_progress"
+                        assert "[Nota MCP " in (updated_task["description"] or "")
+
+                        reviewed = await client.call_tool(
+                            "pareto_task_register_evidence_and_review",
+                            {
+                                "task_id": task_id,
+                                "evidence_text": "Planilha de custo conferida e validada.",
+                                "evidence_protocol": "EVD-2026-001",
+                                "submit_for_review": True,
+                            },
+                        )
+                        assert reviewed.structured_content["approval_state"] == "pending"
+                        assert reviewed.structured_content["task"]["evidence_protocol"] == "EVD-2026-001"
+
+                        # Open deduplicated case requiring human approval (HITL)
+                        case_hitl = await client.call_tool(
+                            "pareto_case_open_or_update",
+                            {
+                                "category": "STOCKOUT_RISK",
+                                "cause_identifier": "sku:SKU-1:ruptura",
+                                "title": "Risco de ruptura SKU-1",
+                                "description": "Estoque cobre apenas 4 dias.",
+                                "severity": "HIGH",
+                                "status": "ACTION_PROPOSED",
+                                "affected_skus": ["SKU-1"],
+                                "submit_task_for_approval": True,
+                            },
+                        )
+                        assert case_hitl.structured_content["action"] == "created"
+                        assert case_hitl.structured_content["approval_state"] == "pending"
+                        hitl_case_id = case_hitl.structured_content["case"]["case_id"]
+
+                        # Updating the same root cause deduplicates instead of creating a second case
+                        case_hitl_upd = await client.call_tool(
+                            "pareto_case_open_or_update",
+                            {
+                                "category": "STOCKOUT_RISK",
+                                "cause_identifier": "sku:SKU-1:ruptura",
+                                "title": "Risco de ruptura SKU-1",
+                                "description": "Cobertura caiu para 3 dias.",
+                                "severity": "CRITICAL",
+                                "status": "ACTION_PROPOSED",
+                            },
+                        )
+                        assert case_hitl_upd.structured_content["action"] == "updated"
+                        assert case_hitl_upd.structured_content["case"]["case_id"] == hitl_case_id
+
+                        # Resolving case with pending human approval must be blocked
+                        blocked_resolve = await client.call_tool(
+                            "pareto_case_resolve",
+                            {
+                                "case_id": hitl_case_id,
+                                "resolution_evidence": "Tentativa de fechar antes da aprovação.",
+                            },
+                        )
+                        assert blocked_resolve.structured_content["error_code"] == "conflict"
+                        assert blocked_resolve.structured_content["status_code"] == 409
+
+                        # Internal operational case (without pending approval) can be resolved with evidence
+                        case_direct = await client.call_tool(
+                            "pareto_case_open_or_update",
+                            {
+                                "category": "ADS_OVERSPEND",
+                                "cause_identifier": "camp:99:overspend",
+                                "title": "ACOS elevado campanha 99",
+                                "description": "ACOS acima da meta no período.",
+                                "severity": "MEDIUM",
+                                "status": "OPEN",
+                            },
+                        )
+                        direct_case_id = case_direct.structured_content["case"]["case_id"]
+                        direct_task_id = case_direct.structured_content["task_id"]
+
+                        listed_cases = await client.call_tool("pareto_cases_list", {})
+                        case_ids = {c["case_id"] for c in listed_cases.structured_content["cases"]}
+                        assert {hitl_case_id, direct_case_id}.issubset(case_ids)
+
+                        resolved = await client.call_tool(
+                            "pareto_case_resolve",
+                            {
+                                "case_id": direct_case_id,
+                                "resolution_evidence": "Orçamento ajustado e ACOS normalizado em 18%.",
+                            },
+                        )
+                        assert resolved.structured_content["case"]["status"] == "RESOLVED"
+
+            # Verify DB persistence: ApprovalRequest, TaskActivity (mcp), AuditEvent (agent/mcp), resolved task
+            async with sessions() as db:
+                approval_rows = (
+                    await db.execute(select(ApprovalRequest).where(ApprovalRequest.task_id == task_id))
+                ).scalars().all()
+                assert len(approval_rows) == 1
+                assert approval_rows[0].state == "pending"
+                assert approval_rows[0].requested_by == "user-matt"
+
+                comment_rows = (
+                    await db.execute(
+                        select(TaskActivity).where(
+                            TaskActivity.task_id == task_id,
+                            TaskActivity.event_type == "task_comment_added",
+                        )
+                    )
+                ).scalars().all()
+                assert len(comment_rows) == 1
+                assert comment_rows[0].source_client == "mcp"
+
+                linked_task = (
+                    await db.execute(select(Task).where(Task.id == direct_task_id))
+                ).scalar_one()
+                assert linked_task.status == "done"
+
+                audit_rows = (
+                    await db.execute(
+                        select(AuditEvent).where(
+                            AuditEvent.company_id == 1,
+                            AuditEvent.actor_type == "agent",
+                            AuditEvent.source_client == "mcp",
+                        )
+                    )
+                ).scalars().all()
+                audit_actions = {row.action for row in audit_rows}
+                assert {
+                    "mcp.task.created",
+                    "mcp.task.updated",
+                    "mcp.task.evidence_review",
+                    "mcp.case.upserted",
+                    "mcp.case.resolved",
+                }.issubset(audit_actions)
+        finally:
+            mcp_server.should_exit = True
+            try:
+                await asyncio.wait_for(mcp_task, timeout=5)
+            except asyncio.TimeoutError:
+                mcp_task.cancel()
+                await asyncio.gather(mcp_task, return_exceptions=True)
+            mcp_sock.close()
+    finally:
+        api_server.should_exit = True
+        try:
+            await asyncio.wait_for(api_task, timeout=5)
+        except asyncio.TimeoutError:
+            api_task.cancel()
+            await asyncio.gather(api_task, return_exceptions=True)
+        api_sock.close()
+        await engine.dispose()
+        auth_middleware._user_auth_cache.clear()
+        auth_middleware._company_auth_cache.clear()
+
+
+@pytest.mark.asyncio
+async def test_integrated_main_app_mcp_single_endpoint_multi_company_and_discovery(tmp_path, monkeypatch):
+    import asyncio
+    from contextlib import AsyncExitStack, asynccontextmanager
+    import time
+    from types import SimpleNamespace
+
+    import httpx
+    import jwt
+    from cryptography.hazmat.primitives.asymmetric import rsa
+    from fastapi import FastAPI
+    from mcp import ClientSession
+    from mcp.client.streamable_http import streamable_http_client
+    from sqlalchemy import select, text
+    from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
+
+    from app.core import database
+    import app.core.auth_middleware as auth_middleware
+    from app.core.auth_middleware import CompanyMiddleware
+    from app.core.company import Company, UserCompany
+    from app.main import configure_integrated_mcp
+    from app.modules.audit.models import AuditEvent
+    from app.modules.auth.models import Team, TeamCompany, TeamMember
+    from app.modules.bot_query.router import router as bot_query_router
+    from app.modules.organization.models import (
+        AccessCapability,
+        AccessRole,
+        AccessRoleCapability,
+        CoverageAssignment,
+        CoveragePlan,
+        OperationalResponsibility,
+        OrganizationTeamMembership,
+        ResponsibilityCapability,
+        UserAccessRoleAssignment,
+        UserResponsibilityAssignment,
+    )
+    from app.modules.tasks.focus_models import TaskActivity
+    from app.modules.tasks.models import (
+        Task,
+        TaskAssignee,
+        TaskBoard,
+        TaskChecklistItem,
+        TaskChecklistTemplate,
+        TaskChecklistTemplateItem,
+        TaskDependency,
+        TaskResourceLink,
+    )
+    from app.modules.tasks.workflow_models import ApprovalDecision, ApprovalRequest
+
+    db_path = tmp_path / "synthetic-integrated.sqlite3"
+    engine = create_async_engine(f"sqlite+aiosqlite:///{db_path.as_posix()}")
+    sessions = async_sessionmaker(engine, expire_on_commit=False)
+    monkeypatch.setattr(database, "async_session_factory", sessions)
+    monkeypatch.setattr(auth_middleware, "SessionLocal", sessions)
+    monkeypatch.setattr(auth_middleware.settings, "ENV", "test")
+
+    signing_key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+    monkeypatch.setattr(
+        auth_middleware,
+        "_get_signing_key_resilient",
+        lambda _token: SimpleNamespace(key=signing_key.public_key()),
+    )
+    auth_middleware._user_auth_cache.clear()
+    auth_middleware._company_auth_cache.clear()
+
+    tables = [
+        Company,
+        UserCompany,
+        Team,
+        TeamCompany,
+        TeamMember,
+        AccessCapability,
+        AccessRole,
+        AccessRoleCapability,
+        UserAccessRoleAssignment,
+        CoverageAssignment,
+        CoveragePlan,
+        OperationalResponsibility,
+        OrganizationTeamMembership,
+        ResponsibilityCapability,
+        UserResponsibilityAssignment,
+        TaskBoard,
+        Task,
+        TaskAssignee,
+        TaskChecklistTemplate,
+        TaskChecklistTemplateItem,
+        TaskChecklistItem,
+        TaskDependency,
+        TaskResourceLink,
+        TaskActivity,
+        ApprovalRequest,
+        ApprovalDecision,
+        AuditEvent,
+    ]
+    async with engine.begin() as connection:
+        for model in tables:
+            await connection.run_sync(lambda sync, table=model.__table__: table.create(sync, checkfirst=True))
+        await connection.execute(
+            text('CREATE TABLE "user" (id TEXT PRIMARY KEY, name TEXT, nickname TEXT, image TEXT, email TEXT)')
+        )
+        await connection.execute(
+            text('CREATE TABLE "account" ("accountId" TEXT, "providerId" TEXT, "userId" TEXT)')
+        )
+        await connection.execute(
+            text(
+                'INSERT INTO "user" VALUES '
+                '(\'user-multi\',\'Multi User\',NULL,NULL,\'multi@example.test\'),'
+                '(\'user-single\',\'Single User\',NULL,NULL,\'single@example.test\')'
+            )
+        )
+        await connection.execute(
+            text(
+                'INSERT INTO "account" VALUES '
+                '(\'clerk-multi\',\'clerk\',\'user-multi\'),'
+                '(\'clerk-single\',\'clerk\',\'user-single\')'
+            )
+        )
+
+    async with sessions() as db:
+        db.add_all([
+            Company(
+                id=1,
+                slug="animoshop",
+                name="AnimoShop",
+                erp_server="local",
+                erp_database="synthetic",
+                erp_user="none",
+                erp_password="none",
+                schema_name="public",
+            ),
+            Company(
+                id=2,
+                slug="novoon",
+                name="Novoon",
+                erp_server="local",
+                erp_database="synthetic",
+                erp_user="none",
+                erp_password="none",
+                schema_name="public",
+            ),
+            UserCompany(user_id="user-multi", company_id=1, role="user"),
+            UserCompany(user_id="user-multi", company_id=2, role="user"),
+            UserCompany(user_id="user-single", company_id=1, role="user"),
+        ])
+        await db.commit()
+
+    origin = "https://api.pareto.test"
+    mcp_url = f"{origin}/mcp"
+    client_id = "openbot-public-client"
+    monkeypatch.setenv("PARETO_MCP_HTTP_ENABLED", "true")
+    monkeypatch.setenv("PARETO_MCP_HTTP_RESOURCE_URL", mcp_url)
+    monkeypatch.setenv("PARETO_MCP_OAUTH_CLIENT_ID", client_id)
+
+    @asynccontextmanager
+    async def integrated_lifespan(target_app: FastAPI):
+        async with AsyncExitStack() as stack:
+            mcp_subapp = getattr(target_app.state, "mcp_subapp", None)
+            if mcp_subapp is not None:
+                await stack.enter_async_context(mcp_subapp.router.lifespan_context(mcp_subapp))
+            yield
+
+    app = FastAPI(lifespan=integrated_lifespan)
+    app.add_middleware(CompanyMiddleware)
+    app.include_router(bot_query_router)
+
+    @app.get("/health")
+    async def health():
+        return {"status": "ok"}
+
+    @app.get("/")
+    async def root():
+        return {"app": "Pareto"}
+
+    subapp = configure_integrated_mcp(app)
+    assert subapp is not None
+
+    def make_public_oauth_token(subject: str, *, aud: str | None = None) -> str:
+        claims = {
+            "sub": subject,
+            "iss": auth_middleware.CLERK_ISSUER,
+            "exp": int(time.time()) + 300,
+            "client_id": client_id,
+            "scope": "offline_access pareto:read pareto:write",
+        }
+        if aud is not None:
+            claims["aud"] = aud
+        return jwt.encode(claims, signing_key, algorithm="RS256", headers={"kid": "synthetic"})
+
+    asgi_transport = httpx.ASGITransport(app=app)
+    try:
+        async with integrated_lifespan(app):
+            async with httpx.AsyncClient(transport=asgi_transport, base_url=origin) as raw:
+                assert (await raw.get("/health")).status_code == 200
+                assert (await raw.get("/")).json()["app"] == "Pareto"
+                meta = await raw.get("/.well-known/oauth-protected-resource/mcp")
+                assert meta.status_code == 200
+                assert meta.json()["resource"] == mcp_url
+
+            # Multi-company user without x-company-slug: pareto_companies_list works, ambiguous write asks selection
+            async with httpx.AsyncClient(
+                transport=asgi_transport,
+                headers={"Authorization": f"Bearer {make_public_oauth_token('clerk-multi')}"},
+            ) as http_client:
+                async with streamable_http_client(mcp_url, http_client=http_client) as (read_stream, write_stream):
+                    async with ClientSession(read_stream, write_stream) as client:
+                        await client.initialize()
+                        companies = await client.call_tool("pareto_companies_list", {})
+                        slugs = [c["slug"] for c in companies.structured_content["companies"]]
+                        assert slugs == ["animoshop", "novoon"]
+
+                        needs_company = await client.call_tool("pareto_tasks_list", {})
+                        assert needs_company.structured_content["error_code"] == "company_selection_required"
+                        assert [c["slug"] for c in needs_company.structured_content["available_companies"]] == [
+                            "animoshop",
+                            "novoon",
+                        ]
+
+                        created_novoon = await client.call_tool(
+                            "pareto_task_create",
+                            {"title": "Tarefa Novoon via MCP único", "company_slug": "novoon"},
+                        )
+                        assert "task" in created_novoon.structured_content, created_novoon.structured_content
+                        assert created_novoon.structured_content["task"]["title"] == "Tarefa Novoon via MCP único"
+
+            # Single-company user with aud=client_id: auto-selects animoshop with no company_slug header or arg
+            async with httpx.AsyncClient(
+                transport=asgi_transport,
+                headers={"Authorization": f"Bearer {make_public_oauth_token('clerk-single', aud=client_id)}"},
+            ) as http_client:
+                async with streamable_http_client(mcp_url, http_client=http_client) as (read_stream, write_stream):
+                    async with ClientSession(read_stream, write_stream) as client:
+                        await client.initialize()
+                        created_animo = await client.call_tool(
+                            "pareto_task_create",
+                            {"title": "Auto company AnimoShop"},
+                        )
+                        assert created_animo.structured_content["task"]["title"] == "Auto company AnimoShop"
+
+                        listed_animo = await client.call_tool("pareto_tasks_list", {})
+                        titles = {t["title"] for t in listed_animo.structured_content["tasks"]}
+                        assert "Auto company AnimoShop" in titles
+                        assert "Tarefa Novoon via MCP único" not in titles
+
+                        denied_novoon = await client.call_tool(
+                            "pareto_tasks_list",
+                            {"company_slug": "novoon"},
+                        )
+                        assert denied_novoon.structured_content["status_code"] == 403
+
+            async with sessions() as db:
+                rows = (await db.execute(select(Task))).scalars().all()
+                assert len(rows) == 2
+                assert {(r.company_id, r.title) for r in rows} == {
+                    (1, "Auto company AnimoShop"),
+                    (2, "Tarefa Novoon via MCP único"),
+                }
+    finally:
+        await engine.dispose()
+        auth_middleware._user_auth_cache.clear()
+        auth_middleware._company_auth_cache.clear()
+
+
+
+

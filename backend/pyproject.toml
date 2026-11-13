@@ -11,6 +11,7 @@ dependencies = [
     "fastapi",
     "fpdf2",
     "httpx",
+    "mcp==2.3.0",
     "openpyxl",
     "pandas",
     "polars",
@@ -34,9 +35,13 @@ dependencies = [
     "websockets>=13.0",
 ]
 
+[project.optional-dependencies]
+mcp = ["mcp==2.3.0"]
+
 [dependency-groups]
 dev = [
     "jsonschema>=4.26.0",
+    "mcp==2.3.0",
     "pytest",
     "pytest-asyncio",
     "ruff",

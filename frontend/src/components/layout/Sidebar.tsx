@@ -452,7 +452,7 @@ export function Sidebar() {
   return (
     <aside
       className={cn(
-        "fixed left-0 top-0 bottom-0 z-30 hidden md:flex flex-col bg-sidebar border-r border-sidebar-border rounded-none shadow-none transition-all duration-200 select-none",
+        "fixed left-0 top-0 bottom-0 z-30 hidden md:flex flex-col bg-sidebar rounded-none shadow-none transition-all duration-200 select-none",
         effectiveCollapsed ? "w-[60px]" : "w-64",
       )}
     >

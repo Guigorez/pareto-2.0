@@ -69,7 +69,7 @@ export default function MainLayoutWrapper({
       ) : (
         <div
           data-focus-active={focusActive ? "true" : "false"}
-          className="pareto-focus-shell flex min-h-dvh w-full max-w-[100vw] bg-white dark:bg-[#09090b] p-0 gap-0 transition-[background-color] duration-300"
+          className="pareto-focus-shell flex min-h-dvh w-full max-w-[100vw] bg-sidebar p-1 md:py-2 md:pr-2 md:pl-0 md:gap-2 transition-[background-color] duration-300"
         >
           <Sidebar />
           <div
@@ -80,7 +80,10 @@ export default function MainLayoutWrapper({
           />
           <MobileSidebar />
 
-          <div className="flex-1 flex flex-col transition-[background-color,width] duration-200 min-w-0 relative min-h-dvh bg-white dark:bg-[#09090b] rounded-none border-none shadow-none">
+          <div
+            data-slot="application-panel"
+            className="flex-1 flex flex-col transition-[background-color,width] duration-200 min-w-0 relative min-h-[calc(100dvh-0.5rem)] md:min-h-[calc(100dvh-1rem)] bg-white dark:bg-[#09090b] rounded-xl border border-sidebar-border"
+          >
             <Header />
             <CommandPalette />
 

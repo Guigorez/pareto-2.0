@@ -13,7 +13,7 @@ from datetime import date, datetime
 from typing import List
 import pytest
 from sqlalchemy.pool import StaticPool
-from sqlmodel import Session, SQLModel, create_engine
+from sqlmodel import Session, SQLModel, create_engine, select
 
 from app.modules.config.models import AppConfig
 from app.modules.inventory.models import Inventory, ProductProfile
@@ -135,6 +135,53 @@ def test_channel_breakdown_no_filter_returns_all_active_channels(sales_db):
     channels = {r["channel"] for r in results}
     assert channels == {"SHOPEE", "MERCADO LIVRE", "MAGALU"}
     assert len(results) == 3
+
+
+@pytest.mark.parametrize("use_json", [False, True])
+@pytest.mark.parametrize("channel", [None, "SHOPEE"])
+def test_channel_revenue_and_margin_match_product_including_order_freight(
+    sales_db, use_json, channel
+):
+    """Buyer freight is already in the ERP order total; allocate it once per item."""
+    first = sales_db.get(Sale, 1)
+    first.total_value = 220.0
+    first.freight_value = 20.0
+    first.real_freight = 8.0  # Outbound shipping cost is a separate deduction.
+    second = sales_db.get(Sale, 2)
+    second.total_value = 270.0
+    second.freight_value = 30.0
+    sales_db.add(Inventory(company_id=1, material_id=102, sku="SKU-BETA", product_name="Beta", cost_price=25.0))
+    sales_db.add(SaleItem(company_id=1, sale_id=1, code="SKU-BETA", name="Beta", quantity=1, price=80.0, cost=25.0))
+    sales_db.commit()
+
+    if use_json:
+        for sale in sales_db.exec(select(Sale)).all():
+            rows = sales_db.exec(select(SaleItem).where(SaleItem.sale_id == sale.id)).all()
+            sale.items = json.dumps([
+                {"code": row.code, "name": row.name or "Alpha", "quantity": row.quantity,
+                 "price": row.price, "total": row.price * row.quantity, "cost": row.cost}
+                for row in rows
+            ])
+            for row in rows:
+                sales_db.delete(row)
+        sales_db.commit()
+
+    AnalyticsService.clear_cache()
+    try:
+        args = dict(session=sales_db, company_id=1, start_date=date(2026, 11, 1), end_date=date(2026, 11, 10), channel=channel)
+        products, total_revenue, _, _ = AnalyticsService.get_top_products_v2(**args)
+        alpha = next(p for p in products if p.product_sku == "101")
+        breakdown = AnalyticsService.get_product_channel_breakdown(sku="SKU-ALPHA", **args)
+        expected_revenue = 132.0 if channel else 552.0
+        assert sum(c["total_revenue"] for c in breakdown) == pytest.approx(expected_revenue)
+        assert alpha.total_revenue == pytest.approx(expected_revenue)
+        assert total_revenue == pytest.approx(220.0 if channel else 640.0)
+        weighted_margin = sum(c["margin_amount"] for c in breakdown) / expected_revenue * 100
+        assert alpha.margin_percent == pytest.approx(weighted_margin, abs=0.06)
+        beta = AnalyticsService.get_product_channel_breakdown(sku="SKU-BETA", **args)
+        assert sum(c["total_revenue"] for c in beta) == pytest.approx(88.0)
+    finally:
+        AnalyticsService.clear_cache()
 
 
 def test_channel_breakdown_filter_single_channel(sales_db):

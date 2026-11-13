@@ -12,6 +12,7 @@ export interface SalesGrowth {
 }
 
 interface SalesKpiGridProps {
+    currentItems: number
     avgOrdersPerDay: number
     avgTicket: number
     comparisonLabel: string
@@ -43,7 +44,7 @@ function GrowthText({ growth, comparisonLabel }: { growth: SalesGrowth; comparis
 }
 
 export const SalesKpiGrid = memo(function SalesKpiGrid({
-    avgOrdersPerDay, avgTicket, comparisonLabel, currentMargin, currentOrders,
+    currentItems, avgOrdersPerDay, avgTicket, comparisonLabel, currentMargin, currentOrders,
     firstCardSubtitle, isComparing, netProfitCalc, ordersGrowth, prevMargin,
     revenue, revenueGrowth, ticketGrowth, isUpdating = false,
 }: SalesKpiGridProps) {
@@ -55,7 +56,7 @@ export const SalesKpiGrid = memo(function SalesKpiGrid({
     }
     const metrics = [
         { label: "Faturamento", value: formatCurrencyWithCents(revenue), growth: revenueGrowth, context: firstCardSubtitle || "No período selecionado" },
-        { label: "Pedidos", value: formatNumber(currentOrders), growth: ordersGrowth, context: `${avgOrdersPerDay.toLocaleString("pt-BR", { maximumFractionDigits: 1 })} pedidos/dia no período` },
+        { label: "Vendas", value: <><span className={styles.salesCountNumber}>{formatNumber(currentItems)}</span>{" "}<span className={styles.salesCountContext}>{currentItems === 1 ? "item" : "itens"} de <span className={styles.salesCountNumber}>{formatNumber(currentOrders)}</span> {currentOrders === 1 ? "pedido" : "pedidos"}</span></>, growth: ordersGrowth, context: `${avgOrdersPerDay.toLocaleString("pt-BR", { maximumFractionDigits: 1 })} pedidos/dia no período` },
         { label: "Ticket médio", value: formatCurrencyWithCents(avgTicket), growth: ticketGrowth, context: "Por pedido" },
         { label: "Margem", value: `${currentMargin.toLocaleString("pt-BR", { minimumFractionDigits: 1, maximumFractionDigits: 1 })}%`, growth: marginChange, context: `Lucro: ${formatCurrencyWithCents(netProfitCalc)}` },
     ]
@@ -65,10 +66,10 @@ export const SalesKpiGrid = memo(function SalesKpiGrid({
             {metrics.map((metric) => (
                 <div className={styles.metric} key={metric.label}>
                     <h2 className={styles.metricLabel}>{metric.label}</h2>
-                    <p className={styles.metricValue}>{metric.value}</p>
-                    <div className={styles.metricContext}>
-                        {isComparing ? <GrowthText growth={metric.growth} comparisonLabel={comparisonLabel} /> : metric.context}
-                    </div>
+                    <p className={cn(styles.metricValue, metric.label === "Vendas" && styles.salesCount)}>{metric.value}</p>
+                    {(isComparing || metric.context) && <div className={styles.metricContext}>
+                        {isComparing ? <GrowthText growth={metric.growth} comparisonLabel={metric.label === "Vendas" ? `em pedidos ${comparisonLabel}` : comparisonLabel} /> : metric.context}
+                    </div>}
                 </div>
             ))}
         </section>

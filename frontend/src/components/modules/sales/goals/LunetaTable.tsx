@@ -150,6 +150,7 @@ export function calcMarketplaceMargins(
         'SHOP': 'SHOPEE',
         'MGL': 'MAGALU',
         'SITE': 'SITE',
+        'TIKTOK': 'TIKTOK',
     }
 
     return marketplaces.map(mp => {
@@ -274,16 +275,11 @@ function ProductTagEditor({
 
 function ProductCompactRow({ product, productIndex, isExpanded, onExpand, onRemove, onVolumeChange, totalRealVol, onTagUpdate, allTags }: ProductCompactRowProps) {
     const [deleteOpen, setDeleteOpen] = useState(false)
-    
+
     return (
-        <div 
-            className={cn(
-                "flex flex-col md:grid md:grid-cols-[minmax(0,1fr)_120px_112px_80px_144px_28px] md:items-center px-4 py-2 md:py-0 hover:bg-zinc-50/70 dark:hover:bg-zinc-900/40 transition-colors group/row border-b border-zinc-200/80 dark:border-zinc-800/80",
-                isExpanded && "bg-zinc-50/40 dark:bg-zinc-900/20",
-                isExpanded && "border-b-0",
-            )}
-        >
-            <div className="flex items-center gap-3 flex-1 min-w-0 pr-0 md:pr-4 py-2 md:py-3 border-b md:border-b-0 md:border-r border-border/70">
+        <TableRow className={cn("group/row", isExpanded && "bg-zinc-50/40 dark:bg-zinc-900/20")}>
+            <TableCell className="min-w-[240px] border-r border-border/70 px-4 py-3 text-xs">
+                <div className="flex min-w-0 items-center gap-3">
                 <BareButton
                     type="button"
                     onClick={(e) => {
@@ -305,28 +301,27 @@ function ProductCompactRow({ product, productIndex, isExpanded, onExpand, onRemo
                         </span>
                     </div>
                 </div>
-            </div>
+                </div>
+            </TableCell>
 
-            <div className="grid grid-cols-2 sm:grid-cols-4 md:contents items-center gap-2 sm:gap-3 md:gap-0 pt-2 md:pt-0 shrink-0">
-                <div className="min-w-0 h-full flex items-center md:border-r border-border/70 px-0 md:px-2 py-1 md:py-2">
-                    <span className="text-[10px] text-muted-foreground md:hidden mr-1">Tag:</span>
+            <TableCell className="w-[120px] border-r border-border/70 px-2 py-2 text-xs">
                     <ProductTagEditor
                         tags={product.tags || []}
                         sku={product.sku}
                         onTagUpdate={onTagUpdate}
                         allTags={allTags}
                     />
-                </div>
-                <div 
-                    className="h-full text-left flex items-center gap-1.5 whitespace-nowrap md:border-r border-border/70 px-0 md:px-3 py-1 md:py-0" 
+            </TableCell>
+
+            <TableCell
+                    className="w-[112px] border-r border-border/70 px-3 py-2 text-left text-xs"
                     title={`Vendas 30d: ${Math.round(product.salesPeriod || 0)} un | Cobertura: ${Math.round(product.coverageDays || 0)} dias`}
                 >
-                    <span className="text-[10px] text-muted-foreground md:hidden mr-1">Estoque:</span>
-                    <span className="font-mono text-xs text-foreground font-normal tabular-nums">
+                    <span className="whitespace-nowrap font-mono text-xs font-normal tabular-nums text-foreground">
                         {product.stock} un
                     </span>
                     {product.coverageDays !== undefined && (
-                        <span className="inline-flex items-center gap-1 text-[11px] font-mono tabular-nums text-muted-foreground">
+                        <span className="ml-1 inline-flex items-center gap-1 whitespace-nowrap font-mono text-[11px] tabular-nums text-muted-foreground">
                             <span className={cn(
                                 "w-1.5 h-1.5 rounded-full shrink-0",
                                 product.coverageDays < (product.leadTime || 45) * 0.5
@@ -338,10 +333,9 @@ function ProductCompactRow({ product, productIndex, isExpanded, onExpand, onRemo
                             <span>{product.coverageDays > 998 ? '+999d' : `${Math.round(product.coverageDays)}d`}</span>
                         </span>
                     )}
-                </div>
+            </TableCell>
 
-                <div className="h-full text-left md:border-r border-border/70 px-0 md:px-3 py-1 md:py-0 flex items-center">
-                    <span className="text-[10px] text-muted-foreground md:hidden mr-1.5">Meta:</span>
+            <TableCell className="w-[80px] border-r border-border/70 px-2 py-2 text-xs">
                     <Input 
                         type="number" 
                         step="any"
@@ -350,11 +344,10 @@ function ProductCompactRow({ product, productIndex, isExpanded, onExpand, onRemo
                         onClick={(e) => e.stopPropagation()}
                         className="w-16 md:w-14 text-center font-mono tabular-nums text-xs sm:text-sm font-normal bg-white dark:bg-[#18181b] border border-zinc-200/80 dark:border-zinc-800 rounded-md px-1 py-1 text-foreground focus:outline-none focus:ring-1 focus:ring-indigo-500/30 focus:border-indigo-500 transition-colors"
                     />
-                </div>
+            </TableCell>
 
-                <div className="h-full text-left md:border-r border-border/70 px-0 md:px-3 py-1 md:py-2">
-                    <div className="text-[10px] font-mono font-normal text-muted-foreground mb-1 flex items-center justify-between">
-                        <span className="text-[10px] text-muted-foreground md:hidden">Progresso:</span>
+            <TableCell className="w-[144px] border-r border-border/70 px-3 py-2 text-xs">
+                    <div className="mb-1 flex items-center justify-between font-mono text-[10px] font-normal text-muted-foreground">
                         <span className={cn("tabular-nums", totalRealVol > product.targetVolume ? "text-rose-600 dark:text-rose-400" : "text-foreground")}>
                             {totalRealVol} / {product.targetVolume}
                         </span>
@@ -371,9 +364,9 @@ function ProductCompactRow({ product, productIndex, isExpanded, onExpand, onRemo
                             style={{ width: `${Math.min((totalRealVol / Math.max(product.targetVolume, 1)) * 100, 100)}%` }} 
                         />
                     </div>
-                </div>
-                
-                <div className="col-span-2 sm:col-span-4 md:col-span-1 w-full md:w-7 shrink-0 flex items-center justify-end py-1 md:py-0" onClick={(e) => e.stopPropagation()}>
+            </TableCell>
+
+            <TableCell className="w-10 px-2 py-2 text-center" onClick={(e) => e.stopPropagation()}>
                     <ParetoDelete
                         severity="medium"
                         open={deleteOpen}
@@ -390,9 +383,8 @@ function ProductCompactRow({ product, productIndex, isExpanded, onExpand, onRemo
                             </BareButton>
                         }
                     />
-                </div>
-            </div>
-        </div>
+            </TableCell>
+        </TableRow>
     )
 }
 
@@ -654,7 +646,7 @@ export function LunetaTable({
 
     return (
         <div className="space-y-4">
-            <div className="border-x border-t border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-[#131316] overflow-hidden">
+            <div className="card-surface-elevated overflow-hidden rounded-xl border border-border bg-card">
                 {/* ── Top Toolbar ── */}
                 <div className="px-4 py-3 border-b border-zinc-200/80 dark:border-zinc-800/80 flex flex-wrap items-center justify-between gap-3 bg-white dark:bg-[#131316]">
                     {/* Product search */}
@@ -719,47 +711,44 @@ export function LunetaTable({
                     </div>
                 </div>
 
-                {/* ── Column Headers ── */}
-                <div className="grid grid-cols-[minmax(0,1fr)_120px_112px_80px_144px_28px] px-4 py-2.5 bg-zinc-50/50 dark:bg-zinc-900/30 border-b border-zinc-200/80 dark:border-zinc-800/80 text-[11px] font-medium text-zinc-500 dark:text-zinc-400 select-none">
-                    <div className="flex items-center gap-3.5 min-w-0 pr-4 border-r border-border/70">
-                        <div className="w-6 shrink-0" /> {/* spacer to match row chevron */}
-                        <BareButton 
-                            onClick={() => handleSort('product')}
-                            className="flex items-center gap-1 hover:text-foreground transition-colors cursor-pointer font-medium"
-                        >
-                            <span>Produto / SKU</span>
-                            <SortArrow active={sort.column === 'product'} direction={sort.direction} />
-                        </BareButton>
-                    </div>
-                    
-                    <div className="contents">
-                        <div className="flex items-center border-r border-border/70 px-2">Tag</div>
-                        <BareButton 
-                            onClick={() => handleSort('stock')}
-                            className="flex items-center justify-start gap-1 hover:text-foreground transition-colors border-r border-border/70 px-3 text-left cursor-pointer font-medium"
-                        >
-                            <span>Estoque</span>
-                            <SortArrow active={sort.column === 'stock'} direction={sort.direction} />
-                        </BareButton>
-                        <BareButton 
-                            onClick={() => handleSort('volume')}
-                            className="flex items-center justify-start gap-1 hover:text-foreground transition-colors border-r border-border/70 px-3 text-left cursor-pointer font-medium"
-                        >
-                            <span>Meta</span>
-                            <SortArrow active={sort.column === 'volume'} direction={sort.direction} />
-                        </BareButton>
-                        <BareButton 
-                            onClick={() => handleSort('progress')}
-                            className="flex items-center justify-start gap-1 hover:text-foreground transition-colors border-r border-border/70 px-3 text-left cursor-pointer font-medium"
-                        >
-                            <span>Progresso</span>
-                            <SortArrow active={sort.column === 'progress'} direction={sort.direction} />
-                        </BareButton>
-                        <div /> {/* spacer for row trash icon */}
-                    </div>
-                </div>
-
-                <div className="divide-y divide-zinc-200/60 dark:divide-zinc-800/60">
+                <Table className="w-full min-w-[1076px] border-collapse text-left text-xs [&_th:not(:last-child)]:border-r [&_th:not(:last-child)]:border-border/70 [&_td:not(:last-child)]:border-r [&_td:not(:last-child)]:border-border/50">
+                    <TableHeader>
+                        <TableRow className="border-b border-border bg-muted/30 text-[11px] font-medium text-muted-foreground">
+                            <TableHead className="min-w-[240px] px-3 py-3.5">
+                                <div className="flex items-center gap-3.5">
+                                    <span className="w-6 shrink-0" aria-hidden="true" />
+                                    <BareButton
+                                        onClick={() => handleSort('product')}
+                                        className="flex items-center gap-1 font-medium transition-colors hover:text-foreground"
+                                    >
+                                        <span>Produto / SKU</span>
+                                        <SortArrow active={sort.column === 'product'} direction={sort.direction} />
+                                    </BareButton>
+                                </div>
+                            </TableHead>
+                            <TableHead className="w-[120px] px-2 py-3.5">Tag</TableHead>
+                            <TableHead className="w-[112px] px-3 py-3.5 text-left">
+                                <BareButton onClick={() => handleSort('stock')} className="flex items-center gap-1 font-medium transition-colors hover:text-foreground">
+                                    <span>Estoque</span>
+                                    <SortArrow active={sort.column === 'stock'} direction={sort.direction} />
+                                </BareButton>
+                            </TableHead>
+                            <TableHead className="w-[80px] px-2 py-3.5 text-left">
+                                <BareButton onClick={() => handleSort('volume')} className="flex items-center gap-1 font-medium transition-colors hover:text-foreground">
+                                    <span>Meta</span>
+                                    <SortArrow active={sort.column === 'volume'} direction={sort.direction} />
+                                </BareButton>
+                            </TableHead>
+                            <TableHead className="w-[144px] px-3 py-3.5 text-left">
+                                <BareButton onClick={() => handleSort('progress')} className="flex items-center gap-1 font-medium transition-colors hover:text-foreground">
+                                    <span>Progresso</span>
+                                    <SortArrow active={sort.column === 'progress'} direction={sort.direction} />
+                                </BareButton>
+                            </TableHead>
+                            <TableHead className="w-10 px-2 py-3.5" aria-label="Ações" />
+                        </TableRow>
+                    </TableHeader>
+                    <TableBody>
                     {processedProducts.map((product, pi) => {
                         const isExpanded = expandedRows.includes(product.sku)
                         const volumes = distributeVolume(product.targetVolume, periods.length)
@@ -767,7 +756,7 @@ export function LunetaTable({
                         const totalRealVol = perf?.periods.reduce((sum, p) => sum + (p.real_vol || 0), 0) || 0
 
                         return (
-                            <div key={product.materialId + pi} className="transition-colors group/row">
+                            <React.Fragment key={product.materialId + pi}>
                                 <ProductCompactRow 
                                     product={product} 
                                     productIndex={pi}
@@ -781,12 +770,13 @@ export function LunetaTable({
                                 />
                                 
                                 {isExpanded && (
-                                    <div className={cn(
-                                        "border-t border-zinc-200/80 dark:border-zinc-800/80 pb-3 pt-0 sm:pb-4 animate-in slide-in-from-top-2 duration-300",
-                                        "bg-zinc-50/40 dark:bg-zinc-900/20"
-                                    )}>
-                                        <div className="overflow-x-auto">
-                                                <Table className="w-full min-w-[1230px] table-fixed border-collapse text-left text-xs whitespace-nowrap [&_th:not(:last-child)]:border-r [&_th:not(:last-child)]:border-border/70 [&_td:not(:last-child)]:border-r [&_td:not(:last-child)]:border-border/50">
+                                    <TableRow className="hover:bg-transparent">
+                                        <TableCell colSpan={6} className="border-r-0 p-0">
+                                            <div className={cn(
+                                                "border-t border-zinc-200/80 dark:border-zinc-800/80 pb-3 pt-0 sm:pb-4 animate-in slide-in-from-top-2 duration-300",
+                                                "bg-zinc-50/40 dark:bg-zinc-900/20"
+                                            )}>
+                                                <Table className="w-full min-w-[1350px] table-fixed border-collapse text-left text-xs whitespace-nowrap [&_th:not(:last-child)]:border-r [&_th:not(:last-child)]:border-border/70 [&_td:not(:last-child)]:border-r [&_td:not(:last-child)]:border-border/50">
                                                     <TableHeader>
                                                         <TableRow className="border-b border-zinc-200/80 dark:border-zinc-800/80 text-[11px] font-medium text-zinc-500 dark:text-zinc-400 bg-zinc-50/50 dark:bg-zinc-900/30">
                                                             <TableHead className="px-4 py-2.5">Período</TableHead>
@@ -795,13 +785,13 @@ export function LunetaTable({
                                                             {calculationMode === 'margin' ? (
                                                                 <>
                                                                     <TableHead className="px-4 py-2.5 text-left w-32">Margem Alvo</TableHead>
-                                                                    <TableHead className="px-4 py-2.5 text-left w-32">Queda tolerada (p.p.)</TableHead>
+                                                                    <TableHead className="px-4 py-2.5 text-left w-32">Queda tolerada</TableHead>
                                                                     <TableHead className="w-20 px-3 py-2.5 text-left">Piso</TableHead>
                                                                 </>
                                                             ) : (
                                                                 <>
                                                                     <TableHead className="px-4 py-2.5 text-left w-32">Preço Alvo</TableHead>
-                                                                    <TableHead className="px-4 py-2.5 text-left w-32">Queda tolerada (p.p.)</TableHead>
+                                                                    <TableHead className="px-4 py-2.5 text-left w-32">Queda tolerada</TableHead>
                                                                     <TableHead className="w-20 px-3 py-2.5 text-left">Piso</TableHead>
                                                                 </>
                                                             )}
@@ -810,9 +800,6 @@ export function LunetaTable({
                                                                     {marketplace.displayName}
                                                                 </TableHead>
                                                             ))}
-                                                            <TableHead scope="col" className="w-[120px] px-2 py-2.5 text-left font-medium" title="Taxas e cálculo do TikTok ainda não configurados">
-                                                                <span className="text-foreground">TikTok</span>
-                                                            </TableHead>
                                                         </TableRow>
                                                     </TableHeader>
                                                     <TableBody className="divide-y divide-zinc-200/60 dark:divide-zinc-800/60">
@@ -938,7 +925,7 @@ export function LunetaTable({
                                                                                 <BareButton
                                                                                     type="button"
                                                                                     onClick={() => setSimulatingPeriod({ productIndex: pi, periodIndex: wi, marketplaceId: marketplace.id, productName: product.name, sku: product.sku, weekNumber: period.number, volumeGoal: planVol, currentMargin: targetMargin, cost: product.cost, taxCredit: product.taxCredit || 0 })}
-                                                                                    className="flex w-full h-full min-h-[44px] flex-col justify-center gap-0 px-2 py-1.5 text-left text-xs hover:bg-zinc-100/70 dark:hover:bg-zinc-800/50 transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-indigo-500"
+                                                                                    className="flex w-full h-full min-h-[44px] flex-col justify-center items-start gap-0 px-2 py-1.5 text-left text-xs hover:bg-zinc-100/70 dark:hover:bg-zinc-800/50 transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-indigo-500"
                                                                                     aria-label={`Simular ${marketplace.name}, ${period.label}`}
                                                                                 >
                                                                                     {calculationMode === 'margin' ? (
@@ -957,21 +944,20 @@ export function LunetaTable({
                                                                             </TableCell>
                                                                         )
                                                                     })}
-                                                                    <TableCell className="w-[120px] px-2 py-2 text-center text-[11px] text-muted-foreground" title="Aguardando configuração de taxas e regras do TikTok">
-                                                                        —
-                                                                    </TableCell>
                                                                 </TableRow>
                                                             )
                                                         })}
                                                     </TableBody>
                                                 </Table>
-                                        </div>
-                                    </div>
+                                            </div>
+                                        </TableCell>
+                                    </TableRow>
                                 )}
-                            </div>
+                            </React.Fragment>
                         )
                     })}
-                </div>
+                    </TableBody>
+                </Table>
                 {simulatingPeriod && (
                     <GoalMarginSimulator
                         key={`${simulatingPeriod.sku}-${simulatingPeriod.weekNumber}-${simulatingPeriod.currentMargin}`}

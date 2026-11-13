@@ -48,6 +48,9 @@
 .metricLabel { color: var(--sales-muted); font-size: 12px; }
 .metricValue { font-size: 26px; font-weight: 550; letter-spacing: -.035em; line-height: 1.25; margin: 9px 0 8px; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .metric:first-child .metricValue { font-size: 30px; }
+.salesCount { display: flex; flex-wrap: wrap; align-items: baseline; gap: 5px; }
+.salesCountContext { color: var(--sales-muted); font-size: 14px; font-weight: 400; letter-spacing: normal; }
+.salesCountNumber { color: var(--sales-ink); font-weight: 600; }
 .metricContext { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; font-size: 11px; color: var(--sales-muted); }
 .growth { display: inline-flex; align-items: center; gap: 2px; color: var(--sales-positive); font-variant-numeric: tabular-nums; font-weight: 500; }
 .decline { color: var(--sales-negative); }

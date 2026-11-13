@@ -501,6 +501,127 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/bot-query": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read Bot Query */
+        get: operations["read_bot_query_api_v1_bot_query_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/bot-query/cases": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read Bot Cases */
+        get: operations["read_bot_cases_api_v1_bot_query_cases_get"];
+        put?: never;
+        /** Upsert Bot Case */
+        post: operations["upsert_bot_case_api_v1_bot_query_cases_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/bot-query/cases/{case_id}/resolve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Resolve Bot Case */
+        post: operations["resolve_bot_case_api_v1_bot_query_cases__case_id__resolve_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/bot-query/companies": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read Bot Companies */
+        get: operations["read_bot_companies_api_v1_bot_query_companies_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/bot-query/tasks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read Bot Tasks */
+        get: operations["read_bot_tasks_api_v1_bot_query_tasks_get"];
+        put?: never;
+        /** Create Bot Task */
+        post: operations["create_bot_task_api_v1_bot_query_tasks_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/bot-query/tasks/{task_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Update Bot Task */
+        patch: operations["update_bot_task_api_v1_bot_query_tasks__task_id__patch"];
+        trace?: never;
+    };
+    "/api/v1/bot-query/tasks/{task_id}/evidence-review": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Register Bot Task Evidence And Review */
+        post: operations["register_bot_task_evidence_and_review_api_v1_bot_query_tasks__task_id__evidence_review_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/config/": {
         parameters: {
             query?: never;
@@ -6911,6 +7032,120 @@ export interface components {
             message?: string | null;
             /** Success */
             success: boolean;
+        };
+        /** BotCaseResolveRequest */
+        BotCaseResolveRequest: {
+            /** Resolution Evidence */
+            resolution_evidence: string;
+        };
+        /** BotCaseUpsertRequest */
+        BotCaseUpsertRequest: {
+            /** Affected Skus */
+            affected_skus?: string[];
+            /** Category */
+            category: string;
+            /** Cause Identifier */
+            cause_identifier: string;
+            /** Description */
+            description: string;
+            /**
+             * Severity
+             * @default MEDIUM
+             */
+            severity: string;
+            /**
+             * Status
+             * @default OPEN
+             */
+            status: string;
+            /**
+             * Submit Task For Approval
+             * @default false
+             */
+            submit_task_for_approval: boolean;
+            /** Title */
+            title: string;
+        };
+        /** BotTaskCreateRequest */
+        BotTaskCreateRequest: {
+            /** Assignee Ids */
+            assignee_ids?: string[];
+            /** Checklist Items */
+            checklist_items?: string[];
+            /** Description */
+            description?: string | null;
+            /** Due Date */
+            due_date?: string | null;
+            /**
+             * Priority
+             * @default medium
+             */
+            priority: string;
+            /** Project */
+            project?: string | null;
+            /**
+             * Requires Evidence
+             * @default false
+             */
+            requires_evidence: boolean;
+            /**
+             * Status
+             * @default todo
+             * @enum {string}
+             */
+            status: "backlog" | "inbox" | "planned" | "todo" | "in_progress" | "waiting_third_party" | "review" | "blocked" | "done" | "canceled";
+            /**
+             * Submit For Approval
+             * @default false
+             */
+            submit_for_approval: boolean;
+            /** Tags */
+            tags?: string[];
+            /** Team Id */
+            team_id?: string | null;
+            /** Title */
+            title: string;
+            /**
+             * Visibility Scope
+             * @default general
+             * @enum {string}
+             */
+            visibility_scope: "general" | "team" | "personal" | "private";
+        };
+        /** BotTaskEvidenceReviewRequest */
+        BotTaskEvidenceReviewRequest: {
+            /** Evidence Protocol */
+            evidence_protocol?: string | null;
+            /** Evidence Text */
+            evidence_text?: string | null;
+            /** Evidence Url */
+            evidence_url?: string | null;
+            /**
+             * Submit For Review
+             * @default false
+             */
+            submit_for_review: boolean;
+        };
+        /** BotTaskUpdateRequest */
+        BotTaskUpdateRequest: {
+            /** Assignee Ids */
+            assignee_ids?: string[] | null;
+            /** Comment */
+            comment?: string | null;
+            /** Description */
+            description?: string | null;
+            /** Due Date */
+            due_date?: string | null;
+            /** Expected Version */
+            expected_version?: number | null;
+            /** Priority */
+            priority?: string | null;
+            /** Status */
+            status?: ("backlog" | "inbox" | "planned" | "todo" | "in_progress" | "waiting_third_party" | "review" | "blocked" | "done" | "canceled") | null;
+            /** Tags */
+            tags?: string[] | null;
+            /** Title */
+            title?: string | null;
         };
         /** BulkVisibilityPayload */
         BulkVisibilityPayload: {
@@ -16979,6 +17214,302 @@ export interface operations {
                 };
                 content: {
                     "application/json": unknown;
+                };
+            };
+        };
+    };
+    read_bot_query_api_v1_bot_query_get: {
+        parameters: {
+            query: {
+                start_date: string;
+                end_date: string;
+                channel?: string | null;
+                sku?: string | null;
+                inventory_limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_bot_cases_api_v1_bot_query_cases_get: {
+        parameters: {
+            query?: {
+                status?: string | null;
+                category?: string | null;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    upsert_bot_case_api_v1_bot_query_cases_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BotCaseUpsertRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    resolve_bot_case_api_v1_bot_query_cases__case_id__resolve_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                case_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BotCaseResolveRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_bot_companies_api_v1_bot_query_companies_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+        };
+    };
+    read_bot_tasks_api_v1_bot_query_tasks_get: {
+        parameters: {
+            query?: {
+                status?: string | null;
+                priority?: string | null;
+                due_date?: string | null;
+                scope?: string | null;
+                team_id?: string | null;
+                limit?: number;
+                include_checklist?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_bot_task_api_v1_bot_query_tasks_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BotTaskCreateRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_bot_task_api_v1_bot_query_tasks__task_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                task_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BotTaskUpdateRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    register_bot_task_evidence_and_review_api_v1_bot_query_tasks__task_id__evidence_review_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                task_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BotTaskEvidenceReviewRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

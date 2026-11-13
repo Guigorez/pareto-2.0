@@ -58,7 +58,7 @@ export function Header() {
   return (
     <header
       className={cn(
-        "sticky top-0 z-30 h-14 min-h-14 w-full shrink-0 px-3 sm:px-5 flex items-center justify-between border-b border-black/[0.08] dark:border-white/[0.08] transition-[background-color,box-shadow] duration-200 pt-[env(safe-area-inset-top)]",
+        "sticky top-0 z-30 h-14 min-h-14 w-full shrink-0 rounded-t-[inherit] px-3 sm:px-5 flex items-center justify-between border-b border-black/[0.08] dark:border-white/[0.08] transition-[background-color,box-shadow] duration-200 pt-[env(safe-area-inset-top)]",
         isScrolled
           ? "bg-white/95 dark:bg-[#09090b]/95 backdrop-blur-md"
           : "bg-white dark:bg-[#09090b]",

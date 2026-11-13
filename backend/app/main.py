@@ -1,4 +1,4 @@
-from contextlib import asynccontextmanager
+from contextlib import AsyncExitStack, asynccontextmanager
 try:
     import sentry_sdk
 except ImportError:
@@ -65,10 +65,15 @@ async def lifespan(app: FastAPI):
         print(f"[STARTUP ERROR] org administration setup failed: {e}")
         traceback.print_exc()
 
-    print("[STARTUP] Application started. Ready to accept connections.")
-    yield
-    # Shutdown
-    print("[SHUTDOWN] Application stopped.")
+    async with AsyncExitStack() as stack:
+        mcp_subapp = getattr(app.state, "mcp_subapp", None)
+        if mcp_subapp is not None:
+            await stack.enter_async_context(mcp_subapp.router.lifespan_context(mcp_subapp))
+
+        print("[STARTUP] Application started. Ready to accept connections.")
+        yield
+        # Shutdown
+        print("[SHUTDOWN] Application stopped.")
 
 
 is_prod = getattr(settings, "ENV", "development") == "production"
@@ -205,6 +210,7 @@ from app.modules.purchase.router_factory import router as factory_router
 from app.modules.purchase.router_etiquetas import router as etiquetas_router
 from app.modules.reports.router import router as reports_router
 from app.modules.sales.ads_router import router as ads_router
+from app.modules.bot_query.router import router as bot_query_router
 from app.modules.sales.router import router as sales_router
 from app.modules.sales.sync_router import router as sales_sync_router
 from app.modules.search.router import router as search_router
@@ -258,6 +264,7 @@ app.include_router(reports_router, prefix=f"{settings.API_V1_STR}/reports", tags
 app.include_router(notifications_router, prefix=f"{settings.API_V1_STR}/notifications", tags=["Notifications"])
 app.include_router(home_router, prefix=f"{settings.API_V1_STR}/home", tags=["Home Dashboard"])
 app.include_router(ads_router, prefix=f"{settings.API_V1_STR}/ads", tags=["ADS / Marketing"])
+app.include_router(bot_query_router)
 app.include_router(cron_router, prefix=f"{settings.API_V1_STR}/cron", tags=["Cron Jobs"])
 app.include_router(abc_xyz_router, prefix=f"{settings.API_V1_STR}/inventory", tags=["Inventory Analytics"])
 app.include_router(mercado_livre_router, prefix=f"{settings.API_V1_STR}/ml", tags=["Mercado Livre"])
@@ -282,3 +289,41 @@ async def root():
         "version": "2.4.0",
         "docs": "/docs"
     }
+
+
+def configure_integrated_mcp(target_app: FastAPI):
+    """Optionally mount the Streamable HTTP MCP subapp onto the main API."""
+    from app.modules.bot_query.http_server import (
+        OAUTH_CLIENT_ID_ENV,
+        RESOURCE_URL_ENV,
+        _http_enabled,
+        build_http_mcp_app,
+    )
+
+    if not _http_enabled():
+        target_app.state.mcp_subapp = None
+        return None
+
+    if (
+        not os.environ.get(OAUTH_CLIENT_ID_ENV, "").strip()
+        or not os.environ.get(RESOURCE_URL_ENV, "").strip()
+    ):
+        logger.warning(
+            "mcp.http.skipped_missing_env",
+            required=[OAUTH_CLIENT_ID_ENV, RESOURCE_URL_ENV],
+        )
+        target_app.state.mcp_subapp = None
+        return None
+
+    import httpx
+
+    mcp_subapp = build_http_mcp_app(
+        transport=httpx.ASGITransport(app=target_app),
+        stateless_http=True,
+    )
+    target_app.state.mcp_subapp = mcp_subapp
+    target_app.mount("/", mcp_subapp)
+    return mcp_subapp
+
+
+configure_integrated_mcp(app)

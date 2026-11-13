@@ -219,19 +219,34 @@ export async function exportDashboardToImage(
     elementId = "dashboard-content",
 ): Promise<void> {
     const element = document.getElementById(elementId)
-    if (!element) return
+    if (!element) throw new Error("O conteúdo de vendas não está disponível para captura.")
 
+    await document.fonts.ready
+    const htmlToImage = await import("html-to-image")
+    const computedStyle = getComputedStyle(element)
+    // html-to-image enumerates styles from <html>, which misses variables
+    // scoped to this dashboard and used by the chart's SVG attributes.
+    const blob = await htmlToImage.toBlob(element, {
+        pixelRatio: 2,
+        backgroundColor: computedStyle.getPropertyValue("--sales-surface").trim() || "#ffffff",
+        includeStyleProperties: Array.from(computedStyle),
+        includeQueryParams: true,
+        filter: (node) => !(node instanceof HTMLElement && node.hasAttribute("data-capture-ignore")),
+        // A blocked product thumbnail must not cancel the entire dashboard.
+        imagePlaceholder: "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='32'/%3E",
+    })
+    if (!blob) throw new Error("Não foi possível gerar a imagem de vendas.")
+
+    const url = URL.createObjectURL(blob)
+    const link = document.createElement("a")
+    link.download = `dashboard_${toLocalDateString(new Date())}.png`
+    link.href = url
     try {
-        const htmlToImage = await import("html-to-image")
-        const dataUrl = await htmlToImage.toPng(element, {
-            pixelRatio: 2,
-            backgroundColor: "#ffffff",
-        })
-        const link = document.createElement("a")
-        link.download = `dashboard_${toLocalDateString(new Date())}.png`
-        link.href = dataUrl
+        document.body.appendChild(link)
         link.click()
-    } catch (err) {
-        console.error("Error generating image:", err)
+    } finally {
+        link.remove()
+        // Keep the object URL alive until the browser starts the download.
+        window.setTimeout(() => URL.revokeObjectURL(url), 1000)
     }
 }

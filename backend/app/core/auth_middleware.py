@@ -84,11 +84,14 @@ class CompanyMiddleware(BaseHTTPMiddleware):
         import time
         start_time = time.time()
 
-        # 1. Bypass para rotas publicas, health e cron
+        # 1. Bypass para rotas publicas, health, cron e discovery/endpoint MCP (que possuem auth propria)
         if (
             request.url.path.startswith("/api/v1/health") or 
             request.url.path.startswith("/api/v1/cron") or 
-            request.url.path in ["/health", "/"]
+            request.url.path in ["/health", "/"] or
+            request.url.path == "/mcp" or
+            request.url.path.startswith("/mcp/") or
+            request.url.path.startswith("/.well-known/")
         ):
             return await call_next(request)
 
@@ -97,7 +100,9 @@ class CompanyMiddleware(BaseHTTPMiddleware):
 
         if hasattr(request.state, "user") and request.state.user:
             # Identidade ja provida por fixture de teste ou contexto superior
-            pass
+            request.state.user.setdefault("is_oauth_token", False)
+            request.state.user.setdefault("oauth_client_id", None)
+            request.state.user.setdefault("oauth_scopes", [])
         elif not auth_header or not auth_header.startswith("Bearer "):
             if settings.ENV == "development":
                 # Mock fixo de desenvolvimento local (somente quando nenhum token foi enviado)
@@ -108,6 +113,9 @@ class CompanyMiddleware(BaseHTTPMiddleware):
                     "name": "Desenvolvedor Local",
                     "role": "admin",
                     "is_superuser": True,
+                    "is_oauth_token": False,
+                    "oauth_client_id": None,
+                    "oauth_scopes": [],
                 }
             else:
                 return JSONResponse(status_code=401, content={"detail": "Nao autorizado. Token de autenticacao ausente."})
@@ -142,6 +150,79 @@ class CompanyMiddleware(BaseHTTPMiddleware):
             user_id = payload.get("sub")
             if not user_id:
                 return JSONResponse(status_code=401, content={"detail": "Nao autorizado. Token sem identificador de usuario."})
+
+            is_oauth_token = "client_id" in payload or "scope" in payload
+            oauth_client_id: str | None = None
+            oauth_scopes: set[str] = set()
+            if is_oauth_token:
+                raw_client_id = payload.get("client_id")
+                if not isinstance(raw_client_id, str) or not raw_client_id.strip():
+                    return JSONResponse(
+                        status_code=401,
+                        content={"detail": "Nao autorizado. Token OAuth sem client_id valido."},
+                    )
+                oauth_client_id = raw_client_id.strip()
+
+                expected_client_id = os.environ.get("PARETO_MCP_OAUTH_CLIENT_ID", "").strip()
+                if expected_client_id and oauth_client_id != expected_client_id:
+                    return JSONResponse(
+                        status_code=401,
+                        content={"detail": "Nao autorizado. client_id OAuth nao corresponde ao esperado."},
+                    )
+
+                expected_resource = os.environ.get("PARETO_MCP_HTTP_RESOURCE_URL", "").strip().rstrip("/")
+                if expected_resource:
+                    aud = payload.get("aud")
+                    allowed_audiences = {expected_resource}
+                    if expected_client_id:
+                        allowed_audiences.add(expected_client_id)
+                    if aud is None:
+                        aud_matches = bool(expected_client_id)
+                    else:
+                        aud_matches = (
+                            isinstance(aud, str) and aud.rstrip("/") in allowed_audiences
+                        ) or (
+                            isinstance(aud, list)
+                            and any(isinstance(item, str) and item.rstrip("/") in allowed_audiences for item in aud)
+                        )
+                    if not aud_matches:
+                        return JSONResponse(
+                            status_code=401,
+                            content={"detail": "Nao autorizado. Audience OAuth invalida."},
+                        )
+
+                raw_scope = payload.get("scope")
+                if isinstance(raw_scope, str):
+                    oauth_scopes = {item.strip() for item in raw_scope.split() if item.strip()}
+                elif isinstance(raw_scope, list):
+                    oauth_scopes = {str(item).strip() for item in raw_scope if str(item).strip()}
+
+                path = request.url.path
+                if path != "/api/v1/bot-query" and not path.startswith("/api/v1/bot-query/"):
+                    return JSONResponse(
+                        status_code=403,
+                        content={"detail": "Acesso negado. Token OAuth restrito aos endpoints MCP (/api/v1/bot-query)."},
+                    )
+
+                method = request.method.upper()
+                if method in {"GET", "HEAD", "OPTIONS"}:
+                    if "pareto:read" not in oauth_scopes:
+                        return JSONResponse(
+                            status_code=403,
+                            content={"detail": "Escopo OAuth pareto:read obrigatorio para leitura."},
+                        )
+                else:
+                    if "pareto:write" not in oauth_scopes:
+                        return JSONResponse(
+                            status_code=403,
+                            content={"detail": "Escopo OAuth pareto:write obrigatorio para escrita."},
+                        )
+
+                if path != "/api/v1/bot-query/companies" and not (request.headers.get("x-company-slug") or "").strip():
+                    return JSONResponse(
+                        status_code=400,
+                        content={"detail": "x-company-slug explícito é obrigatório."},
+                    )
 
             token_name = payload.get("name") or "Usu?rio"
             current_time = time.time()
@@ -235,6 +316,9 @@ class CompanyMiddleware(BaseHTTPMiddleware):
                 "avatar_base64": resolved_image,
                 "is_superuser": is_superuser,
                 "role": "admin" if is_superuser else "user",
+                "is_oauth_token": is_oauth_token,
+                "oauth_client_id": oauth_client_id if is_oauth_token else None,
+                "oauth_scopes": sorted(oauth_scopes) if is_oauth_token else [],
             }
 
         # 3. Identificar e autorizar a empresa pelo Header (x-company-slug)
@@ -317,6 +401,7 @@ class CompanyMiddleware(BaseHTTPMiddleware):
                     request.url.path.startswith("/api/v1/auth/me")
                     or request.url.path == "/api/v1/members/me"
                     or request.url.path == "/api/v1/organization/access/me"
+                    or request.url.path == "/api/v1/bot-query/companies"
                     or request.url.path.startswith("/api/v1/presence")
                 ):
                     request.state.company = None

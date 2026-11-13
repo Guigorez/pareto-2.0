@@ -37,6 +37,7 @@ const MARKETPLACE_OPTIONS = [
     { id: 'AMAZON', label: 'Amazon', logo: '/logos/amazon.svg', activeStyles: 'bg-amber-500/10 dark:bg-amber-500/20 border-amber-500 text-amber-900 dark:text-amber-200 ring-2 ring-amber-500/30 font-bold', bg: 'hover:border-amber-500' },
     { id: 'MAGALU', label: 'Magalu', logo: '/logos/magalu.svg', activeStyles: 'bg-blue-500/10 dark:bg-blue-500/20 border-blue-500 text-blue-900 dark:text-blue-200 ring-2 ring-blue-500/30 font-bold', bg: 'hover:border-blue-500' },
     { id: 'SITE', label: 'Site', logo: '/logos/site.svg', activeStyles: 'bg-emerald-500/10 dark:bg-emerald-500/20 border-emerald-500 text-emerald-900 dark:text-emerald-200 ring-2 ring-emerald-500/30 font-bold', bg: 'hover:border-emerald-500' },
+    { id: 'TIKTOK', label: 'TikTok', logo: '/logos/tiktok.svg', activeStyles: 'bg-zinc-500/10 dark:bg-zinc-500/20 border-zinc-700 text-zinc-900 dark:text-zinc-100 ring-2 ring-zinc-500/30 font-bold', bg: 'hover:border-zinc-700' },
 ] as const
 
 interface GoalMarginSimulatorProps {
@@ -75,6 +76,7 @@ export function GoalMarginSimulator({
         if (id === 'AMAZON' || id === 'AMZN' || id === 'AMZ') return 'AMAZON'
         if (id === 'MAGALU' || id === 'MGL') return 'MAGALU'
         if (id === 'SITE') return 'SITE'
+        if (id === 'TIKTOK' || id === 'TIK TOK') return 'TIKTOK'
         return 'GERAL'
     }, [initialMarketplaceId])
 
@@ -86,7 +88,7 @@ export function GoalMarginSimulator({
     const [taxCreditOverride, setTaxCreditOverride] = useState<number | null>(null)
     const [ads, setAds] = useState<number>(0)
     const [otherCosts, setOtherCosts] = useState<number>(0)
-    const [marketplace, setMarketplace] = useState<'GERAL' | 'ML' | 'SHOPEE' | 'AMAZON' | 'MAGALU' | 'SITE'>(initialMkt)
+    const [marketplace, setMarketplace] = useState<'GERAL' | 'ML' | 'SHOPEE' | 'AMAZON' | 'MAGALU' | 'SITE' | 'TIKTOK'>(initialMkt)
     const [isCompareMode, setIsCompareMode] = useState(false)
     const [inputType, setInputType] = useState<'price' | 'margin'>('margin')
     const [marginInput, setMarginInput] = useState<number>(currentMargin)
@@ -150,6 +152,8 @@ export function GoalMarginSimulator({
             'MAGALU': 'MAGALU',
             'MGL': 'MAGALU',
             'SITE': 'SITE',
+            'TIKTOK': 'TIKTOK',
+            'TIK TOK': 'TIKTOK',
         }
         const mapped = KEY_MAP[upperK] || upperK
         const mktKey = Object.keys(marketplaceConfigs || {}).find(k => {
@@ -172,6 +176,7 @@ export function GoalMarginSimulator({
                 case 'AMAZON': fallbackCommission = 12; break
                 case 'MAGALU': fallbackCommission = 15; break
                 case 'SITE': fallbackCommission = 5; break
+                case 'TIKTOK': fallbackCommission = 10; break
             }
         }
 
@@ -630,7 +635,7 @@ export function GoalMarginSimulator({
                             </div>
 
                             {/* Botões dos Canais */}
-                            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2">
+                            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-7 gap-2">
                                 {MARKETPLACE_OPTIONS.map(mkt => {
                                     const isSelected = marketplace === mkt.id
                                     return (
@@ -672,8 +677,8 @@ export function GoalMarginSimulator({
                                         </span>
                                     </div>
 
-                                    <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2">
-                                        {['GERAL', 'ML', 'SHOPEE', 'AMAZON', 'MAGALU', 'SITE'].map(mkt => {
+                                    <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-7 gap-2">
+                                        {['GERAL', 'ML', 'SHOPEE', 'AMAZON', 'MAGALU', 'SITE', 'TIKTOK'].map(mkt => {
                                             const mktData = getMarketplaceConfig(mkt)
                                             const mktComm = resolveMarketplaceCommission(simulation.activePrice, mktData.config, mktData.fallbackCommission)
                                             const gRev = volume * simulation.activePrice

@@ -216,7 +216,7 @@ export default function SalesPage() {
         if (data) exportDashboardToExcel(data, currentFilterLabel)
     }
     const handleExportImage = () => {
-        exportDashboardToImage("dashboard-content")
+        return exportDashboardToImage("dashboard-content")
     }
 
     // KPI Metrics calculation
@@ -228,6 +228,7 @@ export default function SalesPage() {
     const revenueGrowth = calcGrowth(revenue, prevRevenue)
 
     const currentOrders = kpis?.total_orders || 0
+    const currentItems = kpis?.total_items ?? 0
     const prevOrders = prevKpis?.total_orders || 0
     const ordersGrowth = calcGrowth(currentOrders, prevOrders)
 
@@ -394,6 +395,7 @@ export default function SalesPage() {
                 )}
 
                 <SalesKpiGrid
+                    currentItems={currentItems}
                     avgOrdersPerDay={avgOrdersPerDay}
                     avgTicket={avgTicket}
                     comparisonLabel={comparisonLabel}

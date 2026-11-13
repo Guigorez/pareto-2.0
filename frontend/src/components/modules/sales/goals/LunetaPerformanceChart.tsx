@@ -125,7 +125,7 @@ export function LunetaPerformanceChart({
         : [item.planRev, item.realRev]))
 
     return (
-        <section className="border border-zinc-200/80 dark:border-zinc-800/80 rounded-xl bg-white dark:bg-[#131316] overflow-hidden w-full mb-5 sm:mb-6" aria-label="Ritmo de vendas por período">
+        <section className="card-surface-elevated border border-zinc-200/80 dark:border-zinc-800/80 rounded-xl bg-white dark:bg-[#131316] overflow-hidden w-full mb-5 sm:mb-6" aria-label="Ritmo de vendas por período">
             <div className="px-4 py-4 sm:px-6 flex flex-col sm:flex-row sm:items-start justify-between gap-3 border-b border-zinc-200/80 dark:border-zinc-800/80">
                 <div className="min-w-0">
                     <div className="flex items-center gap-2 flex-wrap">

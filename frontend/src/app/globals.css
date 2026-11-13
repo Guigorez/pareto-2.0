@@ -127,6 +127,7 @@
 
     --card: #ffffff;
     --card-foreground: #09090b;
+    --surface-border: #e5e7ec;
     --popover: #ffffff;
     --popover-foreground: #09090b;
 
@@ -182,6 +183,7 @@
 
     --card: #121215;
     --card-foreground: #fafafa;
+    --surface-border: #303036;
 
     --popover: #18181b;
     --popover-foreground: #fafafa;
@@ -551,6 +553,10 @@ input[type=number] {
     0 -2px 8px -5px rgb(9 9 11 / 12%),
     0 1px 2px rgb(9 9 11 / 5%),
     0 4px 12px -6px rgb(9 9 11 / 14%);
+}
+
+.card-surface-elevated:not([class*="border-rose-"]):not([class*="border-amber-"]):not([class*="border-indigo-"]):not([class*="border-emerald-"]):not([class*="border-red-"]):not([class*="border-green-"]):not([class*="border-blue-"]):not([class*="border-violet-"]):not([class*="border-orange-"]):not([class*="border-yellow-"]):not([class*="border-teal-"]):not([class*="border-sky-"]):not([class*="border-purple-"]):not([class*="border-pink-"]):not([class*="border-primary"]) {
+  border-color: var(--surface-border);
 }
 
 .dark .card-surface-elevated {

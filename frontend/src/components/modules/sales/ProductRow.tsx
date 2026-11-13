@@ -271,7 +271,7 @@ export const ProductRowExpanded = React.memo(function ProductRowExpanded(
   return (
     <div className="border-t border-border bg-background px-3 py-2 sm:px-4">
       <div className="overflow-x-auto">
-        <Table className="w-full min-w-[980px] table-fixed border-collapse text-left text-xs">
+        <Table className="w-full min-w-[895px] table-fixed border-collapse text-left text-xs">
           <colgroup>
             <col className="w-[140px]" />
             <col className="w-[75px]" />
@@ -279,7 +279,6 @@ export const ProductRowExpanded = React.memo(function ProductRowExpanded(
             <col className="w-[60px]" />
             <col className="w-[90px]" />
             <col className="w-[80px]" />
-            <col className="w-[85px]" />
             <col className="w-[85px]" />
             <col className="w-[85px]" />
             <col className="w-[65px]" />
@@ -293,9 +292,8 @@ export const ProductRowExpanded = React.memo(function ProductRowExpanded(
               <TableHead className="px-3 py-2">ACOS</TableHead>
               <TableHead className="px-3 py-2">TACOS</TableHead>
               <TableHead className="px-1 py-2">Investimento</TableHead>
-              <TableHead className="px-1 py-2">Total pedidos</TableHead>
+              <TableHead className="px-3 py-2">Total pedidos</TableHead>
               <TableHead className="px-1 py-2">Despesas</TableHead>
-              <TableHead className="px-1 py-2">Itens vendidos</TableHead>
               <TableHead className="px-1 py-2">Impressões</TableHead>
               <TableHead className="px-1 py-2">Cliques</TableHead>
               <TableHead className="px-1 py-2">Carrinho</TableHead>
@@ -373,7 +371,7 @@ export const ProductRowExpanded = React.memo(function ProductRowExpanded(
                 return (
                   <TableRow key={mktId} className="hover:bg-muted/20">
                     {marketplaceCell}
-                    <TableCell colSpan={11} className="px-3 py-2 text-muted-foreground">{m.days.length} dias recolhidos</TableCell>
+                    <TableCell colSpan={10} className="px-3 py-2 text-muted-foreground">{m.days.length} dias recolhidos</TableCell>
                   </TableRow>
                 );
               }
@@ -408,9 +406,8 @@ export const ProductRowExpanded = React.memo(function ProductRowExpanded(
                           <TableCell className="border-r border-border/40 px-3 py-2 font-mono tabular-nums text-foreground">{formatOptionalPct(day.acos) || "--"}</TableCell>
                           <TableCell className="border-r border-border/40 px-3 py-2 font-mono tabular-nums text-foreground">{formatOptionalPct(day.tacos) || "--"}</TableCell>
                           <TableCell className="border-r border-border/40 px-1 py-1">{renderEditableMetric("budget", "Investimento", "spent")}</TableCell>
-                          <TableCell className="border-r border-border/40 px-1 py-1">{renderEditableMetric("total_orders", "Total pedidos", "orders")}</TableCell>
+                          <TableCell className="border-r border-border/40 px-3 py-2 font-mono tabular-nums text-foreground" title="Total de pedidos válidos no ERP">{day.total_orders ?? 0}</TableCell>
                           <TableCell className="border-r border-border/40 px-1 py-1">{renderEditableMetric("spent", "Despesas", "spent")}</TableCell>
-                          <TableCell className="border-r border-border/40 px-1 py-1">{renderEditableMetric("items_sold", "Itens vendidos", "orders")}</TableCell>
                           <TableCell className="border-r border-border/40 px-1 py-1">{renderEditableMetric("impressions", "Impressões", "orders")}</TableCell>
                           <TableCell className="border-r border-border/40 px-1 py-1">{renderEditableMetric("clicks", "Cliques", "orders")}</TableCell>
                           <TableCell className="border-r border-border/40 px-1 py-1">{renderEditableMetric("add_to_cart", "Carrinho", "orders")}</TableCell>
