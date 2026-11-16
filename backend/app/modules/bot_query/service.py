@@ -1785,6 +1785,8 @@ def _summarize_marketing_grid(
     def _finalize_bucket(b: dict[str, Any]) -> dict[str, Any]:
         for money_key in ("budget", "spend", "pareto_ads_revenue", "platform_ads_revenue", "total_sales_revenue"):
             b[money_key] = round(b[money_key], 2)
+        b["platform_orders_with_ads"] = int(b.get("orders_with_ads") or 0)
+        b["erp_orders_count"] = int(b.get("total_orders") or 0)
         b["acos"] = round(b["spend"] / b["pareto_ads_revenue"] * 100, 1) if b["pareto_ads_revenue"] > 0 else None
         b["platform_acos"] = round(b["spend"] / b["platform_ads_revenue"] * 100, 1) if b["platform_ads_revenue"] > 0 else None
         b["tacos"] = round(b["spend"] / b["total_sales_revenue"] * 100, 1) if b["total_sales_revenue"] > 0 else None
@@ -1796,6 +1798,55 @@ def _summarize_marketing_grid(
         "by_channel": [_finalize_bucket(b) for b in sorted(by_channel.values(), key=lambda x: x["channel"])],
         "products_summary": [_finalize_bucket(b) for b in sorted(products_map.values(), key=lambda x: x["spend"], reverse=True)],
         "rows": serialized_rows,
+    }
+
+
+_MARKETING_METRICS_BASIS = {
+    "acos": "spend / pareto_ads_revenue * 100 (ERP-anchored revenue for ad-attributed orders; matches /marketing UI)",
+    "platform_acos": "spend / platform_ads_revenue * 100 (GMV/revenue reported by the ad platform)",
+    "tacos": "spend / total_sales_revenue * 100 (total valid ERP sales revenue for the scope)",
+    "orders_with_ads": "Alias for platform_orders_with_ads: ad-attributed conversions reported by marketplace Ads spreadsheets/APIs",
+    "total_orders": "Alias for erp_orders_count: distinct valid ERP orders in Sale for the filtered SKU(s)/channel; platform conversions can exceed ERP day orders due to attribution windows or multi-item carts",
+}
+
+
+def _scoped_dashboard_kpis(
+    company_dash: dict[str, Any],
+    totals: dict[str, Any],
+    *,
+    norm_channel: str | None,
+    sku_clean: str | None,
+) -> dict[str, Any]:
+    if norm_channel is None and sku_clean is None:
+        return {**company_dash, "scope": "company"}
+    budget = float(totals.get("budget") or 0.0)
+    spend = float(totals.get("spend") or 0.0)
+    ads_orders = int(totals.get("orders_with_ads") or 0)
+    return {
+        "scope": "filtered",
+        "filtered_by": {"channel": norm_channel, "product_sku": sku_clean},
+        "total_budget": budget,
+        "total_spent": spend,
+        "budget_utilization": round(spend / budget * 100, 1) if budget > 0 else 0.0,
+        "roas": totals.get("roas"),
+        "acos": totals.get("acos"),
+        "platform_acos": totals.get("platform_acos"),
+        "tacos": totals.get("tacos"),
+        "cpa": round(spend / ads_orders, 2) if ads_orders > 0 else None,
+        "pareto_ads_revenue": totals.get("pareto_ads_revenue", 0.0),
+        "platform_ads_revenue": totals.get("platform_ads_revenue", 0.0),
+        "shopee_reported_revenue": totals.get("platform_ads_revenue", 0.0),
+        "total_sales_revenue": totals.get("total_sales_revenue", 0.0),
+        "orders_with_ads": ads_orders,
+        "platform_orders_with_ads": int(totals.get("platform_orders_with_ads") or ads_orders),
+        "total_orders": int(totals.get("total_orders") or 0),
+        "erp_orders_count": int(totals.get("erp_orders_count") or 0),
+        "kpi_metadata": {
+            "scope": "filtered",
+            "source": "marketing_grid_totals",
+            "channel": norm_channel,
+            "product_sku": sku_clean,
+        },
     }
 
 
@@ -1823,7 +1874,7 @@ async def get_company_marketing_dashboard(
     norm_channel = _norm_marketing_channel(channel)
 
     def _load(sm: SQLModelSession) -> dict[str, Any]:
-        dash = AdsService.get_dashboard(sm, company_id, start_date, end_date)
+        dash = _json_safe(AdsService.get_dashboard(sm, company_id, start_date, end_date).model_dump())
         grid_rows = AdsService.get_weekly_grid_range(sm, company_id, start_date, end_date, product_sku=sku_clean)
         agg = _summarize_marketing_grid(
             grid_rows,
@@ -1832,19 +1883,27 @@ async def get_company_marketing_dashboard(
             norm_channel=norm_channel,
             include_daily=False,
         )
+        scoped_kpis = _scoped_dashboard_kpis(
+            dash,
+            agg["totals"],
+            norm_channel=norm_channel,
+            sku_clean=sku_clean,
+        )
         result: dict[str, Any] = {
             "company_id": company_id,
             "period": {"start": start_date.isoformat(), "end": end_date.isoformat(), "inclusive": True},
             "channel": norm_channel or "ALL",
             "sku": sku_clean,
-            "dashboard_kpis": _json_safe(dash.model_dump()),
+            "dashboard_kpis": scoped_kpis,
+            "company_dashboard_kpis": {**dash, "scope": "company"},
             "period_totals": agg["totals"],
             "by_channel": agg["by_channel"],
             "products_summary": agg["products_summary"],
+            "metrics_basis": _MARKETING_METRICS_BASIS,
             "read_only": True,
         }
         if compare_start_date and compare_end_date:
-            prev_dash = AdsService.get_dashboard(sm, company_id, compare_start_date, compare_end_date)
+            prev_dash = _json_safe(AdsService.get_dashboard(sm, company_id, compare_start_date, compare_end_date).model_dump())
             prev_grid = AdsService.get_weekly_grid_range(sm, company_id, compare_start_date, compare_end_date, product_sku=sku_clean)
             prev_agg = _summarize_marketing_grid(
                 prev_grid,
@@ -1857,7 +1916,13 @@ async def get_company_marketing_dashboard(
             prev_t = prev_agg["totals"]
             result["comparison"] = {
                 "period": {"start": compare_start_date.isoformat(), "end": compare_end_date.isoformat(), "inclusive": True},
-                "dashboard_kpis": _json_safe(prev_dash.model_dump()),
+                "dashboard_kpis": _scoped_dashboard_kpis(
+                    prev_dash,
+                    prev_t,
+                    norm_channel=norm_channel,
+                    sku_clean=sku_clean,
+                ),
+                "company_dashboard_kpis": {**prev_dash, "scope": "company"},
                 "period_totals": prev_t,
                 "variations_percent": {
                     "spend": _pct_variation(cur_t["spend"], prev_t["spend"]),

@@ -1979,6 +1979,17 @@ async def test_marketing_mcp_tools_isolation_scope_and_audit(monkeypatch, tmp_pa
                 import_managed=True,
             ),
             AdSpend(
+                id=11,
+                company_id=1,
+                spend_date=date(2026, 11, 13),
+                channel="Mercado Livre",
+                product_sku="5000",
+                spent=50.0,
+                revenue=500.0,
+                orders_with_ads=1,
+                total_orders=1,
+            ),
+            AdSpend(
                 id=99,
                 company_id=2,
                 spend_date=date(2026, 11, 13),
@@ -2082,6 +2093,14 @@ async def test_marketing_mcp_tools_isolation_scope_and_audit(monkeypatch, tmp_pa
                         assert period_totals["pareto_ads_revenue"] == pytest.approx(905.49)
                         assert period_totals["platform_ads_revenue"] == pytest.approx(1364.70)
                         assert period_totals["acos"] == pytest.approx(8.2, abs=0.05)
+                        assert period_totals["platform_orders_with_ads"] == period_totals["orders_with_ads"] == 1
+                        assert period_totals["erp_orders_count"] == period_totals["total_orders"] == 1
+                        assert dash.structured_content["dashboard_kpis"]["scope"] == "filtered"
+                        assert dash.structured_content["dashboard_kpis"]["total_spent"] == pytest.approx(74.25)
+                        assert dash.structured_content["dashboard_kpis"]["acos"] == pytest.approx(8.2, abs=0.05)
+                        assert dash.structured_content["company_dashboard_kpis"]["scope"] == "company"
+                        assert dash.structured_content["company_dashboard_kpis"]["total_spent"] == pytest.approx(124.25)
+                        assert "orders_with_ads" in dash.structured_content["metrics_basis"]
 
             # 2. Read+Write OAuth token manages groups, upserts daily spend, reprocesses snapshots, enforces import_managed guard, and audits
             async with httpx.AsyncClient(
