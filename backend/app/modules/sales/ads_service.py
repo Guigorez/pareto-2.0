@@ -274,6 +274,7 @@ class AdsService:
         company_id: int,
         entries: List[AdSpendCreate],
         commit: bool = True,
+        allow_import_managed: bool = False,
     ) -> List[AdSpendResponse]:
         results = []
         for entry in entries:
@@ -303,6 +304,15 @@ class AdsService:
             ).scalar_one_or_none()
             
             if existing:
+                if existing.import_managed and not allow_import_managed:
+                    metric_fields = ("spent", "revenue", "orders_with_ads", "total_orders", "impressions", "clicks", "items_sold", "add_to_cart")
+                    if any(getattr(entry, field) is not None for field in metric_fields):
+                        raise ValueError("Este total reúne origens de importação. Atualize o relatório da origem para preservar as demais parcelas.")
+                    if entry.budget is not None:
+                        existing.budget = entry.budget
+                    session.add(existing)
+                    results.append(existing)
+                    continue
                 existing.ads_group_id = entry.ads_group_id or existing.ads_group_id
                 existing.channel = channel
                 existing.marketplace = marketplace
@@ -987,10 +997,10 @@ class AdsService:
             # Two voltage SKUs in one campaign form one product row; unrelated
             # products in the same store campaign must remain separate.
             product_key = ("product", product["id"]) if product else ("sku", clean_sku)
-            row_key = (ads_cat, effective_group_id, product_key, row_marketplace)
+            row_key = (product_key, row_marketplace)
             if row_key not in grouped:
                 grouped[row_key] = {
-                    "ads_group_id": effective_group_id,
+                    "ads_group_id": product["id"] if product else effective_group_id,
                     "group_code": product["code"] if product else None,
                     "product_sku": primary,
                     "product_name": str(product["name"] or "") if product else "",
@@ -999,6 +1009,14 @@ class AdsService:
                     "member_skus": members,
                     "records": [],
                 }
+            else:
+                if grouped[row_key]["ads_category"] != ads_cat:
+                    grouped[row_key]["ads_category"] = "UNIFICADO"
+                if grouped[row_key]["ads_group_id"] != effective_group_id and product:
+                    grouped[row_key]["ads_group_id"] = product["id"]
+                grouped[row_key]["member_skus"] = sorted(
+                    set(grouped[row_key]["member_skus"]) | set(members)
+                )
             grouped[row_key]["records"].append(record)
 
         if product_sku:

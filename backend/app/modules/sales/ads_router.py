@@ -31,6 +31,7 @@ from app.modules.sales.schemas import (
 )
 from app.modules.sales.ads_service import AdsService
 from app.modules.sales.ads_group_service import AdsGroupService
+from app.modules.sales.ads_import_service import AdsImportService
 from app.modules.sales.ads_snapshot_service import AdsSnapshotService
 from app.modules.sales.ads_safety_service import AdsSafetyService
 from app.modules.sales.ads_upload_service import AdsUploadService
@@ -158,6 +159,8 @@ def _record_ads_upload_audit(
 async def preview_shopee_upload(
     request: Request,
     file: UploadFile = File(...),
+    resolution: str = Query("update", pattern="^(update|merge|replace)$"),
+    distinct: bool = Query(False),
     session: Session = Depends(get_tenant_db_sync),
 ):
     require_capability_sync(request, session, "marketing.ads_import", allow_any_active_team=True)
@@ -167,11 +170,13 @@ async def preview_shopee_upload(
 
     content = await file.read()
     try:
-        result = AdsUploadService.preview_shopee_file(
+        result = AdsImportService.preview(
             session=session,
             company_id=company_id,
             content=content,
             filename=filename,
+            resolution=resolution,
+            distinct=distinct,
         )
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))
@@ -179,11 +184,18 @@ async def preview_shopee_upload(
     return result
 
 
-@router.post("/upload/shopee", summary="Upload Shopee Ads (CSV ou XLSX)")
+@router.post(
+    "/upload/shopee",
+    summary="Upload Shopee Ads (CSV ou XLSX)",
+    response_model=ShopeeUploadConfirmResponse,
+)
 async def upload_shopee_file(
     request: Request,
     file: UploadFile = File(...),
     replace_policy: str = Query("upsert"),
+    resolution: Optional[str] = Query(None, pattern="^(update|merge|replace)$"),
+    preview_token: Optional[str] = Query(None),
+    distinct: bool = Query(False),
     session: Session = Depends(get_tenant_db_sync),
 ):
     require_capability_sync(request, session, "marketing.ads_import", allow_any_active_team=True)
@@ -192,17 +204,29 @@ async def upload_shopee_file(
     ext = _validate_ads_upload_extension(filename)
 
     content = await file.read()
+    effective_resolution = resolution or (replace_policy if replace_policy in {"update", "merge", "replace"} else "update")
     try:
-        result = AdsUploadService.process_shopee_file(
+        result = AdsImportService.confirm(
             session=session,
             company_id=company_id,
             content=content,
             filename=filename,
-            replace_policy=replace_policy,
+            resolution=effective_resolution,
+            expected_token=preview_token or "",
+            distinct=distinct,
         )
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))
-    _record_ads_upload_audit(request, session, company_id, filename, ext, "shopee", replace_policy, result)
+    _record_ads_upload_audit(
+        request,
+        session,
+        company_id,
+        filename,
+        ext,
+        "shopee",
+        effective_resolution,
+        result,
+    )
     return result
 
 

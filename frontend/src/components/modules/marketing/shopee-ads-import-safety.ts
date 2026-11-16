@@ -68,6 +68,37 @@ export interface ShopeeUploadSummary {
   before_after_preview?: ShopeeAdsBeforeAfterItem[];
 }
 
+export type ShopeeReconciliationConflictType =
+  | "none"
+  | "cross_source"
+  | "same_source_in_merge"
+  | "manual_or_unproven"
+  | "distinct_confirmation_required"
+  | "invalid_date"
+  | string;
+
+export interface ShopeeReconciliationRow {
+  product_sku: string;
+  before: ShopeeAdsMetricSet;
+  after: ShopeeAdsMetricSet;
+  incoming: ShopeeAdsMetricSet;
+}
+
+export interface ShopeeReconciliation {
+  resolution: "update" | "merge" | "replace" | string;
+  preview_token: string;
+  errors: string[];
+  requires_distinct_confirmation: boolean;
+  conflict_type?: ShopeeReconciliationConflictType;
+  cross_source_skus?: string[];
+  same_source_skus?: string[];
+  manual_or_unproven_skus?: string[];
+  existing_sources?: string[];
+  duplicate: boolean;
+  rows: ShopeeReconciliationRow[];
+  sources: string[];
+}
+
 export interface ImportSafetyEvaluation {
   isSafe: boolean;
   noChanges?: boolean;
@@ -84,6 +115,7 @@ export interface ImportSafetyEvaluation {
   hasUpdates: boolean;
   updatedSkus: string[];
   beforeAfterPreview: ShopeeAdsBeforeAfterItem[];
+  conflictType?: ShopeeReconciliationConflictType;
 }
 
 /**
@@ -143,7 +175,53 @@ export function validateImportFileType(
 export function extractBeforeAfterUpdates(
   summary?: ShopeeUploadSummary | null,
   rootPreview?: ShopeeAdsBeforeAfterItem[] | null,
+  reconciliation?: ShopeeReconciliation | null,
 ): ShopeeAdsBeforeAfterItem[] {
+  if (Array.isArray(reconciliation?.rows) && reconciliation.rows.length > 0) {
+    const items: ShopeeAdsBeforeAfterItem[] = [];
+    for (const row of reconciliation.rows) {
+      if (!row?.before || !row?.after) continue;
+      const diff: ShopeeAdsMetricSet = {
+        spent: Number((row.after.spent - row.before.spent).toFixed(2)),
+        revenue: Number((row.after.revenue - row.before.revenue).toFixed(2)),
+        impressions: row.after.impressions - row.before.impressions,
+        clicks: row.after.clicks - row.before.clicks,
+        orders: row.after.orders - row.before.orders,
+        items_sold: (row.after.items_sold ?? 0) - (row.before.items_sold ?? 0),
+        add_to_cart: (row.after.add_to_cart ?? 0) - (row.before.add_to_cart ?? 0),
+      };
+      const hasAnyBeforeOrChange =
+        row.before.spent > 0 ||
+        row.before.revenue > 0 ||
+        row.before.impressions > 0 ||
+        row.before.clicks > 0 ||
+        row.before.orders > 0;
+      const hasDiff =
+        diff.spent !== 0 ||
+        diff.revenue !== 0 ||
+        diff.impressions !== 0 ||
+        diff.clicks !== 0 ||
+        diff.orders !== 0 ||
+        (diff.items_sold ?? 0) !== 0 ||
+        (diff.add_to_cart ?? 0) !== 0;
+
+      if (hasAnyBeforeOrChange && hasDiff) {
+        items.push({
+          product_sku: row.product_sku,
+          ad_name: reconciliation.sources.join(" + ") || "Conciliação Shopee",
+          action: "update",
+          provenance: reconciliation.resolution,
+          before: row.before,
+          after: row.after,
+          diff,
+        });
+      }
+    }
+    if (items.length > 0) {
+      return items;
+    }
+  }
+
   const source =
     Array.isArray(summary?.before_after_preview) && summary.before_after_preview.length > 0
       ? summary.before_after_preview
@@ -180,6 +258,7 @@ export function extractBeforeAfterUpdates(
 export function evaluateImportSafety(
   summary?: ShopeeUploadSummary | null,
   hasItems: boolean = true,
+  reconciliation?: ShopeeReconciliation | null,
 ): ImportSafetyEvaluation {
   if (!summary) {
     return {
@@ -233,11 +312,13 @@ export function evaluateImportSafety(
 
   const warningNotes = Array.isArray(summary.overlap_notes) ? summary.overlap_notes : [];
 
-  const beforeAfterPreview = Array.isArray(summary.before_after_preview)
-    ? summary.before_after_preview
-    : [];
+  const beforeAfterPreview = extractBeforeAfterUpdates(
+    summary,
+    null,
+    reconciliation,
+  );
 
-  const updateItems = extractBeforeAfterUpdates(summary);
+  const updateItems = beforeAfterPreview;
   const updatedSkus = updateItems.map((item) => item.product_sku);
   const hasUpdates = Boolean(
     summary.has_updates ||
@@ -359,23 +440,75 @@ export function evaluateImportSafety(
     };
   }
 
-  // A recognized paused CPC report can have nothing new to write. It remains
+  // A recognized report or paused CPC report can have nothing new to write. It remains
   // non-writable, but it is not a divergent or destructive import attempt.
   if (
     summary.no_changes === true && summary.can_import === false
-    && summary.importable_rows_count === 0 && (summary.ignored_rows_count ?? 0) > 0
-    && summary.ignored_rows_count === summary.matched_rows_count && summary.unmapped_rows_count === 0
+    && (
+      reconciliation?.duplicate === true
+      || (
+        summary.importable_rows_count === 0 && (summary.ignored_rows_count ?? 0) > 0
+        && summary.ignored_rows_count === summary.matched_rows_count && summary.unmapped_rows_count === 0
+      )
+    )
   ) {
     return {
       isSafe: false, noChanges: true, warningNotes,
       isCollision: false, isManualCollision: false, isDivergentCollision: false,
       divergentSkus: [], manualSkus: [],
-      guidance: "Os anúncios deste arquivo estão pausados e sem atividade além de impressões. Os resultados já registrados do GMV Max serão preservados; não há novos dados para gravar.",
+      guidance: reconciliation?.duplicate
+        ? "Todos os valores desta planilha já estão gravados para esta origem e data. Reenvios repetidos não duplicam os dados."
+        : "Os anúncios deste arquivo estão pausados e sem atividade além de impressões. Os resultados já registrados do GMV Max serão preservados; não há novos dados para gravar.",
       isMultiDay: false, isDateInvalid: false, hasUpdates: false, updatedSkus: [], beforeAfterPreview,
+      conflictType: reconciliation?.conflict_type ?? "none",
     };
   }
 
-  // 5. Backend can_import === false
+  // 5. Bloqueios explícitos da conciliação por origem (AdsImportService)
+  if (reconciliation && reconciliation.errors.length > 0 && summary.can_import === false) {
+    const cType = reconciliation.conflict_type || "none";
+    const crossSkus = Array.isArray(reconciliation.cross_source_skus)
+      ? reconciliation.cross_source_skus
+      : [];
+    const sameSkus = Array.isArray(reconciliation.same_source_skus)
+      ? reconciliation.same_source_skus
+      : [];
+    const manualOrUnprovenSkus = Array.isArray(reconciliation.manual_or_unproven_skus)
+      ? reconciliation.manual_or_unproven_skus
+      : [];
+    const existingLabel = reconciliation.existing_sources?.join(", ") || "outra campanha";
+
+    const guidanceByType: Record<string, string> = {
+      cross_source:
+        `Estes SKUs já possuem registro de ${existingLabel} nesta data. Escolha abaixo se deseja Unificar os dois relatórios (campanhas diferentes) ou Sobrescrever com os dados desta planilha.`,
+      distinct_confirmation_required:
+        "Confirme no quadro abaixo que as duas planilhas pertencem a campanhas distintas sem valores sobrepostos para liberar a gravação unificada.",
+      same_source_in_merge:
+        "Esta origem já foi importada nesta data. Use o modo Atualizar para substituir apenas esta parcela sem somar novamente.",
+      manual_or_unproven:
+        "Lançamentos manuais ou registros sem vínculo comprovável não podem ser sobrescritos automaticamente. Revise o lançamento antes de importar.",
+    };
+
+    return {
+      isSafe: false,
+      blockingReason: reconciliation.errors.join(" "),
+      warningNotes,
+      isCollision: cType !== "none",
+      isManualCollision: cType === "manual_or_unproven",
+      isDivergentCollision: cType === "cross_source" || cType === "same_source_in_merge" || cType === "distinct_confirmation_required",
+      divergentSkus: crossSkus.length > 0 ? crossSkus : sameSkus,
+      manualSkus: manualOrUnprovenSkus,
+      guidance: guidanceByType[cType] || "Revise os dados e a opção de conciliação antes de gravar.",
+      isMultiDay: false,
+      isDateInvalid: false,
+      hasUpdates,
+      updatedSkus,
+      beforeAfterPreview,
+      conflictType: cType,
+    };
+  }
+
+  // 6. Backend can_import === false
   if (summary.can_import === false) {
     const noMappedIds = summary.matched_rows_count === 0 && (summary.unmapped_rows_count ?? 0) > 0;
     return {

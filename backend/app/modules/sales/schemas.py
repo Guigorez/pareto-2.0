@@ -809,7 +809,8 @@ class ShopeeUploadPreviewResponse(BaseModel):
     matches: List[ShopeeUploadPreviewMatchItem] = []
     unmapped_products: List[ShopeeUploadPreviewUnmappedItem] = []
     aggregate_rows: List[ShopeeUploadPreviewAggregateItem] = []
-    replace_policy_options: List[str] = ["upsert", "update"]
+    replace_policy_options: List[str] = ["update", "merge", "replace"]
+    reconciliation: Optional[Dict[str, Any]] = None
 
 
 class ShopeeUploadConfirmResponse(BaseModel):
@@ -821,6 +822,7 @@ class ShopeeUploadConfirmResponse(BaseModel):
     skipped_count: int = 0
     no_changes: bool = False
     replace_policy: str = "upsert"
+    batch_id: Optional[int] = None
     total_spent: float
     total_gmv: float
     unmapped_products: List[ShopeeUploadPreviewUnmappedItem] = []

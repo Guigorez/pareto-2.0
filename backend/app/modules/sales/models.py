@@ -199,6 +199,7 @@ class AdSpend(SQLModel, table=True):
     spend_date: date = Field(index=True)
     marketplace: Optional[str] = Field(default=None, index=True)
     ads_category: str = Field(default="DIARIO", index=True)
+    import_managed: bool = Field(default=False)
 
     budget: float = Field(default=0.0)
     spent: float = Field(default=0.0)
@@ -497,3 +498,40 @@ class SyncLock(SQLModel, table=True):
     owner: str = Field(default="")
     acquired_at: datetime = Field(default_factory=utcnow)
     expires_at: datetime = Field(index=True)
+
+
+class AdsImportBatch(SQLModel, table=True):
+    """Immutable receipt for an applied source revision; normalized money is in BRL cents."""
+    __tablename__ = "ads_import_batches"
+    id: Optional[int] = Field(default=None, primary_key=True)
+    company_id: int = Field(index=True)
+    channel: str = Field(default="SHOPEE")
+    spend_date: date
+    filename: str
+    file_sha256: str
+    semantic_sha256: str
+    resolution: str
+    distinct_sources_confirmed: bool = False
+    changes_json: str = Field(sa_type=Text)
+    created_at: datetime = Field(default_factory=utcnow)
+
+
+class AdsImportContribution(SQLModel, table=True):
+    """Latest value of one listing in one source, never an additive upload event."""
+    __tablename__ = "ads_import_contributions"
+    __table_args__ = (UniqueConstraint(
+        "company_id", "channel", "spend_date", "source_key", "external_id",
+        name="uq_ads_import_contribution_origin",
+    ),)
+    id: Optional[int] = Field(default=None, primary_key=True)
+    company_id: int = Field(index=True)
+    channel: str = Field(default="SHOPEE")
+    spend_date: date
+    source_key: str
+    external_id: str
+    product_sku: str
+    ad_spend_id: int = Field(foreign_key="ad_spend.id", index=True)
+    batch_id: Optional[int] = Field(default=None, foreign_key="ads_import_batches.id")
+    report_type: str
+    revision: int = 1
+    metrics_json: str = Field(sa_type=Text)

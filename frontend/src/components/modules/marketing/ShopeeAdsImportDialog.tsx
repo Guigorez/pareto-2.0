@@ -38,9 +38,10 @@ import {
   type ShopeeUploadSummary,
   type ShopeeAdsBeforeAfterItem,
   type ShopeeAdsMetricSet,
+  type ShopeeReconciliation,
 } from "./shopee-ads-import-safety";
 
-export type { ShopeeUploadSummary, ShopeeAdsBeforeAfterItem, ShopeeAdsMetricSet };
+export type { ShopeeUploadSummary, ShopeeAdsBeforeAfterItem, ShopeeAdsMetricSet, ShopeeReconciliation };
 
 export interface ShopeeUploadPreviewMatchItem {
   shopee_product_id: string;
@@ -96,6 +97,7 @@ export interface ShopeeUploadPreviewResponse {
   unmapped_products: ShopeeUploadPreviewUnmappedItem[];
   aggregate_rows: ShopeeUploadPreviewAggregateItem[];
   replace_policy_options?: string[];
+  reconciliation?: ShopeeReconciliation | null;
   has_updates?: boolean;
   updated_skus?: string[];
   inserted_skus?: string[];
@@ -110,7 +112,9 @@ export interface ShopeeUploadConfirmResponse {
   inserted_count: number;
   updated_count: number;
   skipped_count: number;
+  no_changes?: boolean;
   replace_policy: string;
+  batch_id?: number | null;
   total_spent: number;
   total_gmv: number;
   unmapped_products: ShopeeUploadPreviewUnmappedItem[];
@@ -122,6 +126,14 @@ interface ShopeeAdsImportDialogProps {
   onOpenChange: (open: boolean) => void;
   onSuccess?: () => void;
 }
+
+type ShopeeResolutionMode = "update" | "merge" | "replace";
+
+const RESOLUTION_LABELS: Record<ShopeeResolutionMode, string> = {
+  update: "Atualização de origem",
+  merge: "Unificação de origens distintas",
+  replace: "Substituição de registros do dia",
+};
 
 export function ShopeeAdsImportDialog({
   open,
@@ -136,6 +148,8 @@ export function ShopeeAdsImportDialog({
   const [isPreviewLoading, setIsPreviewLoading] = useState(false);
   const [isUploading, setIsUploading] = useState(false);
   const [uploadResult, setUploadResult] = useState<ShopeeUploadConfirmResponse | null>(null);
+  const [resolution, setResolution] = useState<ShopeeResolutionMode>("update");
+  const [distinctConfirmed, setDistinctConfirmed] = useState(false);
 
   const resetState = () => {
     setSelectedFile(null);
@@ -144,6 +158,8 @@ export function ShopeeAdsImportDialog({
     setIsPreviewLoading(false);
     setIsUploading(false);
     setUploadResult(null);
+    setResolution("update");
+    setDistinctConfirmed(false);
     if (fileInputRef.current) {
       fileInputRef.current.value = "";
     }
@@ -156,40 +172,62 @@ export function ShopeeAdsImportDialog({
     onOpenChange(isOpen);
   };
 
+  const fetchPreview = async (
+    file: File,
+    nextResolution: ShopeeResolutionMode,
+    nextDistinct: boolean,
+  ) => {
+    setIsPreviewLoading(true);
+    setParseError(null);
+    const formData = new FormData();
+    formData.append("file", file);
+
+    try {
+      const params = new URLSearchParams({
+        resolution: nextResolution,
+        distinct: String(nextDistinct),
+      });
+      const { data } = await api.post<ShopeeUploadPreviewResponse>(
+        `/ads/upload/shopee/preview?${params.toString()}`,
+        formData,
+      );
+      if (!data || !data.success) {
+        setParseError("O backend não conseguiu reconhecer o layout da planilha Shopee.");
+      } else {
+        setPreview(data);
+        setResolution(nextResolution);
+        setDistinctConfirmed(nextDistinct);
+      }
+    } catch (err: unknown) {
+      const axiosErr = err as { response?: { data?: { detail?: string } } };
+      const msg =
+        axiosErr?.response?.data?.detail ||
+        "Falha ao processar prévia do arquivo no servidor.";
+      setParseError(msg);
+    } finally {
+      setIsPreviewLoading(false);
+    }
+  };
+
   const processFile = async (file: File) => {
     resetState();
     setSelectedFile(file);
 
     const typeValidation = validateImportFileType(file);
     if (!typeValidation.valid) {
-      setParseError(typeValidation.error || "Formato de arquivo n\u00e3o suportado.");
+      setParseError(typeValidation.error || "Formato de arquivo não suportado.");
       return;
     }
 
-    setIsPreviewLoading(true);
-    const formData = new FormData();
-    formData.append("file", file);
+    await fetchPreview(file, "update", false);
+  };
 
-    try {
-      // Pr\u00e9via real executada diretamente pelo backend de Martin (Dry-run sem grava\u00e7\u00e3o no banco)
-      const { data } = await api.post<ShopeeUploadPreviewResponse>(
-        "/ads/upload/shopee/preview",
-        formData,
-      );
-      if (!data || !data.success) {
-        setParseError("O backend n\u00e3o conseguiu reconhecer o layout da planilha Shopee.");
-      } else {
-        setPreview(data);
-      }
-    } catch (err: unknown) {
-      const axiosErr = err as { response?: { data?: { detail?: string } } };
-      const msg =
-        axiosErr?.response?.data?.detail ||
-        "Falha ao processar pr\u00e9via do arquivo no servidor.";
-      setParseError(msg);
-    } finally {
-      setIsPreviewLoading(false);
-    }
+  const handleResolutionChange = async (
+    nextResolution: ShopeeResolutionMode,
+    nextDistinct: boolean = false,
+  ) => {
+    if (!selectedFile || isPreviewLoading || isUploading) return;
+    await fetchPreview(selectedFile, nextResolution, nextDistinct);
   };
 
   const handleDrop = (e: React.DragEvent<HTMLDivElement>) => {
@@ -207,14 +245,20 @@ export function ShopeeAdsImportDialog({
     formData.append("file", selectedFile);
 
     try {
-      // Pol\u00edtica segura fixa em 'upsert' conforme diretriz de seguran\u00e7a (n\u00e3o expor replace_period sem autoriza\u00e7\u00e3o)
+      const params = new URLSearchParams({
+        resolution,
+        distinct: String(distinctConfirmed),
+        preview_token: preview?.reconciliation?.preview_token || "",
+      });
       const { data } = await api.post<ShopeeUploadConfirmResponse>(
-        "/ads/upload/shopee?replace_policy=upsert",
+        `/ads/upload/shopee?${params.toString()}`,
         formData,
       );
       setUploadResult(data);
       toast.success(
-        `${(data.inserted_count || 0) + (data.updated_count || 0)} registro(s) gravados com sucesso!`,
+        data.no_changes
+          ? "Arquivo conferido: nenhuma alteração necessária."
+          : `${(data.inserted_count || 0) + (data.updated_count || 0)} registro(s) gravados com sucesso!`,
       );
       queryClient.invalidateQueries({ queryKey: ["ads-weekly-grid"] });
       queryClient.invalidateQueries({ queryKey: ["ads-range-grid"] });
@@ -224,12 +268,15 @@ export function ShopeeAdsImportDialog({
         onSuccess();
       }
     } catch (err: unknown) {
-      const axiosErr = err as { response?: { data?: { detail?: string } } };
+      const axiosErr = err as { response?: { status?: number; data?: { detail?: string } } };
       const msg =
         axiosErr?.response?.data?.detail ||
-        "Erro ao confirmar grava\u00e7\u00e3o dos an\u00fancios no servidor.";
+        "Erro ao confirmar gravação dos anúncios no servidor.";
       toast.error(msg);
       setParseError(`Erro do servidor: ${msg}`);
+      if (axiosErr?.response?.status === 409 && selectedFile) {
+        await fetchPreview(selectedFile, resolution, distinctConfirmed);
+      }
     } finally {
       setIsUploading(false);
     }
@@ -239,19 +286,28 @@ export function ShopeeAdsImportDialog({
     if (!preview?.unmapped_products) return;
     const ids = preview.unmapped_products.map((p) => p.shopee_product_id).join("\n");
     navigator.clipboard.writeText(ids);
-    toast.success("IDs dos produtos n\u00e3o mapeados copiados!");
+    toast.success("IDs dos produtos não mapeados copiados!");
   };
 
   const summary = preview?.summary;
+  const reconciliation = preview?.reconciliation ?? null;
   const isGmvMax = summary?.report_type === "GMV_MAX";
   const reportTypeLabel = isGmvMax
     ? "GMV Max da Loja (Campanha)"
-    : "Dados Gerais de An\u00fancios Shopee (Di\u00e1rio)";
+    : "Dados Gerais de Anúncios Shopee (Diário)";
   const hasItems = Boolean(preview?.matches && preview.matches.length > 0);
-  const safety = evaluateImportSafety(summary, hasItems);
+  const safety = evaluateImportSafety(summary, hasItems, reconciliation);
   const beforeAfterUpdates = extractBeforeAfterUpdates(
     summary,
     preview?.before_after_preview,
+    reconciliation,
+  );
+  const showResolutionChoices = Boolean(
+    reconciliation &&
+      (safety.conflictType === "cross_source" ||
+        safety.conflictType === "distinct_confirmation_required" ||
+        safety.conflictType === "same_source_in_merge" ||
+        resolution !== "update"),
   );
 
   return (
@@ -296,10 +352,23 @@ export function ShopeeAdsImportDialog({
                     Importação Gravada com Sucesso
                   </h3>
                   <p className="text-xs text-emerald-700/90 dark:text-emerald-300/90 mt-1">
-                    Foram processados{" "}
-                    <strong>{uploadResult.inserted_count + uploadResult.updated_count}</strong> registros para o período{" "}
-                    <span className="font-mono font-medium">{uploadResult.period}</span> via política{" "}
-                    <strong className="font-mono">upsert</strong> (segura, sem perda de histórico).
+                    {uploadResult.no_changes ? (
+                      <>
+                        Arquivo validado para o período{" "}
+                        <span className="font-mono font-medium">{uploadResult.period}</span> — nenhuma alteração foi necessária.
+                      </>
+                    ) : (
+                      <>
+                        Foram processados{" "}
+                        <strong>{uploadResult.inserted_count + uploadResult.updated_count}</strong> registros para o período{" "}
+                        <span className="font-mono font-medium">{uploadResult.period}</span> via{" "}
+                        <strong>
+                          {RESOLUTION_LABELS[uploadResult.replace_policy as ShopeeResolutionMode] ||
+                            uploadResult.replace_policy}
+                        </strong>
+                        .
+                      </>
+                    )}
                   </p>
                   <p className="text-[11px] text-emerald-600 dark:text-emerald-400 mt-1">
                     Total gasto gravado: {formatCurrency(uploadResult.total_spent)} | GMV registrado: {formatCurrency(uploadResult.total_gmv)}
@@ -486,7 +555,99 @@ export function ShopeeAdsImportDialog({
                   )}
 
                   {/* Resumo de M\u00e9tricas Gerais Detectadas */}
-                  {(summary.ignored_rows_count ?? 0) > 0 && (
+                  {showResolutionChoices && (
+                    <div className="p-3.5 rounded-xl border border-indigo-500/30 bg-indigo-500/5 dark:bg-indigo-500/10 space-y-3 text-xs">
+                      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                        <div>
+                          <p className="font-semibold text-foreground">
+                            Como deseja conciliar estas planilhas nesta data?
+                          </p>
+                          <p className="text-[11px] text-muted-foreground mt-0.5">
+                            {reconciliation?.existing_sources?.length
+                              ? `Origem existente no banco: ${reconciliation.existing_sources.join(", ")}. `
+                              : ""}
+                            Reenvios idênticos nunca são somados duas vezes.
+                          </p>
+                        </div>
+                        {safety.conflictType === "same_source_in_merge" && (
+                          <Button
+                            type="button"
+                            size="xs"
+                            variant="outline"
+                            onClick={() => handleResolutionChange("update", false)}
+                            disabled={isPreviewLoading}
+                            className="shrink-0 text-[11px]"
+                          >
+                            Atualizar esta origem
+                          </Button>
+                        )}
+                      </div>
+
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                        <button
+                          type="button"
+                          onClick={() => handleResolutionChange("merge", distinctConfirmed)}
+                          disabled={isPreviewLoading}
+                          className={cn(
+                            "text-left p-3 rounded-xl border transition-all space-y-1",
+                            resolution === "merge"
+                              ? "border-indigo-500 bg-indigo-500/10 dark:bg-indigo-500/20 shadow-xs"
+                              : "border-zinc-200/80 dark:border-zinc-800/80 bg-card hover:border-indigo-400/60",
+                          )}
+                        >
+                          <div className="font-semibold text-foreground flex items-center justify-between gap-2">
+                            <span>Unificar origens distintas</span>
+                            <Badge variant={resolution === "merge" ? "default" : "outline"} className="text-[10px]">
+                              Juntar relatórios
+                            </Badge>
+                          </div>
+                          <p className="text-[11px] text-muted-foreground leading-relaxed">
+                            Mantém o relatório anterior e soma esta planilha como campanha separada (ex.: GMV Max + Dados Gerais/CPC).
+                          </p>
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => handleResolutionChange("replace", false)}
+                          disabled={isPreviewLoading}
+                          className={cn(
+                            "text-left p-3 rounded-xl border transition-all space-y-1",
+                            resolution === "replace"
+                              ? "border-amber-500 bg-amber-500/10 dark:bg-amber-500/20 shadow-xs"
+                              : "border-zinc-200/80 dark:border-zinc-800/80 bg-card hover:border-amber-400/60",
+                          )}
+                        >
+                          <div className="font-semibold text-foreground flex items-center justify-between gap-2">
+                            <span>Sobrescrever existentes</span>
+                            <Badge variant={resolution === "replace" ? "default" : "outline"} className="text-[10px]">
+                              Substituir dia
+                            </Badge>
+                          </div>
+                          <p className="text-[11px] text-muted-foreground leading-relaxed">
+                            Substitui os dados importados anteriores destes SKUs nesta data mantendo apenas os valores desta planilha.
+                          </p>
+                        </button>
+                      </div>
+
+                      {resolution === "merge" && (
+                        <label className="flex items-start gap-2 pt-1 text-[11px] text-foreground cursor-pointer select-none">
+                          <input
+                            type="checkbox"
+                            checked={distinctConfirmed}
+                            disabled={isPreviewLoading}
+                            onChange={(e) => handleResolutionChange("merge", e.target.checked)}
+                            className="mt-0.5 rounded border-zinc-400 text-indigo-600 focus:ring-indigo-500"
+                          />
+                          <span>
+                            Confirmo que estas duas planilhas são campanhas distintas e não contêm valores sobrepostos.
+                          </span>
+                        </label>
+                      )}
+                    </div>
+                  )}
+
+                  {/* Resumo de M\u00e9tricas Gerais Detectadas */}
+                  {((summary.ignored_rows_count ?? 0) > 0 || safety.noChanges) && (
                     <div role="status" className="card-surface-elevated rounded-xl border border-zinc-200/80 bg-muted/20 p-4 text-sm dark:border-zinc-800/80">
                       <h3 className="font-semibold text-foreground">
                         {safety.noChanges ? "Arquivo reconhecido — sem novos dados" : "Anúncios pausados preservados"}
@@ -747,11 +908,14 @@ export function ShopeeAdsImportDialog({
                               {preview.matches.slice(0, 15).map((m, idx) => {
                                 const isDivergent = Boolean(
                                   m.has_divergent_collision ||
-                                    summary?.divergent_collision_skus?.includes(m.product_sku),
+                                    summary?.divergent_collision_skus?.includes(m.product_sku) ||
+                                    reconciliation?.cross_source_skus?.includes(m.product_sku) ||
+                                    reconciliation?.same_source_skus?.includes(m.product_sku),
                                 );
                                 const isManual = Boolean(
                                   m.has_manual_collision ||
-                                    summary?.manual_collision_skus?.includes(m.product_sku),
+                                    summary?.manual_collision_skus?.includes(m.product_sku) ||
+                                    reconciliation?.manual_or_unproven_skus?.includes(m.product_sku),
                                 );
                                 const isUpdate = Boolean(
                                   m.action === "update" ||
@@ -872,30 +1036,46 @@ export function ShopeeAdsImportDialog({
                   <div className="card-surface-elevated p-3 rounded-xl border border-zinc-200/80 dark:border-zinc-800/80 bg-muted/20 text-[11px] text-muted-foreground space-y-1">
                     <p className="font-semibold text-foreground flex items-center gap-1.5">
                       <Layers className="w-3.5 h-3.5 text-indigo-500" />
-                      Política de Gravação: Upsert Seguro
+                      Política de Gravação: {RESOLUTION_LABELS[resolution]}
                     </p>
                     <p>
                       {safety.noChanges ? (
-                        <>Nenhum registro será alterado. Os resultados já registrados do GMV Max permanecem preservados.</>
-                      ) : beforeAfterUpdates.length > 0 ? (
+                        <>Nenhum registro será alterado. Os resultados já gravados e os grupos 127V/220V permanecem preservados.</>
+                      ) : resolution === "merge" ? (
                         <>
-                          A confirmação atualizará os{" "}
-                          <strong className="text-foreground font-semibold">
-                            {beforeAfterUpdates.length} SKU(s) com dados incrementais
-                          </strong>{" "}
-                          e inserirá novos registros no período{" "}
+                          As duas origens serão somadas como parcelas independentes no período{" "}
                           <span className="font-mono text-foreground font-medium">
                             {formatPeriodDisplay(summary.period_start, summary.period_end)}
                           </span>{" "}
-                          sem apagar registros pré-existentes de outros canais ou produtos.
+                          sem apagar outras origens e preservando grupos de voltagem 127V/220V.
+                        </>
+                      ) : resolution === "replace" ? (
+                        <>
+                          Os registros importados anteriores dos SKUs deste lote no dia{" "}
+                          <span className="font-mono text-foreground font-medium">
+                            {formatPeriodDisplay(summary.period_start, summary.period_end)}
+                          </span>{" "}
+                          serão substituídos por esta planilha (lançamentos manuais continuam protegidos).
+                        </>
+                      ) : beforeAfterUpdates.length > 0 ? (
+                        <>
+                          A confirmação atualizará somente esta origem para{" "}
+                          <strong className="text-foreground font-semibold">
+                            {beforeAfterUpdates.length} SKU(s)
+                          </strong>{" "}
+                          no período{" "}
+                          <span className="font-mono text-foreground font-medium">
+                            {formatPeriodDisplay(summary.period_start, summary.period_end)}
+                          </span>{" "}
+                          preservando quaisquer outras origens já unificadas e os grupos 127V/220V.
                         </>
                       ) : (
                         <>
-                          A confirmação atualizará ou inserirá os gastos no período{" "}
+                          A confirmação gravará os gastos desta origem no período{" "}
                           <span className="font-mono text-foreground font-medium">
                             {formatPeriodDisplay(summary.period_start, summary.period_end)}
                           </span>{" "}
-                          sem apagar registros pré-existentes de outros canais ou produtos.
+                          sem duplicar reenvios e preservando grupos 127V/220V.
                         </>
                       )}
                     </p>
@@ -955,7 +1135,12 @@ export function ShopeeAdsImportDialog({
                 ) : beforeAfterUpdates.length > 0 ? (
                   <>
                     <Check className="w-3.5 h-3.5" />
-                    Confirmar Atualização ({beforeAfterUpdates.length} SKU{beforeAfterUpdates.length > 1 ? "s" : ""})
+                    {resolution === "merge"
+                      ? "Confirmar Unificação"
+                      : resolution === "replace"
+                        ? "Confirmar Substituição"
+                        : "Confirmar Atualização"}{" "}
+                    ({beforeAfterUpdates.length} SKU{beforeAfterUpdates.length > 1 ? "s" : ""})
                   </>
                 ) : (
                   <>

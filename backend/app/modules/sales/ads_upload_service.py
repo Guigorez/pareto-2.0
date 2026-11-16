@@ -585,7 +585,7 @@ class AdsUploadService:
                 AdsProductGroupItem.product_sku.in_(skus),
             ).all()
             camp_group_ids: Set[int] = set()
-            if channel == "TIKTOK" and items:
+            if items:
                 group_ids = {item.group_id for item in items}
                 camp_group_ids = {
                     g.id
@@ -1565,7 +1565,8 @@ class AdsUploadService:
         session: Session,
         company_id: int,
         content: bytes,
-        filename: str = ""
+        filename: str = "",
+        include_zero_rows: bool = False,
     ) -> Dict[str, Any]:
         """
         Análise técnica e conciliação de sobreposição dos dados sem alteração em banco.
@@ -1625,7 +1626,7 @@ class AdsUploadService:
             else:
                 # Linha de item individual
                 # Ignora linhas totalmente zeradas
-                if (
+                if not include_zero_rows and (
                     metrics["spent"] == 0
                     and metrics["revenue"] == 0
                     and metrics["orders"] == 0

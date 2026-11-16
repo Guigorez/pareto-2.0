@@ -513,4 +513,100 @@ describe("Shopee Ads Import Safety, Divergent Collisions and Accessibility", () 
       expect(updates[0].product_sku).toBe("SKU-UPDATE-01");
     });
   });
+
+  describe("Reconciliation ledger (Atualizar vs Unificar vs Sobrescrever)", () => {
+    const baseSummary: ShopeeUploadSummary = {
+      filename: "dados_gerais.csv",
+      format: "csv",
+      report_type: "DADOS_GERAIS",
+      period_start: "2026-11-15",
+      period_end: "2026-11-15",
+      is_multi_day: false,
+      date_valid: true,
+      date_error: null,
+      can_import: false,
+      no_changes: false,
+      matched_rows_count: 1,
+      unmapped_rows_count: 0,
+      ignored_rows_count: 0,
+    };
+
+    it("sinaliza conflito cross_source mantendo bloqueio até escolha explícita de unificar ou sobrescrever", () => {
+      const evalRes = evaluateImportSafety(baseSummary, true, {
+        resolution: "update",
+        preview_token: "tok-1",
+        errors: ["O arquivo traz outra origem para 5000. Se forem campanhas distintas, escolha Unificar."],
+        requires_distinct_confirmation: false,
+        conflict_type: "cross_source",
+        cross_source_skus: ["5000"],
+        existing_sources: ["GMV Max da Loja"],
+        duplicate: false,
+        rows: [
+          {
+            product_sku: "5000",
+            before: { spent: 22.25, revenue: 455.6, impressions: 100, clicks: 10, orders: 1 },
+            after: { spent: 52.25, revenue: 910.5, impressions: 200, clicks: 20, orders: 2 },
+            incoming: { spent: 30, revenue: 454.9, impressions: 100, clicks: 10, orders: 1 },
+          },
+        ],
+        sources: ["Anúncios individuais Shopee"],
+      });
+
+      expect(evalRes.isSafe).toBe(false);
+      expect(evalRes.conflictType).toBe("cross_source");
+      expect(evalRes.divergentSkus).toEqual(["5000"]);
+      expect(evalRes.guidance).toContain("GMV Max da Loja");
+      expect(evalRes.beforeAfterPreview).toHaveLength(1);
+      expect(evalRes.beforeAfterPreview[0].diff?.spent).toBe(30);
+    });
+
+    it("marca reenvio idêntico como sem novos dados sem duplicar", () => {
+      const evalRes = evaluateImportSafety(
+        { ...baseSummary, no_changes: true, can_import: false },
+        true,
+        {
+          resolution: "update",
+          preview_token: "tok-dup",
+          errors: [],
+          requires_distinct_confirmation: false,
+          conflict_type: "none",
+          duplicate: true,
+          rows: [],
+          sources: ["GMV Max da Loja"],
+        },
+      );
+
+      expect(evalRes.isSafe).toBe(false);
+      expect(evalRes.noChanges).toBe(true);
+      expect(evalRes.guidance).toContain("não duplicam");
+    });
+
+    it("libera unificação quando há confirmação distinta e sem erros", () => {
+      const evalRes = evaluateImportSafety(
+        { ...baseSummary, can_import: true },
+        true,
+        {
+          resolution: "merge",
+          preview_token: "tok-merge",
+          errors: [],
+          requires_distinct_confirmation: true,
+          conflict_type: "none",
+          duplicate: false,
+          rows: [
+            {
+              product_sku: "5000",
+              before: { spent: 100, revenue: 1000, impressions: 100, clicks: 10, orders: 2 },
+              after: { spent: 130, revenue: 1454.9, impressions: 200, clicks: 20, orders: 3 },
+              incoming: { spent: 30, revenue: 454.9, impressions: 100, clicks: 10, orders: 1 },
+            },
+          ],
+          sources: ["Anúncios individuais Shopee"],
+        },
+      );
+
+      expect(evalRes.isSafe).toBe(true);
+      expect(evalRes.hasUpdates).toBe(true);
+      expect(evalRes.updatedSkus).toEqual(["5000"]);
+    });
+  });
 });
