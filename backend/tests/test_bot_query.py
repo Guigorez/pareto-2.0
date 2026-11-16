@@ -185,6 +185,82 @@ async def test_query_distinguishes_empty_zero_denominator_unlinked_and_truncatio
     assert truncated["inventory"]["truncated"] is True
 
 
+@pytest.mark.asyncio
+async def test_query_trims_padded_erp_skus_consolidates_voltages_and_separates_pareto_vs_platform_acos():
+    from app.modules.sales.models import AdsProductGroup, AdsProductGroupItem
+
+    engine = create_async_engine("sqlite+aiosqlite:///:memory:")
+    statements = []
+
+    @event.listens_for(engine.sync_engine, "before_cursor_execute")
+    def capture_sql(conn, cursor, statement, parameters, context, executemany):
+        statements.append(statement.lstrip().split(None, 1)[0].upper())
+
+    tables = [
+        Inventory.__table__,
+        Sale.__table__,
+        MarketplaceSalesUpload.__table__,
+        SaleItem.__table__,
+        AdSpend.__table__,
+        AdsProductGroup.__table__,
+        AdsProductGroupItem.__table__,
+    ]
+    async with engine.begin() as conn:
+        for table in tables:
+            await conn.run_sync(table.create)
+
+    sessions = async_sessionmaker(engine, expire_on_commit=False)
+    async with sessions() as db:
+        db.add_all([
+            AdsProductGroup(id=1, company_id=1, code="AF_12L", name="Air Fryer 12L", channel="SHOPEE"),
+            AdsProductGroupItem(company_id=1, group_id=1, product_sku="5000", is_primary=True),
+            AdsProductGroupItem(company_id=1, group_id=1, product_sku="5001"),
+            Inventory(id=1, company_id=1, material_id=416, product_name="AF 127V", sku="5000     ", quantity=17, reserved=0),
+            Inventory(id=2, company_id=1, material_id=417, product_name="AF 220V", sku="5001     ", quantity=131, reserved=0),
+            Sale(id=1, company_id=1, erp_order_id=1, issue_date=date(2026, 11, 13), total_value=454.9, channel="SHOPEE", status="PAID"),
+            Sale(id=2, company_id=1, erp_order_id=2, issue_date=date(2026, 11, 13), total_value=454.9, channel="SHOPEE", status="PAID"),
+            SaleItem(id=1, sale_id=1, company_id=1, code="416", quantity=1, price=454.9),
+            SaleItem(id=2, sale_id=2, company_id=1, code="417", quantity=1, price=454.9),
+            AdSpend(
+                id=1,
+                company_id=1,
+                ads_group_id=1,
+                product_sku="5000",
+                channel="SHOPEE",
+                marketplace="SHOPEE",
+                spend_date=date(2026, 11, 13),
+                spent=74.25,
+                revenue=1364.7,
+                orders_with_ads=1,
+            ),
+        ])
+        await db.commit()
+        statements.clear()
+        result = await query_company(
+            db,
+            company_id=1,
+            start_date=date(2026, 11, 13),
+            end_date=date(2026, 11, 13),
+            channel="Shopee",
+            sku="5000",
+        )
+    await engine.dispose()
+
+    assert set(statements) == {"SELECT"}
+    assert result["sales"]["sku_link_status"] == "linked"
+    assert result["sales"]["revenue"] == pytest.approx(909.8)
+    assert result["sales"]["sku_item_revenue"] == pytest.approx(909.8)
+    assert result["sales"]["valid_order_count"] == 2
+    assert result["sales"]["tacos_percent"] == pytest.approx(8.16)
+    # 1 of 2 ERP orders via Ads -> pareto_attributed_revenue = 454.90, ACOS = 16.32%;
+    # raw platform GMV remains explicitly separated (1364.70, 5.44%).
+    assert result["ads"]["pareto_attributed_revenue"] == pytest.approx(454.9)
+    assert result["ads"]["pareto_acos_percent"] == pytest.approx(16.32)
+    assert result["ads"]["platform_attributed_revenue"] == pytest.approx(1364.7)
+    assert result["ads"]["platform_acos_percent"] == pytest.approx(5.44)
+    assert [row["sku"] for row in result["inventory"]["rows"]] == ["5000", "5001"]
+
+
 def test_api_base_url_accepts_secure_and_loopback_destinations():
     from app.modules.bot_query.mcp_server import MCPConfig
 
