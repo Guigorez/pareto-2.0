@@ -364,6 +364,20 @@ async def query_company(
                 )
             )
         ).all()
+        tracked_sale_ids = sorted({sid for sid, _, _, _ in tracked_items})
+        sale_items_raw_sum: dict[int, float] = {}
+        if tracked_sale_ids:
+            sum_rows = (
+                await db.execute(
+                    select(SaleItem.sale_id, func.sum(SaleItem.quantity * SaleItem.price))
+                    .where(
+                        SaleItem.company_id == company_id,
+                        SaleItem.sale_id.in_(tracked_sale_ids),
+                    )
+                    .group_by(SaleItem.sale_id)
+                )
+            ).all()
+            sale_items_raw_sum = {int(sid): float(s_sum or 0.0) for sid, s_sum in sum_rows}
         valid_sku_orders: dict[tuple, set[int]] = defaultdict(set)
         valid_sku_revenue: dict[tuple, float] = defaultdict(float)
         for sid, code_str, qty, price in tracked_items:
@@ -375,8 +389,11 @@ async def query_company(
                 continue
             s_mkt = AdsService._normalize_marketplace(s_obj.channel) or "GLOBAL"
             s_dt = AdsService._normalize_sale_date(s_obj.issue_date)
+            raw_rev = float(qty or 0.0) * float(price or 0.0)
             valid_sku_orders[(sku_match, s_mkt, s_dt)].add(sid)
-            valid_sku_revenue[(sku_match, s_mkt, s_dt)] += float(qty or 0.0) * float(price or 0.0)
+            valid_sku_revenue[(sku_match, s_mkt, s_dt)] += AdsService._allocate_sale_item_revenue(
+                s_obj, raw_rev, sale_items_raw_sum.get(int(sid), 0.0)
+            )
 
         for (members, row_mkt), ads_orders_by_date in spend_groups.items():
             sale_dates = {
@@ -1802,9 +1819,9 @@ def _summarize_marketing_grid(
 
 
 _MARKETING_METRICS_BASIS = {
-    "acos": "spend / pareto_ads_revenue * 100 (ERP-anchored revenue for ad-attributed orders; matches /marketing UI)",
+    "acos": "spend / pareto_ads_revenue * 100 (ERP order total_value including freight allocated proportionally across items for ad-attributed orders; matches /marketing UI)",
     "platform_acos": "spend / platform_ads_revenue * 100 (GMV/revenue reported by the ad platform)",
-    "tacos": "spend / total_sales_revenue * 100 (total valid ERP sales revenue for the scope)",
+    "tacos": "spend / total_sales_revenue * 100 (ERP order total_value including freight allocated proportionally across items for the scope; matches pareto_query channel totals)",
     "orders_with_ads": "Alias for platform_orders_with_ads: ad-attributed conversions reported by marketplace Ads spreadsheets/APIs",
     "total_orders": "Alias for erp_orders_count: distinct valid ERP orders in Sale for the filtered SKU(s)/channel; platform conversions can exceed ERP day orders due to attribution windows or multi-item carts",
 }

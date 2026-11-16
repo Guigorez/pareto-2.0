@@ -586,6 +586,13 @@ class AdsService:
         return dict(lookup)
 
     @staticmethod
+    def _allocate_sale_item_revenue(sale: Sale, item_raw: float, sale_items_raw_sum: float) -> float:
+        """Allocate ERP order total_value (including buyer-paid freight) across items, matching AnalyticsService."""
+        if sale_items_raw_sum > 0 and float(sale.total_value or 0.0) > 0.0:
+            return AnalyticsService._allocate_order_revenue(sale, item_raw / sale_items_raw_sum)
+        return item_raw
+
+    @staticmethod
     def get_dashboard(
         session: Session, company_id: int, start_date: date, end_date: date
     ) -> AdsDashboardKPIs:
@@ -644,19 +651,24 @@ class AdsService:
         for sale in sales:
             is_valid = is_sale_status_valid(sale.status)
             items = AnalyticsService._parse_sale_items(sale)
+            raw_item_vals = [
+                float(i.get("total") or 0) or (float(i.get("price") or 0) * float(i.get("quantity") or 0))
+                for i in items
+            ]
+            sale_total_val = sum(raw_item_vals)
 
             if tracked_member_skus and is_valid:
                 sale_mkt = AdsService._normalize_marketplace(sale.channel) or "GLOBAL"
                 sale_date = AdsService._normalize_sale_date(sale.issue_date)
-                for item in items:
+                for item, raw_val in zip(items, raw_item_vals):
                     code = str(item.get("code") or "").strip()
-                    qty = float(item.get("quantity") or 0)
-                    total_val = float(item.get("total") or 0) or (float(item.get("price") or 0) * qty)
                     sku_match = code if code in tracked_member_skus else mat_id_to_sku.get(code)
                     if sku_match:
                         k = (sku_match, sale_mkt, sale_date)
                         valid_sku_orders[k].add(sale.id)
-                        valid_sku_revenue[k] += total_val
+                        valid_sku_revenue[k] += AdsService._allocate_sale_item_revenue(
+                            sale, raw_val, sale_total_val
+                        )
 
             if not is_valid:
                 continue
@@ -667,9 +679,10 @@ class AdsService:
             comm_rate = float(configs.get(f"marketplace_{channel_name}_commission", configs.get("commission_percent", 0.0))) / 100.0
             freight_rate = float(configs.get(f"marketplace_{channel_name}_freight", configs.get("freight_percent", 0.0))) / 100.0
 
-            sale_total_val = sum(float(i.get("total") or 0) or (float(i.get("price") or 0) * float(i.get("quantity") or 0)) for i in items)
-            for item in items:
-                total_val = float(item.get("total") or 0) or (float(item.get("price") or 0) * float(item.get("quantity") or 0))
+            if not items:
+                total_revenue += float(sale.total_value or 0.0)
+            for item, raw_val in zip(items, raw_item_vals):
+                total_val = AdsService._allocate_sale_item_revenue(sale, raw_val, sale_total_val)
                 qty = float(item.get("quantity") or 0)
                 code = str(item.get("code") or "").strip()
 
@@ -678,7 +691,7 @@ class AdsService:
                 
                 order_fixed = float(configs.get("logistics_fixed_per_order", 0.0))
                 item_fixed = float(configs.get("logistics_fixed_per_item", 0.0))
-                revenue_ratio = (total_val / sale_total_val) if sale_total_val > 0 else 0
+                revenue_ratio = (raw_val / sale_total_val) if sale_total_val > 0 else 0
                 logistics_cost = (order_fixed * revenue_ratio) + (item_fixed * qty)
 
                 deductions_no_ads = (total_val * comm_rate) + \
@@ -822,18 +835,22 @@ class AdsService:
             freight_rate = float(configs.get(f"marketplace_{channel_name}_freight", configs.get("freight_percent", 0.0))) / 100.0
 
             items = AnalyticsService._parse_sale_items(sale)
-            sale_total_val = sum(float(i.get("total") or 0) or (float(i.get("price") or 0) * float(i.get("quantity") or 0)) for i in items)
-            for item in items:
+            raw_item_vals = [
+                float(i.get("total") or 0) or (float(i.get("price") or 0) * float(i.get("quantity") or 0))
+                for i in items
+            ]
+            sale_total_val = sum(raw_item_vals)
+            for item, raw_val in zip(items, raw_item_vals):
                 code = str(item.get("code") or "").strip()
                 name = (item.get("name") or "").strip()
-                total_val = float(item.get("total") or 0) or (float(item.get("price") or 0) * float(item.get("quantity") or 0))
+                total_val = AdsService._allocate_sale_item_revenue(sale, raw_val, sale_total_val)
                 qty = float(item.get("quantity") or 0)
 
                 cost_price = inv_costs.get(code, float(item.get("cost_price") or item.get("cost") or 0))
                 
                 order_fixed = float(configs.get("logistics_fixed_per_order", 0.0))
                 item_fixed = float(configs.get("logistics_fixed_per_item", 0.0))
-                revenue_ratio = (total_val / sale_total_val) if sale_total_val > 0 else 0
+                revenue_ratio = (raw_val / sale_total_val) if sale_total_val > 0 else 0
                 logistics_cost = (order_fixed * revenue_ratio) + (item_fixed * qty)
 
                 deductions = (total_val * comm_rate) + (total_val * freight_rate) + \
@@ -1052,8 +1069,14 @@ class AdsService:
 
                 sale_marketplace = AdsService._normalize_marketplace(sale.channel) or "GLOBAL"
                 items = AnalyticsService._parse_sale_items(sale)
+                raw_item_vals = [
+                    float(it.get("total") or 0)
+                    or (float(it.get("price") or 0) * (float(it.get("quantity") or 0) or 1.0))
+                    for it in items
+                ]
+                sale_items_raw_sum = sum(raw_item_vals)
                 skus_in_sale = set()
-                for item in items:
+                for item, raw_item_total in zip(items, raw_item_vals):
                     raw_code = item.get("code")
                     if raw_code is None:
                         continue
@@ -1067,8 +1090,8 @@ class AdsService:
                     if sku_match:
                         skus_in_sale.add(sku_match)
                         qty = float(item.get("quantity") or 0) or 1.0
-                        item_total = float(item.get("total") or 0) or (
-                            float(item.get("price") or 0) * qty
+                        item_total = AdsService._allocate_sale_item_revenue(
+                            sale, raw_item_total, sale_items_raw_sum
                         )
                         if is_valid:
                             real_items_map[(sku_match, sale_marketplace)][actual_date] += int(qty)

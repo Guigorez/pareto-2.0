@@ -1910,13 +1910,13 @@ async def test_marketing_mcp_tools_isolation_scope_and_audit(monkeypatch, tmp_pa
                 product_sku="5001",
                 display_name="Air Fryer 12L 220V",
             ),
-            # Padded ERP code "5000   " + "5001" for AnimoShop
+            # Padded ERP code "5000   " + "5001" for AnimoShop with R$ 50.00 freight (905.49 items + 50.00 = 955.49)
             Sale(
                 id=1,
                 company_id=1,
                 erp_order_id=101,
                 issue_date=date(2026, 11, 13),
-                total_value=905.49,
+                total_value=955.49,
                 channel="SHOPEE",
                 status="PAID",
                 items=json.dumps([
@@ -2090,17 +2090,27 @@ async def test_marketing_mcp_tools_isolation_scope_and_audit(monkeypatch, tmp_pa
                         assert "period_totals" in dash.structured_content, dash.structured_content
                         period_totals = dash.structured_content["period_totals"]
                         assert period_totals["spend"] == pytest.approx(74.25)
-                        assert period_totals["pareto_ads_revenue"] == pytest.approx(905.49)
+                        assert period_totals["pareto_ads_revenue"] == pytest.approx(955.49)
+                        assert period_totals["total_sales_revenue"] == pytest.approx(955.49)
                         assert period_totals["platform_ads_revenue"] == pytest.approx(1364.70)
-                        assert period_totals["acos"] == pytest.approx(8.2, abs=0.05)
+                        assert period_totals["acos"] == pytest.approx(7.8, abs=0.05)
                         assert period_totals["platform_orders_with_ads"] == period_totals["orders_with_ads"] == 1
                         assert period_totals["erp_orders_count"] == period_totals["total_orders"] == 1
                         assert dash.structured_content["dashboard_kpis"]["scope"] == "filtered"
                         assert dash.structured_content["dashboard_kpis"]["total_spent"] == pytest.approx(74.25)
-                        assert dash.structured_content["dashboard_kpis"]["acos"] == pytest.approx(8.2, abs=0.05)
+                        assert dash.structured_content["dashboard_kpis"]["acos"] == pytest.approx(7.8, abs=0.05)
                         assert dash.structured_content["company_dashboard_kpis"]["scope"] == "company"
                         assert dash.structured_content["company_dashboard_kpis"]["total_spent"] == pytest.approx(124.25)
+                        assert dash.structured_content["company_dashboard_kpis"]["total_sales_revenue"] == pytest.approx(1455.49)
                         assert "orders_with_ads" in dash.structured_content["metrics_basis"]
+
+                        # Channel-level pareto_query and /marketing agree on freight-inclusive ERP revenue
+                        pq_shopee = await client.call_tool(
+                            "pareto_query",
+                            {"start_date": "2026-11-13", "end_date": "2026-11-13", "channel": "Shopee"},
+                        )
+                        assert pq_shopee.structured_content["sales"]["revenue"] == pytest.approx(955.49)
+                        assert pq_shopee.structured_content["ads"]["pareto_attributed_revenue"] == pytest.approx(955.49)
 
             # 2. Read+Write OAuth token manages groups, upserts daily spend, reprocesses snapshots, enforces import_managed guard, and audits
             async with httpx.AsyncClient(
@@ -2171,7 +2181,8 @@ async def test_marketing_mcp_tools_isolation_scope_and_audit(monkeypatch, tmp_pa
                             },
                         )
                         assert grid.structured_content["totals"]["spend"] == pytest.approx(134.25)
-                        assert grid.structured_content["totals"]["pareto_ads_revenue"] == pytest.approx(905.49)
+                        assert grid.structured_content["totals"]["pareto_ads_revenue"] == pytest.approx(955.49)
+                        assert grid.structured_content["totals"]["total_sales_revenue"] == pytest.approx(955.49)
                         assert grid.structured_content["totals"]["platform_ads_revenue"] == pytest.approx(2364.70)
 
                         reprocessed = await client.call_tool(
