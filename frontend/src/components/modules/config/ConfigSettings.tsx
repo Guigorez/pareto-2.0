@@ -241,13 +241,13 @@ export function ConfigSettings() {
   }
 
   const configKeys = [
-    { key: 'commission_percent', label: 'Comissão Global (%)' },
-    { key: 'freight_percent', label: 'Frete Global (%)' },
-    { key: 'logistics_fixed_per_order', label: 'Logística Fixo/Pedido (R$)' },
-    { key: 'logistics_fixed_per_item', label: 'Logística Var/Item (R$)' },
-    { key: 'tax_percent', label: 'Imposto Global (%)' },
-    { key: 'ads_percent', label: 'ADS Global (%)' },
-  ]
+    { key: 'commission_percent', label: 'Comissão Global (%)', unit: 'percent', placeholder: '18.0' },
+    { key: 'freight_percent', label: 'Frete Global (%)', unit: 'percent', placeholder: '8.0' },
+    { key: 'logistics_fixed_per_order', label: 'Logística Fixo/Pedido (R$)', unit: 'currency', placeholder: '2.56' },
+    { key: 'logistics_fixed_per_item', label: 'Logística Var/Item (R$)', unit: 'currency', placeholder: '1.60' },
+    { key: 'tax_percent', label: 'Imposto Global (%)', unit: 'percent', placeholder: '10.0' },
+    { key: 'ads_percent', label: 'ADS Global (%)', unit: 'percent', placeholder: '5.0' },
+  ] as const
 
   const isAutoCalculate = localConfigs['auto_calculate_global_rates'] === 'true'
 
@@ -291,25 +291,36 @@ export function ConfigSettings() {
           )}
           {configKeys.map((item) => {
             const isAutoControlled = isAutoCalculate && (item.key === 'commission_percent' || item.key === 'freight_percent')
+            const isCurrency = item.unit === 'currency'
             return (
               <div key={item.key} className="space-y-1.5">
                 <div className="flex items-center justify-between">
                   <Label htmlFor={item.key} className={cn("text-xs font-medium", isAutoControlled ? "text-muted-foreground" : "text-foreground")}>{item.label}</Label>
                   <div className="flex items-center gap-2">
                     <div className="relative">
+                      {isCurrency && (
+                        <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-xs font-mono text-muted-foreground pointer-events-none">
+                          R$
+                        </span>
+                      )}
                       <Input
                         id={item.key}
                         type="number"
                         step="0.01"
-                        placeholder="10.0"
-                        className="w-28 h-8 text-right font-mono text-xs tabular-nums pr-6"
+                        placeholder={item.placeholder}
+                        className={cn(
+                          "w-28 h-8 text-right font-mono text-xs tabular-nums",
+                          isCurrency ? "pl-8" : "pr-6"
+                        )}
                         value={localConfigs[item.key] || ''}
                         onChange={(e) => handleChange(item.key, e.target.value)}
                         disabled={isAutoControlled}
                       />
-                      <span className="absolute right-2 top-1/2 -translate-y-1/2 text-xs font-mono text-muted-foreground pointer-events-none">
-                        %
-                      </span>
+                      {!isCurrency && (
+                        <span className="absolute right-2 top-1/2 -translate-y-1/2 text-xs font-mono text-muted-foreground pointer-events-none">
+                          %
+                        </span>
+                      )}
                     </div>
                     <Button
                       size="sm"
