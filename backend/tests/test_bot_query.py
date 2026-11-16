@@ -469,6 +469,14 @@ async def test_uvicorn_stdio_mcp_integration_uses_real_auth_and_capabilities(tmp
                     "pareto_luneta_logs_list",
                     "pareto_luneta_goal_save",
                     "pareto_luneta_log_create",
+                    "pareto_marketing_dashboard_get",
+                    "pareto_marketing_grid_get",
+                    "pareto_marketing_groups_list",
+                    "pareto_marketing_guidance_get",
+                    "pareto_marketing_spend_upsert",
+                    "pareto_marketing_spend_delete",
+                    "pareto_marketing_group_manage",
+                    "pareto_marketing_reprocess",
                 ]
                 result = await client.call_tool("pareto_query", {"start_date": "2026-01-01", "end_date": "2026-01-31"})
                 assert result.structured_content == expected
@@ -542,6 +550,14 @@ async def test_uvicorn_stdio_mcp_integration_uses_real_auth_and_capabilities(tmp
                             "pareto_luneta_logs_list",
                             "pareto_luneta_goal_save",
                             "pareto_luneta_log_create",
+                            "pareto_marketing_dashboard_get",
+                            "pareto_marketing_grid_get",
+                            "pareto_marketing_groups_list",
+                            "pareto_marketing_guidance_get",
+                            "pareto_marketing_spend_upsert",
+                            "pareto_marketing_spend_delete",
+                            "pareto_marketing_group_manage",
+                            "pareto_marketing_reprocess",
                         ]
                         result = await client.call_tool("pareto_query", {
                             "start_date": "2026-01-01", "end_date": "2026-01-31",
@@ -1737,6 +1753,476 @@ async def test_luneta_mcp_tools_isolation_scope_and_audit(tmp_path, monkeypatch)
         await engine.dispose()
         auth_middleware._user_auth_cache.clear()
         auth_middleware._company_auth_cache.clear()
+
+
+@pytest.mark.asyncio
+async def test_marketing_mcp_tools_isolation_scope_and_audit(monkeypatch, tmp_path):
+    from contextlib import AsyncExitStack, asynccontextmanager
+    import json
+    import time
+    from types import SimpleNamespace
+
+    from cryptography.hazmat.primitives.asymmetric import rsa
+    from fastapi import FastAPI
+    import httpx
+    import jwt
+    from mcp import ClientSession
+    from mcp.client.streamable_http import streamable_http_client
+    from sqlalchemy import select
+
+    import app.core.auth_middleware as auth_middleware
+    import app.core.database as database
+    from app.core.company import Company, UserCompany
+    from app.main import configure_integrated_mcp
+    from app.modules.audit.models import AuditEvent
+    from app.modules.auth.models import Team, TeamCompany, TeamMember
+    from app.modules.bot_query.router import router as bot_query_router
+    from app.modules.config.models import AppConfig
+    from app.modules.inventory.models import Inventory, ProductProfile
+    from app.modules.organization.models import (
+        AccessCapability,
+        AccessRole,
+        AccessRoleCapability,
+        CoverageAssignment,
+        CoveragePlan,
+        OperationalResponsibility,
+        OrganizationTeamMembership,
+        ResponsibilityCapability,
+        UserAccessRoleAssignment,
+        UserResponsibilityAssignment,
+    )
+    from app.modules.purchase.models import ImportOperation, PurchaseItem, PurchaseOrder
+    from app.modules.sales.models import (
+        AdSpend,
+        AdsAllocationAudit,
+        AdsDailySnapshot,
+        AdsPlan,
+        AdsProductGroup,
+        AdsProductGroupItem,
+        AdsSafetyProfile,
+        GoalProduct,
+        Sale,
+        SaleItem,
+        SmartGoal,
+    )
+    from app.modules.workflow.models import DecisionInvalidation, OperationalCase
+
+    db_path = tmp_path / "synthetic-marketing.sqlite3"
+    engine = create_async_engine(f"sqlite+aiosqlite:///{db_path.as_posix()}")
+    sessions = async_sessionmaker(engine, expire_on_commit=False)
+    monkeypatch.setattr(database, "async_session_factory", sessions)
+    monkeypatch.setattr(auth_middleware, "SessionLocal", sessions)
+    monkeypatch.setattr(auth_middleware.settings, "ENV", "test")
+
+    signing_key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+    monkeypatch.setattr(
+        auth_middleware,
+        "_get_signing_key_resilient",
+        lambda _token: SimpleNamespace(key=signing_key.public_key()),
+    )
+    auth_middleware._user_auth_cache.clear()
+    auth_middleware._company_auth_cache.clear()
+
+    tables = [
+        Company,
+        UserCompany,
+        Team,
+        TeamCompany,
+        TeamMember,
+        AccessCapability,
+        AccessRole,
+        AccessRoleCapability,
+        UserAccessRoleAssignment,
+        CoverageAssignment,
+        CoveragePlan,
+        OperationalResponsibility,
+        OrganizationTeamMembership,
+        ResponsibilityCapability,
+        UserResponsibilityAssignment,
+        AuditEvent,
+        AppConfig,
+        Inventory,
+        ProductProfile,
+        Sale,
+        SaleItem,
+        AdSpend,
+        AdsProductGroup,
+        AdsProductGroupItem,
+        AdsPlan,
+        AdsDailySnapshot,
+        AdsAllocationAudit,
+        AdsSafetyProfile,
+        SmartGoal,
+        GoalProduct,
+        PurchaseOrder,
+        PurchaseItem,
+        ImportOperation,
+        OperationalCase,
+        DecisionInvalidation,
+    ]
+    async with engine.begin() as conn:
+        for model in tables:
+            await conn.run_sync(lambda sync, table=model.__table__: table.create(sync, checkfirst=True))
+        await conn.execute(
+            text('CREATE TABLE "user" (id TEXT PRIMARY KEY, name TEXT, nickname TEXT, image TEXT, email TEXT)')
+        )
+        await conn.execute(
+            text('CREATE TABLE "account" ("accountId" TEXT, "providerId" TEXT, "userId" TEXT)')
+        )
+        await conn.execute(
+            text(
+                'INSERT INTO "user" VALUES '
+                '(\'user-animo\',\'Animo User\',NULL,NULL,\'animo@example.test\'),'
+                '(\'user-novoon\',\'Novoon User\',NULL,NULL,\'novoon@example.test\')'
+            )
+        )
+        await conn.execute(
+            text(
+                'INSERT INTO "account" VALUES '
+                '(\'clerk-animo\',\'clerk\',\'user-animo\'),'
+                '(\'clerk-novoon\',\'clerk\',\'user-novoon\')'
+            )
+        )
+
+    origin = "https://pareto.marketing.test"
+    mcp_url = f"{origin}/mcp"
+    client_id = "openbot-marketing-client"
+    monkeypatch.setenv("PARETO_MCP_HTTP_ENABLED", "true")
+    monkeypatch.setenv("PARETO_MCP_HTTP_RESOURCE_URL", mcp_url)
+    monkeypatch.setenv("PARETO_MCP_OAUTH_CLIENT_ID", client_id)
+
+    async with sessions() as db:
+        db.add_all([
+            Company(id=1, name="AnimoShop", slug="animoshop", schema_name="public", erp_server="local", erp_database="db", erp_user="u", erp_password="p", is_active=True),
+            Company(id=2, name="Novoon", slug="novoon", schema_name="public", erp_server="local", erp_database="db", erp_user="u", erp_password="p", is_active=True),
+            UserCompany(user_id="user-animo", company_id=1, role="admin", is_default=True),
+            UserCompany(user_id="user-novoon", company_id=2, role="admin", is_default=True),
+            Inventory(id=1, company_id=1, material_id=5000, product_name="Air Fryer 12L 127V", sku="5000", quantity=80, reserved=0, cost_price=150.0),
+            Inventory(id=2, company_id=1, material_id=5001, product_name="Air Fryer 12L 220V", sku="5001", quantity=40, reserved=0, cost_price=150.0),
+            Inventory(id=3, company_id=2, material_id=9000, product_name="Produto Novoon", sku="9000", quantity=10, reserved=0, cost_price=100.0),
+            ProductProfile(
+                company_id=1,
+                product_sku="5000",
+                display_name="Air Fryer 12L 127V",
+            ),
+            ProductProfile(
+                company_id=1,
+                product_sku="5001",
+                display_name="Air Fryer 12L 220V",
+            ),
+            # Padded ERP code "5000   " + "5001" for AnimoShop
+            Sale(
+                id=1,
+                company_id=1,
+                erp_order_id=101,
+                issue_date=date(2026, 11, 13),
+                total_value=905.49,
+                channel="SHOPEE",
+                status="PAID",
+                items=json.dumps([
+                    {"code": "5000   ", "name": "Air Fryer 12L 127V", "quantity": 2, "price": 300.0},
+                    {"code": "5001", "name": "Air Fryer 12L 220V", "quantity": 1, "price": 305.49},
+                ]),
+            ),
+            SaleItem(id=1, sale_id=1, company_id=1, code="5000   ", name="Air Fryer 12L 127V", quantity=2, price=300.0, cost=150.0),
+            SaleItem(id=2, sale_id=1, company_id=1, code="5001", name="Air Fryer 12L 220V", quantity=1, price=305.49, cost=150.0),
+            # Other channel revenue on the same day so TACOS differs from channel ACOS
+            Sale(
+                id=2,
+                company_id=1,
+                erp_order_id=102,
+                issue_date=date(2026, 11, 13),
+                total_value=500.00,
+                channel="MERCADO LIVRE",
+                status="PAID",
+                items=json.dumps([{"code": "5000", "name": "Air Fryer 12L 127V", "quantity": 1, "price": 500.0}]),
+            ),
+            SaleItem(id=3, sale_id=2, company_id=1, code="5000", name="Air Fryer 12L 127V", quantity=1, price=500.0, cost=150.0),
+            # Protected imported row from Shopee report + isolated Novoon row
+            # Consolidated 127V/220V voltage group (5000 primary + 5001 220V member)
+            AdsProductGroup(
+                id=1,
+                company_id=1,
+                code="VOLT-AF12L",
+                name="Air Fryer 12L (127V/220V)",
+                channel="Shopee",
+                allocation_rule="by_revenue",
+                status="active",
+            ),
+            AdsProductGroupItem(
+                id=1,
+                company_id=1,
+                group_id=1,
+                product_sku="5000",
+                is_primary=True,
+                allocation_weight=50.0,
+            ),
+            AdsProductGroupItem(
+                id=2,
+                company_id=1,
+                group_id=1,
+                product_sku="5001",
+                is_primary=False,
+                allocation_weight=50.0,
+            ),
+            # Protected imported row from Shopee report + isolated Novoon row
+            AdSpend(
+                id=10,
+                company_id=1,
+                spend_date=date(2026, 11, 13),
+                channel="Shopee",
+                product_sku="5000",
+                spent=74.25,
+                revenue=1364.70,
+                orders_with_ads=1,
+                total_orders=1,
+                import_managed=True,
+            ),
+            AdSpend(
+                id=99,
+                company_id=2,
+                spend_date=date(2026, 11, 13),
+                channel="Shopee",
+                product_sku="9000",
+                spent=200.0,
+                revenue=2000.0,
+            ),
+        ])
+        await db.commit()
+
+    @asynccontextmanager
+    async def integrated_lifespan(target_app: FastAPI):
+        async with AsyncExitStack() as stack:
+            mcp_subapp = getattr(target_app.state, "mcp_subapp", None)
+            if mcp_subapp is not None:
+                await stack.enter_async_context(mcp_subapp.router.lifespan_context(mcp_subapp))
+            yield
+
+    app = FastAPI(lifespan=integrated_lifespan)
+    app.add_middleware(auth_middleware.CompanyMiddleware)
+    app.include_router(bot_query_router)
+    configure_integrated_mcp(app)
+
+    def make_token(subject: str, *, scope: str) -> str:
+        claims = {
+            "sub": subject,
+            "iss": auth_middleware.CLERK_ISSUER,
+            "exp": int(time.time()) + 300,
+            "client_id": client_id,
+            "scope": scope,
+            "aud": mcp_url,
+        }
+        return jwt.encode(claims, signing_key, algorithm="RS256", headers={"kid": "synthetic"})
+
+    asgi_transport = httpx.ASGITransport(app=app)
+    try:
+        async with integrated_lifespan(app):
+            # 1. Read-only OAuth token can inspect dashboard/grid/groups/guidance, but is blocked from writing
+            async with httpx.AsyncClient(
+                transport=asgi_transport,
+                headers={"Authorization": f"Bearer {make_token('clerk-animo', scope='pareto:read')}"},
+            ) as ro_client:
+                async with streamable_http_client(mcp_url, http_client=ro_client) as (read_stream, write_stream):
+                    async with ClientSession(read_stream, write_stream) as client:
+                        await client.initialize()
+
+                        denied_upsert = await client.call_tool(
+                            "pareto_marketing_spend_upsert",
+                            {
+                                "mode": "daily",
+                                "entries": [
+                                    {
+                                        "spend_date": "2026-11-14",
+                                        "channel": "Shopee",
+                                        "product_sku": "5000",
+                                        "spent": 50.0,
+                                    }
+                                ],
+                            },
+                        )
+                        assert denied_upsert.structured_content["error_code"] == "insufficient_scope"
+
+                        denied_delete = await client.call_tool(
+                            "pareto_marketing_spend_delete",
+                            {"spend_id": 10},
+                        )
+                        assert denied_delete.structured_content["error_code"] == "insufficient_scope"
+
+                        denied_group = await client.call_tool(
+                            "pareto_marketing_group_manage",
+                            {"action": "create_group", "payload": {"code": "BLK", "name": "Blocked"}},
+                        )
+                        assert denied_group.structured_content["error_code"] == "insufficient_scope"
+
+                        denied_reprocess = await client.call_tool(
+                            "pareto_marketing_reprocess",
+                            {"start_date": "2026-11-13", "end_date": "2026-11-13"},
+                        )
+                        assert denied_reprocess.structured_content["error_code"] == "insufficient_scope"
+
+                        # Tenant isolation: Animo user must not read Novoon marketing dashboard
+                        denied_novoon = await client.call_tool(
+                            "pareto_marketing_dashboard_get",
+                            {"start_date": "2026-11-13", "end_date": "2026-11-13", "company_slug": "novoon"},
+                        )
+                        assert denied_novoon.structured_content["status_code"] == 403
+
+                        dash = await client.call_tool(
+                            "pareto_marketing_dashboard_get",
+                            {
+                                "start_date": "2026-11-13",
+                                "end_date": "2026-11-13",
+                                "channel": "Shopee",
+                                "product_sku": "5001",
+                            },
+                        )
+                        assert "period_totals" in dash.structured_content, dash.structured_content
+                        period_totals = dash.structured_content["period_totals"]
+                        assert period_totals["spend"] == pytest.approx(74.25)
+                        assert period_totals["pareto_ads_revenue"] == pytest.approx(905.49)
+                        assert period_totals["platform_ads_revenue"] == pytest.approx(1364.70)
+                        assert period_totals["acos"] == pytest.approx(8.2, abs=0.05)
+
+            # 2. Read+Write OAuth token manages groups, upserts daily spend, reprocesses snapshots, enforces import_managed guard, and audits
+            async with httpx.AsyncClient(
+                transport=asgi_transport,
+                headers={"Authorization": f"Bearer {make_token('clerk-animo', scope='pareto:read pareto:write')}"},
+            ) as rw_client:
+                async with streamable_http_client(mcp_url, http_client=rw_client) as (read_stream, write_stream):
+                    async with ClientSession(read_stream, write_stream) as client:
+                        await client.initialize()
+
+                        created_group = await client.call_tool(
+                            "pareto_marketing_group_manage",
+                            {
+                                "action": "create_group",
+                                "payload": {
+                                    "code": "GRP-AF12L",
+                                    "name": "Campanha Air Fryer",
+                                    "channel": "Shopee",
+                                    "status": "active",
+                                },
+                            },
+                        )
+                        group_id = created_group.structured_content["data"]["id"]
+                        assert created_group.structured_content["data"]["name"] == "Campanha Air Fryer"
+
+                        added_item = await client.call_tool(
+                            "pareto_marketing_group_manage",
+                            {
+                                "action": "add_item",
+                                "group_id": group_id,
+                                "payload": {"product_sku": "5000", "allocation_weight": 100.0, "is_primary": True},
+                            },
+                        )
+                        assert added_item.structured_content["data"]["product_sku"] == "5000"
+
+                        groups_list = await client.call_tool(
+                            "pareto_marketing_groups_list",
+                            {"channel": "shopee", "status": "active"},
+                        )
+                        by_id = {g["id"]: g for g in groups_list.structured_content["groups"]}
+                        assert group_id in by_id
+                        assert by_id[group_id]["items"][0]["product_sku"] == "5000"
+
+                        upserted = await client.call_tool(
+                            "pareto_marketing_spend_upsert",
+                            {
+                                "mode": "daily",
+                                "entries": [
+                                    {
+                                        "spend_date": "2026-11-14",
+                                        "channel": "Shopee",
+                                        "product_sku": "5000",
+                                        "spent": 60.0,
+                                        "revenue": 1000.0,
+                                    }
+                                ],
+                            },
+                        )
+                        assert upserted.structured_content["count"] == 1
+                        manual_spend_id = upserted.structured_content["records"][0]["id"]
+
+                        grid = await client.call_tool(
+                            "pareto_marketing_grid_get",
+                            {
+                                "start_date": "2026-11-13",
+                                "end_date": "2026-11-14",
+                                "channel": "SHOPEE",
+                            },
+                        )
+                        assert grid.structured_content["totals"]["spend"] == pytest.approx(134.25)
+                        assert grid.structured_content["totals"]["pareto_ads_revenue"] == pytest.approx(905.49)
+                        assert grid.structured_content["totals"]["platform_ads_revenue"] == pytest.approx(2364.70)
+
+                        reprocessed = await client.call_tool(
+                            "pareto_marketing_reprocess",
+                            {
+                                "start_date": "2026-11-13",
+                                "end_date": "2026-11-14",
+                                "rebuild_snapshots": True,
+                                "rebuild_safety_profiles": True,
+                                "window_days": 30,
+                            },
+                        )
+                        assert reprocessed.structured_content["snapshots_count"] >= 1
+                        assert reprocessed.structured_content["safety_profiles_count"] >= 1
+
+                        guidance = await client.call_tool(
+                            "pareto_marketing_guidance_get",
+                            {
+                                "sku": "5000",
+                                "channel": "geral",
+                                "include_safety_profiles": True,
+                                "include_daily_snapshots": True,
+                                "start_date": "2026-11-13",
+                                "end_date": "2026-11-14",
+                                "window_days": 30,
+                            },
+                        )
+                        assert guidance.structured_content["sku"] == "5000"
+                        assert len(guidance.structured_content["guidance"]) == 1
+                        assert len(guidance.structured_content["safety_profiles"]) >= 1
+                        assert len(guidance.structured_content["daily_snapshots"]) >= 1
+
+                        # Deleting an imported Shopee row without confirm_import_managed must fail with 400
+                        blocked_import_del = await client.call_tool(
+                            "pareto_marketing_spend_delete",
+                            {"spend_id": 10, "confirm_import_managed": False},
+                        )
+                        assert blocked_import_del.structured_content["status_code"] == 400
+
+                        # Deleting manual row succeeds
+                        deleted_manual = await client.call_tool(
+                            "pareto_marketing_spend_delete",
+                            {"spend_id": manual_spend_id},
+                        )
+                        assert deleted_manual.structured_content["deleted_count"] == 1
+
+            async with sessions() as db:
+                audits = (
+                    await db.execute(
+                        select(AuditEvent).where(
+                            AuditEvent.company_id == 1,
+                            AuditEvent.action.like("mcp.marketing.%"),
+                        )
+                    )
+                ).scalars().all()
+                assert {(a.actor_type, a.source_client, a.action) for a in audits} == {
+                    ("agent", "mcp", "mcp.marketing.create_group"),
+                    ("agent", "mcp", "mcp.marketing.add_item"),
+                    ("agent", "mcp", "mcp.marketing.spend_upserted"),
+                    ("agent", "mcp", "mcp.marketing.reprocessed"),
+                    ("agent", "mcp", "mcp.marketing.spend_deleted"),
+                }
+                novoon_spend = (await db.execute(select(AdSpend).where(AdSpend.company_id == 2))).scalars().all()
+                assert len(novoon_spend) == 1
+                assert novoon_spend[0].spent == 200.0
+    finally:
+        await engine.dispose()
+        auth_middleware._user_auth_cache.clear()
+        auth_middleware._company_auth_cache.clear()
+
 
 
 

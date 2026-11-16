@@ -13,18 +13,26 @@ from app.modules.bot_query.service import (
     MAX_PERIOD_DAYS,
     create_company_luneta_log,
     create_company_task,
+    delete_company_marketing_spend,
     get_company_luneta_period,
+    get_company_marketing_dashboard,
+    get_company_marketing_grid,
+    get_company_marketing_guidance,
     list_authorized_companies,
     list_company_cases,
     list_company_luneta_cycles,
     list_company_luneta_logs,
+    list_company_marketing_groups,
     list_company_tasks,
+    manage_company_marketing_group,
     open_or_update_company_case,
     query_company,
     register_task_evidence_and_review,
+    reprocess_company_marketing,
     resolve_company_case,
     save_company_luneta_goal,
     update_company_task,
+    upsert_company_marketing_spend,
 )
 from app.modules.tasks import service as tasks_service
 from app.modules.tasks.schemas import TaskStatus
@@ -102,6 +110,29 @@ class BotLunetaLogCreateRequest(BaseModel):
     old_value: str | None = Field(default=None, max_length=255)
     new_value: str | None = Field(default=None, max_length=255)
     description: str = Field(min_length=1, max_length=2000)
+
+
+class BotMarketingSpendUpsertRequest(BaseModel):
+    mode: Literal["daily", "weekly"] = "daily"
+    entries: list[dict[str, Any]] | None = Field(default=None, max_length=500)
+    weekly_entry: dict[str, Any] | None = None
+
+
+class BotMarketingGroupManageRequest(BaseModel):
+    action: Literal["create_group", "update_group", "delete_group", "add_item", "update_item", "delete_item"]
+    group_id: int | None = Field(default=None, ge=1)
+    item_id: int | None = Field(default=None, ge=1)
+    payload: dict[str, Any] | None = None
+
+
+class BotMarketingReprocessRequest(BaseModel):
+    start_date: date | None = None
+    end_date: date | None = None
+    product_sku: str | None = Field(default=None, max_length=120)
+    channel: str | None = Field(default=None, max_length=80)
+    rebuild_snapshots: bool = True
+    rebuild_safety_profiles: bool = True
+    window_days: int = Field(default=90, ge=7, le=365)
 
 
 def _validate_oauth_scopes(request: Request, *, require_write: bool = False) -> None:
@@ -484,6 +515,211 @@ async def create_bot_luneta_log(
             week_number=payload.week_number,
             old_value=payload.old_value,
             new_value=payload.new_value,
+            request_id=getattr(request.state, "request_id", None),
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+
+
+@router.get("/marketing/dashboard")
+async def read_bot_marketing_dashboard(
+    request: Request,
+    start_date: date = Query(...),
+    end_date: date = Query(...),
+    compare_start_date: date | None = Query(None),
+    compare_end_date: date | None = Query(None),
+    channel: str | None = Query(None, max_length=80),
+    product_sku: str | None = Query(None, max_length=120),
+    db: AsyncSession = Depends(get_tenant_db),
+):
+    company_id, _ = await _resolve_mcp_actor(request, db, require_write=False)
+    try:
+        return await get_company_marketing_dashboard(
+            db,
+            company_id=company_id,
+            start_date=start_date,
+            end_date=end_date,
+            compare_start_date=compare_start_date,
+            compare_end_date=compare_end_date,
+            channel=channel,
+            product_sku=product_sku,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+
+
+@router.get("/marketing/grid")
+async def read_bot_marketing_grid(
+    request: Request,
+    start_date: date = Query(...),
+    end_date: date = Query(...),
+    product_sku: str | None = Query(None, max_length=120),
+    channel: str | None = Query(None, max_length=80),
+    include_daily: bool = Query(True),
+    db: AsyncSession = Depends(get_tenant_db),
+):
+    company_id, _ = await _resolve_mcp_actor(request, db, require_write=False)
+    try:
+        return await get_company_marketing_grid(
+            db,
+            company_id=company_id,
+            start_date=start_date,
+            end_date=end_date,
+            product_sku=product_sku,
+            channel=channel,
+            include_daily=include_daily,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+
+
+@router.get("/marketing/groups")
+async def read_bot_marketing_groups(
+    request: Request,
+    channel: str | None = Query(None, max_length=80),
+    status: str | None = Query(None, max_length=32),
+    include_items: bool = Query(True),
+    db: AsyncSession = Depends(get_tenant_db),
+):
+    company_id, _ = await _resolve_mcp_actor(request, db, require_write=False)
+    try:
+        return await list_company_marketing_groups(
+            db,
+            company_id=company_id,
+            channel=channel,
+            status=status,
+            include_items=include_items,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+
+
+@router.get("/marketing/guidance")
+async def read_bot_marketing_guidance(
+    request: Request,
+    sku: str | None = Query(None, max_length=120),
+    channel: str = Query("geral", max_length=80),
+    period: str | None = Query(None, max_length=16),
+    include_safety_profiles: bool = Query(True),
+    window_days: int = Query(90, ge=7, le=365),
+    include_daily_snapshots: bool = Query(False),
+    start_date: date | None = Query(None),
+    end_date: date | None = Query(None),
+    db: AsyncSession = Depends(get_tenant_db),
+):
+    company_id, _ = await _resolve_mcp_actor(request, db, require_write=False)
+    try:
+        return await get_company_marketing_guidance(
+            db,
+            company_id=company_id,
+            sku=sku,
+            channel=channel,
+            period=period,
+            include_safety_profiles=include_safety_profiles,
+            window_days=window_days,
+            include_daily_snapshots=include_daily_snapshots,
+            start_date=start_date,
+            end_date=end_date,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+
+
+@router.post("/marketing/spend")
+async def upsert_bot_marketing_spend(
+    request: Request,
+    payload: BotMarketingSpendUpsertRequest,
+    db: AsyncSession = Depends(get_tenant_db),
+):
+    company_id, actor = await _resolve_mcp_actor(request, db, require_write=True)
+    try:
+        return await upsert_company_marketing_spend(
+            db,
+            company_id=company_id,
+            actor=actor,
+            mode=payload.mode,
+            entries=payload.entries,
+            weekly_entry=payload.weekly_entry,
+            request_id=getattr(request.state, "request_id", None),
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+
+
+@router.delete("/marketing/spend")
+async def delete_bot_marketing_spend(
+    request: Request,
+    spend_id: int | None = Query(None, ge=1),
+    product_sku: str | None = Query(None, max_length=120),
+    channel: str | None = Query(None, max_length=80),
+    week_start_date: date | None = Query(None),
+    ads_group_id: int | None = Query(None, ge=1),
+    confirm_import_managed: bool = Query(False),
+    db: AsyncSession = Depends(get_tenant_db),
+):
+    company_id, actor = await _resolve_mcp_actor(request, db, require_write=True)
+    try:
+        return await delete_company_marketing_spend(
+            db,
+            company_id=company_id,
+            actor=actor,
+            spend_id=spend_id,
+            product_sku=product_sku,
+            channel=channel,
+            week_start_date=week_start_date,
+            ads_group_id=ads_group_id,
+            confirm_import_managed=confirm_import_managed,
+            request_id=getattr(request.state, "request_id", None),
+        )
+    except LookupError as exc:
+        raise HTTPException(status_code=404, detail=str(exc))
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+
+
+@router.post("/marketing/groups")
+async def manage_bot_marketing_group(
+    request: Request,
+    payload: BotMarketingGroupManageRequest,
+    db: AsyncSession = Depends(get_tenant_db),
+):
+    company_id, actor = await _resolve_mcp_actor(request, db, require_write=True)
+    try:
+        return await manage_company_marketing_group(
+            db,
+            company_id=company_id,
+            actor=actor,
+            action=payload.action,
+            group_id=payload.group_id,
+            item_id=payload.item_id,
+            payload=payload.payload,
+            request_id=getattr(request.state, "request_id", None),
+        )
+    except LookupError as exc:
+        raise HTTPException(status_code=404, detail=str(exc))
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+
+
+@router.post("/marketing/reprocess")
+async def reprocess_bot_marketing(
+    request: Request,
+    payload: BotMarketingReprocessRequest,
+    db: AsyncSession = Depends(get_tenant_db),
+):
+    company_id, actor = await _resolve_mcp_actor(request, db, require_write=True)
+    try:
+        return await reprocess_company_marketing(
+            db,
+            company_id=company_id,
+            actor=actor,
+            start_date=payload.start_date,
+            end_date=payload.end_date,
+            product_sku=payload.product_sku,
+            channel=payload.channel,
+            rebuild_snapshots=payload.rebuild_snapshots,
+            rebuild_safety_profiles=payload.rebuild_safety_profiles,
+            window_days=payload.window_days,
             request_id=getattr(request.state, "request_id", None),
         )
     except ValueError as exc:

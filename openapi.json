@@ -1594,6 +1594,17 @@
             "default": "active",
             "title": "Status",
             "type": "string"
+          },
+          "tiktok_product_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tiktok Product Id"
           }
         },
         "required": [
@@ -1785,6 +1796,17 @@
             "title": "Status",
             "type": "string"
           },
+          "tiktok_product_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tiktok Product Id"
+          },
           "updated_at": {
             "format": "date-time",
             "title": "Updated At",
@@ -1875,6 +1897,17 @@
               }
             ],
             "title": "Status"
+          },
+          "tiktok_product_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tiktok Product Id"
           }
         },
         "title": "AdsProductGroupUpdate",
@@ -2658,6 +2691,20 @@
         "title": "Body_preview_shopee_upload_api_v1_ads_upload_shopee_preview_post",
         "type": "object"
       },
+      "Body_preview_tiktok_upload_api_v1_ads_upload_tiktok_preview_post": {
+        "properties": {
+          "file": {
+            "contentMediaType": "application/octet-stream",
+            "title": "File",
+            "type": "string"
+          }
+        },
+        "required": [
+          "file"
+        ],
+        "title": "Body_preview_tiktok_upload_api_v1_ads_upload_tiktok_preview_post",
+        "type": "object"
+      },
       "Body_upload_document_api_v1_purchase_operations__operation_id__documents_upload_post": {
         "properties": {
           "file": {
@@ -2740,6 +2787,20 @@
           "file"
         ],
         "title": "Body_upload_shopee_file_api_v1_ads_upload_shopee_post",
+        "type": "object"
+      },
+      "Body_upload_tiktok_file_api_v1_ads_upload_tiktok_post": {
+        "properties": {
+          "file": {
+            "contentMediaType": "application/octet-stream",
+            "title": "File",
+            "type": "string"
+          }
+        },
+        "required": [
+          "file"
+        ],
+        "title": "Body_upload_tiktok_file_api_v1_ads_upload_tiktok_post",
         "type": "object"
       },
       "BoletoData": {
@@ -3132,6 +3193,177 @@
           "product_code"
         ],
         "title": "BotLunetaProductInput",
+        "type": "object"
+      },
+      "BotMarketingGroupManageRequest": {
+        "properties": {
+          "action": {
+            "enum": [
+              "create_group",
+              "update_group",
+              "delete_group",
+              "add_item",
+              "update_item",
+              "delete_item"
+            ],
+            "title": "Action",
+            "type": "string"
+          },
+          "group_id": {
+            "anyOf": [
+              {
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Group Id"
+          },
+          "item_id": {
+            "anyOf": [
+              {
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Item Id"
+          },
+          "payload": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Payload"
+          }
+        },
+        "required": [
+          "action"
+        ],
+        "title": "BotMarketingGroupManageRequest",
+        "type": "object"
+      },
+      "BotMarketingReprocessRequest": {
+        "properties": {
+          "channel": {
+            "anyOf": [
+              {
+                "maxLength": 80,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Channel"
+          },
+          "end_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "End Date"
+          },
+          "product_sku": {
+            "anyOf": [
+              {
+                "maxLength": 120,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Product Sku"
+          },
+          "rebuild_safety_profiles": {
+            "default": true,
+            "title": "Rebuild Safety Profiles",
+            "type": "boolean"
+          },
+          "rebuild_snapshots": {
+            "default": true,
+            "title": "Rebuild Snapshots",
+            "type": "boolean"
+          },
+          "start_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Start Date"
+          },
+          "window_days": {
+            "default": 90,
+            "maximum": 365.0,
+            "minimum": 7.0,
+            "title": "Window Days",
+            "type": "integer"
+          }
+        },
+        "title": "BotMarketingReprocessRequest",
+        "type": "object"
+      },
+      "BotMarketingSpendUpsertRequest": {
+        "properties": {
+          "entries": {
+            "anyOf": [
+              {
+                "items": {
+                  "additionalProperties": true,
+                  "type": "object"
+                },
+                "maxItems": 500,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Entries"
+          },
+          "mode": {
+            "default": "daily",
+            "enum": [
+              "daily",
+              "weekly"
+            ],
+            "title": "Mode",
+            "type": "string"
+          },
+          "weekly_entry": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Weekly Entry"
+          }
+        },
+        "title": "BotMarketingSpendUpsertRequest",
         "type": "object"
       },
       "BotTaskCreateRequest": {
@@ -11024,23 +11256,6 @@
         "title": "MemberResponse",
         "type": "object"
       },
-      "MemberRoleUpdate": {
-        "properties": {
-          "role_id": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Role Id"
-          }
-        },
-        "title": "MemberRoleUpdate",
-        "type": "object"
-      },
       "MemberUpdate": {
         "properties": {
           "avatar_base64": {
@@ -14512,6 +14727,17 @@
             "title": "Tax Credit",
             "type": "number"
           },
+          "tiktok_product_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tiktok Product Id"
+          },
           "units_per_pallet": {
             "anyOf": [
               {
@@ -14762,6 +14988,17 @@
             "default": 0.0,
             "title": "Tax Credit"
           },
+          "tiktok_product_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tiktok Product Id"
+          },
           "units_per_pallet": {
             "anyOf": [
               {
@@ -15009,6 +15246,17 @@
               }
             ],
             "title": "Tax Credit"
+          },
+          "tiktok_product_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tiktok Product Id"
           },
           "units_per_pallet": {
             "anyOf": [
@@ -20076,6 +20324,107 @@
         "title": "ShippingServiceOption",
         "type": "object"
       },
+      "ShopeeUploadConfirmResponse": {
+        "properties": {
+          "batch_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Batch Id"
+          },
+          "inserted_count": {
+            "title": "Inserted Count",
+            "type": "integer"
+          },
+          "inserted_skus": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Inserted Skus",
+            "type": "array"
+          },
+          "no_changes": {
+            "default": false,
+            "title": "No Changes",
+            "type": "boolean"
+          },
+          "overlap_notes": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Overlap Notes",
+            "type": "array"
+          },
+          "period": {
+            "title": "Period",
+            "type": "string"
+          },
+          "replace_policy": {
+            "default": "upsert",
+            "title": "Replace Policy",
+            "type": "string"
+          },
+          "report_type": {
+            "title": "Report Type",
+            "type": "string"
+          },
+          "skipped_count": {
+            "default": 0,
+            "title": "Skipped Count",
+            "type": "integer"
+          },
+          "success": {
+            "default": true,
+            "title": "Success",
+            "type": "boolean"
+          },
+          "total_gmv": {
+            "title": "Total Gmv",
+            "type": "number"
+          },
+          "total_spent": {
+            "title": "Total Spent",
+            "type": "number"
+          },
+          "unmapped_products": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/ShopeeUploadPreviewUnmappedItem"
+            },
+            "title": "Unmapped Products",
+            "type": "array"
+          },
+          "updated_count": {
+            "default": 0,
+            "title": "Updated Count",
+            "type": "integer"
+          },
+          "updated_skus": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Updated Skus",
+            "type": "array"
+          }
+        },
+        "required": [
+          "period",
+          "report_type",
+          "inserted_count",
+          "total_spent",
+          "total_gmv"
+        ],
+        "title": "ShopeeUploadConfirmResponse",
+        "type": "object"
+      },
       "ShopeeUploadPreviewAggregateItem": {
         "properties": {
           "clicks": {
@@ -20316,10 +20665,23 @@
             "title": "Matches",
             "type": "array"
           },
+          "reconciliation": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reconciliation"
+          },
           "replace_policy_options": {
             "default": [
-              "upsert",
-              "update"
+              "update",
+              "merge",
+              "replace"
             ],
             "items": {
               "type": "string"
@@ -20431,6 +20793,17 @@
               }
             ],
             "title": "Date Error"
+          },
+          "date_source": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Date Source"
           },
           "date_valid": {
             "default": true,
@@ -25312,6 +25685,353 @@
         "title": "TeamResponse",
         "type": "object"
       },
+      "TikTokUploadConfirmResponse": {
+        "properties": {
+          "inserted_count": {
+            "title": "Inserted Count",
+            "type": "integer"
+          },
+          "inserted_skus": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Inserted Skus",
+            "type": "array"
+          },
+          "no_changes": {
+            "default": false,
+            "title": "No Changes",
+            "type": "boolean"
+          },
+          "overlap_notes": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Overlap Notes",
+            "type": "array"
+          },
+          "period": {
+            "title": "Period",
+            "type": "string"
+          },
+          "replace_policy": {
+            "default": "upsert",
+            "title": "Replace Policy",
+            "type": "string"
+          },
+          "report_type": {
+            "title": "Report Type",
+            "type": "string"
+          },
+          "skipped_count": {
+            "default": 0,
+            "title": "Skipped Count",
+            "type": "integer"
+          },
+          "success": {
+            "default": true,
+            "title": "Success",
+            "type": "boolean"
+          },
+          "total_gmv": {
+            "title": "Total Gmv",
+            "type": "number"
+          },
+          "total_spent": {
+            "title": "Total Spent",
+            "type": "number"
+          },
+          "unmapped_products": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/TikTokUploadPreviewUnmappedItem"
+            },
+            "title": "Unmapped Products",
+            "type": "array"
+          },
+          "updated_count": {
+            "default": 0,
+            "title": "Updated Count",
+            "type": "integer"
+          },
+          "updated_skus": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Updated Skus",
+            "type": "array"
+          }
+        },
+        "required": [
+          "period",
+          "report_type",
+          "inserted_count",
+          "total_spent",
+          "total_gmv"
+        ],
+        "title": "TikTokUploadConfirmResponse",
+        "type": "object"
+      },
+      "TikTokUploadPreviewMatchItem": {
+        "properties": {
+          "action": {
+            "default": "insert",
+            "title": "Action",
+            "type": "string"
+          },
+          "ad_name": {
+            "title": "Ad Name",
+            "type": "string"
+          },
+          "add_to_cart": {
+            "default": 0,
+            "title": "Add To Cart",
+            "type": "integer"
+          },
+          "after_metrics": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "After Metrics"
+          },
+          "before_metrics": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Before Metrics"
+          },
+          "category": {
+            "default": "DIARIO",
+            "title": "Category",
+            "type": "string"
+          },
+          "clicks": {
+            "default": 0,
+            "title": "Clicks",
+            "type": "integer"
+          },
+          "diff_metrics": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Diff Metrics"
+          },
+          "gmv": {
+            "default": 0.0,
+            "title": "Gmv",
+            "type": "number"
+          },
+          "group_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Group Id"
+          },
+          "has_divergent_collision": {
+            "default": false,
+            "title": "Has Divergent Collision",
+            "type": "boolean"
+          },
+          "has_manual_collision": {
+            "default": false,
+            "title": "Has Manual Collision",
+            "type": "boolean"
+          },
+          "impressions": {
+            "default": 0,
+            "title": "Impressions",
+            "type": "integer"
+          },
+          "items_sold": {
+            "default": 0,
+            "title": "Items Sold",
+            "type": "integer"
+          },
+          "orders": {
+            "default": 0,
+            "title": "Orders",
+            "type": "integer"
+          },
+          "platform_roas": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Platform Roas"
+          },
+          "product_sku": {
+            "title": "Product Sku",
+            "type": "string"
+          },
+          "provenance_status": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Provenance Status"
+          },
+          "spent": {
+            "default": 0.0,
+            "title": "Spent",
+            "type": "number"
+          },
+          "status": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Status"
+          },
+          "tiktok_product_id": {
+            "title": "Tiktok Product Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "tiktok_product_id",
+          "ad_name",
+          "product_sku"
+        ],
+        "title": "TikTokUploadPreviewMatchItem",
+        "type": "object"
+      },
+      "TikTokUploadPreviewResponse": {
+        "properties": {
+          "aggregate_rows": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/ShopeeUploadPreviewAggregateItem"
+            },
+            "title": "Aggregate Rows",
+            "type": "array"
+          },
+          "matches": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/TikTokUploadPreviewMatchItem"
+            },
+            "title": "Matches",
+            "type": "array"
+          },
+          "replace_policy_options": {
+            "default": [
+              "upsert"
+            ],
+            "items": {
+              "type": "string"
+            },
+            "title": "Replace Policy Options",
+            "type": "array"
+          },
+          "success": {
+            "default": true,
+            "title": "Success",
+            "type": "boolean"
+          },
+          "summary": {
+            "$ref": "#/components/schemas/ShopeeUploadSummary"
+          },
+          "unmapped_products": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/TikTokUploadPreviewUnmappedItem"
+            },
+            "title": "Unmapped Products",
+            "type": "array"
+          }
+        },
+        "required": [
+          "summary"
+        ],
+        "title": "TikTokUploadPreviewResponse",
+        "type": "object"
+      },
+      "TikTokUploadPreviewUnmappedItem": {
+        "properties": {
+          "clicks": {
+            "default": 0,
+            "title": "Clicks",
+            "type": "integer"
+          },
+          "gmv": {
+            "default": 0.0,
+            "title": "Gmv",
+            "type": "number"
+          },
+          "impressions": {
+            "default": 0,
+            "title": "Impressions",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "orders": {
+            "default": 0,
+            "title": "Orders",
+            "type": "integer"
+          },
+          "reason": {
+            "default": "TikTok ID não mapeado no catálogo ou ProductProfile",
+            "title": "Reason",
+            "type": "string"
+          },
+          "spent": {
+            "default": 0.0,
+            "title": "Spent",
+            "type": "number"
+          },
+          "tiktok_product_id": {
+            "title": "Tiktok Product Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "tiktok_product_id",
+          "name"
+        ],
+        "title": "TikTokUploadPreviewUnmappedItem",
+        "type": "object"
+      },
       "UnifiedCalendarEntryResponse": {
         "description": "A task or event projected into the shared calendar timeline.",
         "properties": {
@@ -27408,6 +28128,49 @@
               "title": "Replace Policy",
               "type": "string"
             }
+          },
+          {
+            "in": "query",
+            "name": "resolution",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "pattern": "^(update|merge|replace)$",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Resolution"
+            }
+          },
+          {
+            "in": "query",
+            "name": "preview_token",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Preview Token"
+            }
+          },
+          {
+            "in": "query",
+            "name": "distinct",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Distinct",
+              "type": "boolean"
+            }
           }
         ],
         "requestBody": {
@@ -27424,7 +28187,9 @@
           "200": {
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "$ref": "#/components/schemas/ShopeeUploadConfirmResponse"
+                }
               }
             },
             "description": "Successful Response"
@@ -27450,6 +28215,29 @@
     "/api/v1/ads/upload/shopee/preview": {
       "post": {
         "operationId": "preview_shopee_upload_api_v1_ads_upload_shopee_preview_post",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "resolution",
+            "required": false,
+            "schema": {
+              "default": "update",
+              "pattern": "^(update|merge|replace)$",
+              "title": "Resolution",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "distinct",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Distinct",
+              "type": "boolean"
+            }
+          }
+        ],
         "requestBody": {
           "content": {
             "multipart/form-data": {
@@ -27483,6 +28271,142 @@
           }
         },
         "summary": "Prévia de Upload Shopee Ads (Dry-run sem escrita)",
+        "tags": [
+          "ADS / Marketing",
+          "ADS / Marketing"
+        ]
+      }
+    },
+    "/api/v1/ads/upload/tiktok": {
+      "post": {
+        "operationId": "upload_tiktok_file_api_v1_ads_upload_tiktok_post",
+        "parameters": [
+          {
+            "description": "Data manual opcional caso o nome do arquivo não contenha data",
+            "in": "query",
+            "name": "spend_date",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Data manual opcional caso o nome do arquivo não contenha data",
+              "title": "Spend Date"
+            }
+          },
+          {
+            "in": "query",
+            "name": "replace_policy",
+            "required": false,
+            "schema": {
+              "default": "upsert",
+              "title": "Replace Policy",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_upload_tiktok_file_api_v1_ads_upload_tiktok_post"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TikTokUploadConfirmResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Upload TikTok Ads (CSV ou XLSX)",
+        "tags": [
+          "ADS / Marketing",
+          "ADS / Marketing"
+        ]
+      }
+    },
+    "/api/v1/ads/upload/tiktok/preview": {
+      "post": {
+        "operationId": "preview_tiktok_upload_api_v1_ads_upload_tiktok_preview_post",
+        "parameters": [
+          {
+            "description": "Data manual opcional caso o nome do arquivo não contenha data",
+            "in": "query",
+            "name": "spend_date",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Data manual opcional caso o nome do arquivo não contenha data",
+              "title": "Spend Date"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_preview_tiktok_upload_api_v1_ads_upload_tiktok_preview_post"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TikTokUploadPreviewResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Prévia de Upload TikTok Ads (Dry-run sem escrita)",
         "tags": [
           "ADS / Marketing",
           "ADS / Marketing"
@@ -28452,6 +29376,676 @@
           }
         },
         "summary": "Create Bot Luneta Log",
+        "tags": [
+          "Bot query"
+        ]
+      }
+    },
+    "/api/v1/bot-query/marketing/dashboard": {
+      "get": {
+        "operationId": "read_bot_marketing_dashboard_api_v1_bot_query_marketing_dashboard_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "start_date",
+            "required": true,
+            "schema": {
+              "format": "date",
+              "title": "Start Date",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "end_date",
+            "required": true,
+            "schema": {
+              "format": "date",
+              "title": "End Date",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "compare_start_date",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Compare Start Date"
+            }
+          },
+          {
+            "in": "query",
+            "name": "compare_end_date",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Compare End Date"
+            }
+          },
+          {
+            "in": "query",
+            "name": "channel",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 80,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Channel"
+            }
+          },
+          {
+            "in": "query",
+            "name": "product_sku",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 120,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Product Sku"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Read Bot Marketing Dashboard",
+        "tags": [
+          "Bot query"
+        ]
+      }
+    },
+    "/api/v1/bot-query/marketing/grid": {
+      "get": {
+        "operationId": "read_bot_marketing_grid_api_v1_bot_query_marketing_grid_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "start_date",
+            "required": true,
+            "schema": {
+              "format": "date",
+              "title": "Start Date",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "end_date",
+            "required": true,
+            "schema": {
+              "format": "date",
+              "title": "End Date",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "product_sku",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 120,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Product Sku"
+            }
+          },
+          {
+            "in": "query",
+            "name": "channel",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 80,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Channel"
+            }
+          },
+          {
+            "in": "query",
+            "name": "include_daily",
+            "required": false,
+            "schema": {
+              "default": true,
+              "title": "Include Daily",
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Read Bot Marketing Grid",
+        "tags": [
+          "Bot query"
+        ]
+      }
+    },
+    "/api/v1/bot-query/marketing/groups": {
+      "get": {
+        "operationId": "read_bot_marketing_groups_api_v1_bot_query_marketing_groups_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "channel",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 80,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Channel"
+            }
+          },
+          {
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 32,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Status"
+            }
+          },
+          {
+            "in": "query",
+            "name": "include_items",
+            "required": false,
+            "schema": {
+              "default": true,
+              "title": "Include Items",
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Read Bot Marketing Groups",
+        "tags": [
+          "Bot query"
+        ]
+      },
+      "post": {
+        "operationId": "manage_bot_marketing_group_api_v1_bot_query_marketing_groups_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BotMarketingGroupManageRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Manage Bot Marketing Group",
+        "tags": [
+          "Bot query"
+        ]
+      }
+    },
+    "/api/v1/bot-query/marketing/guidance": {
+      "get": {
+        "operationId": "read_bot_marketing_guidance_api_v1_bot_query_marketing_guidance_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "sku",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 120,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Sku"
+            }
+          },
+          {
+            "in": "query",
+            "name": "channel",
+            "required": false,
+            "schema": {
+              "default": "geral",
+              "maxLength": 80,
+              "title": "Channel",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "period",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 16,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Period"
+            }
+          },
+          {
+            "in": "query",
+            "name": "include_safety_profiles",
+            "required": false,
+            "schema": {
+              "default": true,
+              "title": "Include Safety Profiles",
+              "type": "boolean"
+            }
+          },
+          {
+            "in": "query",
+            "name": "window_days",
+            "required": false,
+            "schema": {
+              "default": 90,
+              "maximum": 365,
+              "minimum": 7,
+              "title": "Window Days",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "include_daily_snapshots",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Include Daily Snapshots",
+              "type": "boolean"
+            }
+          },
+          {
+            "in": "query",
+            "name": "start_date",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Start Date"
+            }
+          },
+          {
+            "in": "query",
+            "name": "end_date",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "End Date"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Read Bot Marketing Guidance",
+        "tags": [
+          "Bot query"
+        ]
+      }
+    },
+    "/api/v1/bot-query/marketing/reprocess": {
+      "post": {
+        "operationId": "reprocess_bot_marketing_api_v1_bot_query_marketing_reprocess_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BotMarketingReprocessRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Reprocess Bot Marketing",
+        "tags": [
+          "Bot query"
+        ]
+      }
+    },
+    "/api/v1/bot-query/marketing/spend": {
+      "delete": {
+        "operationId": "delete_bot_marketing_spend_api_v1_bot_query_marketing_spend_delete",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "spend_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Spend Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "product_sku",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 120,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Product Sku"
+            }
+          },
+          {
+            "in": "query",
+            "name": "channel",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 80,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Channel"
+            }
+          },
+          {
+            "in": "query",
+            "name": "week_start_date",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Week Start Date"
+            }
+          },
+          {
+            "in": "query",
+            "name": "ads_group_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Ads Group Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "confirm_import_managed",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Confirm Import Managed",
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Delete Bot Marketing Spend",
+        "tags": [
+          "Bot query"
+        ]
+      },
+      "post": {
+        "operationId": "upsert_bot_marketing_spend_api_v1_bot_query_marketing_spend_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BotMarketingSpendUpsertRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Upsert Bot Marketing Spend",
         "tags": [
           "Bot query"
         ]
@@ -34135,56 +35729,6 @@
           }
         },
         "summary": "Update Member",
-        "tags": [
-          "Members"
-        ]
-      }
-    },
-    "/api/v1/members/{user_id}/role": {
-      "put": {
-        "operationId": "assign_role_api_v1_members__user_id__role_put",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "user_id",
-            "required": true,
-            "schema": {
-              "title": "User Id",
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/MemberRoleUpdate"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "Assign Role",
         "tags": [
           "Members"
         ]

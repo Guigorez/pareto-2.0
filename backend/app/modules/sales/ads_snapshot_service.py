@@ -49,6 +49,7 @@ class AdsSnapshotService:
         product_sku: Optional[str] = None,
         channel: Optional[str] = None,
         refresh: bool = False,
+        commit: bool = True,
     ) -> List[AdsDailySnapshot]:
         if refresh:
             return AdsSnapshotService.rebuild_daily_snapshots(
@@ -58,6 +59,7 @@ class AdsSnapshotService:
                 end_date=end_date,
                 product_sku=product_sku,
                 channel=channel,
+                commit=commit,
             )
 
         query = select(AdsDailySnapshot).where(
@@ -84,6 +86,7 @@ class AdsSnapshotService:
             end_date=end_date,
             product_sku=product_sku,
             channel=channel,
+            commit=commit,
         )
 
     @staticmethod
@@ -94,10 +97,11 @@ class AdsSnapshotService:
         end_date: date,
         product_sku: Optional[str] = None,
         channel: Optional[str] = None,
+        commit: bool = True,
     ) -> List[AdsDailySnapshot]:
         try:
             return AdsSnapshotService._rebuild_daily_snapshots_impl(
-                session, company_id, start_date, end_date, product_sku, channel
+                session, company_id, start_date, end_date, product_sku, channel, commit=commit
             )
         except Exception as e:
             import traceback
@@ -115,6 +119,7 @@ class AdsSnapshotService:
         end_date: date,
         product_sku: Optional[str] = None,
         channel: Optional[str] = None,
+        commit: bool = True,
     ) -> List[AdsDailySnapshot]:
         # Normalize inputs to date
         if isinstance(start_date, datetime):
@@ -185,7 +190,7 @@ class AdsSnapshotService:
 
         raw_sql = sa_text(f"""
             SELECT
-                s.issue_date::date AS sale_date,
+                DATE(s.issue_date) AS sale_date,
                 si.code            AS sku_code,
                 s.id               AS sale_id,
                 (si.price * si.quantity) AS revenue,
@@ -222,9 +227,11 @@ class AdsSnapshotService:
         )
 
         for row in rows:
-            row_date = row.sale_date if isinstance(row.sale_date, date) else row.sale_date
+            row_date = row.sale_date
             if isinstance(row_date, datetime):
                 row_date = row_date.date()
+            elif isinstance(row_date, str):
+                row_date = date.fromisoformat(row_date[:10])
 
             raw_code = str(row.sku_code or "").strip()
             canonical_sku = sku_aliases.get(raw_code) or material_to_sku.get(raw_code)
@@ -384,9 +391,11 @@ class AdsSnapshotService:
             session.add(instance)
             results.append(instance)
 
-        session.commit()
-        for record in results:
-            session.refresh(record)
+        session.flush()
+        if commit:
+            session.commit()
+            for record in results:
+                session.refresh(record)
 
         return results
 

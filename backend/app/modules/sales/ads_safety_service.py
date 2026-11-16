@@ -58,6 +58,7 @@ class AdsSafetyService:
         window_days: int = DEFAULT_SAFETY_WINDOW_DAYS,
         product_sku: Optional[str] = None,
         channel: Optional[str] = None,
+        commit: bool = True,
     ) -> List[AdsSafetyProfile]:
         sku_filter = product_sku.strip() if product_sku else None
         channel_name = channel.upper() if channel else SNAPSHOT_CHANNEL
@@ -149,8 +150,10 @@ class AdsSafetyService:
             session.add(profile)
             results.append(profile)
 
-        session.commit()
-        for record in results:
-            session.refresh(record)
+        session.flush()
+        if commit:
+            session.commit()
+            for record in results:
+                session.refresh(record)
 
         return results

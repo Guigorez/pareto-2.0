@@ -428,6 +428,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/ads/upload/tiktok": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Upload TikTok Ads (CSV ou XLSX) */
+        post: operations["upload_tiktok_file_api_v1_ads_upload_tiktok_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/ads/upload/tiktok/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Prévia de Upload TikTok Ads (Dry-run sem escrita) */
+        post: operations["preview_tiktok_upload_api_v1_ads_upload_tiktok_preview_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/audit/events": {
         parameters: {
             query?: never;
@@ -618,6 +652,110 @@ export interface paths {
         /** Create Bot Luneta Log */
         post: operations["create_bot_luneta_log_api_v1_bot_query_luneta__year___month__logs_post"];
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/bot-query/marketing/dashboard": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read Bot Marketing Dashboard */
+        get: operations["read_bot_marketing_dashboard_api_v1_bot_query_marketing_dashboard_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/bot-query/marketing/grid": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read Bot Marketing Grid */
+        get: operations["read_bot_marketing_grid_api_v1_bot_query_marketing_grid_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/bot-query/marketing/groups": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read Bot Marketing Groups */
+        get: operations["read_bot_marketing_groups_api_v1_bot_query_marketing_groups_get"];
+        put?: never;
+        /** Manage Bot Marketing Group */
+        post: operations["manage_bot_marketing_group_api_v1_bot_query_marketing_groups_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/bot-query/marketing/guidance": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read Bot Marketing Guidance */
+        get: operations["read_bot_marketing_guidance_api_v1_bot_query_marketing_guidance_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/bot-query/marketing/reprocess": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Reprocess Bot Marketing */
+        post: operations["reprocess_bot_marketing_api_v1_bot_query_marketing_reprocess_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/bot-query/marketing/spend": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Upsert Bot Marketing Spend */
+        post: operations["upsert_bot_marketing_spend_api_v1_bot_query_marketing_spend_post"];
+        /** Delete Bot Marketing Spend */
+        delete: operations["delete_bot_marketing_spend_api_v1_bot_query_marketing_spend_delete"];
         options?: never;
         head?: never;
         patch?: never;
@@ -2552,23 +2690,6 @@ export interface paths {
         post?: never;
         /** Delete Member */
         delete: operations["delete_member_api_v1_members__user_id__delete"];
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/members/{user_id}/role": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        /** Assign Role */
-        put: operations["assign_role_api_v1_members__user_id__role_put"];
-        post?: never;
-        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -6622,6 +6743,8 @@ export interface components {
              * @default active
              */
             status: string;
+            /** Tiktok Product Id */
+            tiktok_product_id?: string | null;
         };
         /** AdsProductGroupItemCreate */
         AdsProductGroupItemCreate: {
@@ -6703,6 +6826,8 @@ export interface components {
              * @default active
              */
             status: string;
+            /** Tiktok Product Id */
+            tiktok_product_id?: string | null;
             /**
              * Updated At
              * Format: date-time
@@ -6723,6 +6848,8 @@ export interface components {
             shopee_product_id?: string | null;
             /** Status */
             status?: string | null;
+            /** Tiktok Product Id */
+            tiktok_product_id?: string | null;
         };
         /** AdsSafetyProfileResponse */
         AdsSafetyProfileResponse: {
@@ -7012,6 +7139,11 @@ export interface components {
             /** File */
             file: string;
         };
+        /** Body_preview_tiktok_upload_api_v1_ads_upload_tiktok_preview_post */
+        Body_preview_tiktok_upload_api_v1_ads_upload_tiktok_preview_post: {
+            /** File */
+            file: string;
+        };
         /** Body_upload_document_api_v1_purchase_operations__operation_id__documents_upload_post */
         Body_upload_document_api_v1_purchase_operations__operation_id__documents_upload_post: {
             /** File */
@@ -7039,6 +7171,11 @@ export interface components {
         };
         /** Body_upload_shopee_file_api_v1_ads_upload_shopee_post */
         Body_upload_shopee_file_api_v1_ads_upload_shopee_post: {
+            /** File */
+            file: string;
+        };
+        /** Body_upload_tiktok_file_api_v1_ads_upload_tiktok_post */
+        Body_upload_tiktok_file_api_v1_ads_upload_tiktok_post: {
             /** File */
             file: string;
         };
@@ -7165,6 +7302,65 @@ export interface components {
             weekly_config?: {
                 [key: string]: unknown;
             }[];
+        };
+        /** BotMarketingGroupManageRequest */
+        BotMarketingGroupManageRequest: {
+            /**
+             * Action
+             * @enum {string}
+             */
+            action: "create_group" | "update_group" | "delete_group" | "add_item" | "update_item" | "delete_item";
+            /** Group Id */
+            group_id?: number | null;
+            /** Item Id */
+            item_id?: number | null;
+            /** Payload */
+            payload?: {
+                [key: string]: unknown;
+            } | null;
+        };
+        /** BotMarketingReprocessRequest */
+        BotMarketingReprocessRequest: {
+            /** Channel */
+            channel?: string | null;
+            /** End Date */
+            end_date?: string | null;
+            /** Product Sku */
+            product_sku?: string | null;
+            /**
+             * Rebuild Safety Profiles
+             * @default true
+             */
+            rebuild_safety_profiles: boolean;
+            /**
+             * Rebuild Snapshots
+             * @default true
+             */
+            rebuild_snapshots: boolean;
+            /** Start Date */
+            start_date?: string | null;
+            /**
+             * Window Days
+             * @default 90
+             */
+            window_days: number;
+        };
+        /** BotMarketingSpendUpsertRequest */
+        BotMarketingSpendUpsertRequest: {
+            /** Entries */
+            entries?: {
+                [key: string]: unknown;
+            }[] | null;
+            /**
+             * Mode
+             * @default daily
+             * @enum {string}
+             */
+            mode: "daily" | "weekly";
+            /** Weekly Entry */
+            weekly_entry?: {
+                [key: string]: unknown;
+            } | null;
         };
         /** BotTaskCreateRequest */
         BotTaskCreateRequest: {
@@ -10384,11 +10580,6 @@ export interface components {
             /** Role Id */
             role_id?: number | null;
         };
-        /** MemberRoleUpdate */
-        MemberRoleUpdate: {
-            /** Role Id */
-            role_id?: number | null;
-        };
         /** MemberUpdate */
         MemberUpdate: {
             /** Avatar Base64 */
@@ -11543,6 +11734,8 @@ export interface components {
              * @default 0
              */
             tax_credit: number;
+            /** Tiktok Product Id */
+            tiktok_product_id?: string | null;
             /** Units Per Pallet */
             units_per_pallet?: number | null;
             /** Weight Kg */
@@ -11606,6 +11799,8 @@ export interface components {
              * @default 0
              */
             tax_credit: number | null;
+            /** Tiktok Product Id */
+            tiktok_product_id?: string | null;
             /** Units Per Pallet */
             units_per_pallet?: number | null;
             /**
@@ -11656,6 +11851,8 @@ export interface components {
             tags?: string | null;
             /** Tax Credit */
             tax_credit?: number | null;
+            /** Tiktok Product Id */
+            tiktok_product_id?: string | null;
             /** Units Per Pallet */
             units_per_pallet?: number | null;
             /** Weight Kg */
@@ -14093,6 +14290,66 @@ export interface components {
             /** Service Name */
             service_name: string;
         };
+        /** ShopeeUploadConfirmResponse */
+        ShopeeUploadConfirmResponse: {
+            /** Batch Id */
+            batch_id?: number | null;
+            /** Inserted Count */
+            inserted_count: number;
+            /**
+             * Inserted Skus
+             * @default []
+             */
+            inserted_skus: string[];
+            /**
+             * No Changes
+             * @default false
+             */
+            no_changes: boolean;
+            /**
+             * Overlap Notes
+             * @default []
+             */
+            overlap_notes: string[];
+            /** Period */
+            period: string;
+            /**
+             * Replace Policy
+             * @default upsert
+             */
+            replace_policy: string;
+            /** Report Type */
+            report_type: string;
+            /**
+             * Skipped Count
+             * @default 0
+             */
+            skipped_count: number;
+            /**
+             * Success
+             * @default true
+             */
+            success: boolean;
+            /** Total Gmv */
+            total_gmv: number;
+            /** Total Spent */
+            total_spent: number;
+            /**
+             * Unmapped Products
+             * @default []
+             */
+            unmapped_products: components["schemas"]["ShopeeUploadPreviewUnmappedItem"][];
+            /**
+             * Updated Count
+             * @default 0
+             */
+            updated_count: number;
+            /**
+             * Updated Skus
+             * @default []
+             */
+            updated_skus: string[];
+        };
         /** ShopeeUploadPreviewAggregateItem */
         ShopeeUploadPreviewAggregateItem: {
             /**
@@ -14233,11 +14490,16 @@ export interface components {
              * @default []
              */
             matches: components["schemas"]["ShopeeUploadPreviewMatchItem"][];
+            /** Reconciliation */
+            reconciliation?: {
+                [key: string]: unknown;
+            } | null;
             /**
              * Replace Policy Options
              * @default [
-             *       "upsert",
-             *       "update"
+             *       "update",
+             *       "merge",
+             *       "replace"
              *     ]
              */
             replace_policy_options: string[];
@@ -14308,6 +14570,8 @@ export interface components {
             can_import: boolean;
             /** Date Error */
             date_error?: string | null;
+            /** Date Source */
+            date_source?: string | null;
             /**
              * Date Valid
              * @default true
@@ -16064,6 +16328,216 @@ export interface components {
             /** Name */
             name: string;
         };
+        /** TikTokUploadConfirmResponse */
+        TikTokUploadConfirmResponse: {
+            /** Inserted Count */
+            inserted_count: number;
+            /**
+             * Inserted Skus
+             * @default []
+             */
+            inserted_skus: string[];
+            /**
+             * No Changes
+             * @default false
+             */
+            no_changes: boolean;
+            /**
+             * Overlap Notes
+             * @default []
+             */
+            overlap_notes: string[];
+            /** Period */
+            period: string;
+            /**
+             * Replace Policy
+             * @default upsert
+             */
+            replace_policy: string;
+            /** Report Type */
+            report_type: string;
+            /**
+             * Skipped Count
+             * @default 0
+             */
+            skipped_count: number;
+            /**
+             * Success
+             * @default true
+             */
+            success: boolean;
+            /** Total Gmv */
+            total_gmv: number;
+            /** Total Spent */
+            total_spent: number;
+            /**
+             * Unmapped Products
+             * @default []
+             */
+            unmapped_products: components["schemas"]["TikTokUploadPreviewUnmappedItem"][];
+            /**
+             * Updated Count
+             * @default 0
+             */
+            updated_count: number;
+            /**
+             * Updated Skus
+             * @default []
+             */
+            updated_skus: string[];
+        };
+        /** TikTokUploadPreviewMatchItem */
+        TikTokUploadPreviewMatchItem: {
+            /**
+             * Action
+             * @default insert
+             */
+            action: string;
+            /** Ad Name */
+            ad_name: string;
+            /**
+             * Add To Cart
+             * @default 0
+             */
+            add_to_cart: number;
+            /** After Metrics */
+            after_metrics?: {
+                [key: string]: unknown;
+            } | null;
+            /** Before Metrics */
+            before_metrics?: {
+                [key: string]: unknown;
+            } | null;
+            /**
+             * Category
+             * @default DIARIO
+             */
+            category: string;
+            /**
+             * Clicks
+             * @default 0
+             */
+            clicks: number;
+            /** Diff Metrics */
+            diff_metrics?: {
+                [key: string]: unknown;
+            } | null;
+            /**
+             * Gmv
+             * @default 0
+             */
+            gmv: number;
+            /** Group Id */
+            group_id?: number | null;
+            /**
+             * Has Divergent Collision
+             * @default false
+             */
+            has_divergent_collision: boolean;
+            /**
+             * Has Manual Collision
+             * @default false
+             */
+            has_manual_collision: boolean;
+            /**
+             * Impressions
+             * @default 0
+             */
+            impressions: number;
+            /**
+             * Items Sold
+             * @default 0
+             */
+            items_sold: number;
+            /**
+             * Orders
+             * @default 0
+             */
+            orders: number;
+            /** Platform Roas */
+            platform_roas?: number | null;
+            /** Product Sku */
+            product_sku: string;
+            /** Provenance Status */
+            provenance_status?: string | null;
+            /**
+             * Spent
+             * @default 0
+             */
+            spent: number;
+            /** Status */
+            status?: string | null;
+            /** Tiktok Product Id */
+            tiktok_product_id: string;
+        };
+        /** TikTokUploadPreviewResponse */
+        TikTokUploadPreviewResponse: {
+            /**
+             * Aggregate Rows
+             * @default []
+             */
+            aggregate_rows: components["schemas"]["ShopeeUploadPreviewAggregateItem"][];
+            /**
+             * Matches
+             * @default []
+             */
+            matches: components["schemas"]["TikTokUploadPreviewMatchItem"][];
+            /**
+             * Replace Policy Options
+             * @default [
+             *       "upsert"
+             *     ]
+             */
+            replace_policy_options: string[];
+            /**
+             * Success
+             * @default true
+             */
+            success: boolean;
+            summary: components["schemas"]["ShopeeUploadSummary"];
+            /**
+             * Unmapped Products
+             * @default []
+             */
+            unmapped_products: components["schemas"]["TikTokUploadPreviewUnmappedItem"][];
+        };
+        /** TikTokUploadPreviewUnmappedItem */
+        TikTokUploadPreviewUnmappedItem: {
+            /**
+             * Clicks
+             * @default 0
+             */
+            clicks: number;
+            /**
+             * Gmv
+             * @default 0
+             */
+            gmv: number;
+            /**
+             * Impressions
+             * @default 0
+             */
+            impressions: number;
+            /** Name */
+            name: string;
+            /**
+             * Orders
+             * @default 0
+             */
+            orders: number;
+            /**
+             * Reason
+             * @default TikTok ID não mapeado no catálogo ou ProductProfile
+             */
+            reason: string;
+            /**
+             * Spent
+             * @default 0
+             */
+            spent: number;
+            /** Tiktok Product Id */
+            tiktok_product_id: string;
+        };
         /**
          * UnifiedCalendarEntryResponse
          * @description A task or event projected into the shared calendar timeline.
@@ -17128,6 +17602,9 @@ export interface operations {
         parameters: {
             query?: {
                 replace_policy?: string;
+                resolution?: string | null;
+                preview_token?: string | null;
+                distinct?: boolean;
             };
             header?: never;
             path?: never;
@@ -17145,7 +17622,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["ShopeeUploadConfirmResponse"];
                 };
             };
             /** @description Validation Error */
@@ -17161,7 +17638,10 @@ export interface operations {
     };
     preview_shopee_upload_api_v1_ads_upload_shopee_preview_post: {
         parameters: {
-            query?: never;
+            query?: {
+                resolution?: string;
+                distinct?: boolean;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -17179,6 +17659,79 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ShopeeUploadPreviewResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    upload_tiktok_file_api_v1_ads_upload_tiktok_post: {
+        parameters: {
+            query?: {
+                /** @description Data manual opcional caso o nome do arquivo não contenha data */
+                spend_date?: string | null;
+                replace_policy?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["Body_upload_tiktok_file_api_v1_ads_upload_tiktok_post"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TikTokUploadConfirmResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    preview_tiktok_upload_api_v1_ads_upload_tiktok_preview_post: {
+        parameters: {
+            query?: {
+                /** @description Data manual opcional caso o nome do arquivo não contenha data */
+                spend_date?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["Body_preview_tiktok_upload_api_v1_ads_upload_tiktok_preview_post"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TikTokUploadPreviewResponse"];
                 };
             };
             /** @description Validation Error */
@@ -17621,6 +18174,283 @@ export interface operations {
         responses: {
             /** @description Successful Response */
             201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_bot_marketing_dashboard_api_v1_bot_query_marketing_dashboard_get: {
+        parameters: {
+            query: {
+                start_date: string;
+                end_date: string;
+                compare_start_date?: string | null;
+                compare_end_date?: string | null;
+                channel?: string | null;
+                product_sku?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_bot_marketing_grid_api_v1_bot_query_marketing_grid_get: {
+        parameters: {
+            query: {
+                start_date: string;
+                end_date: string;
+                product_sku?: string | null;
+                channel?: string | null;
+                include_daily?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_bot_marketing_groups_api_v1_bot_query_marketing_groups_get: {
+        parameters: {
+            query?: {
+                channel?: string | null;
+                status?: string | null;
+                include_items?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    manage_bot_marketing_group_api_v1_bot_query_marketing_groups_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BotMarketingGroupManageRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_bot_marketing_guidance_api_v1_bot_query_marketing_guidance_get: {
+        parameters: {
+            query?: {
+                sku?: string | null;
+                channel?: string;
+                period?: string | null;
+                include_safety_profiles?: boolean;
+                window_days?: number;
+                include_daily_snapshots?: boolean;
+                start_date?: string | null;
+                end_date?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    reprocess_bot_marketing_api_v1_bot_query_marketing_reprocess_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BotMarketingReprocessRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    upsert_bot_marketing_spend_api_v1_bot_query_marketing_spend_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BotMarketingSpendUpsertRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_bot_marketing_spend_api_v1_bot_query_marketing_spend_delete: {
+        parameters: {
+            query?: {
+                spend_id?: number | null;
+                product_sku?: string | null;
+                channel?: string | null;
+                week_start_date?: string | null;
+                ads_group_id?: number | null;
+                confirm_import_managed?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -21263,41 +22093,6 @@ export interface operations {
             cookie?: never;
         };
         requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": unknown;
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    assign_role_api_v1_members__user_id__role_put: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                user_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["MemberRoleUpdate"];
-            };
-        };
         responses: {
             /** @description Successful Response */
             200: {

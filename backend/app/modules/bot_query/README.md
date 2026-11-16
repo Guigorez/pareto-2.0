@@ -36,12 +36,23 @@ O módulo `app.modules.bot_query` expõe endpoints dedicados sob `/api/v1/bot-qu
   - `POST /api/v1/bot-query/luneta/{year}/{month}`: salva ou atualiza metas mensais e volumes/preços semanais na Luneta, gravando `GoalActivityLog` e `AuditEvent`.
   - `GET /api/v1/bot-query/luneta/{year}/{month}/logs`: lista o histórico de alterações/notas da Luneta.
   - `POST /api/v1/bot-query/luneta/{year}/{month}/logs`: cria nota ou registro manual no histórico da Luneta, gravando `AuditEvent`.
+  - `GET /api/v1/bot-query/marketing/dashboard`: retorna KPIs consolidados de `/marketing` (Receita Ads ancorada no ERP, ACOS, TACOS, ROAS, CPA, margens, orçamento vs realizado), quebra por canal e comparação com período anterior.
+  - `GET /api/v1/bot-query/marketing/grid`: retorna a grade diária/semanal por produto (com grupos `127V/220V`, canais e métricas diárias/semanais).
+  - `GET /api/v1/bot-query/marketing/groups`: lista grupos de produtos `127V/220V` e campanhas de Ads com seus SKUs vinculados.
+  - `GET /api/v1/bot-query/marketing/guidance`: retorna orientações operacionais de Ads (`AdsGuidanceService`), perfis de cancelamento (`AdsSafetyService`) e snapshots diários opcionais.
+  - `POST /api/v1/bot-query/marketing/spend` e `DELETE /api/v1/bot-query/marketing/spend`: cria/atualiza planejamento semanal ou execução diária e remove planejamentos (com proteção `import_managed` e `AuditEvent`).
+  - `POST /api/v1/bot-query/marketing/groups`: cria/atualiza/remove grupos de Ads e vínculos de SKUs (`127V/220V`).
+  - `POST /api/v1/bot-query/marketing/reprocess`: reprocessa snapshots diários e/ou perfis de segurança de cancelamento.
 
 ## Ferramentas MCP expostas
 
 ### Descoberta e leitura (`read_only_hint=True`)
 - `pareto_companies_list`: lista empresas autorizadas para o usuário autenticado.
 - `pareto_query`: consulta métricas de Ads, vendas e inventário (`company_slug` opcional).
+- `pareto_marketing_dashboard_get`: lê KPIs de `/marketing`, quebra por canal e comparação de período (`company_slug` opcional).
+- `pareto_marketing_grid_get`: lê a grade semanal/diária consolidada por grupo `127V/220V` e marketplace (`company_slug` opcional).
+- `pareto_marketing_groups_list`: lista grupos `127V/220V` e campanhas de Ads com seus SKUs (`company_slug` opcional).
+- `pareto_marketing_guidance_get`: lê orientações operacionais, perfis de cancelamento e snapshots diários de Ads (`company_slug` opcional).
 - `pareto_tasks_list`: lista tarefas da empresa (`company_slug` opcional).
 - `pareto_cases_list`: lista casos operacionais da empresa (`company_slug` opcional).
 - `pareto_luneta_cycles_list`: lista ciclos mensais de metas `/vendas/luneta` (`company_slug` opcional).
@@ -49,6 +60,10 @@ O módulo `app.modules.bot_query` expõe endpoints dedicados sob `/api/v1/bot-qu
 - `pareto_luneta_logs_list`: lista logs de alterações e notas de um ciclo `/vendas/luneta` (`company_slug` opcional).
 
 ### Escrita (`read_only_hint=False`, `pareto:write` em tokens OAuth)
+- `pareto_marketing_spend_upsert`: salva planejamento semanal ou execução diária de Ads (`company_slug` opcional).
+- `pareto_marketing_spend_delete`: remove planejamento semanal ou lançamento pontual com trava de proteção para dados importados (`company_slug` opcional).
+- `pareto_marketing_group_manage`: gerencia grupos `127V/220V` e seus SKUs membros (`company_slug` opcional).
+- `pareto_marketing_reprocess`: reprocessa snapshots diários e perfis de segurança (`company_slug` opcional).
 - `pareto_task_create`: cria tarefa e opcionalmente submete para aprovação humana (`company_slug` opcional).
 - `pareto_task_update`: atualiza tarefa e/ou registra comentário de progresso MCP (`company_slug` opcional).
 - `pareto_task_register_evidence_and_review`: registra evidência e/ou envia para revisão humana (`company_slug` opcional).
