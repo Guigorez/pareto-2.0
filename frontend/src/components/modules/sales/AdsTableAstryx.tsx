@@ -10,22 +10,14 @@ import {
   DropdownMenuTrigger,
   DropdownMenuContent,
   DropdownMenuItem,
-  DropdownMenuSub,
-  DropdownMenuSubTrigger,
-  DropdownMenuSubContent,
-  DropdownMenuPortal,
-  DropdownMenuSeparator,
-  DropdownMenuActionHeader,
 } from "@/components/ui/dropdown-menu";
 import {
   Calendar,
   ChevronDown,
   ChevronRight,
   ChevronUp,
-  History,
   MoreHorizontal,
   Plus,
-  RotateCcw,
   Trash2,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -35,7 +27,7 @@ import { DecisionTagSelector } from "@/components/modules/sales/DecisionTagSelec
 import { ProductThumbnail } from "@/components/ui/product-thumbnail";
 import { DataTablePagination } from "@/components/ui/pagination";
 import { SortArrow } from "@/components/ui/sort-arrow";
-import { getMonday } from "./ads-utils";
+import { formatDate, getMonday, isSingleMonSunWeek } from "./ads-utils";
 
 export type AdsSortField =
   | "product"
@@ -95,9 +87,10 @@ const formatPct = (val: number) =>
 
 export interface AdsTableAstryxProps {
   data: AdsItem[];
-  currentMonday: Date;
-  onNextWeek: () => void;
-  onPreviousWeek: () => void;
+  dateRange?: { start: string; end: string };
+  currentMonday?: Date;
+  onNextWeek?: () => void;
+  onPreviousWeek?: () => void;
   onSelectWeek?: (date: Date) => void;
   onExportExcel: () => void;
   onImportCsv: () => void;
@@ -113,20 +106,15 @@ export interface AdsTableAstryxProps {
 
 export default function AdsTableAstryx({
   data,
+  dateRange,
   currentMonday,
-  onNextWeek,
-  onPreviousWeek,
-  onSelectWeek,
   onExportExcel,
   onImportCsv,
   onImportTikTok,
   onNewPlan,
-  onBatchDelete,
   onToggleExpand,
   renderExpandedRow,
   onDeleteProduct,
-  isDeleting,
-  onToggleDeleteMode,
 }: AdsTableAstryxProps) {
   const [filters, setFilters] = useState<Record<string, any>>({});
   const [isPlanMenuOpen, setIsPlanMenuOpen] = useState(false);
@@ -155,11 +143,36 @@ export default function AdsTableAstryx({
 
   const { tags } = useDecisionTags();
 
-  const weekEnd = useMemo(() => {
-    const end = new Date(currentMonday);
-    end.setDate(end.getDate() + 6);
-    return end;
-  }, [currentMonday]);
+  const activeRangeSummary = useMemo(() => {
+    const todayMonday = getMonday(new Date());
+    const startStr = dateRange?.start ?? formatDate(currentMonday ?? todayMonday);
+    const fallbackEnd = new Date(`${startStr}T12:00:00`);
+    fallbackEnd.setDate(fallbackEnd.getDate() + 6);
+    const endStr = dateRange?.end ?? formatDate(fallbackEnd);
+
+    const startDt = new Date(`${startStr}T12:00:00`);
+    const endDt = new Date(`${endStr}T12:00:00`);
+    const isSingleDay = startStr === endStr;
+    const label = isSingleDay
+      ? startDt.toLocaleDateString("pt-BR")
+      : `${startDt.toLocaleDateString("pt-BR")} – ${endDt.toLocaleDateString("pt-BR")}`;
+
+    const isWeek = isSingleMonSunWeek(startStr, endStr);
+    const isCurrentWeek = isWeek && startStr === formatDate(todayMonday);
+    const diffDays = Math.max(
+      1,
+      Math.round((endDt.getTime() - startDt.getTime()) / (24 * 60 * 60 * 1000)) + 1,
+    );
+    const badgeLabel = isCurrentWeek
+      ? "Semana atual"
+      : isWeek
+        ? "Semana"
+        : isSingleDay
+          ? "1 dia"
+          : `${diffDays} dias`;
+
+    return { label, isCurrentWeek, badgeLabel };
+  }, [dateRange?.start, dateRange?.end, currentMonday]);
 
   const filteredAndSortedParents = useMemo(() => {
     const parents = data.filter((item) => !item.isDailyRowContainer);
@@ -296,181 +309,28 @@ export default function AdsTableAstryx({
             />
           </div>
 
-          {/* Week selector */}
-          <DropdownMenu>
-            {(() => {
-              const todayMonday = getMonday(new Date());
-              const isCurrentWeekSelected = currentMonday.getTime() === todayMonday.getTime();
-              const formatRange = (monday: Date) => {
-                const sunday = new Date(monday);
-                sunday.setDate(sunday.getDate() + 6);
-                return `${monday.toLocaleDateString("pt-BR")} – ${sunday.toLocaleDateString("pt-BR")}`;
-              };
-
-              const dates = [
-                { date: new Date(todayMonday.getTime() - 7 * 3 * 24 * 60 * 60 * 1000), label: "-3 sem", isCurrent: false },
-                { date: new Date(todayMonday.getTime() - 7 * 2 * 24 * 60 * 60 * 1000), label: "-2 sem", isCurrent: false },
-                { date: new Date(todayMonday.getTime() - 7 * 1 * 24 * 60 * 60 * 1000), label: "Passada", isCurrent: false },
-                { date: todayMonday, label: "Atual", isCurrent: true },
-                { date: new Date(todayMonday.getTime() + 7 * 1 * 24 * 60 * 60 * 1000), label: "+1 sem", isCurrent: false },
-              ];
-
-              const historyDates = Array.from(
-                { length: 52 },
-                (_, i) =>
-                  new Date(
-                    todayMonday.getTime() - 7 * (i + 4) * 24 * 60 * 60 * 1000,
-                  ),
-              );
-
-              const groupedHistory: Record<number, Record<string, Date[]>> = {};
-              historyDates.forEach((date) => {
-                const year = date.getFullYear();
-                const month = date.toLocaleDateString("pt-BR", {
-                  month: "long",
-                });
-                const monthCap =
-                  month.charAt(0).toUpperCase() + month.slice(1);
-
-                if (!groupedHistory[year]) groupedHistory[year] = {};
-                if (!groupedHistory[year][monthCap])
-                  groupedHistory[year][monthCap] = [];
-                groupedHistory[year][monthCap].push(date);
-              });
-
-              return (
-                <>
-                  <DropdownMenuTrigger asChild>
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      className={cn(
-                        "h-8 gap-2 px-2.5 text-xs font-medium cursor-pointer shrink-0",
-                        isCurrentWeekSelected
-                          ? "bg-white dark:bg-[#18181b] border-zinc-200/80 dark:border-zinc-800/80 text-foreground hover:bg-zinc-50 dark:hover:bg-zinc-800/60"
-                          : "bg-amber-500/10 border-amber-500/25 text-amber-800 dark:text-amber-300 hover:bg-amber-500/15"
-                      )}
-                    >
-                      <Calendar className="w-3.5 h-3.5 text-muted-foreground shrink-0" />
-                      <span className="font-mono text-xs font-semibold tabular-nums">
-                        {`${currentMonday.toLocaleDateString("pt-BR")} – ${weekEnd.toLocaleDateString("pt-BR")}`}
-                      </span>
-                      {isCurrentWeekSelected ? (
-                        <Badge variant="emerald" size="xs" dot>
-                          Atual
-                        </Badge>
-                      ) : (
-                        <Badge variant="amber" size="xs">
-                          Histórico
-                        </Badge>
-                      )}
-                      <ChevronDown className="w-3.5 h-3.5 text-muted-foreground/80 shrink-0" />
-                    </Button>
-                  </DropdownMenuTrigger>
-
-                  <DropdownMenuContent align="start" className="w-[310px] p-1.5">
-                    <DropdownMenuActionHeader className="px-2 py-1.5 text-[11px] font-medium text-zinc-500 dark:text-zinc-400 flex items-center justify-between border-b border-zinc-200/80 dark:border-zinc-800/80 mb-1">
-                      <span className="flex items-center gap-1.5">
-                        <Calendar className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400" />
-                        Período de análise
-                      </span>
-                      {!isCurrentWeekSelected && (
-                        <BareButton
-                          type="button"
-                          onClick={() => onSelectWeek && onSelectWeek(todayMonday)}
-                          className="flex items-center gap-1 text-[11px] font-medium text-indigo-600 dark:text-indigo-400 hover:underline cursor-pointer"
-                        >
-                          <RotateCcw className="w-3 h-3" />
-                          Ir para Atual
-                        </BareButton>
-                      )}
-                    </DropdownMenuActionHeader>
-
-                    <div className="space-y-0.5">
-                      {dates.map(({ date, label, isCurrent }, idx) => {
-                        const isSelected = currentMonday.getTime() === date.getTime();
-                        return (
-                          <DropdownMenuItem
-                            key={idx}
-                            onClick={() => onSelectWeek && onSelectWeek(date)}
-                            data-selected={isSelected}
-                            className={cn(
-                              "flex items-center justify-between gap-3 px-2.5 py-1.5 rounded-lg cursor-pointer transition-colors font-mono text-xs tabular-nums",
-                              isSelected
-                                ? "bg-muted text-foreground font-semibold"
-                                : "text-foreground hover:bg-muted/50"
-                            )}
-                          >
-                            <span className="font-medium text-foreground tracking-tight">
-                              {formatRange(date)}
-                            </span>
-
-                            <div className="flex items-center gap-2 shrink-0">
-                              <Badge variant={isCurrent ? "success" : "secondary"} size="xs">
-                                {label}
-                              </Badge>
-                            </div>
-                          </DropdownMenuItem>
-                        );
-                      })}
-                    </div>
-
-                    <DropdownMenuSeparator className="my-1.5" />
-
-                    <DropdownMenuSub>
-                      <DropdownMenuSubTrigger className="gap-2 text-xs py-2 px-2.5 font-sans">
-                        <History className="w-3.5 h-3.5 text-muted-foreground shrink-0" />
-                        <span className="flex-1 text-left font-medium">Histórico Completo</span>
-                      </DropdownMenuSubTrigger>
-                      <DropdownMenuPortal>
-                        <DropdownMenuSubContent className="w-36 p-1">
-                          {Object.entries(groupedHistory).map(([year, months]) => (
-                            <DropdownMenuSub key={year}>
-                              <DropdownMenuSubTrigger className="text-xs py-1.5 font-mono">
-                                {year}
-                              </DropdownMenuSubTrigger>
-                              <DropdownMenuPortal>
-                                <DropdownMenuSubContent className="w-36 p-1 max-h-80 overflow-y-auto">
-                                  {Object.entries(months).map(([month, monthDates]) => (
-                                    <DropdownMenuSub key={month}>
-                                      <DropdownMenuSubTrigger className="text-xs py-1.5">
-                                        {month}
-                                      </DropdownMenuSubTrigger>
-                                      <DropdownMenuPortal>
-                                        <DropdownMenuSubContent className="w-56 p-1 max-h-80 overflow-y-auto">
-                                          {monthDates.map((date, idx) => {
-                                            const isSelected = currentMonday.getTime() === date.getTime();
-                                            return (
-                                              <DropdownMenuItem
-                                                key={idx}
-                                                onClick={() => onSelectWeek && onSelectWeek(date)}
-                                                className={cn(
-                                                  "flex items-center justify-between px-2.5 py-1.5 text-xs font-mono tabular-nums cursor-pointer rounded-md",
-                                                  isSelected
-                                                    ? "bg-muted text-foreground font-semibold"
-                                                    : "text-foreground hover:bg-muted/50"
-                                                )}
-                                              >
-                                                <span>{formatRange(date)}</span>
-                                              </DropdownMenuItem>
-                                            );
-                                          })}
-                                        </DropdownMenuSubContent>
-                                      </DropdownMenuPortal>
-                                    </DropdownMenuSub>
-                                  ))}
-                                </DropdownMenuSubContent>
-                              </DropdownMenuPortal>
-                            </DropdownMenuSub>
-                          ))}
-                        </DropdownMenuSubContent>
-                      </DropdownMenuPortal>
-                    </DropdownMenuSub>
-                  </DropdownMenuContent>
-                </>
-              );
-            })()}
-          </DropdownMenu>
+          {/* Active period badge synced with the top date filter */}
+          <div
+            title="Período sincronizado com o filtro de data do topo"
+            className={cn(
+              "inline-flex h-9 items-center gap-2 rounded-lg border px-2.5 text-xs font-medium shrink-0",
+              activeRangeSummary.isCurrentWeek
+                ? "bg-white dark:bg-[#18181b] border-zinc-200/80 dark:border-zinc-800/80 text-foreground"
+                : "bg-indigo-500/5 border-indigo-500/25 text-foreground",
+            )}
+          >
+            <Calendar className="w-3.5 h-3.5 text-muted-foreground shrink-0" />
+            <span className="font-mono text-xs font-semibold tabular-nums">
+              {activeRangeSummary.label}
+            </span>
+            <Badge
+              variant={activeRangeSummary.isCurrentWeek ? "emerald" : "secondary"}
+              size="xs"
+              dot={activeRangeSummary.isCurrentWeek}
+            >
+              {activeRangeSummary.badgeLabel}
+            </Badge>
+          </div>
         </div>
 
         {/* Right Actions */}

@@ -19,7 +19,6 @@ import type { ProductProfileCatalogItem } from "@/hooks/use-product-profile";
 
 
 import {
-  DAYS_SHORT,
   type GroupedProductRow,
   formatCurrency,
   formatPct,
@@ -27,6 +26,7 @@ import {
   getRowId,
   formatDateLabel,
   formatMarketplaceLabel,
+  getWeekdayShort,
 } from "./ads-utils";
 
 interface ProductRowProps {
@@ -335,7 +335,7 @@ export const ProductRowExpanded = React.memo(function ProductRowExpanded(
                       </div>
                       <span
                         className="mt-1 block pl-5 font-mono text-[11px] font-normal text-muted-foreground tabular-nums"
-                        title="Receita semanal gerada pelos anúncios neste marketplace"
+                        title="Receita no período gerada pelos anúncios neste marketplace"
                       >
                         Receita Ads: {formatCurrency(m.weekly_revenue ?? 0)}
                       </span>
@@ -379,7 +379,7 @@ export const ProductRowExpanded = React.memo(function ProductRowExpanded(
                       <React.Fragment key={day.date}>
                         <TableRow className="transition-colors hover:bg-muted/25">
                           {dayIndex === 0 && marketplaceCell}
-                          <TableCell className="border-r border-border/40 px-3 py-2 font-medium text-foreground">{DAYS_SHORT[dayIndex]} <span className="ml-1 font-mono text-[11px] font-normal tabular-nums text-muted-foreground">{formatDateLabel(day.date)}</span></TableCell>
+                          <TableCell className="border-r border-border/40 px-3 py-2 font-medium text-foreground">{getWeekdayShort(day.date)} <span className="ml-1 font-mono text-[11px] font-normal tabular-nums text-muted-foreground">{formatDateLabel(day.date)}</span></TableCell>
                           <TableCell className="border-r border-border/40 px-3 py-2 font-mono tabular-nums text-foreground">{formatOptionalPct(day.acos) || "--"}</TableCell>
                           <TableCell className="border-r border-border/40 px-3 py-2 font-mono tabular-nums text-foreground">{formatOptionalPct(day.tacos) || "--"}</TableCell>
                           <TableCell className="border-r border-border/40 px-3 py-2 font-mono tabular-nums text-foreground" title="Total de pedidos válidos no ERP">{day.total_orders ?? 0}</TableCell>

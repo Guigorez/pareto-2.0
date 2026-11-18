@@ -1,6 +1,16 @@
 import { describe, expect, it } from "vitest";
-import type { AdSpendWeeklyGrid } from "@/hooks/use-ads";
-import { getAcosDisplay, getRowId, groupAdsProducts } from "../ads-utils";
+import type { AdSpendDailyGrid, AdSpendWeeklyGrid } from "@/hooks/use-ads";
+import {
+  buildExcelColumnName,
+  consolidateAdsRangeRows,
+  enumerateDatesInRange,
+  getAcosDisplay,
+  getRowId,
+  getWeekdayFull,
+  getWeekdayShort,
+  groupAdsProducts,
+  isSingleMonSunWeek,
+} from "../ads-utils";
 
 function row(channel: string, spent: number, reported: number, total: number): AdSpendWeeklyGrid {
   return {
@@ -64,5 +74,78 @@ describe("ADS consolidated product metrics", () => {
     expect(merged[0].weekly_tacos).toBe(6);
 
     expect(groupAdsProducts([shopee, tiktokFromSku])).toHaveLength(1);
+  });
+
+  it("consolidates multi-week range slices, clips out-of-range days, and reconciles spillover", () => {
+    const mkDay = (
+      date: string,
+      spent: number,
+      revenue: number,
+      totalSalesRev: number,
+      ordersWithAds: number,
+      totalOrders: number,
+    ): AdSpendDailyGrid => ({
+      date,
+      budget: 50,
+      spent,
+      orders_with_ads: ordersWithAds,
+      total_orders: totalOrders,
+      impressions: 100,
+      clicks: 10,
+      revenue,
+      total_sales_revenue: totalSalesRev,
+      items_sold: ordersWithAds,
+      add_to_cart: 1,
+      acos: revenue > 0 ? (spent / revenue) * 100 : null,
+      tacos: totalSalesRev > 0 ? (spent / totalSalesRev) * 100 : null,
+    });
+
+    const week1Slice: AdSpendWeeklyGrid = {
+      ...row("SHOPEE", 200, 0, 0),
+      week_start_date: "2026-11-09",
+      days: [
+        mkDay("2026-11-14", 999, 9999, 9999, 5, 5), // before range start (must be clipped)
+        mkDay("2026-11-15", 100, 0, 0, 1, 0),       // Sunday inside range, order arrives Monday
+      ],
+    };
+
+    const week2Slice: AdSpendWeeklyGrid = {
+      ...row("SHOPEE", 150, 1000, 1000),
+      week_start_date: "2026-11-16",
+      days: [
+        mkDay("2026-11-16", 50, 0, 1000, 0, 1),    // Monday inside range, invoice for Sunday's ad order
+        mkDay("2026-11-17", 888, 8888, 8888, 4, 4), // after range end (must be clipped)
+      ],
+    };
+
+    const consolidated = consolidateAdsRangeRows([week1Slice, week2Slice], "2026-11-15", "2026-11-16");
+    expect(consolidated).toHaveLength(1);
+    const merged = consolidated[0];
+    expect(merged.days.map((d) => d.date)).toEqual(["2026-11-15", "2026-11-16"]);
+    expect(merged.weekly_spent).toBe(150);
+    expect(merged.weekly_budget).toBe(100);
+    expect(merged.total_orders_with_ads).toBe(1);
+    expect(merged.total_orders).toBe(1);
+    expect(merged.weekly_total_sales_revenue).toBe(1000);
+    expect(merged.weekly_revenue).toBe(1000);
+    expect(merged.weekly_acos).toBe(15);
+    expect(merged.weekly_tacos).toBe(15);
+  });
+
+  it("enumerates dates, weekdays, single-week checks, and Excel column letters for 31+ day exports", () => {
+    expect(enumerateDatesInRange("2026-11-16", "2026-11-19")).toEqual([
+      "2026-11-16",
+      "2026-11-17",
+      "2026-11-18",
+      "2026-11-19",
+    ]);
+    expect(getWeekdayShort("2026-11-16")).toBe("Seg");
+    expect(getWeekdayShort("2026-11-19")).toBe("Qui");
+    expect(getWeekdayFull("2026-11-19")).toBe("Quinta-feira");
+    expect(isSingleMonSunWeek("2026-11-16", "2026-11-22")).toBe(true);
+    expect(isSingleMonSunWeek("2026-11-16", "2026-11-19")).toBe(false);
+    expect(buildExcelColumnName(1)).toBe("A");
+    expect(buildExcelColumnName(78)).toBe("BZ");
+    expect(buildExcelColumnName(2 + 31 * 7)).toBe("HK");
   });
 });

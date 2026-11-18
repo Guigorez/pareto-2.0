@@ -27,6 +27,7 @@ import { Calendar } from "@/components/ui/calendar";
 import { Switch } from "@/components/ui/switch";
 import { DateRange as DayPickerDateRange } from "react-day-picker";
 import {
+  addDays,
   subDays,
   startOfMonth,
   endOfMonth,
@@ -81,11 +82,15 @@ export interface DatePresetItem {
 }
 
 const BASE_DATE_PRESETS: DatePresetItem[] = [
+  { label: "Semana atual", key: "semana" },
+  { label: "Semana passada", key: "semana_passada" },
   { label: "Hoje", key: "hoje" },
   { label: "Ontem", key: "ontem" },
-  { label: "Semana atual", key: "semana" },
-  { label: "Mês atual", key: "mes" },
-  { label: "Ano atual", key: "ano" },
+  { label: "Últimos 7 dias", key: "7dias" },
+  { label: "Últimos 14 dias", key: "14dias" },
+  { label: "Este mês", key: "mes" },
+  { label: "Mês passado", key: "mes_passado" },
+  { label: "Este ano", key: "ano" },
 ];
 
 const MONTH_DEFINITIONS = [
@@ -124,7 +129,7 @@ export default function MarketingPage() {
     return () => mediaQuery.removeEventListener("change", syncViewport);
   }, []);
 
-  const [dateFilter, setDateFilter] = useState<string>("mes");
+  const [dateFilter, setDateFilter] = useState<string>("semana");
   const [customRange, setCustomRange] = useState<DayPickerDateRange | undefined>(
     undefined,
   );
@@ -316,17 +321,25 @@ export default function MarketingPage() {
       return { startDate: start, endDate: end };
     }
     if (dateFilter === "semana") {
-      const start = startOfWeek(new Date(), { weekStartsOn: 0 });
+      const start = startOfWeek(new Date(), { weekStartsOn: 1 });
       start.setHours(0, 0, 0, 0);
-      const end = new Date(todayDate);
+      const end = addDays(start, 6);
       end.setHours(23, 59, 59, 999);
       return { startDate: start, endDate: end };
     }
     if (dateFilter === "semana_passada") {
-      const currentWeekStart = startOfWeek(todayDate, { weekStartsOn: 0 });
+      const currentWeekStart = startOfWeek(todayDate, { weekStartsOn: 1 });
       const start = subDays(currentWeekStart, 7);
       start.setHours(0, 0, 0, 0);
       const end = subDays(currentWeekStart, 1);
+      end.setHours(23, 59, 59, 999);
+      return { startDate: start, endDate: end };
+    }
+    if (dateFilter === "7dias" || dateFilter === "14dias" || dateFilter === "30dias") {
+      const daysCount = dateFilter === "7dias" ? 7 : dateFilter === "14dias" ? 14 : 30;
+      const start = subDays(new Date(), daysCount - 1);
+      start.setHours(0, 0, 0, 0);
+      const end = new Date(todayDate);
       end.setHours(23, 59, 59, 999);
       return { startDate: start, endDate: end };
     }
@@ -478,11 +491,11 @@ export default function MarketingPage() {
     }
 
     if (dateFilter === "semana") {
-      const currentWeekStart = startOfWeek(todayDate, { weekStartsOn: 0 });
+      const currentWeekStart = startOfWeek(todayDate, { weekStartsOn: 1 });
       const prevWeekStart = subDays(currentWeekStart, 7);
       const start = new Date(prevWeekStart);
       start.setHours(0, 0, 0, 0);
-      const end = subDays(todayDate, 7);
+      const end = subDays(currentWeekStart, 1);
       end.setHours(23, 59, 59, 999);
       return {
         prevStartDate: start,
@@ -590,11 +603,6 @@ export default function MarketingPage() {
     if (!isComparing || !prevKpis) return null;
     return calcKpiVariation(kpis.orders, prevKpis.orders, false);
   }, [isComparing, kpis.orders, prevKpis]);
-
-  const acosVar = useMemo(() => {
-    if (!isComparing || !prevKpis || kpis.acos === null || prevKpis.acos === null) return null;
-    return calcKpiVariation(kpis.acos, prevKpis.acos, true);
-  }, [isComparing, kpis.acos, prevKpis]);
   const adsAvailable = !isPerformanceLoading && !performanceQuery.isError;
   const revenueShare = salesRevenue != null && salesRevenue > 0 && adsAvailable
     ? Math.min(100, Math.max(0, (kpis.reportedAdsRevenue / salesRevenue) * 100))
@@ -690,6 +698,49 @@ export default function MarketingPage() {
                             Nenhum período encontrado
                           </div>
                         )}
+                      </div>
+
+                      {/* Atalhos rápidos de semanas (Seg–Dom) */}
+                      <div className="px-2.5 pb-2 pt-1.5 border-t border-border/60">
+                        <div className="text-[10px] font-medium uppercase tracking-wide text-muted-foreground mb-1.5">
+                          Semanas (Seg–Dom)
+                        </div>
+                        <div className="grid grid-cols-4 gap-1">
+                          {[0, 1, 2, 3].map((weeksAgo) => {
+                            const targetMonday = subDays(
+                              startOfWeek(new Date(), { weekStartsOn: 1 }),
+                              weeksAgo * 7,
+                            );
+                            targetMonday.setHours(0, 0, 0, 0);
+                            const targetSunday = addDays(targetMonday, 6);
+                            targetSunday.setHours(23, 59, 59, 999);
+                            const key = weeksAgo === 0 ? "semana" : weeksAgo === 1 ? "semana_passada" : `week_minus_${weeksAgo}`;
+                            const isActive = dateFilter === key;
+                            const label = weeksAgo === 0 ? "Atual" : weeksAgo === 1 ? "Pass." : `-${weeksAgo}s`;
+                            return (
+                              <BareButton
+                                key={key}
+                                type="button"
+                                onClick={() =>
+                                  handleSelectPreset(
+                                    weeksAgo <= 1
+                                      ? { label, key }
+                                      : { label, key, from: targetMonday, to: targetSunday },
+                                  )
+                                }
+                                title={`${format(targetMonday, "dd/MM")} - ${format(targetSunday, "dd/MM")}`}
+                                className={cn(
+                                  "px-1.5 py-1 text-[11px] font-medium rounded-md border text-center transition-colors cursor-pointer",
+                                  isActive
+                                    ? "bg-primary/10 border-primary/40 text-primary font-semibold"
+                                    : "bg-card border-border/70 text-muted-foreground hover:text-foreground hover:border-border",
+                                )}
+                              >
+                                {label}
+                              </BareButton>
+                            );
+                          })}
+                        </div>
                       </div>
                     </div>
 
@@ -1050,7 +1101,11 @@ export default function MarketingPage() {
           </div>
         </div>
         <div className="mb-6 sm:mb-8 min-w-0">
-          <CampaignTable />
+          <CampaignTable
+            dateRange={performanceRange}
+            rangeGrid={performanceGrid}
+            isRangeLoading={isPerformanceLoading}
+          />
         </div>
 
         <ShopeeAdsImportDialog
@@ -1062,6 +1117,20 @@ export default function MarketingPage() {
   );
 }
 
-function CampaignTable() {
-  return <AdsWeeklyPlanner />;
+function CampaignTable({
+  dateRange,
+  rangeGrid,
+  isRangeLoading,
+}: {
+  dateRange: { start: string; end: string };
+  rangeGrid: AdSpendWeeklyGrid[];
+  isRangeLoading: boolean;
+}) {
+  return (
+    <AdsWeeklyPlanner
+      dateRange={dateRange}
+      rangeGrid={rangeGrid}
+      isRangeLoading={isRangeLoading}
+    />
+  );
 }
