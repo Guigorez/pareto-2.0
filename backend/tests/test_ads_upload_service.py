@@ -127,8 +127,8 @@ def _filter_columns(criteria):
 
 
 _SINGLE_ITEM_CSV = """Período: 01/09/2026 - 01/09/2026
-ID do produto,Nome do Anúncio,Status,Impressões,Cliques,Itens Vendidos Diretos,Despesas,Adições ao carrinho
-12345,Synthetic item,em andamento,10,2,1,1.00,1
+ID do produto,Nome do Anúncio,Status,Impressões,Cliques,Itens Vendidos Diretos,Despesas,GMV,Adições ao carrinho
+12345,Synthetic item,em andamento,10,2,1,1.00,10.00,1
 """
 
 
@@ -287,9 +287,9 @@ async def test_process_shopee_csv_individual_flow():
     from app.modules.inventory.models import ProductProfile
 
     csv_content = """Período: 01/09/2026 - 01/09/2026
-ID do produto,Nome do Anúncio,Status,Impressões,Cliques,Itens Vendidos Diretos,Despesas,Adições ao carrinho
-1001,Air Fryer Mondial 4L,em andamento,1500,75,5,"45,00",12
-1002,Mixer Gourmet Inox,em andamento,800,30,2,"20,50",4
+ID do produto,Nome do Anúncio,Status,Impressões,Cliques,Itens Vendidos Diretos,Despesas,GMV,Adições ao carrinho
+1001,Air Fryer Mondial 4L,em andamento,1500,75,5,"45,00","450,00",12
+1002,Mixer Gourmet Inox,em andamento,800,30,2,"20,50","205,00",4
 """
     file_bytes = csv_content.encode("utf-8")
     upload_file = UploadFile(filename="shopee_ads.csv", file=io.BytesIO(file_bytes))
@@ -357,10 +357,10 @@ async def test_process_shopee_csv_campaign_flow():
 
     # CSV de Campanha (tem Nome do Produto, mas NÃO Nome do Anúncio, e tem linha de total com "-")
     csv_content = """Período: 05/09/2026 - 05/09/2026
-ID do produto,Nome do Produto,Impressões,Cliques,Itens Vendidos Diretos,Despesas,Adições ao carrinho
--,Campanha Queima de Estoque 2026,5000,200,10,"120,00",25
-2001,Air Fryer Turbo,3000,120,6,"70,00",15
-2002,Mixer Portátil,2000,80,4,"50,00",10
+ID do produto,Nome do Produto,Impressões,Cliques,Itens Vendidos Diretos,Despesas,GMV,Adições ao carrinho
+-,Campanha Queima de Estoque 2026,5000,200,10,"120,00","1200,00",25
+2001,Air Fryer Turbo,3000,120,6,"70,00","700,00",15
+2002,Mixer Portátil,2000,80,4,"50,00","500,00",10
 """
     file_bytes = csv_content.encode("utf-8")
     upload_file = UploadFile(filename="shopee_campaign.csv", file=io.BytesIO(file_bytes))
@@ -415,9 +415,9 @@ def test_rust_shopee_ads_extractor():
 
     assert is_rust_available() is True
     csv_content = """Período: 01/09/2026 - 01/09/2026
-ID do produto,Nome do Anúncio,Status,Impressões,Cliques,Itens Vendidos Diretos,Despesas,Adições ao carrinho
-1001,Air Fryer Mondial 4L,em andamento,1500,75,5,"45,00",12
-1002,Mixer Gourmet Inox,em andamento,800,30,2,"20,50",4
+ID do produto,Nome do Anúncio,Status,Impressões,Cliques,Itens Vendidos Diretos,Despesas,GMV,Adições ao carrinho
+1001,Air Fryer Mondial 4L,em andamento,1500,75,5,"45,00","450,00",12
+1002,Mixer Gourmet Inox,em andamento,800,30,2,"20,50","205,00",4
 """
     res = extrair_shopee_ads_csv_rust(csv_content.encode("utf-8"))
     assert res is not None
@@ -428,4 +428,55 @@ ID do produto,Nome do Anúncio,Status,Impressões,Cliques,Itens Vendidos Diretos
     assert len(res["itens"]) == 2
     assert res["itens"][0]["shopee_product_id"] == "1001"
     assert res["itens"][0]["despesas"] == 45.0
+
+
+def test_shopee_missing_revenue_column_fails_when_spent_positive():
+    from fastapi import HTTPException
+    from app.modules.inventory.models import ProductProfile
+
+    mock_session = MagicMock()
+    mock_query = MagicMock()
+    mock_session.query.return_value = mock_query
+    mock_query.filter.return_value = mock_query
+
+    p1 = MagicMock(spec=ProductProfile)
+    p1.shopee_product_id = "1001"
+    p1.product_sku = "AF-01"
+    mock_query.all.side_effect = [[p1], [], [], []]
+
+    csv_no_gmv = """Período: 01/09/2026 - 01/09/2026
+ID do produto,Nome do Anúncio,Status,Impressões,Cliques,Despesas,Coluna Desconhecida
+1001,Air Fryer Mondial 4L,em andamento,1500,75,"45,00","450,00"
+"""
+    with pytest.raises(HTTPException) as exc:
+        AdsUploadService.preview_shopee_file(mock_session, 1, csv_no_gmv.encode("utf-8"), "no_gmv.csv")
+    assert exc.value.status_code == 400
+    assert "receita/GMV" in exc.value.detail
+
+
+def test_shopee_alerts_when_sku_has_spend_and_zero_revenue_alongside_siblings():
+    from app.modules.inventory.models import ProductProfile
+
+    mock_session = MagicMock()
+    mock_query = MagicMock()
+    mock_session.query.return_value = mock_query
+    mock_query.filter.return_value = mock_query
+
+    p1 = MagicMock(spec=ProductProfile)
+    p1.shopee_product_id = "1001"
+    p1.product_sku = "AF-01"
+    p2 = MagicMock(spec=ProductProfile)
+    p2.shopee_product_id = "1002"
+    p2.product_sku = "MX-02"
+    mock_query.all.side_effect = [[p1, p2], [], [], []]
+
+    csv_partial_zero = """Período: 01/09/2026 - 01/09/2026
+ID do produto,Nome do Anúncio,Status,Impressões,Cliques,Conversões,Despesas,GMV
+1001,Air Fryer Mondial 4L,em andamento,1500,75,3,"45,00","450,00"
+1002,Mixer Gourmet Inox,em andamento,800,30,0,"20,50","0,00"
+"""
+    preview = AdsUploadService.preview_shopee_file(mock_session, 1, csv_partial_zero.encode("utf-8"), "partial.csv")
+    assert preview["summary"]["can_import"] is True
+    assert preview["summary"]["zero_revenue_with_spend_skus"] == ["MX-02"]
+    assert any("MX-02" in note and "receita" in note.lower() for note in preview["summary"]["overlap_notes"])
 

@@ -1653,6 +1653,8 @@ def _summarize_marketing_grid(
     }
     by_channel: dict[str, dict[str, Any]] = {}
     products_map: dict[str, dict[str, Any]] = {}
+    group_channel_days: dict[tuple[tuple[str, ...], str, str], dict[date, dict[str, Any]]] = {}
+    group_channel_primary_sku: dict[tuple[tuple[str, ...], str, str], str] = {}
     serialized_rows: list[dict[str, Any]] = []
 
     for row in grid_rows:
@@ -1670,7 +1672,16 @@ def _summarize_marketing_grid(
 
         row_budget = sum(float(d.budget or 0.0) for d in filtered_days)
         row_spent = sum(float(d.spent or 0.0) for d in filtered_days)
-        row_pareto_rev = sum(float(d.revenue or 0.0) for d in filtered_days)
+        _, row_pareto_rev = AdsService._reconcile_ads_revenue(
+            [
+                (
+                    float(d.total_sales_revenue or 0.0),
+                    int(d.total_orders or 0),
+                    int(d.orders_with_ads or 0),
+                )
+                for d in filtered_days
+            ]
+        )
         row_plat_rev = sum(
             float(src.revenue or 0.0)
             for d in filtered_days
@@ -1703,9 +1714,26 @@ def _summarize_marketing_grid(
         if not has_period_activity:
             continue
 
+        sku_key = (row.product_sku or "").strip()
+        members_key = tuple(sorted(set(row.member_skus or [sku_key])))
+        bucket_key = (members_key, row_mkt, sku_key)
+        group_channel_primary_sku[bucket_key] = sku_key
+        day_acc = group_channel_days.setdefault(bucket_key, {})
+        for d in filtered_days:
+            prev_pt = day_acc.get(d.date)
+            if prev_pt is None:
+                day_acc[d.date] = {
+                    "sales_rev": float(d.total_sales_revenue or 0.0),
+                    "total_orders": int(d.total_orders or 0),
+                    "orders_with_ads": int(d.orders_with_ads or 0),
+                }
+            else:
+                prev_pt["sales_rev"] = max(prev_pt["sales_rev"], float(d.total_sales_revenue or 0.0))
+                prev_pt["total_orders"] = max(prev_pt["total_orders"], int(d.total_orders or 0))
+                prev_pt["orders_with_ads"] += int(d.orders_with_ads or 0)
+
         totals["budget"] += row_budget
         totals["spend"] += row_spent
-        totals["pareto_ads_revenue"] += row_pareto_rev
         totals["platform_ads_revenue"] += row_plat_rev
         totals["total_sales_revenue"] += row_sales_rev
         totals["orders_with_ads"] += row_ads_orders
@@ -1736,7 +1764,6 @@ def _summarize_marketing_grid(
         )
         ch["budget"] += row_budget
         ch["spend"] += row_spent
-        ch["pareto_ads_revenue"] += row_pareto_rev
         ch["platform_ads_revenue"] += row_plat_rev
         ch["total_sales_revenue"] += row_sales_rev
         ch["orders_with_ads"] += row_ads_orders
@@ -1747,7 +1774,6 @@ def _summarize_marketing_grid(
         ch["add_to_cart"] += row_cart
         ch["products_count"] += 1
 
-        sku_key = (row.product_sku or "").strip()
         prod = products_map.setdefault(
             sku_key,
             {
@@ -1773,7 +1799,6 @@ def _summarize_marketing_grid(
             prod["marketplaces"].append(row_mkt)
         prod["budget"] += row_budget
         prod["spend"] += row_spent
-        prod["pareto_ads_revenue"] += row_pareto_rev
         prod["platform_ads_revenue"] += row_plat_rev
         prod["total_sales_revenue"] += row_sales_rev
         prod["orders_with_ads"] += row_ads_orders
@@ -1798,6 +1823,22 @@ def _summarize_marketing_grid(
         else:
             row_dict["days"] = []
         serialized_rows.append(row_dict)
+
+    # Reconcile period spillover across full [start_date, end_date] (even across Mon-Sun week boundaries)
+    # so pareto_ads_revenue matches AdsService.get_dashboard / pareto_query.
+    for (members_key, row_mkt, sku_key), day_acc in group_channel_days.items():
+        pts = [
+            (
+                pt["sales_rev"],
+                pt["total_orders"],
+                pt["orders_with_ads"],
+            )
+            for _, pt in sorted(day_acc.items(), key=lambda kv: kv[0])
+        ]
+        _, reconciled_rev = AdsService._reconcile_ads_revenue(pts)
+        totals["pareto_ads_revenue"] += reconciled_rev
+        by_channel[row_mkt]["pareto_ads_revenue"] += reconciled_rev
+        products_map[sku_key]["pareto_ads_revenue"] += reconciled_rev
 
     def _finalize_bucket(b: dict[str, Any]) -> dict[str, Any]:
         for money_key in ("budget", "spend", "pareto_ads_revenue", "platform_ads_revenue", "total_sales_revenue"):

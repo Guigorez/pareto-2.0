@@ -337,3 +337,45 @@ def test_cancellations_in_other_channel_or_tenant_do_not_discount_shopee_acos(se
     dashboard = AdsService.get_dashboard(session, 1, MONDAY, MONDAY)
     assert row.days[0].revenue == 1000.0
     assert row.days[0].acos == row.weekly_acos == dashboard.acos == 10.0
+
+
+def test_bot_query_grid_summary_reconciles_cross_week_spillover_like_dashboard(session):
+    from app.modules.bot_query.service import _summarize_marketing_grid
+
+    sunday = MONDAY + timedelta(days=6)  # 2026-11-15 (end of week 1)
+    next_monday = sunday + timedelta(days=1)  # 2026-11-16 (start of week 2)
+    session.add_all([
+        ad("A", spent=100, revenue=800, orders_with_ads=1, day=sunday),
+        ad("A", spent=50, revenue=0, orders_with_ads=0, day=next_monday),
+        sale(1, "A", 1000, day=next_monday),
+    ])
+    session.commit()
+
+    grid_rows = AdsService.get_weekly_grid_range(session, 1, sunday, next_monday)
+    summary = _summarize_marketing_grid(grid_rows, start_date=sunday, end_date=next_monday)
+    dashboard = AdsService.get_dashboard(session, 1, sunday, next_monday)
+
+    assert summary["totals"]["pareto_ads_revenue"] == pytest.approx(1000.0)
+    assert summary["totals"]["acos"] == pytest.approx(dashboard.acos)
+    assert summary["by_channel"][0]["pareto_ads_revenue"] == pytest.approx(1000.0)
+
+
+def test_apply_ads_to_sales_preserves_real_ads_cost_of_other_channels(session):
+    shopee_sale = sale(1, "A", 500, channel="SHOPEE")
+    tiktok_sale = sale(2, "A", 500, channel="TIKTOK")
+    session.add_all([shopee_sale, tiktok_sale])
+    session.commit()
+
+    AdsService.upsert_batch(session, 1, [
+        AdSpendCreate(product_sku="A", channel="SHOPEE", spend_date=MONDAY, spent=50.0, orders_with_ads=1),
+    ])
+    session.refresh(shopee_sale)
+    assert shopee_sale.real_ads_cost == pytest.approx(50.0)
+
+    AdsService.upsert_batch(session, 1, [
+        AdSpendCreate(product_sku="A", channel="TIKTOK", spend_date=MONDAY, spent=20.0, orders_with_ads=1),
+    ])
+    session.refresh(shopee_sale)
+    session.refresh(tiktok_sale)
+    assert shopee_sale.real_ads_cost == pytest.approx(50.0)
+    assert tiktok_sale.real_ads_cost == pytest.approx(20.0)

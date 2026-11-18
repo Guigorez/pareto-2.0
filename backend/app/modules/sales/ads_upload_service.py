@@ -310,6 +310,29 @@ class AdsUploadService:
         return start_date, end_date, is_multi_day, period_str, date_error, header_row, data_rows, report_type
 
     @staticmethod
+    def _is_revenue_column(normalized_col: str, provider: str = "SHOPEE") -> bool:
+        """Identify whether a normalized header represents ad-attributed revenue/GMV."""
+        excluded = ("taxa", "custo", "rate", "cost")
+        if provider == "TIKTOK":
+            tokens = ("receita", "gmv", "vendas", "revenue")
+        else:
+            tokens = ("receita", "gmv", "vendas")
+        return any(tok in normalized_col for tok in tokens) and not any(
+            ex in normalized_col for ex in excluded
+        )
+
+    @staticmethod
+    def _detect_revenue_column(header_row: List[str], provider: str = "SHOPEE") -> bool:
+        """Check whether the parsed table header includes at least one recognized revenue column."""
+        for col in header_row:
+            if not col or not str(col).strip():
+                continue
+            norm = AdsUploadService._normalize_label(str(col))
+            if AdsUploadService._is_revenue_column(norm, provider=provider):
+                return True
+        return False
+
+    @staticmethod
     def _parse_row_metrics(row_dict: Dict[str, Any], provider: str = "SHOPEE") -> Dict[str, Any]:
         """Extrai valores numéricos de forma robusta e defensiva."""
         columns = [(AdsUploadService._normalize_label(k), str(v).strip())
@@ -360,7 +383,7 @@ class AdsUploadService:
             )
             receita_str = select_metric(
                 [(k, v) for k, v in columns
-                 if ("receita" in k or "gmv" in k or "vendas" in k or "revenue" in k) and not any(x in k for x in excluded)],
+                 if AdsUploadService._is_revenue_column(k, provider="TIKTOK")],
                 "0",
             )
             add_to_cart_str = select_metric(
@@ -378,7 +401,7 @@ class AdsUploadService:
             conversoes_str = select_metric([(k,v) for k,v in columns
                 if ("convers" in k or "pedido" in k) and not any(x in k for x in excluded)])
             receita_str = select_metric([(k,v) for k,v in columns
-                if ("receita" in k or "gmv" in k or "vendas" in k) and not any(x in k for x in excluded)], "0")
+                if AdsUploadService._is_revenue_column(k, provider="SHOPEE")], "0")
             add_to_cart_str = select_metric([(k,v) for k,v in columns
                 if "carrinho" in k and not any(x in k for x in ("taxa", "custo", "rate"))], "0")
             acos_str = select_metric([(k,v) for k,v in columns if re.search(r"\bacos\b", k)])
@@ -688,6 +711,7 @@ class AdsUploadService:
         sku_to_group: Dict[str, int],
         ext_to_group_legacy: Dict[str, int],
         date_source: Optional[str] = None,
+        has_revenue_column: bool = True,
     ) -> Dict[str, Any]:
         """Núcleo compartilhado de conciliação, detecção de colisões e montagem da prévia."""
         from app.modules.sales.models import AdSpend
@@ -1023,6 +1047,16 @@ class AdsUploadService:
         final_clicks = total_item_clicks if raw_item_records else sum(a["clicks"] for a in aggregate_rows)
         final_orders = total_item_orders if raw_item_records else sum(a["orders"] for a in aggregate_rows)
 
+        if not has_revenue_column and final_spent > 0:
+            raise HTTPException(
+                status_code=400,
+                detail=(
+                    f"Coluna de receita/GMV não reconhecida no arquivo '{filename or 'upload'}' "
+                    f"apesar de haver investimento registrado (R$ {final_spent:.2f}). "
+                    "Verifique o cabeçalho da planilha antes de importar para evitar gravação silenciosa de receita zerada."
+                ),
+            )
+
         fmt = "xlsx" if (filename.lower().endswith(".xlsx") or content.startswith(b"PK  ")) else "csv"
 
         has_manual_collision = len(manual_collision_skus) > 0
@@ -1071,6 +1105,34 @@ class AdsUploadService:
             overlap_notes.append(
                 f"Atualização legítima do mesmo relatório comprovada para os SKUs: {upd_skus_str}. "
                 "Prévia antes/depois calculada com sucesso; importação explícita habilitada."
+            )
+
+        zero_rev_skus = sorted({
+            item["product_sku"]
+            for item in matched_items
+            if item.get("action") != "ignore_paused_without_activity"
+            and float(item.get("spent") or 0.0) > 0
+            and float(item.get("gmv") or 0.0) <= 0
+        })
+        has_neighbor_revenue = (
+            any(float(m.get("gmv") or 0.0) > 0 for m in matched_items)
+            or any(float(u.get("gmv") or 0.0) > 0 for u in unmapped_items)
+            or any(
+                float(getattr(rec, "revenue", 0.0) or 0.0) > 0
+                for sku, rec in existing_spends_map.items()
+                if sku not in zero_rev_skus
+            )
+        )
+        if zero_rev_skus and has_neighbor_revenue:
+            overlap_notes.append(
+                f"Alerta de receita zerada com gasto: os SKUs {', '.join(zero_rev_skus)} possuem "
+                "investimento > 0 e receita = R$ 0,00 em uma data onde outros SKUs têm receita registrada. "
+                "Verifique se o relatório está completo antes de confirmar."
+            )
+        elif final_spent > 0 and final_gmv == 0 and final_orders == 0:
+            overlap_notes.append(
+                f"Atenção: o arquivo informa investimento de R$ {final_spent:.2f} com receita e pedidos zerados. "
+                "Confirme se a planilha exportada já contém as conversões do dia antes de gravar."
             )
 
         date_valid = bool(start_date is not None and date_error is None and not is_multi_day)
@@ -1125,6 +1187,7 @@ class AdsUploadService:
             "has_regressive_collision": has_regressive_collision,
             "regressive_collision_skus": sorted(set(regressive_collision_skus)),
             "before_after_preview": before_after_preview,
+            "zero_revenue_with_spend_skus": zero_rev_skus,
         }
         if date_source is not None:
             summary_dict["date_source"] = date_source
@@ -1312,6 +1375,7 @@ class AdsUploadService:
             sku_to_group=sku_to_group,
             ext_to_group_legacy=tiktok_to_group_legacy,
             date_source=date_source,
+            has_revenue_column=AdsUploadService._detect_revenue_column(header_row, provider="TIKTOK"),
         )
 
     @staticmethod
@@ -1667,6 +1731,7 @@ class AdsUploadService:
             ext_to_sku=shopee_to_sku,
             sku_to_group=sku_to_group,
             ext_to_group_legacy=shopee_to_group_legacy,
+            has_revenue_column=AdsUploadService._detect_revenue_column(header_row, provider="SHOPEE"),
         )
 
     @staticmethod

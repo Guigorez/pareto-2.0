@@ -513,9 +513,12 @@ def batch_upsert_ad_spend(
 ):
     require_capability_sync(request, session, "marketing.ads_spend_manage", allow_any_active_team=True)
     company_id = request.state.company["id"]
-    results = AdsService.upsert_batch(
-        session, company_id, payload.entries, commit=False
-    )
+    try:
+        results = AdsService.upsert_batch(
+            session, company_id, payload.entries, commit=False
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
     record_audit_event_sync(
         session,
         company_id=company_id,
@@ -538,7 +541,10 @@ def batch_upsert_weekly(
     """
     require_capability_sync(request, session, "marketing.ads_spend_manage", allow_any_active_team=True)
     company_id = request.state.company["id"]
-    results = AdsService.upsert_weekly(session, company_id, entry, commit=False)
+    try:
+        results = AdsService.upsert_weekly(session, company_id, entry, commit=False)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
     record_audit_event_sync(
         session,
         company_id=company_id,

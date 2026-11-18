@@ -520,6 +520,23 @@ export function TikTokAdsImportDialog({
                     </div>
                   )}
 
+                  {safety.isSafe && safety.warningNotes.length > 0 && (
+                    <div
+                      role="status"
+                      className="p-3.5 rounded-xl border border-amber-500/30 bg-amber-500/10 dark:bg-amber-500/15 text-xs text-amber-800 dark:text-amber-200 space-y-1.5"
+                    >
+                      <div className="font-semibold flex items-center gap-1.5 text-amber-700 dark:text-amber-300">
+                        <AlertTriangle className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" aria-hidden="true" />
+                        <span>Alertas de Validação da Planilha</span>
+                      </div>
+                      <ul className="space-y-1 list-disc pl-4 text-[11px] leading-relaxed">
+                        {safety.warningNotes.map((note, idx) => (
+                          <li key={idx}>{note}</li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+
                   {/* KPIs da prévia */}
                   <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
                     <div className="card-surface-elevated p-3 rounded-xl border border-zinc-200/80 dark:border-zinc-800/80 bg-card">

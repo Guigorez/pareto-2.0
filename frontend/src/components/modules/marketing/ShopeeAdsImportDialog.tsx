@@ -543,7 +543,7 @@ export function ShopeeAdsImportDialog({
                         </div>
                       )}
 
-                      {/* Orienta\u00e7\u00e3o Concreta ao Usu\u00e1rio */}
+                      {/* Orientação Concreta ao Usuário */}
                       {safety.guidance && (
                         <div className="pt-2 border-t border-rose-200/80 dark:border-rose-900/40">
                           <p className="text-[11px] leading-relaxed text-rose-700/90 dark:text-rose-300/90">
@@ -551,6 +551,24 @@ export function ShopeeAdsImportDialog({
                           </p>
                         </div>
                       )}
+                    </div>
+                  )}
+
+                  {/* Alertas não-bloqueantes de validação (ex.: gasto > 0 e receita zerada com vizinhos com receita) */}
+                  {safety.isSafe && safety.warningNotes.length > 0 && (
+                    <div
+                      role="status"
+                      className="p-3.5 rounded-xl border border-amber-500/30 bg-amber-500/10 dark:bg-amber-500/15 text-xs text-amber-800 dark:text-amber-200 space-y-1.5"
+                    >
+                      <div className="font-semibold flex items-center gap-1.5 text-amber-700 dark:text-amber-300">
+                        <AlertTriangle className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" aria-hidden="true" />
+                        <span>Alertas de Validação da Planilha</span>
+                      </div>
+                      <ul className="space-y-1 list-disc pl-4 text-[11px] leading-relaxed">
+                        {safety.warningNotes.map((note, idx) => (
+                          <li key={idx}>{note}</li>
+                        ))}
+                      </ul>
                     </div>
                   )}
 

@@ -376,7 +376,8 @@ class AdsService:
                 AdsService.apply_ads_to_sales(
                     session, company_id, clean_sku, d,
                     val_spent, val_orders,
-                    ads_group_id=entry.ads_group_id
+                    ads_group_id=entry.ads_group_id,
+                    channel=channel,
                 )
 
         session.flush()
@@ -394,6 +395,7 @@ class AdsService:
         spent: float,
         orders_with_ads: int,
         ads_group_id: Optional[int] = None,
+        channel: Optional[str] = None,
     ) -> int:
         """
         Distributes ads cost equally among orders that came from ads.
@@ -444,6 +446,13 @@ class AdsService:
             Sale.items_count > 0,
         )
         sales = session.execute(sales_query).scalars().all()
+        target_channel = AdsService._normalize_marketplace(channel)
+        if target_channel and target_channel != "GLOBAL":
+            sales = [
+                s
+                for s in sales
+                if (AdsService._normalize_marketplace(s.channel) or "GLOBAL") == target_channel
+            ]
 
         if not sales:
             return 0

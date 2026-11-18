@@ -307,3 +307,85 @@ def test_tiktok_xlsx_manual_date_override_and_update_progression(session: Sessio
     assert upd_preview["summary"]["has_updates"] is True
     assert upd_preview["matches"][0]["action"] == "update"
     assert upd_preview["summary"]["before_after_preview"][0]["diff"]["spent"] == pytest.approx(24.93)
+
+
+def test_tiktok_missing_revenue_column_fails_when_cost_positive(session: Session):
+    from fastapi import HTTPException
+
+    session.add(
+        ProductProfile(
+            company_id=1,
+            product_sku="AF-12L",
+            tiktok_product_id="1738256861360391805",
+        )
+    )
+    session.commit()
+
+    unmapped_rev_csv = (
+        "Nome do produto,ID do produto,Custo,Pedidos de SKU,Coluna Estanha\n"
+        "AIR FRYER FORNO 12L NOVOON,1738256861360391805,40.07,1,406.34\n"
+    ).encode("utf-8")
+    fname = "Product_data_2026-11-15_-_2026-11-15.csv"
+
+    with pytest.raises(HTTPException) as prev_exc:
+        AdsUploadService.preview_tiktok_file(
+            session=session,
+            company_id=1,
+            content=unmapped_rev_csv,
+            filename=fname,
+        )
+    assert prev_exc.value.status_code == 400
+    assert "receita/GMV" in prev_exc.value.detail
+
+    with pytest.raises(HTTPException) as conf_exc:
+        AdsUploadService.process_tiktok_file(
+            session=session,
+            company_id=1,
+            content=unmapped_rev_csv,
+            filename=fname,
+        )
+    assert conf_exc.value.status_code == 400
+    assert session.exec(select(AdSpend)).all() == []
+
+
+def test_tiktok_alerts_zero_revenue_with_spend_against_siblings_and_whole_file(session: Session):
+    session.add_all([
+        ProductProfile(company_id=1, product_sku="AF-12L", tiktok_product_id="101"),
+        ProductProfile(company_id=1, product_sku="AF-5L", tiktok_product_id="102"),
+        # Neighbor already saved in DB for the same date/channel with revenue > 0
+        AdSpend(
+            company_id=1,
+            product_sku="AF-5L",
+            channel="TIKTOK",
+            marketplace="TIKTOK",
+            spend_date=date(2026, 11, 15),
+            spent=30.0,
+            revenue=350.0,
+            orders_with_ads=2,
+        ),
+    ])
+    session.commit()
+
+    partial_csv = (
+        "Nome do produto,ID do produto,Custo,Pedidos de SKU,Receita bruta\n"
+        "AIR FRYER 12L,101,55.00,0,0.00\n"
+    ).encode("utf-8")
+    preview_sibling = AdsUploadService.preview_tiktok_file(
+        session=session,
+        company_id=1,
+        content=partial_csv,
+        filename="Product_data_2026-11-15_-_2026-11-15.csv",
+    )
+    assert preview_sibling["summary"]["can_import"] is True
+    assert preview_sibling["summary"]["zero_revenue_with_spend_skus"] == ["AF-12L"]
+    assert any("AF-12L" in n and "outros SKUs" in n for n in preview_sibling["summary"]["overlap_notes"])
+
+    # Another day without neighbor revenue: whole-file spend > 0 and gmv == 0 still warns clearly
+    preview_file = AdsUploadService.preview_tiktok_file(
+        session=session,
+        company_id=1,
+        content=partial_csv,
+        filename="Product_data_2026-11-16_-_2026-11-16.csv",
+    )
+    assert preview_file["summary"]["can_import"] is True
+    assert any("receita e pedidos zerados" in n for n in preview_file["summary"]["overlap_notes"])
