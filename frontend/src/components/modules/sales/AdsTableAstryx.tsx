@@ -21,6 +21,7 @@ import {
   Calendar,
   ChevronDown,
   ChevronRight,
+  ChevronUp,
   History,
   MoreHorizontal,
   Plus,
@@ -279,9 +280,9 @@ export default function AdsTableAstryx({
   return (
     <div className="card-surface-elevated overflow-hidden rounded-xl border border-border bg-card shadow-xs">
       {/* Top Toolbar */}
-      <div data-slot="table-toolbar" className="flex flex-wrap items-center justify-between gap-3 border-b border-border bg-muted/20 px-4 py-3">
+      <div data-slot="table-toolbar" className="flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center justify-between gap-2.5 sm:gap-3 border-b border-border bg-muted/20 px-3.5 py-3 sm:px-4">
         {/* Left: Search input & Week Dropdown */}
-        <div className="flex min-w-0 flex-wrap items-center gap-2.5">
+        <div className="flex min-w-0 flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-2.5">
           <div className="w-full sm:w-72">
             <Input
               size="sm"
@@ -473,7 +474,7 @@ export default function AdsTableAstryx({
         </div>
 
         {/* Right Actions */}
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center justify-between sm:justify-end gap-2 w-full sm:w-auto">
           <Button
             size="sm"
             variant="outline"
@@ -534,8 +535,8 @@ export default function AdsTableAstryx({
         </div>
       </div>
 
-      {/* Main Table */}
-      <div className="w-full overflow-x-auto">
+      {/* Main Table (Desktop) */}
+      <div className="hidden md:block w-full overflow-x-auto">
         <Table className="w-full min-w-[1180px] border-collapse text-left text-xs [&_th:not(:last-child)]:border-r [&_th:not(:last-child)]:border-border/70 [&_td:not(:last-child)]:border-r [&_td:not(:last-child)]:border-border/50">
           <TableHeader>
             <TableRow className="border-b border-border bg-muted/30 text-[11px] font-medium text-muted-foreground">
@@ -808,6 +809,155 @@ export default function AdsTableAstryx({
             })}
           </TableBody>
         </Table>
+      </div>
+
+      {/* Mobile Campaign Cards */}
+      <div className="md:hidden divide-y divide-border">
+        {paginatedParents.length === 0 ? (
+          <div className="px-4 py-8 text-center text-xs text-muted-foreground">
+            Nenhuma campanha encontrada neste período.
+          </div>
+        ) : (
+          paginatedParents.map((item) => {
+            const container = item.isExpanded
+              ? paginatedRows.find(
+                  (row) =>
+                    row.isDailyRowContainer &&
+                    (row.id === `${item.id}-days-container` ||
+                      row.id === item.id ||
+                      (item.originalRow?.id &&
+                        row.id === `${item.originalRow.id}-days-container`)),
+                )
+              : undefined;
+
+            return (
+              <div key={`mob-ads-${item.id}`} className="p-3.5 space-y-3">
+                {/* Card Header */}
+                <div className="flex items-start justify-between gap-2.5">
+                  <div className="flex items-start gap-2.5 min-w-0 flex-1">
+                    <ProductThumbnail
+                      src={item.image_url as string}
+                      alt={item.product as string}
+                      size="md"
+                      className="shrink-0 mt-0.5"
+                    />
+                    <div className="min-w-0 flex-1 space-y-1">
+                      <p className="text-xs font-semibold leading-snug text-foreground line-clamp-2">
+                        {item.product as string}
+                      </p>
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span className="text-[11px] text-muted-foreground truncate">
+                          {item.category as string}
+                        </span>
+                        {!item.isDailyRow && (
+                          <DecisionTagSelector
+                            productId={item.id as string}
+                            defaultDecision={(item.decision as string) || "Manter"}
+                            defaultVariant={
+                              tags.find(
+                                (t) =>
+                                  t.label.toLowerCase() ===
+                                  ((item.decision as string) || "Manter").toLowerCase(),
+                              )?.variant ??
+                              (decisionVariant[(item.decision as string) || "Manter"] ?? "neutral")
+                            }
+                          />
+                        )}
+                      </div>
+                    </div>
+                  </div>
+
+                  {onDeleteProduct ? (
+                    <BareButton
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        onDeleteProduct(item);
+                      }}
+                      className="p-1.5 text-muted-foreground hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-500/10 rounded-lg transition-colors cursor-pointer shrink-0"
+                      title="Excluir produto da tabela"
+                      aria-label={`Excluir ${item.product as string}`}
+                    >
+                      <Trash2 className="w-4 h-4" />
+                    </BareButton>
+                  ) : (
+                    <BareButton
+                      type="button"
+                      className="p-1.5 text-muted-foreground hover:text-foreground hover:bg-muted rounded-lg transition-colors cursor-pointer shrink-0"
+                      title="Opções"
+                      aria-label="Opções"
+                    >
+                      <MoreHorizontal className="w-4 h-4" />
+                    </BareButton>
+                  )}
+                </div>
+
+                {/* Metrics 2x3 Grid */}
+                <div className="grid grid-cols-2 gap-x-4 gap-y-2 rounded-lg border border-border/60 bg-zinc-50/60 dark:bg-zinc-900/40 p-2.5 text-xs">
+                  <div>
+                    <span className="block text-[11px] text-muted-foreground">Orçamento</span>
+                    <span className="font-mono font-medium tabular-nums text-foreground">
+                      {formatBRL(item.budget as number)}
+                    </span>
+                  </div>
+                  <div>
+                    <span className="block text-[11px] text-muted-foreground">Gasto Ads</span>
+                    <span className="font-mono font-medium tabular-nums text-foreground">
+                      {formatBRL(item.spent as number)}
+                    </span>
+                  </div>
+                  <div>
+                    <span className="block text-[11px] text-muted-foreground">Receita Ads</span>
+                    <span className="font-mono font-medium tabular-nums text-foreground">
+                      {item.isDailyRow ? "--" : formatBRL(Number(item.ads_revenue || 0))}
+                    </span>
+                  </div>
+                  <div>
+                    <span className="block text-[11px] text-muted-foreground">Pedidos Ads / Total</span>
+                    <span className="font-mono font-medium tabular-nums text-foreground">
+                      {item.ads as number} / {item.isDailyRow ? "-" : (item.total as number)}
+                    </span>
+                  </div>
+                  <div>
+                    <span className="block text-[11px] text-muted-foreground">ACOS Médio</span>
+                    <span className="font-mono font-medium tabular-nums text-foreground">
+                      {item.isDailyRow || item.acos_week == null ? "--" : formatPct(item.acos_week as number)}
+                    </span>
+                  </div>
+                  <div>
+                    <span className="block text-[11px] text-muted-foreground">TACOS Médio</span>
+                    <span className="font-mono font-medium tabular-nums text-foreground">
+                      {item.isDailyRow || item.tacos_week == null ? "--" : formatPct(item.tacos_week as number)}
+                    </span>
+                  </div>
+                </div>
+
+                {/* Daily Breakdown Toggle */}
+                {onToggleExpand && !item.isDailyRow && (
+                  <BareButton
+                    type="button"
+                    onClick={() => onToggleExpand(item.id)}
+                    aria-expanded={Boolean(item.isExpanded)}
+                    className="flex w-full items-center justify-between rounded-lg border border-border/70 bg-white dark:bg-[#18181b] px-3 py-2 text-xs font-medium text-foreground hover:bg-muted/40 transition-colors cursor-pointer"
+                  >
+                    <span>{item.isExpanded ? "Ocultar desdobramento diário" : "Ver desdobramento diário"}</span>
+                    {item.isExpanded ? (
+                      <ChevronUp className="size-3.5 text-muted-foreground" />
+                    ) : (
+                      <ChevronDown className="size-3.5 text-muted-foreground" />
+                    )}
+                  </BareButton>
+                )}
+
+                {item.isExpanded && container && renderExpandedRow && (
+                  <div className="overflow-x-auto rounded-lg border border-border/60">
+                    {renderExpandedRow(container)}
+                  </div>
+                )}
+              </div>
+            );
+          })
+        )}
       </div>
 
       {/* Bottom Pagination Toolbar */}

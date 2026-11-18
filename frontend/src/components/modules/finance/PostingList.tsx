@@ -2,10 +2,20 @@
 
 import { FinancialPosting } from "@/types/finance";
 import { format, isBefore, isToday, addDays } from "date-fns";
+import { ptBR } from "date-fns/locale";
 import { 
-    ReceiptText, 
+    ArrowDownRight,
+    ArrowUpRight,
+    CheckCircle2,
+    Edit2,
+    Eye,
     FolderTree, 
-    Plus 
+    MoreHorizontal,
+    Plus,
+    ReceiptText, 
+    RotateCcw,
+    Tag,
+    Trash2,
 } from "lucide-react";
 import { Spinner } from "@/components/ui/spinner";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -20,7 +30,15 @@ import { BulkActionBar } from "./BulkActionBar";
 import { Table, TableHeader, TableBody, TableRow, TableHead } from "@/components/ui/table";
 import { SortArrow } from "@/components/ui/sort-arrow";
 import { Checkbox } from "@/components/ui/checkbox";
-import { Button } from "@/components/ui/button";
+import { BareButton, Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import {
+    DropdownMenu,
+    DropdownMenuContent,
+    DropdownMenuItem,
+    DropdownMenuSeparator,
+    DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { SearchInput } from "@/components/ui/search-input";
 import { SegmentedControl } from "@/components/ui/segmented-control";
 import { PostingRow } from "./PostingRow";
@@ -313,10 +331,10 @@ export function PostingList({
             <h1 className="sr-only">Lançamentos Financeiros</h1>
 
             {/* ── 1. Top Integrated Toolbar (Pareto Standard) ── */}
-            <div data-slot="table-toolbar" className="px-5 py-4 border-b border-border flex flex-wrap items-center justify-between gap-3.5">
+            <div data-slot="table-toolbar" className="p-3.5 sm:px-5 sm:py-4 border-b border-border flex flex-col lg:flex-row lg:flex-wrap lg:items-center justify-between gap-3">
                 
                 {/* Left: Search & Segmented Filters */}
-                <div className="flex flex-wrap items-center gap-3">
+                <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-2.5 sm:gap-3 min-w-0">
                     {/* Search Input */}
                     <SearchInput
                         size="sm"
@@ -327,7 +345,7 @@ export function PostingList({
                             setCurrentPage(1);
                         }}
                         onClear={() => setSearchTerm("")}
-                        wrapperClassName="w-64 sm:w-72"
+                        wrapperClassName="w-full sm:w-72"
                     />
 
                     {/* Segmented Type Toggle [Todos / A Pagar / A Receber] */}
@@ -339,6 +357,8 @@ export function PostingList({
                                 onTabChange(tab);
                                 setCurrentPage(1);
                             }}
+                            className="w-full sm:w-auto [&>div]:flex-1 sm:[&>div]:flex-none"
+                            itemClassName="w-full sm:w-auto"
                             items={[
                                 { id: "all", label: "Todos" },
                                 { id: "payable", label: "A Pagar" },
@@ -348,14 +368,14 @@ export function PostingList({
                     )}
 
                     {/* Quick Status Filter Pills */}
-                    <div className="flex items-center gap-1">
+                    <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar w-full sm:w-auto pb-0.5 sm:pb-0">
                         <Button
                             type="button"
                             variant="ghost"
                             size="filter"
                             onClick={() => { setStatusFilter('all'); setCurrentPage(1); }}
                             className={cn(
-                                "font-medium transition-colors cursor-pointer border",
+                                "shrink-0 font-medium transition-colors cursor-pointer border",
                                 statusFilter === 'all'
                                     ? "bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-950 border-transparent"
                                     : "bg-white dark:bg-[#131316] border-zinc-200/80 dark:border-zinc-800/80 text-muted-foreground hover:text-foreground"
@@ -369,7 +389,7 @@ export function PostingList({
                             size="filter"
                             onClick={() => { setStatusFilter('pending'); setCurrentPage(1); }}
                             className={cn(
-                                "font-medium transition-colors cursor-pointer border",
+                                "shrink-0 font-medium transition-colors cursor-pointer border",
                                 statusFilter === 'pending'
                                     ? "bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-950 border-transparent"
                                     : "bg-white dark:bg-[#131316] border-zinc-200/80 dark:border-zinc-800/80 text-muted-foreground hover:text-foreground"
@@ -383,7 +403,7 @@ export function PostingList({
                             size="filter"
                             onClick={() => { setStatusFilter('overdue'); setCurrentPage(1); }}
                             className={cn(
-                                "font-medium transition-colors cursor-pointer border",
+                                "shrink-0 font-medium transition-colors cursor-pointer border",
                                 statusFilter === 'overdue'
                                     ? "bg-rose-500/15 text-rose-600 dark:text-rose-400 border-rose-500/30"
                                     : "bg-white dark:bg-[#131316] border-zinc-200/80 dark:border-zinc-800/80 text-rose-600 dark:text-rose-400 hover:bg-rose-500/10"
@@ -397,7 +417,7 @@ export function PostingList({
                             size="filter"
                             onClick={() => { setStatusFilter('paid'); setCurrentPage(1); }}
                             className={cn(
-                                "font-medium transition-colors cursor-pointer border",
+                                "shrink-0 font-medium transition-colors cursor-pointer border",
                                 statusFilter === 'paid'
                                     ? "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border-emerald-500/30"
                                     : "bg-white dark:bg-[#131316] border-zinc-200/80 dark:border-zinc-800/80 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-500/10"
@@ -409,7 +429,7 @@ export function PostingList({
                 </div>
 
                 {/* Right: Action Buttons */}
-                <div className="flex items-center gap-2.5">
+                <div className="flex items-center justify-end gap-2 flex-wrap w-full sm:w-auto">
                     {onOpenCategories && canManageCategories && (
                         <Button 
                             size="sm"
@@ -435,7 +455,7 @@ export function PostingList({
                 </div>
             </div>
 
-            {/* ── 2. Data Table ── */}
+            {/* ── 2. Data Table / Mobile Cards ── */}
             {isLoading ? (
                 <div className="flex items-center justify-center py-16 text-muted-foreground gap-3">
                     <Spinner size="md" variant="primary" />
@@ -450,7 +470,8 @@ export function PostingList({
                     />
                 </div>
             ) : (
-                <div className="w-full overflow-x-auto">
+                <>
+                <div className="hidden md:block w-full overflow-x-auto">
                     <Table className="w-full text-left border-collapse text-xs">
                         <TableHeader className="bg-zinc-50/70 dark:bg-zinc-900/40 text-zinc-500 dark:text-zinc-400 border-b border-zinc-200/80 dark:border-zinc-800/80 font-medium text-[11px]">
                             <TableRow className="hover:bg-transparent border-none">
@@ -536,6 +557,204 @@ export function PostingList({
                         </TableBody>
                     </Table>
                 </div>
+
+                {/* Mobile Postings Cards */}
+                <div className="md:hidden divide-y divide-border">
+                    {paginatedPostings.map((posting) => {
+                        const status = getStatusSemantic(posting);
+                        const isSelected = selectedIds.has(posting.id);
+                        const isReceivable = posting.type === "receivable";
+                        const isPaid = posting.status === "paid";
+                        const statusVariant =
+                            status.label === "Pago"
+                                ? "success"
+                                : status.label === "Vencido"
+                                    ? "danger"
+                                    : status.label === "Pagar hoje"
+                                        ? "warning"
+                                        : status.label === "Próximo"
+                                            ? "info"
+                                            : "secondary";
+
+                        let formattedDate = "—";
+                        let formattedDayOfWeek = "";
+                        if (posting.due_date) {
+                            try {
+                                const parsed = new Date(posting.due_date + "T00:00:00");
+                                if (!isNaN(parsed.getTime())) {
+                                    formattedDate = format(parsed, "dd/MM/yyyy");
+                                    formattedDayOfWeek = format(parsed, "EEEE", { locale: ptBR });
+                                }
+                            } catch {
+                                formattedDate = posting.due_date;
+                            }
+                        }
+
+                        const categoryDisplayName =
+                            posting.category_name ||
+                            (posting as { category?: { name?: string } }).category?.name;
+                        const formattedAmount = new Intl.NumberFormat("pt-BR", {
+                            style: "currency",
+                            currency: "BRL",
+                        }).format(posting.amount);
+
+                        return (
+                            <div
+                                key={`mob-posting-${posting.id}`}
+                                onClick={() => onSelectPosting(posting)}
+                                className={cn(
+                                    "p-3.5 sm:p-4 transition-colors cursor-pointer space-y-2.5",
+                                    isSelected
+                                        ? "bg-zinc-100/70 dark:bg-zinc-900/60"
+                                        : "hover:bg-zinc-50/70 dark:hover:bg-zinc-900/40"
+                                )}
+                            >
+                                {/* Top Row: Checkbox + Icon + Title + Status */}
+                                <div className="flex items-start justify-between gap-2.5">
+                                    <div className="flex items-start gap-2.5 min-w-0 flex-1">
+                                        <div className="pt-1" onClick={(e) => e.stopPropagation()}>
+                                            <Checkbox
+                                                checked={isSelected}
+                                                onCheckedChange={() => handleToggleSelectOne(posting.id)}
+                                                aria-label={`Selecionar ${posting.title}`}
+                                            />
+                                        </div>
+                                        <div
+                                            className={cn(
+                                                "w-7 h-7 rounded-lg flex items-center justify-center shrink-0 border mt-0.5",
+                                                isReceivable
+                                                    ? "bg-emerald-500/10 border-emerald-500/20 text-emerald-600 dark:text-emerald-400"
+                                                    : "bg-zinc-100 dark:bg-[#18181b] border-zinc-200/80 dark:border-zinc-800/80 text-muted-foreground"
+                                            )}
+                                        >
+                                            {isReceivable ? (
+                                                <ArrowDownRight className="w-3.5 h-3.5 text-emerald-600" />
+                                            ) : (
+                                                <ArrowUpRight className="w-3.5 h-3.5 text-muted-foreground" />
+                                            )}
+                                        </div>
+                                        <div className="min-w-0 flex-1">
+                                            <p className="font-semibold text-xs text-foreground line-clamp-1">
+                                                {posting.title.replace(/\s\(\d+\/\d+\)$/, "")}
+                                            </p>
+                                            <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[11px] text-muted-foreground">
+                                                {categoryDisplayName && (
+                                                    <TagBadge color="#64748b" className="font-medium max-w-full">
+                                                        <Tag className="size-2.5" />
+                                                        <span className="truncate">{categoryDisplayName}</span>
+                                                    </TagBadge>
+                                                )}
+                                                <span className="truncate">
+                                                    {posting.beneficiary || "Sem favorecido"}
+                                                </span>
+                                            </div>
+                                        </div>
+                                    </div>
+
+                                    <Badge variant={statusVariant} size="sm" dot className="shrink-0">
+                                        {status.label}
+                                    </Badge>
+                                </div>
+
+                                {/* Bottom Row: Due date + Amount + Quick Actions */}
+                                <div className="mt-2.5 pt-2 border-t border-border/50 flex items-center justify-between gap-2">
+                                    <div className="flex items-baseline gap-1.5 min-w-0">
+                                        <span className="font-mono text-xs font-medium tabular-nums text-foreground">
+                                            {formattedDate}
+                                        </span>
+                                        {formattedDayOfWeek && (
+                                            <span className="text-[10px] text-muted-foreground capitalize truncate">
+                                                · {formattedDayOfWeek}
+                                            </span>
+                                        )}
+                                    </div>
+
+                                    <div className="flex items-center gap-1.5 shrink-0" onClick={(e) => e.stopPropagation()}>
+                                        <span
+                                            className={cn(
+                                                "font-mono text-sm font-bold tabular-nums mr-1",
+                                                isReceivable
+                                                    ? "text-emerald-600 dark:text-emerald-400"
+                                                    : "text-foreground"
+                                            )}
+                                        >
+                                            {isReceivable ? "+" : "-"}
+                                            {formattedAmount}
+                                        </span>
+
+                                        {canManageFinance && (
+                                            <BareButton
+                                                type="button"
+                                                onClick={() => void handleToggleSingleStatus(posting)}
+                                                className={cn(
+                                                    "size-8 flex items-center justify-center rounded-lg border border-border/70 transition-colors cursor-pointer",
+                                                    isPaid
+                                                        ? "text-amber-600 hover:bg-amber-500/10"
+                                                        : "text-emerald-600 hover:bg-emerald-500/10"
+                                                )}
+                                                title={isPaid ? "Marcar Pendente" : "Marcar Pago"}
+                                                aria-label={isPaid ? "Marcar Pendente" : "Marcar Pago"}
+                                            >
+                                                {isPaid ? (
+                                                    <RotateCcw className="w-3.5 h-3.5" />
+                                                ) : (
+                                                    <CheckCircle2 className="w-3.5 h-3.5" />
+                                                )}
+                                            </BareButton>
+                                        )}
+
+                                        <DropdownMenu>
+                                            <DropdownMenuTrigger asChild>
+                                                <BareButton
+                                                    type="button"
+                                                    className="size-8 flex items-center justify-center rounded-lg text-muted-foreground hover:text-foreground hover:bg-muted transition-colors cursor-pointer"
+                                                    title="Ações do lançamento"
+                                                    aria-label="Mais ações"
+                                                >
+                                                    <MoreHorizontal className="w-4 h-4" />
+                                                </BareButton>
+                                            </DropdownMenuTrigger>
+                                            <DropdownMenuContent align="end" className="w-48">
+                                                <DropdownMenuItem
+                                                    onClick={() => onSelectPosting(posting)}
+                                                    className="gap-2 cursor-pointer"
+                                                >
+                                                    <Eye className="w-4 h-4 text-muted-foreground" />
+                                                    <span>Ver Detalhes</span>
+                                                </DropdownMenuItem>
+
+                                                {canManageFinance && onEditPosting && (
+                                                    <DropdownMenuItem
+                                                        onClick={() => onEditPosting(posting)}
+                                                        className="gap-2 cursor-pointer"
+                                                    >
+                                                        <Edit2 className="w-4 h-4 text-muted-foreground" />
+                                                        <span>Editar</span>
+                                                    </DropdownMenuItem>
+                                                )}
+
+                                                {canManageFinance && (
+                                                    <>
+                                                        <DropdownMenuSeparator />
+                                                        <DropdownMenuItem
+                                                            variant="destructive"
+                                                            onClick={() => setConfirmDeletePosting(posting)}
+                                                            className="gap-2 cursor-pointer"
+                                                        >
+                                                            <Trash2 className="w-4 h-4" />
+                                                            <span>Excluir</span>
+                                                        </DropdownMenuItem>
+                                                    </>
+                                                )}
+                                            </DropdownMenuContent>
+                                        </DropdownMenu>
+                                    </div>
+                                </div>
+                            </div>
+                        );
+                    })}
+                </div>
+                </>
             )}
 
 

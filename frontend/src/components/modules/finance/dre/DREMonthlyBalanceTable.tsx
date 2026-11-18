@@ -32,6 +32,7 @@ export const AVAILABLE_BALANCE_MONTHS = [
   { key: "2026-06", label: "Jun/2026" },
   { key: "2026-07", label: "Jul/2026" },
   { key: "2026-08", label: "Ago/2026" },
+  { key: "2026-09", label: "Set/2026" },
 ];
 
 interface DREMonthlyBalanceTableProps {
@@ -58,12 +59,12 @@ export function DREMonthlyBalanceTable({
 
   const activeKey = onSelectMonthKey ? selectedMonthKey : localMonthKey;
 
-  // Get available monthly balance or default to the latest available (2026-08)
+  // Get available monthly balance or default to the latest available (2026-09)
   const balanceData: NovoonMonthlyBalance | undefined = useMemo(() => {
     if (NOVOON_MONTHLY_BALANCES[activeKey]) {
       return NOVOON_MONTHLY_BALANCES[activeKey];
     }
-    return NOVOON_MONTHLY_BALANCES["2026-08"];
+    return NOVOON_MONTHLY_BALANCES["2026-09"];
   }, [activeKey]);
 
   const filteredAndSortedSkus = useMemo(() => {

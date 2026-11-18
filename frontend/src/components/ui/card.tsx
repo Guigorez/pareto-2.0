@@ -4,12 +4,12 @@ import { cva, type VariantProps } from "class-variance-authority"
 import { cn } from "@/lib/utils"
 
 const cardVariants = cva(
-  "flex flex-col gap-4 rounded-2xl border border-zinc-200/80 bg-white dark:border-zinc-800/80 dark:bg-[#131316] text-zinc-950 dark:text-zinc-50 py-4 transition-colors duration-150",
+  "flex flex-col gap-4 rounded-xl border border-[var(--surface-border)] bg-white dark:bg-[#131316] text-zinc-950 dark:text-zinc-50 py-4 transition-colors duration-150",
   {
     variants: {
       variant: {
         default: "bg-white dark:bg-[#131316] card-surface-elevated",
-        muted: "bg-zinc-50/60 dark:bg-zinc-900/40 border-zinc-200/80 dark:border-zinc-800/80 card-surface-elevated",
+        muted: "bg-zinc-50/60 dark:bg-zinc-900/40 border-[var(--surface-border)] card-surface-elevated",
         interactive:
           "bg-white dark:bg-[#131316] card-surface-elevated hover:border-zinc-300 dark:hover:border-zinc-700 cursor-pointer select-none",
       },

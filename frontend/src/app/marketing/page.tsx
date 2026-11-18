@@ -1043,8 +1043,8 @@ export default function MarketingPage() {
         </div>
         <div className="grid grid-cols-1 items-stretch gap-4 sm:gap-6 lg:grid-cols-[minmax(0,1fr)_340px] mb-6 sm:mb-8">
           <AdsFunnelChart grid={performanceGrid} range={performanceRange} loading={isPerformanceLoading} error={performanceQuery.isError} />
-          <div className="relative h-full min-h-[440px]">
-            <div className="absolute inset-0">
+          <div className="relative h-full lg:min-h-[440px]">
+            <div className="lg:absolute lg:inset-0">
               <MarketplaceCalendar className="h-full" />
             </div>
           </div>

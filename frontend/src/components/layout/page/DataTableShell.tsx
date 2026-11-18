@@ -49,12 +49,12 @@ export function DataTableShell({
             id={id}
             data-slot="data-table-shell"
             className={cn(
-                "card-surface-elevated rounded-2xl border border-border bg-card shadow-xs overflow-hidden min-w-0 w-full",
+                "card-surface-elevated rounded-xl border border-[var(--surface-border)] bg-card shadow-xs overflow-hidden min-w-0 w-full",
                 className
             )}
         >
             {/* Standard Card Header */}
-            <div className="px-4 py-3 sm:px-5 sm:py-4 flex items-center justify-between gap-3 border-b border-border bg-card">
+            <div className="px-3.5 py-3 sm:px-5 sm:py-4 flex flex-wrap items-center justify-between gap-2 border-b border-[var(--surface-border)] bg-card">
                 <div className="flex flex-col gap-0.5">
                     <div className="flex items-center gap-2">
                         <h3 className="text-sm leading-5 font-semibold text-foreground tracking-tight">
@@ -82,7 +82,7 @@ export function DataTableShell({
 
             {/* Optional Search / Filter Toolbar */}
             {toolbar && (
-                <div data-slot="table-toolbar" className="p-3 sm:p-4 border-b border-border bg-card flex items-center justify-between gap-3 flex-wrap">
+                <div data-slot="table-toolbar" className="p-3 sm:p-4 border-b border-[var(--surface-border)] bg-card flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5 sm:gap-3">
                     {toolbar}
                 </div>
             )}
@@ -123,7 +123,7 @@ export function DataTableShell({
 
             {/* Optional Footer / Pagination */}
             {footer && (
-                <div className="px-4 py-3 sm:px-5 border-t border-border flex flex-col sm:flex-row items-stretch sm:items-center justify-between flex-wrap gap-3 sm:gap-4 text-xs text-muted-foreground bg-card">
+                <div className="px-4 py-3 sm:px-5 border-t border-[var(--surface-border)] flex flex-col sm:flex-row items-stretch sm:items-center justify-between flex-wrap gap-3 sm:gap-4 text-xs text-muted-foreground bg-card">
                     {footer}
                 </div>
             )}

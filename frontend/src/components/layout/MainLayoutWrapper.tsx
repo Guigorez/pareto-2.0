@@ -7,6 +7,7 @@ import { useUserContext } from "@/context/UserContext";
 import { Sidebar } from "@/components/layout/Sidebar";
 import { Header } from "@/components/layout/Header";
 import { MobileSidebar } from "@/components/layout/MobileSidebar";
+import { MobileBottomNav } from "@/components/layout/MobileBottomNav";
 import { CommandPalette } from "@/components/CommandPalette";
 import { useSidebar } from "@/providers/SidebarProvider";
 import { useSandbox } from "@/providers/SandboxProvider";
@@ -69,7 +70,7 @@ export default function MainLayoutWrapper({
       ) : (
         <div
           data-focus-active={focusActive ? "true" : "false"}
-          className="pareto-focus-shell flex min-h-dvh w-full max-w-[100vw] bg-sidebar p-1 md:py-2 md:pr-2 md:pl-0 md:gap-2 transition-[background-color] duration-300"
+          className="pareto-focus-shell flex min-h-dvh w-full max-w-[100vw] bg-sidebar p-0 md:py-2 md:pr-2 md:pl-0 md:gap-2 transition-[background-color] duration-300"
         >
           <Sidebar />
           <div
@@ -79,10 +80,11 @@ export default function MainLayoutWrapper({
             )}
           />
           <MobileSidebar />
+          <MobileBottomNav />
 
           <div
             data-slot="application-panel"
-            className="flex-1 flex flex-col transition-[background-color,width] duration-200 min-w-0 relative min-h-[calc(100dvh-0.5rem)] md:min-h-[calc(100dvh-1rem)] bg-white dark:bg-[#09090b] rounded-xl border border-sidebar-border"
+            className="flex-1 flex flex-col transition-[background-color,width] duration-200 min-w-0 relative min-h-dvh md:min-h-[calc(100dvh-1rem)] bg-white dark:bg-[#09090b] rounded-none md:rounded-xl border-0 md:border md:border-sidebar-border pb-[calc(3.75rem+env(safe-area-inset-bottom))] md:pb-0"
           >
             <Header />
             <CommandPalette />
@@ -95,7 +97,7 @@ export default function MainLayoutWrapper({
 
             {/* Sandbox Mode Banner */}
             {isSandbox && (
-              <div className="mx-4 mt-3 flex items-center justify-between gap-3 rounded-lg border border-amber-500/25 bg-amber-500/10 px-4 py-2 text-foreground">
+              <div className="mx-3 mt-2.5 sm:mx-4 sm:mt-3 flex items-center justify-between gap-3 rounded-lg border border-amber-500/25 bg-amber-500/10 px-3 py-2 sm:px-4 text-foreground">
                 <div className="flex items-center gap-2.5 min-w-0">
                   <div
                     className="w-2 h-2 rounded-full shrink-0"

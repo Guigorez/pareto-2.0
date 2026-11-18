@@ -78,7 +78,7 @@ function MonthPicker({ value, options, onChange }: {
                 <Button
                     variant="outline"
                     size="sm"
-                    className="w-full sm:w-auto min-w-[155px] justify-between"
+                    className="w-full sm:w-auto min-w-0 sm:min-w-[155px] justify-between"
                 >
                     <div className="flex items-center gap-1.5 truncate">
                         <Calendar className="w-3.5 h-3.5 text-primary shrink-0" />

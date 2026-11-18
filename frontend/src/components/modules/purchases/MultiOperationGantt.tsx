@@ -398,7 +398,7 @@ export function MultiOperationGantt({
         <div className="card-surface-elevated rounded-xl border border-zinc-200/80 bg-white shadow-xs dark:border-zinc-800/80 dark:bg-[#131316] text-zinc-950 dark:text-zinc-50 overflow-hidden font-sans">
             
             {/* ── Top Header Bar ── */}
-            <div className="px-4 py-3 sm:px-6 sm:py-3.5 border-b border-zinc-200/80 dark:border-zinc-800/80 flex items-center justify-between flex-wrap gap-3">
+            <div className="px-3.5 py-3 sm:px-6 sm:py-3.5 border-b border-zinc-200/80 dark:border-zinc-800/80 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div>
                     <h2 className="text-sm font-semibold tracking-tight text-zinc-950 dark:text-zinc-50 flex items-center gap-2">
                         <span>Cronograma de importação</span>
@@ -408,24 +408,41 @@ export function MultiOperationGantt({
                     </p>
                 </div>
 
-                <div className="flex items-center gap-2 flex-wrap">
-                    {/* Active vs All Inactive Switch */}
-                    <Button
-                        type="button"
-                        variant={showInactive ? "secondary" : "outline"}
-                        size="sm"
-                        onClick={() => setShowInactive(!showInactive)}
-                        title={showInactive ? "Mostrando todas as operações (inclui entregues)" : "Mostrando apenas operações ativas em trânsito"}
-                    >
-                        {showInactive ? <Eye className="w-3.5 h-3.5" /> : <EyeOff className="w-3.5 h-3.5" />}
-                        <span>{showInactive ? 'Ver todos (com inativos)' : 'Apenas ativos'}</span>
-                    </Button>
+                <div className="flex flex-col sm:flex-row sm:items-center gap-2 w-full sm:w-auto">
+                    <div className="flex items-center gap-2 w-full sm:w-auto">
+                        {/* Active vs All Inactive Switch */}
+                        <Button
+                            type="button"
+                            variant={showInactive ? "secondary" : "outline"}
+                            size="sm"
+                            onClick={() => setShowInactive(!showInactive)}
+                            className="flex-1 sm:flex-none"
+                            title={showInactive ? "Mostrando todas as operações (inclui entregues)" : "Mostrando apenas operações ativas em trânsito"}
+                        >
+                            {showInactive ? <Eye className="w-3.5 h-3.5" /> : <EyeOff className="w-3.5 h-3.5" />}
+                            <span>{showInactive ? 'Ver todos (com inativos)' : 'Apenas ativos'}</span>
+                        </Button>
+
+                        {onAddOperation && (
+                            <Button
+                                type="button"
+                                size="sm"
+                                onClick={onAddOperation}
+                                className="sm:order-last"
+                            >
+                                <Plus className="w-3.5 h-3.5" />
+                                <span>Nova Operação</span>
+                            </Button>
+                        )}
+                    </div>
 
                     {/* Time Scale Segmented Controls */}
                     <SegmentedControl<'week' | 'month' | 'year' | 'full'>
                         size="sm"
                         value={timeScale}
                         onChange={setTimeScale}
+                        className="w-full sm:w-auto [&>div]:flex-1 sm:[&>div]:flex-none"
+                        itemClassName="w-full sm:w-auto px-2 sm:px-3"
                         items={[
                             { id: 'week', label: '1 Sem' },
                             { id: 'month', label: '1 Mês' },
@@ -433,25 +450,14 @@ export function MultiOperationGantt({
                             { id: 'full', label: 'Completo' },
                         ]}
                     />
-
-                    {onAddOperation && (
-                        <Button
-                            type="button"
-                            size="sm"
-                            onClick={onAddOperation}
-                        >
-                            <Plus className="w-3.5 h-3.5" />
-                            <span>Nova Operação</span>
-                        </Button>
-                    )}
                 </div>
             </div>
 
             {/* Timeline: a fixed operation column and a scrollable calendar share one grid. */}
             <div className="w-full overflow-x-auto">
-                <div className="min-w-[760px]" style={{ width: `max(100%, ${224 + totalDays * (totalDays > 100 ? 8 : 30)}px)` }}>
+                <div className="min-w-[680px] sm:min-w-[760px]" style={{ width: `max(100%, ${224 + totalDays * (totalDays > 100 ? 8 : 30)}px)` }}>
                     <div className="flex border-b border-zinc-200 dark:border-zinc-800 bg-zinc-50/70 dark:bg-zinc-900/40">
-                        <div className="sticky left-0 z-20 w-56 shrink-0 border-r border-zinc-200 bg-zinc-50 px-4 py-2 text-xs font-medium text-zinc-500 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-400">
+                        <div className="sticky left-0 z-20 w-36 sm:w-56 shrink-0 border-r border-zinc-200 bg-zinc-50 px-2.5 sm:px-4 py-2 text-xs font-medium text-zinc-500 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-400">
                             Operação
                         </div>
                         <div className="flex min-w-0 flex-1">
@@ -463,7 +469,7 @@ export function MultiOperationGantt({
                         </div>
                     </div>
                     <div className="flex border-b border-zinc-200 bg-zinc-50/30 dark:border-zinc-800 dark:bg-zinc-900/20">
-                        <div className="sticky left-0 z-20 w-56 shrink-0 border-r border-zinc-200 bg-zinc-50 dark:border-zinc-800 dark:bg-zinc-900" />
+                        <div className="sticky left-0 z-20 w-36 sm:w-56 shrink-0 border-r border-zinc-200 bg-zinc-50 dark:border-zinc-800 dark:bg-zinc-900" />
                         <div className="flex min-w-0 flex-1">
                             {dayColumns.map((day, idx) => (
                                 <div key={idx} className={cn(
@@ -501,7 +507,7 @@ export function MultiOperationGantt({
                                         "group flex h-16 w-full border-b border-zinc-300 text-left transition-colors dark:border-zinc-700 hover:bg-zinc-50 dark:border-zinc-800/80 dark:hover:bg-zinc-900/50",
                                         isSelected && "bg-zinc-100/70 dark:bg-zinc-800/40"
                                     )}>
-                                        <div className={cn("sticky left-0 z-20 flex w-56 shrink-0 items-center gap-2 border-r border-zinc-200 bg-white px-3 group-hover:bg-zinc-50 dark:border-zinc-800 dark:bg-[#131316] dark:group-hover:bg-zinc-900", isSelected && "bg-zinc-100 dark:bg-zinc-800")}>
+                                        <div className={cn("sticky left-0 z-20 flex w-36 sm:w-56 shrink-0 items-center gap-1.5 sm:gap-2 border-r border-zinc-200 bg-white px-2 sm:px-3 group-hover:bg-zinc-50 dark:border-zinc-800 dark:bg-[#131316] dark:group-hover:bg-zinc-900", isSelected && "bg-zinc-100 dark:bg-zinc-800")}>
                                             <BareButton type="button" onClick={() => onSelectOperation?.(operation)} aria-expanded={isSelected} aria-label={`${isSelected ? 'Recolher' : 'Expandir'} detalhes de ${operation.name}`} className="rounded p-1 text-zinc-500 hover:bg-zinc-100 focus-visible:outline-2 focus-visible:outline-indigo-500 dark:hover:bg-zinc-800">
                                                 {isSelected ? <ChevronDown aria-hidden="true" className="h-3.5 w-3.5" /> : <ChevronRight aria-hidden="true" className="h-3.5 w-3.5" />}
                                             </BareButton>

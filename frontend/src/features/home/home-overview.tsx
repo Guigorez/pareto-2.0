@@ -87,7 +87,7 @@ function WorkRow({ item, onComplete, busy, canComplete }: { item: WorkItem; onCo
 function SummaryMetric({ label, value, note, href, query, allowed, demoUnavailable = false }: {
   label: string; value: string | null; note: string; href?: string; query: SourceState; allowed: boolean; demoUnavailable?: boolean
 }) {
-  return <div className="min-w-0 py-4 first:pt-0 sm:py-0 sm:pl-6 first:sm:pl-0">
+  return <div className="min-w-0 py-3.5 first:pt-0 last:pb-0 sm:py-0 sm:pl-6 first:sm:pl-0">
     <p className="text-xs text-muted-foreground">{label}</p>
     <p className="mt-2 text-2xl font-medium tracking-tight tabular-nums [overflow-wrap:anywhere]">{!allowed ? 'Sem acesso' : demoUnavailable ? 'Não disponível' : query.isPending ? <span className="inline-flex items-center gap-2 text-sm text-muted-foreground"><Spinner size="xs" variant="muted" />Consultando</span> : value ?? 'Indisponível'}</p>
     <p className={cn('mt-1.5 text-xs leading-relaxed', query.isError && allowed ? 'text-amber-800 dark:text-amber-300' : 'text-muted-foreground')}>{!allowed ? 'Restrito ao seu perfil.' : demoUnavailable ? 'Indicador não incluído na demonstração.' : query.isError ? query.dataUpdatedAt ? 'Última consulta; atualização indisponível.' : 'A fonte não respondeu.' : note}</p>
@@ -138,10 +138,10 @@ export function HomeOverview() {
     if (data.access.dre && data.live) void data.dre.refetch()
   }
   if (!data.ready) return <div className="flex min-h-[55dvh] items-center justify-center"><Spinner size="lg" variant="muted" label="Carregando início…" /></div>
-  return <div className="mx-auto w-full max-w-6xl px-5 py-7 sm:px-8 sm:py-10 lg:px-10" data-testid="home-priorities">
-    <header className="mb-9">
-      <div className="mb-6 flex flex-wrap items-center justify-between gap-x-5 gap-y-2 border-b border-border pb-4 text-xs text-muted-foreground"><span className="capitalize">{dayLabel}</span><span>{activeCompany?.trading_name || activeCompany?.name || 'Empresa atual'}</span></div>
-      <h1 className="text-[28px] font-medium tracking-[-0.03em] text-foreground sm:text-[32px]">{greeting}{firstName ? `, ${firstName}` : ''}.</h1>
+  return <div className="mx-auto w-full max-w-6xl px-2 py-3 sm:px-8 sm:py-10 lg:px-10" data-testid="home-priorities">
+    <header className="mb-7 sm:mb-9">
+      <div className="mb-4 sm:mb-6 flex flex-wrap items-center justify-between gap-x-5 gap-y-1.5 border-b border-border pb-3 sm:pb-4 text-xs text-muted-foreground"><span className="capitalize">{dayLabel}</span><span>{activeCompany?.trading_name || activeCompany?.name || 'Empresa atual'}</span></div>
+      <h1 className="text-2xl font-medium tracking-[-0.03em] text-foreground sm:text-[32px]">{greeting}{firstName ? `, ${firstName}` : ''}.</h1>
       <p className="mt-2 max-w-[65ch] text-sm leading-relaxed text-muted-foreground">{unavailable ? 'Parte da operação está sem atualização. Confira as fontes antes de decidir.' : loading ? 'Reunindo as situações da operação e seu trabalho.' : priorities.length ? `${priorities.length} ${priorities.length === 1 ? 'situação para acompanhar' : 'situações para acompanhar'}. Suas prioridades estão aqui.` : 'Seu trabalho e os próximos compromissos, em um só lugar.'}</p>
     </header>
     <div className="grid grid-cols-1 gap-9 lg:grid-cols-[minmax(0,1.6fr)_minmax(240px,1fr)]">
@@ -163,14 +163,16 @@ export function HomeOverview() {
         </>}
       </aside>
     </div>
-    <section aria-labelledby="home-company" className="mt-10 border-t border-border pt-7">
-      <div className="mb-6 flex flex-wrap items-center justify-between gap-3"><h2 id="home-company" className="text-base font-medium tracking-tight">A empresa em resumo</h2><span className="text-xs text-muted-foreground">{dateLabel(data.period.monthStart)} – {dateLabel(data.period.today)}</span></div>
-      <div className="grid grid-cols-1 divide-y divide-border sm:grid-cols-3 sm:divide-x sm:divide-y-0">
-        <SummaryMetric label="Vendas no mês" value={salesRevenue === null ? null : formatCurrency(salesRevenue)} note="Acumulado do mês até hoje." href="/vendas" query={data.sales} allowed={data.access.sales} />
-        <SummaryMetric label="Margem de contribuição" value={contribution === null ? null : formatCurrency(contribution)} note={data.dre.data?.taxes_mode === 'estimated' ? 'DRE · tributos estimados.' : 'Resultado da DRE no período.'} query={data.dre} allowed={data.access.dre} demoUnavailable={!data.live} />
-        <SummaryMetric label="A pagar nos próximos 7 dias" value={payableCount === null ? null : `${payableCount} ${payableCount === 1 ? 'compromisso' : 'compromissos'}`} note={`${dateLabel(data.period.today)} – ${dateLabel(data.period.upcomingEnd)} · sem baixa registrada.`} href={`/financeiro/lancamentos?type=payable&start_date=${data.period.today}&end_date=${data.period.upcomingEnd}&date_basis=due_date`} query={data.postings} allowed={data.access.postings} demoUnavailable={!data.live} />
+    <section aria-labelledby="home-company" className="mt-8 sm:mt-10 border-t border-border pt-6 sm:pt-7">
+      <div className="mb-4 sm:mb-6 flex flex-wrap items-center justify-between gap-3"><h2 id="home-company" className="text-base font-medium tracking-tight">A empresa em resumo</h2><span className="text-xs text-muted-foreground">{dateLabel(data.period.monthStart)} – {dateLabel(data.period.today)}</span></div>
+      <div className="card-surface-elevated rounded-xl border border-border bg-card p-4 sm:p-5">
+        <div className="grid grid-cols-1 divide-y divide-border sm:grid-cols-3 sm:divide-x sm:divide-y-0">
+          <SummaryMetric label="Vendas no mês" value={salesRevenue === null ? null : formatCurrency(salesRevenue)} note="Acumulado do mês até hoje." href="/vendas" query={data.sales} allowed={data.access.sales} />
+          <SummaryMetric label="Margem de contribuição" value={contribution === null ? null : formatCurrency(contribution)} note={data.dre.data?.taxes_mode === 'estimated' ? 'DRE · tributos estimados.' : 'Resultado da DRE no período.'} query={data.dre} allowed={data.access.dre} demoUnavailable={!data.live} />
+          <SummaryMetric label="A pagar nos próximos 7 dias" value={payableCount === null ? null : `${payableCount} ${payableCount === 1 ? 'compromisso' : 'compromissos'}`} note={`${dateLabel(data.period.today)} – ${dateLabel(data.period.upcomingEnd)} · sem baixa registrada.`} href={`/financeiro/lancamentos?type=payable&start_date=${data.period.today}&end_date=${data.period.upcomingEnd}&date_basis=due_date`} query={data.postings} allowed={data.access.postings} demoUnavailable={!data.live} />
+        </div>
       </div>
-      <p className="mt-5 text-xs leading-relaxed text-muted-foreground">Fontes: Vendas, DRE e lançamentos financeiros, conforme seu acesso. Os horários indicam a consulta; não a última sincronização das integrações.</p>
+      <p className="mt-4 sm:mt-5 text-xs leading-relaxed text-muted-foreground">Fontes: Vendas, DRE e lançamentos financeiros, conforme seu acesso. Os horários indicam a consulta; não a última sincronização das integrações.</p>
     </section>
     <footer className="mt-9 flex flex-wrap items-center justify-between gap-3 border-t border-border pt-4">
       <Button variant="ghost" size="sm" onClick={refresh} disabled={sources.some(source => source.query.isFetching) || data.sales.isFetching || data.dre.isFetching} className="gap-2"><RefreshCw className="size-3.5" aria-hidden="true" />Atualizar resumo</Button>

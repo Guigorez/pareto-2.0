@@ -58,7 +58,7 @@ function PaginationLink({
       data-slot="pagination-link"
       data-active={isActive}
       className={cn(
-        "size-[26px] text-xs rounded-md flex items-center justify-center transition-colors cursor-pointer disabled:opacity-30 disabled:pointer-events-none select-none",
+        "size-8 sm:size-[26px] text-xs rounded-md flex items-center justify-center transition-colors cursor-pointer disabled:opacity-30 disabled:pointer-events-none select-none",
         isActive
           ? "border border-border bg-white dark:bg-card text-foreground font-semibold shadow-xs"
           : "text-muted-foreground hover:text-foreground font-normal hover:bg-muted/40",
@@ -83,7 +83,7 @@ function PaginationPrevious({
       aria-label="Página anterior"
       size={showLabel ? "sm" : "icon"}
       className={cn(
-        "size-[26px] rounded-md border border-border bg-white dark:bg-card hover:bg-muted/40 disabled:opacity-30 disabled:pointer-events-none flex items-center justify-center text-muted-foreground transition-colors cursor-pointer shadow-xs",
+        "size-8 sm:size-[26px] rounded-md border border-border bg-white dark:bg-card hover:bg-muted/40 disabled:opacity-30 disabled:pointer-events-none flex items-center justify-center text-muted-foreground transition-colors cursor-pointer shadow-xs",
         className
       )}
       {...props}
@@ -108,7 +108,7 @@ function PaginationNext({
       aria-label="Próxima página"
       size={showLabel ? "sm" : "icon"}
       className={cn(
-        "size-[26px] rounded-md border border-border bg-white dark:bg-card hover:bg-muted/40 disabled:opacity-30 disabled:pointer-events-none flex items-center justify-center text-muted-foreground transition-colors cursor-pointer shadow-xs",
+        "size-8 sm:size-[26px] rounded-md border border-border bg-white dark:bg-card hover:bg-muted/40 disabled:opacity-30 disabled:pointer-events-none flex items-center justify-center text-muted-foreground transition-colors cursor-pointer shadow-xs",
         className
       )}
       {...props}
@@ -234,9 +234,9 @@ export function DataTablePagination({
         className
       )}
     >
-      {/* Left: Page Size Selector */}
-      <div className="flex items-center gap-2">
-        {sanitizedPageSizeOptions.length > 0 && onPageSizeChange && pageSize && (
+      {/* Left: Page Size Selector (plus mobile summary) */}
+      <div className="flex w-full sm:w-auto items-center justify-between gap-2">
+        {sanitizedPageSizeOptions.length > 0 && onPageSizeChange && pageSize ? (
           <div className="flex items-center gap-2">
             <span className="text-xs text-muted-foreground whitespace-nowrap font-medium">
               {rowsPerPageLabel}
@@ -248,7 +248,7 @@ export function DataTablePagination({
             >
               <SelectTrigger
                 size="sm"
-                className="h-[26px] min-h-0 w-auto justify-start gap-1 px-2 py-0 text-xs font-medium rounded-md border-border bg-white dark:bg-card text-foreground hover:bg-muted/30 transition-colors shadow-xs [&_svg]:size-3"
+                className="h-8 sm:h-[26px] min-h-0 w-auto justify-start gap-1 px-2 py-0 text-xs font-medium rounded-md border-border bg-white dark:bg-card text-foreground hover:bg-muted/30 transition-colors shadow-xs [&_svg]:size-3"
                 aria-label={rowsPerPageLabel}
               >
                 <SelectValue />
@@ -266,18 +266,24 @@ export function DataTablePagination({
               </SelectContent>
             </Select>
           </div>
+        ) : <div />}
+
+        {summaryText && (
+          <span className="text-xs text-muted-foreground tabular-nums sm:hidden">
+            {summaryText}
+          </span>
         )}
       </div>
 
       {/* Right: Summary & Pagination Controls */}
-      <div className="flex items-center justify-between sm:justify-end gap-3 sm:gap-4">
+      <div className="flex items-center justify-center sm:justify-end gap-3 sm:gap-4">
         {summaryText && (
-          <span className="text-xs text-muted-foreground tabular-nums">
+          <span className="hidden sm:inline text-xs text-muted-foreground tabular-nums">
             {summaryText}
           </span>
         )}
 
-        <div className="flex items-center gap-1.5">
+        <div className="flex items-center justify-center gap-1 sm:gap-1.5 flex-wrap">
           <PaginationPrevious
             disabled={disabled || safePage <= 1}
             onClick={() => onPageChange(safePage - 1)}

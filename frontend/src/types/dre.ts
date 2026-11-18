@@ -207,6 +207,28 @@ export interface DREOperationalMonthRecord {
   difalAccumulated?: number;
   netResultReal?: number;
   projectNovoonAccumulated?: number;
+  projectNovoonAnnual?: number;
+  projectNovoonAccumulatedNoDifal?: number;
+  projectNovoonAnnualWithDifal?: number;
+  taxBreakdown?: {
+    difalShopee: number;
+    difalMeli: number;
+    difalPe: number;
+    icms: number;
+    icmsTtd: number;
+    fundoSocial: number;
+    pisCofins: number;
+    csllIrpj: number;
+    darfIpiFilial: number;
+    irrfCsrf: number;
+    sefazSc: number;
+    outrasDarfs: number;
+  };
+  animoRepasse?: {
+    accumulated: number;
+    returned: number;
+    pendingToReturn: number;
+  };
   withdrawalsMarketplaces?: {
     shopee: number;
     meli: number;

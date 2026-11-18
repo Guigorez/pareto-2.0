@@ -192,7 +192,7 @@ export function KpiCard({
                 data-slot="kpi-card"
                 className={cn(
                     "min-w-0 flex flex-col justify-between space-y-2",
-                    density === "compact" ? "p-3.5 sm:p-4" : "p-4 sm:p-5",
+                    density === "compact" ? "p-3 sm:p-4" : "p-3.5 sm:p-5",
                     className
                 )}
             >
@@ -214,7 +214,7 @@ export function KpiCard({
             onClick={onClick}
             className={cn(
                 "min-w-0 flex flex-col justify-between relative transition-colors duration-200",
-                density === "compact" ? "p-3.5 sm:p-4" : "p-4 sm:p-5",
+                density === "compact" ? "p-3 sm:p-4" : "p-3.5 sm:p-5",
                 isUpdating && "opacity-80",
                 onClick && "cursor-pointer hover:bg-zinc-50/50 dark:hover:bg-zinc-900/30 rounded-lg active:scale-[0.99] transition-all duration-150 select-none",
                 className
@@ -241,7 +241,7 @@ export function KpiCard({
             <div className={cn("flex-1 flex flex-col justify-between transition-opacity duration-200 mt-1", isUpdating && "opacity-60")}>
                 <div className={cn(
                     "font-semibold tabular-nums tracking-tight text-zinc-950 dark:text-zinc-50 break-words",
-                    density === "compact" ? "text-2xl font-sans" : "text-2xl sm:text-3xl font-mono",
+                    density === "compact" ? "text-lg min-[400px]:text-xl sm:text-2xl font-sans" : "text-xl min-[400px]:text-2xl sm:text-3xl font-mono",
                 )}>
                     {displayValue}
                 </div>
@@ -266,15 +266,15 @@ interface KpiGridProps {
 
 export function KpiGrid({ children, className, cols = 4 }: KpiGridProps) {
     const gridColsClass = 
-        cols === 2 ? "grid-cols-1 sm:grid-cols-2" :
-        cols === 3 ? "grid-cols-1 sm:grid-cols-2 lg:grid-cols-3" :
-        "grid-cols-2 lg:grid-cols-4"
+        cols === 2 ? "grid-cols-1 sm:grid-cols-2 divide-y divide-[var(--surface-border)] sm:py-5 sm:divide-x-0 sm:divide-y-0 sm:[&>[data-slot=kpi-card]]:py-0 sm:[&>[data-slot=kpi-card]:not(:last-child)]:border-r sm:[&>[data-slot=kpi-card]]:border-[var(--surface-border)]" :
+        cols === 3 ? "grid-cols-1 sm:grid-cols-3 divide-y divide-[var(--surface-border)] sm:py-5 sm:divide-x-0 sm:divide-y-0 sm:[&>[data-slot=kpi-card]]:py-0 sm:[&>[data-slot=kpi-card]:not(:last-child)]:border-r sm:[&>[data-slot=kpi-card]]:border-[var(--surface-border)]" :
+        "grid-cols-2 lg:grid-cols-4 max-lg:[&>*:nth-child(odd)]:border-r max-lg:[&>*:nth-child(odd)]:border-[var(--surface-border)] max-lg:[&>*:nth-child(n+3)]:border-t max-lg:[&>*:nth-child(n+3)]:border-[var(--surface-border)] lg:py-5 lg:[&>[data-slot=kpi-card]]:py-0 lg:[&>[data-slot=kpi-card]:not(:last-child)]:border-r lg:[&>[data-slot=kpi-card]]:border-[var(--surface-border)]"
 
     return (
         <div
             data-slot="kpi-grid"
             className={cn(
-                "card-surface-elevated grid divide-y divide-zinc-200/80 rounded-xl border border-zinc-200/80 bg-white shadow-xs dark:divide-zinc-800/80 dark:border-zinc-800/80 dark:bg-[#131316] md:divide-x md:divide-y-0 w-full items-stretch mb-5 sm:mb-6",
+                "card-surface-elevated grid rounded-xl border border-[var(--surface-border)] bg-white shadow-xs dark:bg-[#131316] w-full items-stretch mb-5 sm:mb-6",
                 gridColsClass,
                 className
             )}

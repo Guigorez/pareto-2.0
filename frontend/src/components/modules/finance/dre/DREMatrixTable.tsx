@@ -129,6 +129,55 @@ export function DREMatrixTable({
   const totalNetResultReal = activeData.reduce((acc, m) => acc + (m.netResultReal ?? (m.netProfit - (m.difalGeneral ?? 0))), 0);
   const latestProjectAccum = activeData[activeData.length - 1]?.projectNovoonAccumulated ?? 0;
 
+  const plannedByMonth = useMemo(() => {
+    const map = new Map<string, DREOperationalMonthRecord>();
+    plannedData.forEach((p) => map.set(p.monthKey, p));
+    return map;
+  }, [plannedData]);
+
+  const renderVarianceDelta = (actual: number, plannedVal?: number) => {
+    if (viewMode !== "variance" || plannedVal === undefined) return null;
+    const diff = actual - plannedVal;
+    const isPos = diff >= 0;
+    return (
+      <div
+        className={cn(
+          "text-[10px] font-normal font-mono",
+          isPos ? "text-emerald-600 dark:text-emerald-400" : "text-rose-600 dark:text-rose-400"
+        )}
+      >
+        {isPos ? "+" : ""}
+        {formatCurrency(diff)} vs Orç.
+      </div>
+    );
+  };
+
+  const taxBreakdownRows = useMemo(() => {
+    const defs = [
+      { key: "difalShopee", label: "DIFAL Shopee" },
+      { key: "difalMeli", label: "DIFAL Mercado Livre" },
+      { key: "difalPe", label: "DIFAL Pernambuco" },
+      { key: "icms", label: "ICMS Normal" },
+      { key: "icmsTtd", label: "ICMS TTD" },
+      { key: "fundoSocial", label: "Fundo Social" },
+      { key: "pisCofins", label: "PIS e COFINS" },
+      { key: "csllIrpj", label: "CSLL e IRPJ" },
+      { key: "darfIpiFilial", label: "DARF IPI Filial" },
+      { key: "irrfCsrf", label: "IRRF e CSRF" },
+      { key: "outrasDarfs", label: "Outras DARFs" },
+    ] as const;
+
+    return defs
+      .map((def) => {
+        const total = activeData.reduce(
+          (acc, m) => acc + (m.taxBreakdown?.[def.key] ?? 0),
+          0
+        );
+        return { ...def, total };
+      })
+      .filter((item) => item.total > 0);
+  }, [activeData]);
+
   // Repasse Sums
   const totalRepasseShopee = activeData.reduce((acc, m) => acc + (m.withdrawalsMarketplaces?.shopee ?? 0), 0);
   const totalRepasseMeli = activeData.reduce((acc, m) => acc + (m.withdrawalsMarketplaces?.meli ?? 0), 0);
@@ -261,11 +310,16 @@ export function DREMatrixTable({
                     key={`gross-${m.monthKey}`}
                     className="px-3 py-1.5 text-right font-mono font-bold text-zinc-900 dark:text-zinc-100 border-b border-r border-zinc-200/80 dark:border-zinc-800/80"
                   >
-                    {formatCurrency(m.grossRevenue)}
+                    <div>{formatCurrency(m.grossRevenue)}</div>
+                    {renderVarianceDelta(m.grossRevenue, plannedByMonth.get(m.monthKey)?.grossRevenue)}
                   </TableCell>
                 ))}
                 <TableCell className="px-3 py-1.5 text-right font-mono font-bold text-zinc-900 dark:text-zinc-100 border-b border-r border-zinc-200/80 dark:border-zinc-800/80 bg-zinc-50 dark:bg-[#18181b]">
-                  {formatCurrency(totalGrossRevenue)}
+                  <div>{formatCurrency(totalGrossRevenue)}</div>
+                  {renderVarianceDelta(
+                    totalGrossRevenue,
+                    plannedData.reduce((acc, p) => acc + p.grossRevenue, 0)
+                  )}
                 </TableCell>
               </TableRow>
             )}
@@ -314,22 +368,48 @@ export function DREMatrixTable({
 
                 {/* ↳ (-) Impostos sobre Faturamento */}
                 {matchesSearch("Impostos") && (
-                  <TableRow className="bg-zinc-50/40 dark:bg-zinc-900/40 text-[11px] text-rose-600 dark:text-rose-400">
-                    <TableCell className="sticky left-0 z-20 bg-zinc-50 dark:bg-[#18181b] px-3.5 py-1 pl-7 font-sans border-b border-r border-zinc-200/80 dark:border-zinc-800/80">
-                      ↳ (-) Impostos Fiscais (Simples / ICMS)
-                    </TableCell>
-                    {activeData.map((m) => (
-                      <TableCell
-                        key={`tax-${m.monthKey}`}
-                        className="px-3 py-1 text-right font-mono border-b border-r border-zinc-200/80 dark:border-zinc-800/80"
-                      >
-                        -{formatCurrency(m.taxes)}
+                  <>
+                    <TableRow className="bg-zinc-50/40 dark:bg-zinc-900/40 text-[11px] text-rose-600 dark:text-rose-400">
+                      <TableCell className="sticky left-0 z-20 bg-zinc-50 dark:bg-[#18181b] px-3.5 py-1 pl-7 font-sans border-b border-r border-zinc-200/80 dark:border-zinc-800/80">
+                        ↳ (-) Impostos Fiscais (Simples / ICMS / DIFAL / Federais)
                       </TableCell>
+                      {activeData.map((m) => (
+                        <TableCell
+                          key={`tax-${m.monthKey}`}
+                          className="px-3 py-1 text-right font-mono border-b border-r border-zinc-200/80 dark:border-zinc-800/80"
+                        >
+                          -{formatCurrency(m.taxes)}
+                        </TableCell>
+                      ))}
+                      <TableCell className="px-3 py-1 text-right font-mono border-b border-r border-zinc-200/80 dark:border-zinc-800/80 bg-zinc-50 dark:bg-[#18181b]">
+                        -{formatCurrency(totalTaxes)}
+                      </TableCell>
+                    </TableRow>
+                    {taxBreakdownRows.map((sub) => (
+                      <TableRow
+                        key={`tax-sub-${sub.key}`}
+                        className="bg-zinc-50/20 dark:bg-zinc-900/20 text-[10px] text-zinc-500 dark:text-zinc-400"
+                      >
+                        <TableCell className="sticky left-0 z-20 bg-zinc-50/90 dark:bg-[#161619] px-3.5 py-0.5 pl-11 font-sans border-b border-r border-zinc-200/60 dark:border-zinc-800/60">
+                          • {sub.label}
+                        </TableCell>
+                        {activeData.map((m) => {
+                          const v = m.taxBreakdown?.[sub.key] ?? 0;
+                          return (
+                            <TableCell
+                              key={`tax-sub-${sub.key}-${m.monthKey}`}
+                              className="px-3 py-0.5 text-right font-mono border-b border-r border-zinc-200/60 dark:border-zinc-800/60"
+                            >
+                              {v > 0 ? `-${formatCurrency(v)}` : "—"}
+                            </TableCell>
+                          );
+                        })}
+                        <TableCell className="px-3 py-0.5 text-right font-mono border-b border-r border-zinc-200/60 dark:border-zinc-800/60 bg-zinc-50 dark:bg-[#18181b]">
+                          -{formatCurrency(sub.total)}
+                        </TableCell>
+                      </TableRow>
                     ))}
-                    <TableCell className="px-3 py-1 text-right font-mono border-b border-r border-zinc-200/80 dark:border-zinc-800/80 bg-zinc-50 dark:bg-[#18181b]">
-                      -{formatCurrency(totalTaxes)}
-                    </TableCell>
-                  </TableRow>
+                  </>
                 )}
 
                 {/* ↳ (-) Devoluções e Cancelamentos */}
@@ -365,11 +445,16 @@ export function DREMatrixTable({
                     key={`netrev-${m.monthKey}`}
                     className="px-3 py-1.5 text-right font-mono font-bold text-blue-700 dark:text-blue-300 border-b border-r border-zinc-200/80 dark:border-zinc-800/80"
                   >
-                    {formatCurrency(m.netRevenue)}
+                    <div>{formatCurrency(m.netRevenue)}</div>
+                    {renderVarianceDelta(m.netRevenue, plannedByMonth.get(m.monthKey)?.netRevenue)}
                   </TableCell>
                 ))}
                 <TableCell className="px-3 py-1.5 text-right font-mono font-bold text-blue-700 dark:text-blue-300 border-b border-r border-zinc-200/80 dark:border-zinc-800/80 bg-[#eff6ff] dark:bg-[#141c2b]">
-                  {formatCurrency(totalNetRevenue)}
+                  <div>{formatCurrency(totalNetRevenue)}</div>
+                  {renderVarianceDelta(
+                    totalNetRevenue,
+                    plannedData.reduce((acc, p) => acc + p.netRevenue, 0)
+                  )}
                 </TableCell>
               </TableRow>
             )}
@@ -780,6 +865,7 @@ export function DREMatrixTable({
                       <div className="text-[10px] font-normal opacity-85">
                         ({m.netProfitPct}%)
                       </div>
+                      {renderVarianceDelta(m.netProfit, plannedByMonth.get(m.monthKey)?.netProfit)}
                     </TableCell>
                   );
                 })}
@@ -790,6 +876,10 @@ export function DREMatrixTable({
                   <div className="text-[10px] font-normal text-muted-foreground">
                     ({avgNetMarginPct}%)
                   </div>
+                  {renderVarianceDelta(
+                    totalNetProfit,
+                    plannedData.reduce((acc, p) => acc + p.netProfit, 0)
+                  )}
                 </TableCell>
               </TableRow>
             )}
@@ -845,7 +935,7 @@ export function DREMatrixTable({
                 {matchesSearch("DIFAL Pago") && (
                   <TableRow className="bg-white hover:bg-zinc-50/70 dark:bg-[#131316] dark:hover:bg-zinc-900/50 text-[11px] text-zinc-600 dark:text-zinc-400">
                     <TableCell className="sticky left-0 z-20 bg-white dark:bg-[#131316] px-3.5 py-1 pl-7 font-sans border-b border-r border-zinc-200/80 dark:border-zinc-800/80">
-                      ↳ DIFAL PAGO
+                      ↳ (-) DIFAL PAGO
                     </TableCell>
                     {activeData.map((m) => (
                       <TableCell
@@ -857,6 +947,25 @@ export function DREMatrixTable({
                     ))}
                     <TableCell className="px-3 py-1 text-right font-mono border-b border-r border-zinc-200/80 dark:border-zinc-800/80 bg-zinc-50 dark:bg-[#18181b]">
                       {formatCurrency(totalDifalPaid)}
+                    </TableCell>
+                  </TableRow>
+                )}
+
+                {matchesSearch("DIFAL a Pagar") && (
+                  <TableRow className="bg-white hover:bg-zinc-50/70 dark:bg-[#131316] dark:hover:bg-zinc-900/50 text-[11px] text-rose-600 dark:text-rose-400">
+                    <TableCell className="sticky left-0 z-20 bg-white dark:bg-[#131316] px-3.5 py-1 pl-7 font-sans border-b border-r border-zinc-200/80 dark:border-zinc-800/80">
+                      ↳ (=) DIFAL A PAGAR (Saldo do Mês)
+                    </TableCell>
+                    {activeData.map((m) => (
+                      <TableCell
+                        key={`difal-payable-${m.monthKey}`}
+                        className="px-3 py-1 text-right font-mono border-b border-r border-zinc-200/80 dark:border-zinc-800/80"
+                      >
+                        {formatCurrency(m.difalPayable ?? 0)}
+                      </TableCell>
+                    ))}
+                    <TableCell className="px-3 py-1 text-right font-mono border-b border-r border-zinc-200/80 dark:border-zinc-800/80 bg-zinc-50 dark:bg-[#18181b]">
+                      {formatCurrency(totalDifalPayable)}
                     </TableCell>
                   </TableRow>
                 )}

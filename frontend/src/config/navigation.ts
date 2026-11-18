@@ -7,6 +7,7 @@ import {
   Columns3,
   Container,
   Factory,
+  FileSpreadsheet,
   Landmark,
   ListTodo,
   Megaphone,
@@ -267,6 +268,16 @@ export const NAVIGATION_GROUPS: NavigationGroup[] = [
             synonyms: ["marketplaces", "conciliação", "extrato", "custos", "taxas"],
             color: "text-emerald-500",
           },
+          {
+            id: "nav_finance_dre",
+            label: "DRE Gerencial",
+            href: "/financeiro/dre",
+            icon: FileSpreadsheet,
+            permission: PERMISSIONS.PAGE_FINANCE_DRE,
+            description: "Demonstrativo de resultado, balanço por SKU e fluxo operacional",
+            synonyms: ["dre", "resultado", "exercicio", "lucro", "ebitda", "margem", "demonstrativo", "difal"],
+            color: "text-emerald-500",
+          },
         ],
       },
       {
@@ -303,7 +314,7 @@ export const NAVIGATION_GROUPS: NavigationGroup[] = [
 export const BETA_ALLOWED_ROUTES = [
   "/home", "/vendas", "/vendas/marketplace", "/vendas/estrategia", "/vendas/luneta",
   "/vendas/viabilidade-margem", "/operacoes", "/operacoes/inventario", "/financeiro", "/financeiro/relatorios",
-  "/financeiro/lancamentos", "/financeiro/marketplaces", "/operacoes/lisalog",
+  "/financeiro/lancamentos", "/financeiro/marketplaces", "/financeiro/dre", "/operacoes/lisalog",
   "/tarefas", "/tarefas/meu-dia", "/tarefas/calendario",
   "/configuracoes", "/configuracoes?tab=geral", "/configuracoes?tab=organizacao-acessos", "/marketing", "/compras", "/compras/gestao",
   "/compras/catalogo", "/compras/fabricas", "/compras/impostos", "/compras/pesquisa-importacao",

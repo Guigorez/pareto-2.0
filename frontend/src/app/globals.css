@@ -128,6 +128,8 @@
     --card: #ffffff;
     --card-foreground: #09090b;
     --surface-border: #e5e7ec;
+    --table-header-bg: #f1f3f6;
+    --table-border-subtle: color-mix(in srgb, var(--surface-border) 65%, transparent);
     --popover: #ffffff;
     --popover-foreground: #09090b;
 
@@ -184,6 +186,8 @@
     --card: #121215;
     --card-foreground: #fafafa;
     --surface-border: #303036;
+    --table-header-bg: #242429;
+    --table-border-subtle: color-mix(in srgb, var(--surface-border) 65%, transparent);
 
     --popover: #18181b;
     --popover-foreground: #fafafa;
@@ -301,12 +305,24 @@
     select,
     textarea {
       font-size: 16px !important;
-      min-height: 44px;
     }
 
-    [data-slot="select-trigger"],
+    input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([data-size="xs"]):not([data-size="sm"]),
+    select:not([data-size="xs"]):not([data-size="sm"]),
+    [data-slot="select-trigger"]:not([data-size="xs"]):not([data-size="sm"]) {
+      min-height: 2.5rem;
+    }
+
+    input[data-size="sm"],
+    input[data-size="xs"],
+    [data-slot="select-trigger"][data-size="sm"],
+    [data-slot="select-trigger"][data-size="xs"] {
+      min-height: 2.25rem;
+    }
+
+    textarea,
     [data-slot="select-item"] {
-      min-height: 44px;
+      min-height: 2.75rem;
     }
   }
 
@@ -384,7 +400,7 @@
   /* Shared application frame gutter. Keep this in one place so route layouts
      do not slowly accumulate different main-content paddings. */
   .app-main-content {
-    padding: 0.75rem;
+    padding: 0.75rem 0.75rem 1.5rem;
   }
 
   @media (min-width: 640px) {
@@ -395,7 +411,7 @@
 
   @media (min-width: 768px) {
     .app-main-content {
-      padding: 1rem 0.5rem 2rem;
+      padding: 1rem 1rem 2rem;
     }
   }
 
@@ -545,9 +561,21 @@ input[type=number] {
   scrollbar-width: none;
 }
 
-/* Shared card elevation stays outside Tailwind layers so it wins over local
-   shadow utilities and applies to both global primitives and marked surfaces. */
-.card-surface-elevated {
+/* Prevent page-level overflow-hidden wrappers from clipping elevated card shadows. */
+.app-main-content .relative.overflow-hidden:not([data-slot="card"]):not(.card-surface-elevated):not([class*="rounded-"]),
+[data-slot="page-shell"] {
+  overflow: visible;
+}
+
+/* Shared card elevation, crisp surface border and table grid stay outside Tailwind
+   layers so every page respects the exact same elevated bevel and table style. */
+:is(
+  .card-surface-elevated,
+  [data-slot="card"],
+  [data-slot="kpi-grid"],
+  [data-slot="data-table-shell"],
+  :where(section, article, div):where(.rounded-xl, .rounded-2xl):where(.border, [class*="border-zinc-"], [class*="border-border"]):where(.bg-white, .bg-card):not(button):not(a):not(input):not(select):not(textarea):not([role="button"]):not([role="dialog"]):not([role="menu"]):not([role="listbox"]):not([role="tablist"]):not([role="alert"]):not([data-slot="application-panel"]):not([data-slot="dialog-content"]):not([data-slot="alert-dialog-content"]):not([data-slot="popover-content"]):not([data-slot="dropdown-menu-content"]):not([data-slot="select-content"]):not([data-slot="sheet-content"]):not([data-slot="tooltip-content"]):not([data-slot="table-container"]):not([class*="border-dashed"]):not(.size-8):not(.size-9):not(.size-10):not(.size-11):not(.size-12):not(.w-12):not(.shadow-2xs):not(.shadow-lg):not(.shadow-xl):not(.shadow-2xl):not(.shadow-none)
+) {
   box-shadow:
     inset 0 1px 0 rgb(255 255 255 / 95%),
     0 -2px 8px -5px rgb(9 9 11 / 12%),
@@ -555,14 +583,60 @@ input[type=number] {
     0 4px 12px -6px rgb(9 9 11 / 14%);
 }
 
-.card-surface-elevated:not([class*="border-rose-"]):not([class*="border-amber-"]):not([class*="border-indigo-"]):not([class*="border-emerald-"]):not([class*="border-red-"]):not([class*="border-green-"]):not([class*="border-blue-"]):not([class*="border-violet-"]):not([class*="border-orange-"]):not([class*="border-yellow-"]):not([class*="border-teal-"]):not([class*="border-sky-"]):not([class*="border-purple-"]):not([class*="border-pink-"]):not([class*="border-primary"]) {
+:is(
+  .card-surface-elevated,
+  [data-slot="card"],
+  [data-slot="kpi-grid"],
+  [data-slot="data-table-shell"],
+  :where(section, article, div):where(.rounded-xl, .rounded-2xl):where(.border, [class*="border-zinc-"], [class*="border-border"]):where(.bg-white, .bg-card):not(button):not(a):not(input):not(select):not(textarea):not([role="button"]):not([role="dialog"]):not([role="menu"]):not([role="listbox"]):not([role="tablist"]):not([role="alert"]):not([data-slot="application-panel"]):not([data-slot="dialog-content"]):not([data-slot="alert-dialog-content"]):not([data-slot="popover-content"]):not([data-slot="dropdown-menu-content"]):not([data-slot="select-content"]):not([data-slot="sheet-content"]):not([data-slot="tooltip-content"]):not([data-slot="table-container"]):not([class*="border-dashed"]):not(.size-8):not(.size-9):not(.size-10):not(.size-11):not(.size-12):not(.w-12):not(.shadow-2xs):not(.shadow-lg):not(.shadow-xl):not(.shadow-2xl):not(.shadow-none)
+):not([class*="border-rose-"]):not([class*="border-amber-"]):not([class*="border-indigo-"]):not([class*="border-emerald-"]):not([class*="border-red-"]):not([class*="border-green-"]):not([class*="border-blue-"]):not([class*="border-violet-"]):not([class*="border-orange-"]):not([class*="border-yellow-"]):not([class*="border-teal-"]):not([class*="border-sky-"]):not([class*="border-purple-"]):not([class*="border-pink-"]):not([class*="border-primary"]) {
   border-color: var(--surface-border);
 }
 
-.dark .card-surface-elevated {
+.dark :is(
+  .card-surface-elevated,
+  [data-slot="card"],
+  [data-slot="kpi-grid"],
+  [data-slot="data-table-shell"],
+  :where(section, article, div):where(.rounded-xl, .rounded-2xl):where(.border, [class*="border-zinc-"], [class*="border-border"]):where(.bg-white, .bg-card):not(button):not(a):not(input):not(select):not(textarea):not([role="button"]):not([role="dialog"]):not([role="menu"]):not([role="listbox"]):not([role="tablist"]):not([role="alert"]):not([data-slot="application-panel"]):not([data-slot="dialog-content"]):not([data-slot="alert-dialog-content"]):not([data-slot="popover-content"]):not([data-slot="dropdown-menu-content"]):not([data-slot="select-content"]):not([data-slot="sheet-content"]):not([data-slot="tooltip-content"]):not([data-slot="table-container"]):not([class*="border-dashed"]):not(.size-8):not(.size-9):not(.size-10):not(.size-11):not(.size-12):not(.w-12):not(.shadow-2xs):not(.shadow-lg):not(.shadow-xl):not(.shadow-2xl):not(.shadow-none)
+) {
   box-shadow:
     inset 0 1px 0 rgb(255 255 255 / 5%),
     0 -2px 8px -5px rgb(0 0 0 / 24%),
     0 1px 2px rgb(0 0 0 / 16%),
     0 4px 12px -6px rgb(0 0 0 / 28%);
+}
+
+[data-slot="kpi-grid"] > :not(:first-child),
+[data-slot="data-table-shell"] > div {
+  border-color: var(--surface-border);
+}
+
+[data-slot="table"]:not(.border-separate) {
+  border-collapse: collapse;
+}
+
+[data-slot="table"]:not(.border-separate) [data-slot="table-header"] > tr {
+  background-color: var(--table-header-bg);
+  border-bottom: 1px solid var(--surface-border);
+}
+
+[data-slot="table"]:not(.border-separate) [data-slot="table-head"]:not(:last-child) {
+  border-right: 1px solid var(--surface-border);
+}
+
+[data-slot="table"]:not(.border-separate) [data-slot="table-body"] > [data-slot="table-row"]:not(.border-0) {
+  border-bottom: 1px solid var(--surface-border);
+}
+
+[data-slot="table"]:not(.border-separate) [data-slot="table-body"] > [data-slot="table-row"]:last-child {
+  border-bottom: 0;
+}
+
+[data-slot="table"]:not(.border-separate) [data-slot="table-row"]:not(.border-0) > [data-slot="table-cell"]:not(:last-child):not(.border-0) {
+  border-right: 1px solid var(--table-border-subtle);
+}
+
+[data-slot="table"]:not(.border-separate) [data-slot="table-footer"] {
+  border-top: 1px solid var(--surface-border);
 }

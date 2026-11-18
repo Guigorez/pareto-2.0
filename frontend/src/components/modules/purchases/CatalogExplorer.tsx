@@ -301,17 +301,17 @@ export function CatalogExplorer() {
                     </Button>
                 }
                 toolbar={
-                    <div className="flex w-full flex-col items-stretch justify-between gap-3 sm:flex-row sm:items-center">
-                        <div className="flex items-center gap-2.5 flex-wrap flex-1">
+                    <div className="flex w-full flex-col items-stretch justify-between gap-2.5 sm:flex-row sm:items-center sm:gap-3">
+                        <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 flex-1 min-w-0">
                             {/* Search Input */}
-                            <div className="relative min-w-[240px] max-w-sm">
+                            <div className="relative w-full sm:w-auto sm:min-w-[240px] sm:max-w-sm flex-1">
                                 <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-zinc-400 dark:text-zinc-500" />
                                 <Input
                                     type="text"
                                     value={search}
                                     onChange={(e) => setSearch(e.target.value)}
                                     placeholder="Buscar produto, SKU, NCM, fabricante..."
-                                    className="h-8 pl-8 pr-7 text-xs"
+                                    className="h-8 pl-8 pr-7 text-xs w-full"
                                 />
                                 {search && (
                                     <BareButton
@@ -328,7 +328,7 @@ export function CatalogExplorer() {
                             {/* Filter by Supplier */}
                             {uniqueSuppliersList.length > 0 && (
                                 <Select value={selectedSupplierFilter} onValueChange={setSelectedSupplierFilter}>
-                                    <SelectTrigger size="sm" className="h-8 text-xs min-w-[200px]">
+                                    <SelectTrigger size="sm" className="h-8 text-xs w-full sm:w-auto sm:min-w-[200px]">
                                         <SelectValue placeholder="Fabricante" />
                                     </SelectTrigger>
                                     <SelectContent>
@@ -342,14 +342,15 @@ export function CatalogExplorer() {
                         </div>
 
                         {/* New Product Action Button */}
-                        <Button size="sm" onClick={handleOpenCreate} className="shrink-0">
+                        <Button size="sm" onClick={handleOpenCreate} className="w-full sm:w-auto shrink-0">
                             <Plus className="w-3.5 h-3.5" />
                             <span>Novo Produto</span>
                         </Button>
                     </div>
                 }
             >
-                {/* ── 3. Full-Width Products Table ── */}
+                {/* ── 3. Full-Width Products Table (Desktop) ── */}
+                <div className="hidden md:block w-full overflow-x-auto">
                 <Table className="w-full text-left border-collapse">
                     <TableHeader>
                         <TableRow className="border-b border-zinc-200/80 dark:border-zinc-800/80 bg-zinc-50/50 dark:bg-zinc-900/30 text-[11px] font-medium text-zinc-500 dark:text-zinc-400">
@@ -506,6 +507,110 @@ export function CatalogExplorer() {
                         })}
                     </TableBody>
                 </Table>
+                </div>
+
+                {/* Mobile Catalog Cards */}
+                <div className="md:hidden divide-y divide-border">
+                    {filteredCatalog.map((product) => {
+                        const cbm = getCartonCbm(product)
+                        return (
+                            <div key={`mob-cat-${product.id}`} className="p-3.5 space-y-3">
+                                <div className="flex items-start justify-between gap-2.5">
+                                    <div className="flex items-start gap-3 min-w-0 flex-1">
+                                        <ProductThumbnail
+                                            src={product.photo_url}
+                                            alt={product.product_name}
+                                            size="md"
+                                            className="shrink-0 mt-0.5"
+                                        />
+                                        <div className="min-w-0 flex-1 space-y-1">
+                                            <p className="text-xs font-semibold leading-snug text-zinc-950 dark:text-zinc-50 line-clamp-2">
+                                                {product.product_name}
+                                            </p>
+                                            <div className="flex items-center gap-1 flex-wrap">
+                                                {product.product_code && (
+                                                    <Badge variant="zinc" size="xs" className="font-mono">
+                                                        Cód: {product.product_code}
+                                                    </Badge>
+                                                )}
+                                                {product.product_sku && (
+                                                    <Badge variant="indigo" size="xs" className="font-mono">
+                                                        {product.product_sku}
+                                                    </Badge>
+                                                )}
+                                                {product.sku_127v && (
+                                                    <Badge variant="zinc" size="xs" className="font-mono">
+                                                        127V: {product.sku_127v}
+                                                    </Badge>
+                                                )}
+                                                {product.sku_220v && (
+                                                    <Badge variant="zinc" size="xs" className="font-mono">
+                                                        220V: {product.sku_220v}
+                                                    </Badge>
+                                                )}
+                                                {product.sku_bivolt && (
+                                                    <Badge variant="emerald" size="xs" className="font-mono">
+                                                        Bivolt: {product.sku_bivolt}
+                                                    </Badge>
+                                                )}
+                                            </div>
+                                        </div>
+                                    </div>
+
+                                    <div className="flex items-center gap-1 shrink-0">
+                                        <Button
+                                            size="icon-sm"
+                                            variant="ghost"
+                                            onClick={() => handleOpenEdit(product)}
+                                            className="text-zinc-500 hover:text-zinc-950 dark:text-zinc-400 dark:hover:text-zinc-50"
+                                            title="Editar produto"
+                                            aria-label={`Editar ${product.product_name}`}
+                                        >
+                                            <Edit2 className="w-3.5 h-3.5" />
+                                        </Button>
+                                        <Button
+                                            size="icon-sm"
+                                            variant="ghost"
+                                            onClick={() => setProductToDelete(product)}
+                                            className="text-zinc-500 hover:text-rose-600 hover:bg-rose-500/10"
+                                            title="Excluir produto"
+                                            aria-label={`Excluir ${product.product_name}`}
+                                        >
+                                            <Trash2 className="w-3.5 h-3.5" />
+                                        </Button>
+                                    </div>
+                                </div>
+
+                                <div className="grid grid-cols-2 gap-x-4 gap-y-2 rounded-lg border border-border/60 bg-zinc-50/60 dark:bg-zinc-900/40 p-2.5 text-xs">
+                                    <div>
+                                        <span className="block text-[11px] text-muted-foreground">FOB unit. USD</span>
+                                        <span className="font-mono font-medium tabular-nums text-foreground">
+                                            $ {(product.unit_fob || 0).toFixed(2)}
+                                        </span>
+                                    </div>
+                                    <div>
+                                        <span className="block text-[11px] text-muted-foreground">Venda sugerida BRL</span>
+                                        <span className="font-mono font-medium tabular-nums text-indigo-600 dark:text-indigo-400">
+                                            R$ {(product.sale_price || 0).toFixed(2)}
+                                        </span>
+                                    </div>
+                                    <div>
+                                        <span className="block text-[11px] text-muted-foreground">Embalagem / CBM</span>
+                                        <span className="font-mono tabular-nums text-foreground">
+                                            {cbm > 0 ? `${cbm.toFixed(3)} m³` : "—"} · {product.quantity_per_carton || 1} un/cx
+                                        </span>
+                                    </div>
+                                    <div>
+                                        <span className="block text-[11px] text-muted-foreground">Fabricante / NCM</span>
+                                        <span className="truncate block text-foreground font-medium">
+                                            {product.supplier || "—"} {product.ncm_code ? `· ${product.ncm_code}` : ""}
+                                        </span>
+                                    </div>
+                                </div>
+                            </div>
+                        )
+                    })}
+                </div>
             </DataTableShell>
 
             {/* ── 4. Edit / Create Sheet (Drawer) ── */}

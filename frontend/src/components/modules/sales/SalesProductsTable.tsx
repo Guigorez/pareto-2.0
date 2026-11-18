@@ -360,7 +360,7 @@ export const SalesProductsTable = memo(function SalesProductsTable({
                         const isExpanded = expandedSku === product.product_sku
 
                         return (
-                            <div key={product.product_sku || index} className="px-4 py-4">
+                            <div key={product.product_sku || index} className="p-3.5 sm:px-4 sm:py-4">
                                 <BareButton
                                     type="button"
                                     aria-expanded={isExpanded}
@@ -371,68 +371,78 @@ export const SalesProductsTable = memo(function SalesProductsTable({
                                     <ProductThumbnail
                                         src={imageUrl}
                                         alt={product.product_name}
-                                        size="lg"
-                                        className="mt-0.5"
+                                        size="md"
+                                        className="mt-0.5 shrink-0"
                                     />
                                     <div className="min-w-0 flex-1">
-                                        <div className="flex items-start justify-between gap-3">
+                                        <div className="flex items-start justify-between gap-2.5">
                                             <div className="min-w-0">
-                                                <p className="table-product-name truncate text-foreground">{product.product_name}</p>
-                                                <p className="mt-0.5 truncate text-xs text-muted-foreground">{product.product_sku || 'SKU não informado'}</p>
+                                                <p className="line-clamp-2 text-xs font-semibold leading-snug text-foreground">{product.product_name}</p>
+                                                <p className="mt-0.5 truncate font-mono text-[11px] text-muted-foreground">{product.product_sku || 'SKU não informado'}</p>
                                             </div>
                                             <MarginBadge value={margin} />
                                         </div>
                                     </div>
                                 </BareButton>
-                                <div className="ml-14 mt-3 grid grid-cols-2 gap-x-4 gap-y-2 text-xs">
+                                <div className="mt-3 grid grid-cols-2 gap-2.5 rounded-lg border border-border/60 bg-zinc-50/60 dark:bg-zinc-900/40 p-2.5 text-xs">
                                     <div>
                                         <span className="block text-[11px] text-muted-foreground">Faturamento</span>
-                                        <span className="font-normal tabular-nums text-foreground">{formatCurrencyWithCents(product.total_revenue)}</span>
+                                        <span className="font-medium tabular-nums text-foreground">{formatCurrencyWithCents(product.total_revenue)}</span>
                                     </div>
                                     <div>
                                         <span className="block text-[11px] text-muted-foreground">Itens</span>
-                                        <span className="font-normal tabular-nums text-foreground">{formatNumber(product.items_sold ?? product.orders_count)}</span>
+                                        <span className="font-medium tabular-nums text-foreground">{formatNumber(product.items_sold ?? product.orders_count)}</span>
                                         <span className="ml-1 text-[11px] text-muted-foreground">({formatNumber(product.orders_count)} ped.)</span>
                                     </div>
                                     <div>
-                                        <span className="block text-[11px] text-muted-foreground">Acos</span>
-                                        <span className="font-normal tabular-nums text-foreground">{product.acos ? `${product.acos.toFixed(1)}%` : '0.0%'}</span>
+                                        <span className="block text-[11px] text-muted-foreground">ACOS</span>
+                                        <span className="font-medium tabular-nums text-foreground">{product.acos ? `${product.acos.toFixed(1)}%` : '0.0%'}</span>
                                     </div>
                                     <div>
-                                        <span className="block text-[11px] text-muted-foreground">Tacos</span>
-                                        <span className="font-normal tabular-nums text-foreground">{product.tacos ? `${product.tacos.toFixed(1)}%` : '0.0%'}</span>
+                                        <span className="block text-[11px] text-muted-foreground">TACOS</span>
+                                        <span className="font-medium tabular-nums text-foreground">{product.tacos ? `${product.tacos.toFixed(1)}%` : '0.0%'}</span>
                                     </div>
                                 </div>
 
-                                {/* Contextual Navigation Shortcuts */}
-                                <div className="ml-14 mt-3 pt-2.5 border-t border-border/60 flex items-center gap-2 flex-wrap text-xs">
-                                    <Link
-                                        href={`/vendas/inventario/${encodeURIComponent(product.product_sku || '')}`}
-                                        className="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-zinc-100/80 dark:bg-zinc-800/60 hover:bg-zinc-200/80 dark:hover:bg-zinc-700/80 text-[11px] font-medium text-foreground transition-colors"
-                                        title="Ver estoque, lead time e pedidos em trânsito deste SKU"
+                                {/* Contextual Navigation Shortcuts & Channel Toggle */}
+                                <div className="mt-3 pt-2.5 border-t border-border/60 flex items-center justify-between gap-2 flex-wrap text-xs">
+                                    <div className="flex items-center gap-1.5 flex-wrap">
+                                        <Link
+                                            href={`/vendas/inventario/${encodeURIComponent(product.product_sku || '')}`}
+                                            className="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-zinc-100/80 dark:bg-zinc-800/60 hover:bg-zinc-200/80 dark:hover:bg-zinc-700/80 text-[11px] font-medium text-foreground transition-colors"
+                                            title="Ver estoque, lead time e pedidos em trânsito deste SKU"
+                                        >
+                                            <SlidersHorizontal className="size-3 text-muted-foreground" />
+                                            <span>Estoque</span>
+                                        </Link>
+                                        <Link
+                                            href={`/vendas/viabilidade-margem?sku=${encodeURIComponent(product.product_sku || '')}`}
+                                            className="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-zinc-100/80 dark:bg-zinc-800/60 hover:bg-zinc-200/80 dark:hover:bg-zinc-700/80 text-[11px] font-medium text-foreground transition-colors"
+                                            title="Simular preço, comissões e margem para este produto"
+                                        >
+                                            <Calculator className="size-3 text-muted-foreground" />
+                                            <span>Simulador</span>
+                                        </Link>
+                                        <Link
+                                            href={`/vendas/luneta`}
+                                            className="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-zinc-100/80 dark:bg-zinc-800/60 hover:bg-zinc-200/80 dark:hover:bg-zinc-700/80 text-[11px] font-medium text-foreground transition-colors"
+                                            title="Conferir ritmo de metas e preço mínimo tolerado na Luneta"
+                                        >
+                                            <Target className="size-3 text-muted-foreground" />
+                                            <span>Metas (Luneta)</span>
+                                        </Link>
+                                    </div>
+                                    <BareButton
+                                        type="button"
+                                        onClick={() => setExpandedSku(isExpanded ? null : (product.product_sku || null))}
+                                        className="inline-flex items-center gap-1 text-[11px] font-medium text-indigo-600 dark:text-indigo-400 cursor-pointer"
                                     >
-                                        <SlidersHorizontal className="size-3 text-muted-foreground" />
-                                        <span>Estoque</span>
-                                    </Link>
-                                    <Link
-                                        href={`/vendas/viabilidade-margem?sku=${encodeURIComponent(product.product_sku || '')}`}
-                                        className="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-zinc-100/80 dark:bg-zinc-800/60 hover:bg-zinc-200/80 dark:hover:bg-zinc-700/80 text-[11px] font-medium text-foreground transition-colors"
-                                        title="Simular preço, comissões e margem para este produto"
-                                    >
-                                        <Calculator className="size-3 text-muted-foreground" />
-                                        <span>Simulador</span>
-                                    </Link>
-                                    <Link
-                                        href={`/vendas/luneta`}
-                                        className="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-zinc-100/80 dark:bg-zinc-800/60 hover:bg-zinc-200/80 dark:hover:bg-zinc-700/80 text-[11px] font-medium text-foreground transition-colors"
-                                        title="Conferir ritmo de metas e preço mínimo tolerado na Luneta"
-                                    >
-                                        <Target className="size-3 text-muted-foreground" />
-                                        <span>Metas (Luneta)</span>
-                                    </Link>
+                                        <span>{isExpanded ? 'Ocultar canais' : 'Ver canais'}</span>
+                                        {isExpanded ? <ChevronUp className="size-3.5" /> : <ChevronDown className="size-3.5" />}
+                                    </BareButton>
                                 </div>
                                 {isExpanded && (
-                                    <div className="ml-14 mt-3 space-y-2">
+                                    <div className="mt-3 space-y-2">
                                         <ProductChannelBreakdown
                                             sku={product.product_sku || ''}
                                             productName={product.product_name}

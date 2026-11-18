@@ -15,7 +15,7 @@ export function PageHeader({ title, subtitle, actions, className }: PageHeaderPr
             className
         )}>
             <div className="min-w-0">
-                <h1 className="text-lg leading-6 font-semibold tracking-tight text-foreground">
+                <h1 className="text-base sm:text-lg leading-6 font-semibold tracking-tight text-foreground">
                     {title}
                 </h1>
                 {subtitle && (
@@ -28,7 +28,7 @@ export function PageHeader({ title, subtitle, actions, className }: PageHeaderPr
             {actions && (
                 <div
                     data-slot="page-actions"
-                    className="flex min-w-0 items-center gap-2 flex-wrap sm:flex-nowrap [&_[data-slot=button]:not([data-size^=icon]):not([data-size=xs]):not([data-size=sm]):not([data-size=filter]):not([data-size=segmented])]:h-9 [&_[data-slot=button]:not([data-size^=icon]):not([data-size=xs]):not([data-size=sm]):not([data-size=filter]):not([data-size=segmented])]:min-h-9 [&_[data-slot=button]:not([data-size^=icon]):not([data-size=xs]):not([data-size=sm]):not([data-size=filter]):not([data-size=segmented])]:max-sm:h-11 [&_[data-slot=select-trigger]:not([data-size=sm])]:h-9 [&_[data-slot=select-trigger]:not([data-size=sm])]:min-h-9 [&_[data-slot=select-trigger]:not([data-size=sm])]:max-sm:h-11"
+                    className="flex w-full sm:w-auto min-w-0 items-center gap-2 flex-wrap sm:flex-nowrap [&_[data-slot=button]:not([data-size^=icon]):not([data-size=xs]):not([data-size=sm]):not([data-size=filter]):not([data-size=segmented])]:h-9 [&_[data-slot=button]:not([data-size^=icon]):not([data-size=xs]):not([data-size=sm]):not([data-size=filter]):not([data-size=segmented])]:min-h-9 [&_[data-slot=button]:not([data-size^=icon]):not([data-size=xs]):not([data-size=sm]):not([data-size=filter]):not([data-size=segmented])]:max-sm:h-9 [&_[data-slot=button]:not([data-size^=icon]):not([data-size=xs]):not([data-size=sm]):not([data-size=filter]):not([data-size=segmented])]:max-sm:min-h-9 [&_[data-slot=select-trigger]:not([data-size=sm])]:h-9 [&_[data-slot=select-trigger]:not([data-size=sm])]:min-h-9 [&_[data-slot=select-trigger]:not([data-size=sm])]:max-sm:h-9 [&_[data-slot=select-trigger]:not([data-size=sm])]:max-sm:min-h-9"
                 >
                     {actions}
                 </div>

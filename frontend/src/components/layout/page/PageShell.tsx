@@ -9,7 +9,7 @@ interface PageShellProps extends React.HTMLAttributes<HTMLDivElement> {
 
 export function PageShell({ children, className, id = 'dashboard-content', ...props }: PageShellProps) {
     return (
-        <div data-slot="page-shell" className="relative overflow-hidden transition-colors">
+        <div data-slot="page-shell" className="relative overflow-visible transition-colors">
             <div
                 id={id}
                 data-slot="page-content"

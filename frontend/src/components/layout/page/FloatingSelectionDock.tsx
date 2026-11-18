@@ -69,7 +69,7 @@ export function FloatingSelectionDock({
                             : { duration: 0.16, ease: [0.16, 1, 0.3, 1] }
                     }
                     className={cn(
-                        "fixed bottom-5 left-1/2 -translate-x-1/2 z-40 max-w-[calc(100vw-2rem)] overflow-x-auto",
+                        "fixed bottom-[calc(4.5rem+env(safe-area-inset-bottom))] md:bottom-5 left-1/2 -translate-x-1/2 z-40 max-w-[calc(100vw-2rem)] overflow-x-auto",
                         "rounded-xl bg-zinc-950 dark:bg-zinc-900 text-zinc-50 border border-white/10 shadow-xl px-2.5 py-1.5",
                         "flex items-center gap-1.5 whitespace-nowrap",
                         className

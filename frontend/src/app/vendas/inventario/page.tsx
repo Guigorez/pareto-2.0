@@ -251,7 +251,7 @@ export default function InventoryPage() {
                             />
                         </div>
 
-                        <div className="flex flex-wrap items-center gap-2">
+                        <div className="flex flex-wrap items-center justify-between sm:justify-end gap-2 w-full sm:w-auto">
                             {/* PRODUTOS OCULTOS - TOGGLE */}
                             <label className="flex h-8 items-center gap-2 cursor-pointer group">
                                 <Switch checked={showHidden} onCheckedChange={(checked) => {
@@ -276,7 +276,7 @@ export default function InventoryPage() {
 
                             <DropdownMenu open={isColumnsDropdownOpen} onOpenChange={setIsColumnsDropdownOpen}>
                                 <DropdownMenuTrigger asChild>
-                                    <Button size="sm" variant="outline" className="cursor-pointer">
+                                    <Button size="sm" variant="outline" className="hidden md:inline-flex cursor-pointer">
                                         <Columns3 className="size-3.5" /> Colunas
                                     </Button>
                                 </DropdownMenuTrigger>
@@ -302,6 +302,7 @@ export default function InventoryPage() {
                     </>
                 }
             >
+                    <div className="hidden md:block w-full overflow-x-auto">
                     <Table className="w-full min-w-[1044px] table-fixed border-collapse text-left font-sans text-xs [&_th:not(:last-child)]:border-r [&_th:not(:last-child)]:border-border/70 [&_td:not(:last-child)]:border-r [&_td:not(:last-child)]:border-border/50">
                         <TableHeader>
                             <TableRow className="border-b border-border bg-muted/30 text-[11px] font-medium text-muted-foreground">
@@ -492,6 +493,107 @@ export default function InventoryPage() {
                             )}
                         </TableBody>
                     </Table>
+                    </div>
+
+                    {/* Mobile Inventory Cards */}
+                    <div className="md:hidden divide-y divide-border">
+                        {filteredProducts.length === 0 ? (
+                            <div className="p-6">
+                                <EmptyState
+                                    size="sm"
+                                    title="Nenhum produto encontrado"
+                                    description="Tente ajustar os filtros por grupo, status de estoque ou termo de pesquisa."
+                                />
+                            </div>
+                        ) : (
+                            paginatedProducts.map((p) => {
+                                const skuHref = `/operacoes/inventario/${encodeURIComponent(p.sku)}`
+                                return (
+                                    <div
+                                        key={`mob-inv-${p.sku}`}
+                                        className={cn(
+                                            "p-3.5 space-y-3",
+                                            p.isHidden && "opacity-60"
+                                        )}
+                                    >
+                                        <div className="flex items-start justify-between gap-2.5">
+                                            <div className="flex items-start gap-3 min-w-0 flex-1">
+                                                <Link href={skuHref} className="shrink-0">
+                                                    <ProductThumbnail
+                                                        src={p.imageUrl}
+                                                        alt={p.name}
+                                                        size="md"
+                                                    />
+                                                </Link>
+                                                <div className="min-w-0 flex-1">
+                                                    <Link
+                                                        href={skuHref}
+                                                        className="block text-xs font-semibold leading-snug text-foreground line-clamp-2 hover:underline"
+                                                    >
+                                                        {p.name}
+                                                    </Link>
+                                                    <p className="mt-0.5 font-mono text-[11px] text-muted-foreground truncate">
+                                                        {p.sku}
+                                                    </p>
+                                                </div>
+                                            </div>
+
+                                            {p.status === 'Ruptura' ? (
+                                                <Badge variant="danger" size="sm" className="shrink-0">
+                                                    Ruptura
+                                                </Badge>
+                                            ) : p.status === 'Alto Risco' ? (
+                                                <Badge variant="warning" size="sm" className="shrink-0">
+                                                    Alto Risco
+                                                </Badge>
+                                            ) : p.status === 'Excesso' ? (
+                                                <Badge variant="info" size="sm" className="shrink-0">
+                                                    Excesso
+                                                </Badge>
+                                            ) : (
+                                                <Badge variant="success" size="sm" className="shrink-0">
+                                                    Equilibrado
+                                                </Badge>
+                                            )}
+                                        </div>
+
+                                        <div className="grid grid-cols-3 gap-2 rounded-lg border border-border/60 bg-zinc-50/60 dark:bg-zinc-900/40 p-2.5 text-xs">
+                                            <div>
+                                                <span className="block text-[11px] text-muted-foreground">Estoque</span>
+                                                <span className="font-medium tabular-nums text-foreground">
+                                                    {fmt(p.stock)} un
+                                                </span>
+                                            </div>
+                                            <div>
+                                                <span className="block text-[11px] text-muted-foreground">Custo</span>
+                                                <span className="font-medium tabular-nums text-foreground">
+                                                    {fmtMoney(p.cost)}
+                                                </span>
+                                            </div>
+                                            <div>
+                                                <span className="block text-[11px] text-muted-foreground">CMV</span>
+                                                <span className="font-medium tabular-nums text-foreground">
+                                                    {fmtMoney(p.cost * p.stock)}
+                                                </span>
+                                            </div>
+                                        </div>
+
+                                        <div className="flex items-center justify-between gap-2 text-[11px]">
+                                            <span className="text-muted-foreground truncate">
+                                                Grupo: <strong className="font-medium text-foreground">{p.group}</strong>
+                                            </span>
+                                            <Link
+                                                href={skuHref}
+                                                className="font-medium text-indigo-600 dark:text-indigo-400 hover:underline shrink-0"
+                                            >
+                                                Abrir ficha do SKU →
+                                            </Link>
+                                        </div>
+                                    </div>
+                                )
+                            })
+                        )}
+                    </div>
             </DataTableShell>
 
             {/* DRAWER / SLIDE-OUT PANEL PARA GRUPOS COMERCIAIS */}

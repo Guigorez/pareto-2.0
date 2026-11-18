@@ -2,7 +2,7 @@
 
 import { BareButton } from "@/components/ui/button"
 import React, { useState } from "react";
-import { Layers, ChevronRight, ChevronDown, Scale, CheckCircle2, AlertTriangle, TrendingUp, Pencil } from "lucide-react";
+import { Layers, ChevronRight, ChevronDown, CheckCircle2, AlertTriangle, TrendingUp } from "lucide-react";
 import { ProgressBar } from "@/components/ui/progress-bar";
 import { Badge } from "@/components/ui/badge";
 import { formatCurrency, cn } from "@/lib/utils";
@@ -32,7 +32,6 @@ interface ConsolidatedPositionCardProps {
     view: PatrimonioView;
     showBalances: boolean;
     onOpenDetails?: () => void;
-    onEdit?: () => void;
     className?: string;
 }
 
@@ -114,7 +113,7 @@ function LineRow({ line, max, showBalances, expandable }: { line: PatrimonioLine
     );
 }
 
-export function ConsolidatedPositionCard({ view, showBalances, onOpenDetails, onEdit, className }: ConsolidatedPositionCardProps) {
+export function ConsolidatedPositionCard({ view, showBalances, onOpenDetails, className }: ConsolidatedPositionCardProps) {
     const max = view.totalAssets || 1;
     const netEquity = view.totalAssets - view.totalLiabilities;
 
@@ -189,38 +188,6 @@ export function ConsolidatedPositionCard({ view, showBalances, onOpenDetails, on
                     ))}
                 </div>
             )}
-
-            <div className="pt-3 border-t border-zinc-200/80 dark:border-zinc-800/80 space-y-2">
-                <div className="flex items-center justify-between text-[11px] font-medium text-indigo-600 dark:text-indigo-400">
-                    <span className="flex items-center gap-1.5">
-                        <Scale className="size-3.5" /> {view.liabilities.length > 0 ? "3" : "2"}. Conciliação histórica
-                    </span>
-                    {onEdit && (
-                        <BareButton
-                            type="button"
-                            onClick={onEdit}
-                            className="text-[11px] font-medium text-muted-foreground hover:text-foreground flex items-center gap-1 cursor-pointer"
-                        >
-                            <Pencil className="size-3" /> Ajustar
-                        </BareButton>
-                    )}
-                </div>
-                <div className="space-y-1 text-[11px]">
-                    {view.equityLines.map((l) => (
-                        <div key={l.key} className="flex justify-between text-muted-foreground">
-                            <span>{l.label}</span>
-                            <span className={cn("font-mono tabular-nums", l.value < 0 ? "text-rose-600 dark:text-rose-400" : "text-foreground")}>
-                                {showBalances ? formatCurrency(l.value) : "••••"}
-                            </span>
-                        </div>
-                    ))}
-                    <div className="flex justify-between pt-1 border-t border-zinc-200/60 dark:border-zinc-800/60 font-semibold text-foreground">
-                        <span>(=) PL Esperado</span>
-                        <span className="font-mono tabular-nums">{showBalances ? formatCurrency(view.expectedEquity) : "••••"}</span>
-                    </div>
-                </div>
-                <ReconciliationStatus diff={view.reconciliationDiff} showBalances={showBalances} />
-            </div>
         </div>
     );
 }

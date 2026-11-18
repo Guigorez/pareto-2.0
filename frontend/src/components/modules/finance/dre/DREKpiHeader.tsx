@@ -20,6 +20,7 @@ interface DREKpiHeaderProps {
   grossRevenue: number;
   netRevenue: number;
   grossMargin: number;
+  contributionMargin?: number;
   netProfit: number;
   operatingCash: number;
   totalWithdrawals: number;
@@ -34,6 +35,7 @@ export function DREKpiHeader({
   grossRevenue,
   netRevenue,
   grossMargin,
+  contributionMargin,
   netProfit,
   operatingCash,
   totalWithdrawals,
@@ -43,7 +45,8 @@ export function DREKpiHeader({
   onOpenClosingModal,
   isLoading = false,
 }: DREKpiHeaderProps) {
-  const grossMarginPct = netRevenue > 0 ? (grossMargin / netRevenue) * 100 : 0;
+  const effectiveContrib = contributionMargin ?? grossMargin;
+  const contribPct = grossRevenue > 0 ? (effectiveContrib / grossRevenue) * 100 : 0;
   const netMarginPct = grossRevenue > 0 ? (netProfit / grossRevenue) * 100 : 0;
   const deductionsTotal = grossRevenue - netRevenue;
   const deductionsPct = grossRevenue > 0 ? (deductionsTotal / grossRevenue) * 100 : 0;
@@ -85,38 +88,38 @@ export function DREKpiHeader({
   };
 
   return (
-    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2 sm:gap-3.5 w-full items-stretch mb-5 sm:mb-6">
+    <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2 sm:gap-3.5 w-full items-stretch mb-5 sm:mb-6">
       {/* 1. FATURAMENTO BRUTO */}
       <KpiCard
         title="Faturamento Bruto"
         value={formatCurrency(grossRevenue)}
         subtitle={
           <span>
-            Deduções: -{formatCurrency(deductionsTotal)} ({deductionsPct.toFixed(1)}%)
+            Impostos/Dev.: -{formatCurrency(deductionsTotal)} ({deductionsPct.toFixed(1)}%)
           </span>
         }
         icon={<DollarSign className="w-4 h-4 text-emerald-500" />}
         isLoading={isLoading}
       />
 
-      {/* 2. FATURAMENTO LÍQUIDO */}
+      {/* 2. RECEITA LÍQUIDA */}
       <KpiCard
-        title="Faturamento Líquido"
+        title="Receita Líquida"
         value={formatCurrency(netRevenue)}
-        subtitle="Receita pós taxas de canais & fretes"
-        badge={<TagBadge color="#3b82f6">Canal Líquido</TagBadge>}
+        subtitle={`Pós impostos (${periodLabel})`}
+        badge={<TagBadge color="#3b82f6">Líquida</TagBadge>}
         icon={<TrendingUp className="w-4 h-4 text-blue-500" />}
         isLoading={isLoading}
       />
 
-      {/* 3. MARGEM BRUTA / CONTRIBUIÇÃO */}
+      {/* 3. MARGEM DE CONTRIBUIÇÃO */}
       <KpiCard
         title="Margem de Contribuição"
-        value={formatCurrency(grossMargin)}
-        subtitle={`${grossMarginPct.toFixed(1)}% da Receita Líquida`}
+        value={formatCurrency(effectiveContrib)}
+        subtitle={`${contribPct.toFixed(1)}% s/ Faturamento Bruto`}
         badge={
-          <TagBadge color={grossMarginPct >= 35 ? "#10b981" : "#f59e0b"}>
-            {grossMarginPct >= 35 ? "Saudável" : "Atenção"}
+          <TagBadge color={contribPct >= 15 ? "#10b981" : "#f59e0b"}>
+            {contribPct >= 15 ? "Saudável" : "Atenção"}
           </TagBadge>
         }
         icon={<PieChart className="w-4 h-4 text-indigo-500" />}

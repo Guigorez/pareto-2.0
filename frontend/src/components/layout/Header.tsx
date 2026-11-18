@@ -10,10 +10,12 @@ import {
   Moon,
   PanelLeft,
   PanelLeftOpen,
+  Search,
   Sun,
 } from "lucide-react";
 
 import { useSidebar } from "@/providers/SidebarProvider";
+import { useCommandPalette } from "@/providers/CommandPaletteProvider";
 import { useUserContext } from "@/context/UserContext";
 import {
   NAVIGATION_GROUPS,
@@ -32,6 +34,7 @@ export function Header() {
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const { isCollapsed, toggleSidebar, setMobileOpen } = useSidebar();
+  const { open: openCommandPalette } = useCommandPalette();
   const { activeCompany } = useUserContext();
   const { resolvedTheme, setTheme } = useTheme();
   const [isScrolled, setIsScrolled] = useState(false);
@@ -124,9 +127,16 @@ export function Header() {
                     className="hidden lg:inline size-3.5 text-zinc-400 dark:text-zinc-600 shrink-0"
                     aria-hidden="true"
                   />
+                  <span className="text-[11px] text-zinc-400 dark:text-zinc-500 truncate max-w-[90px] sm:hidden">
+                    {breadcrumb.section}
+                  </span>
+                  <ChevronRight
+                    className="size-3 text-zinc-400 dark:text-zinc-600 shrink-0 sm:hidden"
+                    aria-hidden="true"
+                  />
                 </>
               )}
-              <span className="text-[13px] font-medium text-zinc-950 dark:text-zinc-50 truncate max-w-[200px] sm:max-w-[280px]">
+              <span className="text-[13px] font-medium text-zinc-950 dark:text-zinc-50 truncate max-w-[160px] sm:max-w-[280px]">
                 {breadcrumb.label}
               </span>
             </>
@@ -150,6 +160,16 @@ export function Header() {
           className="h-3.5 w-px bg-black/[0.08] dark:bg-white/[0.08] mx-0.5"
           aria-hidden="true"
         />
+
+        <BareButton
+          type="button"
+          onClick={openCommandPalette}
+          className="flex md:hidden h-9 w-9 items-center justify-center rounded-lg text-zinc-500 dark:text-zinc-400 hover:text-zinc-950 dark:hover:text-zinc-50 hover:bg-black/[0.05] dark:hover:bg-white/[0.06] transition-colors cursor-pointer shrink-0"
+          title="Abrir busca rápida"
+          aria-label="Abrir busca rápida"
+        >
+          <Search className="size-4 stroke-[1.6]" />
+        </BareButton>
 
         <BareButton
           type="button"

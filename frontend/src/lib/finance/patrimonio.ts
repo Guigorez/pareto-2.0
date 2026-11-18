@@ -277,3 +277,224 @@ export function diffNumericRecords(
     });
     return changes;
 }
+
+import { parsePtBrNumber } from "@/lib/utils";
+import {
+    AVAILABLE_BANKS,
+    INITIAL_BANK_ACCOUNTS,
+    CONTAINER_ACTIVE_STATUSES,
+    type BankAccount,
+    type MetricOverrides,
+} from "@/types/finance";
+
+export const PATRIMONIO_STORAGE_KEYS = {
+    scope: "financeiro_patrimonio_scope",
+    animoshopPortfolio: "financeiro_animoshop_portfolio",
+    history: "financeiro_patrimonio_history",
+    metricOverrides: "financeiro_metric_overrides",
+    bankAccounts: "financeiro_bank_accounts",
+} as const;
+
+export const PATRIMONIO_UPDATED_EVENT = "pareto-patrimonio-updated";
+
+export function notifyPatrimonioUpdated(): void {
+    if (typeof window !== "undefined") {
+        window.dispatchEvent(new CustomEvent(PATRIMONIO_UPDATED_EVENT));
+    }
+}
+
+export interface StoredPatrimonioState {
+    scope: PatrimonioScope;
+    animoshopPortfolio: AnimoshopPortfolio;
+    history: PatrimonioHistoryEntry[];
+    metricOverrides: MetricOverrides;
+    accounts: BankAccount[];
+}
+
+export function sanitizeMetricOverrides(raw: unknown): MetricOverrides {
+    if (!raw || typeof raw !== "object") return {};
+    const parsed = raw as Record<string, unknown>;
+    const sanitized: MetricOverrides = {};
+    for (const key of Object.keys(parsed) as (keyof MetricOverrides)[]) {
+        const v = parsed[key];
+        if (v !== undefined && v !== null && v !== "") {
+            const n = parsePtBrNumber(v as string | number);
+            sanitized[key] = isNaN(n) ? null : n;
+        }
+    }
+    return sanitized;
+}
+
+export function loadPatrimonioStorage(): StoredPatrimonioState {
+    const fallback: StoredPatrimonioState = {
+        scope: "propria",
+        animoshopPortfolio: { ...SPEC_ANIMOSHOP_PORTFOLIO },
+        history: [],
+        metricOverrides: {},
+        accounts: INITIAL_BANK_ACCOUNTS,
+    };
+
+    if (typeof window === "undefined") return fallback;
+
+    try {
+        const savedScope = localStorage.getItem(PATRIMONIO_STORAGE_KEYS.scope);
+        if (savedScope === "propria" || savedScope === "animoshop" || savedScope === "consolidado") {
+            fallback.scope = savedScope;
+        }
+
+        const savedAnimo = localStorage.getItem(PATRIMONIO_STORAGE_KEYS.animoshopPortfolio);
+        if (savedAnimo) {
+            try {
+                fallback.animoshopPortfolio = { ...SPEC_ANIMOSHOP_PORTFOLIO, ...JSON.parse(savedAnimo) };
+            } catch {}
+        }
+
+        const savedHistory = localStorage.getItem(PATRIMONIO_STORAGE_KEYS.history);
+        if (savedHistory) {
+            try {
+                const parsed = JSON.parse(savedHistory);
+                if (Array.isArray(parsed)) fallback.history = parsed;
+            } catch {}
+        }
+
+        const savedOverrides = localStorage.getItem(PATRIMONIO_STORAGE_KEYS.metricOverrides);
+        if (savedOverrides) {
+            try {
+                fallback.metricOverrides = sanitizeMetricOverrides(JSON.parse(savedOverrides));
+            } catch {
+                fallback.metricOverrides = {};
+            }
+        }
+
+        const savedAccounts = localStorage.getItem(PATRIMONIO_STORAGE_KEYS.bankAccounts);
+        if (savedAccounts) {
+            try {
+                const parsedAccounts: BankAccount[] = JSON.parse(savedAccounts);
+                if (Array.isArray(parsedAccounts)) {
+                    fallback.accounts = parsedAccounts.map((acc) => {
+                        const match = AVAILABLE_BANKS.find((b) => b.id === acc.bankId);
+                        return match && match.logoUrl ? { ...acc, logoUrl: match.logoUrl } : acc;
+                    });
+                }
+            } catch {}
+        }
+    } catch {}
+
+    return fallback;
+}
+
+export function savePatrimonioScope(scope: PatrimonioScope): void {
+    try {
+        localStorage.setItem(PATRIMONIO_STORAGE_KEYS.scope, scope);
+        notifyPatrimonioUpdated();
+    } catch {}
+}
+
+export function saveMetricOverrides(overrides: MetricOverrides): void {
+    try {
+        if (Object.keys(overrides).length === 0) {
+            localStorage.removeItem(PATRIMONIO_STORAGE_KEYS.metricOverrides);
+        } else {
+            localStorage.setItem(PATRIMONIO_STORAGE_KEYS.metricOverrides, JSON.stringify(overrides));
+        }
+        notifyPatrimonioUpdated();
+    } catch {}
+}
+
+export function saveAnimoshopPortfolio(portfolio: AnimoshopPortfolio): void {
+    try {
+        localStorage.setItem(PATRIMONIO_STORAGE_KEYS.animoshopPortfolio, JSON.stringify(portfolio));
+        notifyPatrimonioUpdated();
+    } catch {}
+}
+
+export function savePatrimonioHistory(history: PatrimonioHistoryEntry[]): void {
+    try {
+        localStorage.setItem(PATRIMONIO_STORAGE_KEYS.history, JSON.stringify(history));
+        notifyPatrimonioUpdated();
+    } catch {}
+}
+
+export function saveBankAccounts(accounts: BankAccount[]): void {
+    try {
+        localStorage.setItem(PATRIMONIO_STORAGE_KEYS.bankAccounts, JSON.stringify(accounts));
+        notifyPatrimonioUpdated();
+    } catch {}
+}
+
+export function computeAutoStockValue(
+    inventorySyncStatus?: { total_value?: number } | null,
+    inventoryItems?: { quantity: number; cost_price: number }[] | null,
+): number {
+    if (inventorySyncStatus?.total_value !== undefined && inventorySyncStatus.total_value > 0) {
+        return inventorySyncStatus.total_value;
+    }
+    return (inventoryItems ?? []).reduce((acc, item) => acc + item.quantity * item.cost_price, 0);
+}
+
+export function computeAutoContainersValue(
+    importOperations?: { status: string; containers?: { final_total_cost?: number | null }[] }[] | null,
+): number {
+    return (importOperations ?? [])
+        .filter((op) => CONTAINER_ACTIVE_STATUSES.includes(op.status))
+        .reduce((acc, op) => {
+            const opTotal = op.containers?.reduce((s, c) => s + (c.final_total_cost || 0), 0) || 0;
+            return acc + opTotal;
+        }, 0);
+}
+
+export function computeAutoFutureReceivables(
+    postings?: { type: string; status: string; due_date?: string | null; amount: number | string }[] | null,
+    now: Date = new Date(),
+): number {
+    if (!postings) return 0;
+    const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    return postings
+        .filter((p) => p.type === "receivable" && p.status === "pending")
+        .filter((p) => {
+            if (!p.due_date) return true;
+            const dueDate = new Date(p.due_date + "T00:00:00");
+            return !isNaN(dueDate.getTime()) && dueDate.getTime() >= today.getTime();
+        })
+        .reduce((acc, p) => acc + (typeof p.amount === "number" ? p.amount : parseFloat(String(p.amount)) || 0), 0);
+}
+
+export function buildOwnOperationInputs(params: {
+    metricOverrides: MetricOverrides;
+    currentBankBalance: number;
+    totalContainersValue: number;
+    totalStockValue: number;
+    totalFutureReceivables: number;
+}): OwnOperationInputs {
+    const { metricOverrides, currentBankBalance, totalContainersValue, totalStockValue, totalFutureReceivables } = params;
+    const initialNum = (val: number | null | undefined, fallback: number) => {
+        if (val === undefined) return fallback;
+        if (val === null) return 0;
+        return Number.isFinite(Number(val)) ? Number(val) : 0;
+    };
+
+    return {
+        bankBalance: initialNum(metricOverrides.bankBalance, currentBankBalance),
+        containers: initialNum(metricOverrides.containers, totalContainersValue),
+        stock: initialNum(metricOverrides.stock, totalStockValue),
+        receivablesPending:
+            metricOverrides.marketplaceReceivablesPending !== undefined
+                ? metricOverrides.marketplaceReceivablesPending
+                : SPEC_OWN_DEFAULTS.marketplaceReceivablesPending,
+        receivablesAvailable:
+            metricOverrides.marketplaceReceivablesAvailable !== undefined
+                ? metricOverrides.marketplaceReceivablesAvailable
+                : SPEC_OWN_DEFAULTS.marketplaceReceivablesAvailable,
+        receivablesTotal: initialNum(
+            metricOverrides.marketplaceReceivables ?? metricOverrides.futureReceivables,
+            totalFutureReceivables,
+        ),
+        inmetros: initialNum(metricOverrides.inmetrosEmAndamento, SPEC_OWN_DEFAULTS.inmetrosEmAndamento),
+        equipamentos: initialNum(metricOverrides.equipamentosEscritorio, SPEC_OWN_DEFAULTS.equipamentosEscritorio),
+        devedoresSocio: initialNum(metricOverrides.devedoresSocio, 0),
+        debtSocioAngelo: initialNum(metricOverrides.debtSocioAngelo, 0),
+        debtFinimp: initialNum(metricOverrides.debtFinimp, 0),
+        aporteHistorico: initialNum(metricOverrides.totalAporteHistorico, SPEC_OWN_DEFAULTS.totalAporteHistorico),
+        lucroHistorico: initialNum(metricOverrides.lucroHistorico, SPEC_OWN_DEFAULTS.lucroHistorico),
+    };
+}

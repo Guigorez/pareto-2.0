@@ -564,6 +564,7 @@ export function LunetaTable({
     performanceData, calculationMode, onCalculationModeChange, onTagUpdate,
 }: LunetaTableProps) {
     const [expandedRows, setExpandedRows] = useState<string[]>([])
+    const [mobileDeleteIdx, setMobileDeleteIdx] = useState<number | null>(null)
     const [simulatingPeriod, setSimulatingPeriod] = useState<{
         productIndex: number;
         periodIndex: number;
@@ -648,10 +649,10 @@ export function LunetaTable({
         <div className="space-y-4">
             <div className="card-surface-elevated overflow-hidden rounded-xl border border-border bg-card">
                 {/* ── Top Toolbar ── */}
-                <div className="px-4 py-3 border-b border-zinc-200/80 dark:border-zinc-800/80 flex flex-wrap items-center justify-between gap-3 bg-white dark:bg-[#131316]">
+                <div className="px-3.5 py-3 sm:px-4 border-b border-zinc-200/80 dark:border-zinc-800/80 flex flex-col sm:flex-row sm:flex-wrap sm:items-center justify-between gap-2.5 sm:gap-3 bg-white dark:bg-[#131316]">
                     {/* Product search */}
-                    <div className="flex flex-wrap items-center gap-3 flex-1 min-w-[240px]">
-                        <div className="w-64 sm:w-80 relative">
+                    <div className="flex flex-wrap items-center gap-2.5 flex-1 min-w-0 sm:min-w-[240px]">
+                        <div className="w-full sm:w-80 relative">
                             <Input
                                 type="text"
                                 placeholder="Filtrar produtos..."
@@ -681,7 +682,7 @@ export function LunetaTable({
                     </div>
 
                     {/* Right: Mode Toggle + Create Tag */}
-                    <div className="flex items-center gap-2.5 shrink-0">
+                    <div className="flex flex-wrap items-center justify-between sm:justify-end gap-2 shrink-0">
                         <SegmentedControl
                             size="sm"
                             layoutId="luneta-calc-mode"
@@ -711,6 +712,7 @@ export function LunetaTable({
                     </div>
                 </div>
 
+                <div className="hidden md:block w-full overflow-x-auto">
                 <Table className="w-full min-w-[1076px] border-collapse text-left text-xs [&_th:not(:last-child)]:border-r [&_th:not(:last-child)]:border-border/70 [&_td:not(:last-child)]:border-r [&_td:not(:last-child)]:border-border/50">
                     <TableHeader>
                         <TableRow className="border-b border-border bg-muted/30 text-[11px] font-medium text-muted-foreground">
@@ -958,6 +960,301 @@ export function LunetaTable({
                     })}
                     </TableBody>
                 </Table>
+                </div>
+
+                {/* Mobile Product Goal Cards */}
+                <div className="md:hidden divide-y divide-border">
+                    {processedProducts.length === 0 ? (
+                        <div className="px-4 py-8 text-center text-xs text-muted-foreground">
+                            Nenhum produto corresponde à busca.
+                        </div>
+                    ) : (
+                        processedProducts.map((product, processedIdx) => {
+                            const productIndex = products.indexOf(product)
+                            const pi = productIndex >= 0 ? productIndex : processedIdx
+                            const isExpanded = expandedRows.includes(product.sku)
+                            const volumes = distributeVolume(product.targetVolume, periods.length)
+                            const perf = performanceData?.products?.find(p => p.product_code?.trim() === product.sku?.trim())
+                            const totalRealVol = perf?.periods.reduce((sum, p) => sum + (p.real_vol || 0), 0) || 0
+                            const progressPct = product.targetVolume > 0 ? Math.round((totalRealVol / product.targetVolume) * 100) : 0
+
+                            return (
+                                <div key={`mob-${product.materialId}-${pi}`} className="p-3.5 space-y-3">
+                                    {/* Card Header */}
+                                    <div className="flex items-start justify-between gap-2">
+                                        <div className="min-w-0 flex-1 space-y-1">
+                                            <p className="text-xs font-semibold leading-snug text-foreground line-clamp-2">
+                                                {product.name}
+                                            </p>
+                                            <div className="flex flex-wrap items-center gap-1.5">
+                                                <Badge variant="zinc" size="xs" className="font-mono">
+                                                    {product.sku}
+                                                </Badge>
+                                                <ProductTagEditor
+                                                    tags={product.tags || []}
+                                                    sku={product.sku}
+                                                    onTagUpdate={onTagUpdate}
+                                                    allTags={allTags}
+                                                />
+                                            </div>
+                                        </div>
+                                        <ParetoDelete
+                                            severity="medium"
+                                            open={mobileDeleteIdx === pi}
+                                            onOpenChange={(open) => setMobileDeleteIdx(open ? pi : null)}
+                                            onConfirm={() => {
+                                                onRemoveProduct(pi)
+                                                setMobileDeleteIdx(null)
+                                            }}
+                                            itemName="este produto da meta"
+                                            title="Remover Produto?"
+                                            trigger={
+                                                <BareButton
+                                                    type="button"
+                                                    className="p-1.5 rounded-md text-muted-foreground hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-500/10 transition-colors cursor-pointer shrink-0"
+                                                    title="Excluir Produto"
+                                                    aria-label={`Remover ${product.name}`}
+                                                >
+                                                    <Trash2 className="w-4 h-4" />
+                                                </BareButton>
+                                            }
+                                        />
+                                    </div>
+
+                                    {/* Metrics & Quick Target Volume Edit */}
+                                    <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 rounded-lg border border-border/60 bg-zinc-50/60 dark:bg-zinc-900/40 p-2.5">
+                                        <div className="space-y-1.5 min-w-0">
+                                            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
+                                                <span className="font-mono tabular-nums text-foreground">
+                                                    {product.stock} un
+                                                </span>
+                                                {product.coverageDays !== undefined && (
+                                                    <span className="inline-flex items-center gap-1 font-mono text-[11px] tabular-nums text-muted-foreground">
+                                                        <span className={cn(
+                                                            "w-1.5 h-1.5 rounded-full shrink-0",
+                                                            product.coverageDays < (product.leadTime || 45) * 0.5
+                                                                ? "bg-rose-500"
+                                                                : product.coverageDays > (product.leadTime || 45) * 1.5
+                                                                    ? "bg-emerald-500"
+                                                                    : "bg-amber-500"
+                                                        )} />
+                                                        <span>{product.coverageDays > 998 ? '+999d' : `${Math.round(product.coverageDays)}d`} cob.</span>
+                                                    </span>
+                                                )}
+                                            </div>
+                                            <div>
+                                                <div className="mb-1 flex items-center justify-between font-mono text-[10px] text-muted-foreground">
+                                                    <span className={cn("tabular-nums", totalRealVol > product.targetVolume ? "text-rose-600 dark:text-rose-400" : "text-foreground")}>
+                                                        Realizado: {totalRealVol} / {product.targetVolume}
+                                                    </span>
+                                                    <span className="tabular-nums">{progressPct}%</span>
+                                                </div>
+                                                <div className="w-full h-1.5 bg-zinc-200/70 dark:bg-zinc-800 rounded-full overflow-hidden">
+                                                    <div
+                                                        className={cn(
+                                                            "h-full transition-all duration-500 rounded-full",
+                                                            totalRealVol > product.targetVolume ? "bg-rose-500" : "bg-emerald-500"
+                                                        )}
+                                                        style={{ width: `${Math.min((totalRealVol / Math.max(product.targetVolume, 1)) * 100, 100)}%` }}
+                                                    />
+                                                </div>
+                                            </div>
+                                        </div>
+
+                                        <div className="flex flex-col items-end gap-1 shrink-0">
+                                            <span className="text-[10px] font-medium text-muted-foreground">Meta mensal (un)</span>
+                                            <Input
+                                                type="number"
+                                                step="any"
+                                                size="sm"
+                                                value={product.targetVolume === 0 ? 0 : (product.targetVolume || '')}
+                                                onChange={(e) => onVolumeChange(pi, e.target.value === '' ? 0 : Number(e.target.value))}
+                                                aria-label={`Meta mensal de ${product.name}`}
+                                                className="h-8 w-20 text-center font-mono tabular-nums text-xs bg-white dark:bg-[#18181b] border border-zinc-200/80 dark:border-zinc-800 rounded-md px-2 text-foreground"
+                                            />
+                                        </div>
+                                    </div>
+
+                                    {/* Expand Toggle */}
+                                    <BareButton
+                                        type="button"
+                                        onClick={() => toggleRow(product.sku)}
+                                        aria-expanded={isExpanded}
+                                        className="flex w-full items-center justify-between rounded-lg border border-border/70 bg-white dark:bg-[#18181b] px-3 py-2 text-xs font-medium text-foreground hover:bg-muted/40 transition-colors cursor-pointer"
+                                    >
+                                        <span>Ver períodos semanais ({periods.length})</span>
+                                        {isExpanded ? <ChevronUp className="size-3.5 text-muted-foreground" /> : <ChevronDown className="size-3.5 text-muted-foreground" />}
+                                    </BareButton>
+
+                                    {/* Weekly Periods Accordion */}
+                                    {isExpanded && (
+                                        <div className="space-y-2.5 pt-1">
+                                            {periods.map((period, wi) => {
+                                                const isCurrent = period.number === currentPeriodNumber
+                                                const planVol = volumes[wi]
+                                                const targetMargin = product.weeklyTargetMargins?.[wi] || 0
+                                                const targetSpendMargin = product.weeklySpendMargins?.[wi] || 0
+                                                const targetPrice = product.weeklyTargetPrices?.[wi] || 0
+                                                const finalMinMargin = targetMargin - targetSpendMargin
+
+                                                const calculatedPrices = calculationMode === 'margin'
+                                                    ? calcMarketplacePrices(targetMargin, product.cost, product.taxCredit, configs, marketplaceConfigs)
+                                                    : []
+                                                const calculatedMinPrices = calculationMode === 'margin' && targetSpendMargin > 0
+                                                    ? calcMarketplacePrices(finalMinMargin, product.cost, product.taxCredit, configs, marketplaceConfigs)
+                                                    : []
+                                                const calculatedMargins = calculationMode === 'price'
+                                                    ? calcMarketplaceMargins(targetPrice, product.cost, product.taxCredit, configs, marketplaceConfigs)
+                                                    : []
+                                                const pPerf = perf?.periods.find(p => p.period === period.number)
+
+                                                return (
+                                                    <div
+                                                        key={period.number}
+                                                        className={cn(
+                                                            "rounded-lg border p-3 space-y-3",
+                                                            isCurrent
+                                                                ? "border-indigo-500/30 bg-indigo-500/[0.04] dark:bg-indigo-500/[0.08]"
+                                                                : "border-border/80 bg-zinc-50/40 dark:bg-zinc-900/20"
+                                                        )}
+                                                    >
+                                                        <div className="flex flex-wrap items-center justify-between gap-2">
+                                                            <div className="flex items-center gap-1.5">
+                                                                <span className="text-xs font-semibold text-foreground">
+                                                                    P{period.number} · {period.label}
+                                                                </span>
+                                                                {isCurrent && (
+                                                                    <Badge variant="indigo" size="xs">Atual</Badge>
+                                                                )}
+                                                            </div>
+                                                            <div className="flex items-center gap-2 font-mono text-[11px] tabular-nums text-muted-foreground">
+                                                                <span>
+                                                                    Vendas: <strong className="text-foreground">{pPerf?.real_vol || 0}</strong> / Meta: {planVol} un
+                                                                </span>
+                                                            </div>
+                                                        </div>
+
+                                                        <div className="grid grid-cols-2 gap-2.5">
+                                                            {calculationMode === 'margin' ? (
+                                                                <label className="space-y-1 text-[11px] font-medium text-muted-foreground block">
+                                                                    <span>Margem Alvo (%)</span>
+                                                                    <div className="relative flex items-center">
+                                                                        <Input
+                                                                            type="number"
+                                                                            step="any"
+                                                                            size="sm"
+                                                                            value={targetMargin === 0 ? 0 : (targetMargin || '')}
+                                                                            onChange={(e) => onMarginChange(pi, wi, e.target.value === '' ? 0 : Number(e.target.value))}
+                                                                            className="h-8 w-full font-mono tabular-nums text-foreground font-semibold bg-white dark:bg-[#18181b] border border-zinc-200/80 dark:border-zinc-800 rounded pr-6 pl-2 text-left"
+                                                                        />
+                                                                        <span className="absolute right-2 text-[11px] font-semibold text-muted-foreground pointer-events-none">%</span>
+                                                                    </div>
+                                                                </label>
+                                                            ) : (
+                                                                <label className="space-y-1 text-[11px] font-medium text-muted-foreground block">
+                                                                    <span>Preço Alvo (R$)</span>
+                                                                    <div className="relative flex items-center">
+                                                                        <span className="absolute left-2 text-[11px] font-semibold text-muted-foreground pointer-events-none">R$</span>
+                                                                        <Input
+                                                                            type="number"
+                                                                            step="any"
+                                                                            size="sm"
+                                                                            value={targetPrice === 0 ? 0 : (targetPrice || '')}
+                                                                            onChange={(e) => onTargetPriceChange(pi, wi, e.target.value === '' ? 0 : Number(e.target.value))}
+                                                                            className="h-8 w-full font-mono tabular-nums text-foreground font-semibold bg-white dark:bg-[#18181b] border border-zinc-200/80 dark:border-zinc-800 rounded pl-7 pr-2 text-left"
+                                                                        />
+                                                                    </div>
+                                                                </label>
+                                                            )}
+
+                                                            <label className="space-y-1 text-[11px] font-medium text-muted-foreground block">
+                                                                <span className="flex items-center justify-between gap-1">
+                                                                    <span>Queda tolerada</span>
+                                                                    <span className="font-mono text-[10px]">
+                                                                        Piso: {targetMargin > 0 ? `${finalMinMargin.toFixed(1).replace('.', ',')}%` : '—'}
+                                                                    </span>
+                                                                </span>
+                                                                <div className="relative flex items-center">
+                                                                    <Input
+                                                                        type="number"
+                                                                        step="any"
+                                                                        size="sm"
+                                                                        value={targetSpendMargin === 0 && !product.isSuggestedSpendMargin?.[wi] ? '' : targetSpendMargin}
+                                                                        placeholder={product.isSuggestedSpendMargin?.[wi] ? String(targetSpendMargin) : "0"}
+                                                                        onChange={(e) => onSpendMarginChange(pi, wi, e.target.value === '' ? 0 : Number(e.target.value))}
+                                                                        aria-label={`Queda tolerada da margem para ${period.label}`}
+                                                                        className={cn(
+                                                                            "h-8 w-full rounded border pl-2 pr-8 text-left font-mono font-semibold tabular-nums",
+                                                                            product.isSuggestedSpendMargin?.[wi]
+                                                                                ? "text-indigo-600 dark:text-indigo-400 border-indigo-500/30 bg-indigo-500/5 dark:bg-indigo-500/10"
+                                                                                : "text-amber-600 dark:text-amber-400 bg-white dark:bg-[#18181b] border-zinc-200/80 dark:border-zinc-800"
+                                                                        )}
+                                                                    />
+                                                                    <span className="pointer-events-none absolute right-2 text-[10px] font-semibold text-muted-foreground">p.p.</span>
+                                                                </div>
+                                                            </label>
+                                                        </div>
+
+                                                        <div className="grid grid-cols-2 min-[420px]:grid-cols-3 gap-1.5 pt-1">
+                                                            {marketplaces.map((marketplace) => {
+                                                                const price = calculatedPrices.find((item) => item.id === marketplace.id)
+                                                                const minPrice = calculatedMinPrices.find((item) => item.id === marketplace.id)
+                                                                const margin = calculatedMargins.find((item) => item.id === marketplace.id)
+                                                                return (
+                                                                    <BareButton
+                                                                        key={marketplace.id}
+                                                                        type="button"
+                                                                        onClick={() => setSimulatingPeriod({
+                                                                            productIndex: pi,
+                                                                            periodIndex: wi,
+                                                                            marketplaceId: marketplace.id,
+                                                                            productName: product.name,
+                                                                            sku: product.sku,
+                                                                            weekNumber: period.number,
+                                                                            volumeGoal: planVol,
+                                                                            currentMargin: targetMargin,
+                                                                            cost: product.cost,
+                                                                            taxCredit: product.taxCredit || 0,
+                                                                        })}
+                                                                        className="flex flex-col items-start justify-center rounded-md border border-border/70 bg-white dark:bg-[#131316] px-2.5 py-2 text-left hover:border-indigo-500/40 transition-colors cursor-pointer"
+                                                                        aria-label={`Simular ${marketplace.name}, ${period.label}`}
+                                                                    >
+                                                                        <span className="text-[10px] font-medium text-muted-foreground truncate w-full">
+                                                                            {marketplace.displayName}
+                                                                        </span>
+                                                                        {calculationMode === 'margin' ? (
+                                                                            <>
+                                                                                <span className="text-xs font-mono font-semibold tabular-nums text-foreground">
+                                                                                    {price ? fmt.format(price.price) : '—'}
+                                                                                </span>
+                                                                                {targetSpendMargin > 0 && minPrice && (
+                                                                                    <span className="text-[10px] text-muted-foreground">
+                                                                                        Mín. <span className="font-mono tabular-nums text-amber-600 dark:text-amber-400">{fmt.format(minPrice.price)}</span>
+                                                                                    </span>
+                                                                                )}
+                                                                            </>
+                                                                        ) : (
+                                                                            <span className={cn(
+                                                                                'text-xs font-mono font-semibold tabular-nums',
+                                                                                margin && margin.marginPct < finalMinMargin ? 'text-rose-600 dark:text-rose-400' : 'text-foreground'
+                                                                            )}>
+                                                                                {margin ? `${margin.marginPct.toFixed(1)}%` : '—'}
+                                                                            </span>
+                                                                        )}
+                                                                    </BareButton>
+                                                                )
+                                                            })}
+                                                        </div>
+                                                    </div>
+                                                )
+                                            })}
+                                        </div>
+                                    )}
+                                </div>
+                            )
+                        })
+                    )}
+                </div>
                 {simulatingPeriod && (
                     <GoalMarginSimulator
                         key={`${simulatingPeriod.sku}-${simulatingPeriod.weekNumber}-${simulatingPeriod.currentMargin}`}

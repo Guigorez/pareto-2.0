@@ -3,7 +3,7 @@
 import React from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { Plus, DollarSign, Edit2, Landmark, Ship } from "lucide-react";
+import { Plus, Edit2, Landmark } from "lucide-react";
 import { BareButton, Button } from "@/components/ui/button";
 import { StatusDot } from "@/components/ui/status-dot";
 import { cn } from "@/lib/utils";
@@ -19,8 +19,6 @@ interface TreasuryAccountCardProps {
   totalBankBalance: number;
   onAddAccount: () => void;
   onEditAccount: (account: BankAccount) => void;
-  onAdjustBalance: (account: BankAccount) => void;
-  onLaunchImport?: () => void;
   formatCurrency: (val: number) => string;
 }
 
@@ -32,8 +30,6 @@ export function TreasuryAccountCard({
   totalBankBalance,
   onAddAccount,
   onEditAccount,
-  onAdjustBalance,
-  onLaunchImport,
   formatCurrency,
 }: TreasuryAccountCardProps) {
   const currentAccount = accounts[activeAccountIdx] || accounts[0];
@@ -61,7 +57,7 @@ export function TreasuryAccountCard({
   return (
     <div className="card-surface-elevated rounded-xl border border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-[#131316] p-5 shadow-xs space-y-4">
       {/* ── 1. Header do Módulo ── */}
-      <div className="flex items-center justify-between">
+      <div className="flex items-center justify-between gap-2 flex-wrap">
         <div>
           <h3 className="font-semibold text-sm text-foreground flex items-center gap-2">
             <Landmark className="w-4 h-4 text-indigo-500" />
@@ -132,7 +128,7 @@ export function TreasuryAccountCard({
         <div className="absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-white/20 to-transparent pointer-events-none" />
 
         {/* Linha Superior: Logo do Banco + Nome + Identificador */}
-        <div className="flex items-start justify-between gap-3 relative z-10">
+        <div className="flex items-start justify-between gap-2.5 sm:gap-3 relative z-10 flex-wrap min-[360px]:flex-nowrap">
           <div className="flex items-center gap-3">
             {/* Logo do Banco em container nítido */}
             <div className="card-surface-elevated w-10 h-10 rounded-xl bg-white flex items-center justify-center p-2 border border-white/20 shrink-0">
@@ -206,17 +202,7 @@ export function TreasuryAccountCard({
         </div>
 
         {/* Linha Inferior: Ações Rápidas Integradas */}
-        <div className="border-t border-white/10 pt-3.5 relative z-10 grid grid-cols-2 sm:grid-cols-4 gap-2">
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={() => onAdjustBalance(currentAccount)}
-            className="h-8 text-xs font-medium bg-white/10 hover:bg-white/15 text-white border border-white/10 rounded-lg gap-1.5 cursor-pointer transition-colors"
-          >
-            <DollarSign className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
-            <span>Ajustar</span>
-          </Button>
-
+        <div className="border-t border-white/10 pt-3.5 relative z-10 grid grid-cols-2 gap-2">
           <Button
             variant="ghost"
             size="sm"
@@ -226,18 +212,6 @@ export function TreasuryAccountCard({
             <Edit2 className="w-3.5 h-3.5 text-zinc-400 shrink-0" />
             <span>Editar</span>
           </Button>
-
-          {onLaunchImport && (
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={onLaunchImport}
-              className="h-8 text-xs font-medium bg-indigo-500/15 hover:bg-indigo-500/25 text-indigo-300 border border-indigo-500/30 rounded-lg gap-1.5 cursor-pointer transition-colors"
-            >
-              <Ship className="w-3.5 h-3.5 text-indigo-400 shrink-0" />
-              <span>Importação</span>
-            </Button>
-          )}
 
           <Link href="/financeiro/lancamentos?create=true" className="w-full">
             <Button

@@ -142,7 +142,7 @@ export function GlobalFocusBar({ date, state, dataUpdatedAt }: GlobalFocusBarPro
         />
       </div>
 
-      <div className="flex min-h-14 items-center gap-3 px-4 py-2 md:px-6">
+      <div className="flex min-h-14 items-center gap-2 sm:gap-3 px-3 py-2 sm:px-4 md:px-6">
         <div className="hidden size-8 shrink-0 items-center justify-center rounded-lg border border-indigo-400/30 bg-indigo-500/15 text-indigo-300 sm:flex">
           <Target className="size-4" />
         </div>
@@ -151,7 +151,7 @@ export function GlobalFocusBar({ date, state, dataUpdatedAt }: GlobalFocusBarPro
           <div className="flex items-center gap-2">
             <span className="text-[10px] font-semibold text-indigo-300">Foco ativo</span>
             {progressItems > 0 ? (
-              <span className="text-[10px] font-medium font-mono tabular-nums text-white/50">
+              <span className="text-[10px] font-medium font-mono tabular-nums text-white/50 truncate">
                 {completedProgressItems}/{progressItems} {criteria.length > 0 ? "critérios" : "etapas"}
               </span>
             ) : null}
@@ -164,8 +164,8 @@ export function GlobalFocusBar({ date, state, dataUpdatedAt }: GlobalFocusBarPro
           <p className="mt-0.5 truncate text-xs text-white/75">{nextAction}</p>
         </div>
 
-        <div className="flex shrink-0 items-center gap-1.5">
-          <span className="mr-1 inline-flex min-w-[58px] items-center justify-end gap-1.5 font-mono text-sm font-semibold tabular-nums text-white sm:min-w-[72px] sm:text-base">
+        <div className="flex shrink-0 items-center gap-1 sm:gap-1.5">
+          <span className="mr-0.5 sm:mr-1 inline-flex min-w-[52px] items-center justify-end gap-1 sm:gap-1.5 font-mono text-xs sm:text-base font-semibold tabular-nums text-white sm:min-w-[72px]">
             <Clock3 className="size-3.5 text-white/45" />
             {formatElapsed(elapsed)}
           </span>

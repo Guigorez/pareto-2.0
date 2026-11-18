@@ -29,9 +29,9 @@ export function BulkActionBar({
                     animate={{ y: 0, opacity: 1, scale: 1 }}
                     exit={{ y: 28, opacity: 0, scale: 0.94 }}
                     transition={{ type: "spring", stiffness: 450, damping: 30 }}
-                    className="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 pointer-events-auto"
+                    className="fixed bottom-[calc(4.5rem+env(safe-area-inset-bottom))] md:bottom-6 left-1/2 -translate-x-1/2 z-50 pointer-events-auto max-w-[calc(100vw-1.5rem)]"
                 >
-                    <div className="bg-[#18181b] text-white px-4 py-2 rounded-2xl shadow-2xl flex items-center gap-3.5 border border-zinc-800 select-none">
+                    <div className="bg-[#18181b] text-white px-3.5 sm:px-4 py-2 rounded-2xl shadow-2xl flex items-center gap-2.5 sm:gap-3.5 border border-zinc-800 select-none overflow-x-auto no-scrollbar">
                         <div className="flex items-center gap-2 pl-1">
                             <motion.div
                                 key={selectedCount}
