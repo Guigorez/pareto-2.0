@@ -1672,6 +1672,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/finance/patrimonio": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Patrimonio State
+         * @description Return shared equity overrides, bank accounts, AnimoShop portfolio and edit history for the company.
+         */
+        get: operations["get_patrimonio_state_api_v1_finance_patrimonio_get"];
+        /**
+         * Upsert Patrimonio State
+         * @description Persist shared equity overrides, bank accounts, AnimoShop portfolio or edit history for the company.
+         */
+        put: operations["upsert_patrimonio_state_api_v1_finance_patrimonio_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/finance/postings": {
         parameters: {
             query?: never;
@@ -11091,6 +11115,64 @@ export interface components {
             /** Team Memberships */
             team_memberships: components["schemas"]["TeamMembershipResponse"][];
         };
+        /** PatrimonioStateRead */
+        PatrimonioStateRead: {
+            /** Animoshop Portfolio */
+            animoshop_portfolio?: {
+                [key: string]: number;
+            } | null;
+            /** Bank Accounts */
+            bank_accounts?: {
+                [key: string]: unknown;
+            }[] | null;
+            /**
+             * History
+             * @default []
+             */
+            history: {
+                [key: string]: unknown;
+            }[];
+            /** Initialized */
+            initialized: boolean;
+            /**
+             * Metric Overrides
+             * @default {}
+             */
+            metric_overrides: {
+                [key: string]: number | null;
+            };
+            /**
+             * Scope
+             * @default propria
+             * @enum {string}
+             */
+            scope: "propria" | "animoshop" | "consolidado";
+            /** Updated At */
+            updated_at?: string | null;
+            /** Updated By Name */
+            updated_by_name?: string | null;
+        };
+        /** PatrimonioStateUpdate */
+        PatrimonioStateUpdate: {
+            /** Animoshop Portfolio */
+            animoshop_portfolio?: {
+                [key: string]: number;
+            } | null;
+            /** Bank Accounts */
+            bank_accounts?: {
+                [key: string]: unknown;
+            }[] | null;
+            /** History */
+            history?: {
+                [key: string]: unknown;
+            }[] | null;
+            /** Metric Overrides */
+            metric_overrides?: {
+                [key: string]: number | null;
+            } | null;
+            /** Scope */
+            scope?: ("propria" | "animoshop" | "consolidado") | null;
+        };
         /** PeriodComparisonResponse */
         PeriodComparisonResponse: {
             /**
@@ -11686,6 +11768,11 @@ export interface components {
              * @default false
              */
             is_hidden: boolean;
+            /**
+             * Is Virtual Kit
+             * @default false
+             */
+            is_virtual_kit: boolean;
             /** Length Cm */
             length_cm?: number | null;
             /** Ncm */
@@ -11767,6 +11854,11 @@ export interface components {
              * @default false
              */
             is_hidden: boolean;
+            /**
+             * Is Virtual Kit
+             * @default false
+             */
+            is_virtual_kit: boolean;
             /** Length Cm */
             length_cm?: number | null;
             /** Ncm */
@@ -11827,6 +11919,8 @@ export interface components {
             image_url?: string | null;
             /** Is Hidden */
             is_hidden?: boolean | null;
+            /** Is Virtual Kit */
+            is_virtual_kit?: boolean | null;
             /** Length Cm */
             length_cm?: number | null;
             /** Ncm */
@@ -20182,6 +20276,59 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["BoletoParseResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_patrimonio_state_api_v1_finance_patrimonio_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PatrimonioStateRead"];
+                };
+            };
+        };
+    };
+    upsert_patrimonio_state_api_v1_finance_patrimonio_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PatrimonioStateUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PatrimonioStateRead"];
                 };
             };
             /** @description Validation Error */
