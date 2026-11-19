@@ -4,11 +4,6 @@
       "count": 2
     }
   },
-  "src/app/financeiro/page.tsx": {
-    "react-hooks/set-state-in-effect": {
-      "count": 1
-    }
-  },
   "src/app/vendas/lisalog/page.tsx": {
     "@typescript-eslint/no-explicit-any": {
       "count": 2

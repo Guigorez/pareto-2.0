@@ -1,6 +1,6 @@
 from datetime import date, datetime
 from decimal import Decimal
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Literal, Optional
 
 from pydantic import BaseModel, field_validator
 
@@ -229,5 +229,28 @@ class PostingAuditItem(BaseModel):
     changes: Optional[Dict[str, Any]] = None
     outcome: Optional[str] = "success"
     reason: Optional[str] = None
+
+
+PatrimonioScopeType = Literal["propria", "animoshop", "consolidado"]
+
+
+class PatrimonioStateRead(BaseModel):
+    initialized: bool
+    scope: PatrimonioScopeType = "propria"
+    metric_overrides: Dict[str, Optional[float]] = {}
+    animoshop_portfolio: Optional[Dict[str, float]] = None
+    bank_accounts: Optional[List[Dict[str, Any]]] = None
+    history: List[Dict[str, Any]] = []
+    updated_at: Optional[datetime] = None
+    updated_by_name: Optional[str] = None
+
+
+class PatrimonioStateUpdate(BaseModel):
+    scope: Optional[PatrimonioScopeType] = None
+    metric_overrides: Optional[Dict[str, Optional[float]]] = None
+    animoshop_portfolio: Optional[Dict[str, float]] = None
+    bank_accounts: Optional[List[Dict[str, Any]]] = None
+    history: Optional[List[Dict[str, Any]]] = None
+
 
 

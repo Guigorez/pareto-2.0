@@ -371,16 +371,43 @@ export function loadPatrimonioStorage(): StoredPatrimonioState {
             try {
                 const parsedAccounts: BankAccount[] = JSON.parse(savedAccounts);
                 if (Array.isArray(parsedAccounts)) {
-                    fallback.accounts = parsedAccounts.map((acc) => {
-                        const match = AVAILABLE_BANKS.find((b) => b.id === acc.bankId);
-                        return match && match.logoUrl ? { ...acc, logoUrl: match.logoUrl } : acc;
-                    });
+                    fallback.accounts = upgradeBankAccountsLogos(parsedAccounts);
                 }
             } catch {}
         }
     } catch {}
 
     return fallback;
+}
+
+export function upgradeBankAccountsLogos(accounts: BankAccount[]): BankAccount[] {
+    return accounts.map((acc) => {
+        const match = AVAILABLE_BANKS.find((b) => b.id === acc.bankId);
+        return match && match.logoUrl ? { ...acc, logoUrl: match.logoUrl } : acc;
+    });
+}
+
+export function hasSubstantiveLocalPatrimonio(state: StoredPatrimonioState): boolean {
+    if (Object.keys(state.metricOverrides).length > 0) return true;
+    if (state.history.length > 0) return true;
+    return ANIMOSHOP_PORTFOLIO_FIELDS.some(
+        (f) => state.animoshopPortfolio[f.key] !== SPEC_ANIMOSHOP_PORTFOLIO[f.key],
+    );
+}
+
+export function mirrorPatrimonioToStorage(state: StoredPatrimonioState): void {
+    if (typeof window === "undefined") return;
+    try {
+        localStorage.setItem(PATRIMONIO_STORAGE_KEYS.scope, state.scope);
+        localStorage.setItem(PATRIMONIO_STORAGE_KEYS.animoshopPortfolio, JSON.stringify(state.animoshopPortfolio));
+        localStorage.setItem(PATRIMONIO_STORAGE_KEYS.history, JSON.stringify(state.history));
+        if (Object.keys(state.metricOverrides).length === 0) {
+            localStorage.removeItem(PATRIMONIO_STORAGE_KEYS.metricOverrides);
+        } else {
+            localStorage.setItem(PATRIMONIO_STORAGE_KEYS.metricOverrides, JSON.stringify(state.metricOverrides));
+        }
+        localStorage.setItem(PATRIMONIO_STORAGE_KEYS.bankAccounts, JSON.stringify(state.accounts));
+    } catch {}
 }
 
 export function savePatrimonioScope(scope: PatrimonioScope): void {

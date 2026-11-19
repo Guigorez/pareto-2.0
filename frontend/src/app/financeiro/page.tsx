@@ -1,8 +1,9 @@
 "use client";
 
-import React, { useMemo, useState, useEffect, useCallback } from "react";
+import React, { useMemo, useState } from "react";
 import { useUserContext } from "@/context/UserContext";
 import { usePostings } from "@/hooks/use-finance";
+import { usePatrimonioState } from "@/hooks/use-patrimonio";
 import { useInventory, useInventorySyncStatus } from "@/hooks/use-inventory";
 import { useQuery } from "@tanstack/react-query";
 import { getOperations } from "@/api/purchase";
@@ -36,10 +37,6 @@ import {
 } from "@/components/ui/select";
 
 import {
-    PATRIMONIO_UPDATED_EVENT,
-    loadPatrimonioStorage,
-    savePatrimonioScope,
-    saveBankAccounts,
     buildOwnOperationInputs,
     computeAutoStockValue,
     computeAutoContainersValue,
@@ -47,17 +44,12 @@ import {
     computeAnimoshopView,
     computeConsolidatedView,
     resolveReceivables,
-    SPEC_ANIMOSHOP_PORTFOLIO,
     type PatrimonioScope,
-    type AnimoshopPortfolio,
-    type PatrimonioHistoryEntry,
     type OwnOperationInputs,
 } from "@/lib/finance/patrimonio";
 
 import {
     BankAccount,
-    MetricOverrides,
-    INITIAL_BANK_ACCOUNTS,
 } from "@/types/finance";
 
 export default function FinanceDashboardPage() {
@@ -74,10 +66,16 @@ export default function FinanceDashboardPage() {
     const [selectedPeriod, setSelectedPeriod] = useState<CashFlowPeriod>("6m");
     const [activeAccountIdx, setActiveAccountIdx] = useState(0);
 
-    // Multi-operação e Carteira AnimoShop
-    const [patrimonioScope, setPatrimonioScope] = useState<PatrimonioScope>("propria");
-    const [animoshopPortfolio, setAnimoshopPortfolio] = useState<AnimoshopPortfolio>(SPEC_ANIMOSHOP_PORTFOLIO);
-    const [patrimonioHistory, setPatrimonioHistory] = useState<PatrimonioHistoryEntry[]>([]);
+    // Estado compartilhado em PostgreSQL (Posição Patrimonial & Contas Bancárias)
+    const {
+        scope: patrimonioScope,
+        animoshopPortfolio,
+        history: patrimonioHistory,
+        metricOverrides,
+        accounts,
+        updateScope: updateScopeAndPersist,
+        saveAccounts: updateAccountsAndPersist,
+    } = usePatrimonioState();
 
     // Dialog states
     const [isAddOpen, setIsAddOpen] = useState(false);
@@ -85,41 +83,6 @@ export default function FinanceDashboardPage() {
     const [isDeleteOpen, setIsDeleteOpen] = useState(false);
     const [isPatrimonioDetailsOpen, setIsPatrimonioDetailsOpen] = useState(false);
     const [selectedAccount, setSelectedAccount] = useState<BankAccount | null>(null);
-
-    // Accounts & Overrides
-    const [accounts, setAccounts] = useState<BankAccount[]>(INITIAL_BANK_ACCOUNTS);
-    const [metricOverrides, setMetricOverrides] = useState<MetricOverrides>({});
-
-    const syncFromStorage = useCallback(() => {
-        const stored = loadPatrimonioStorage();
-        setPatrimonioScope(stored.scope);
-        setAnimoshopPortfolio(stored.animoshopPortfolio);
-        setPatrimonioHistory(stored.history);
-        setMetricOverrides(stored.metricOverrides);
-        setAccounts(stored.accounts);
-    }, []);
-
-    useEffect(() => {
-        syncFromStorage();
-        window.addEventListener("storage", syncFromStorage);
-        window.addEventListener(PATRIMONIO_UPDATED_EVENT, syncFromStorage);
-        window.addEventListener("focus", syncFromStorage);
-        return () => {
-            window.removeEventListener("storage", syncFromStorage);
-            window.removeEventListener(PATRIMONIO_UPDATED_EVENT, syncFromStorage);
-            window.removeEventListener("focus", syncFromStorage);
-        };
-    }, [syncFromStorage]);
-
-    const updateScopeAndPersist = (newScope: PatrimonioScope) => {
-        setPatrimonioScope(newScope);
-        savePatrimonioScope(newScope);
-    };
-
-    const updateAccountsAndPersist = (newAccounts: BankAccount[]) => {
-        setAccounts(newAccounts);
-        saveBankAccounts(newAccounts);
-    };
 
     // Calculate Stock (Calculado automaticamente e diariamente via Ambar x Custo Real)
     const totalStockValue = useMemo(

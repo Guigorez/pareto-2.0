@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect, useMemo, useCallback } from "react";
+import React, { useState, useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import {
     Scale,
@@ -21,6 +21,7 @@ import { ptBR } from "date-fns/locale";
 
 import { useUserContext } from "@/context/UserContext";
 import { usePostings } from "@/hooks/use-finance";
+import { usePatrimonioState } from "@/hooks/use-patrimonio";
 import { useInventory, useInventorySyncStatus } from "@/hooks/use-inventory";
 import { getOperations } from "@/api/purchase";
 
@@ -44,16 +45,8 @@ import { AdjustBalanceDialog } from "@/components/modules/finance/AdjustBalanceD
 import { ImportTransactionModal } from "@/components/modules/finance/ImportTransactionModal";
 
 import {
-    PATRIMONIO_UPDATED_EVENT,
     PATRIMONIO_SCOPE_LABELS,
-    SPEC_ANIMOSHOP_PORTFOLIO,
     SPEC_OWN_DEFAULTS,
-    loadPatrimonioStorage,
-    savePatrimonioScope,
-    saveMetricOverrides,
-    saveAnimoshopPortfolio,
-    savePatrimonioHistory,
-    saveBankAccounts,
     computeAutoStockValue,
     computeAutoContainersValue,
     computeAutoFutureReceivables,
@@ -67,7 +60,7 @@ import {
     type PatrimonioHistoryEntry,
     type PatrimonioLine,
 } from "@/lib/finance/patrimonio";
-import { INITIAL_BANK_ACCOUNTS, type BankAccount, type MetricOverrides } from "@/types/finance";
+import { type BankAccount, type MetricOverrides } from "@/types/finance";
 
 const DOT_COLORS: Record<PatrimonioLine["color"], string> = {
     blue: "bg-blue-500",
@@ -107,12 +100,20 @@ export function DREPatrimonyTab() {
     });
 
     const [showBalances, setShowBalances] = useState(true);
-    const [patrimonioScope, setPatrimonioScope] = useState<PatrimonioScope>("propria");
-    const [animoshopPortfolio, setAnimoshopPortfolio] =
-        useState<AnimoshopPortfolio>(SPEC_ANIMOSHOP_PORTFOLIO);
-    const [patrimonioHistory, setPatrimonioHistory] = useState<PatrimonioHistoryEntry[]>([]);
-    const [metricOverrides, setMetricOverrides] = useState<MetricOverrides>({});
-    const [accounts, setAccounts] = useState<BankAccount[]>(INITIAL_BANK_ACCOUNTS);
+    const {
+        scope: patrimonioScope,
+        animoshopPortfolio,
+        history: patrimonioHistory,
+        metricOverrides,
+        accounts,
+        initialized,
+        isSaving,
+        updatedByName,
+        updateScope,
+        saveMetrics,
+        saveAnimoshopPortfolio,
+        saveAccounts,
+    } = usePatrimonioState();
 
     // Modals & dialogs
     const [isEditMetricsOpen, setIsEditMetricsOpen] = useState(false);
@@ -121,26 +122,6 @@ export function DREPatrimonyTab() {
     const [isAdjustBalanceOpen, setIsAdjustBalanceOpen] = useState(false);
     const [isDetailsOpen, setIsDetailsOpen] = useState(false);
     const [selectedAccount, setSelectedAccount] = useState<BankAccount | null>(null);
-
-    const syncFromStorage = useCallback(() => {
-        const stored = loadPatrimonioStorage();
-        setPatrimonioScope(stored.scope);
-        setAnimoshopPortfolio(stored.animoshopPortfolio);
-        setPatrimonioHistory(stored.history);
-        setMetricOverrides(stored.metricOverrides);
-        setAccounts(stored.accounts);
-    }, []);
-
-    useEffect(() => {
-        const timerId = window.setTimeout(syncFromStorage, 0);
-        window.addEventListener("storage", syncFromStorage);
-        window.addEventListener(PATRIMONIO_UPDATED_EVENT, syncFromStorage);
-        return () => {
-            window.clearTimeout(timerId);
-            window.removeEventListener("storage", syncFromStorage);
-            window.removeEventListener(PATRIMONIO_UPDATED_EVENT, syncFromStorage);
-        };
-    }, [syncFromStorage]);
 
     // Auto bases matching /financeiro
     const totalStockValue = useMemo(
@@ -191,52 +172,49 @@ export function DREPatrimonyTab() {
         return ownView;
     }, [patrimonioScope, ownView, animoView, consolidatedView]);
 
-    const recordHistory = (
+    const buildNextHistory = (
         source: PatrimonioHistoryEntry["source"],
         before: Record<string, unknown>,
         after: Record<string, unknown>,
-    ) => {
+    ): PatrimonioHistoryEntry[] => {
         const changes = diffNumericRecords(before, after);
-        if (changes.length === 0) return;
-        const next = [{ at: new Date().toISOString(), source, changes }, ...patrimonioHistory].slice(0, 50);
-        setPatrimonioHistory(next);
-        savePatrimonioHistory(next);
+        if (changes.length === 0) return patrimonioHistory;
+        return [{ at: new Date().toISOString(), source, changes }, ...patrimonioHistory].slice(0, 100);
     };
 
     const handleScopeChange = (val: PatrimonioScope) => {
-        setPatrimonioScope(val);
-        savePatrimonioScope(val);
+        updateScope(val);
     };
 
     const handleSaveMetrics = (overrides: MetricOverrides) => {
-        recordHistory(
+        const nextHistory = buildNextHistory(
             "indicadores",
             metricOverrides as Record<string, unknown>,
             overrides as Record<string, unknown>,
         );
-        setMetricOverrides(overrides);
-        saveMetricOverrides(overrides);
+        saveMetrics(overrides, nextHistory);
     };
 
     const handleResetMetrics = () => {
-        recordHistory("indicadores", metricOverrides as Record<string, unknown>, {});
-        setMetricOverrides({});
-        saveMetricOverrides({});
+        const nextHistory = buildNextHistory(
+            "indicadores",
+            metricOverrides as Record<string, unknown>,
+            {},
+        );
+        saveMetrics({}, nextHistory);
     };
 
     const handleSaveAnimoPortfolio = (next: AnimoshopPortfolio) => {
-        recordHistory(
+        const nextHistory = buildNextHistory(
             "animoshop",
             animoshopPortfolio as unknown as Record<string, unknown>,
             next as unknown as Record<string, unknown>,
         );
-        setAnimoshopPortfolio(next);
-        saveAnimoshopPortfolio(next);
+        saveAnimoshopPortfolio(next, nextHistory);
     };
 
     const handleSaveAccounts = (updated: BankAccount[]) => {
-        setAccounts(updated);
-        saveBankAccounts(updated);
+        saveAccounts(updated);
     };
 
     const handleAdjustBalance = (newBalance: number) => {
@@ -260,8 +238,14 @@ export function DREPatrimonyTab() {
                         <h2 className="text-sm font-semibold text-foreground">
                             Conciliação Patrimonial, Ajustes & Importações
                         </h2>
-                        <TagBadge color="#10b981">
-                            Sincronizado com Posição Consolidada
+                        <TagBadge color={initialized ? "#10b981" : "#f59e0b"}>
+                            {isSaving
+                                ? "Salvando no servidor..."
+                                : initialized
+                                ? updatedByName
+                                    ? `Sincronizado no servidor · ${updatedByName}`
+                                    : "Sincronizado no servidor"
+                                : "Apenas local · salve para compartilhar"}
                         </TagBadge>
                     </div>
                     <p className="text-xs text-muted-foreground">

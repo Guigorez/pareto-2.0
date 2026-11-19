@@ -192,3 +192,25 @@ class FinancialPostingComment(SQLModel, table=True):
     created_at: datetime = Field(default_factory=utcnow)
     updated_at: datetime = Field(default_factory=utcnow)
 
+
+class FinancialPatrimonioState(SQLModel, table=True):
+    """Shared per-company consolidated equity position, bank accounts, and reconciliation history."""
+
+    __tablename__ = "financial_patrimonio_states"
+    __table_args__ = (
+        UniqueConstraint("company_id", name="uq_financial_patrimonio_company"),
+    )
+
+    id: Optional[int] = Field(default=None, primary_key=True)
+    company_id: int = Field(index=True)
+    scope: str = Field(default="propria", max_length=32)
+    metric_overrides_json: str = Field(default="{}", sa_type=Text)
+    animoshop_portfolio_json: Optional[str] = Field(default=None, sa_type=Text)
+    bank_accounts_json: Optional[str] = Field(default=None, sa_type=Text)
+    history_json: str = Field(default="[]", sa_type=Text)
+    updated_by_id: Optional[str] = Field(default=None, max_length=64)
+    updated_by_name: Optional[str] = Field(default=None, max_length=120)
+    created_at: datetime = Field(default_factory=utcnow)
+    updated_at: datetime = Field(default_factory=utcnow)
+
+
