@@ -59,6 +59,7 @@ async def run_schema_sync() -> None:
                 ("ads_daily_snapshots", "ads_group_id", "INTEGER"),
                 ("ads_allocation_audit", "ads_group_id", "INTEGER"),
                 ("product_profiles", "is_hidden", "BOOLEAN DEFAULT FALSE"),
+                ("product_profiles", "is_virtual_kit", "BOOLEAN DEFAULT FALSE"),
                 ("product_profiles", "cost_price", "DOUBLE PRECISION"),
                 ("product_profiles", "shopee_product_id", "VARCHAR(255)"),
                 ("product_profiles", "tiktok_product_id", "VARCHAR(255)"),

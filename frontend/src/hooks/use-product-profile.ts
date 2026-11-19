@@ -47,6 +47,7 @@ export interface ProductProfileCatalogItem {
     qc_problems?: string | null
     notes?: string | null
     is_hidden: boolean
+    is_virtual_kit?: boolean
     quantity: number
     reserved: number
     cost_price: number
@@ -79,6 +80,7 @@ export interface ProductProfilePayload {
     notes?: string | null
     tax_credit?: number | null
     is_hidden?: boolean | null
+    is_virtual_kit?: boolean | null
     cost_price?: number | null
     shopee_product_id?: string | null
     tiktok_product_id?: string | null
@@ -94,6 +96,7 @@ export type ProductProfileUpsert = {
     length_cm?: number | null
     notes?: string | null
     is_hidden?: boolean | null
+    is_virtual_kit?: boolean | null
     tax_credit?: number | null
     cost_price?: number | null
     shopee_product_id?: string | null

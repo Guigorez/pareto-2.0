@@ -10,7 +10,7 @@ from app.core.dependencies import get_tenant_db_sync
 from app.core.capability_guard import require_capability_sync
 from app.core.time import utcnow
 from app.modules.audit.service import audit_request_context, record_audit_event_sync
-from app.modules.inventory.hidden_filter import get_hidden_skus
+from app.modules.inventory.hidden_filter import get_hidden_skus, get_non_physical_stock_skus
 from app.modules.inventory.models import Inventory, ProductProfile, InventoryItemHistory
 from app.modules.inventory.product_profile_service import (
     BulkVisibilityPayload,
@@ -72,6 +72,7 @@ def _profile_audit_snapshot(profile: Optional[ProductProfile]) -> Optional[dict]
         "shopee_product_id": profile.shopee_product_id,
         "tiktok_product_id": profile.tiktok_product_id,
         "is_hidden": profile.is_hidden,
+        "is_virtual_kit": profile.is_virtual_kit,
     }
 
 
@@ -527,12 +528,17 @@ def get_inventory_analytics(request: Request, session: Session = Depends(get_ten
     total_revenue = sales_totals[0] or 0.0
     total_cogs = sales_totals[1] or 0.0
     
-    # 2. Inventory Valuation
-    # Sum of (quantity * cost_price)
-    inv_totals = session.exec(
-        select(func.sum(Inventory.quantity), func.sum(Inventory.quantity * Inventory.cost_price))
-        .where(Inventory.company_id == company_id)
-    ).first()
+    # 2. Inventory Valuation (exclude hidden parts and virtual kits to avoid double-counting)
+    non_physical_skus = get_non_physical_stock_skus(session, company_id)
+    inv_totals_query = select(
+        func.sum(Inventory.quantity),
+        func.sum(Inventory.quantity * Inventory.cost_price),
+    ).where(Inventory.company_id == company_id)
+    if non_physical_skus:
+        inv_totals_query = inv_totals_query.where(
+            func.trim(Inventory.sku).not_in(list(non_physical_skus))
+        )
+    inv_totals = session.exec(inv_totals_query).first()
     
     total_stock_units = inv_totals[0] or 0.0
     total_stock_cost = inv_totals[1] or 0.0
@@ -603,8 +609,9 @@ def get_inventory_analytics(request: Request, session: Session = Depends(get_ten
     # Fetch all inventory items to classify
     all_inventory = session.exec(select(Inventory).where(Inventory.company_id == company_id)).all()
 
-    
     for item in all_inventory:
+        if (item.sku or "").strip() in non_physical_skus:
+            continue
         # Calculate Days of Inventory (DOI)
         monthly_sales = sales_velocity.get(item.material_id, 0)
         daily_sales = monthly_sales / 30.0

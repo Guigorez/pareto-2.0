@@ -89,9 +89,17 @@ async def get_inventory_sync_status(
         )
         last_sync = result.scalar()
         
-        # Current stats
+        # Current stats (excluding hidden parts and virtual kits from physical stock valuation)
         result = await db.execute(
-            text("SELECT COUNT(*), SUM(quantity * cost_price) FROM inventory WHERE company_id = :company_id"),
+            text("""
+                SELECT COUNT(*), COALESCE(SUM(i.quantity * i.cost_price), 0.0)
+                FROM inventory i
+                LEFT JOIN product_profiles p
+                    ON p.company_id = i.company_id AND TRIM(p.product_sku) = TRIM(i.sku)
+                WHERE i.company_id = :company_id
+                  AND COALESCE(p.is_hidden, false) = false
+                  AND COALESCE(p.is_virtual_kit, false) = false
+            """),
             {"company_id": company_id}
         )
         row = result.fetchone()

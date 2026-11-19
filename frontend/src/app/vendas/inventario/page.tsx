@@ -111,6 +111,7 @@ export default function InventoryPage() {
                 cmv: (catItem.cost_price || 0) * stock,
                 group: catItem.product_group_name || 'Individual',
                 isHidden: catItem.is_hidden,
+                isVirtualKit: Boolean(catItem.is_virtual_kit),
                 imageUrl: catItem.image_url,
             }
         })
@@ -158,9 +159,10 @@ export default function InventoryPage() {
         }
     }
 
-    const totalSkus = PRODUCTS_SORTED.filter(p => !p.isHidden).length
-    const totalStockUnits = PRODUCTS_SORTED.filter(p => !p.isHidden).reduce((acc, p) => acc + p.stock, 0)
-    const totalStockValue = PRODUCTS_SORTED.filter(p => !p.isHidden).reduce((acc, p) => acc + (p.cost * p.stock), 0)
+    const physicalProducts = PRODUCTS_SORTED.filter(p => !p.isHidden && !p.isVirtualKit)
+    const totalSkus = physicalProducts.length
+    const totalStockUnits = physicalProducts.reduce((acc, p) => acc + p.stock, 0)
+    const totalStockValue = physicalProducts.reduce((acc, p) => acc + (p.cost * p.stock), 0)
     const fmt = (n: number) => new Intl.NumberFormat('pt-BR').format(n)
     const fmtMoney = (n: number) => new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL', minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(n)
 
@@ -396,9 +398,20 @@ export default function InventoryPage() {
                                                             >
                                                                 {p.name}
                                                             </Link>
-                                                            <p className="text-[11px] text-muted-foreground">
-                                                                {p.sku}
-                                                            </p>
+                                                            <div className="flex items-center gap-1.5 mt-0.5">
+                                                                <span className="text-[11px] text-muted-foreground">
+                                                                    {p.sku}
+                                                                </span>
+                                                                {p.isVirtualKit && (
+                                                                    <Badge
+                                                                        variant="secondary"
+                                                                        size="xs"
+                                                                        title="Kit virtual: não soma nos totais físicos de estoque/CMV"
+                                                                    >
+                                                                        Kit virtual
+                                                                    </Badge>
+                                                                )}
+                                                            </div>
                                                         </div>
                                                     </div>
                                                 </TableCell>
@@ -419,7 +432,7 @@ export default function InventoryPage() {
 
                                             {/* Estoque */}
                                             {visibleColumns.stock && (
-                                                <TableCell className="px-2 py-2.5 text-left font-medium text-foreground text-xs tabular-nums">
+                                                <TableCell className={cn("px-2 py-2.5 text-left font-medium text-xs tabular-nums", p.isVirtualKit ? "text-muted-foreground" : "text-foreground")} title={p.isVirtualKit ? "Disponibilidade derivada dos componentes (não soma no Volume Físico)" : undefined}>
                                                     {fmt(p.stock)}
                                                     <span className="text-muted-foreground text-[11px] font-normal ml-0.5">un</span>
                                                 </TableCell>
@@ -435,7 +448,7 @@ export default function InventoryPage() {
 
                                             {/* CMV (Total) */}
                                             {visibleColumns.cmv && (
-                                                <TableCell className="px-2 py-2.5 text-left font-medium text-foreground text-xs tabular-nums">
+                                                <TableCell className={cn("px-2 py-2.5 text-left font-medium text-xs tabular-nums", p.isVirtualKit ? "text-muted-foreground" : "text-foreground")} title={p.isVirtualKit ? "Kit virtual: não soma no CMV total em estoque" : undefined}>
                                                     <span className="text-muted-foreground font-normal mr-1">R$</span>
                                                     {new Intl.NumberFormat('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(p.cost * p.stock)}
                                                 </TableCell>
@@ -532,9 +545,16 @@ export default function InventoryPage() {
                                                     >
                                                         {p.name}
                                                     </Link>
-                                                    <p className="mt-0.5 font-mono text-[11px] text-muted-foreground truncate">
-                                                        {p.sku}
-                                                    </p>
+                                                    <div className="mt-0.5 flex items-center gap-1.5">
+                                                        <span className="font-mono text-[11px] text-muted-foreground truncate">
+                                                            {p.sku}
+                                                        </span>
+                                                        {p.isVirtualKit && (
+                                                            <Badge variant="secondary" size="xs">
+                                                                Kit virtual
+                                                            </Badge>
+                                                        )}
+                                                    </div>
                                                 </div>
                                             </div>
 

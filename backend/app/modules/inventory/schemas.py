@@ -72,6 +72,7 @@ class ProductProfileUpsert(ProductProfileBase):
     tax_credit: Optional[float] = None
     tags: Optional[str] = None
     is_hidden: Optional[bool] = None
+    is_virtual_kit: Optional[bool] = None
 
 
 class InventoryMovementCreate(BaseModel):
@@ -90,6 +91,7 @@ class ProductProfileResponse(ProductProfileBase):
     id: int
     product_sku: str
     is_hidden: bool = False
+    is_virtual_kit: bool = False
     created_at: datetime
     updated_at: datetime
 
@@ -116,6 +118,7 @@ class ProductProfileCatalogItem(BaseModel):
     qc_problems: Optional[str] = None
     notes: Optional[str] = None
     is_hidden: bool = False
+    is_virtual_kit: bool = False
     quantity: float = 0
     reserved: float = 0
     cost_price: float = 0

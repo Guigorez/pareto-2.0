@@ -117,6 +117,7 @@ class ProductProfile(SQLModel, table=True):
 
     notes: Optional[str] = Field(default=None)
     is_hidden: bool = Field(default=False)
+    is_virtual_kit: bool = Field(default=False)
     tax_credit: float = Field(default=0.0)
     cost_price: Optional[float] = Field(default=None)
     shopee_product_id: Optional[str] = Field(default=None)

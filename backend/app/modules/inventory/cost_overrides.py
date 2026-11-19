@@ -9,7 +9,7 @@ overriding the often incorrect or zeroed out data from the legacy SQL Server ERP
 # SKU -> Correct Cost (BRL)
 COST_OVERRIDES = {
     "103943": 29.71,
-    "5002": 123.91,
+    "5002": 124.13,
     "106964": 12.90,
     "102948": 23.14,
     "105031": 66.12,
@@ -29,7 +29,7 @@ COST_OVERRIDES = {
     "101965": 85.31,
     "102016": 86.59,
     "102979": 97.42,
-    "5001": 283.59,
+    "5001": 241.00,
     "102972": 86.84,
     "105028": 45.58,
     "102973": 63.25,
@@ -44,7 +44,7 @@ COST_OVERRIDES = {
     "102011": 61.02,
     "107699": 22.07,
     "105019": 67.36,
-    "5000": 276.21,
+    "5000": 228.00,
     "103291": 14.23,
     "102916": 66.94,
     "102019": 170.72,
@@ -113,22 +113,47 @@ COST_OVERRIDES = {
     "102915": 400.00,
     "103014": 11.00,
     "102959": 400.00,
-    "5004": 54.10,
-    "5005": 54.10,
-    "5006": 77.00,
-    "5007": 77.00,
-    "5008": 39.64,
-    "5009": 39.64,
-    "5010": 62.37,
-    "5011": 62.37,
-    "5012": 77.10,
-    "5013": 77.10,
-    "5014": 150.49,
-    "5015": 150.49,
-    "5016": 100.50,
-    "5017": 100.50,
-    "5018": 71.70,
-    "5019": 71.70,
+    "5004": 54.03,
+    "5005": 54.03,
+    "5006": 76.89,
+    "5007": 76.89,
+    "5008": 39.59,
+    "5009": 39.59,
+    "5010": 62.29,
+    "5011": 62.29,
+    "5012": 84.95,
+    "5013": 85.31,
+    "5014": 152.40,
+    "5015": 151.82,
+    "5016": 101.34,
+    "5017": 101.34,
+    "5018": 77.23,
+    "5019": 77.85,
+    # Kits Novoon (Air Fryer + Mixer)
+    "5020": 363.69,  # Kit Air Fryer 12L + Mixer Inox Completo 127V
+    "5021": 363.69,  # Kit Air Fryer 12L + Mixer Inox Completo 220V
+    "5022": 204.01,  # Kit Air Fryer 4.5L Digital + Mixer Inox Completo 127V
+    "5023": 204.01,  # Kit Air Fryer 4.5L Digital + Mixer Inox Completo 220V
+    "5026": 157.20,  # Kit Air Fryer 2.5L + Mixer Inox Completo 127V
+    "5027": 157.20,  # Kit Air Fryer 2.5L + Mixer Inox Completo 220V
+    "5029": 128.80,  # Kit Air Fryer 2L + Mixer Inox Completo 127V
+    "5030": 128.80,  # Kit Air Fryer 2L + Mixer Inox Completo 220V
+    "5032": 180.60,  # Kit Air Fryer 4.5L Analógica + Mixer Inox Completo 127V
+    "5033": 180.60,  # Kit Air Fryer 4.5L Analógica + Mixer Inox Completo 220V
+    "5035": 230.59,  # Kit Air Fryer 8L + Mixer Inox Completo 127V
+    "5036": 230.59,  # Kit Air Fryer 8L + Mixer Inox Completo 220V
+    "5038": 189.28,  # Kit Air Fryer 4.5L Digital + Mixer Plástico Completo 127V
+    "5039": 189.28,  # Kit Air Fryer 4.5L Digital + Mixer Plástico Completo 220V
+    "5041": 348.96,  # Kit Air Fryer 12L + Mixer Plástico Completo 127V
+    "5042": 348.96,  # Kit Air Fryer 12L + Mixer Plástico Completo 220V
+    "5044": 142.47,  # Kit Air Fryer 2.5L + Mixer Plástico Completo 127V
+    "5045": 142.47,  # Kit Air Fryer 2.5L + Mixer Plástico Completo 220V
+    "5047": 114.34,  # Kit Air Fryer 2L + Mixer Plástico Completo 127V
+    "5048": 114.34,  # Kit Air Fryer 2L + Mixer Plástico Completo 220V
+    "5050": 165.87,  # Kit Air Fryer 4.5L Analógica + Mixer Plástico Completo 127V
+    "5051": 165.87,  # Kit Air Fryer 4.5L Analógica + Mixer Plástico Completo 220V
+    "5053": 215.86,  # Kit Air Fryer 8L + Mixer Plástico Completo 127V
+    "5054": 215.86,  # Kit Air Fryer 8L + Mixer Plástico Completo 220V
     # Evans Overrides (AnimoShop Dev)
     "107001": 879.01,  # CORTADORA DE GRAMA EVANS - PE21N170S
     "107002": 970.65,  # CORTADORA DE GRAMA EVANS - PE21N170RH

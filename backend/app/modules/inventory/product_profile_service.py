@@ -145,6 +145,7 @@ class ProductProfileService:
                     qc_problems=profile.qc_problems if profile else None,
                     notes=profile.notes if profile else None,
                     is_hidden=is_hidden,
+                    is_virtual_kit=profile.is_virtual_kit if profile else False,
                     quantity=row.quantity,
                     reserved=row.reserved,
                     cost_price=profile.cost_price if profile and profile.cost_price is not None else row.cost_price,
@@ -255,6 +256,7 @@ class ProductProfileService:
             qc_problems=profile.qc_problems if profile else None,
             notes=profile.notes if profile else None,
             is_hidden=profile.is_hidden if profile else False,
+            is_virtual_kit=profile.is_virtual_kit if profile else False,
             quantity=inv_row.quantity if inv_row else 0.0,
             reserved=inv_row.reserved if inv_row else 0.0,
             cost_price=profile.cost_price if (profile and profile.cost_price is not None) else (inv_row.cost_price if inv_row else 0.0),
@@ -335,6 +337,8 @@ class ProductProfileService:
             profile.tiktok_product_id = payload.tiktok_product_id.strip() if payload.tiktok_product_id else None
         if payload.is_hidden is not None:
             profile.is_hidden = payload.is_hidden
+        if payload.is_virtual_kit is not None:
+            profile.is_virtual_kit = payload.is_virtual_kit
         if "tags" in fields_set:
             profile.tags = payload.tags if payload.tags is not None else "[]"
 

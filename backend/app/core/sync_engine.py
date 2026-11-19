@@ -175,12 +175,24 @@ async def sync_inventory_from_erp(company_id: int):
                 log.info("inventory_sync_no_data")
                 return
 
-            # Fetch user cost overrides from product_profiles
+            # Fetch user cost overrides and non-physical flags from product_profiles
             res = await db.execute(
-                text("SELECT product_sku, cost_price FROM product_profiles WHERE company_id = :company_id AND cost_price IS NOT NULL"),
+                text(
+                    "SELECT product_sku, cost_price, COALESCE(is_hidden, false), COALESCE(is_virtual_kit, false) "
+                    "FROM product_profiles WHERE company_id = :company_id"
+                ),
                 {"company_id": company_id}
             )
-            user_costs = {row[0].strip(): float(row[1]) for row in res.fetchall() if row[0]}
+            user_costs: dict[str, float] = {}
+            non_physical_skus: set[str] = set()
+            for sku_raw, cost_val, is_hidden, is_virtual_kit in res.fetchall():
+                if not sku_raw:
+                    continue
+                sku_clean = sku_raw.strip()
+                if cost_val is not None:
+                    user_costs[sku_clean] = float(cost_val)
+                if is_hidden or is_virtual_kit:
+                    non_physical_skus.add(sku_clean)
 
             # Apply overrides to Polars DataFrame
             from app.modules.inventory.cost_overrides import get_cost_for_sku
@@ -197,14 +209,15 @@ async def sync_inventory_from_erp(company_id: int):
                 new_costs = [get_correct_cost(skus[i], float(costs[i] or 0)) for i in range(len(skus))]
                 df = df.with_columns(pl.Series("cost_price", new_costs))
 
-            # 2. Bulk Upsert Current Inventory
+            # 2. Bulk Upsert Current Inventory & zero items absent from ERP stock > 0
             upserted = await _bulk_upsert_inventory(db, df, company_id)
+            zeroed_items = await _zero_missing_inventory(db, df, company_id)
             
-            # 3. Create History Snapshot (global totals)
-            await _create_inventory_snapshot(db, df, company_id)
+            # 3. Create History Snapshot (global physical totals)
+            await _create_inventory_snapshot(db, df, company_id, non_physical_skus)
             
-            # 4. Create Per-Product History Snapshot (individual SKUs)
-            await _create_inventory_item_snapshot(db, df, company_id)
+            # 4. Create Per-Product History Snapshot (individual SKUs + newly zeroed items)
+            await _create_inventory_item_snapshot(db, df, company_id, zeroed_items)
 
             
             await db.commit()
@@ -260,7 +273,7 @@ async def _bulk_upsert_inventory(db: AsyncSession, df: pl.DataFrame, company_id:
             "barcode": record["barcode"],
             "quantity": float(record["quantity"] or 0),
             "reserved": float(record["reserved"] or 0),
-            "cost_price": get_cost_for_sku(record["sku"], float(record["cost_price"] or 0)),
+            "cost_price": float(record["cost_price"] or 0),
             "synced_at": now
         })
 
@@ -286,16 +299,67 @@ async def _bulk_upsert_inventory(db: AsyncSession, df: pl.DataFrame, company_id:
     return len(params_list)
 
 
-async def _create_inventory_snapshot(db: AsyncSession, df: pl.DataFrame, company_id: int):
+async def _zero_missing_inventory(
+    db: AsyncSession,
+    df: pl.DataFrame,
+    company_id: int,
+) -> list[dict]:
+    """Zero out cached inventory rows that dropped to <= 0 in the ERP snapshot."""
+    if df.is_empty():
+        return []
 
-    """Create daily history snapshot."""
+    active_ids = {int(mid) for mid in df["material_id"].to_list() if mid is not None}
+    existing_rows = (
+        await db.execute(
+            text(
+                "SELECT id, material_id, cost_price FROM inventory "
+                "WHERE company_id = :company_id AND (quantity > 0 OR reserved > 0)"
+            ),
+            {"company_id": company_id},
+        )
+    ).fetchall()
+
+    missing = [
+        {"id": row[0], "material_id": row[1], "cost_price": float(row[2] or 0)}
+        for row in existing_rows
+        if row[1] not in active_ids
+    ]
+    if not missing:
+        return []
+
+    now = utcnow()
+    await db.execute(
+        text(
+            "UPDATE inventory SET quantity = 0.0, reserved = 0.0, synced_at = :synced_at "
+            "WHERE id = :id"
+        ),
+        [{"id": m["id"], "synced_at": now} for m in missing],
+    )
+    return missing
+
+
+async def _create_inventory_snapshot(
+    db: AsyncSession,
+    df: pl.DataFrame,
+    company_id: int,
+    non_physical_skus: Optional[set[str]] = None,
+):
+    """Create daily history snapshot excluding hidden parts and virtual kits."""
     today = date.today()
-    
-    total_qty = df["quantity"].sum()
-    # Calculate approximate total cost value (qty * cost)
-    # Handle nulls carefully in polars
-    total_val = (df["quantity"] * df["cost_price"]).sum()
-    items_count = len(df)
+    excluded = non_physical_skus or set()
+
+    total_qty = 0.0
+    total_val = 0.0
+    items_count = 0
+    for record in df.to_dicts():
+        sku_clean = str(record.get("sku") or "").strip()
+        if sku_clean and sku_clean in excluded:
+            continue
+        qty = float(record.get("quantity") or 0)
+        cost = float(record.get("cost_price") or 0)
+        total_qty += qty
+        total_val += qty * cost
+        items_count += 1
     
     await db.execute(
         text("""
@@ -310,21 +374,26 @@ async def _create_inventory_snapshot(db: AsyncSession, df: pl.DataFrame, company
         {
             "company_id": company_id,
             "snapshot_date": today,
-            "total_quantity": float(total_qty or 0),
-            "total_value_cost": float(total_val or 0),
+            "total_quantity": float(total_qty),
+            "total_value_cost": float(total_val),
             "total_items_count": int(items_count),
             "synced_at": utcnow()
         }
     )
 
 
-async def _create_inventory_item_snapshot(db: AsyncSession, df: pl.DataFrame, company_id: int):
+async def _create_inventory_item_snapshot(
+    db: AsyncSession,
+    df: pl.DataFrame,
+    company_id: int,
+    zeroed_items: Optional[list[dict]] = None,
+):
     """Create daily per-product inventory snapshot.
     
     Saves each product's quantity, reserved and cost_price individually
     so we have a full historical record for S&OP projections.
     """
-    if df.is_empty():
+    if df.is_empty() and not zeroed_items:
         return
     
     today = date.today()
@@ -340,6 +409,16 @@ async def _create_inventory_item_snapshot(db: AsyncSession, df: pl.DataFrame, co
             "quantity": float(record["quantity"] or 0),
             "reserved": float(record["reserved"] or 0),
             "cost_price": float(record["cost_price"] or 0),
+            "synced_at": now,
+        })
+    for z_item in (zeroed_items or []):
+        params_list.append({
+            "company_id": company_id,
+            "material_id": z_item["material_id"],
+            "snapshot_date": today,
+            "quantity": 0.0,
+            "reserved": 0.0,
+            "cost_price": float(z_item["cost_price"] or 0),
             "synced_at": now,
         })
     
@@ -432,6 +511,7 @@ def _build_sales_query(start_str: str, end_str: str, include_cancellations: bool
         (
             SELECT 
                 i.CODID as code,
+                LTRIM(RTRIM(m.COD_INTERNO)) as sku,
                 m.DESCRICAO as name,
                 i.QUANT as quantity,
                 i.VLR_UNIT as price,
@@ -486,6 +566,28 @@ def _fetch_sales_polars_with_cancellations(
     return read_erp_polars(query, creds=creds)
 
 
+def _resolve_sale_item_cost(
+    code_clean: str,
+    sku_clean: str,
+    erp_cost: float,
+    user_costs: dict[str, float],
+    inv_cost_by_key: dict[str, float],
+) -> float:
+    """Resolve unit cost for a sold item: ProductProfile -> COST_OVERRIDES -> Inventory -> ERP."""
+    from app.modules.inventory.cost_overrides import COST_OVERRIDES
+
+    for key in (sku_clean, code_clean):
+        if key and key in user_costs:
+            return user_costs[key]
+    override_key = sku_clean or code_clean
+    if override_key and override_key in COST_OVERRIDES:
+        return COST_OVERRIDES[override_key]
+    for key in (sku_clean, code_clean):
+        if key and key in inv_cost_by_key:
+            return inv_cost_by_key[key]
+    return erp_cost
+
+
 async def _bulk_upsert_sales(db: AsyncSession, df: pl.DataFrame, company_id: int) -> int:
 
     """
@@ -505,6 +607,25 @@ async def _bulk_upsert_sales(db: AsyncSession, df: pl.DataFrame, company_id: int
     )
     user_costs = {row[0].strip(): float(row[1]) for row in res.fetchall() if row[0]}
 
+    # Map material_id (CODID) -> SKU and fallback inventory unit costs
+    inv_res = await db.execute(
+        text("SELECT material_id, sku, cost_price FROM inventory WHERE company_id = :company_id"),
+        {"company_id": company_id},
+    )
+    material_id_to_sku: dict[str, str] = {}
+    inv_cost_by_key: dict[str, float] = {}
+    for mid, inv_sku, inv_cost in inv_res.fetchall():
+        mid_key = str(mid).strip() if mid is not None else ""
+        sku_key = str(inv_sku or "").strip()
+        cost_val = float(inv_cost or 0)
+        if mid_key:
+            if sku_key:
+                material_id_to_sku[mid_key] = sku_key
+            if cost_val > 0:
+                inv_cost_by_key[mid_key] = cost_val
+        if sku_key and cost_val > 0:
+            inv_cost_by_key[sku_key] = cost_val
+
     # Convert to list of dicts
     records = df.to_dicts()
     now = utcnow()
@@ -523,14 +644,18 @@ async def _bulk_upsert_sales(db: AsyncSession, df: pl.DataFrame, company_id: int
             items_list = json.loads(items_raw) if isinstance(items_raw, str) else items_raw
             if items_list:
                 for item in items_list:
-                    sku = item.get("code")
+                    code_clean = str(item.get("code") or "").strip()
+                    sku_clean = str(item.get("sku") or "").strip() or material_id_to_sku.get(code_clean, "")
                     qty = float(item.get("quantity") or 0)
-                    # Apply override
-                    sku_clean = str(sku or "").strip()
-                    if sku_clean in user_costs:
-                        actual_cost = user_costs[sku_clean]
-                    else:
-                        actual_cost = get_cost_for_sku(sku_clean, float(item.get("cost") or 0))
+                    actual_cost = _resolve_sale_item_cost(
+                        code_clean=code_clean,
+                        sku_clean=sku_clean,
+                        erp_cost=float(item.get("cost") or 0),
+                        user_costs=user_costs,
+                        inv_cost_by_key=inv_cost_by_key,
+                    )
+                    if sku_clean and not item.get("sku"):
+                        item["sku"] = sku_clean
                     item["cost"] = actual_cost
                     total_cost += (actual_cost * qty)
                     processed_items.append(item)
